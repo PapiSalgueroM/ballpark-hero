@@ -1,3 +1,4 @@
+import { StoryDesk } from './StoryDesk';
 import { OpponentReport } from './FixtureDesk';
 import { HalftimeDesk } from './HalftimeDesk';
 import { careerTraits } from '@/lib/careerWorld/traits';
@@ -94,6 +95,7 @@ function Planner({ f, w, send, plan, setPlan, open, finances }: Screen & { finan
           <strong className="tabular-nums">{w.field[0].skills[i]} → {quote.effective.skills[i]}</strong></p>)}
         <p className="flex justify-between gap-1">Available funds <strong>{money(w.resources + quote.cost)}</strong></p>
       </div>
+      {quote.legacy > 0 && <p className="text-sm font-semibold text-primary">Legacy · +{quote.legacy} {f.skills[plan.tactic]} with this opening tactic</p>}
       {w.levels.includes(3) && <label className="block text-sm font-semibold">Peak for one event · {PEAK_COST} XP
         <select className="mt-1 min-h-11 w-full rounded-md border bg-background px-2 font-normal"
           value={quote.peak ?? ''} onChange={e => setPlan({ ...plan, peak: e.target.value === '' ? undefined : Number(e.target.value) })}>
@@ -312,6 +314,7 @@ function EventDesk({ f, w, send }: Screen) {
           aria-pressed={tab === id} onClick={() => setTab(tab === id ? 0 : id)}><Icon className="hidden min-[375px]:block" />{name}</Button>)}
     </nav>
     <div hidden={tab !== 0} className="space-y-4">
+      <StoryDesk f={f} w={w} send={send} />
       <RivalStatus f={f} w={w} open={() => setTab(9)} />
       {batch.length > 1 && <details className={panel}>
         <summary className="cursor-pointer font-display font-bold">Quick sim · {batch.length} events · {signed(batch.reduce((sum, e) => sum + e.earned, 0))} XP · {money(batch.reduce((sum, e) => sum + e.cash, 0))} net</summary>

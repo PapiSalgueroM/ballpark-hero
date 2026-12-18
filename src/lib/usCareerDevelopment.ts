@@ -1,10 +1,11 @@
+import { paySponsor, sponsorDesk, type Campaign, type CampaignResult, type SponsorAction } from './usCareerSponsors';
 import { changeFilm, filmBonus, filmProgress, scoreFilm, type FilmAction, type FilmFocus, type FilmRecord } from './usCareerFilm';
 import type { UsCareerCore, UsCareerSeason, UsCareerSport } from './usCareerSport';
 
 type Sport = UsCareerSport['slug'];
 type BranchId = FilmFocus;
 export type UsDevelopmentLife = 'recovery' | 'film' | 'media';
-export type UsDevelopmentAction = FilmAction | { type: 'train'; branch: BranchId } | { type: 'life'; plan: UsDevelopmentLife | null };
+export type UsDevelopmentAction = SponsorAction | FilmAction | { type: 'train'; branch: BranchId } | { type: 'life'; plan: UsDevelopmentLife | null };
 
 export interface UsCareerDevelopmentState {
   version: 1;
@@ -13,6 +14,8 @@ export interface UsCareerDevelopmentState {
   points: number;
   ranks: Record<BranchId, number>;
   film?: FilmRecord;
+  campaign?: Campaign;
+  campaigns?: CampaignResult[];
   life?: { year: number; plan: UsDevelopmentLife };
   last?: { year: number; notes: string[] };
 }
@@ -180,6 +183,13 @@ export function changeUsCareerDevelopment<T extends UsCareerCore>(c: T, sport: S
   if (!view) return c;
   const state: UsCareerDevelopmentState = stateOf(c, sport)
     ?? { version: 1, sport, pos: c.pos, points: 1, ranks: { primary: 0, secondary: 0 } };
+  if (action.type === 'sponsor') {
+    const desk = sponsorDesk(c, sport);
+    if (!desk || action.year !== c.year || (desk.active?.sponsor ?? null) === action.sponsor) return c;
+    const offer = desk.offers.find(o => o.terms.sponsor === action.sponsor && !o.locked);
+    if (action.sponsor !== null && !offer) return c;
+    return { ...c, development: { ...state, campaign: offer?.terms } };
+  }
   if (action.type === 'read' || action.type === 'focus') {
     const result = changeFilm(state.film, sport, c.pos, c.year, action, state.points < maxPoints);
     if (!result) return c;
@@ -262,6 +272,8 @@ export function settleUsCareerDevelopment(c: UsCareerCore, sport: Sport, line: U
   const earned = points - state.points;
   if (earned > 0) notes.push(`Earned ${earned} development ${earned === 1 ? 'point' : 'points'}.`);
   else notes.push(state.points === maxPoints ? 'Your development point bank is full.' : 'Time at home used this season’s development time.');
-  c.development = { ...state, life: undefined, points, last: { year: line.year, notes } };
+  const deal = paySponsor(c, sport, line);
+  if (deal) notes.push(deal.note);
+  c.development = { ...state, ...(deal && { campaigns: deal.campaigns, campaign: undefined }), life: undefined, points, last: { year: line.year, notes } };
   return notes;
 }

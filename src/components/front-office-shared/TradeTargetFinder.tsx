@@ -1,3 +1,4 @@
+import SuccessionPlanner, { commitment, onBooks } from './SuccessionPlanner';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Bookmark, ChevronDown, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -9,6 +10,7 @@ import { TradeFinderOfferDetails } from './TradeFinderFilters';
 
 interface Props<T> {
   league: { teams: Record<string, T>; season: number };
+  depthSlots?: import('@/lib/tradeFinder').FinderDepthSlots;
   desk: unknown;
   saveKey: string;
   myTeam: string;
@@ -60,8 +62,9 @@ export default function TradeTargetFinder<T>(props: Props<T>) {
   </section>;
 }
 
-function TargetSearch<T>({ league, desk, saveKey, myTeam, label, roster, ratingMark, budgetLabel = 'Cap room', blocked, quote, accept }: Props<T>) {
+function TargetSearch<T>({ league, depthSlots, desk, saveKey, myTeam, label, roster, ratingMark, budgetLabel = 'Cap room', blocked, quote, accept }: Props<T>) {
   const [query, setQuery] = useState('');
+  const [horizon, setHorizon] = useState(0);
   const [club, setClub] = useState('');
   const [position, setPosition] = useState('');
   const [order, setOrder] = useState<'rating' | 'salary' | 'age'>('rating');
@@ -230,14 +233,20 @@ function TargetSearch<T>({ league, desk, saveKey, myTeam, label, roster, ratingM
     </div>;
   }
 
-  const targets = searchTargets(rows, label, query, club, position, order);
+  const targets = searchTargets(horizon ? rows.filter(r => onBooks(r.player, horizon)) : rows, label, query, club, position, order);
   const current = Math.min(page, Math.max(0, Math.ceil(targets.length / size) - 1));
   return <div ref={shortlist} tabIndex={-1} className="scroll-mt-24 space-y-2 px-3 pb-3 focus:outline-none">
     {(message || stale) && <p role="status" className="rounded-lg border bg-card p-2">{message || 'The league changed. Choose a target for updated offers.'}</p>}
     <p className="leading-relaxed text-muted-foreground">Pick a player from another club to see which swaps their GM would accept. You can review salaries and picks before agreeing.</p>
+    {depthSlots && <SuccessionPlanner mine={mine} rows={rows} slots={depthSlots} season={league.season} scout={projection => {
+      setQuery(''); setClub(''); setOrder('rating'); setPage(0); setPosition(projection.position); setHorizon(projection.years);
+      back.current?.focus({ preventScroll: true }); back.current?.scrollIntoView?.({ block: 'center' });
+    }} />}
     <Shortlist mine={mine} targets={board.targets} plan={board.plan} toggle={toggle} locked={locked}
       compare={() => choose(board.targets, true)} />
     {warning && <p role="alert">{warning}</p>}
+    {horizon > 0 && <button type="button" className={small} onClick={() => { setHorizon(0); setPage(0); }}>
+      Under contract in {league.season + horizon} · Clear ×</button>}
     <input type="search" ref={back} aria-label="Find a trade target" placeholder="Player or team" className={control} value={query}
       onChange={e => { setQuery(e.target.value); setPage(0); }} />
     <label className="block">Target team<select className={control} value={club} onChange={e => { setClub(e.target.value); setPage(0); }}>
@@ -266,6 +275,7 @@ function TargetSearch<T>({ league, desk, saveKey, myTeam, label, roster, ratingM
           onClick={() => choose([row], false)}>
           <span className="min-w-0 break-words"><b>{p.name}</b>
             <span className="block text-muted-foreground">{teamId} · {p.pos} · Age {p.age} · {money(p.salary)}/yr{p.out ? ' · Injured' : ''}</span>
+            {horizon > 0 && <span className="block text-primary">{league.season + horizon} · Age {p.age + horizon} · {money(commitment(p)!.amounts[horizon])}</span>}
           </span>
           <b className="shrink-0 text-primary">{p.ovr} OVR{ratingMark?.(teamId, p.id)}</b>
         </button>

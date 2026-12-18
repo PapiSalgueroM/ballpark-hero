@@ -1752,7 +1752,7 @@ export default function NhlFrontOfficeBoard() {
           {/* Round 987: with the desk on, the deadline shuts this screen too. */}
           {gm && nhlDeadlineRefusal(league) && <p data-nhl-deadline className="rounded-lg border border-destructive/40 bg-destructive/5 p-2 text-center text-xs font-semibold">🔒 {nhlDeadlineRefusal(league)}</p>}
           {gm && !nhlDeadlineRefusal(league) && <p data-nhl-deadline className="text-center text-[11px] text-muted-foreground">Trade deadline: the break after round {nhlTradeWindow(league).deadlineAfter} is the last chance, and deals shut once round {nhlTradeWindow(league).deadlineAfter + 1} is played. Packages with picks and retained salary are on the Trade desk box.</p>}
-          <TradeTargetFinder league={league} desk={gm} myTeam={myTeam} saveKey={SAVE_KEY}
+          <TradeTargetFinder depthSlots={TRADE_DEPTH_SLOTS} league={league} desk={gm} myTeam={myTeam} saveKey={SAVE_KEY}
             label={label} roster={team => team.players} blocked={deadlineBlock}
             ratingMark={(team, id) => {
               const player = league.teams[team]?.players.find(p => p.id === id);

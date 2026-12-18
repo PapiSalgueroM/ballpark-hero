@@ -2661,7 +2661,7 @@ export default function FrontOfficeBoard() {
             const dead = p ? nflTradeDeadMoney(p) : 0;
             return p ? <p data-nfl-trade-dead className="text-center text-[11px] text-muted-foreground">Trading {p.name} leaves {dead > 0 ? `$${dead}M of dead money on your cap this season` : 'no dead money behind because his guaranteed salary moves with him'}.</p> : null;
           })()}
-          <TradeTargetFinder league={league} desk={gm} myTeam={myTeam} saveKey={SAVE_KEY}
+          <TradeTargetFinder depthSlots={STARTER_SLOTS} league={league} desk={gm} myTeam={myTeam} saveKey={SAVE_KEY}
             label={label} roster={nflActiveRoster} blocked={deadlineBlock}
             ratingMark={(team, id) => draftMark(league.teams[team]?.players.find(p => p.id === id))}
             quote={(piece, target) => quoteTrades(piece, {}, target)} accept={acceptShopOffer} />

@@ -8,10 +8,12 @@ export interface CareerDevelopment {
   version: 1;
   branch: DevelopmentBranch;
   milestones: number[];
+  move?: { year: number; slot: MoveSlot };
   schedule?: { year: number; id: DevelopmentSchedule };
 }
 
 export interface DevelopmentSeasonRecord {
+  move?: { slot: MoveSlot; xp: number; rank: number };
   branch: DevelopmentBranch;
   rank: number;
   schedule: DevelopmentSchedule;
@@ -114,17 +116,52 @@ export function developmentTrait(position: string, branch: DevelopmentBranch, ra
   return { metric, percent, rating: Math.round(baseRating * scale * 100) / 100, injury };
 }
 
+export type MoveSlot = 0 | 1 | 2;
+const keeperMoves = ['Close the angle', 'Command the six-yard box', 'Direct the back line'];
+const defenderMoves = ['Recovery tackle', 'Overlap and cut back', 'Read the offside line'];
+const midfieldMoves = ['Arrive at the far post', 'Slide a pass between lines', 'Escape the press'];
+const forwardMoves = ['First-time finish', 'Draw a centre-back out', 'Play with your back to goal'];
+
+export function signatureMoves(career: CareerState, year = yearOf(career) + 1) {
+  const tree = readCareerDevelopment(career);
+  if (!tree) return [];
+  const role = developmentBranches(career.position);
+  const names = role === KEEPER ? keeperMoves : role === DEFENDER ? defenderMoves : role === MIDFIELDER ? midfieldMoves : forwardMoves;
+  const selected = tree.move?.year === year ? tree.move?.slot : undefined;
+  return ([0, 1, 2] as const).map(slot => {
+    const xp = career.seasons.reduce((total, s) => {
+      const record = s.development?.move;
+      return total + (s.year < year && record?.slot === slot && [1, 2, 3].includes(record.xp) ? record.xp : 0);
+    }, 0);
+    const rank = xp >= 6 ? 3 : xp >= 2 ? 2 : 1;
+    const percent = slot === 2 ? 0 : (role === KEEPER && slot === 1 ? 2 : 3) * rank;
+    const metric: Metric = role === KEEPER || (slot === 0 && role === DEFENDER) ? 'cleanSheets' : slot === 0 ? 'goals' : 'assists';
+    const rating = slot === 2 ? rank * 0.06 : metric === 'cleanSheets' ? rank * (slot === 1 ? 0.04 : 0.03) : 0;
+    const injury = slot === 2 ? -0.01 * rank : slot === 0 ? 0.01 : 0;
+    return { slot, name: names[slot], xp, rank, percent, metric, rating, injury, selected: selected === slot };
+  });
+}
+
+export function selectSignatureMove(career: CareerState, slot: MoveSlot) {
+  const tree = readCareerDevelopment(career);
+  if (!tree || !canChoose(career) || ![0, 1, 2].includes(slot)) return career;
+  const year = yearOf(career) + 1;
+  const off = tree.move?.year === year && tree.move.slot === slot;
+  return { ...career, developmentTree: { ...tree, move: off ? undefined : { year, slot } } };
+}
+
 const NEUTRAL = { goalMult: 1, assistMult: 1, cleanSheetMult: 1, ratingDelta: 0, injuryDelta: 0 };
 export function careerDevelopmentEffects(career: CareerState) {
   const tree = readCareerDevelopment(career);
   if (!tree) return NEUTRAL;
   const effect = developmentTrait(career.position, tree.branch, tree.milestones.length, developmentScheduleOf(career));
-  const factor = 1 + effect.percent / 100;
+  const move = signatureMoves(career).find(m => m.selected);
+  const factor = (metric: Metric) => 1 + ((effect.metric === metric ? effect.percent : 0) + (move?.metric === metric ? move.percent : 0)) / 100;
   return {
-    goalMult: effect.metric === 'goals' ? factor : 1,
-    assistMult: effect.metric === 'assists' ? factor : 1,
-    cleanSheetMult: effect.metric === 'cleanSheets' ? factor : 1,
-    ratingDelta: effect.rating, injuryDelta: effect.injury,
+    goalMult: factor('goals'),
+    assistMult: factor('assists'),
+    cleanSheetMult: factor('cleanSheets'),
+    ratingDelta: effect.rating + (move?.rating ?? 0), injuryDelta: effect.injury + (move?.injury ?? 0),
   };
 }
 
@@ -151,9 +188,15 @@ export function settleCareerDevelopment(career: CareerState, season: SeasonRecor
     }
   }
   season.development = { branch: tree.branch, rank: tree.milestones.length, schedule, morale, partnerTrust };
-  if (tree.schedule?.year === season.year) {
+  const chosen = signatureMoves(career, season.year).find(m => m.selected);
+  if (chosen) {
+    const xp = 1 + Number(season.apps >= 20) + Number(season.apps >= 35);
+    season.development.move = { slot: chosen.slot, xp, rank: chosen.rank };
+  }
+  if (tree.schedule?.year === season.year || chosen) {
     const earned = { ...tree };
-    delete earned.schedule;
+    if (chosen) delete earned.move;
+    if (tree.schedule?.year === season.year) delete earned.schedule;
     career.developmentTree = earned;
   }
 }

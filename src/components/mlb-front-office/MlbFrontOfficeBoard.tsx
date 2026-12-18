@@ -1442,7 +1442,7 @@ export default function MlbFrontOfficeBoard() {
 
       {tab === 'trade' && (
         <div className="rounded-2xl border border-border bg-card p-3 space-y-2">
-          <TradeTargetFinder league={league} desk={gm} myTeam={myTeam} saveKey={SAVE_KEY}
+          <TradeTargetFinder depthSlots={TRADE_DEPTH_SLOTS} league={league} desk={gm} myTeam={myTeam} saveKey={SAVE_KEY}
             label={label} roster={mlbActivePlayers} blocked={deadlineBlock} budgetLabel="Payroll room"
             quote={(piece, target) => quoteTrades(piece, {}, target)} accept={acceptShopOffer} />
           {/* Round 82: Trade Finder, shop a player and let the league bid */}

@@ -7,9 +7,16 @@ The home page links to [/career-hub](../../src/pages/CareerHub.tsx). The [direct
 Soccer Career, Club Manager, the four US pro career and front office pairs, Fight Career and Fight Promoter keep their existing routes and saves. The full college Dynasty games and the existing Aussie Rules and Rugby League manager games also remain available directly from the directory.
 
 * Soccer Career offers a permanent choice between two development paths. The first rank requires 15 senior club appearances. The next two require sustained playing time and, for rank three, a position-specific milestone. Training and personal commitments influence performance and wellbeing. The profile shows both the requirements and the effects.
-* Club Manager's Tactics screen uses the real schedule, fitness rules and eligible squad. The rotation planner previews up to three changes and shows adjusted lineup ratings before saving an XI.
+* Club Manager's Tactics screen uses the real schedule, fitness rules and eligible squad. The rotation planner defaults to three changes. Choose fitness, youth or cup rotation, set a limit of one to eleven changes, protect individual starters and control the allowed rating drop before saving an XI.
 * US careers give each supported position two ranked skill paths. A player may take one capstone trait. Yearly off-field decisions affect training, health or income. Training is optional. A career with no development choices retains its original simulation path.
 * The four US front offices can search trades by age, annual salary, full remaining salary, contract length, rating, position and offered picks where permitted. The salary comparison uses the current annual amount until expiry and adds exercised NFL fifth-year options at their own rate. It excludes future extensions and replacement salaries. Projections include roster depth and both clubs' budgets. The NFL desk includes dead charges. NBA search checks future first-round availability. Each game applies its existing transaction rules when the player accepts an offer.
+
+### More career decisions
+
+* In Soccer Career, open **Player development** after claiming your first branch. Equip one of three position-specific signature moves. Playing a senior club season earns one mastery point, with one more at 20 appearances and another at 35. Each move ranks up at two and six points. Goalkeepers and defenders get a form boost where clean sheets depend on the team.
+* In all four US My Career games, open **Endorsements** to choose a campaign. The local deal pays for appearances. Equipment and signature deals use position-specific regular-season stats and risk morale on a miss. A season with zero appearances has no payout or penalty. Earn two payouts or reach 75 fan points to unlock the signature deal.
+* In all four US Front Office games, open **Trades → Target a player → Succession planner**. Project active roster salaries and depth one or two years ahead. Model renewals at current rates, including exercised option years in existing commitments. Use **Scout** to filter targets under contract in the chosen season. The model assumes current ratings and healthy players. Only a confirmed transaction changes your roster.
+* In Fight Career, open **Virtual sparring** on the game plan screen to compare four plans over the same sample of simulated fights. Apply the preferred sequence or edit the three calls. In Fight Promoter, use **Matchmaker** for boxing or MMA to find available opponents and ticket prices. Boxing offers separate pricing by room. MMA suggests eligible bouts and a venue together. You still choose when to run the show.
 
 ### Film room in US My Career
 
@@ -57,6 +64,12 @@ The schedules, competitors, prize amounts and funding contracts below are fictio
 | Mixed martial arts | Three selectable eight-person divisions, seven bouts per fighter. Decisions use three scorecards. | Pick a camp plan as the head coach. |
 
 A circuit is a self-contained competition. Athlete and manager timelines advance independently. The college circuits cover conference play and allow four player seasons. Pro careers, tour careers and management roles allow twelve seasons. The new circuits model entry-level decisions at the event and season scale. Full recruiting offices, payroll negotiations and roster-wide trades remain in the established games.
+
+## Season stories
+
+Each circuit has a three-part story in both jobs. Play one event between decisions. The first season opens with a sport-specific problem. Later seasons cover media access, mentoring, sponsors, family commitments and the future of the organisation. The event following a choice determines the next performance bonus. Quick simulation can skip the remaining time to finish a story.
+
+Finishing a story adds a permanent legacy rank to the chosen path, up to three per skill. The matching opening tactic adds two skill points per rank before the 99 cap. The preview, practice session and competition use the same boost. Saved decisions carry across jobs within the same career and are included in career backups.
 
 ## Skill paths and staff
 

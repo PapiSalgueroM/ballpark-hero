@@ -1,3 +1,4 @@
+import Matchmaker from './Matchmaker';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Ticket, Building2, Trophy, RotateCcw, Plus, X, Flame } from 'lucide-react';
 import ShareButtons from '@/components/game/ShareButtons';
@@ -270,6 +271,9 @@ export default function FightPromoterBoard() {
         <span>Handing over and going under</span>
         <HandOverRules />
       </div>
+
+      <Matchmaker st={st} card={card} book={bout => { setPicking(null); setCard([...card, bout]); }}
+        price={(id, amount) => { setVenueId(id); setPriceK(amount); }} />
 
       <div className="rounded-lg border bg-card p-4">
         <p className="mb-2 flex items-center gap-2 text-xs uppercase tracking-wide text-muted-foreground">

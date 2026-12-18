@@ -1614,7 +1614,7 @@ export default function NbaFrontOfficeBoard() {
           {/* Round 1018: with the desk on, the deadline shuts this screen too. */}
           {gm && nbaDeadlineRefusal(league) && <p data-nba-deadline className="rounded-lg border border-destructive/40 bg-destructive/5 p-2 text-center text-xs font-semibold">🔒 {nbaDeadlineRefusal(league)}</p>}
           {gm && !nbaDeadlineRefusal(league) && <p data-nba-deadline className="text-center text-[11px] text-muted-foreground">Trade deadline: the break after round {nbaTradeWindow(league).deadlineAfter} is the last chance, and deals shut once round {nbaTradeWindow(league).deadlineAfter + 1} is played. Packages with picks are on the Trade desk box.</p>}
-          <TradeTargetFinder league={league} desk={gm} myTeam={myTeam} saveKey={SAVE_KEY}
+          <TradeTargetFinder depthSlots={TRADE_DEPTH_SLOTS} league={league} desk={gm} myTeam={myTeam} saveKey={SAVE_KEY}
             label={label} roster={team => team.players} blocked={deadlineBlock}
             ratingMark={(team, id) => {
               const player = league.teams[team]?.players.find(p => p.id === id);
