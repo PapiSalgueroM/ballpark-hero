@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { nflCareerPlayers } from '@/data/nflCareerPlayers';
+import { recordNames } from '@/lib/nflConnect4Records';
 import { useNflConnect4 } from '@/hooks/useNflConnect4';
 import { GameNav } from '@/components/game/GameNav';
 import { GameShell } from '@/components/game/GameShell';
@@ -31,6 +33,7 @@ const NFL_STINTS_PLAYER_SOURCE: PlayerSourceConfig = {
   prominenceLimit: 1000,
 };
 
+const localNames = Array.from(new Set<string>([...recordNames, ...nflCareerPlayers.map(player => player.name)]));
 const ROWS = 6;
 const COLS = 7;
 
@@ -245,6 +248,7 @@ const NflConnect4 = () => {
                   onChange={setPlayerInput}
                   onSelect={handleSelectPlayer}
                   onSubmitFreeText={handleFreeText}
+                  localNames={localNames}
                   searchOptions={{ source: NFL_STINTS_PLAYER_SOURCE, exclude: usedPlayers }}
                   placeholder="Enter any NFL player (any era)..."
                   disabled={isValidating}

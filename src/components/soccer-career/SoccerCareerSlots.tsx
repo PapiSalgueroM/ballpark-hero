@@ -5,6 +5,7 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
+import { backupDate, backupKeysOf, BROKEN_SAVE_MARK } from '@/lib/brokenSaveRecovery';
 import type { ContinueSave } from '@/data/continueSaves';
 import type { CareerState } from '@/lib/soccerCareerEngine';
 import { readSoccerCareerCheckpoint, restoreSoccerCareerCheckpoint, soccerCareerCheckpointKey } from '@/lib/soccerCareerCheckpoint';
@@ -49,6 +50,24 @@ function readSlot(saveKey: string): SlotSummary {
   return { kind: 'unreadable', raw, checkpoint };
 }
 
+// The recovery archive also holds unreadable crash snapshots. Offer only
+// copies which pass the same checks as a playable save.
+function findCopies(slots: readonly ContinueSave[]) {
+  try {
+    return slots.flatMap((slot, index) => backupKeysOf(slot, localStorage).flatMap(key => {
+      try {
+        const raw = localStorage.getItem(key);
+        if (!raw || raw === localStorage.getItem(slot.saveKey)) return [];
+        const player = parseSoccerCareerSave(raw);
+        if (!isSoccerCareerSave(player)) return [];
+        const { playerName, currentClub, age } = player as CareerState;
+        return [{ key, raw, label: [playerName, currentClub, 'Age ' + age, 'Slot ' + (index + 1),
+          backupDate(key)?.toLocaleString()].filter(Boolean).join(' · ') }];
+      } catch { return []; }
+    }));
+  } catch { return []; }
+}
+
 const SLOT_LABELS = {
   empty: 'Empty slot',
   unreadable: 'Unreadable career',
@@ -80,6 +99,7 @@ const SoccerCareerAccountSaves = lazy(() => import('./SoccerCareerAccountSaves')
 export default function SoccerCareerSlots({ slots, backPath }: { slots: readonly ContinueSave[]; backPath: string }) {
   const [summaries, setSummaries] = useState(() => slots.map(slot => readSlot(slot.saveKey)));
   const [importing, setImporting] = useState(false);
+  const [copies, setCopies] = useState(() => findCopies(slots));
   const [accountOpen, setAccountOpen] = useState(false);
   const [message, setMessage] = useState('');
   const [restoreRequest, setRestoreRequest] = useState<CheckpointRestore | null>(null);
@@ -89,12 +109,15 @@ export default function SoccerCareerSlots({ slots, backPath }: { slots: readonly
   const fileInputs = useRef(new Map<string, HTMLInputElement>());
   const importJob = useRef<AbortController | null>(null);
   const focusImportedSlot = useRef('');
-  const refresh = useCallback(() => setSummaries(slots.map(slot => readSlot(slot.saveKey))), [slots]);
+  const refresh = useCallback(() => {
+    setSummaries(slots.map(slot => readSlot(slot.saveKey)));
+    setCopies(findCopies(slots));
+  }, [slots]);
 
   useEffect(() => () => importJob.current?.abort(), []);
   useEffect(() => {
     const onStorage = ({ key }: StorageEvent) => {
-      if (key === null || slots.some(({ saveKey }) => [saveKey, soccerCareerReceiptKey(saveKey), soccerCareerCheckpointKey(saveKey)].includes(key))) refresh();
+      if (key === null || slots.some(({ saveKey }) => key.startsWith(saveKey + BROKEN_SAVE_MARK) || [saveKey, soccerCareerReceiptKey(saveKey), soccerCareerCheckpointKey(saveKey)].includes(key))) refresh();
     };
     window.addEventListener('storage', onStorage);
     window.addEventListener('focus', refresh);
@@ -104,15 +127,20 @@ export default function SoccerCareerSlots({ slots, backPath }: { slots: readonly
     };
   }, [refresh, slots]);
 
-  const downloadSave = (saveKey: string, number: number) => {
+  const downloadSave = (saveKey: string, number: number, expected?: string) => {
     try {
       const raw = localStorage.getItem(saveKey);
+      if (expected !== undefined && raw !== expected) {
+        setMessage('This copy changed in another tab. Check the refreshed list.');
+        refresh();
+        return;
+      }
       const file = raw === null ? null : soccerCareerDownload(raw);
       if (file) {
         const url = URL.createObjectURL(file);
         const link = document.createElement('a');
         link.href = url;
-        link.download = `soccer-career-slot-${number}.json`;
+        link.download = expected ? `soccer-career-recovery-${number}.json` : `soccer-career-slot-${number}.json`;
         document.body.appendChild(link);
         try { link.click(); } finally {
           link.remove();
@@ -186,6 +214,23 @@ export default function SoccerCareerSlots({ slots, backPath }: { slots: readonly
           <Link to={backPath} data-google-vignette="false">Back</Link>
         </Button>
       </div>
+      {!accountOpen && (
+        <details className="rounded-xl border border-border bg-card px-3 text-sm" open={copies.length > 0 || summaries.every(s => s.kind === 'empty')}>
+          <summary className="cursor-pointer py-3 font-semibold">Missing a career?{copies.length > 0 && ' Recovery files available'}</summary>
+          <div className="space-y-2 pb-3 text-muted-foreground">
+            <p>Open this site on the original device, in the same browser and profile. Links opened inside apps can have separate saves from Safari or Chrome.</p>
+            <p>Check Account saves if you saved a copy there. Look for a season checkpoint under each slot, or import a downloaded file into an empty slot.</p>
+            {copies.length > 0 && <p>Download a previous copy below, then choose Import save. Downloading leaves every slot unchanged.</p>}
+            {copies.map(({ key, raw, label }, index) => (
+              <div key={key} className="flex flex-wrap items-center justify-between gap-2 border-t pt-2">
+                <span className="min-w-0 flex-1 basis-44 break-words text-foreground">{label}</span>
+                <Button type="button" variant="outline" size="lg" aria-label={'Download recovery copy ' + (index + 1)}
+                  onClick={() => downloadSave(key, index + 1, raw)}>Download copy</Button>
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
       <Button id="soccer-career-account-toggle" type="button" variant="outline" size="lg" className="w-full sm:w-auto"
         aria-expanded={accountOpen} aria-controls="soccer-career-account-saves" disabled={importing}
         onClick={() => setAccountOpen(open => !open)}>
@@ -212,6 +257,7 @@ export default function SoccerCareerSlots({ slots, backPath }: { slots: readonly
             <li key={saveKey} className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-card p-3">
               <h2 className="text-xs font-semibold text-muted-foreground">Slot {number}</h2>
               <div>
+                {slot.kind === 'empty' && slot.checkpoint && <p className="mb-1 text-sm font-semibold text-primary">Season checkpoint available below</p>}
                 <p className="break-words font-bold">{slot.kind === 'saved' ? slot.playerName.trim() || 'Unnamed player' : SLOT_LABELS[slot.kind]}</p>
                 {slot.kind === 'saved' && <p className="break-words text-sm text-muted-foreground">{slot.club} · Age {slot.age}</p>}
                 {slot.kind === 'saved' && slot.savedAt && (

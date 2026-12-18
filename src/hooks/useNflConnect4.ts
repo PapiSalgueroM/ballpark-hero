@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
+import { nflRecordMatch } from '@/lib/nflConnect4Records';
 import { makeFirstDraw } from '@/lib/firstDraw';
 import { getRandomConnect4Board } from '@/data/nflConnect4Boards';
 import { useGameCompletion } from '@/hooks/useGameCompletion';
@@ -150,44 +151,49 @@ export function useNflConnect4() {
       let displayName = trimmed;
 
       try {
-        const resp = await fetch(
-          `${SUPABASE_URL}/functions/v1/nfl-connect4-validate`,
-          {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
-            },
-            body: JSON.stringify({
-              playerName: trimmed,
-              columnAttribute: colAttr,
-              rowAttribute: rowAttr,
-            }),
-          }
-        );
-
-        if (!resp.ok) {
-          setValidationError(resp.status === 429
-            ? 'The answer checker is busy. Try again in a minute.'
-            : "Couldn't verify your answer right now. Try again.");
-          return;
-        }
-
-        const result = await resp.json();
-        if (result?.valid !== true || result.unverified === true) {
-          /* The reason may be an object keyed by the two attributes (a
-             records or cache decided refusal), never render it raw. */
-          const fallback = result?.valid === false && !result.unverified
-            ? `${trimmed} doesn't match both "${colAttr}" and "${rowAttr}"`
-            : "Couldn't verify your answer right now. Try again.";
-          setValidationError(
-            normalizeValidationReason(result?.reason, fallback)
+        const known = nflRecordMatch(normalized, colAttr, rowAttr);
+        if (known) {
+          displayName = known;
+        } else {
+          const resp = await fetch(
+            `${SUPABASE_URL}/functions/v1/nfl-connect4-validate`,
+            {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
+              },
+              body: JSON.stringify({
+                playerName: trimmed,
+                columnAttribute: colAttr,
+                rowAttribute: rowAttr,
+              }),
+            }
           );
-          return;
-        }
 
-        // Use the full proper name from AI if available
-        if (typeof result.fullName === 'string' && result.fullName.trim()) displayName = result.fullName.trim();
+          if (!resp.ok) {
+            setValidationError(resp.status === 429
+              ? 'The answer checker is busy. Try again in a minute.'
+              : "Couldn't verify your answer right now. Try again.");
+            return;
+          }
+
+          const result = await resp.json();
+          if (result?.valid !== true || result.unverified === true) {
+            /* The reason may be an object keyed by the two attributes (a
+               records or cache decided refusal), never render it raw. */
+            const fallback = result?.valid === false && !result.unverified
+              ? `${trimmed} doesn't match both "${colAttr}" and "${rowAttr}"`
+              : "Couldn't verify your answer right now. Try again.";
+            setValidationError(
+              normalizeValidationReason(result?.reason, fallback)
+            );
+            return;
+          }
+
+          // Use the full proper name from AI if available
+          if (typeof result.fullName === 'string' && result.fullName.trim()) displayName = result.fullName.trim();
+        }
       } catch {
         // FAIL CLOSED: a network/parse failure must NOT let an unchecked answer
         // through, reject with a retry message instead of placing the piece.

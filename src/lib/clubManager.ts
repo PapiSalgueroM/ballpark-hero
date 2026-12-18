@@ -8559,6 +8559,26 @@ function compareFullbackFit(a: CMPlayer, b: CMPlayer, slot: FormationSlot): numb
 
 let legacyFullbackSelection = false;
 
+// When a keeper is unavailable, crossing the goalkeeper boundary must
+// never be decided by overall rating alone. Prefer defensive cover in an
+// emergency and keep the more valuable outfield players in their own roles.
+function keeperCoverTier(player: CMPlayer): number {
+  const positions = heldPositions(player);
+  if (positions.includes('GK')) return 0;
+  if (positions.includes('CB')) return 1;
+  if (positions.some(pos => ['LB', 'RB', 'LWB', 'RWB', 'CDM'].includes(pos))) return 2;
+  if (positions.includes('CM')) return 3;
+  return 4;
+}
+
+function compareCover(a: CMPlayer, b: CMPlayer, slot: FormationSlot): number {
+  if (legacyFullbackSelection) return 0;
+  if (slot.allowed.includes('GK')) return keeperCoverTier(a) - keeperCoverTier(b);
+  const keeperDifference = Number(a.position === 'GK') - Number(b.position === 'GK');
+  if (keeperDifference || slot.label !== 'CB') return keeperDifference;
+  return keeperCoverTier(a) - keeperCoverTier(b);
+}
+
 /** Apply the old selection policy during one synchronous replay. */
 export function withLegacyFullbackSelection<T>(fn: () => T): T {
   const previous = legacyFullbackSelection;
@@ -8585,7 +8605,7 @@ export function autoPickXI(squad: CMPlayer[], formation: Formation, fresh = fals
     if (!chosen) {
       const any = squad
         .filter(p => isAvailable(p) && !used.has(p.id))
-        .sort(order);
+        .sort((a, b) => compareCover(a, b, slot) || order(a, b));
       chosen = any[0] ?? null;
     }
     if (chosen) {
@@ -18737,15 +18757,17 @@ export function effectiveXIWithSlots(state: CareerState): XiSlot[] {
       /* Use the match's fit-adjusted rating after preferring a fullback
          specialist. Keep later manual assignments when covering a fullback. */
       const fullback = !legacyFullbackSelection && (slot.label === 'RB' || slot.label === 'LB');
-      const assigned = fullback ? new Set(state.xiIds.slice(i + 1, formation.slots.length)) : null;
+      const keeper = !legacyFullbackSelection && slot.allowed.includes('GK');
+      const assigned = fullback || keeper || (!legacyFullbackSelection && slot.label === 'CB') ? new Set(state.xiIds.slice(i + 1, formation.slots.length)) : null;
       const worth = (x: CMPlayer) => x.rating - fitPenalty(x, slot);
       const open = state.squad.filter(x => isAvailable(x) && !used.has(x.id));
       const free = assigned ? open.filter(x => !assigned.has(x.id)) : open;
       // With no bench cover, keep the established short-XI slot order.
       const hasFreeCover = free.length > 0;
-      const pool = hasFreeCover ? free : open;
+      const keepers = keeper ? open.filter(x => keeperCoverTier(x) === 0) : [];
+      const pool = keepers.length ? keepers : hasFreeCover ? free : open;
       const best = (candidates: CMPlayer[]) => candidates
-        .sort((a, b) => (fullback && hasFreeCover ? compareFullbackFit(a, b, slot) : 0) || worth(b) - worth(a) || b.rating - a.rating)[0];
+        .sort((a, b) => compareCover(a, b, slot) || (fullback && hasFreeCover ? compareFullbackFit(a, b, slot) : 0) || worth(b) - worth(a) || b.rating - a.rating)[0];
       p = best(pool.filter(x => !resting.has(x.id))) ?? best(pool);
     }
     if (p) {
@@ -25533,6 +25555,7 @@ export function benchFor(career: CareerState, outId?: string, slotIdx?: number):
   const gone = live ? liveGoneIds(live, live.et ? live.et.to : 90) : new Set<string>();
   const tierOf = (p: CMPlayer): number => {
     if (!slot) return 2;
+    if (slot.allowed.includes('GK')) return keeperCoverTier(p);
     const g = fitGrade(p, slot);
     return g === 'natural' ? 0 : g === 'family' ? 1 : 2;
   };
