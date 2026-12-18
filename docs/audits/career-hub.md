@@ -29,7 +29,15 @@ Open **Trades → Target a player** in NFL, NBA, MLB or NHL Front Office. Search
 * Core change measures the difference in the sum of available starter ratings across the affected positions, with vacant slots worth zero. This preview uses ratings and availability. You still decide the lineup.
 * Choose a package to review both clubs' finances, salary by season, draft compensation and projected depth before pressing **Confirm trade**. Returning to the list leaves the save untouched. A league or GM desk change invalidates the preview. If a second tab updates the save while you review the deal, reload to see the current roster.
 
-Run `node scripts/simTradeFinder.mjs` to compare offers against direct trades on fresh league copies. Run `node scripts/playTradeTargets.mjs` against the local preview below for touch, keyboard, reload and two-tab checks.
+### Comparing a shortlist
+
+In **Trades → Target a player**, use the bookmark beside a name to save up to three players. You can search again, change teams or close the screen without losing the list. Open **Protect players** and check any teammates you want to keep. Those players are excluded from every targeted search. Manual trades and the separate option to shop a player remain available.
+
+**Compare shortlist** finds each opponent’s accepted packages against your current roster. The offers are alternatives. Rank them by trade value, core change, cap or payroll room, or total contract change. A negative contract change means less salary committed through expiry. A new lineup gap means fewer filled starter slots at that position. **Keep all picks** and **No new lineup gaps** rerank the remaining options for every target. Open the package count to see alternatives or **Review deal** to inspect the top match before confirming.
+
+The browser stores the two lists separately from the career, by sport and managed club. Only player IDs are saved. A player moving between opponents follows their current club. Players outside the eligible rosters disappear from the active lists. Confirming a targeted acquisition removes that bookmark. If a second tab changes the save or the lists during review, reload for fresh offers.
+
+Run `node scripts/simTradeFinder.mjs` to compare offers against direct trades on fresh league copies. Run `node scripts/playTradeTargets.mjs` against the local preview below for touch, keyboard, shortlist comparisons, reload and two-tab checks.
 
 ## New circuits
 

@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ChevronDown, Search } from 'lucide-react';
+import { Bookmark, ChevronDown, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { lineupImpact, type FinderOffer, type FinderPlayer, type FinderTarget } from '@/lib/tradeFinder';
-import { rankedDeals, searchTargets, targetDeals, type TargetDeal, type TargetRank, type TargetRow } from '@/lib/tradeTargets';
+import { rankedDeals, searchTargets, targetDeals, type TargetDeal, type TargetRank, type TargetQuotes, type TargetRow } from '@/lib/tradeTargets';
+import { activePlan, planKey, readPlan, targetLimit, togglePlan, type TradePlan } from '@/lib/tradeShortlist';
+import { CostChange, Shortlist, TradeComparison } from './TradeShortlist';
 import { TradeFinderOfferDetails } from './TradeFinderFilters';
 
 interface Props<T> {
@@ -41,11 +43,11 @@ export default function TradeTargetFinder<T>(props: Props<T>) {
   const [moved, setMoved] = useState(false);
   useEffect(() => {
     const outside = (event: StorageEvent) => {
-      if (event.key === props.saveKey || event.key === null) setMoved(true);
+      if (event.key === props.saveKey || event.key === planKey(props.saveKey, props.myTeam) || event.key === null) setMoved(true);
     };
     window.addEventListener('storage', outside);
     return () => window.removeEventListener('storage', outside);
-  }, [props.saveKey]);
+  }, [props.saveKey, props.myTeam]);
   return <section aria-label="Target a player" className="rounded-xl border border-primary/30 bg-primary/5 text-left text-xs text-foreground">
     <button type="button" aria-expanded={open} className="flex min-h-12 w-full items-center gap-2 p-3 text-left"
       onClick={() => setOpen(!open)}>
@@ -53,8 +55,8 @@ export default function TradeTargetFinder<T>(props: Props<T>) {
       <span className="grow text-sm font-bold">Target a player</span>
       <ChevronDown aria-hidden className={cn('size-4', open && 'rotate-180')} />
     </button>
-    {open && (moved ? <p role="alert" className="px-3 pb-3">Your save changed in another tab. Reload to check current offers.</p>
-      : <TargetSearch {...props} />)}
+    {open && (moved ? <p role="alert" className="px-3 pb-3">Your save changed in another tab or your trade lists were updated. Reload to check current offers.</p>
+      : <TargetSearch key={planKey(props.saveKey, props.myTeam)} {...props} />)}
   </section>;
 }
 
@@ -65,8 +67,31 @@ function TargetSearch<T>({ league, desk, saveKey, myTeam, label, roster, ratingM
   const [order, setOrder] = useState<'rating' | 'salary' | 'age'>('rating');
   const [page, setPage] = useState(0);
   const [preview, setPreview] = useState<{
-    row: TargetRow; deals: TargetDeal[]; league: typeof league; desk: unknown; bytes: string | null;
+    results: TargetQuotes[]; comparison: boolean; league: typeof league; desk: unknown; bytes: string | null;
   }>();
+  const [selection, setSelection] = useState<TargetQuotes>();
+  const key = planKey(saveKey, myTeam);
+  const [lists, setLists] = useState(() => readSlot(key));
+  const [warning, setWarning] = useState('');
+  const mine = roster(league.teams[myTeam]);
+  const clubs = Object.keys(league.teams).filter(id => id !== myTeam).sort((a, b) => label(a).localeCompare(label(b)));
+  const rows = clubs.flatMap(teamId => roster(league.teams[teamId]).map(player => ({ teamId, player })));
+  const board = activePlan(readPlan(lists), rows, mine);
+  const toggle = (list: keyof TradePlan, id: string) => {
+    if (readSlot(key) !== lists) {
+      setLocked(true);
+      setWarning('Your trade lists changed. Reload before editing them.');
+      return;
+    }
+    const next = JSON.stringify(togglePlan(board.plan, list, id));
+    try {
+      localStorage.setItem(key, next);
+      setLists(next);
+      setWarning('');
+    } catch {
+      setWarning('Unable to save this change. Check your browser storage.');
+    }
+  };
   const [message, setMessage] = useState('');
   const [review, setReview] = useState<TargetDeal>();
   const [rank, setRank] = useState<TargetRank>('value');
@@ -76,25 +101,33 @@ function TargetSearch<T>({ league, desk, saveKey, myTeam, label, roster, ratingM
   const clicked = useRef(false);
   const title = useRef<HTMLHeadingElement>(null);
   const back = useRef<HTMLInputElement>(null);
+  const shortlist = useRef<HTMLDivElement>(null);
   const [locked, setLocked] = useState(false);
-  const view = preview ? (review ? 'review' : 'packages') : 'list';
+  const stale = preview && (preview.league !== league || preview.desk !== desk);
+  const view = !preview || stale ? 'list' : !selection ? 'compare' : review ? 'review' : 'packages';
   const previous = useRef(view);
   useEffect(() => {
     if (previous.current === view) return;
+    const returning = previous.current === 'compare' || message;
     previous.current = view;
-    const next = view === 'list' ? back.current : title.current;
+    const next = view === 'list' ? (returning ? shortlist.current : back.current) : title.current;
     next?.focus({ preventScroll: true });
     next?.scrollIntoView?.({ block: 'nearest' });
-  }, [view]);
+  }, [view, message]);
 
-  const stale = preview && (preview.league !== league || preview.desk !== desk);
-  const choose = (row: TargetRow) => {
-    if (locked) return;
+  const choose = (targets: TargetRow[], comparison: boolean) => {
+    if (locked || !targets.length) return;
     if (blocked()) { setMessage('Trading is closed. Check the deadline on your team hub.'); return; }
     const bytes = readSlot(saveKey);
     if (bytes === undefined) { setMessage('Browser storage is unavailable. Enable it to check deals.'); return; }
-    const deals = targetDeals(roster(league.teams[myTeam]), { teamId: row.teamId, playerId: row.player.id }, quote);
-    setPreview({ row, deals, league, desk, bytes });
+    if (readSlot(key) !== lists) { setLocked(true); setMessage('Trade lists changed. Reload to check deals.'); return; }
+    if (!board.eligible.length) { setMessage('No players available. Uncheck a protected player to look for deals.'); return; }
+    const results = targets.map(row => ({
+      row, deals: targetDeals(board.eligible, { teamId: row.teamId, playerId: row.player.id }, quote),
+    }));
+    setPreview({ results, comparison, league, desk, bytes });
+    setSelection(comparison ? undefined : results[0]);
+    setReview(undefined);
     setMessage('');
     setOffset(0);
     setKeep(false);
@@ -104,50 +137,75 @@ function TargetSearch<T>({ league, desk, saveKey, myTeam, label, roster, ratingM
   const finish = () => {
     if (!preview || !review || stale || clicked.current) return;
     clicked.current = true;
-    if (readSlot(saveKey) !== preview.bytes) {
+    if (readSlot(saveKey) !== preview.bytes || readSlot(key) !== lists) {
       setLocked(true);
       setMessage('This save changed or is unavailable. Reload before making a trade.');
     } else if (accept(review.offer, review.outgoing.id)) {
       const written = readSlot(saveKey);
       const saved = written != null && written !== preview.bytes;
       setLocked(!saved);
+      if (saved && board.plan.targets.includes(review.offer.playerId)) toggle('targets', review.offer.playerId);
       setMessage('Acquired ' + review.offer.playerName + ' from ' + label(review.offer.teamId) + ' for ' + review.outgoing.name
         + (review.offer.sweeten ? ' and a draft pick.' : '.')
         + (saved ? '' : ' Save unconfirmed. Keep this page open and check your browser storage.'));
       setPage(0);
     } else setMessage('This deal is no longer available. Check the current roster and deadline.');
     setReview(undefined);
+    setSelection(undefined);
     setPreview(undefined);
   };
   if (preview && !stale) {
-    const { row: { player, teamId }, deals } = preview;
+    const filters = <>
+      <label className="block">Rank packages by
+        <select className={control} value={rank} onChange={e => { setRank(e.target.value as TargetRank); setOffset(0); }}>
+          <option value="value">Best trade value</option><option value="lineup">Best core lineup</option>
+          <option value="room">Most {budgetLabel.toLowerCase()}</option>
+          <option value="cost">Lowest contract change</option>
+        </select>
+      </label>
+      <div className="flex flex-wrap gap-x-4">
+        <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={keep}
+          onChange={e => { setKeep(e.target.checked); setOffset(0); }} />Keep all picks</label>
+        <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={cover}
+          onChange={e => { setCover(e.target.checked); setOffset(0); }} />No new lineup gaps</label>
+      </div>
+      {board.plan.protected.length > 0 && <p className="font-semibold">{board.plan.protected.length} protected · Edit in All targets</p>}
+    </>;
+    if (!selection) return <div className="space-y-2 px-3 pb-3">
+      <div className="flex items-center justify-between gap-1 border-t">
+        <h4 tabIndex={-1} ref={title} className="scroll-mt-24 text-sm font-bold">Compare targets</h4>
+        <button type="button" className={small} onClick={() => setPreview(undefined)}>All targets</button>
+      </div>
+      {filters}
+      <TradeComparison results={preview.results} rank={rank} cover={cover} keep={keep} budgetLabel={budgetLabel}
+        select={(row, deal) => {
+          setSelection(preview.results.find(result => result.row === row));
+          setOffset(0);
+          setReview(deal);
+        }} />
+    </div>;
+    const { row: { player, teamId }, deals } = selection;
     const ranked = rankedDeals(deals, rank, keep, cover);
     return <div className="space-y-2 px-3 pb-3">
       <div className="flex items-center justify-between gap-1 border-t pt-2">
         <div className="min-w-0 break-words"><h4 tabIndex={-1} ref={title} className="scroll-mt-24 text-sm font-bold">{player.name}</h4>
           <p>{teamId} · {player.pos} · {player.ovr} OVR{ratingMark?.(teamId, player.id)}</p>
           <p className="text-muted-foreground">Age {player.age} · {money(player.salary)}/yr</p></div>
-        <button type="button" className={small} onClick={() => review ? setReview(undefined) : setPreview(undefined)}>
-          {review ? 'All deals' : 'All targets'}
+        <button type="button" className={small} onClick={() => {
+          if (review) setReview(undefined);
+          else if (preview.comparison) setSelection(undefined);
+          else setPreview(undefined);
+        }}>
+          {review ? 'All deals' : preview.comparison ? 'Compare targets' : 'All targets'}
         </button>
       </div>
       {review ? <TradeFinderOfferDetails key={review.outgoing.id} outgoing={review.outgoing} offer={review.offer}
         teamLabel={label(myTeam)} partnerLabel={label(teamId)} season={league.season} budgetLabel={budgetLabel}
         incomingRatingMark={ratingMark?.(teamId, player.id)} onAccept={finish} confirmAtEnd />
-        : !deals.length ? <p role="status">No one-for-one swap with your active roster works under current trade and salary rules, even with an eligible pick.</p>
+        : !deals.length ? <p role="status">No one-for-one swap works under current trade and salary rules, even with an eligible pick.{board.plan.protected.length > 0 && ' Protected players were excluded.'}</p>
         : <>
-          <label className="block">Rank packages by
-            <select className={control} value={rank} onChange={e => { setRank(e.target.value as TargetRank); setOffset(0); }}>
-              <option value="value">Best trade value</option><option value="lineup">Best core lineup</option>
-              <option value="room">Most {budgetLabel.toLowerCase()}</option>
-            </select>
-          </label>
-          <div className="flex flex-wrap gap-x-4">
-            <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={keep}
-              onChange={e => { setKeep(e.target.checked); setOffset(0); }} />Keep all picks</label>
-            <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={cover}
-              onChange={e => { setCover(e.target.checked); setOffset(0); }} />No new lineup gaps</label>
-          </div>
+          {filters}
+          {rank === 'cost' && <p>Contract change compares all remaining salaries before tax, dead money or replacements.</p>}
           <p role="status" className="font-semibold">{ranked.length} of {deals.length} packages · {label(teamId)}</p>
           <p className="leading-relaxed text-muted-foreground">Choose who to send to review the deal. Core change sums the ratings of available starters at both positions. An empty slot counts as zero.</p>
           {ranked.slice(offset * size, (offset + 1) * size).map(deal => {
@@ -159,6 +217,7 @@ function TargetSearch<T>({ league, desk, saveKey, myTeam, label, roster, ratingM
                 <span className="text-primary">{p.pos} · {p.ovr} OVR</span></span>
               <span className="block text-muted-foreground">Age {p.age} · {money(p.salary)}/yr · {offer.sweeten
                 ? (offer.pickRound ? 'Round ' + offer.pickRound + ' pick' : 'Plus a pick') : 'No pick'}</span>
+              {rank === 'cost' && <CostChange deal={deal} />}
               <span className="flex flex-wrap justify-between gap-1 tabular-nums">
                 <span>Core {change > 0 ? '+' : ''}{change}</span>
                 {offer.finances && <span>{budgetLabel} {money(offer.finances.mine.after.room)}</span>}
@@ -171,13 +230,14 @@ function TargetSearch<T>({ league, desk, saveKey, myTeam, label, roster, ratingM
     </div>;
   }
 
-  const clubs = Object.keys(league.teams).filter(id => id !== myTeam).sort((a, b) => label(a).localeCompare(label(b)));
-  const rows = clubs.flatMap(teamId => roster(league.teams[teamId]).map(player => ({ teamId, player })));
   const targets = searchTargets(rows, label, query, club, position, order);
   const current = Math.min(page, Math.max(0, Math.ceil(targets.length / size) - 1));
-  return <div className="space-y-2 px-3 pb-3">
+  return <div ref={shortlist} tabIndex={-1} className="scroll-mt-24 space-y-2 px-3 pb-3 focus:outline-none">
     {(message || stale) && <p role="status" className="rounded-lg border bg-card p-2">{message || 'The league changed. Choose a target for updated offers.'}</p>}
     <p className="leading-relaxed text-muted-foreground">Pick a player from another club to see which swaps their GM would accept. You can review salaries and picks before agreeing.</p>
+    <Shortlist mine={mine} targets={board.targets} plan={board.plan} toggle={toggle} locked={locked}
+      compare={() => choose(board.targets, true)} />
+    {warning && <p role="alert">{warning}</p>}
     <input type="search" ref={back} aria-label="Find a trade target" placeholder="Player or team" className={control} value={query}
       onChange={e => { setQuery(e.target.value); setPage(0); }} />
     <label className="block">Target team<select className={control} value={club} onChange={e => { setClub(e.target.value); setPage(0); }}>
@@ -194,14 +254,22 @@ function TargetSearch<T>({ league, desk, saveKey, myTeam, label, roster, ratingM
     <p role="status" className="font-semibold">{targets.length ? targets.length + (targets.length === 1 ? ' active roster player' : ' active roster players') : 'No matches. Try a different name, team or position.'}</p>
     {targets.slice(current * size, (current + 1) * size).map(row => {
       const { player: p, teamId } = row;
-      return <button type="button" disabled={locked} key={teamId + '-' + p.id} aria-label={'Check deals for ' + p.name + ' from ' + teamId}
-        className="flex min-h-12 w-full items-center justify-between gap-2 rounded-lg border bg-card p-2.5 text-left hover:border-primary"
-        onClick={() => { setReview(undefined); choose(row); }}>
-        <span className="min-w-0 break-words"><b>{p.name}</b>
-          <span className="block text-muted-foreground">{teamId} · {p.pos} · Age {p.age} · {money(p.salary)}/yr{p.out ? ' · Injured' : ''}</span>
-        </span>
-        <b className="shrink-0 text-primary">{p.ovr} OVR{ratingMark?.(teamId, p.id)}</b>
-      </button>;
+      const saved = board.plan.targets.includes(p.id);
+      return <div key={teamId + '-' + p.id} className="flex items-stretch divide-x rounded-lg border bg-card">
+        <button type="button" aria-label={'Shortlist ' + p.name + ' from ' + teamId} aria-pressed={saved}
+          disabled={locked || (!saved && board.targets.length >= targetLimit)} onClick={() => toggle('targets', p.id)}
+          className={cn(small, 'grid min-w-11 place-items-center')}>
+          <Bookmark aria-hidden className={cn('size-4', saved && 'fill-current')} />
+        </button>
+        <button type="button" disabled={locked} aria-label={'Check deals for ' + p.name + ' from ' + teamId}
+          className="flex min-h-12 min-w-0 grow flex-wrap items-center justify-between gap-1 rounded-r-lg p-2.5 text-left hover:bg-primary/5"
+          onClick={() => choose([row], false)}>
+          <span className="min-w-0 break-words"><b>{p.name}</b>
+            <span className="block text-muted-foreground">{teamId} · {p.pos} · Age {p.age} · {money(p.salary)}/yr{p.out ? ' · Injured' : ''}</span>
+          </span>
+          <b className="shrink-0 text-primary">{p.ovr} OVR{ratingMark?.(teamId, p.id)}</b>
+        </button>
+      </div>;
     })}
     <Pages page={current} total={targets.length} change={setPage} />
   </div>;

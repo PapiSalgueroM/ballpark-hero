@@ -37,6 +37,11 @@ try {
     const [mine, partner] = Object.keys(league.teams);
     const outgoing = league.teams[mine].players[0];
     const incoming = league.teams[partner].players[0];
+    const guard = league.teams[mine].players[1];
+    guard.name = 'Ari Captain';
+    const others = Object.keys(league.teams).slice(2, 4).map(id => league.teams[id].players[0]);
+    others[0].name = 'Luka Higgins';
+    others[1].name = 'Tariq Fraser';
     Object.assign(outgoing, { age: 22, ovr: 99, out: 0, years: 3 });
     Object.assign(incoming, { name: 'André Garcia', age: 33, ovr: 65, salary: outgoing.salary, out: 0, years: 2 });
     const key = slug + '-save-v1';
@@ -95,18 +100,70 @@ try {
       await open();
       await review();
     }
+    const beforeLists = await read();
+    await activate(button('All deals'));
+    await activate(button('All targets'));
+    await activate(button('Shortlist André Garcia from ' + partner));
+    for (const target of others) {
+      await panel.getByLabel('Find a trade target').fill(target.name);
+      await activate(panel.getByRole('button', { name: 'Shortlist ' + target.name + ' from' }));
+    }
+    await activate(panel.locator('summary').filter({ hasText: 'Protect players' }));
+    await panel.getByLabel('Search your roster').fill('captain');
+    await panel.getByLabel('Protect Ari Captain').check();
+    await check('shortlist');
+    assert.equal(await read(), beforeLists);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await open();
+    assert.equal(await panel.getByRole('button', { name: /^Remove .* from shortlist/ }).count(), 3);
+    await activate(button('Compare shortlist'));
+    await panel.getByLabel('Rank packages by').selectOption('cost');
+    await panel.getByLabel('Keep all picks').check();
+    await check('compare');
+    assert.equal(await panel.getByRole('article').count(), 3);
+    if (i === 0) {
+      await panel.getByText(/^New lineup gap/).first().waitFor();
+      const protect = panel.getByLabel('No new lineup gaps');
+      await protect.check();
+      assert.equal(await panel.getByText(/^New lineup gap/).count(), 0);
+      await protect.uncheck();
+    }
+    const candidate = panel.getByRole('article').filter({ hasText: 'André Garcia' });
+    const sent = await candidate.locator('p').filter({ hasText: /^Send / }).locator('b').innerText();
+    const sentId = league.teams[mine].players.find(p => p.name === sent).id;
+    assert.notEqual(sentId, guard.id);
+    await activate(button('Review best deal for André Garcia'));
+    await panel.getByText(sent, { exact: true }).waitFor();
+    assert.equal(await read(), beforeLists);
     await activate(button('Confirm trade'));
     await panel.getByText(/^Acquired André Garcia/).waitFor();
     const saved = JSON.parse(await read());
     assert.equal(saved.titles, i === 0 ? 2 : 1);
     assert.equal(saved.league.teams[mine].players.filter(p => p.id === incoming.id).length, 1);
     assert.ok(!saved.league.teams[partner].players.some(p => p.id === incoming.id));
+    assert.ok(saved.league.teams[mine].players.some(p => p.id === guard.id));
+    assert.ok(saved.league.teams[partner].players.some(p => p.id === sentId));
     assert.deepEqual(saved.league.teams[mine].picks, league.teams[mine].picks);
     await page.reload({ waitUntil: 'domcontentloaded' });
     await open();
     await panel.getByText(/^No matches/).waitFor();
+    assert.equal(await panel.getByRole('button', { name: /^Remove .* from shortlist/ }).count(), 2);
+    const plan = await page.evaluate(k => JSON.parse(localStorage.getItem(k)), 'trade-plan-v1:' + key + ':' + mine);
+    assert.deepEqual(plan.targets, others.map(p => p.id));
+    assert.deepEqual(plan.protected, [guard.id]);
+    if (i === 1) {
+      await activate(button('Compare shortlist'));
+      const peer = await context.newPage();
+      await peer.route(origin + '/lists', route => route.fulfill({ contentType: 'text/html', body: '<title>Other list</title>' }));
+      await peer.goto(origin + '/lists');
+      await peer.evaluate(k => localStorage.removeItem(k), 'trade-plan-v1:' + key + ':' + mine);
+      await panel.getByText(/trade lists were updated/).waitFor();
+      assert.equal(await panel.getByRole('article').count(), 0);
+      assert.deepEqual(JSON.parse(await read()), saved);
+      await peer.close();
+    }
     assert.deepEqual(errors, []);
-    console.log('PASS', slug, width, 'search, comparison, confirmation and reload');
+    console.log('PASS', slug, width, 'search, protected roster, shortlist, comparison, confirmation and reload');
     await context.close();
   }
 } finally {
