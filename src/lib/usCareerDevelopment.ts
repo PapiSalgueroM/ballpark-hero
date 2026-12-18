@@ -1,9 +1,10 @@
+import { changeFilm, filmBonus, filmProgress, scoreFilm, type FilmAction, type FilmFocus, type FilmRecord } from './usCareerFilm';
 import type { UsCareerCore, UsCareerSeason, UsCareerSport } from './usCareerSport';
 
 type Sport = UsCareerSport['slug'];
-type BranchId = 'primary' | 'secondary';
+type BranchId = FilmFocus;
 export type UsDevelopmentLife = 'recovery' | 'film' | 'media';
-export type UsDevelopmentAction = { type: 'train'; branch: BranchId } | { type: 'life'; plan: UsDevelopmentLife | null };
+export type UsDevelopmentAction = FilmAction | { type: 'train'; branch: BranchId } | { type: 'life'; plan: UsDevelopmentLife | null };
 
 export interface UsCareerDevelopmentState {
   version: 1;
@@ -11,6 +12,7 @@ export interface UsCareerDevelopmentState {
   pos: string;
   points: number;
   ranks: Record<BranchId, number>;
+  film?: FilmRecord;
   life?: { year: number; plan: UsDevelopmentLife };
   last?: { year: number; notes: string[] };
 }
@@ -152,8 +154,9 @@ export function usCareerDevelopmentView(c: UsCareerCore, sport: Sport) {
   if (!tree) return null;
   const state = stateOf(c, sport);
   const points = state?.points ?? 1;
+  const film = filmProgress(state?.film, sport, c.pos);
   return {
-    points, maxPoints, campBonus: usCareerCampRating(c, sport) - c.ovr, lifeChoices, life: state ? lifeOf(state, c.year)?.id ?? null : null,
+    film, points, maxPoints, campBonus: usCareerCampRating(c, sport) - c.ovr, lifeChoices, life: state ? lifeOf(state, c.year)?.id ?? null : null,
     last: state?.last && Number.isInteger(state.last.year) && Array.isArray(state.last.notes)
       && state.last.notes.every(note => typeof note === 'string') ? state.last : null,
     branches: branches.map((id, index) => {
@@ -166,7 +169,7 @@ export function usCareerDevelopmentView(c: UsCareerCore, sport: Sport) {
           : rank === 2 && state?.ranks[other] === costs.length ? 'Your other specialization already has its trait.'
             : points < nextCost ? `Needs ${nextCost} development points.` : null;
       return { id, title, description, rating: ratingOf(c.ovr, rank), rank, maxRank: costs.length, nextCost, disabledReason, trait,
-        traitUnlocked: rank === costs.length, boost: Math.round(rateOf(c.ovr, rank) * 1000) / 10 };
+        traitUnlocked: rank === costs.length, boost: Math.round((rateOf(c.ovr, rank) + (film.focus === id ? filmBonus : 0)) * 1000) / 10 };
     }),
   };
 }
@@ -177,6 +180,11 @@ export function changeUsCareerDevelopment<T extends UsCareerCore>(c: T, sport: S
   if (!view) return c;
   const state: UsCareerDevelopmentState = stateOf(c, sport)
     ?? { version: 1, sport, pos: c.pos, points: 1, ranks: { primary: 0, secondary: 0 } };
+  if (action.type === 'read' || action.type === 'focus') {
+    const result = changeFilm(state.film, sport, c.pos, c.year, action, state.points < maxPoints);
+    if (!result) return c;
+    return { ...c, development: { ...state, film: result.film, points: state.points + Number(result.earned) } };
+  }
   if (action.type === 'train') {
     const branch = view.branches.find(option => option.id === action.branch);
     if (!branch || branch.disabledReason || branch.nextCost === null) return c;
@@ -192,8 +200,9 @@ export function applyUsCareerDevelopmentStats(c: DevelopmentAthlete, sport: Spor
   const tree = trees[sport][c.pos];
   if (!state || !tree || games <= 0) return;
   const line = stats as Record<string, number | undefined>;
+  const focus = state.film?.focus ? filmProgress(state.film, sport, c.pos).focus : null;
   for (const [index, id] of branches.entries()) {
-    const rate = rateOf(c.ovr, state.ranks[id]);
+    const rate = rateOf(c.ovr, state.ranks[id]) + (focus === id ? filmBonus : 0);
     if (rate <= 0) continue;
     for (const [key, cap, precision = 0] of tree[index][3]) {
       const old = line[key];
@@ -244,6 +253,12 @@ export function settleUsCareerDevelopment(c: UsCareerCore, sport: Sport, line: U
       notes.push(`Media work added $0.2M to your balance${fans > 0 ? ` and raised your fanbase by ${fans}` : ''}.`);
     }
   }
+  const film = filmProgress(state.film, sport, c.pos);
+  const session = film.sessions.at(-1);
+  if (session?.year === line.year) {
+    notes.push(`Film room · ${scoreFilm(session)} of ${session.answers.length} correct.${session.earned ? ' One point credited before camp.' : ''}`);
+  }
+  if (film.focus) notes.push('Anticipation · ' + trees[sport][c.pos][film.focus === 'primary' ? 0 : 1][0] + ' had a 2% bonus before caps.');
   const earned = points - state.points;
   if (earned > 0) notes.push(`Earned ${earned} development ${earned === 1 ? 'point' : 'points'}.`);
   else notes.push(state.points === maxPoints ? 'Your development point bank is full.' : 'Time at home used this season’s development time.');

@@ -11,6 +11,16 @@ Soccer Career, Club Manager, the four US pro career and front office pairs, Figh
 * US careers give each supported position two ranked skill paths. A player may take one capstone trait. Yearly off-field decisions affect training, health or income. Training is optional. A career with no development choices retains its original simulation path.
 * The four US front offices can search trades by age, annual salary, full remaining salary, contract length, rating, position and offered picks where permitted. The salary comparison uses the current annual amount until expiry and adds exercised NFL fifth-year options at their own rate. It excludes future extensions and replacement salaries. Projections include roster depth and both clubs' budgets. The NFL desk includes dead charges. NBA search checks future first-round availability. Each game applies its existing transaction rules when the player accepts an offer.
 
+### Film room in US My Career
+
+Open **Film room** below **Player development** in NFL, NBA, NHL or MLB My Career. Each season has two position reads and one team situation. Pick a call, read the coach’s explanation, then advance when ready. The 96 situations cover 29 positions. Players in similar roles share scenarios. Each position cycles through nine different situations over three consecutive years.
+
+* Your first answer to each situation saves immediately. Score at least two out of three to earn one extra development point before playing. The bank holds five points. Spend a point before the third answer if the bank is full.
+* Six distinct correct reads unlock **Anticipation**. Choose a position skill to add two percentage points to its effect before rounding and stat limits. The bonus carries into future seasons until you move it or select the same skill to remove it. Your base overall and camp rating stay unchanged.
+* **Review your reads** keeps your choices and coaching notes by season. Incomplete sessions retain correct reads toward mastery. The point reward requires all three answers in the same season.
+
+The order of plays and answers is independent of the season’s random draws. Run `node scripts/playCareerFilm.mjs` against the local production preview to test all four games, including a missed read, a mid-session reload, trait assignment and season settlement.
+
 ### Targeting a player in Front Office
 
 Open **Trades → Target a player** in NFL, NBA, MLB or NHL Front Office. Search the other active rosters by name, team or position. Sort by overall rating, age or annual salary. Choose a player to test each member of your active roster in a swap. The other GM must accept under that league's current trade rules. The search tries the player alone first, then adds a pick if required and allowed.

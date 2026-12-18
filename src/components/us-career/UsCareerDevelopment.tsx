@@ -1,9 +1,12 @@
-import { Activity, Dumbbell, Star } from 'lucide-react';
+import { lazy, Suspense } from 'react';
+import { Activity, Dumbbell, Film, Star } from 'lucide-react';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import type { UsCareerCore, UsCareerSport } from '@/lib/usCareerSport';
 import { usCareerDevelopmentView, type UsDevelopmentAction, type UsDevelopmentLife } from '@/lib/usCareerDevelopment';
+
+const FilmRoom = lazy(() => import('./FilmRoom'));
 
 export default function UsCareerDevelopment({ career, sport, disabled, onAction }: {
   career: UsCareerCore;
@@ -50,6 +53,7 @@ export default function UsCareerDevelopment({ career, sport, disabled, onAction 
                     <Star className="mt-0.5 h-3 w-3 shrink-0 text-primary" aria-hidden="true" />
                     {branch.traitUnlocked ? `Trait unlocked: ${branch.trait}` : `Rank 3 trait: ${branch.trait}`}
                   </p>
+                  {view.film.focus === branch.id && <p className="text-xs font-bold text-primary">Anticipation active</p>}
                   <div className="mt-auto">
                     {branch.nextCost !== null && (
                       <Button type="button" variant="outline" className="min-h-11 w-full whitespace-normal"
@@ -94,6 +98,17 @@ export default function UsCareerDevelopment({ career, sport, disabled, onAction 
                 </ul>
               </div>
             )}
+          </AccordionContent>
+        </AccordionItem>
+        <AccordionItem value="film" className="border-0 border-t">
+          <AccordionTrigger className="min-h-12 gap-2 text-left text-sm font-black">
+            <span className="flex flex-1 items-center gap-2"><Film aria-hidden className="size-4 text-primary" />Film room</span>
+            <span className="text-xs text-muted-foreground">{view.film.sessions.find(s => s.year === career.year)?.answers.length ?? 0}/3 reads</span>
+          </AccordionTrigger>
+          <AccordionContent>
+            <Suspense fallback={<p role="status">Opening film room…</p>}>
+              <FilmRoom key={career.year} year={career.year} pos={career.pos} sport={sport} view={view} disabled={lifeDisabled} onAction={onAction} />
+            </Suspense>
           </AccordionContent>
         </AccordionItem>
       </Accordion>

@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import UsCareerBoard from '@/components/us-career/UsCareerBoard';
+import { filmPlays } from '@/lib/usCareerFilm';
 import { keyedRng } from '@/lib/keyedRng';
 import { NFL_CAREER_SPORT } from '@/lib/nflCareerSport';
 import { NBA_CAREER_SPORT } from '@/lib/nbaCareerSport';
@@ -43,6 +44,42 @@ afterEach(() => {
 });
 
 describe('US Career development', () => {
+  it.each(sports)('$sport.label earns the trait, assigns it and applies only the chosen effect during real seasons', ({ sport, pos, team, stat, unchanged }) => {
+    let c = opening(sport, pos, team);
+    const original = c;
+    for (const year of [original.year - 1, original.year]) {
+      c = { ...c, year };
+      for (const [step, play] of filmPlays(sport.slug, pos, year).entries()) {
+        const action = { type: 'read', step, play, year, answer: 0 } as const;
+        c = changeUsCareerDevelopment(c, sport.slug, action);
+        expect(changeUsCareerDevelopment(c, sport.slug, action)).toBe(c);
+        c = JSON.parse(JSON.stringify(c));
+      }
+    }
+    expect(usCareerDevelopmentView(c, sport.slug)?.film.unlocked).toBe(true);
+    expect(c.development?.points).toBe(3);
+    const assign = (branch: 'primary' | 'secondary' | null) => ({ type: 'focus' as const, year: c.year, branch });
+    const primary = changeUsCareerDevelopment(c, sport.slug, assign('primary'));
+    const secondary = changeUsCareerDevelopment(primary, sport.slug, assign('secondary'));
+    expect(usCareerDevelopmentView(primary, sport.slug)?.branches.map(b => b.boost)).toEqual([2, 0]);
+    expect(usCareerDevelopmentView(secondary, sport.slug)?.branches.map(b => b.boost)).toEqual([0, 2]);
+    expect(changeUsCareerDevelopment(secondary, sport.slug, assign(null))).toEqual(c);
+    const seed = sport.slug + ' production with and without training';
+    const play = (player: typeof c) => sport.simSeason(structuredClone(player), 76, keyedRng(seed), true).line;
+    const ordinary = play(original);
+    expect(play(c)).toEqual(ordinary);
+    const improved = play(primary);
+    expect(improved[stat]).toBeGreaterThan(ordinary[stat]);
+    expect(improved[unchanged]).toBe(ordinary[unchanged]);
+    expect(improved.games).toBe(ordinary.games);
+    expect(improved.ovr).toBe(ordinary.ovr);
+    expect(play(secondary)[stat]).toBe(ordinary[stat]);
+    const retired = { ...primary, retired: true };
+    expect(changeUsCareerDevelopment(retired, sport.slug, assign(null))).toBe(retired);
+    const suspended = { ...primary, suspendedSeasons: 1 };
+    expect(changeUsCareerDevelopment(suspended, sport.slug, assign(null))).toBe(suspended);
+  });
+
   it.each(sports)('applies $sport.label training to the intended regular season stat', ({ sport, pos, team, stat, unchanged }) => {
     const career = opening(sport, pos, team);
     const trained = changeUsCareerDevelopment(career, sport.slug, { type: 'train', branch: 'primary' });
