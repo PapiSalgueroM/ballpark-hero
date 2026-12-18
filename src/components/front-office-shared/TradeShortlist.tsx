@@ -104,6 +104,7 @@ export function TradeComparison({ results, rank, keep, cover, future, budgetLabe
           </p>
           <div className="grid grid-cols-2 gap-2 rounded-lg bg-secondary/50 p-2 tabular-nums sm:grid-cols-4 [&_b]:block [&_b]:whitespace-nowrap">
             <span>Core change <b>{signed(lineupImpact(offer))}</b></span>
+            {best.partner && <span>Their core <b>{signed(best.partner.delta)}</b></span>}
             <span>Trade value <b>{signed(offer.gain)}</b></span>
             {offer.finances && <span>{budgetLabel} <b>{money(offer.finances.mine.after.room)}</b></span>}
             <CostChange deal={best} />

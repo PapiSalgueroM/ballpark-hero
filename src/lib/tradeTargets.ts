@@ -3,8 +3,8 @@ import { lineupImpact, type FinderOffer, type FinderPlayer, type FinderTarget } 
 import { salaryDelta } from './tradeShortlist';
 
 export type TargetRow = { teamId: string; player: FinderPlayer };
-export type TargetDeal = { outgoing: FinderPlayer; offer: FinderOffer; projection?: TradeProjection };
-export type TargetRank = 'value' | 'lineup' | 'room' | 'cost' | 'next' | 'later';
+export type TargetDeal = { outgoing: FinderPlayer; offer: FinderOffer; projection?: TradeProjection; partner?: { delta: number; gain: number; loss: number; gap: boolean } };
+export type TargetRank = 'value' | 'lineup' | 'room' | 'cost' | 'next' | 'later' | 'balance';
 
 const normalize = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '')
   .toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
@@ -36,7 +36,9 @@ export function targetDeals(roster: readonly FinderPlayer[], target: FinderTarge
 export function compareDeals(first: TargetDeal, second: TargetDeal, rank: TargetRank) {
   const a = first.offer, b = second.offer;
   const index = rank === 'next' ? 0 : 1;
-  const delta = rank === 'next' || rank === 'later'
+  const balance = (d: TargetDeal) => Math.min(lineupImpact(d.offer), d.partner?.delta ?? -Infinity);
+  const delta = rank === 'balance' ? balance(second) - balance(first)
+    : rank === 'next' || rank === 'later'
     ? (second.projection?.[index].core ?? -Infinity) - (first.projection?.[index].core ?? -Infinity)
     : rank === 'room' ? (b.finances?.mine.after.room ?? -Infinity) - (a.finances?.mine.after.room ?? -Infinity)
     : rank === 'lineup' ? lineupImpact(b) - lineupImpact(a)
