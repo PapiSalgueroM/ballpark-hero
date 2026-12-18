@@ -1,3 +1,4 @@
+import type { CounterBid } from '@/lib/usCareerCounter';
 import { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { RotationCampContext } from '@/components/us-career/RotationCampContext';
@@ -22,7 +23,7 @@ import { applyFaSigning, faLeverage, oneYearWindow } from '@/lib/usCareerFreeAge
 import type { FaWindow } from '@/lib/usCareerFreeAgency';
 import FreeAgencyPanel from '@/components/us-career/FreeAgencyPanel';
 /* Round 207: the extension talk, shared engine and shared card. */
-import { extensionDue, type ExtensionTalk } from '@/lib/usCareerExtension';
+import { extensionDue, extensionLeverage, type ExtensionTalk } from '@/lib/usCareerExtension';
 import { acknowledgeMarketWheel, declineMarketExtension, extensionMarketProbabilities, freeAgencyMarketProbabilities, openMarketExtension, openMarketFreeAgency, pushMarketExtension, pushMarketFreeAgency, restoreMarketTalk, type UsCareerMarketTalk } from '@/lib/usCareerMarket';
 import ExtensionCard from '@/components/us-career/ExtensionCard';
 // Round 186: the season curtain, shared engine and shared card.
@@ -1171,11 +1172,11 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     persist(c, 'season', teamQuality);
   };
 
-  const pushExt = () => {
+  const pushExt = (bid?: CounterBid) => {
     if (talkMovedElsewhere()) return;
     const held = marketRef.current;
     if (!career || held?.kind !== 'extension' || held.declined || held.talk.pushed || !held.talk.offer) return;
-    const next = pushMarketExtension(held, sport.extPushArgs(career, Math.random));
+    const next = pushMarketExtension(held, sport.extPushArgs(career, Math.random), bid);
     if (next === held) return;
     setMarketTalk(next);
     persist(career, 'extension', teamQuality);
@@ -1213,12 +1214,12 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     setPhase('season');
     persist(c, 'season', offer.quality);
   };
-  const pushFa = (idx: number) => {
+  const pushFa = (idx: number, bid?: CounterBid) => {
     if (talkMovedElsewhere()) return;
     const held = marketRef.current;
     if (!career || held?.kind !== 'freeagency' || !held.window.offers[idx] || held.window.offers[idx].pushed || held.window.offers[idx].gone || (held.wheel && !held.wheel.seen)) return;
     const args = sport.faPushArgs(career, Math.random);
-    const next = pushMarketFreeAgency(held, idx, isFarewellSeason(career.retirement, career.year) ? { ...args, maxYears: 1 } : args);
+    const next = pushMarketFreeAgency(held, idx, isFarewellSeason(career.retirement, career.year) ? { ...args, maxYears: 1 } : args, bid);
     if (next === held) return;
     setMarketTalk(next);
     persist(career, 'freeagency', teamQuality);
@@ -2145,7 +2146,8 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
 
       {phase === 'extension' && extTalk ? (
         <div ref={revealRef}>
-          <ExtensionCard talk={extTalk} seasonWord={sport.seasonWord} onPush={pushExt} onSign={signExt} onDecline={declineExt} wheel={marketTalk?.wheel} onWheelContinue={acknowledgeMarket} odds={extensionMarketProbabilities(sport.extPushArgs(career, Math.random))}
+          <ExtensionCard leverage={extensionLeverage(sport.extPushArgs(career, Math.random))}
+            talk={extTalk} seasonWord={sport.seasonWord} onPush={pushExt} onSign={signExt} onDecline={declineExt} wheel={marketTalk?.wheel} onWheelContinue={acknowledgeMarket} odds={extensionMarketProbabilities(sport.extPushArgs(career, Math.random))}
             why={extTalk.offer || extTalk.pulled ? null : noOfferWhy({ age: career.age, ovr: career.ovr, cliffAge: sport.extPushArgs(career, Math.random).cliffAge, market: extTalk.market })}
             lastSeason={seasonAheadIsLast(career, sport.shouldRetire)}
             retire={retireFromMarket('Retire now')} />
@@ -2153,7 +2155,8 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
       ) : phase === 'freeagency' && faWindow ? (
         <div ref={revealRef}>
           {tradeReceipt && <p className="mb-2 rounded-lg border border-border px-3 py-2 text-sm" role="status">{tradeReceipt}</p>}
-          <FreeAgencyPanel window={faWindow} sportNoun={sport.faSportNoun} talkLine={talkLine} onPush={pushFa} onSign={signFa} wheel={marketTalk?.wheel} onWheelContinue={acknowledgeMarket} compare reviewSigning={sport.slug === 'nba' || sport.slug === 'nfl'} odds={faWindow.offers.map((_, index) => freeAgencyMarketProbabilities(faWindow, index, sport.faPushArgs(career, Math.random)))}
+          <FreeAgencyPanel custom={{ leverage: faLeverage(sport.faPushArgs(career, Math.random)), maxYears: isFarewellSeason(career.retirement, career.year) ? 1 : 5 }}
+            window={faWindow} sportNoun={sport.faSportNoun} talkLine={talkLine} onPush={pushFa} onSign={signFa} wheel={marketTalk?.wheel} onWheelContinue={acknowledgeMarket} compare reviewSigning={sport.slug === 'nba' || sport.slug === 'nfl'} odds={faWindow.offers.map((_, index) => freeAgencyMarketProbabilities(faWindow, index, sport.faPushArgs(career, Math.random)))}
             contact={sport.freeAgencyContact ? { teams: sport.freeAgencyContact.teams(career), chance: faLeverage(sport.faPushArgs(career, Math.random)), onContact: contactFaTeam } : undefined} />
           {!(marketTalk?.wheel && !marketTalk.wheel.seen) && retireFromMarket('Retire instead')}
         </div>

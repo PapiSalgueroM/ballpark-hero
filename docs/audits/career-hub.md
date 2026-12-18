@@ -2,6 +2,13 @@
 
 The home page links to [/career-hub](../../src/pages/CareerHub.tsx). The [directory](../../src/lib/careerWorld/catalog.ts) has 16 entries across 14 site categories. College basketball and football each have a card, as do boxing and mixed martial arts. Each card offers a playing role and a management role.
 
+## Career paths and live decisions
+
+- Finish an athlete season in any of the ten Career Hub circuits, then open **View management jobs**. Management starts in its own empty slot. The original career stays playable. A return to the former team starts with high trust. A rebuilding job starts with more XP. A top-third finish opens a contender job. Seasons, titles and training in the athlete’s best skill earn up to 75 extra starting XP. The manager retains a copy of the athlete’s record and starts a fresh competition.
+- In Formula racing and stock car racing, select **Run qualifying** to lock training and setup. The grid uses the race’s actual qualifying draws. Formula drivers select starting tyres and then pace at 30% distance. Stock cars race one stage per call. Managers can issue separate calls for both cars. Call history reconstructs race progress on reload. A single settlement records the finish, stage and sprint points, rewards and costs.
+- In all four US Front Office games, open **Trades → Target a player → Find a trade partner**. Look for different-position swaps that improve your core without opening a gap for either side. Check a group of up to twelve proposals against actual club rules. Review each side’s starter gains and replacement costs before confirming. The search omits unavailable players and respects your protected list.
+- In NFL, NBA, MLB and NHL My Career, use **Set your own counteroffer** during extension or free agency talks. Ask for a raise in five-point steps up to 20%, up to two extra years, or both. Offers stay within five years. A farewell season stays at one. The club can accept, hold or withdraw. The incumbent free agent offer and final live free agent offer cannot be withdrawn. Sending terms spends the same single negotiation as the standard push. Unsent requests have no effect.
+
 ## Existing games
 
 Soccer Career, Club Manager, the four US pro career and front office pairs, Fight Career and Fight Promoter keep their existing routes and saves. The full college Dynasty games and the existing Aussie Rules and Rugby League manager games also remain available directly from the directory.

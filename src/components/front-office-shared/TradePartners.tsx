@@ -11,6 +11,7 @@ export default function TradePartners({ mine, eligible, rows, slots, locked, che
   mine: readonly FinderPlayer[]; eligible: FinderPlayer[]; rows: TargetRow[]; slots: FinderDepthSlots;
   locked: boolean; notice: string; check: (fits: Fit[], keep: boolean) => void;
 }) {
+  const [checked, setChecked] = useState('');
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState('');
   const [order, setOrder] = useState<PartnerOrder>('balanced');
@@ -21,6 +22,7 @@ export default function TradePartners({ mine, eligible, rows, slots, locked, che
   const current = Math.min(page, Math.max(0, Math.ceil(fits.length / perPage) - 1));
   const start = current * perPage;
   const batch = fits.slice(start,start + perPage);
+  const signature = JSON.stringify([keep, batch.map(x => [x.row.player.id, x.send.id])]);
   return <section className="rounded-xl border bg-background px-3">
     <button type="button" className="flex min-h-12 w-full items-center gap-2 text-left font-bold" aria-expanded={open}
       onClick={() => setOpen(!open)}><ArrowLeftRight size={16} className="text-primary" />Find a trade partner
@@ -51,8 +53,8 @@ export default function TradePartners({ mine, eligible, rows, slots, locked, che
         </div>
         <p className="text-muted-foreground">Check this group against the other GMs’ trade rules, contracts and finances. You can review any accepted proposal before confirming.</p>
         <button type="button" disabled={locked} className="min-h-11 w-full rounded-lg bg-primary px-2 font-bold text-primary-foreground disabled:opacity-50"
-          onClick={() => check(batch, keep)}>Check {batch.length} {batch.length === 1 ? 'swap' : 'swaps'} with GMs</button>
-        {notice && <p role="status" className="font-semibold">{notice}</p>}
+          onClick={() => { setChecked(signature); check(batch, keep); }}>Check {batch.length} {batch.length === 1 ? 'swap' : 'swaps'} with GMs</button>
+        {notice && checked === signature && <p role="status" className="font-semibold">{notice}</p>}
         {fits.length > perPage && <div className="flex justify-between font-semibold text-primary">
           <button className="min-h-11 disabled:opacity-40" type="button" disabled={!current} onClick={() => setPage(current-1)}>Previous group</button>
           <button className="min-h-11 disabled:opacity-40" type="button" disabled={start+batch.length >= fits.length} onClick={() => setPage(current+1)}>Next group</button>
