@@ -1,4 +1,5 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
+import { nflRecordMatch } from '@/lib/nflConnect4Records';
 import { makeFirstDraw } from '@/lib/firstDraw';
 import { getRandomConnect4Board } from '@/data/nflConnect4Boards';
 import { useGameCompletion } from '@/hooks/useGameCompletion';
@@ -102,6 +103,7 @@ export function useNflConnect4() {
   const [phase, setPhase] = useState<Connect4Phase>('playing');
   const [winInfo, setWinInfo] = useState<Connect4WinInfo | null>(null);
   const [isValidating, setIsValidating] = useState(false);
+  const validationInFlight = useRef(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [selectedCol, setSelectedCol] = useState<number | null>(null);
   const [usedPlayers, setUsedPlayers] = useState<Set<string>>(new Set());
@@ -114,7 +116,7 @@ export function useNflConnect4() {
 
   const selectColumn = useCallback(
     (col: number) => {
-      if (phase !== 'playing') return;
+      if (phase !== 'playing' || validationInFlight.current) return;
       const row = getLowestEmptyRow(grid, col);
       if (row === null) return; // column full
       setSelectedCol(col);
@@ -125,11 +127,12 @@ export function useNflConnect4() {
 
   const submitPlayer = useCallback(
     async (playerName: string) => {
-      if (selectedCol === null || phase !== 'playing') return;
+      if (selectedCol === null || phase !== 'playing' || validationInFlight.current) return;
       const targetRow = getLowestEmptyRow(grid, selectedCol);
       if (targetRow === null) return;
 
       const trimmed = playerName.trim();
+      if (!trimmed) return;
       const normalized = normalizeName(trimmed);
 
       // Check duplicate
@@ -138,6 +141,7 @@ export function useNflConnect4() {
         return;
       }
 
+      validationInFlight.current = true;
       setIsValidating(true);
       setValidationError(null);
 
@@ -147,42 +151,57 @@ export function useNflConnect4() {
       let displayName = trimmed;
 
       try {
-        const resp = await fetch(
-          `${SUPABASE_URL}/functions/v1/nfl-connect4-validate`,
-          {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
-            },
-            body: JSON.stringify({
-              playerName: trimmed,
-              columnAttribute: colAttr,
-              rowAttribute: rowAttr,
-            }),
-          }
-        );
-
-        const result = await resp.json();
-
-        if (!result.valid) {
-          /* The reason may be an object keyed by the two attributes (a
-             records or cache decided refusal), never render it raw. */
-          setValidationError(
-            normalizeValidationReason(result.reason, `${trimmed} doesn't match both "${colAttr}" and "${rowAttr}"`)
+        const known = nflRecordMatch(normalized, colAttr, rowAttr);
+        if (known) {
+          displayName = known;
+        } else {
+          const resp = await fetch(
+            `${SUPABASE_URL}/functions/v1/nfl-connect4-validate`,
+            {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
+              },
+              body: JSON.stringify({
+                playerName: trimmed,
+                columnAttribute: colAttr,
+                rowAttribute: rowAttr,
+              }),
+            }
           );
-          setIsValidating(false);
-          return;
-        }
 
-        // Use the full proper name from AI if available
-        if (result.fullName) displayName = result.fullName;
+          if (!resp.ok) {
+            setValidationError(resp.status === 429
+              ? 'The answer checker is busy. Try again in a minute.'
+              : "Couldn't verify your answer right now. Try again.");
+            return;
+          }
+
+          const result = await resp.json();
+          if (result?.valid !== true || result.unverified === true) {
+            /* The reason may be an object keyed by the two attributes (a
+               records or cache decided refusal), never render it raw. */
+            const fallback = result?.valid === false && !result.unverified
+              ? `${trimmed} doesn't match both "${colAttr}" and "${rowAttr}"`
+              : "Couldn't verify your answer right now. Try again.";
+            setValidationError(
+              normalizeValidationReason(result?.reason, fallback)
+            );
+            return;
+          }
+
+          // Use the full proper name from AI if available
+          if (typeof result.fullName === 'string' && result.fullName.trim()) displayName = result.fullName.trim();
+        }
       } catch {
         // FAIL CLOSED: a network/parse failure must NOT let an unchecked answer
         // through, reject with a retry message instead of placing the piece.
-        setValidationError("Couldn't verify your answer right now, please try again.");
-        setIsValidating(false);
+        setValidationError("Couldn't verify your answer right now. Try again.");
         return;
+      } finally {
+        validationInFlight.current = false;
+        setIsValidating(false);
       }
 
       // Re-check duplicate against the resolved display name too, in case the
@@ -190,7 +209,6 @@ export function useNflConnect4() {
       const normalizedDisplayName = normalizeName(displayName);
       if (usedPlayers.has(normalizedDisplayName)) {
         setValidationError(`${displayName} has already been used!`);
-        setIsValidating(false);
         return;
       }
 
@@ -215,20 +233,20 @@ export function useNflConnect4() {
       }
 
       setSelectedCol(null);
-      setIsValidating(false);
       setValidationError(null);
     },
     [selectedCol, grid, currentTeam, phase, board, usedPlayers]
   );
 
   const skipTurn = useCallback(() => {
-    if (phase !== 'playing') return;
+    if (phase !== 'playing' || validationInFlight.current) return;
     setCurrentTeam((t) => (t === 'red' ? 'blue' : 'red'));
     setSelectedCol(null);
     setValidationError(null);
   }, [phase]);
 
   const resetGame = useCallback(() => {
+    if (validationInFlight.current) return;
     setBoard(getRandomConnect4Board());
     setGrid(createEmptyGrid());
     setCurrentTeam('red');

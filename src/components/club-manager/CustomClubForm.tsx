@@ -1,3 +1,4 @@
+import { PlayerNation } from './PlayerNation';
 import { useMemo, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { ChevronLeft, Sparkles } from 'lucide-react';
@@ -95,7 +96,7 @@ export function CustomClubForm({ leagueName, leagueId, eraId, onBack, onCreate }
     setFounders(current => {
       const next = { ...current };
       const edited = { ...current[founderSlot], ...change };
-      if (edited.name || edited.age || edited.secondary) next[founderSlot] = edited;
+      if (edited.name || edited.age || edited.secondary || edited.nation) next[founderSlot] = edited;
       else delete next[founderSlot];
       return next;
     });
@@ -292,6 +293,7 @@ export function CustomClubForm({ leagueName, leagueId, eraId, onBack, onCreate }
                 <input className="bg-secondary border border-border rounded-lg p-2" maxLength={32} placeholder={founder.name}
                   value={edit?.name ?? ''} onChange={e => changeFounder({ name: e.target.value || undefined })} />
               </label>
+              <PlayerNation value={edit?.nation} onChange={nation => changeFounder({ nation: nation || undefined })} />
               {edit?.name && founder.name !== edit.name.trim().replace(/ +/g, ' ') && (
                 <p role="status" className="text-xs text-muted-foreground">{!validCustomFounderName(edit.name)
                   ? 'Enter 2 to 32 letters with normal name punctuation.' : customFounderNameTaken(edit.name, eraId)

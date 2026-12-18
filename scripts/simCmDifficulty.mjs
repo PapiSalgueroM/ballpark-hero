@@ -252,7 +252,7 @@ const code = src => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*
 /* ---- bundles: this tree, the base tree (BASE_ROOT) and any control's edit, never src ---- */
 const PATCHES = {
   leak: { file: 'clubManagerStart.ts', from: "  return readLevel(o && typeof o === 'object' ? o.difficulty : undefined);", to: "  return readLevel(o && typeof o === 'object' && o.difficulty !== undefined ? o.difficulty : 'hard');" },
-  clause: { file: 'clubManager.ts', from: '  return Math.max(1, Math.round(base * mult * 10) / 10, mp.price);', to: '  return Math.max(1, Math.round(base * mult * 10) / 10);' },
+  clause: { file: 'clubManager.ts', from: '  const fee = Math.max(1, Math.round(base * mult * 10) / 10, mp.price);', to: '  const fee = Math.max(1, Math.round(base * mult * 10) / 10);' },
   /* A merge that drops the dials from a mid season move (review of 2026-10-17: nothing saw it). */
   nojoin: { file: 'clubManagerCalendar.ts', from: '  return applyNewJobDials(joined);', to: '  return joined;' },
   /* Round 1512: a load that rewrites a level (Impossible read back as Hard), the migration decision 1 forbids. */

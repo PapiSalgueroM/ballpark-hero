@@ -8,7 +8,7 @@ import {
   marketForScreen, buyPlayer, autoPickXI, nextFixture, sortedLeagueTable,
   leaguePosition, currentSeasonScore, saveCareer, loadCareer, clearCareer, savedCareerEraId, savedCareerFixtureKey, leagueOf,
   startNegotiation, startBuybackNegotiation, buybackOptionsOf, makeOffer, offerTerms, exerciseLoanOption, breakLoan, recallLoanedPlayer, walkAway, respondApproach, expandGround, buyWageRoom, wageCapOf,
-  enterWilderness, wildernessWeek, acceptWildernessJob, takeNationJob, leaveNationJob, setNationMentality, payClause, loanIn, acceptBid, rejectBid,
+  enterWilderness, wildernessWeek, acceptWildernessJob, applyForNationJob, takeNationJob, leaveNationJob, setNationMentality, payClause, loanIn, acceptBid, rejectBid,
   answerMessage, setTransferStatus, loanOutPlayer, renewContract, renewContractWithClause,
   offerPlayingTimeAgreement, revisePlayingTimeAgreement,
   upgradeAcademy, hireScout, recallScout, promoteProspect, releaseProspect, setTrainingPlan, setShortTurnaroundRecovery,
@@ -145,6 +145,7 @@ import { saveFence, fenceKeyOf } from '@/lib/saveFence';
 import { setNationalSquad, setNationalXI, type NationalSquad, type NationalXI } from '@/lib/clubManagerNationalXI';
 import { playNationalQualifier } from '@/lib/clubManagerNationalQualifiers';
 import { playNationalFinal } from '@/lib/clubManagerNationalFinals';
+import { actOnOffseasonFriendly, type FriendlyAction } from '@/lib/clubManagerFriendlies';
 import { SAVE_KEY } from '@/lib/clubManager';
 import { setAsideSave, browserStorage, SET_ASIDE_SLOT_KEY } from '@/lib/brokenSaveRecovery';
 import { CONTINUE_SAVES } from '@/data/continueSaves';
@@ -1226,8 +1227,8 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
   }, [career, canSettle, settleSeason]);
 
   const nextSeason = useCallback((acceptOfferClub?: string) => {
-    if (!career) return;
-    const source = !movedOn() && career.pendingSummary
+    if (!career || !canSettle(career)) return;
+    const source = career.pendingSummary
       ? captureClubManagerCheckpoint(browserStorage(), ownSlot.current, career)
       : null;
     const s = startNextSeason(career, acceptOfferClub);
@@ -1235,12 +1236,22 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     const next = beginClubManagerSeason(s);
     forgetRollover();
     rollover.current = source && next.season === source.season + 1 ? { next, source } : null;
+    careerRef.current = next;
     setCareer(next);
     setSummary(null);
     setReport(null);
     setActiveTab('overview');
     setPhase('hub');
-  }, [career, movedOn, forgetRollover]);
+  }, [career, canSettle, forgetRollover]);
+
+  const commitFriendly = useCallback((expected: CareerState, action: FriendlyAction): boolean => {
+    if (phase !== 'seasonEnd' || !canSettle(expected)) return false;
+    const next = actOnOffseasonFriendly(expected, action);
+    if (!next || !persist(next)) return false;
+    careerRef.current = next;
+    setCareer(next);
+    return true;
+  }, [phase, canSettle, persist]);
 
   const playNextNationalQualifier = useCallback((fixtureId: string): boolean => {
     const now = careerRef.current;
@@ -1506,6 +1517,9 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     return true;
   }, [phase, holdsActiveSlot, movedOn, persist]);
 
+  const applyNation = useCallback((expected: CareerState) =>
+    commitClubAction(current => current === expected ? applyForNationJob(current) : null), [commitClubAction]);
+
   const acceptIncomingBid = useCallback((playerId: string, structure?: 'buyback') => {
     if (structure === undefined) {
       acceptCashBid(playerId);
@@ -1554,8 +1568,8 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
   }, [phase, holdsActiveSlot, movedOn, persist]);
 
   /* ---------- Round 105: contracts ---------- */
-  const renew = useCallback((playerId: string) => {
-    setCareer(prev => (prev ? renewContract(prev, playerId) ?? prev : prev));
+  const renew = useCallback((playerId: string, years?: number) => {
+    setCareer(prev => (prev ? renewContract(prev, playerId, years) ?? prev : prev));
   }, []);
 
   /* Round 619: end a deal early. The settlement is written on the save and
@@ -1571,8 +1585,8 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
   }, []);
 
   /* Round 193: the clause renewal, cheaper wage for an exit door. */
-  const renewWithClause = useCallback((playerId: string) => {
-    setCareer(prev => (prev ? renewContractWithClause(prev, playerId) ?? prev : prev));
+  const renewWithClause = useCallback((playerId: string, years?: number) => {
+    setCareer(prev => (prev ? renewContractWithClause(prev, playerId, years) ?? prev : prev));
   }, []);
 
   /* ---------- Round 127: squad roles and playing time promises ---------- */
@@ -1608,8 +1622,8 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     setCareer(prev => (prev ? recallScout(prev, scoutId) : prev));
   }, []);
 
-  const promote = useCallback((prospectId: string) => {
-    setCareer(prev => (prev ? promoteProspect(prev, prospectId) ?? prev : prev));
+  const promote = useCallback((prospectId: string, years?: number) => {
+    setCareer(prev => (prev ? promoteProspect(prev, prospectId, years) ?? prev : prev));
   }, []);
 
   const release = useCallback((prospectId: string) => {
@@ -1832,10 +1846,10 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     setCustomShape, setFormationIndex, setMentality, setTeamInstructions, setXiSlot, swapXiSlots, autoPick, setShirtNumber,
     saveMatchPlan, applyMatchPlan, deleteMatchPlan,
     setSlotDuty, assignSetPiece, autoPickSetPieces, setShootoutOrder: setShootoutOrderIds, retrain, stopRetrain,
-    play, quickPlay, continueFromReport, nextSeason, playNextNationalQualifier, playNextNationalFinal,
+    play, quickPlay, continueFromReport, nextSeason, playNextNationalQualifier, playNextNationalFinal, commitFriendly,
     buy,
     negotiate, offer, walk, proposeTerms, buyLoanee, endLoanEarly, recallLoanee, answerApproach, setTickets, setConcessions, addWageRoom, expandStadium, takeSponsor, pushSponsorOffer, buyFacility, waitAWeek, takeJob, acceptNation, resignNation, setNationalTactics, saveNationalXI, saveNationalSquad, dismissNegotiation, clause, loan,
-    appointStaff, payOffStaff, matchStaff, letStaffGo, spendPoint, updateManager,
+    appointStaff, payOffStaff, matchStaff, letStaffGo, spendPoint, updateManager, applyNation,
     setCurrency, setNationJobs, setStrictness, turnOnNoSack, setDifficulty,
     applySandboxEdit: (expected: CareerState, edit: SandboxEdit) =>
       commitClubAction(current => current === expected ? editSandbox(current, edit) : null),

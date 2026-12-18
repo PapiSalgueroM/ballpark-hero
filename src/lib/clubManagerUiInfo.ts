@@ -45,5 +45,6 @@ export const DUTY_INFO: Record<Duty, { label: string; blurb: string }> = {
   insideForward: { label: 'Inside forward', blurb: 'Cuts in off the flank looking for the goal himself.' },
   poacher: { label: 'Poacher', blurb: 'Lives in the box and finishes what comes his way.' },
   targetMan: { label: 'Target man', blurb: 'Holds it up and brings the others into play.' },
+  primaryFinisher: { label: 'Primary finisher', blurb: 'Stay high and attack the box. More shots, fewer assists and less defensive cover.' },
   falseNine: { label: 'False nine', blurb: 'Drops into midfield and pulls the defence out of shape.' },
 };

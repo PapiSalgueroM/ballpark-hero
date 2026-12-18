@@ -270,7 +270,7 @@ export function useTransferPath(): TransferPathState {
         const cur = queue.shift()!;
         const keys = playerToClubSeasons.get(cur);
         if (!keys) continue;
-        for (const { name: nb, club } of linkedFrom(seasonIndex, keys)) {
+        for (const { name: nb, club } of linkedFrom(seasonIndex, keys, cur)) {
           const identity = identityOf(nb);
           // Keep the puzzle's exact endpoint and reject paths through a second label for it.
           if (seen.has(identity) || (identity === targetIdentity && nb !== to)) continue;

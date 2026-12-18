@@ -352,6 +352,13 @@ const PlayerBingo = () => {
                 </p>
               </section>
               <section>
+                <h3 className="font-bold text-foreground mb-2">Market value squares</h3>
+                <p className="text-muted-foreground">
+                  Use the latest market value in our records, in US dollars. A past peak or a transfer fee
+                  alone does not qualify a player for a higher value square.
+                </p>
+              </section>
+              <section>
                 <h3 className="font-bold text-foreground mb-2">Club squares</h3>
                 <p className="text-muted-foreground">
                   Played for (a club), One-club man and Played for 4+ clubs count senior first teams only,

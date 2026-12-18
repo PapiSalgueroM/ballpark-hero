@@ -47,17 +47,19 @@ function expectQuote(container: HTMLElement, career: CareerState, id: string, ki
 }
 
 function CommittingContracts({ initial, onRenew, onClause, observe }: {
-  initial: CareerState; onRenew: (id: string) => void; onClause: (id: string) => void; observe: (career: CareerState) => void;
+  initial: CareerState; onRenew: (id: string, years?: number) => void; onClause: (id: string, years?: number) => void; observe: (career: CareerState) => void;
 }) {
   const [career, setCareer] = useState(initial);
   observe(career);
-  return <ContractsCard career={career} onRenew={id => {
-    onRenew(id);
-    const next = renewContract(career, id);
+  return <ContractsCard career={career} onRenew={(id, years) => {
+    if (years === undefined) onRenew(id);
+    else onRenew(id, years);
+    const next = renewContract(career, id, years);
     if (next) setCareer(next);
-  }} onRenewWithClause={id => {
-    onClause(id);
-    const next = renewContractWithClause(career, id);
+  }} onRenewWithClause={(id, years) => {
+    if (years === undefined) onClause(id);
+    else onClause(id, years);
+    const next = renewContractWithClause(career, id, years);
     if (next) setCareer(next);
   }} />;
 }
@@ -66,6 +68,29 @@ beforeEach(() => localStorage.clear());
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe('Club Manager contract preview', () => {
+  it('quotes a selected early extension, pays it once and keeps it when the save is reopened', () => {
+    const { career, id } = fixture();
+    career.budget = 150;
+    const man = career.squad.find(p => p.id === id)!;
+    man.age = 21;
+    man.contractYears = 3;
+    let observed = career;
+    const onRenew = vi.fn();
+    const view = render(<CommittingContracts initial={career} onRenew={onRenew} onClause={vi.fn()} observe={state => { observed = state; }} />);
+    fireEvent.change(view.getByLabelText('Extend a contract early'), { target: { value: id } });
+    const row = view.container.querySelector<HTMLElement>(`[data-cm-early-renewal="${id}"]`)!;
+    const picker = within(row).getByRole('combobox', { name: `Contract length for ${man.name}` });
+    expect(within(picker).queryByRole('option', { name: '3 years' })).toBeNull();
+    fireEvent.change(picker, { target: { value: '8' } });
+    const terms = renewalTerms(man, 8);
+    expect(preview(row, id, 'plain')).toHaveTextContent(`8 years at ${terms.wage}k a week. ${moneyIn(career)(terms.fee)} to sign.`);
+    fireEvent.click(within(row).getByRole('button', { name: /^Extend ·/ }));
+    expect(onRenew).toHaveBeenCalledExactlyOnceWith(id, 8);
+    expect(observed.budget).toBeCloseTo(career.budget - terms.fee);
+    expect(renewContract(observed, id, 8)).toBeNull();
+    expect(saveCareer(observed)).toBe(true);
+    expect(loadCareer()?.squad.find(p => p.id === id)).toMatchObject({ contractYears: 8, wage: terms.wage });
+  });
   it('shows both complete real renewal quotes without mutating career or saving', () => {
     const { career, id } = fixture(), before = JSON.stringify(career);
     const onRenew = vi.fn(), onClause = vi.fn(), writes = vi.spyOn(Storage.prototype, 'setItem');

@@ -4,6 +4,7 @@ import { acceptOffer, advanceProSeason, FALLBACK_CLUBS, initCareer, type CareerS
 import { keyedRng } from '@/lib/keyedRng';
 import { parseSoccerCareerSave, serializeSoccerCareerSave } from '@/lib/soccerCareerSave';
 import { careerCompetitionRecords, careerRecordBook } from '@/lib/soccerCareerRecords';
+import { recordedClubGoals } from '@/lib/soccerCareerClubGoals';
 import CareerRecordsSheet from '@/components/soccer-career/CareerRecordsSheet';
 
 function row(extra: Partial<SeasonRecord> = {}): SeasonRecord {
@@ -18,6 +19,21 @@ const career = (seasons: SeasonRecord[]) => source(seasons) as CareerState;
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe('Soccer Career record book', () => {
+  it('uses a matching older campaign without changing the save or adding it to an already sufficient total', () => {
+    const season = Object.freeze(row({ year: 2018, club: 'Liverpool', goals: 0 }));
+    const match = { opponent: 'PSG', round: 'Final', leg: 1, home: false, goalsFor: 3, goalsAgainst: 0, playerGoals: 3, won: true };
+    const run = { qualified: true, seasonYear: 2018, club: 'Liverpool', result: 'Winner', playerGoals: 3, isTopScorer: false, matches: [match] };
+    const c = Object.freeze({ ...source([season]), lastUCLResult: run });
+    expect(careerRecordBook(c).totals.goals).toBe(3);
+    expect(recordedClubGoals(c, { ...season, goals: 14 })).toBe(14);
+    expect(recordedClubGoals(c, { ...season, year: 2019 })).toBe(0);
+    expect(recordedClubGoals(c, { ...season, club: 'Chelsea' })).toBe(0);
+    expect(recordedClubGoals({}, season)).toBe(0);
+    expect(recordedClubGoals({ lastUCLResult: { ...run, playerGoals: 4 } }, season)).toBe(0);
+    expect(recordedClubGoals({ lastUCLResult: { ...run, matches: [{ ...match, goalsFor: 2 }] } }, season)).toBe(0);
+    expect(season.goals).toBe(0);
+  });
+
   it.each([
     { scenario: 'a long injury', seed: 38, apps: 25, league: 25, injuryWeeks: 20 },
     { scenario: 'a short injury', seed: 0, apps: 45, league: 32, injuryWeeks: 5 },

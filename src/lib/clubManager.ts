@@ -164,7 +164,7 @@ import type { ClubStaff } from '@/lib/clubManagerStaff';
    at module scope, which is what keeps the cycle between the two files safe. */
 import {
   ASK_CONVERGENCE, MAX_TERMS_YEARS, MIN_TERMS_YEARS, OPENING_PATIENCE_MIN,
-  OPENING_PATIENCE_SPREAD, askingTerms, counterTerms, dealCloseness, loanTermsFor,
+  OPENING_PATIENCE_SPREAD, askingTerms, counterTerms, dealCloseness, eligibleAskingTerms, loanTermsFor, longDealBonusFloor, signingReleasePrice,
   loanOutTermsFor, offerVerdict, patienceCost, termsNote, termsVerdict,
 } from '@/lib/clubManagerDeals';
 import type { LoanTerms, OutgoingLoanKind, PersonalTerms } from '@/lib/clubManagerDeals';
@@ -1045,10 +1045,27 @@ export function recordActualRosterTransfer(state: CareerState, player: CMPlayer,
 /** Round 1344: one deal closed between two clubs that are not mine. `mp.club` is the seller. */
 export interface AiDeal { mp: MarketPlayer; to: string; fee: number }
 
-/** AI clubs pay at least the listed price when buying from a primary rival. */
+const TRANSFER_RIVALS = new Map(Object.entries(RIVALS).map(([club, rival]) => [clubKeyOf(club), clubKeyOf(rival)]));
+
+function primaryTransferRivals(first: string, second: string): boolean {
+  const a = clubKeyOf(first), b = clubKeyOf(second);
+  return TRANSFER_RIVALS.get(a) === b || TRANSFER_RIVALS.get(b) === a;
+}
+
+function prizedYoungPlayer(mp: MarketPlayer): boolean {
+  return mp.age <= 23 && mp.rating >= 88 && (mp.value ?? mp.price) >= 50;
+}
+
+function protectedTransferAsk(mp: MarketPlayer): number {
+  return Math.round(mp.price * 1.25 * 10) / 10;
+}
+
+/** Both the managed club and AI clubs face the selling club's rivalry policy. */
 function aiTransferPriceAllowed(mp: MarketPlayer, buyer: ClubDef | undefined, fee: number): boolean {
-  return !!buyer && fee <= buyer.budget && (fee >= mp.price
-    || (RIVALS[mp.club] !== buyer.name && RIVALS[buyer.name] !== mp.club));
+  if (!buyer || fee > buyer.budget) return false;
+  const rival = primaryTransferRivals(mp.club, buyer.name);
+  if (prizedYoungPlayer(mp)) return !rival && fee >= protectedTransferAsk(mp);
+  return !rival || fee >= mp.price;
 }
 
 function aiBidderClub(career: CareerState, name: string): ClubDef | undefined {
@@ -1977,12 +1994,9 @@ export interface CMPlayer {
    * them, off the top.
    */
   sellOnOwed?: { club: string; pct: number };
-  /**
-   * Round 505: positions he has learned on top of his own, through
-   * retraining (at most two, oldest dropped). A real footballer starts with
-   * NONE: the data carries one verified position per man and this game does
-   * not add a second one it cannot source. Absent until he earns one.
-   */
+  /** Additional natural roles verified for the player's original roster. */
+  verifiedPositions?: Position[];
+  /** Positions learned through retraining, at most two. */
   secondaryPositions?: Position[];
   /** Round 505: the position he is learning right now, and how far along
    *  he is. One at a time. Absent when he is not learning one. */
@@ -2372,6 +2386,10 @@ export interface Negotiation {
   patience: number;
   myOffer: number | null;
   theirAsk: number;
+  /** A seller's minimum on a new protected or primary-rival approach. */
+  sellerMinimum?: number;
+  /** The player's wage expectation relative to the standard offer. */
+  wageStance?: number;
   status: 'open' | 'agreed' | 'collapsed' | 'hijacked';
   /** A rival club drives the price up mid-deal. */
   rivalBidder: string | null;
@@ -3046,11 +3064,18 @@ type NationCampaign = Pick<IntlTournament, 'nation' | 'name' | 'year' | 'qualify
     squad?: { name: string; position: Position; rating: number }[];
     squadUnavailable?: true };
 
-/** An open international post, offered at a season end. */
+/** An open international post. */
 export interface NationOffer {
   nation: string;
   blurb: string;
+  source?: 'application';
 }
+
+type NationApplication = { nation: string; season: number; status: 'offered' | 'accepted' };
+
+export const NATION_APPLICATION_MIN_SEASONS = 3;
+export const NATION_APPLICATION_MIN_STANDING = 55;
+const NATION_INVITATION_MIN_STANDING = 70;
 
 /* A manager's standing in the eyes of a federation: what he has won, how
    long he has been at it, and how big the club he is at right now is. The
@@ -3066,20 +3091,13 @@ export function nationStanding(career: CareerState): number {
   return Math.round((tierWorth + trophies + seasons + wins) * 10) / 10;
 }
 
-/**
- * Which country would have him, if any. A manager is offered his club's own
- * country: the federation that can watch him every week is the one that
- * calls, which keeps this honest without inventing a nationality for a
- * manager the game has never asked to name.
- */
-export function nationOfferFor(career: CareerState): NationOffer | null {
+function nationalJobsAvailable(career: CareerState): boolean {
   /* Round 514: he can turn the international job off before kickoff, and then
      the country never calls. On by default, so an older save is unchanged. */
-  if (!nationJobsOn(career)) return null;
-  if (career.nationJob) return null;
-  if (career.eraId && isHistoricEra(career.eraId)) return null;
-  const standing = nationStanding(career);
-  if (standing < 70) return null;
+  return nationJobsOn(career) && !career.nationJob && !isHistoricEra(career.eraId);
+}
+
+function nationJobFederation(career: CareerState): string | null {
   /* Round 303: a created manager has a homeland, and his own federation is
      the one that calls when the tournament engine can run its games. Before
      the manager had a name, the club's own country was the only honest
@@ -3094,7 +3112,51 @@ export function nationOfferFor(career: CareerState): NationOffer | null {
   const nation = (own && NATION_CONFED[own]) ? own : (nationDef?.name ?? null);
   /* And only a country the international engine actually knows how to run a
      tournament for: it carries the confederations and the slot counts. */
-  if (!nation || !NATION_CONFED[nation]) return null;
+  return nation && NATION_CONFED[nation] ? nation : null;
+}
+
+function canApplyForNationJob(career: CareerState): boolean {
+  return !career.live && !career.retired && !career.sacked && !career.wilderness && !career.pendingSummary;
+}
+
+function completedClubSeasons(career: CareerState): number {
+  return new Set(career.history.filter(row => Number.isSafeInteger(row.season)
+    && row.season >= 1 && row.season < career.season).map(row => row.season)).size;
+}
+
+export function nationApplicationFor(career: CareerState) {
+  if (!nationalJobsAvailable(career) || !canApplyForNationJob(career)) return null;
+  const nation = nationJobFederation(career);
+  if (!nation) return null;
+  const completedSeasons = completedClubSeasons(career);
+  const standing = nationStanding(career);
+  const submitted = career.nationApplication?.season === career.season;
+  return { nation, completedSeasons, standing, submitted,
+    eligible: !submitted && completedSeasons >= NATION_APPLICATION_MIN_SEASONS && standing >= NATION_APPLICATION_MIN_STANDING };
+}
+
+/** A qualifying application opens an offer without giving up the club job. */
+export function applyForNationJob(career: CareerState): CareerState | null {
+  const application = nationApplicationFor(career);
+  if (!application?.eligible || nationOfferFor(career)) return null;
+  return { ...career, nationApplication: { nation: application.nation, season: career.season, status: 'offered' } };
+}
+
+export function nationOfferFor(career: CareerState): NationOffer | null {
+  if (!nationalJobsAvailable(career)) return null;
+  const application = career.nationApplication;
+  const awaiting = application?.season === career.season && application.status === 'offered' && canApplyForNationJob(career);
+  const standing = nationStanding(career);
+  if (!awaiting && standing < NATION_INVITATION_MIN_STANDING) return null;
+  const nation = nationJobFederation(career);
+  if (!nation) return null;
+  if (awaiting && application.nation === nation && standing >= NATION_APPLICATION_MIN_STANDING
+    && completedClubSeasons(career) >= NATION_APPLICATION_MIN_SEASONS) return {
+    nation,
+    blurb: `${nation} accepted your application. You can coach their tournament campaigns alongside your job at ${career.clubName}.`,
+    source: 'application',
+  };
+  if (standing < NATION_INVITATION_MIN_STANDING) return null;
   return {
     nation,
     blurb: `${nation} want you to coach their tournament campaigns alongside your job at ${career.clubName}.`,
@@ -3108,6 +3170,7 @@ export function takeNationJob(career: CareerState): CareerState {
   return {
     ...career,
     nationJob: { nation: offer.nation, since: career.season, played: 0, lastResult: null, lastYear: null, won: 0 },
+    ...(offer.source === 'application' && { nationApplication: { nation: offer.nation, season: career.season, status: 'accepted' } }),
     aiHeadlines: [
       `\u{1F310} ${offer.nation} have their manager: you take the national team job alongside ${career.clubName}.`,
       ...career.aiHeadlines,
@@ -3636,6 +3699,7 @@ export interface SeasonSummary {
 }
 
 export interface CareerState {
+  offseasonFriendlies?: import('@/lib/clubManagerFriendlies').OffseasonFriendlies;
   buybackOptions?: BuybackOption[];
   uclRegistration?: UclRegistration;
   analystNotebook?: AnalystNotebook;
@@ -3857,6 +3921,7 @@ export interface CareerState {
   wilderness?: WildernessState | null;
   /** Round 202: the national team post, held alongside the club job. */
   nationJob?: NationJob | null;
+  nationApplication?: NationApplication;
   nationCampaign?: NationCampaign;
   clubWorldCup2025?: NonNullable<ReturnType<typeof clubWorldCup2025TeamCampaign>>;
   intercontinentalCup2025?: IntercontinentalCupMatch[];
@@ -6997,6 +7062,7 @@ export interface CustomClubSpec {
 }
 
 export interface CustomFounderEdit {
+  nation?: string;
   name?: string;
   age?: number;
   secondary?: Position;
@@ -7590,6 +7656,7 @@ export function buildCustomSquad(spec: CustomClubSpec, eraId?: string): CMPlayer
     /* Round 1600: the same man at the ceiling is the same age, so his price there reads the same age too. */
     const saleRatio = customFounderSaleRatio(founder.value as number, customFounderValue(ceilingRating, eraId, age));
     if (aboveCeiling && saleRatio < 1) founder.founderSaleRatio = saleRatio;
+    if (edit?.nation && managerHomelands().includes(edit.nation)) founder.nation = edit.nation;
     const secondary = edit?.secondary;
     if (secondary && slot.pos !== 'GK' && secondary !== 'GK' && secondary !== slot.pos && ALL_POSITIONS.includes(secondary)) {
       founder.secondaryPositions = [secondary];
@@ -8116,6 +8183,19 @@ export function customBoardPreview(spec: Omit<CustomClubSpec, 'replacedClub'>, e
   return { label: demand.label, replaced };
 }
 
+// StatsBomb: Barcelona v Málaga, 29 Aug 2015 (event 267422), Neymar at left wing.
+// ESPN: Barcelona v Bayern Munich, 6 May 2015 (game 419900), Neymar at left forward in a 4-3-3.
+// Keep the original position in the ownership key, including after a transfer.
+const NEYMAR_BARCELONA_ORIGIN = JSON.stringify(['era2015', 'Barcelona', 'Neymar', 'CAM', 1993, 0]);
+
+function withVerifiedBarcelonaPositions(player: CMPlayer, eraId: string | undefined, club: string, years: number): CMPlayer {
+  if (eraId !== 'era2015' || club !== 'Barcelona' || player.name !== 'Neymar' || player.position !== 'CAM'
+    || player.generated || player.isYouth || player.age !== 22 + years
+    || (player.worldRosterKey && player.worldRosterKey !== NEYMAR_BARCELONA_ORIGIN)) return player;
+  const verified = Array.isArray(player.verifiedPositions) ? player.verifiedPositions : [];
+  return verified.includes('LW') ? player : { ...player, verifiedPositions: [...verified, 'LW'] };
+}
+
 function buildSquad(clubName: string, yearsOnNow = 0, eraId: string = 'now', career?: CareerState,
   opening?: { loan: boolean; verifiedContracts: boolean; roster?: WorldRosterContext },
 ): CMPlayer[] {
@@ -8130,7 +8210,7 @@ function buildSquad(clubName: string, yearsOnNow = 0, eraId: string = 'now', car
   const baked = modelOnly ? asianSquadRoster(clubName, yearsOnNow, career ? worldSeedOf(career) : undefined)
     : withoutRetiredMessi(projectedRoster(clubName, yearsOnNow, eraId, career ? worldSeedOf(career) : undefined), clubName, career);
   const real = baked.length
-    ? baked.slice(0, 26).map(bakedToCMPlayer)
+    ? baked.slice(0, 26).map(row => withVerifiedBarcelonaPositions(bakedToCMPlayer(row), eraId, clubName, yearsOnNow))
     : getPool().filter(p => p.club === clubName).map(toCMPlayer);
   const ledger = career ? refreshWorldRoster(career) : opening?.roster;
   const year = CM_BASE_YEAR + yearsOnNow;
@@ -8194,9 +8274,13 @@ export function isAvailable(p: CMPlayer): boolean {
 export type { FitGrade };
 export { FIT_PENALTY };
 
-/** Every position he can call his own: the one he plays plus any he has learned. */
+/** The player's primary, verified and learned positions. */
 export function heldPositions(p: CMPlayer): Position[] {
-  return [p.position, ...(p.secondaryPositions ?? [])];
+  const held = [p.position, ...(p.secondaryPositions ?? [])];
+  const verified = Array.isArray(p.verifiedPositions) ? p.verifiedPositions
+    : p.worldRosterKey === NEYMAR_BARCELONA_ORIGIN ? ['LW'] as const : [];
+  for (const position of verified) if (!held.includes(position)) held.push(position);
+  return held;
 }
 
 export function fitGrade(p: CMPlayer, slot: FormationSlot): FitGrade {
@@ -8265,7 +8349,7 @@ export type Duty =
   | 'boxToBox' | 'playmaker'
   | 'creator' | 'shadowStriker'
   | 'winger' | 'insideForward'
-  | 'poacher' | 'targetMan' | 'falseNine';
+  | 'poacher' | 'targetMan' | 'falseNine' | 'primaryFinisher';
 
 export type DutyLine = 'keeper' | 'centreBack' | 'fullBack' | 'holdingMid' | 'centralMid' | 'attackingMid' | 'wide' | 'striker';
 
@@ -8275,9 +8359,9 @@ export const DUTIES_BY_LINE: Record<DutyLine, Duty[]> = {
   fullBack: ['attackingFullBack', 'holdingFullBack'],
   holdingMid: ['anchor', 'deepPlaymaker'],
   centralMid: ['boxToBox', 'playmaker'],
-  attackingMid: ['creator', 'shadowStriker'],
-  wide: ['winger', 'insideForward'],
-  striker: ['poacher', 'targetMan', 'falseNine'],
+  attackingMid: ['creator', 'shadowStriker', 'primaryFinisher'],
+  wide: ['winger', 'insideForward', 'primaryFinisher'],
+  striker: ['poacher', 'targetMan', 'falseNine', 'primaryFinisher'],
 };
 
 
@@ -8307,15 +8391,16 @@ export const DUTY_EFFECT: Record<Duty, { atk: number; def: number }> = {
   poacher: { atk: 0.02, def: 0.01 },
   targetMan: { atk: 0.015, def: 0 },
   falseNine: { atk: 0.02, def: -0.005 },
+  primaryFinisher: { atk: 0, def: 0.025 },
 };
 export const DUTY_BOOST_CAP = 0.12;
 
 /** Who gets on the end of things: multiplies the scorer weight of a man on that duty. */
 export const DUTY_SCORING: Partial<Record<Duty, number>> = {
-  poacher: 1.4, insideForward: 1.25, shadowStriker: 1.2, falseNine: 1.1, targetMan: 0.9,
+  primaryFinisher: 1.85, poacher: 1.4, insideForward: 1.25, shadowStriker: 1.2, falseNine: 1.1, targetMan: 0.9,
 };
 /** And who lays them on: multiplies the assist weight. */
-export const DUTY_ASSISTING: Partial<Record<Duty, number>> = { targetMan: 1.3 };
+export const DUTY_ASSISTING: Partial<Record<Duty, number>> = { targetMan: 1.3, primaryFinisher: 0.75 };
 
 export const dutyScoringMult = (d: Duty | null | undefined): number => (d ? DUTY_SCORING[d] ?? 1 : 1);
 export const dutyAssistMult = (d: Duty | null | undefined): number => (d ? DUTY_ASSISTING[d] ?? 1 : 1);
@@ -8474,6 +8559,26 @@ function compareFullbackFit(a: CMPlayer, b: CMPlayer, slot: FormationSlot): numb
 
 let legacyFullbackSelection = false;
 
+// When a keeper is unavailable, crossing the goalkeeper boundary must
+// never be decided by overall rating alone. Prefer defensive cover in an
+// emergency and keep the more valuable outfield players in their own roles.
+function keeperCoverTier(player: CMPlayer): number {
+  const positions = heldPositions(player);
+  if (positions.includes('GK')) return 0;
+  if (positions.includes('CB')) return 1;
+  if (positions.some(pos => ['LB', 'RB', 'LWB', 'RWB', 'CDM'].includes(pos))) return 2;
+  if (positions.includes('CM')) return 3;
+  return 4;
+}
+
+function compareCover(a: CMPlayer, b: CMPlayer, slot: FormationSlot): number {
+  if (legacyFullbackSelection) return 0;
+  if (slot.allowed.includes('GK')) return keeperCoverTier(a) - keeperCoverTier(b);
+  const keeperDifference = Number(a.position === 'GK') - Number(b.position === 'GK');
+  if (keeperDifference || slot.label !== 'CB') return keeperDifference;
+  return keeperCoverTier(a) - keeperCoverTier(b);
+}
+
 /** Apply the old selection policy during one synchronous replay. */
 export function withLegacyFullbackSelection<T>(fn: () => T): T {
   const previous = legacyFullbackSelection;
@@ -8500,7 +8605,7 @@ export function autoPickXI(squad: CMPlayer[], formation: Formation, fresh = fals
     if (!chosen) {
       const any = squad
         .filter(p => isAvailable(p) && !used.has(p.id))
-        .sort(order);
+        .sort((a, b) => compareCover(a, b, slot) || order(a, b));
       chosen = any[0] ?? null;
     }
     if (chosen) {
@@ -8846,7 +8951,7 @@ function askingPrice(value: number, age: number): number {
  * between a 60 and a 70, which is exactly how a real wage bill gets away
  * from a club.
  */
-export function wageFor(p: CMPlayer): number {
+export function wageFor(p: Pick<CMPlayer, 'value' | 'rating' | 'age' | 'isYouth' | 'academyGrad' | 'name'>): number {
   /* Round 640 review: a youth pad's wage is priced off the curve, exactly as
      it was before Round 632 gave him a stored value. That value is what he
      sells for, not what he earns, and reading it here made a pad who develops
@@ -9012,7 +9117,7 @@ export function youthPadValue(rating: number, age: number): number {
 
 /** Round 632: a man makeYouth made, still flagged as a pad or re-signed after
     his deal ran out (the suffix stays with him). Never an academy graduate. */
-function isPaddingKid(p: CMPlayer): boolean {
+function isPaddingKid(p: Pick<CMPlayer, 'isYouth' | 'academyGrad' | 'name'>): boolean {
   return !p.academyGrad && (p.isYouth === true || (p.name ?? '').endsWith(YOUTH_PAD_SUFFIX));
 }
 
@@ -9911,8 +10016,18 @@ export function ensureContracts(state: CareerState): void {
   if (state.wageCap === undefined) state.wageCap = wageCapFrom(wageBill(state));
 }
 
+/** The minor limit follows FIFA transfer regulations, article 18(2). The modern
+ * Premier League allows longer deals, as recorded in the verified opening terms. */
+export function contractLengthOptions(career: CareerState, age: number, yearsRemaining = 0): number[] {
+  const longPremierDeal = age >= 18 && age <= 23 && !isHistoricEra(career.eraId)
+    && summerForecastLeague(career).id === 'premier';
+  const max = age < 18 ? 3 : longPremierDeal ? 8 : MAX_TERMS_YEARS;
+  const min = Math.max(MIN_TERMS_YEARS, yearsRemaining + 1);
+  return Array.from({ length: Math.max(0, max - min + 1) }, (_, index) => min + index);
+}
+
 /** What he wants to sign again: longer and dearer the better he is. */
-export function renewalTerms(p: CMPlayer): { years: number; wage: number; fee: number } {
+export function renewalTerms(p: CMPlayer, years = p.age < 18 ? 3 : p.age >= 29 ? 2 : 4): { years: number; wage: number; fee: number } {
   const current = p.wage ?? wageFor(p);
   const market = wageFor(p);
   // A player in form and in his prime knows it. An over-30 takes what he can.
@@ -9928,7 +10043,6 @@ export function renewalTerms(p: CMPlayer): { years: number; wage: number; fee: n
      Liverpool in season four and no player aged thirty two or over could be
      kept by ANY club under ANY circumstances. Two years here means one year
      signed is one year played, which is what the screen has always implied. */
-  const years = p.age >= 32 ? 2 : p.age >= 29 ? 2 : 4;
   // Signing on fee, out of the transfer budget, in millions.
   const fee = Math.max(0.1, Math.round(wage * years * 0.045 * 10) / 10);
   return { years, wage, fee };
@@ -9947,8 +10061,8 @@ export function renewalTerms(p: CMPlayer): { years: number; wage: number; fee: n
    the only way to delete it is a full-price plain renewal. */
 
 /** The clause deal on the table: cheaper wage, and the exit door number. */
-export function renewalTermsWithClause(p: CMPlayer): { years: number; wage: number; fee: number; clause: number } {
-  const base = renewalTerms(p);
+export function renewalTermsWithClause(p: CMPlayer, years?: number): { years: number; wage: number; fee: number; clause: number } {
+  const base = renewalTerms(p, years);
   const wage = Math.max(1, Math.round(base.wage * 0.88));
   const fee = Math.max(0.1, Math.round(wage * base.years * 0.045 * 10) / 10);
   const clause = Math.max(0.5, Math.round(sellValue(p) * 1.5 * 10) / 10);
@@ -10008,14 +10122,23 @@ export function relegationRenewalLocked(career: CareerState, p: CMPlayer): boole
     && confirmedRelegation(career, summerForecastLeague(career).id);
 }
 
-export function relegationRenewalTerms(career: CareerState, playerId: string) {
+export function renewalLengthOptions(career: CareerState, player: CMPlayer): number[] {
+  if (player.onLoan || career.sacked || career.retired || career.wilderness || career.live
+    || relegationRenewalLocked(career, player)
+    || career.incomingBids?.some(bid => bid.playerId === player.id && bid.clauseMet)) return [];
+  const remaining = player.openingContract?.status === 'undisclosed' ? 0 : player.contractYears ?? 0;
+  return contractLengthOptions(career, player.age, remaining);
+}
+
+export function relegationRenewalTerms(career: CareerState, playerId: string, years?: number) {
   const p = dealHolder(career, playerId);
   if (!p || p.onLoan || p.isYouth || career.sacked || career.retired || career.wilderness || career.live
     || (career.loanedOut?.filter(loan => loan.player.id === playerId).length ?? 0) + career.squad.filter(man => man.id === playerId).length !== 1
     || career.pendingSummary || regulationLeagueFinished(career) || activeRelegationExit(career, p) !== null
     || career.incomingBids?.some(b => b.playerId === playerId && b.clauseMet)
     || isHistoricEra(career.eraId) || !PYRAMIDS.some(pair => pair.top === summerForecastLeague(career).id)) return null;
-  const terms = renewalTerms(p);
+  if (years !== undefined && !renewalLengthOptions(career, p).includes(years)) return null;
+  const terms = renewalTerms(p, years);
   const relegatedWage = Math.max(1, Math.round(terms.wage * 0.75));
   const value = sellValue(p);
   const exitFee = Math.round(value * 0.8 * 10) / 10;
@@ -10024,7 +10147,7 @@ export function relegationRenewalTerms(career: CareerState, playerId: string) {
 }
 
 function signRenewal(career: CareerState, p: CMPlayer, terms: ReturnType<typeof renewalTerms>, releaseClause?: number,
-  rider?: CMPlayer['relegationTerms']): CareerState | null {
+  rider?: CMPlayer['relegationTerms'], selected = false): CareerState | null {
   if (p.onLoan || terms.fee > career.budget || relegationRenewalLocked(career, p)
     || p.openingContract?.status === 'verified' && terms.years <= (p.contractYears ?? 0)) return null;
   const state = {
@@ -10039,7 +10162,7 @@ function signRenewal(career: CareerState, p: CMPlayer, terms: ReturnType<typeof 
     }),
   };
   // Keep the signed contract with its registered club when the manager changes jobs.
-  if ((rider || p.relegationTerms || p.openingContract) && livingWorldOf(state)) {
+  if ((selected || rider || p.relegationTerms || p.openingContract) && livingWorldOf(state)) {
     const player = dealHolder(state, p.id)!;
     const source = actualRosterTransferSource(state, player, state.clubName);
     if (source) return recordWorldRosterTransfer(state, { player, from: state.clubName, to: state.clubName, kind: 'snapshot', ...source });
@@ -10047,8 +10170,8 @@ function signRenewal(career: CareerState, p: CMPlayer, terms: ReturnType<typeof 
   return state;
 }
 
-export function renewContractWithRelegationTerms(career: CareerState, playerId: string): CareerState | null {
-  const terms = relegationRenewalTerms(career, playerId);
+export function renewContractWithRelegationTerms(career: CareerState, playerId: string, years?: number): CareerState | null {
+  const terms = relegationRenewalTerms(career, playerId, years);
   const p = dealHolder(career, playerId);
   if (!terms || !p) return null;
   return signRenewal(career, p, terms, undefined, { club: career.clubName, relegatedWage: terms.relegatedWage, exitFee: terms.exitFee });
@@ -10057,18 +10180,19 @@ export function renewContractWithRelegationTerms(career: CareerState, playerId: 
 /** Sign him again. Costs the fee up front and resets his deal. A plain
     renewal DELETES any release clause he carried: that is the counter-move
     once his value has grown past the number, and it costs full wage. */
-export function renewContract(career: CareerState, playerId: string): CareerState | null {
+export function renewContract(career: CareerState, playerId: string, years?: number): CareerState | null {
   const p = dealHolder(career, playerId);
-  return p ? signRenewal(career, p, renewalTerms(p)) : null;
+  if (!p || (years !== undefined && !renewalLengthOptions(career, p).includes(years))) return null;
+  return signRenewal(career, p, renewalTerms(p, years), undefined, undefined, years !== undefined);
 }
 
 /** Sign him again WITH the clause: the discounted wage, and the exit door
     written into the deal at 1.5x today's sell value. */
-export function renewContractWithClause(career: CareerState, playerId: string): CareerState | null {
+export function renewContractWithClause(career: CareerState, playerId: string, years?: number): CareerState | null {
   const p = dealHolder(career, playerId);
-  if (!p) return null;
-  const terms = renewalTermsWithClause(p);
-  return signRenewal(career, p, terms, terms.clause);
+  if (!p || (years !== undefined && !renewalLengthOptions(career, p).includes(years))) return null;
+  const terms = renewalTermsWithClause(p, years);
+  return signRenewal(career, p, terms, terms.clause, undefined, years !== undefined);
 }
 
 function contractExpiresThisSummer(p: CMPlayer): boolean {
@@ -11758,6 +11882,30 @@ export function signingRefusal(career: CareerState, mp: MarketPlayer, fee: numbe
 /** Round 634 review: the four ways a market card can be pressed. */
 export type MarketDoor = 'buy' | 'clause' | 'loan' | 'talk';
 
+/** A scout's estimate based on the game's club tiers and the target's rating. */
+export function transferApproach(career: CareerState, mp: MarketPlayer) {
+  const rival = primaryTransferRivals(career.clubName, mp.club);
+  const protectedPlayer = prizedYoungPlayer(mp);
+  const buyingTier = eraClubDefFor(career.clubName, career.eraId, career).tier;
+  const sellingTier = eraClubDefFor(mp.club, career.eraId, career).tier;
+  const step = buyingTier - sellingTier;
+  const reluctant = step > 0 && mp.rating >= 79;
+  const preferred = step < 0;
+  const refusal = rival && protectedPlayer ? `${mp.club} are keeping this young star. They refuse bids from primary rivals.` : null;
+  const askingFee = protectedPlayer ? protectedTransferAsk(mp) : mp.price;
+  return {
+    askingFee,
+    minimumFee: rival || protectedPlayer ? askingFee : undefined,
+    refusal,
+    sellerReason: refusal ?? (protectedPlayer ? 'The club wants a premium for a leading young player.'
+      : rival ? 'Primary rivals must meet the club’s listed fee.' : null),
+    attitude: reluctant ? 'Reluctant to move' : preferred ? 'Interested in moving' : 'Open to talks',
+    wageReason: reluctant ? 'The scout expects higher wages for a step down in club stature.'
+      : preferred ? 'The scout expects lower wage demands for a step up in club stature.' : null,
+    wageFactor: reluctant ? (step > 1 ? 1.22 : 1.15) : preferred ? 0.95 : 1,
+  };
+}
+
 /**
  * Round 634 review: why pressing this door on this card would do nothing, or
  * null when it would go through. Mirrors buyPlayer, payClause, loanIn and
@@ -11765,10 +11913,13 @@ export type MarketDoor = 'buy' | 'clause' | 'loan' | 'talk';
  * scripts/simClubManagerSaveSize.mjs holds the four to agreement, so a press
  * that is refused always has a reason on screen instead of a dead button.
  */
-export function doorRefusal(career: CareerState, mp: MarketPlayer, door: MarketDoor): string | null {
+export function doorRefusal(career: CareerState, mp: MarketPlayer, door: MarketDoor, applyMarketStance = true): string | null {
   const registration = openingLoanRefusal(career, mp.name) ?? openingDepartureRefusal(career, mp) ?? reserveTransferRefusal(career, mp);
   if (registration) return registration;
-  if (door === 'buy') return signingRefusal(career, mp, mp.price);
+  if (door === 'buy') {
+    const approach = transferApproach(career, mp);
+    return approach.refusal ?? signingRefusal(career, mp, approach.askingFee);
+  }
   if (door === 'clause') {
     const clause = releaseClauseOf(mp, career.season);
     if (clause === null) return `${mp.name} has no release clause.`;
@@ -11790,15 +11941,18 @@ export function doorRefusal(career: CareerState, mp: MarketPlayer, door: MarketD
   if (releasedByYouNames(career).has(mp.name)) return `You released ${mp.name}. He will not sign for you again.`;
   const away = (career.loanedOut ?? []).find(l => sameManNearAge(l.player, mp));
   if (away) return `${mp.name} is already yours, out on loan at ${away.club}. Bring him back from the loan desk instead.`;
-  return joinedThisSeasonRefusal(career, mp) ?? foreignRegistrationRefusal(career, mp);
+  return joinedThisSeasonRefusal(career, mp) ?? foreignRegistrationRefusal(career, mp)
+    ?? (applyMarketStance ? transferApproach(career, mp).refusal : null);
 }
+
+type SigningTerms = PersonalTerms & { releasePrice?: number };
 
 function completeSigning(
   career: CareerState,
   mp: MarketPlayer,
   fee: number,
   loan = false,
-  terms?: PersonalTerms,
+  terms?: SigningTerms,
   loanTerms?: LoanTerms,
 ): CareerState | null {
   if (signingRefusal(career, mp, fee) !== null) return null;
@@ -11811,7 +11965,7 @@ function completeSigning(
     }
   }
   const reserve = reserveRecord(career, mp.worldRosterKey)?.player.openingReserve;
-  const player: CMPlayer = {
+  const player = withVerifiedBarcelonaPositions({
     ...(reserve ? { openingReserve: { birthDate: reserve.birthDate, kind: reserve.kind, calledUp: true } } : {}),
     /* Round 567: unique inside THIS squad, see freeSquadId. Two real players
        whose names slug to one string are both signable and stay two men. */
@@ -11837,9 +11991,9 @@ function completeSigning(
     ...(mp.lv === undefined ? {} : { lv: mp.lv }),
     onLoan: loan || undefined,
     // Round 105: a signing arrives on a real deal.
-    contractYears: loan ? 1 : (terms ? terms.years : (mp.age >= 31 ? 2 : 4)),
+    contractYears: loan ? 1 : (terms?.years ?? (mp.age < 18 ? 3 : mp.age >= 31 ? 2 : 4)),
     wage: 0,
-  };
+  }, career.eraId, mp.club, yearsOn(career));
   Object.assign(player, incomingRivalInjury(career, player, undefined, mp.club));
   player.wage = terms ? terms.wage : wageFor(player);
   if (terms && !loan) {
@@ -11848,6 +12002,7 @@ function completeSigning(
        back on it and the weekly morale swing all pick it up with no new
        machinery at all. */
     player.role = terms.role;
+    if (terms.releasePrice !== undefined) player.releaseClause = terms.releasePrice;
     player.signedTerms = { years: terms.years, wage: terms.wage, role: terms.role, season: career.season };
   }
   if (loan) {
@@ -11877,7 +12032,8 @@ function completeSigning(
 
 /** Returns the new state, or null if the deal is not allowed. */
 export function buyPlayer(career: CareerState, mp: MarketPlayer): CareerState | null {
-  return completeSigning(career, mp, mp.price);
+  const approach = transferApproach(career, mp);
+  return approach.refusal ? null : completeSigning(career, mp, approach.askingFee);
 }
 
 /**
@@ -11885,25 +12041,48 @@ export function buyPlayer(career: CareerState, mp: MarketPlayer): CareerState | 
  * and season so the market stays stable across renders. Pay it and the deal
  * is instant, no negotiation, no bidding war.
  */
-export function releaseClauseOf(mp: MarketPlayer, season: number): number | null {
+export function buyoutPackage(mp: MarketPlayer, season: number) {
   const s = `${mp.name}:${season}`;
   let h = 0;
   for (let i = 0; i < s.length; i++) h = ((h * 31) + s.charCodeAt(i)) >>> 0;
   if (h % 100 >= 35) return null;
   const mult = 1.5 + ((h >>> 8) % 100) / 100;
   const base = mp.value ?? mp.price;
-  /* Round 1501: never under the card's own price. On Normal a clause is always above it (1.5 times the value
-     or more, against a price of at most 1.25 times), so this changes nothing there; on Hard and Legend the
-     card carries the marked price, and a clause must not become the cheaper door round the mark. */
-  return Math.max(1, Math.round(base * mult * 10) / 10, mp.price);
+  // Some young players have outgrown an older clause. Their signing bonus
+  // absorbs the gap to the ask. Preserve the difficulty-adjusted gross floor.
+  if (h % 100 < 5 && mp.age >= 18 && mp.age <= 25 && base >= 5) {
+    const fee = Math.round(base * 0.8 * 10) / 10;
+    const total = Math.max(mp.price, Math.round(base * 1.05 * 10) / 10);
+    const bonus = Math.round((total - fee) * 10) / 10;
+    return { fee, bonus, total };
+  }
+  const fee = Math.max(1, Math.round(base * mult * 10) / 10, mp.price);
+  return { fee, bonus: 0, total: fee };
+}
+
+/** Total cash needed to exercise the clause, including the player's bonus. */
+export function releaseClauseOf(mp: MarketPlayer, season: number): number | null {
+  return buyoutPackage(mp, season)?.total ?? null;
+}
+
+/** Keep seller proceeds separate from player compensation on the finance desk. */
+function chargeSigningBonus(signed: CareerState, name: string, bonus: number): void {
+  if (bonus <= 0) return;
+  signed.budget = Math.round((signed.budget - bonus) * 10) / 10;
+  const last = signed.seasonSignings[signed.seasonSignings.length - 1];
+  if (last?.dir === 'in' && last.name === name) {
+    signed.seasonSignings = [...signed.seasonSignings.slice(0, -1), { ...last, bonus }];
+  }
 }
 
 /** Pay the release clause: instant signing at the clause price. */
 export function payClause(career: CareerState, mp: MarketPlayer): CareerState | null {
-  const clause = releaseClauseOf(mp, career.season);
-  if (clause === null) return null;
-  const state = completeSigning(career, mp, clause);
-  if (state) state.negotiation = null;
+  const quote = buyoutPackage(mp, career.season);
+  if (!quote || quote.total > career.budget) return null;
+  const state = completeSigning(career, mp, quote.fee);
+  if (!state) return null;
+  state.negotiation = null;
+  chargeSigningBonus(state, mp.name, quote.bonus);
   return state;
 }
 
@@ -12701,12 +12880,12 @@ const SELLER_COUNTER = [
 ];
 
 /** Open a negotiation for a market player. One live deal at a time. */
-export function startNegotiation(career: CareerState, mp: MarketPlayer): CareerState | null {
+export function startNegotiation(career: CareerState, mp: MarketPlayer, applyMarketStance = true): CareerState | null {
   /* Round 634 review: the same checks as before (window, an open deal, a full
      squad, him already here, a club gone cold) plus a man you released or have
      out on loan, all in doorRefusal so the screen can say which. No draw
      happens before this line, so a seeded run is unchanged. */
-  if (doorRefusal(career, mp, 'talk') !== null) return null;
+  if (doorRefusal(career, mp, 'talk', applyMarketStance) !== null) return null;
   /* Round 513: the Negotiation tree talks the seller's premium down, floored
      at the 1.02 of value the shipped engine already guaranteed, so the ask
      never drops below what the man is worth. One draw from Math.random either
@@ -12716,7 +12895,8 @@ export function startNegotiation(career: CareerState, mp: MarketPlayer): CareerS
      floor of 1.02 of value, so the ask can never drop below what he is worth,
      and both are the identity at their defaults. */
   const premium = (0.02 + Math.random() * 0.13) * askPremiumScale(career);
-  const theirAsk = Math.round(mp.price * (1 + Math.max(0.02, premium - askEdge(career))) * 10) / 10;
+  const approach = applyMarketStance ? transferApproach(career, mp) : null;
+  const theirAsk = Math.round((approach?.askingFee ?? mp.price) * (1 + Math.max(0.02, premium - askEdge(career))) * 10) / 10;
   return {
     ...career,
     negotiation: {
@@ -12736,6 +12916,8 @@ export function startNegotiation(career: CareerState, mp: MarketPlayer): CareerS
       patience: Math.max(PATIENCE_FLOOR, OPENING_PATIENCE_MIN + ri(0, OPENING_PATIENCE_SPREAD) + patienceDelta(career)),
       myOffer: null,
       theirAsk,
+      ...(approach?.minimumFee === undefined ? {} : { sellerMinimum: approach.minimumFee }),
+      ...(approach && approach.wageFactor !== 1 ? { wageStance: approach.wageFactor } : {}),
       status: 'open',
       phase: 'fee',
       rivalBidder: null,
@@ -12774,6 +12956,16 @@ function guaranteedTerms(extras: DealExtras | undefined) {
 function instalmentOfferAllowed(career: CareerState, seller: string, cash: number, extras?: DealExtras): boolean {
   return extras?.guaranteedNextSummer === undefined || (!!guaranteedTerms(extras) && canBookTransferInstalment(career)
     && Number.isFinite(cash) && cash >= 0 && typeof seller === 'string' && !!seller.trim() && seller !== career.clubName);
+}
+
+export function transferOfferVerdict(neg: Pick<Negotiation, 'sellerMinimum' | 'theirAsk'>, packageValue: number) {
+  const verdict = offerVerdict(packageValue, neg.theirAsk);
+  return verdict === 'agreed' && packageValue < (neg.sellerMinimum ?? 0) ? 'counter' : verdict;
+}
+
+export function transferOfferCloseness(neg: Pick<Negotiation, 'sellerMinimum' | 'theirAsk'>, packageValue: number): number {
+  const closeness = dealCloseness(packageValue, neg.theirAsk);
+  return packageValue < (neg.sellerMinimum ?? 0) ? Math.min(closeness, 99) : closeness;
 }
 
 /**
@@ -12851,8 +13043,8 @@ export function makeOffer(career: CareerState, amount: number, extras?: DealExtr
   /* Round 506: one verdict function, four answers, shared with the screen so
      the meter you watched while typing cannot disagree with what happens when
      you press send. The agree line at 0.97 is Round 161's and has not moved. */
-  const verdict = offerVerdict(packageValue, next.theirAsk);
-  next.lastCloseness = dealCloseness(packageValue, next.theirAsk);
+  const verdict = transferOfferVerdict(next, packageValue);
+  next.lastCloseness = transferOfferCloseness(next, packageValue);
 
   /* His "extreme lowballs can end talks entirely". Under 0.55 of the ask they
      do not counter, do not take another call, and he goes cold for the window.
@@ -12878,7 +13070,7 @@ export function makeOffer(career: CareerState, amount: number, extras?: DealExtr
     next.agreedFee = amount;
     next.agreedExtras = extras && (extras.addOn || extras.sellOnPct || extras.swapId) ? { ...extras } : undefined;
     next.terms = {
-      want: askingTerms(next.player),
+      want: askingTerms(next.player, next.wageStance),
       offer: null,
       patience: 3,
       note: `${next.player.club} will do business at ${money(amount)}. Now he has to want to come.`,
@@ -12916,10 +13108,14 @@ export function makeOffer(career: CareerState, amount: number, extras?: DealExtr
      its own. See the note on ASK_CONVERGENCE for the arithmetic and section 3
      of simClubManagerDeals for the measurement. */
   next.theirAsk = Math.max(
-    Math.round(packageValue * 1.02 * 10) / 10,
+    next.sellerMinimum ?? 0,
+    Math.min(next.theirAsk, Math.round(packageValue * 1.02 * 10) / 10),
     Math.round((next.theirAsk - (next.theirAsk - packageValue) * ASK_CONVERGENCE) * 10) / 10,
   );
   next.note = pick(SELLER_COUNTER);
+  if (next.sellerMinimum !== undefined && packageValue < next.sellerMinimum) {
+    next.note = `${next.player.club} require a package worth at least ${money(next.sellerMinimum, career)}.`;
+  }
 
   // Rival bidder logic.
   if (next.rivalBidder && next.rivalOffer !== null) {
@@ -12968,7 +13164,8 @@ export function offerTerms(career: CareerState, offer: PersonalTerms): CareerSta
   let neg = career.negotiation;
   if (!neg || neg.status !== 'open' || neg.phase !== 'terms' || !neg.terms) return null;
   if (career.transferWindow === null) return null;
-  const talk = neg.terms;
+  const quotedPlayer = neg.player;
+  const previousTalk = neg.terms;
   let buyback: BuybackOption | undefined;
   if (neg.buybackId !== undefined) {
     const id = neg.buybackId;
@@ -12977,18 +13174,30 @@ export function offerTerms(career: CareerState, offer: PersonalTerms): CareerSta
     if (!row || !option?.player || neg.player?.worldRosterKey !== row.worldKey || neg.player.name !== row.playerName
       || neg.player.club !== row.buyer || neg.agreedFee !== row.price || neg.agreedExtras !== undefined
       || neg.rivalBidder !== null || neg.rivalOffer !== null || ![offer.wage, offer.bonus, offer.years].every(Number.isFinite) || !ROLE_LADDER.includes(offer.role)) {
-      return { ...career, negotiation: { ...neg, terms: { ...talk, note: option?.refusal ?? 'These buyback terms could not be verified.' } } };
+      return { ...career, negotiation: { ...neg, terms: { ...previousTalk, note: option?.refusal ?? 'These buyback terms could not be verified.' } } };
     }
     buyback = row;
     neg = {...neg, player: option.player};
   }
+  const lengths = contractLengthOptions(career, neg.player.age);
+  const talk = { ...previousTalk, want: eligibleAskingTerms(previousTalk.want, lengths[lengths.length - 1]) };
+  if (!lengths.includes(offer.years)) {
+    return { ...career, negotiation: { ...neg, terms: { ...talk,
+      note: `Choose a contract from ${lengths[0]} to ${lengths[lengths.length - 1]} years for this player.` } } };
+  }
   const clean: PersonalTerms = {
-    years: clamp(Math.round(offer.years), MIN_TERMS_YEARS, MAX_TERMS_YEARS),
+    years: offer.years,
+    ...(offer.grantReleaseClause === true ? { grantReleaseClause: true } : {}),
     wage: Math.max(1, Math.round(offer.wage)),
     bonus: Math.max(0, Math.round(offer.bonus * 10) / 10),
     role: offer.role,
   };
   const fee = neg.agreedFee ?? 0;
+  const bonusFloor = longDealBonusFloor(talk.want, clean.years);
+  if (clean.bonus < bonusFloor) {
+    return { ...career, negotiation: { ...neg, terms: { ...talk, offer: clean,
+      note: `For that length the agent wants at least ${money(bonusFloor, career)} up front.` } } };
+  }
   /* The signing bonus comes out of the same transfer budget as the fee, so
      the two are checked together rather than one at a time. */
   if (fee + clean.bonus > career.budget) {
@@ -13004,7 +13213,9 @@ export function offerTerms(career: CareerState, offer: PersonalTerms): CareerSta
   const verdict = termsVerdict(talk.want, clean);
 
   if (verdict === 'agreed') {
-    const signed = settleAgreedDeal(career, neg, clean, buyback);
+    const terms: SigningTerms = clean.grantReleaseClause
+      ? { ...clean, releasePrice: signingReleasePrice(quotedPlayer) } : clean;
+    const signed = settleAgreedDeal(career, neg, terms, buyback);
     /* Round 507 fix: a refusal has to SAY something. This returned null, and
        the hook does `offerTerms(prev, terms) ?? prev`, so the button did
        nothing at all: no note, no patience spent, no explanation, on a screen
@@ -13072,7 +13283,7 @@ export function offerTerms(career: CareerState, offer: PersonalTerms): CareerSta
  * add-ons join the queue, and the signing bonus comes off the budget on top of
  * the fee. Not exported: the only way to reach it is through the terms table.
  */
-function settleAgreedDeal(career: CareerState, neg: Negotiation, terms: PersonalTerms, buyback?: BuybackOption): CareerState | null {
+function settleAgreedDeal(career: CareerState, neg: Negotiation, terms: SigningTerms, buyback?: BuybackOption): CareerState | null {
   const amount = neg.agreedFee ?? 0;
   const extras = neg.agreedExtras;
   if (!instalmentOfferAllowed(career, neg.player.club, amount, extras)) return null;
@@ -13100,23 +13311,7 @@ function settleAgreedDeal(career: CareerState, neg: Negotiation, terms: Personal
     if (worldRosterOwner(signed, buyback.worldKey) !== career.clubName) return null;
     signed.buybackOptions = signed.buybackOptions!.map(row => row.id === buyback.id ? {...row, outcome: 'exercised'} : row);
   }
-  if (terms.bonus > 0) {
-    signed.budget = Math.round((signed.budget - terms.bonus) * 10) / 10;
-    /* Round 507 fix: the signing on fee left the kitty and appeared in no line
-       of the club's books, because the finance desk reads seasonSignings and
-       that row only carried the transfer fee. On a real signing it is not small
-       (wage times years times 0.045), so the projection was understating the
-       season's spend by that much on every deal done at the terms table. It
-       rides on the row as its own field rather than being added to `fee`, since
-       `fee` is what the selling club got and the news feed prints it. */
-    const last = signed.seasonSignings[signed.seasonSignings.length - 1];
-    if (last && last.dir === 'in' && last.name === neg.player.name) {
-      signed.seasonSignings = [
-        ...signed.seasonSignings.slice(0, -1),
-        { ...last, bonus: terms.bonus },
-      ];
-    }
-  }
+  chargeSigningBonus(signed, neg.player.name, terms.bonus);
   if (swap) {
     signed.departedLeagueLines = recordLeagueDeparture(signed, swap);
     signed.squad = signed.squad.filter(p => p.id !== swap.id);
@@ -13150,6 +13345,10 @@ function settleAgreedDeal(career: CareerState, neg: Negotiation, terms: Personal
   if (sellOnPct > 0) bits.push(`a ${sellOnPct} percent sell-on`);
   if (swap) bits.push(`${swap.name} going the other way`);
   bits.push(`${terms.years} years at ${terms.wage}k a week`);
+  if (terms.grantReleaseClause) {
+    const signedPlayer = signed.squad.find(p => p.name === neg.player.name);
+    if (signedPlayer?.releaseClause) bits.push(`release clause of ${money(signedPlayer.releaseClause, career)}`);
+  }
   signed.negotiation = {
     ...neg, status: 'agreed', phase: 'terms',
     note: `Done: ${bits.join(', ')}. Welcome to ${career.clubName}, ${neg.player.name}.`,
@@ -13240,7 +13439,7 @@ function availableBuyback(career: CareerState, row: BuybackOption, forSettlement
     price: askingPrice(p.v, p.a), worldRosterKey: row.worldKey, worldRosterSince: p.since, potential: p.potential,
     lv: p.lv, ...(p.g ? {generated: true} : {}), ...listedNation(p, row.buyer, current.eraId) };
   const talks = forSettlement ? {...career, negotiation: null} : career;
-  const refusal = doorRefusal(talks, player, 'talk') ?? signingRefusal(career, player, row.price);
+  const refusal = doorRefusal(talks, player, 'talk', false) ?? signingRefusal(career, player, row.price);
   return refusal ? {status: 'unavailable', refusal} : {status: 'available', refusal: null, player};
 }
 
@@ -13976,11 +14175,12 @@ function generateHeadlines(state: CareerState, preserveOpeningContracts = false)
     : null;
   const allClubs = actingClubsByLeague(state).flat().filter(c => c.name !== droppedClub);
   for (const mp of candidates) {
-    const fee = Math.max(1, Math.round(mp.price * (0.9 + Math.random() * 0.25)));
+    const offerFactor = 0.9 + Math.random() * 0.25;
+    const ordinaryFee = Math.max(1, Math.round(mp.price * offerFactor));
     // Who could actually afford him. One player can eat a club's entire
     // transfer budget for the season if he is the marquee signing, but not
     // more than that, which is what keeps Brentford out of the Osimhen race.
-    const affordable = allClubs.filter(c => c.name !== state.clubName && c.name !== mp.club && c.budget >= fee
+    const affordable = allClubs.filter(c => c.name !== state.clubName && c.name !== mp.club && c.budget >= ordinaryFee
       && rivalHasForeignRoom(working ?? state, c.name, mp));
     // Weight toward my own league so the feed still feels local, but only
     // among the clubs that could really do the deal.
@@ -13988,6 +14188,7 @@ function generateHeadlines(state: CareerState, preserveOpeningContracts = false)
     const pool = (local.length && Math.random() < 0.5) ? local : affordable;
     if (pool.length === 0) continue;   // nobody in the world can afford him
     const picked = pick(pool);
+    const fee = prizedYoungPlayer(mp) ? Math.round(protectedTransferAsk(mp) * offerFactor) : ordinaryFee;
     if (!aiTransferPriceAllowed(mp, picked, fee)) continue;
     if (mp.worldRosterKey && openingKeys?.has(mp.worldRosterKey)) continue;
     const buyer = picked.name;
@@ -18405,6 +18606,12 @@ function simHalf(sA: number, sB: number, boostA: number, boostB: number): [numbe
   return [poisson(lA), poisson(lB)];
 }
 
+/** A home exhibition uses the current XI and the normal goal model without settling a calendar fixture. */
+export function preseasonFriendlyScore(career: CareerState, opponent: string, mentality: Mentality, rng: () => number): [number, number] {
+  const { atk, def } = MENT_MOD[mentality];
+  return simScore(xiAverageRating(career), oppStrengthVsMe(career, opponent), 0.2 + atk, -0.08 + def, 1, rng);
+}
+
 /** Quick AI-vs-AI league result (small home edge). */
 function simAiMatch(state: CareerState, home: string, away: string, scale = 1): [number, number] {
   return simScore(strengthOf(state, home), strengthOf(state, away), 0.2, -0.08, scale);
@@ -18550,15 +18757,17 @@ export function effectiveXIWithSlots(state: CareerState): XiSlot[] {
       /* Use the match's fit-adjusted rating after preferring a fullback
          specialist. Keep later manual assignments when covering a fullback. */
       const fullback = !legacyFullbackSelection && (slot.label === 'RB' || slot.label === 'LB');
-      const assigned = fullback ? new Set(state.xiIds.slice(i + 1, formation.slots.length)) : null;
+      const keeper = !legacyFullbackSelection && slot.allowed.includes('GK');
+      const assigned = fullback || keeper || (!legacyFullbackSelection && slot.label === 'CB') ? new Set(state.xiIds.slice(i + 1, formation.slots.length)) : null;
       const worth = (x: CMPlayer) => x.rating - fitPenalty(x, slot);
       const open = state.squad.filter(x => isAvailable(x) && !used.has(x.id));
       const free = assigned ? open.filter(x => !assigned.has(x.id)) : open;
       // With no bench cover, keep the established short-XI slot order.
       const hasFreeCover = free.length > 0;
-      const pool = hasFreeCover ? free : open;
+      const keepers = keeper ? open.filter(x => keeperCoverTier(x) === 0) : [];
+      const pool = keepers.length ? keepers : hasFreeCover ? free : open;
       const best = (candidates: CMPlayer[]) => candidates
-        .sort((a, b) => (fullback && hasFreeCover ? compareFullbackFit(a, b, slot) : 0) || worth(b) - worth(a) || b.rating - a.rating)[0];
+        .sort((a, b) => compareCover(a, b, slot) || (fullback && hasFreeCover ? compareFullbackFit(a, b, slot) : 0) || worth(b) - worth(a) || b.rating - a.rating)[0];
       p = best(pool.filter(x => !resting.has(x.id))) ?? best(pool);
     }
     if (p) {
@@ -18673,8 +18882,23 @@ export function matchStrengthNow(state: CareerState): number {
 }
 
 /** Round 1229: the table itself lives in clubManagerGoalWeight.ts, one copy for my men, theirs and the league book. */
-function scorerWeight(p: CMPlayer): number {
-  return goalWeight(p.position, p.rating);
+function scorerWeight(p: CMPlayer, duty?: Duty | null): number {
+  return goalWeight(p.position, p.rating) * dutyScoringMult(duty);
+}
+
+/** Open-play shot selection for the chosen XI. Exclude keepers as the live shooter
+ * picker does. Previewing a duty never changes the saved eleven or consumes RNG. */
+export function outfieldChanceShares(career: CareerState, preview?: { slot: number; duty: Duty | null }) {
+  const formation = FORMATIONS[career.formationIndex] ?? FORMATIONS[0];
+  const state = preview ? setDuty(career, preview.slot, preview.duty) ?? career : career;
+  const rows = resolveXI(state).flatMap((player, slot) => {
+    if (!formation.slots[slot] || !player || player.position === 'GK') return [];
+    const duty = slotDuty(state, formation, slot);
+    return [{ slot, player, duty, weight: scorerWeight(player, duty) }];
+  });
+  const total = rows.reduce((sum, row) => sum + row.weight, 0);
+  return rows.map(row => ({ ...row, share: total ? row.weight / total : 0 }))
+    .sort((a, b) => b.share - a.share);
 }
 
 function weightedPick(xi: CMPlayer[], weight: (p: CMPlayer) => number): CMPlayer | null {
@@ -18774,7 +18998,7 @@ function pickMyScorerLines(
   const minutes = distinctMinutes(count, minLo, minHi, taken, board);
   const lines: MyGoalLine[] = [];
   for (let g = 0; g < count; g++) {
-    const scorer = weightedPick(xi, p => scorerWeight(p) * dutyScoringMult(dutyOf?.(p)));
+    const scorer = weightedPick(xi, p => scorerWeight(p, dutyOf?.(p)));
     if (!scorer) break;
     lines.push({ id: scorer.id, name: scorer.name, minute: minutes[g] });
   }
@@ -20012,7 +20236,7 @@ function drawSegmentPlay(inp: SegmentPlayIn): PlayEvent[] {
   };
   /* Round 505: the assigned man's name when he is on my pitch at that minute, else null and the weighted pick decides. */
   const assigned = (key: SetPieceKey, m: number): string | null => assignedOnPitch(inp.setPieces, key, inp.mineAt(m))?.name ?? null;
-  const myShotWeight = (p: CMPlayer): number => scorerWeight(p) * dutyScoringMult(inp.myDuty?.(p));
+  const myShotWeight = (p: CMPlayer): number => scorerWeight(p, inp.myDuty?.(p));
   forSide('me', inp.lamMine, inp.myGoals, inp.myCards, {
     shooter: m => myPick(m, myShotWeight, true),
     penTaker: m => assigned('penalties', m) ?? myPick(m, myShotWeight, true),
@@ -24163,20 +24387,34 @@ function runYouthIntake(state: CareerState): string[] {
   ];
 }
 
+/** Quote the first-team deal and any additional signing fee for a longer commitment. */
+export function academyContract(career: CareerState, prospect: Prospect, years?: number) {
+  const lengths = contractLengthOptions(career, prospect.age);
+  const standard = Math.min(6, lengths[lengths.length - 1]);
+  const length = years ?? standard;
+  const extra = Math.max(0, length - standard);
+  const value = customFounderValue(prospect.rating, career.eraId, prospect.age);
+  const wage = wageFor({ value, rating: prospect.rating, age: prospect.age, name: prospect.name, isYouth: false, academyGrad: true });
+  const premium = Math.max(0.1, Math.round(wage * 0.045 * 10) / 10);
+  const fee = extra > 0 ? Math.round((prospect.fee + extra * premium) * 10) / 10 : prospect.fee;
+  return { lengths, standard, years: length, value, wage, fee };
+}
+
 /** Sign a kid into the senior squad. Refuses on money or a full squad. */
-export function promoteProspect(career: CareerState, prospectId: string): CareerState | null {
+export function promoteProspect(career: CareerState, prospectId: string, years?: number): CareerState | null {
   const next: CareerState = JSON.parse(JSON.stringify(career));
   ensureAcademy(next);
   const a = next.academy!;
   const idx = a.prospects.findIndex(p => p.id === prospectId);
   if (idx < 0) return null;
   const pr = a.prospects[idx];
+  const contract = academyContract(next, pr, years);
   if (next.squad.length >= 30) return null;
-  if (pr.fee > next.budget) return null;
+  if (!contract.lengths.includes(contract.years) || contract.fee > next.budget) return null;
   const nation = prospectNation(next, pr);
   if (foreignRegistrationRefusal(next, { name: pr.name, nation })) return null;
   a.prospects.splice(idx, 1);
-  next.budget = Math.round((next.budget - pr.fee) * 10) / 10;
+  next.budget = Math.round((next.budget - contract.fee) * 10) / 10;
   const player: CMPlayer = {
     id: freeSquadId(next.squad, `ac-${pr.id}`),
     name: pr.name,
@@ -24189,7 +24427,7 @@ export function promoteProspect(career: CareerState, prospectId: string): Career
     suspendedMatches: 0,
     isYouth: false,
     academyGrad: true,
-    value: customFounderValue(pr.rating, next.eraId, pr.age),
+    value: contract.value,
     potential: pr.potential,
     seasonGoals: 0,
     seasonAssists: 0,
@@ -24198,12 +24436,12 @@ export function promoteProspect(career: CareerState, prospectId: string): Career
     seasonReds: 0,
     cleanSheets: 0,
     ratingSum: 0,
-    contractYears: 4,
+    contractYears: contract.years,
   };
   /* Round 1520: a boy a scout found abroad keeps that trip's country; a boy of the home intake is from the club's
      own country (madeUpNationAt's local rule). */
   if (nation) player.nation = nation;
-  player.wage = wageFor(player);
+  player.wage = contract.wage;
   next.squad = [...next.squad, player];
   next.academyGraduates = (next.academyGraduates ?? 0) + 1;
   next.aiHeadlines = [
@@ -25317,6 +25555,7 @@ export function benchFor(career: CareerState, outId?: string, slotIdx?: number):
   const gone = live ? liveGoneIds(live, live.et ? live.et.to : 90) : new Set<string>();
   const tierOf = (p: CMPlayer): number => {
     if (!slot) return 2;
+    if (slot.allowed.includes('GK')) return keeperCoverTier(p);
     const g = fitGrade(p, slot);
     return g === 'natural' ? 0 : g === 'family' ? 1 : 2;
   };
@@ -28722,6 +28961,12 @@ export function loadCareer(slotSave?: string): CareerState | null {
        in playNextEntry because a save can be opened on its summary and rolled
        straight into the summer without a ball being kicked. */
     ensureOneOfEach(parsed);
+    if (parsed.eraId === 'era2015' && parsed.clubName === 'Barcelona') {
+      const years = yearsOn(parsed);
+      parsed.squad = parsed.squad.map(player => player.id === 'p-neymar'
+        ? withVerifiedBarcelonaPositions(player, parsed.eraId, parsed.clubName, years)
+        : player);
+    }
     /* Round 1323: three repairs for states this engine never writes, so a
        save edited by hand or damaged in storage opens playable instead of
        showing "NaN" money, kicking off with five men or reading "your XI avg

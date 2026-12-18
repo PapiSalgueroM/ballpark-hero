@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils';
 import { GraduationCap, Search, ArrowUpCircle } from 'lucide-react';
 import {
   SCOUT_REGIONS, SCOUT_TRIPS, MAX_SCOUTS, MAX_PROSPECTS,
-  academyUpgradeCost, tripCost, money, moneyIn, prospectRegistrationRefusal,
+  academyContract, academyUpgradeCost, tripCost, money, moneyIn, prospectRegistrationRefusal,
 } from '@/lib/clubManager';
 import { FACILITY_INFO } from '@/lib/clubManagerUiInfo';
 import type { CareerState, FacilityKind, Prospect, Scout } from '@/lib/clubManager';
@@ -11,13 +11,14 @@ import { useRevealScroll } from '@/hooks/useRevealScroll';
 import { CelebrationStyles } from '@/components/club-manager/Celebration';
 import { DeskCueLine, useDeskCue } from '@/components/club-manager/deskCue';
 import type { DeskCueRead } from '@/components/club-manager/deskCue';
+import { ContractLengthPicker } from './ContractLengthPicker';
 
 interface AcademyScreenProps {
   career: CareerState;
   onUpgrade: (kind: FacilityKind) => void;
   onHire: (candidateId: string, regionId: string, weeks: number) => void;
   onRecall: (scoutId: string) => void;
-  onPromote: (prospectId: string) => void;
+  onPromote: (prospectId: string, years?: number) => void;
   onRelease: (prospectId: string) => void;
 }
 
@@ -44,13 +45,16 @@ function bandLabel(p: Prospect): string {
    this helper is outside the component and would otherwise keep printing
    pounds while the rest of the screen followed the setting. */
 function ProspectRow({
-  p, budget, squadFull, registration, onPromote, onRelease, fmt,
+  p, career, squadFull, registration, onPromote, onRelease, fmt,
 }: {
-  p: Prospect; budget: number; squadFull: boolean; registration: string | null;
-  onPromote: (id: string) => void; onRelease: (id: string) => void;
+  p: Prospect; career: CareerState; squadFull: boolean; registration: string | null;
+  onPromote: (id: string, years?: number) => void; onRelease: (id: string) => void;
   fmt: (n: number) => string;
 }) {
-  const affordable = p.fee <= budget;
+  const [length, setLength] = useState<number>();
+  const standard = academyContract(career, p);
+  const contract = length !== undefined && standard.lengths.includes(length) ? academyContract(career, p, length) : standard;
+  const affordable = contract.fee <= career.budget;
   return (
     <div className="flex items-center gap-2 py-1.5 border-b border-border/30 last:border-0">
       <span className="w-9 shrink-0 text-[10px] font-bold text-muted-foreground bg-secondary rounded px-1 py-0.5 text-center">{p.position}</span>
@@ -61,13 +65,14 @@ function ProspectRow({
         <div className="text-[9px] text-muted-foreground">
           Now {p.rating} · scout says he tops out {p.lowGuess} to {p.highGuess} · {bandLabel(p)}
         </div>
+        <ContractLengthPicker name={p.name} years={contract.years} lengths={contract.lengths} onChange={setLength} />
       </div>
       <div className="shrink-0 text-right">
-        <div className="text-[9px] text-muted-foreground mb-0.5">{p.fee > 0 ? fmt(p.fee) : 'Free'}</div>
+        <div className="text-[9px] text-muted-foreground mb-0.5">{contract.wage}k a week · {contract.fee > 0 ? fmt(contract.fee) : 'Free'}</div>
         <div className="flex gap-1">
           <button
             aria-label={`Sign him: ${p.name}`}
-            onClick={() => onPromote(p.id)}
+            onClick={() => contract.years === standard.years ? onPromote(p.id) : onPromote(p.id, contract.years)}
             disabled={!affordable || squadFull || !!registration}
             title={registration ?? undefined}
             className="text-[9px] font-bold rounded-full px-2 py-0.5 border border-primary/50 text-primary hover:bg-primary/10 disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
@@ -131,20 +136,25 @@ export function AcademyScreen({ career, onUpgrade, onHire, onRecall, onPromote, 
      on a second run of the engine (which deep copies the career): he is off
      the books, an academy graduate of his name is new in the squad, and the
      kitty is down by exactly his fee. */
-  const promoteRead = (prospectId: string): DeskCueRead<CareerState> | null => {
+  const promoteRead = (prospectId: string, years?: number): DeskCueRead<CareerState> | null => {
     const kid = a?.prospects.find(x => x.id === prospectId);
     if (!kid) return null;
     const had = new Set(career.squad.map(x => x.id));
-    const budgetAfter = Math.round((career.budget - kid.fee) * 10) / 10;
+    const contract = academyContract(career, kid, years);
+    const budgetAfter = Math.round((career.budget - contract.fee) * 10) / 10;
     return after => {
       const got = after.squad.find(x => !had.has(x.id) && x.name === kid.name && x.academyGrad);
-      if (!got || (after.academy?.prospects ?? []).some(x => x.id === prospectId) || after.budget !== budgetAfter) return null;
+      if (!got || got.contractYears !== contract.years || got.wage !== contract.wage
+        || (after.academy?.prospects ?? []).some(x => x.id === prospectId) || after.budget !== budgetAfter) return null;
       /* What he cost, off the two saves, worded the way his row prices him. */
       const fee = Math.round((career.budget - after.budget) * 10) / 10;
       return `${got.name} has joined the first team. ${got.contractYears ?? 0} years at ${got.wage ?? 0}k a week, ${fee > 0 ? `${money(fee)} to sign` : 'free to sign'}.`;
     };
   };
-  const promote = (prospectId: string) => press(prospectId, promoteRead(prospectId), () => onPromote(prospectId));
+  const promote = (prospectId: string, years?: number) => press(prospectId, promoteRead(prospectId, years), () => {
+    if (years === undefined) onPromote(prospectId);
+    else onPromote(prospectId, years);
+  });
 
   if (!a) {
     return <p className="text-xs text-muted-foreground text-center py-6">Your academy opens the first time you play a match.</p>;
@@ -317,10 +327,13 @@ export function AcademyScreen({ career, onUpgrade, onHire, onRecall, onPromote, 
         {squadFull && prospects.length > 0 && (
           <p className="text-[10px] text-yellow-400 mb-1">Your squad is full. Sell or release someone before you sign another kid.</p>
         )}
+        {prospects.some(p => p.age < 18) && (
+          <p className="text-[10px] text-muted-foreground mb-1">Players under 18 can sign for up to three years.</p>
+        )}
         {prospects.map(p => (
           <ProspectRow
             fmt={money}
-            key={p.id} p={p} budget={career.budget} squadFull={squadFull} registration={prospectRegistrationRefusal(career, p)}
+            key={p.id} p={p} career={career} squadFull={squadFull} registration={prospectRegistrationRefusal(career, p)}
             onPromote={promote} onRelease={onRelease}
           />
         ))}

@@ -29,3 +29,21 @@ it('ignores Enter on a dismissed search and keeps focus into the next round', ()
   expect(saved().picks).toEqual([run.targets[0]]);
   expect(input()).toHaveFocus();
 });
+
+it('shows available fighters on focus and identifies the current division when a search finds none', () => {
+  const view = render(<UfcDivisionRun />);
+  fireEvent.click(view.getByRole('button', { name: /^Welterweight/ }));
+  const run = readDivisionRun(localStorage.getItem(DIVISION_RUN_KEY))!;
+  const input = view.getByRole('textbox', { name: 'Search for a fighter' });
+  expect(input).toHaveAttribute('placeholder', 'Search Welterweight fighters...');
+  fireEvent.focus(input);
+  const first = run.pool[0].name;
+  fireEvent.click(view.getByRole('button', { name: name => name.startsWith(first) }));
+  expect(readDivisionRun(localStorage.getItem(DIVISION_RUN_KEY))?.picks).toEqual([first]);
+
+  fireEvent.change(input, { target: { value: 'zzzzzzzzzz' } });
+  expect(view.getByText('No matching Welterweight fighters')).toBeVisible();
+  fireEvent.change(input, { target: { value: '' } });
+  expect(view.queryByRole('button', { name: name => name.startsWith(first) })).not.toBeInTheDocument();
+  expect(view.getByRole('button', { name: name => name.startsWith(run.pool[1].name) })).toBeVisible();
+});

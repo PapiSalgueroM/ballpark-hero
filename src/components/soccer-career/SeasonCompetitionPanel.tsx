@@ -1,3 +1,4 @@
+import { CupScoringReport } from './CupScoringReport';
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { CareerState, SeasonRecord } from '@/lib/soccerCareerEngine';
 import type { SavedSeasonCompetition } from '@/lib/soccerSeasonCompetitions';
@@ -133,6 +134,7 @@ export default function SeasonCompetitionPanel({ career, row, competition, calen
         </div> : <div className="space-y-3">
           <h3 ref={heading} tabIndex={-1} className="text-sm font-bold outline-none">{competition.result}</h3>
           <p className="text-xs text-muted-foreground">Scores are from {row.club}'s side. Your season totals include all competitions.</p>
+          {competition.id === 'club' && <CupScoringReport career={career} row={row} />}
           {competition.note && <p className="text-xs text-muted-foreground">{competition.note}</p>}
           {competition.group && <div className="overflow-x-auto rounded-lg border border-border p-2">
             <table className="w-full table-auto text-left text-xs tabular-nums">

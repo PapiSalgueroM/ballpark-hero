@@ -46,6 +46,7 @@ import type { MoneyAction } from "@/lib/soccerMoney";
 import { moneyWealth } from "@/lib/soccerMoney";
 import { fanComments as fanCommentsFor } from "@/lib/careerSocial";
 import { latestDerbyFacts } from "@/lib/soccerCareerDerby";
+import { recordedClubGoals } from "@/lib/soccerCareerClubGoals";
 /* Round 473: the badge case. The table and the evaluator are the shared ones
    the NFL career already reads (careerBadges.ts); only the drawing is local,
    because the handset is a dark screen and the shared BadgeGrid is drawn in
@@ -518,7 +519,7 @@ export default function PhonePanel({ career, onAnswer, onMoney, onBuyItem, onCar
                     {career.position === "GK" ? (
                       <div className="rounded-xl bg-white/5 p-2"><div className="text-sm font-black">{season.cleanSheets}</div><div className="text-[9px] text-white/50">clean sheets</div></div>
                     ) : (
-                      <div className="rounded-xl bg-white/5 p-2"><div className="text-sm font-black">{season.goals}</div><div className="text-[9px] text-white/50">goals</div></div>
+                      <div className="rounded-xl bg-white/5 p-2"><div className="text-sm font-black">{recordedClubGoals(career, season)}</div><div className="text-[9px] text-white/50">goals</div></div>
                     )}
                     <div className="rounded-xl bg-white/5 p-2"><div className="text-sm font-black">{season.assists}</div><div className="text-[9px] text-white/50">assists</div></div>
                   </div>

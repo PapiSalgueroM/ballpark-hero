@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HelmetProvider } from 'react-helmet-async';
 import { MemoryRouter, useLocation } from 'react-router-dom';
+import { within } from '@testing-library/dom';
 
 vi.mock('@/lib/completions', async (original) => ({
   ...(await original<Record<string, unknown>>()),
@@ -456,3 +457,42 @@ describe('Soccer Career actual save recovery', () => {
 function readSaveCompletion() {
   return vi.mocked(recordCompletion).mock.calls.filter(call => call[0] === '/soccer-career').map(call => call[1]);
 }
+
+it('shows the confirmed club goals in the summary and record book after reloading a seeded senior season', async () => {
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(1793448000000);
+  let seed = 8;
+  const random = vi.spyOn(Math, 'random').mockImplementation(() => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  });
+  const clubs = E.FALLBACK_CLUBS;
+  const stats = { pace: 79, shooting: 79, passing: 79, dribbling: 79, defending: 79, physical: 79, reflexes: 79 };
+  const academy = E.initCareer('Goal consistency witness', 'England', 'CB', '2026', stats, 79, 2026, clubs, null, 90, null, null, 'Arsenal');
+  const window = E.advanceYouthYear(academy, clubs, true);
+  const offer = window.pendingOffers.find(item => item.isHomegrown)!;
+  expect(offer.club.name).toBe('Arsenal');
+  const career = E.advanceProSeason(E.acceptOffer(window, offer), clubs, true);
+  expect(random).toHaveBeenCalledTimes(1589);
+  expect(seed).toBe(2332699419);
+  random.mockRestore();
+  clock.mockRestore();
+  const season = career.seasons.at(-1)!;
+  expect(season).toMatchObject({ year: 2028, goals: 0, clubCupRun: { playerGoals: 3 } });
+
+  const raw = serializeSoccerCareerSave({ ...career, phase: 'season_summary' }, 1);
+  const { view } = mount(raw);
+  const summary = view.getByRole('heading', { name: 'Season Summary' }).parentElement!.parentElement!;
+  expect(within(summary).getByText('Goals', { exact: true }).parentElement).toHaveTextContent('3Goals');
+  expect(view.getByRole('region', { name: 'Career timeline' })).toHaveTextContent('3G');
+  const tally = view.container.querySelector('[data-career-recorded-stats]') as HTMLElement;
+  const careerGoals = E.getCareerTotals(career.seasons).goals + 3;
+  expect(within(tally).getByText('Goals', { exact: true }).parentElement).toHaveTextContent(`${careerGoals}Goals`);
+
+  fireEvent.click(view.getByRole('button', { name: /Record book/ }));
+  const book = within(await view.findByRole('dialog', { name: 'Your career record book' }));
+  const best = book.getByRole('button', { name: /Most goals/ });
+  expect(best).toHaveTextContent('Most goals3');
+  fireEvent.click(best);
+  expect(book.getByText(/apps · 3 goals ·/)).toBeVisible();
+  expect(read().seasons.at(-1)).toEqual(season);
+});

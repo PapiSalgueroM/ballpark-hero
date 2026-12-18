@@ -222,6 +222,8 @@ export interface InitLeagueOptions {
       way the offseason does; the GM's club is never cut behind his back and
       owes its cut on the board instead. Absent, nobody is cut. */
   userTeam?: string;
+  /** Apply verified updates to the dated roster when starting a new franchise. */
+  includeVerifiedRosterUpdates?: boolean;
 }
 
 export function initLeague(rng: () => number = Math.random, opts: InitLeagueOptions = {}): LeagueState {
@@ -275,8 +277,29 @@ export function initLeague(rng: () => number = Math.random, opts: InitLeagueOpti
        cut draws no random numbers, so the deal above is the same either way */
     const gm = opts.userTeam;
     if (gm) for (const t of Object.values(teams)) if (t.abbr !== gm) cutDownToMax(t, league.freeAgents);
+    if (opts.includeVerifiedRosterUpdates) applyVerifiedOpeningRosterUpdates(league);
   }
   return league;
+}
+
+function applyVerifiedOpeningRosterUpdates(league: LeagueState): void {
+  if (league.season !== 2026) return;
+  /* The roster release tracks GSIS 00-0034675 from ATL (Week 4) to JAX (Week 15).
+     https://github.com/nflverse/nflverse-data/releases/download/rosters/roster_2026.csv
+     The PFR snap counts show Jessie Bates III (BateJe00) playing for JAX from Week 11.
+     https://github.com/nflverse/nflverse-data/releases/download/snap_counts/snap_counts_2026.csv */
+  const falcons = league.teams.ATL;
+  const jaguars = league.teams.JAX;
+  const player = falcons.players.find(p => p.openingRatingEvidence?.originKey === 'ATL|Jessie Bates|DB');
+  const name = 'Jessie Bates III';
+  if (!player || nflActiveRoster(jaguars).length >= DEEP_ROSTER_MAX
+    || capRoom(jaguars, league.cap) < player.salary
+    || nflActiveRoster(falcons).filter(p => p.pos === 'DB').length <= STARTER_SLOTS.DB
+    || leagueNames(league).has(name)) return;
+
+  falcons.players = falcons.players.filter(p => p.id !== player.id);
+  player.name = name;
+  jaguars.players.push(player);
 }
 
 /** A believable opening FA pool: fictional veterans at every position. */

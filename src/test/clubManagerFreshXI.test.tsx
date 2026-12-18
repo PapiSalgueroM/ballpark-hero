@@ -244,3 +244,67 @@ describe('Club Manager fresh XI', () => {
     expect(JSON.stringify(squad)).toBe(before); expect(draws.length - at).toBe(0);
   });
 });
+
+describe('Club Manager finishing duties', () => {
+  it('reallocates open-play shots within the XI without drawing randomness or changing player ratings', async () => {
+    const { E, c, formation } = await fixture();
+    E.resolveXI(c)[8]!.rating = 98;
+    const before = copy(c), start = draws.length;
+    const base = E.outfieldChanceShares(c);
+    const preview = E.outfieldChanceShares(c, { slot: 8, duty: 'primaryFinisher' });
+    expect(preview).toHaveLength(10);
+    expect(preview[0].slot).toBe(8);
+    expect(preview[0].share).toBeGreaterThan(base[0].share);
+    expect(preview.reduce((sum, r) => sum + r.share, 0)).toBeCloseTo(1);
+    const focused = E.setDuty(c, 8, 'primaryFinisher')!;
+    expect(E.outfieldChanceShares(focused)).toEqual(preview);
+    expect(E.outfieldChanceShares(E.setDuty(focused, 9, 'primaryFinisher')!)[0].share).toBeLessThan(preview[0].share);
+    expect(E.dutyAssistMult(E.slotDuty(focused, formation, 8))).toBeLessThan(1);
+    expect(E.setDuty(c, 2, 'primaryFinisher')).toBeNull();
+    expect(E.outfieldChanceShares(E.setDuty(focused, 8, null)!)).toEqual(base);
+    expect(copy(c)).toEqual(before);
+    expect(draws.length).toBe(start);
+  });
+
+  it('directs more goals to a 98-rated winger in paired fixtures without changing the squad', async () => {
+    const { E, c } = await fixture();
+    const winger = E.resolveXI(c)[8]!;
+    winger.rating = winger.potential = 98;
+    const focused = E.setDuty(c, 8, 'primaryFinisher')!;
+    const play = (career: CareerState, seed: number) => {
+      next = stream(seed);
+      const match = E.playNextEntry(career, { skipHalftime: true, noCoach: true });
+      if (match.kind !== 'match') throw new Error('Expected a full fixture');
+      const goals = match.report.myScorers;
+      return [goals.filter(g => g.name === winger.name).length, goals.length];
+    };
+    const results = [c, focused].map(career => {
+      let player = 0, team = 0;
+      for (let i = 0; i < 160; i++) {
+        draws.length = 0;
+        const [goals, total] = play(career, 970000 + i * 7919);
+        player += goals;
+        team += total;
+      }
+      return { player, team, share: player / team };
+    });
+    raw('primary-finisher', results);
+    expect(results[0].team).toBeGreaterThan(100);
+    expect(results[1].team).toBeGreaterThan(100);
+    expect(results[1].share).toBeGreaterThan(results[0].share + 0.05);
+    expect(E.resolveXI(c)[8]!.seasonGoals).toBe(0);
+  }, 60000);
+
+  it('shows projected shares in the duty sheet and saves the choice through the real hook', async () => {
+    const { E, c } = await fixture();
+    const f = await mountTactics(c, E);
+    const projected = E.outfieldChanceShares(c, { slot: 9, duty: 'primaryFinisher' })[0];
+    fireEvent.click(screen.getByText(/Chance distribution/));
+    fireEvent.click(f.view.container.querySelector('[data-cm-shot-share="9"]')!);
+    const button = screen.getByRole('button', { name: /Primary finisher/ });
+    expect(button.textContent).toContain((projected.share * 100).toFixed(1) + '%');
+    fireEvent.click(button);
+    await waitFor(() => expect(JSON.parse(localStorage.getItem(E.SAVE_KEY)!).xiDuties[9]).toBe('primaryFinisher'));
+    expect(E.outfieldChanceShares(E.loadCareer()!)[0].share).toBeCloseTo(projected.share);
+  });
+});

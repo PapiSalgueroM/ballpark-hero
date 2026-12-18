@@ -169,13 +169,7 @@ const RarityRound = () => {
     const key = normalizeName(selectedEntity.name);
     const match = pool.find(p => p.key === key);
     if (!match) {
-      // Structurally this should be rare: PlayerAutocomplete's dropdown is
-      // already filtered to the category (validateOnly=true, sourceConfig
-      // scoped per category), so a pick that isn't in the scoring pool means
-      // either the elite-100m category's broader autocomplete (documented in
-      // rarityRound.ts) surfaced a sub-threshold player, or the two sources
-      // disagree for some other data reason. Either way, reject it here
-      // rather than letting an invalid answer score.
+      // A suggestion can never score without an entry in this round's pool.
       setErrorMsg("That player doesn't count for this category. Try another.");
       return;
     }
@@ -388,8 +382,7 @@ const RarityRound = () => {
                   {modeEmoji} You're in {modeLabel}. {objectiveLine(rarityMode)}
                 </p>
                 <p className="text-muted-foreground">
-                  Pick an answer from the search results. Club, country, position and price rounds use players
-                  with recorded market values. The Ballon d'Or round uses the winners list.
+                  Pick an answer from the search results. Club and position rounds can include historic players alongside the market archive. Price rounds require a recorded value. The Ballon d'Or round uses the winners list.
                 </p>
               </section>
               {/* The two ends of this example were checked against the live
@@ -509,7 +502,7 @@ const RarityRound = () => {
                 {currentCategory.prompt}
               </p>
               <p className="text-sm text-muted-foreground">
-                {currentCategory.hint}{usesMarketValues && ' Choose a player with a recorded market value.'}
+                {currentCategory.hint}{usesMarketValues && !currentCategory.sourceConfig.local && !currentCategory.sourceConfig.fallbackRows && ' Choose a player with a recorded market value.'}
               </p>
               {/* Round 319 did put the goal on the board here, as a 12px line
                   under the hint and the smallest text in the card, and Round

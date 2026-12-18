@@ -16,10 +16,11 @@ const HELP: HelpWords = {
   footnote: 'This replay changes no result, stat, award or saved career data.',
 };
 
-export default function MlbPlayoffReplay({ replay, club, year, onBack, onClose }: {
+export default function MlbPlayoffReplay({ replay, club, year, champion, onBack, onClose }: {
   replay: MlbPlayoffReplayData;
   club: string;
   year: number;
+  champion?: string | null;
   onBack?: () => void;
   onClose: () => void;
 }) {
@@ -82,6 +83,7 @@ export default function MlbPlayoffReplay({ replay, club, year, onBack, onClose }
           {revealed && last && (
             <section className="space-y-2 rounded-xl border border-border bg-card p-3" data-mlb-playoff-finish>
               <h3 className="text-sm font-black">{replay.finish}</h3>
+              {champion && <p className="text-sm font-semibold">Champion in this career: {champion}</p>}
               {replay.line && <><p className="text-xs text-muted-foreground">Your saved playoff line</p><p className="text-sm font-semibold">{replay.line}</p></>}
             </section>
           )}

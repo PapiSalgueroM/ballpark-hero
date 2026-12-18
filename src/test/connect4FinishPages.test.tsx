@@ -115,6 +115,22 @@ function expectHeaderArrowsKeepTheirRoom(root: HTMLElement) {
   }
 }
 
+it('NFL keeps board controls disabled during validation and announces retry messages', () => {
+  const state = { ...endState('playing'), selectedCol: 0, usedPlayers: new Set<string>() };
+  hook.current = { ...state, isValidating: true };
+  const { container, rerender } = render(<MemoryRouter><NflConnect4 /></MemoryRouter>);
+  expect(buttonNamed(container, 'Skip')).toBeDisabled();
+  expect(buttonNamed(container, 'Col A')).toBeDisabled();
+  expect(container.querySelector('button[aria-label="Empty square, R6 and Col A"]')).toBeDisabled();
+
+  const validationError = 'The answer checker is busy. Try again in a minute.';
+  hook.current = { ...state, validationError };
+  rerender(<MemoryRouter><NflConnect4 /></MemoryRouter>);
+  expect(buttonNamed(container, 'Skip')).toBeEnabled();
+  expect(buttonNamed(container, 'Col A')).toBeEnabled();
+  expect(container.querySelector('[role="alert"]')).toHaveTextContent(validationError);
+});
+
 describe('Round 952: every US Connect 4 page mounts the shared finish', () => {
   for (const [sport, Page, sportKey] of PAGES) {
     it(`${sport}: while playing there is no finish and no status row`, () => {

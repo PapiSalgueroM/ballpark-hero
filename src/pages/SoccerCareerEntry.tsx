@@ -46,6 +46,7 @@ function FreshSoccerCareer({ saveKey, savesPath, onBegin }: { saveKey: string; s
             <Button asChild variant="outline" className="min-h-11 whitespace-normal"><Link to={savesPath} data-google-vignette="false">Career saves</Link></Button>
             <Button ref={pastCareersTrigger} variant="outline" className="min-h-11 whitespace-normal" onClick={openPastCareers}>Past careers</Button>
           </div>
+          <p className="mb-3 text-sm text-muted-foreground">Missing a career? <Link className="font-semibold text-primary underline underline-offset-4" to={savesPath} data-google-vignette="false">Check backups and account saves</Link></p>
           <SoccerCareerCreator initialSupport={loaded?.getCreationSupport()} loadSupport={loadCreationSupport} onBegin={onBegin} />
         </main>
       </SoccerCareerFrame>

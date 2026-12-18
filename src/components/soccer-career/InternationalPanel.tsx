@@ -32,17 +32,17 @@ import type {
 
 const ROUND_LABEL: Record<IntlRound, string> = {
   R32: "Round of 32", R16: "Round of 16", QF: "Quarter-finals",
-  SF: "Semi-finals", F: "Final",
+  SF: "Semi-finals", TP: "Third-place match", F: "Final",
 };
 
 /** Rounds we always print in full. Everything earlier is trimmed to the
     player's own ties, because a 48 team World Cup has 31 of them and nobody
     wants to thumb past 24 group stage leftovers on a phone. */
-const FULL_ROUNDS: IntlRound[] = ["QF", "SF", "F"];
+const FULL_ROUNDS: IntlRound[] = ["QF", "SF", "TP", "F"];
 
 function ResultPill({ result }: { result: string }) {
   const good = result === "Winner";
-  const okay = result === "Runner-up" || result === "Semi-final";
+  const okay = result === "Runner-up" || result === "Third place" || result === "Fourth place" || result === "Semi-final";
   const bad = result === "Did Not Qualify" || result === "Not Selected";
   const cls = good
     ? "bg-amber-500/20 text-amber-300 border-amber-400/40"
@@ -350,7 +350,7 @@ export function TournamentCard({
                       </span>
                     </div>
                     <div className="text-[10px] text-muted-foreground pl-14">
-                      {m.playerGoals}G {m.playerAssists}A, rated {m.playerRating.toFixed(1)}
+                      {m.playerGoals}G {m.playerAssists}A, rated {m.playerRating.toFixed(1)}{m.pens && " · penalties decided it"}
                     </div>
                   </div>
                 ))}

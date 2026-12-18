@@ -1,3 +1,4 @@
+import { PlayerNation } from './PlayerNation';
 import { useMemo, useState } from 'react';
 import { ALL_POSITIONS } from '@/lib/positionFit';
 import { sandboxClubs, sandboxRoster, type SandboxEdit } from '@/lib/clubManagerSandbox';
@@ -21,6 +22,8 @@ export function SandboxDesk({ career, onEdit, onBack }: SandboxDeskProps) {
   const [chosen, setChosen] = useState('');
   const [destination, setDestination] = useState('');
   const [name, setName] = useState('');
+  const [nation, setNation] = useState('');
+  const [revision, setRevision] = useState('');
   const [position, setPosition] = useState<Position>('ST');
   const [notice, setNotice] = useState('');
   const clubs = useMemo(() => sandboxClubs(career), [career]);
@@ -60,16 +63,17 @@ export function SandboxDesk({ career, onEdit, onBack }: SandboxDeskProps) {
           <button className={primary}>Add to transfer budget</button>
         </form> : <>
           <label className="block text-sm">Club<select className={field} value={club} onChange={e => {
-            setClub(e.target.value); setChosen(''); setDestination(''); setNotice('');
+            setClub(e.target.value); setChosen(''); setRevision(''); setDestination(''); setNotice('');
           }}>{clubs.map(c => <option key={c}>{c}</option>)}</select></label>
           {tool === 'create' ? <form className="space-y-3" onSubmit={e => {
             e.preventDefault();
             const data = new FormData(e.currentTarget);
-            if (apply({ kind: 'create', club, name, position, age: Number(data.get('age')), overall: Number(data.get('overall')) },
+            if (apply({ kind: 'create', club, name, position, nation: nation || undefined, age: Number(data.get('age')), overall: Number(data.get('overall')) },
               name.trim() + ' added to ' + club + '.')) setName('');
           }}>
             <label className="block text-sm">New fictional player name<input className={field} value={name} minLength={2} maxLength={32} required aria-describedby="sandbox-player-name-help" onChange={e => setName(e.target.value)} /></label>
             <p id="sandbox-player-name-help" className="text-xs text-muted-foreground">Pick a name nobody in this career already uses.</p>
+            <PlayerNation value={nation} onChange={setNation} />
             <div className="grid grid-cols-3 gap-2">
               <label className="text-sm">Position<select className={field} value={position} onChange={e => setPosition(e.target.value as Position)}>{ALL_POSITIONS.map(p => <option key={p}>{p}</option>)}</select></label>
               <label className="text-sm">Age<input className={field} name="age" type="number" min="16" max="42" defaultValue="19" required /></label>
@@ -77,8 +81,15 @@ export function SandboxDesk({ career, onEdit, onBack }: SandboxDeskProps) {
             </div>
             <button className={primary}>Add player to {club}</button>
           </form> : selected ? <div className="space-y-3">
-            <label className="block text-sm">Player<select className={field} value={selected.id} onChange={e => { setChosen(e.target.value); setNotice(''); }}>
+            <label className="block text-sm">Player<select className={field} value={selected.id} onChange={e => { setChosen(e.target.value); setRevision(''); setNotice(''); }}>
               {roster.map(({ id, player }) => <option key={id} value={id}>{player.name} · {player.position} · {player.rating}</option>)}</select></label>
+            {selected.player.generated && !selected.player.onLoan && <form className="space-y-2" onSubmit={e => {
+              e.preventDefault();
+              if (apply({ kind: 'nation', club, id: selected.id, nation: revision }, selected.player.name + ' now represents ' + revision + '.')) setRevision('');
+            }}>
+              <PlayerNation value={revision || selected.player.nation} onChange={setRevision} generated={false} />
+              <button className={button} disabled={!revision || revision === selected.player.nation}>Set nationality</button>
+            </form>}
             <form className="flex items-end gap-2" onSubmit={e => {
               e.preventDefault();
               const rating = Number(new FormData(e.currentTarget).get('rating'));
@@ -88,7 +99,7 @@ export function SandboxDesk({ career, onEdit, onBack }: SandboxDeskProps) {
             <label className="block text-sm">Move to<select value={destination} className={field} onChange={e => setDestination(e.target.value)}>
               <option value="">Choose destination</option>{clubs.filter(c => c !== club).map(c => <option key={c}>{c}</option>)}</select></label>
             <button type="button" disabled={!destination} className={primary} onClick={() => {
-              if (apply({ kind: 'move', club, id: selected.id, destination }, selected.player.name + ' moved to ' + destination + '.')) setChosen('');
+              if (apply({ kind: 'move', club, id: selected.id, destination }, selected.player.name + ' moved to ' + destination + '.')) { setChosen(''); setRevision(''); }
             }}>Move player</button>
           </div> : <p className="text-sm">This club has no recorded players. You can add one in Create player.</p>}
         </>}

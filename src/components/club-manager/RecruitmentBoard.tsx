@@ -1,5 +1,6 @@
+import { TransferWindowPlan } from './TransferWindowPlan';
 import { useEffect, useRef, useState } from 'react';
-import { moneyIn, type CareerState, type MarketPlayer } from '@/lib/clubManager';
+import { moneyIn, transferApproach, type CareerState, type MarketPlayer } from '@/lib/clubManager';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
 import {
   addRecruitment, BRIEF_JOBS, removeRecruitment, recruitmentOf, recruitmentKey, resolveRecruitmentTarget, reportTerms, validBrief, RECRUITMENT_LIMIT,
@@ -94,6 +95,7 @@ export function RecruitmentBoard({ career, market, initial, onCommit, onBack, on
           <button ref={successionButton} className={button + ' w-full'} onClick={() => setSuccessionOpen(true)}>Squad succession</button>
           {closed && <p className="text-sm text-muted-foreground">The transfer window is shut. You can compare and remove targets; Find in Buy returns when it opens.</p>}
           {!targets.length && <p className="rounded-xl border border-border p-3 text-sm">No saved targets for this club and world. Use Save beside a player on Buy.</p>}
+          {targets.length > 0 && !selectedTarget && <TransferWindowPlan career={career} market={market} onFind={onFind} />}
           {overview ? <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {targets.map(target => {
               const key = recruitmentKey(target), player = resolveRecruitmentTarget(career, target, market);
@@ -107,6 +109,7 @@ export function RecruitmentBoard({ career, market, initial, onCommit, onBack, on
             })}
           </div> : showing.map(target => {
             const player = resolveRecruitmentTarget(career, target, market);
+            const approach = player && transferApproach(career, player);
             const peers = player ? [...career.squad].filter(p => p.position === player.position)
               .sort((a, b) => b.rating - a.rating || a.name.localeCompare(b.name)).slice(0, 3) : [];
             const name = player?.name ?? target.name;
@@ -114,15 +117,19 @@ export function RecruitmentBoard({ career, market, initial, onCommit, onBack, on
               <article key={recruitmentKey(target)} aria-label={name} className="min-w-0 rounded-xl border border-border bg-card p-3 space-y-3">
                 <h4 ref={detailHeading} tabIndex={-1} className="font-bold break-words">{name}</h4>
                 {validBrief(target.fromBrief) && <p className="text-sm">Scouted for {target.fromBrief.position} · {BRIEF_JOBS[target.fromBrief.job]} · {target.fromBrief.budgetShare}% of the transfer kitty.</p>}
-                {player ? <>
+                {player && approach ? <>
                   <p className="text-xs text-muted-foreground break-words">{player.club}{player.generated ? ' · MADE UP' : ''}</p>
                   <dl className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm">
-                    {[['Asking price', cash(player.price)], ['Age', `${player.age}y`], ['Game rating', String(player.rating)], ['Primary position', player.position]].map(([label, value]) => (
+                    {[['Asking price', approach.refusal ? 'No ordinary sale' : cash(approach.askingFee)], ['Age', `${player.age}y`], ['Game rating', String(player.rating)], ['Primary position', player.position]].map(([label, value]) => (
                       <div key={label} className="min-w-0 rounded-lg bg-secondary/30 p-2"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="font-bold break-words">{value}</dd></div>
                     ))}
                   </dl>
                   {player.joinedThisSeason && <p className="text-xs text-muted-foreground">Joined this club this season. The ordinary Buy desk keeps its sale restrictions.</p>}
-                  {validBrief(target.fromBrief) && <p className="text-sm">Estimated commitment at current asking terms {cash(reportTerms(player).total)}, including the fee, signing bonus and wages.</p>}
+                  {approach.refusal ? <p className="text-xs text-muted-foreground">{approach.refusal}</p> : <>
+                    <p className="text-xs text-muted-foreground">{approach.attitude}. {approach.wageReason}</p>
+                    {approach.sellerReason && <p className="text-xs text-muted-foreground">{approach.sellerReason}</p>}
+                    {validBrief(target.fromBrief) && <p className="text-sm">Estimated commitment at current asking terms {cash(reportTerms(player, career).total)}, including the fee, signing bonus and wages.</p>}
+                  </>}
                   <div className="text-xs space-y-1">
                     <p className="text-muted-foreground">Highest-rated current players at {player.position}, up to 3:</p>
                     {peers.length ? peers.map(p => <p key={p.id} className="break-words">{p.name} · {p.age}y · {p.rating} · {p.position}</p>) : <p>No current player at this primary position.</p>}

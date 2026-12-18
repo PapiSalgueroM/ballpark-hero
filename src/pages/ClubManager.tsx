@@ -77,6 +77,7 @@ const ManagerSlotsScreen = lazy(() => import('@/components/club-manager/ManagerS
    a crash screen. Its writes are refused either way (saveCareer's fence). */
 const SaveMovedNotice = lazy(() => import('@/components/SaveMovedNotice').catch(() => { reloadToRetryChunk(); return new Promise<never>(() => undefined); }));
 const ClubManagerSeasonSummary = lazy(() => import('@/components/club-manager/ClubManagerSeasonSummary'));
+const PreseasonFriendlyResults = lazy(() => import('@/components/club-manager/PreseasonFriendlies').then(m => ({ default: m.PreseasonFriendlyResults })));
 const SackedCareerSummary = lazy(() => import('@/components/club-manager/ClubManagerSeasonSummary').then(m => ({ default: m.SackedCareerSummary })));
 /* Round 1343: the farewell loads only for a career that retires; the door starts loading it when its confirm opens. */
 const ClubManagerFarewell = lazy(() => import('@/components/club-manager/ClubManagerFarewell'));
@@ -999,6 +1000,9 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
             windowAction={fx && fx.kind === 'window' ? () => g.play() : null}
             seasonAction={fx && fx.kind === 'seasonOver' ? () => g.play() : null}
           /></ScreenLoading>
+          {hubPanel === null && c.offseasonFriendlies?.afterSeason === c.season - 1 && (
+            <Suspense fallback={null}><PreseasonFriendlyResults career={c} /></Suspense>
+          )}
           {/* Round 74: the tile rule. Everything below the next match is a
               box; tapping one opens its own screen instead of one long page
               (his words: "make it smaller and with boxes and when they open
@@ -1124,13 +1128,14 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
               })(),
               {
                 accent: !!c.approach || !!nationOffer || c.jobHunt?.open?.status === 'accepted',
-                value: c.jobHunt?.open?.status === 'accepted' ? '✅ A club said yes' : c.approach ? '📞 A club is calling' : nationOffer ? '🌐 Your country is calling' : recordLine(c.careerStats),
+                value: c.jobHunt?.open?.status === 'accepted' ? '✅ A club said yes' : c.approach ? '📞 A club is calling'
+                  : nationOffer?.source === 'application' ? '🌐 National team offer' : nationOffer ? '🌐 Your country is calling' : recordLine(c.careerStats),
                 sub: c.jobHunt?.open?.status === 'accepted'
                   ? `${c.jobHunt.open.club}: now or in the summer`
                   : c.approach
                   ? `${c.approach.club} want you`
                   : nationOffer
-                    ? `${nationOffer.nation} want you for the summer`
+                    ? nationOffer.source === 'application' ? `${nationOffer.nation} accepted your application` : `${nationOffer.nation} want you for the summer`
                     : c.nationJob
                       ? `${c.nationJob.nation} manager · ${recordLine(c.careerStats)}`
                       : c.careerStats.played > 0 ? `${Math.round((c.careerStats.wins / c.careerStats.played) * 100)}% win rate` : 'New in the job',

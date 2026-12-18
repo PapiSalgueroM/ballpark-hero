@@ -19,13 +19,14 @@ import { AppearanceFeeOffer, type AddOnTiming } from './AppearanceFeeCard';
 import { SummerBudgetForecast } from './SummerBudgetForecast';
 import { BuybackOptionsCard, BuybackSalePreview } from './TransferBuybackCard';
 import { Newspaper, ArrowDownToLine, ArrowUpFromLine, Handshake, Zap, TrendingUp } from 'lucide-react';
-import { money, moneyIn, sellValue, releaseClauseOf, loanEligible, loanFeeOf, activeLoans, loanOutFee, canLeaveSquad, squadDepartureRefusal, dealPackageValue, careerLeagueOf, loanOutRefusal, shownNation, foreignRosterSlots, incomingBidRegistrationRefusal, buybackOptionsOf, buybackSaleTerms } from '@/lib/clubManager';
+import { money, moneyIn, sellValue, buyoutPackage, loanEligible, loanFeeOf, activeLoans, loanOutFee, canLeaveSquad, squadDepartureRefusal, dealPackageValue, careerLeagueOf, contractLengthOptions, loanOutRefusal, shownNation, foreignRosterSlots, incomingBidRegistrationRefusal, buybackOptionsOf, buybackSaleTerms } from '@/lib/clubManager';
 import type { CareerState, CMPlayer, MarketPlayer, TransferStatus, DealExtras } from '@/lib/clubManager';
+import { transferApproach, transferOfferCloseness, transferOfferVerdict } from '@/lib/clubManager';
 /* Round 506: the deal desk. The screen reads the SAME verdict and the SAME
    meter the engine judges with, so what the bar says while you are typing and
    what happens when you press send can never disagree. */
 import {
-  MAX_TERMS_YEARS, MIN_TERMS_YEARS, dealCloseness, offerVerdict, termsCloseness,
+  eligibleAskingTerms, longDealBonusFloor, signingReleasePrice, signingWageTarget, termsCloseness,
   termsVerdict, valuationLine, wageRoom, wageRoomLine, loanOutTermsFor,
 } from '@/lib/clubManagerDeals';
 import type { PersonalTerms } from '@/lib/clubManagerDeals';
@@ -266,12 +267,12 @@ export function TransferScreen({
      the table, and that sheet is what the panel starts from. Keyed on the
      phase and on what he is currently asking for, so his counter moves the
      sliders under you the way a counter should. */
-  const wantKey = neg?.phase === 'terms' && neg.terms
-    ? `${neg.terms.want.years}:${neg.terms.want.wage}:${neg.terms.want.bonus}:${neg.terms.want.role}`
-    : '';
+  const termLengths = neg?.phase === 'terms' ? contractLengthOptions(career, neg.player.age) : [];
+  const want = neg?.phase === 'terms' && neg.terms
+    ? eligibleAskingTerms(neg.terms.want, termLengths[termLengths.length - 1])
+    : null;
+  const wantKey = want ? `${neg?.player.name}:${want.years}:${want.wage}:${want.bonus}:${want.role}` : '';
   useEffect(() => {
-    if (!wantKey) return;
-    const want = career.negotiation?.terms?.want;
     if (want) { setTerms({ ...want }); setWageText(String(want.wage)); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wantKey]);
@@ -310,18 +311,18 @@ export function TransferScreen({
       .filter(m => filter === 'ALL' || POS_GROUPS[filter].includes(m.position))
       .filter(m => posExact === 'any' || m.position === posExact)
       .filter(m => m.age >= age.lo && m.age <= age.hi)
-      .filter(m => m.price <= price.max)
-      .filter(m => m.price <= maxAsk)
       .filter(m => leaguePick === 'any' || careerLeagueOf({ clubName: m.club, eraId: career.eraId }).name === leaguePick)
       .filter(m => natPick === 'any' || shownNation(career.eraId, m) === natPick)
-      .filter(m => !q || normalizeName(m.name).includes(q) || normalizeName(m.club).includes(q));
+      .filter(m => !q || normalizeName(m.name).includes(q) || normalizeName(m.club).includes(q))
+      .map(player => ({ player, approach: transferApproach(career, player) }))
+      .filter(({ approach }) => approach.askingFee <= price.max && approach.askingFee <= maxAsk);
     const sorted = [...list];
-    if (sortKey === 'rating') sorted.sort((a, b) => b.rating - a.rating);
-    else if (sortKey === 'value') sorted.sort((a, b) => (b.value ?? b.price) - (a.value ?? a.price));
-    else if (sortKey === 'young') sorted.sort((a, b) => a.age - b.age || b.rating - a.rating);
-    else sorted.sort((a, b) => a.price - b.price || b.rating - a.rating);
+    if (sortKey === 'rating') sorted.sort((a, b) => b.player.rating - a.player.rating);
+    else if (sortKey === 'value') sorted.sort((a, b) => (b.player.value ?? b.player.price) - (a.player.value ?? a.player.price));
+    else if (sortKey === 'young') sorted.sort((a, b) => a.player.age - b.player.age || b.player.rating - a.player.rating);
+    else sorted.sort((a, b) => a.approach.askingFee - b.approach.askingFee || b.player.rating - a.player.rating);
     return sorted.slice(0, 50);
-  }, [market, filter, posExact, ageBand, priceBand, maxAsk, leaguePick, natPick, sortKey, query, career.eraId]);
+  }, [market, filter, posExact, ageBand, priceBand, maxAsk, leaguePick, natPick, sortKey, query, career]);
 
   const sellable = useMemo(
     () => [...career.squad].sort((a, b) => b.rating - a.rating),
@@ -355,9 +356,11 @@ export function TransferScreen({
     ? dealPackageValue(career, neg.theirAsk, 0, dealExtras)
     : 0;
   const rivalPrice = neg?.rivalBidder ? neg.rivalOffer : null;
+  const feeFloor = neg?.sellerMinimum ?? 0;
+  const wageReason = neg?.wageStance === undefined ? null : transferApproach(career, neg.player).wageReason;
   const closingLabel = rivalPrice != null ? 'Beat rival' : 'Meet ask';
   const closingBid = !neg ? 0 : rivalPrice != null
-    ? Math.max(rivalPrice * 1.06 - structureBonus, neg.theirAsk * 0.97 - structureBonus)
+    ? Math.max(rivalPrice * 1.06 - structureBonus, neg.theirAsk * 0.97 - structureBonus, feeFloor - structureBonus)
     : Math.max(0.1, neg.theirAsk - structureBonus);
 
   /* Round 506: the closeness meter, read off the same two functions the
@@ -368,10 +371,10 @@ export function TransferScreen({
     ? dealPackageValue(career, neg.theirAsk, typedBid, dealExtras)
     : 0;
   const typedCloseness = neg && neg.status === 'open' && neg.phase !== 'terms'
-    ? dealCloseness(typedPackage, neg.theirAsk)
+    ? transferOfferCloseness(neg, typedPackage)
     : 0;
   const typedVerdict = neg && neg.status === 'open' && neg.phase !== 'terms'
-    ? offerVerdict(typedPackage, neg.theirAsk)
+    ? transferOfferVerdict(neg, typedPackage)
     : 'counter';
   /* Round 507 fix: makeOffer runs the beat the rival check BEFORE it asks
      offerVerdict, and returns early when the package does not beat the rival's
@@ -386,14 +389,15 @@ export function TransferScreen({
   const previewCash = typedBid || Math.round(closingBid * 10) / 10;
 
   /* Round 506: what his side would say to the sheet on the table right now. */
-  const want = neg?.phase === 'terms' ? neg.terms?.want ?? null : null;
-  const termsClose = want && terms ? termsCloseness(want, terms) : 0;
+  const minimumLongBonus = want && terms ? longDealBonusFloor(want, terms.years) : 0;
+  const longBonusShortfall = !!terms && terms.bonus < minimumLongBonus;
+  const termsClose = want && terms && !longBonusShortfall ? termsCloseness(want, terms) : 0;
   /* Round 506: the two tables must speak one language. The first draft of this
      panel only ever said "He will sign this" or a number, so a player who had
      learned the fee meter's five words got two on the second table and was
      never warned he was about to insult the agent, even though termsVerdict
      computes exactly that. The browser walk found it. */
-  const termsSay = want && terms ? termsVerdict(want, terms) : 'counter';
+  const termsSay = want && terms && !longBonusShortfall ? termsVerdict(want, terms) : 'counter';
   const signOnRoom = neg?.phase === 'terms'
     ? Math.round((career.budget - (neg.agreedFee ?? 0)) * 10) / 10
     : 0;
@@ -513,6 +517,12 @@ export function TransferScreen({
           <div className="text-[10px] text-muted-foreground mb-1.5">
             {neg.player.club} · {neg.player.position} · {neg.player.age}y · {valuationLine(career, neg.player)}
           </div>
+          {neg.status === 'open' && ((neg.phase !== 'terms' && feeFloor > 0) || wageReason) && (
+            <div className="space-y-1 text-xs text-muted-foreground mb-2">
+              {neg.phase !== 'terms' && feeFloor > 0 && <p>Minimum package {money(feeFloor)}. {transferApproach(career, neg.player).sellerReason}</p>}
+              {wageReason && <p>{wageReason}</p>}
+            </div>
+          )}
 
           {/* Round 927: the slip. Who, from where, for how much and with what
               on top, every figure read straight off the negotiation the save
@@ -722,12 +732,16 @@ export function TransferScreen({
                   </span>
                 </div>
 
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-[9px] text-muted-foreground uppercase tracking-wider w-14 shrink-0">Length</span>
-                  {Array.from({ length: MAX_TERMS_YEARS - MIN_TERMS_YEARS + 1 }, (_, i) => MIN_TERMS_YEARS + i).map(y => (
+                  {termLengths.map(y => (
                     <button
                       key={y}
-                      onClick={() => setTerms({ ...terms, years: y })}
+                      aria-pressed={terms.years === y}
+                      onClick={() => {
+                        const bonus = minimumLongBonus > 0 && terms.bonus === minimumLongBonus ? want.bonus : terms.bonus;
+                        setTerms({ ...terms, years: y, bonus: Math.max(bonus, longDealBonusFloor(want, y)) });
+                      }}
                       className={cn('px-2 py-0.5 rounded text-[9px] font-bold border transition-all',
                         terms.years === y ? 'bg-primary/15 border-primary text-primary' : 'border-border text-muted-foreground hover:border-primary/50')}
                     >
@@ -771,6 +785,23 @@ export function TransferScreen({
                   />
                   <span className="text-[9px] text-muted-foreground">m</span>
                 </div>
+                <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border p-2 text-xs">
+                  <input type="checkbox" checked={terms.grantReleaseClause === true}
+                    onChange={event => {
+                      const enabled = event.target.checked;
+                      const wage = signingWageTarget(want, enabled);
+                      setTerms({ ...terms, grantReleaseClause: enabled ? true : undefined, wage });
+                      setWageText(String(wage));
+                    }} />
+                  <span>Grant a {money(signingReleasePrice(neg.player))} release clause
+                    <span className="mt-1 block text-[10px] text-muted-foreground">
+                      The agent accepts {signingWageTarget(want, true)}k a week with this clause. You must accept a bid that meets it.
+                    </span>
+                  </span>
+                </label>
+                {minimumLongBonus > 0 && <p className="text-[10px] text-muted-foreground">
+                  The agent wants at least {money(minimumLongBonus)} up front for {terms.years} years.
+                </p>}
 
                 <div className="flex items-start gap-1.5 flex-wrap">
                   <span className="text-[9px] text-muted-foreground uppercase tracking-wider w-14 shrink-0 pt-0.5">Role</span>
@@ -803,11 +834,11 @@ export function TransferScreen({
               <div className="flex items-center justify-between gap-2 mb-1">
                 <span className="text-[9px] text-muted-foreground uppercase tracking-wider">How he reads it</span>
                 <span className={cn('text-[10px] font-bold',
-                  termsSay === 'agreed' ? 'text-emerald-400'
+                  longBonusShortfall ? 'text-yellow-400' : termsSay === 'agreed' ? 'text-emerald-400'
                     : termsSay === 'walkout' ? 'text-red-400'
                     : termsSay === 'insulted' ? 'text-yellow-400' : 'text-foreground',
                 )}>
-                  {termsSay === 'agreed' ? 'He will sign this'
+                  {longBonusShortfall ? 'Raise the signing bonus' : termsSay === 'agreed' ? 'He will sign this'
                     : termsSay === 'walkout' ? 'His agent will end the meeting'
                     : termsSay === 'insulted' ? 'He will be insulted'
                     : `${termsClose} of 100`}
@@ -827,7 +858,8 @@ export function TransferScreen({
               <div className="flex flex-wrap gap-1.5">
                 <button
                   onClick={() => onProposeTerms(terms)}
-                  className="px-2.5 py-1.5 rounded-lg text-[10px] font-bold bg-primary text-primary-foreground border border-primary hover:opacity-90 transition-all"
+                  disabled={longBonusShortfall || !termLengths.includes(terms.years)}
+                  className="px-2.5 py-1.5 rounded-lg text-[10px] font-bold bg-primary text-primary-foreground border border-primary hover:opacity-90 transition-all disabled:opacity-40"
                 >
                   Put it to him
                 </button>
@@ -1035,11 +1067,13 @@ export function TransferScreen({
             className="bg-card border-border text-sm"
           />
           <div ref={marketList} className="bg-card border border-border rounded-xl p-2 max-h-96 overflow-y-auto">
-            {filtered.map(m => {
-              const clause = releaseClauseOf(m, career.season);
+            {filtered.map(({ player: m, approach }) => {
+              const packageQuote = buyoutPackage(m, career.season);
+              const clause = packageQuote?.total ?? null;
               const canLoan = loanEligible(career, m) && loansUsed < 2;
               const negBusy = !!(neg && neg.status === 'open');
               const cold = (career.coldNames ?? []).includes(m.name);
+              const unavailable = negBusy || cold || !!approach.refusal;
               return (
                 <div key={m.name} className="flex items-center gap-2 py-1.5 border-b border-border/30 last:border-0">
                   <span className="w-9 shrink-0 text-[10px] font-bold text-muted-foreground bg-secondary rounded px-1 py-0.5 text-center">{m.position}</span>
@@ -1060,6 +1094,10 @@ export function TransferScreen({
                           wide band and a good one gives you a figure. */}
                       {m.club} · {m.age}y{m.value !== undefined ? <> · {valuationLine(career, m)}</> : null}
                     </div>
+                    <p className="text-[10px] text-muted-foreground">{approach.refusal ?? `${approach.attitude}${approach.sellerReason ? ` · ${approach.sellerReason}` : ''}`}</p>
+                    {packageQuote && packageQuote.bonus > 0 && <p className="text-[10px] text-gold">
+                      {money(packageQuote.fee)} clause + {money(packageQuote.bonus)} signing bonus
+                    </p>}
                   </div>
                   {/* Release BS fix: Save sits at row level, a 44 px target whose negative margin
                       fits the row's own padding, so a row is no taller than before it came */}
@@ -1068,12 +1106,12 @@ export function TransferScreen({
                   <div className="shrink-0 flex flex-col gap-1 items-stretch">
                     <button
                       onClick={() => onNegotiate(m)}
-                      disabled={negBusy || cold}
-                      title={cold ? 'They walked away from you this window' : 'Open talks'}
+                      disabled={unavailable}
+                      title={approach.refusal ?? (cold ? 'They walked away from you this window' : 'Open talks')}
                       className={cn('px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all min-w-[72px]',
-                        !negBusy && !cold ? 'bg-primary text-primary-foreground hover:opacity-90' : 'bg-secondary text-muted-foreground cursor-not-allowed')}
+                        !unavailable ? 'bg-primary text-primary-foreground hover:opacity-90' : 'bg-secondary text-muted-foreground cursor-not-allowed')}
                     >
-                      {cold ? 'Cold' : <>Talk · {money(m.price)}</>}
+                      {approach.refusal ? 'Will not sell' : cold ? 'Cold' : <>Talk · {money(approach.askingFee)}</>}
                     </button>
                     <div className="flex gap-1">
                       {clause !== null && (

@@ -335,9 +335,15 @@ for (const engine of wantEngines) {
     check(fxVisible === 0, 'the decorative flourish is hidden under reduced motion', `${fxVisible} visible`);
 
     // Dragging is direct manipulation, not decoration, so it must still work.
+    // Selecting the mentality scrolls its controls into view. The pitch can
+    // then be below the viewport even though its slots still have coordinates.
+    await page.locator('[data-cm-pitch]').scrollIntoViewIfNeeded();
     const b0 = await readTokens(page);
     const a = await centreOf(page, 5);
     const b = await centreOf(page, 7);
+    const hits = await page.evaluate(points => points.map(({ x, y }) =>
+      document.elementFromPoint(x, y)?.closest('[data-cm-slot]')?.getAttribute('data-cm-slot')), [a, b]);
+    check(hits[0] === '5' && hits[1] === '7', 'both reduced motion drag targets are reachable', hits.join(' to '));
     await page.mouse.move(a.x, a.y);
     await page.mouse.down();
     for (let i = 1; i <= 6; i++) await page.mouse.move(a.x + ((b.x - a.x) * i) / 6, a.y + ((b.y - a.y) * i) / 6);

@@ -1,13 +1,14 @@
 import { createContext, useContext, useLayoutEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ChevronDown } from 'lucide-react';
+import { normalizeName } from '@/lib/playerSearch';
 import { cn } from '@/lib/utils';
 /* Round 194: real players wear their real flag, from this world's map.
    Round 1520: a made up man wears his own (shownNation), beside his MADE UP mark. */
 import { FlagImg } from '@/components/FlagImg';
 import {
   ROLE_INFO, roleOf, promiseMood, playingShare, windowWords, deservedRole, standingGap,
-  sellValue, renewalTerms, moneyIn, shownNation, careerHasKLeagueWorld,
+  sellValue, renewalTerms, moneyIn, shownNation, careerHasKLeagueWorld, heldPositions,
 } from '@/lib/clubManager';
 import type { CMPlayer, CareerState, IncomingBid } from '@/lib/clubManager';
 import { kLeagueMember } from '@/data/kLeague2026';
@@ -51,9 +52,9 @@ export function isRealPlayer(p: CMPlayer): boolean {
   return !p.generated && !p.isYouth && !p.academyGrad;
 }
 
-/** Round 505: the positions a man has learned on top of his own, as small chips. Only ever earned in this save. */
+/** Verified and learned positions beyond the player's primary position. */
 export function SecondPositionChips({ p, className }: { p: CMPlayer; className?: string }) {
-  const extra = p.secondaryPositions ?? [];
+  const extra = heldPositions(p).slice(1);
   if (!extra.length) return null;
   return (
     <>
@@ -61,7 +62,7 @@ export function SecondPositionChips({ p, className }: { p: CMPlayer; className?:
         <span
           key={pos}
           data-cm-second-position={pos}
-          title="Learned in this save through retraining"
+          title={p.secondaryPositions?.includes(pos) ? 'Learned in this save through retraining' : 'Verified natural position'}
           className={cn('text-[8px] font-bold text-sky-300 border border-sky-400/50 rounded px-1 shrink-0', className)}
         >
           {pos}
@@ -603,7 +604,12 @@ export function SquadScreen({ squad, xiIds, eraId, captainId = null, career, onS
   const hold = () => { resume = { key: `${career.clubName}|${career.season}|${career.week}`, sort, openIds: [...openIds] }; };
   const scoutLevel = staffLevel(career, 'scout');
   const money = moneyIn(career);
+  const [query, setQuery] = useState('');
   const sorted = useMemo(() => sortSquad(squad, sort.key, sort.dir, scoutLevel), [squad, sort, scoutLevel]);
+  const search = normalizeName(query);
+  const matches = (p: CMPlayer) => !search || normalizeName(p.name).includes(search);
+  const shown = sorted.filter(matches);
+  const away = (career.loanedOut ?? []).filter(loan => matches(loan.player));
   /* Round 978: the men back from international duty, while the match they came back for is ahead. */
   const back = backFromDuty(career);
   const resting = restingIds(career);
@@ -632,6 +638,21 @@ export function SquadScreen({ squad, xiIds, eraId, captainId = null, career, onS
   return (
     <CmHost hold={hold}><RestoredOpen.Provider value={restored}>
     <div data-cm-squad-list data-cm-sort-key={sort.key} data-cm-sort-dir={sort.dir} className="bg-card border border-border rounded-2xl p-3 md:p-4">
+      <p className="mb-2 text-xs text-muted-foreground">Open <strong>Tactics</strong> to put a player in your starting XI.</p>
+      <div className="mb-2 space-y-2">
+        <input type="search" aria-label="Find a squad player" placeholder="Find a player, including loans out"
+          className="min-h-11 w-full rounded-lg border border-border bg-background px-3 text-base"
+          value={query} onChange={event => setQuery(event.target.value)} />
+        {search && <p role="status" className="text-xs text-muted-foreground">
+          {shown.length + away.length > 0
+            ? `${shown.length} in squad · ${away.length} out on loan`
+            : 'No match at this club. Search other clubs in Transfers → Buy. Starting squads include a selection of real players and generated cover.'}
+        </p>}
+        {away.length > 0 && <details key={search || 'all'} open={!!search} className="text-xs">
+          <summary className="cursor-pointer py-2 font-semibold">Out on loan ({away.length})</summary>
+          {away.map(({ player, club }) => <p key={player.id} className="py-1">{player.name} · {player.position} · {club}</p>)}
+        </details>}
+      </div>
       {back.length > 0 && (
         <div data-cm-intl-banner className="mb-2 rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] text-foreground">
           <span className="font-bold">🌍 Back from international duty{backOpp ? ` for ${backOpp}` : ''}: {back.length} {back.length === 1 ? 'player' : 'players'}.</span>{' '}
@@ -699,7 +720,7 @@ export function SquadScreen({ squad, xiIds, eraId, captainId = null, career, onS
           );
         })}
       </div>
-      {sorted.map(p => (
+      {shown.map(p => (
         <SquadRow
           key={p.id}
           p={p}

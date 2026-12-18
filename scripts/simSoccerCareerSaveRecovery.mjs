@@ -16,7 +16,17 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const test = 'src/test/soccerCareerSaveRecovery.test.tsx';
-const focusedCases = 46;
+// The original recovery suite now includes transfer and offer recovery.
+// Extra page journeys ship independently. Require every declared journey to
+// execute in the clean run and again in both fault runs.
+const testSource = fs.readFileSync(path.join(root, test), 'utf8');
+const journeys = [
+  'shows the retained save in the career content while keeping the season action available',
+  'chooses a development branch and next-season schedule on the career page, then restores both from storage',
+  'keeps a signed permanent transfer through reload and records the next season at the new club',
+  'shows the confirmed club goals in the summary and record book after reloading a seeded senior season',
+].filter(name => testSource.includes(name));
+const focusedCases = 59 + journeys.length;
 const controlParent = path.join(root, '.sim-control');
 fs.mkdirSync(controlParent, { recursive: true });
 const dir = fs.mkdtempSync(path.join(controlParent, 'career-save857-'));
@@ -60,7 +70,9 @@ function run(control = '') {
   assert.equal(Number(json.numUnhandledErrors ?? 0), 0, 'The component run must have no unhandled errors.');
   assert.equal(json.numPendingTests, 0, 'The component run must not skip focused cases.');
   assert.equal(json.numTotalTests, focusedCases, `All focused component tests must run. ${json.testResults.map(file => file.message || '').join('\n')}`);
-  const failed = json.testResults.flatMap(file => file.assertionResults).filter(row => row.status === 'failed');
+  const results = json.testResults.flatMap(file => file.assertionResults);
+  for (const name of journeys) assert.equal(results.filter(row => row.title === name).length, 1, name);
+  const failed = results.filter(row => row.status === 'failed');
   if (!control) {
     assert.equal(result.status, 0, failed.map(row => row.fullName + ': ' + row.failureMessages[0]).join('\n'));
     assert.equal(json.numPassedTests, focusedCases); assert.equal(failed.length, 0);

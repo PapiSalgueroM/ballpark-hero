@@ -27,6 +27,8 @@ const addYearlyCost = (bill: number | undefined, cost: number) => Math.round(((b
    power 1-10 = Ballon d'Or pedigree weight in that window. baseGoals is a
    season goal range. Pools shift every half-decade as the sim year advances. */
 export interface EraStar {
+  /** Added for a specific season only, outside the five-year field. */
+  seasonOnly?: true;
   name: string;
   nationality: string;
   position: string;
@@ -407,7 +409,17 @@ export function eraDefFor(year: number): EraDef {
   return ERA_DEFS[ERA_DEFS.length - 1];
 }
 
-export function getEraStars(year: number): EraStar[] { return eraDefFor(year).stars; }
+export function getEraStars(year: number): EraStar[] {
+  const stars = eraDefFor(year).stars;
+  // Season start years from scripts/data/transferPathPull/careers.txt. The
+  // player_market_values club snapshots for 2021 and 2022 confirm the clubs.
+  // Keep the goal ranges and pedigree as simulation estimates like the base pool.
+  if (year !== 2020 && year !== 2021) return stars;
+  const season = year === 2020
+    ? S("Cristiano Ronaldo", "Portugal", "ST", "Juventus", 26, 40, 9)
+    : S("Cristiano Ronaldo", "Portugal", "ST", "Man United", 17, 30, 8);
+  return [...stars, { ...season, seasonOnly: true }];
+}
 export function getEraTopClubs(year: number): string[] { return eraDefFor(year).topClubs; }
 export function getEraLeagueClubs(year: number): Record<string, string[]> { return eraDefFor(year).leagues; }
 export function getEraUclOpponents(year: number): string[] {

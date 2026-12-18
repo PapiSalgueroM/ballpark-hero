@@ -251,6 +251,12 @@ const CLUB_NAMESAKES: Record<string, string[]> = {
 function clubMatches(stintClub: string, wanted: string): boolean {
   const b = norm(wanted);
   if (!b) return false;
+  // sg-696 is a union of two senior clubs. A partial string like "CA"
+  // or a namesake outside Argentina cannot establish either side.
+  if (b === "boca juniors or river plate") {
+    return String(stintClub || "").split(" / ").some(part =>
+      /^(?:ca |club atletico )?(?:boca juniors|river plate)$/.test(norm(part)));
+  }
   const aliases = (CLUB_ALIASES[b] ?? []).map(norm);
   /* A season split between two clubs is stored as "A / B", so each side is
      read on its own. That can only add matches: no label contains a slash. */
@@ -575,11 +581,24 @@ function isRecomputedRefusal(verdict: Record<string, unknown> | undefined): bool
   return parseCriterion(m[1]).kind !== "wc_winner";
 }
 
+// A club stint by itself does not prove an appearance in the top flight.
+// These reviewed senior league appearances also require matching club rows.
+// Tevez played for United in 2007/08, City in 2009/10 and Juventus in 2013/14.
+// Alvarez appeared for City in 2022/23 and Atletico in 2024/25.
+const leagueAppearances: Record<string, Record<string, string>> = {
+  "carlos tevez": { "premier league": "Manchester City", "serie a": "Juventus FC" },
+  "julian alvarez": { "premier league": "Manchester City", "la liga": "Atlético de Madrid" },
+};
+
 function evaluate(crit: Criterion, stints: Stint[], careerComplete: boolean, overlayClubs: string[] = []): Verdict {
   if (crit.kind === "wc_winner" || crit.kind === "honour") return "unknown"; // resolved elsewhere
   /* Round 707: a verified move proves a club with or without table rows. */
   if (crit.kind === "club" && overlayClubs.some((c) => clubMatches(c, crit.value))) return true;
   if (stints.length === 0) return "unknown";
+  if (crit.kind === "league" && stints.every(s => norm(s.nationality ?? "") === "argentina")) {
+    const club = leagueAppearances[norm(stints[0].player_name)]?.[norm(crit.value).replace(/^the /, "")];
+    if (typeof club === "string" && stints.some(s => norm(s.club) === norm(club))) return true;
+  }
   if (crit.kind === "club") {
     if (stints.some((s) => clubMatches(s.club, crit.value))) return true;
     return careerComplete ? false : "unknown";
@@ -800,8 +819,9 @@ serve(async (req) => {
       return json(verdict);
     }
     const byOverlay = (c: Criterion) => c.kind === "club" && overlayClubs.some((o) => clubMatches(o, c.value));
-    provedRow = byOverlay(rowCrit);
-    provedCol = byOverlay(colCrit);
+    const alternative = (c: Criterion) => c.kind === "club" && norm(c.value) === "boca juniors or river plate";
+    provedRow = byOverlay(rowCrit) || (rowV === true && alternative(rowCrit));
+    provedCol = byOverlay(colCrit) || (colV === true && alternative(colCrit));
   } catch { /* deterministic pass unavailable -> AI */ }
 
   /* ROUND 703: the records did not accept it and no verified move proved a
