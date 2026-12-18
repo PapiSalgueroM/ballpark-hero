@@ -1,3 +1,4 @@
+import { AppointmentDesk } from './AppointmentDesk';
 import { isTour } from '@/lib/careerWorld/tourRounds';
 import { useRef, useState } from 'react';
 import { ArrowRight, CalendarDays, Check, RotateCcw, Trash2 } from 'lucide-react';
@@ -134,7 +135,10 @@ export function CareerSlot({ f, job }: SlotProps) {
     {error && <div role="alert" className="space-y-2 rounded-xl border border-destructive p-4">
       <p>{error}</p><Button variant="outline" onClick={() => window.location.reload()}><RotateCcw /> Reload save</Button>
     </div>}
-    {w ? <CareerDesk f={f} w={w} send={send} /> : !slot.damaged && !slot.blocked && <Create f={f} job={job} start={persist} />}
+    {w ? <CareerDesk f={f} w={w} send={send} /> : !slot.damaged && !slot.blocked && <>
+      {job === 'manager' && <AppointmentDesk f={f} start={persist} />}
+      <Create f={f} job={job} start={persist} />
+    </>}
     {!slot.damaged && !slot.blocked && <CareerBackup key={w ? 'active' : 'empty'} world={w} f={f} job={job}
       restore={next => { if (!w && !latest.current) persist(next); }} />}
     {(slot.damaged || w) && <div className="border-t pt-3">

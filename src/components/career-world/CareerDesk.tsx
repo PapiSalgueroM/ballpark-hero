@@ -1,3 +1,4 @@
+import { ManagerLink, PlayingRecord } from './AppointmentDesk';
 import { Specialties } from './Specialties';
 import { StoryDesk } from './StoryDesk';
 import { OpponentReport } from './FixtureDesk';
@@ -236,6 +237,7 @@ function Offseason({ f, w, send }: Screen) {
         <p className={subtle}>Champion · {last.winner}</p>
       </div></div>
     <p className="text-sm">{w.history.filter(h => h.finish === 1).length} titles · {w.history.reduce((total, h) => total + h.wins, 0)} wins · Best finish #{Math.min(...w.history.map(h => h.finish))}</p>
+    {w.job === 'athlete' && <ManagerLink f={f} />}
     {done ? <div className="rounded-xl bg-primary/10 p-4"><h3 className={title}>Career complete</h3>
       <p className={subtle}>Revisit every season in the Season log. Your records stay here until you clear this career.</p>
     </div> : <>
@@ -321,6 +323,7 @@ function EventDesk({ f, w, send }: Screen) {
           aria-pressed={tab === id} onClick={() => setTab(tab === id ? 0 : id)}><Icon className="hidden min-[375px]:block" />{name}</Button>)}
     </nav>
     <div hidden={tab !== 0} className="space-y-4">
+      <PlayingRecord f={f} w={w} />
       <StoryDesk f={f} w={w} send={send} />
       <RivalStatus f={f} w={w} open={() => setTab(9)} />
       {batch.length > 1 && <details className={panel}>

@@ -1,3 +1,4 @@
+import type { Appointment } from './appointments';
 import { specialties, type Specialty, type SpecialtyAction } from './specialties';
 import { legacyRanks, playStory, type Episode, type StoryAction } from './stories';
 import type { Interval, MatchAction, Restart } from './halftime';
@@ -56,6 +57,7 @@ interface Archive {
   events: Award[];
 }
 export interface World {
+  appointment?: Appointment;
   stories?: Episode[];
   trait?: Trait;
   specialty?: Specialty;

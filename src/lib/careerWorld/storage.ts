@@ -1,3 +1,4 @@
+import { validAppointment } from './appointments';
 import { specialties } from './specialties';
 import { validStories } from './stories';
 import { validHalves } from './halftime';
@@ -35,7 +36,7 @@ export function readWorld(raw: string, f: SportFormat, job: Job): World | null {
       && p.drawRating === undefined && bounded(p.starts, w.events.length) && bounded(p.wins, p.starts) && bounded(p.rating, 99) && p.rating >= 40
       && list(p.skills, 3) && p.skills.every(n => bounded(n, 99) && n >= 40)
       && Array.isArray(p.log) && p.log.every(Number.isFinite))) return null;
-    if (!validStories(w, f.calendar.length) || !validDevelopment(w)) return null;
+    if (!validAppointment(w, f) || !validStories(w, f.calendar.length) || !validDevelopment(w)) return null;
     if (w.garage !== undefined && !validGarage(w.garage, f, job, w.events.length)) return null;
     const complete = w.events.length === f.calendar.length;
     if (w.live !== undefined && w.live?.halftime === undefined) {
