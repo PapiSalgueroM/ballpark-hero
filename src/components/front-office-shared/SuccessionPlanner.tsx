@@ -1,13 +1,10 @@
 import { useState } from 'react';
 import { CalendarRange } from 'lucide-react';
-import { salarySchedule, type FinderDepthSlots, type FinderPlayer } from '@/lib/tradeFinder';
+import { commitment, onBooks } from '@/lib/tradeProjection';
+import type { FinderDepthSlots, FinderPlayer } from '@/lib/tradeFinder';
 import type { TargetRow } from '@/lib/tradeTargets';
 
 type Projection = { position: string; years: number };
-export const commitment = (p: FinderPlayer) => salarySchedule(p.salary, p.years, p.fifthYearOption?.salary);
-export function onBooks(player: FinderPlayer, years: number) {
-  return (commitment(player)?.amounts.length ?? 0) > years;
-}
 const money = (value: number) => '$' + Math.round(value * 100) / 100 + 'M';
 const rating = (roster: FinderPlayer[]) => roster.reduce((total, p) => total + p.ovr, 0);
 

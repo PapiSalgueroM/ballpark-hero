@@ -1,4 +1,6 @@
-import SuccessionPlanner, { commitment, onBooks } from './SuccessionPlanner';
+import { commitment, onBooks, projectSwap } from '@/lib/tradeProjection';
+import { TradeOutlook } from './TradeOutlook';
+import SuccessionPlanner from './SuccessionPlanner';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Bookmark, ChevronDown, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -99,6 +101,7 @@ function TargetSearch<T>({ league, depthSlots, desk, saveKey, myTeam, label, ros
   const [review, setReview] = useState<TargetDeal>();
   const [rank, setRank] = useState<TargetRank>('value');
   const [keep, setKeep] = useState(false);
+  const [future, setFuture] = useState(false);
   const [cover, setCover] = useState(false);
   const [offset, setOffset] = useState(0);
   const clicked = useRef(false);
@@ -126,7 +129,9 @@ function TargetSearch<T>({ league, depthSlots, desk, saveKey, myTeam, label, ros
     if (readSlot(key) !== lists) { setLocked(true); setMessage('Trade lists changed. Reload to check deals.'); return; }
     if (!board.eligible.length) { setMessage('No players available. Uncheck a protected player to look for deals.'); return; }
     const results = targets.map(row => ({
-      row, deals: targetDeals(board.eligible, { teamId: row.teamId, playerId: row.player.id }, quote),
+      row, deals: targetDeals(board.eligible, { teamId: row.teamId, playerId: row.player.id }, quote).map(deal => ({
+        ...deal, projection: depthSlots ? projectSwap(mine, deal.outgoing, row.player, depthSlots, league.season) : undefined,
+      })),
     }));
     setPreview({ results, comparison, league, desk, bytes });
     setSelection(comparison ? undefined : results[0]);
@@ -135,6 +140,7 @@ function TargetSearch<T>({ league, depthSlots, desk, saveKey, myTeam, label, ros
     setOffset(0);
     setKeep(false);
     setCover(false);
+    setFuture(false);
     clicked.current = false;
   };
   const finish = () => {
@@ -162,6 +168,8 @@ function TargetSearch<T>({ league, depthSlots, desk, saveKey, myTeam, label, ros
       <label className="block">Rank packages by
         <select className={control} value={rank} onChange={e => { setRank(e.target.value as TargetRank); setOffset(0); }}>
           <option value="value">Best trade value</option><option value="lineup">Best core lineup</option>
+          {depthSlots && <option value="next">Best core in {league.season + 1}</option>}
+          {depthSlots && <option value="later">Best core in {league.season + 2}</option>}
           <option value="room">Most {budgetLabel.toLowerCase()}</option>
           <option value="cost">Lowest contract change</option>
         </select>
@@ -171,7 +179,10 @@ function TargetSearch<T>({ league, depthSlots, desk, saveKey, myTeam, label, ros
           onChange={e => { setKeep(e.target.checked); setOffset(0); }} />Keep all picks</label>
         <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={cover}
           onChange={e => { setCover(e.target.checked); setOffset(0); }} />No new lineup gaps</label>
+        {depthSlots && <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={future}
+          onChange={e => { setFuture(e.target.checked); setOffset(0); }} />No new gaps in either future season</label>}
       </div>
+      {depthSlots && <p className="text-muted-foreground">Projections compare keeping and trading at today’s ratings. Healthy starters only, with no renewals or replacements. Pay is the annual salary change. Missing contracts are excluded by the future gap filter.</p>}
       {board.plan.protected.length > 0 && <p className="font-semibold">{board.plan.protected.length} protected · Edit in All targets</p>}
     </>;
     if (!selection) return <div className="space-y-2 px-3 pb-3">
@@ -180,7 +191,7 @@ function TargetSearch<T>({ league, depthSlots, desk, saveKey, myTeam, label, ros
         <button type="button" className={small} onClick={() => setPreview(undefined)}>All targets</button>
       </div>
       {filters}
-      <TradeComparison results={preview.results} rank={rank} cover={cover} keep={keep} budgetLabel={budgetLabel}
+      <TradeComparison results={preview.results} rank={rank} cover={cover} keep={keep} future={future} budgetLabel={budgetLabel}
         select={(row, deal) => {
           setSelection(preview.results.find(result => result.row === row));
           setOffset(0);
@@ -188,7 +199,7 @@ function TargetSearch<T>({ league, depthSlots, desk, saveKey, myTeam, label, ros
         }} />
     </div>;
     const { row: { player, teamId }, deals } = selection;
-    const ranked = rankedDeals(deals, rank, keep, cover);
+    const ranked = rankedDeals(deals, rank, keep, cover, future);
     return <div className="space-y-2 px-3 pb-3">
       <div className="flex items-center justify-between gap-1 border-t pt-2">
         <div className="min-w-0 break-words"><h4 tabIndex={-1} ref={title} className="scroll-mt-24 text-sm font-bold">{player.name}</h4>
@@ -202,9 +213,14 @@ function TargetSearch<T>({ league, depthSlots, desk, saveKey, myTeam, label, ros
           {review ? 'All deals' : preview.comparison ? 'Compare targets' : 'All targets'}
         </button>
       </div>
-      {review ? <TradeFinderOfferDetails key={review.outgoing.id} outgoing={review.outgoing} offer={review.offer}
+      {review ? <>
+        {depthSlots && <section className="space-y-2">
+          <h5 className="text-sm font-bold">Two-year outlook · Send {review.outgoing.name}</h5>
+          <TradeOutlook projection={review.projection} detail />
+        </section>}
+        <TradeFinderOfferDetails key={review.outgoing.id} outgoing={review.outgoing} offer={review.offer}
         teamLabel={label(myTeam)} partnerLabel={label(teamId)} season={league.season} budgetLabel={budgetLabel}
-        incomingRatingMark={ratingMark?.(teamId, player.id)} onAccept={finish} confirmAtEnd />
+        incomingRatingMark={ratingMark?.(teamId, player.id)} onAccept={finish} confirmAtEnd /></>
         : !deals.length ? <p role="status">No one-for-one swap works under current trade and salary rules, even with an eligible pick.{board.plan.protected.length > 0 && ' Protected players were excluded.'}</p>
         : <>
           {filters}
@@ -225,6 +241,7 @@ function TargetSearch<T>({ league, depthSlots, desk, saveKey, myTeam, label, ros
                 <span>Core {change > 0 ? '+' : ''}{change}</span>
                 {offer.finances && <span>{budgetLabel} {money(offer.finances.mine.after.room)}</span>}
               </span>
+              {depthSlots && <TradeOutlook projection={deal.projection} />}
             </button>;
           })}
           {!ranked.length && <p>Clear a filter to see more packages.</p>}

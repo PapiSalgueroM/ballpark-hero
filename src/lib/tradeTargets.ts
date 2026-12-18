@@ -1,9 +1,10 @@
+import type { TradeProjection } from './tradeProjection';
 import { lineupImpact, type FinderOffer, type FinderPlayer, type FinderTarget } from './tradeFinder';
 import { salaryDelta } from './tradeShortlist';
 
 export type TargetRow = { teamId: string; player: FinderPlayer };
-export type TargetDeal = { outgoing: FinderPlayer; offer: FinderOffer };
-export type TargetRank = 'value' | 'lineup' | 'room' | 'cost';
+export type TargetDeal = { outgoing: FinderPlayer; offer: FinderOffer; projection?: TradeProjection };
+export type TargetRank = 'value' | 'lineup' | 'room' | 'cost' | 'next' | 'later';
 
 const normalize = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '')
   .toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
@@ -34,14 +35,18 @@ export function targetDeals(roster: readonly FinderPlayer[], target: FinderTarge
 
 export function compareDeals(first: TargetDeal, second: TargetDeal, rank: TargetRank) {
   const a = first.offer, b = second.offer;
-  const delta = rank === 'room' ? (b.finances?.mine.after.room ?? -Infinity) - (a.finances?.mine.after.room ?? -Infinity)
+  const index = rank === 'next' ? 0 : 1;
+  const delta = rank === 'next' || rank === 'later'
+    ? (second.projection?.[index].core ?? -Infinity) - (first.projection?.[index].core ?? -Infinity)
+    : rank === 'room' ? (b.finances?.mine.after.room ?? -Infinity) - (a.finances?.mine.after.room ?? -Infinity)
     : rank === 'lineup' ? lineupImpact(b) - lineupImpact(a)
     : rank === 'cost' ? (salaryDelta(first) ?? Infinity) - (salaryDelta(second) ?? Infinity) : 0;
   return delta || b.gain - a.gain || Number(a.sweeten) - Number(b.sweeten);
 }
 
-export function rankedDeals(deals: TargetDeal[], rank: TargetRank, keepPicks: boolean, protectCore: boolean) {
-  return deals.filter(({ offer }) => (!keepPicks || !offer.sweeten)
+export function rankedDeals(deals: TargetDeal[], rank: TargetRank, keepPicks: boolean, protectCore: boolean, protectFuture = false) {
+  return deals.filter(({ offer, projection }) => (!keepPicks || !offer.sweeten)
+    && (!protectFuture || projection?.every(p => !p.gaps.length))
     && (!protectCore || !offer.depth?.some(line => line.after.length < line.before.length)))
     .sort((a, b) => compareDeals(a, b, rank));
 }
@@ -50,9 +55,9 @@ export type TargetQuotes = { row: TargetRow; deals: TargetDeal[] };
 
 // Rank the best eligible package for each target, leaving unreachable
 // targets visible at the end so changing a constraint can bring them back.
-export function compareTargets(results: TargetQuotes[], rank: TargetRank, keep: boolean, cover: boolean) {
+export function compareTargets(results: TargetQuotes[], rank: TargetRank, keep: boolean, cover: boolean, protectFuture = false) {
   return results.map(({ row, deals }) => {
-    const options = rankedDeals(deals, rank, keep, cover);
+    const options = rankedDeals(deals, rank, keep, cover, protectFuture);
     return { row, total: deals.length, count: options.length, best: options[0] };
   }).sort((a, b) => a.best && b.best ? compareDeals(a.best, b.best, rank) : Number(!!b.best) - Number(!!a.best));
 }

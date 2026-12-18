@@ -1,3 +1,4 @@
+import { TradeOutlook } from './TradeOutlook';
 import { useState } from 'react';
 import { Bookmark, ShieldCheck, X } from 'lucide-react';
 import { lineupImpact, type FinderPlayer } from '@/lib/tradeFinder';
@@ -68,12 +69,13 @@ interface ComparisonProps {
   rank: TargetRank;
   keep: boolean;
   cover: boolean;
+  future?: boolean;
   budgetLabel: string;
   select: (row: TargetRow, deal?: TargetDeal) => void;
 }
 
-export function TradeComparison({ results, rank, keep, cover, budgetLabel, select }: ComparisonProps) {
-  const choices = compareTargets(results, rank, keep, cover);
+export function TradeComparison({ results, rank, keep, cover, future, budgetLabel, select }: ComparisonProps) {
+  const choices = compareTargets(results, rank, keep, cover, future);
   return <div className="space-y-2">
     <p role="status" className="font-semibold">{choices.filter(c => c.best).length} of {choices.length} {choices.length === 1 ? 'target' : 'targets'} with a matching deal</p>
     <p className="leading-relaxed text-muted-foreground">Each deal is an alternative. Your top match comes first.</p>
@@ -106,6 +108,7 @@ export function TradeComparison({ results, rank, keep, cover, budgetLabel, selec
             {offer.finances && <span>{budgetLabel} <b>{money(offer.finances.mine.after.room)}</b></span>}
             <CostChange deal={best} />
           </div>
+          {best.projection && <TradeOutlook projection={best.projection} />}
           <div className="grid gap-1 sm:flex sm:justify-between">
             <button type="button" className={action} aria-label={'See packages for ' + player.name} onClick={() => select(row)}>{count} {count === 1 ? 'package' : 'packages'}</button>
             <button type="button" className={primary} aria-label={'Review best deal for ' + player.name} onClick={() => select(row, best)}>Review deal</button>
