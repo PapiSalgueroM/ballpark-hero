@@ -39,7 +39,7 @@ export default function SponsorDesk({ career, sport, disabled, onAction }: {
         <summary className="cursor-pointer py-3 font-bold">Campaign history · {payout(history.reduce((n, r) => n + (r.met ? r.pay : 0), 0))} earned</summary>
         {history.slice().reverse().map(r => <div key={r.year} className="space-y-1 border-t py-2">
           <p className="font-bold">{r.year} · {names[r.sponsor]}</p>
-          <p>{r.actual} / {r.target} {r.label} · {r.met ? payout(r.pay) : 'Missed'}</p>
+          <p>{r.actual} / {r.target} {r.label} · {r.met ? payout(r.pay) : 'Missed'}{r.grant ? ' · ' + payout(r.grant) + ' to academy' : ''}</p>
         </div>)}
       </details>}
     </AccordionContent>

@@ -14,7 +14,7 @@ export interface Campaign {
   fans: number;
   morale: number;
 }
-export interface CampaignResult extends Campaign { actual: number; met: boolean }
+export interface CampaignResult extends Campaign { actual: number; met: boolean; grant?: number }
 const goals: Record<Sport, Record<string, Goal>> = {
   nfl: {
     QB: ['passYds', 'passing yards', 3300], RB: ['rushYds', 'rushing yards', 850],
@@ -49,6 +49,7 @@ function historyOf(c: UsCareerCore) {
   if (!Array.isArray(rows) || rows.length > 60 || rows.some((r, i) => !r || !brands.includes(r.sponsor)
     || !Number.isSafeInteger(r.year) || (i > 0 && r.year <= rows[i - 1].year)
     || typeof r.label !== 'string' || ![r.target, r.pay, r.actual].every(Number.isFinite)
+    || (r.grant !== undefined && (r.grant !== 0.1 || !r.met || r.pay < r.grant))
     || typeof r.met !== 'boolean')) return [];
   return rows;
 }
@@ -91,7 +92,7 @@ export function sponsorDesk(c: UsCareerCore, sport: Sport) {
   return { active, history, names, offers };
 }
 
-export function paySponsor(c: UsCareerCore, sport: Sport, line: UsCareerSeason) {
+export function paySponsor(c: UsCareerCore, sport: Sport, line: UsCareerSeason, fundClinic = false) {
   const deal = c.development?.campaign;
   if (!deal || !validOffer(deal, line.year) || line.games <= 0) return null;
   const history = historyOf(c);
@@ -99,17 +100,19 @@ export function paySponsor(c: UsCareerCore, sport: Sport, line: UsCareerSeason) 
   const stat = (line as unknown as Record<string, number>)[deal.stat];
   const actual = Number.isFinite(stat) ? stat : 0;
   const met = actual >= deal.target;
-  const result = { ...deal, met, actual };
+  const grant = fundClinic && met && deal.pay >= 0.1 ? 0.1 : 0;
+  const result = { ...deal, met, actual, ...(grant && { grant }) };
   let note = sponsorNames(sport)[deal.sponsor] + ' · ' + actual + ' / ' + deal.target + ' ' + deal.label + '. ';
   if (met) {
     const fans = Math.min(deal.fans, Math.max(0, 100 - c.fanbase));
     c.fanbase += fans;
-    c.netWorth = tenth((c.netWorth ?? c.earnings * 0.45) + deal.pay);
+    c.netWorth = tenth((c.netWorth ?? c.earnings * 0.45) + deal.pay - grant);
     note += payout(deal.pay) + ' earned and +' + fans + ' fan points.';
+    if (grant) note += ' ' + payout(grant) + ' sent to the academy. ' + payout(deal.pay - grant) + ' banked.';
   } else {
     const loss = Math.min(c.morale, deal.morale);
     c.morale -= loss;
     note += loss ? 'Missed the target. Lost ' + loss + ' morale.' : 'No payout.';
   }
-  return { note, campaigns: [...history, result] };
+  return { note, grant, campaigns: [...history, result] };
 }

@@ -1,3 +1,4 @@
+import AcademyDesk from './AcademyDesk';
 import SponsorDesk from './SponsorDesk';
 import { lazy, Suspense } from 'react';
 import { Activity, Dumbbell, Film, Star } from 'lucide-react';
@@ -113,6 +114,7 @@ export default function UsCareerDevelopment({ career, sport, disabled, onAction 
           </AccordionContent>
         </AccordionItem>
         <SponsorDesk career={career} sport={sport} disabled={lifeDisabled} onAction={onAction} />
+        <AcademyDesk career={career} sport={sport} view={view} disabled={lifeDisabled} onAction={onAction} />
       </Accordion>
     </section>
   );

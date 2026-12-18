@@ -1,3 +1,4 @@
+import { academyView, clinicBenefits, validClinic, type Academy, type AcademyAction } from './usCareerAcademy';
 import { paySponsor, sponsorDesk, type Campaign, type CampaignResult, type SponsorAction } from './usCareerSponsors';
 import { changeFilm, filmBonus, filmProgress, scoreFilm, type FilmAction, type FilmFocus, type FilmRecord } from './usCareerFilm';
 import type { UsCareerCore, UsCareerSeason, UsCareerSport } from './usCareerSport';
@@ -5,7 +6,7 @@ import type { UsCareerCore, UsCareerSeason, UsCareerSport } from './usCareerSpor
 type Sport = UsCareerSport['slug'];
 type BranchId = FilmFocus;
 export type UsDevelopmentLife = 'recovery' | 'film' | 'media';
-export type UsDevelopmentAction = SponsorAction | FilmAction | { type: 'train'; branch: BranchId } | { type: 'life'; plan: UsDevelopmentLife | null };
+export type UsDevelopmentAction = AcademyAction | SponsorAction | FilmAction | { type: 'train'; branch: BranchId } | { type: 'life'; plan: UsDevelopmentLife | null };
 
 export interface UsCareerDevelopmentState {
   version: 1;
@@ -14,6 +15,7 @@ export interface UsCareerDevelopmentState {
   points: number;
   ranks: Record<BranchId, number>;
   film?: FilmRecord;
+  academy?: Academy;
   campaign?: Campaign;
   campaigns?: CampaignResult[];
   life?: { year: number; plan: UsDevelopmentLife };
@@ -158,8 +160,9 @@ export function usCareerDevelopmentView(c: UsCareerCore, sport: Sport) {
   const state = stateOf(c, sport);
   const points = state?.points ?? 1;
   const film = filmProgress(state?.film, sport, c.pos);
+  const academy = academyView(state?.academy, sport, c.year);
   return {
-    film, points, maxPoints, campBonus: usCareerCampRating(c, sport) - c.ovr, lifeChoices, life: state ? lifeOf(state, c.year)?.id ?? null : null,
+    academy, film, points, maxPoints, campBonus: usCareerCampRating(c, sport) - c.ovr, lifeChoices, life: state ? lifeOf(state, c.year)?.id ?? null : null,
     last: state?.last && Number.isInteger(state.last.year) && Array.isArray(state.last.notes)
       && state.last.notes.every(note => typeof note === 'string') ? state.last : null,
     branches: branches.map((id, index) => {
@@ -172,7 +175,7 @@ export function usCareerDevelopmentView(c: UsCareerCore, sport: Sport) {
           : rank === 2 && state?.ranks[other] === costs.length ? 'Your other specialization already has its trait.'
             : points < nextCost ? `Needs ${nextCost} development points.` : null;
       return { id, title, description, rating: ratingOf(c.ovr, rank), rank, maxRank: costs.length, nextCost, disabledReason, trait,
-        traitUnlocked: rank === costs.length, boost: Math.round((rateOf(c.ovr, rank) + (film.focus === id ? filmBonus : 0)) * 1000) / 10 };
+        traitUnlocked: rank === costs.length, boost: Math.round((rateOf(c.ovr, rank) + (film.focus === id ? filmBonus : 0) + academy.bonus(id) / 100) * 1000) / 10 };
     }),
   };
 }
@@ -183,6 +186,14 @@ export function changeUsCareerDevelopment<T extends UsCareerCore>(c: T, sport: S
   if (!view) return c;
   const state: UsCareerDevelopmentState = stateOf(c, sport)
     ?? { version: 1, sport, pos: c.pos, points: 1, ranks: { primary: 0, secondary: 0 } };
+  if (action.type === 'academy') {
+    const { seasons } = view.academy;
+    if (action.year !== c.year || (seasons.at(-1)?.year ?? -1) >= c.year) return c;
+    if (action.plan !== null && !validClinic(action.plan, c.year)) return c;
+    if (action.plan?.funding === 'grant' && !sponsorDesk(c, sport)?.active) return c;
+    if (action.plan?.funding === 'coach' && view.life === 'recovery') return c;
+    return { ...c, development: { ...state, academy: { seasons, plan: action.plan ?? undefined } } };
+  }
   if (action.type === 'sponsor') {
     const desk = sponsorDesk(c, sport);
     if (!desk || action.year !== c.year || (desk.active?.sponsor ?? null) === action.sponsor) return c;
@@ -211,8 +222,9 @@ export function applyUsCareerDevelopmentStats(c: DevelopmentAthlete, sport: Spor
   if (!state || !tree || games <= 0) return;
   const line = stats as Record<string, number | undefined>;
   const focus = state.film?.focus ? filmProgress(state.film, sport, c.pos).focus : null;
+  const academy = academyView(state.academy, sport);
   for (const [index, id] of branches.entries()) {
-    const rate = rateOf(c.ovr, state.ranks[id]) + (focus === id ? filmBonus : 0);
+    const rate = rateOf(c.ovr, state.ranks[id]) + (focus === id ? filmBonus : 0) + academy.bonus(id) / 100;
     if (rate <= 0) continue;
     for (const [key, cap, precision = 0] of tree[index][3]) {
       const old = line[key];
@@ -252,7 +264,11 @@ export function settleUsCareerDevelopment(c: UsCareerCore, sport: Sport, line: U
   if (!state || (state.last && state.last.year >= line.year) || c.seasons[c.seasons.length - 1] !== line
     || line.games <= 0 || line.teamResult === 'SUSPENDED') return [];
   const choice = lifeOf(state, line.year);
-  const points = Math.min(maxPoints, state.points + (choice?.points ?? 1));
+  const academy = academyView(state.academy, sport, line.year);
+  const plan = academy.plan;
+  const available = choice?.points ?? 1;
+  const coaching = plan?.funding === 'coach' && available > 0;
+  const points = Math.min(maxPoints, state.points + available - Number(coaching));
   const notes: string[] = [];
   if (choice) {
     notes.push(`${choice.title}: ${healthDelta === 0 ? 'no change to' : healthDelta > 0 ? `gained ${healthDelta}` : `lost ${-healthDelta}`} health before camp.`);
@@ -271,9 +287,28 @@ export function settleUsCareerDevelopment(c: UsCareerCore, sport: Sport, line: U
   if (film.focus) notes.push('Anticipation · ' + trees[sport][c.pos][film.focus === 'primary' ? 0 : 1][0] + ' had a 2% bonus before caps.');
   const earned = points - state.points;
   if (earned > 0) notes.push(`Earned ${earned} development ${earned === 1 ? 'point' : 'points'}.`);
-  else notes.push(state.points === maxPoints ? 'Your development point bank is full.' : 'Time at home used this season’s development time.');
-  const deal = paySponsor(c, sport, line);
+  else if (!coaching) notes.push(state.points === maxPoints ? 'Your development point bank is full.' : 'Time at home used this season’s development time.');
+  const deal = paySponsor(c, sport, line, plan?.funding === 'grant');
   if (deal) notes.push(deal.note);
-  c.development = { ...state, ...(deal && { campaigns: deal.campaigns, campaign: undefined }), life: undefined, points, last: { year: line.year, notes } };
+  let nextAcademy = state.academy;
+  if (plan) {
+    const seasons = [...academy.seasons];
+    if (coaching || deal?.grant) {
+      const camp = clinicBenefits(academy.level, plan.funding);
+      const fans = capped(100 - c.fanbase, 0, camp.fans);
+      const morale = capped(100 - c.morale, 0, camp.morale);
+      c.fanbase += fans;
+      c.morale += morale;
+      seasons.push({ ...plan, team: line.team, fans, morale, seats: camp.seats });
+      const next = academyView({ seasons }, sport);
+      const skill = trees[sport][c.pos][plan.branch === 'primary' ? 0 : 1][0];
+      notes.push(academy.title + ' · ' + camp.seats + ' places for ' + skill + '. +' + fans + ' fans, +' + morale + ' morale.'
+        + (coaching ? ' Used one development point from this season.' : ''));
+      if (next.bonus(plan.branch) > academy.bonus(plan.branch)) notes.push('Teaching bonus · ' + skill + ' now gets +' + next.bonus(plan.branch) + '% before caps.');
+      if (next.level > academy.level) notes.push('Expanded to ' + next.title + '.');
+    } else notes.push(plan.funding === 'coach' ? 'Recovery left no time to teach this season.' : 'Academy postponed. No sponsorship payout this season.');
+    nextAcademy = { seasons };
+  }
+  c.development = { ...state, ...(nextAcademy && { academy: nextAcademy }), ...(deal && { campaigns: deal.campaigns, campaign: undefined }), life: undefined, points, last: { year: line.year, notes } };
   return notes;
 }
