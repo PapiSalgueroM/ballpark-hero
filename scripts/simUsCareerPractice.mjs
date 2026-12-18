@@ -28,8 +28,8 @@ const controls = {
   rules: { file: 'src/components/us-career/UsCareerPractice.tsx', from: 'Example: an 80 score at 74 OVR with a 75 ceiling earns +1.', to: 'Every score earns a rating increase.', test: GAIN },
   abort: { file: BOARD, from: 'const closePractice = () => {', to: "const closePractice = () => { bankPractice('closed', 80);", test: 'abort leaves no save changes and rules reopen during play' },
   pending: { file: BOARD, from: 'if (career.pendingRivalryEvent) {', to: 'if (false && career.pendingRivalryEvent) {', test: 'keeps pending rivalry ahead of practice and resets a finished career cleanly' },
-  reset: { file: BOARD, from: 'const reset = () => {\n    setMarketTalk(null);\n    extDeclinedRef.current = false;\n    saveValue(null);', to: 'const reset = () => {\n    setMarketTalk(null);\n    extDeclinedRef.current = false;\n    void sport.saveKey;', test: 'keeps pending rivalry ahead of practice and resets a finished career cleanly' },
-  carry: { file: BOARD, from: 'const campNote = sport.campBattle(c, teamQuality, Math.random);', to: 'c.ovr -= c.practice?.gain ?? 0;\n    const campNote = sport.campBattle(c, teamQuality, Math.random);', test: 'earned rating reaches the next real season and practice renews afterwards' },
+  reset: { file: BOARD, from: 'saveValue(null);\n    setCareer(null);', to: 'void sport.saveKey;\n    setCareer(null);', test: 'keeps pending rivalry ahead of practice and resets a finished career cleanly' },
+  carry: { file: BOARD, from: 'const campNote = rotation?.held(c) ? rotation.annual(c, teamQuality, Math.random) : sport.campBattle(c, teamQuality, Math.random);', to: 'c.ovr -= c.practice?.gain ?? 0;\n    const campNote = rotation?.held(c) ? rotation.annual(c, teamQuality, Math.random) : sport.campBattle(c, teamQuality, Math.random);', test: 'earned rating reaches the next real season and practice renews afterwards' },
 };
 assert(!CONTROL || CONTROL === 'before' || controls[CONTROL], `Unknown practice control: ${CONTROL}`);
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'dukb-practice992-'));
@@ -136,12 +136,12 @@ if (!CONTROL) {
   for (const test of failed) console.error(`${test.fullName}\n${test.failureMessages.join('\n')}`.slice(0, 6000));
   assert.equal(run.status, 0, `Practice failed: ${failed.map(t => t.fullName).join('; ')}`);
   assert.equal(failed.length, 0);
-  assert.equal(passed.length, 32, 'All 32 actual-board outcomes must run');
+  assert.equal(passed.length, 36, 'All 36 actual-board outcomes must run');
   for (const label of labels) {
-    assert.equal(passed.filter(t => outcomeTitle(t).startsWith(`${label} `)).length, 8, `${label} outcomes missing`);
-    console.log(`   ${label}: 8 actual-board outcomes passed, including saved gains, reload and the next season`);
+    assert.equal(passed.filter(t => outcomeTitle(t).startsWith(`${label} `)).length, 9, `${label} outcomes missing`);
+    console.log(`   ${label}: 9 actual-board outcomes passed, including keyboard focus, saved gains, reload and the next season`);
   }
-  console.log('simUsCareerPractice: 32 actual-board outcomes passed across NFL, NBA, MLB and NHL');
+  console.log('simUsCareerPractice: 36 actual-board outcomes passed across NFL, NBA, MLB and NHL');
 } else {
   assert.equal(run.status, 1, `${CONTROL} must be an assertion failure, not a stall or runner error`);
   assert.equal(failed.length, 4, `${CONTROL}: exactly four named sport outcomes must fail`);

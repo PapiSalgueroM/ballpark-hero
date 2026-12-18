@@ -1471,9 +1471,12 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
   const hallRefused = hallWallKeyNow !== null && !hallKept && (wallRefused === hallWallKeyNow || !!saveFailure);
   const camp = career && teamQuality != null && rotation?.held(career) ? rotation.view(career, teamQuality) : null;
   const campHeld = !!career && !!rotation?.held(career);
-  const campReady = !!rotation && !!career && phase === 'season' && teamQuality != null && !practiceOpen
+  // Keep the camp button's place while practice covers the season board.
+  // Removing it shifts the practice opener when focus returns on mobile.
+  const campAvailable = !!rotation && !!career && phase === 'season' && teamQuality != null
     && (!marketTalk || (marketTalk.kind === 'extension' && marketTalk.declined))
     && (!extensionDue(career) || extDeclinedRef.current) && rotation.available(career, teamQuality);
+  const campReady = campAvailable && !practiceOpen;
   const campBytes = savedBytes.current;
   const readCampRevision = useCallback(() => {
     if (!campRevisionRead.current) {
@@ -2209,7 +2212,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
             <Dumbbell className="h-4 w-4" /> Play the {career.year} season
           </button>
           <UsSeasonCentreEntry sport={sport} career={career} busy={practiceOpen || tradeSaveMoved} onPlay={playFromHub} played={() => playedRef.current} />
-          {campReady && <button type="button" data-rotation-camp-open="" disabled={!!saveFailure || tradeSaveMoved}
+          {campAvailable && <button type="button" data-rotation-camp-open="" disabled={practiceOpen || !!saveFailure || tradeSaveMoved}
             className="mt-2 min-h-11 w-full rounded-xl border border-border px-3 text-sm font-bold hover:border-primary" onClick={openCamp}>
             Play rotation camp
           </button>}
