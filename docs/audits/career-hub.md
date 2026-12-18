@@ -116,6 +116,19 @@ The [shared engine](../../src/lib/careerWorld/engine.ts) computes readiness and 
 
 Rank three unlocks a permanent contest bonus. At that rank, the event planner can spend 110 XP for a one-event peak. A skill already at the cap incurs no charge. Offseason [offers](../../src/lib/careerWorld/market.ts) depend on trust and finish. A move and new funding agreement settle together, after checking trust at the destination. Each archive holds the closing entry names so an old result survives later transfers.
 
+### Earned traits and backups
+
+The [trait rules](../../src/lib/careerWorld/traits.ts) count each recorded event once, including at season review. Activate one trait between events under Development. Switching is free. The planner applies the benefit before competition and the event report includes the gain when it takes effect.
+
+| Trait | Requirement | Active effect |
+| --- | --- | --- |
+| Second wind | Three events at 85 or higher readiness | Up to 8 more energy with a double session or intensive camp |
+| Quick study | Three performance scores of 65 or more | 8 extra XP with technical training or film review |
+| Dependable | Attend two promised events in person | Up to 2 more trust on recovery days or squad rest |
+| Competitive edge | Win a three-event rivalry | 10 extra XP per event during a subsequent rivalry |
+
+The [backup panel](../../src/components/career-world/CareerBackup.tsx) downloads one sport and job as a JSON file. On a new device, open that sport and job, choose the file, check the player, team and season, then confirm. The file includes current decisions and any in-progress event. The [reader](../../src/lib/careerWorld/portable.ts) rejects files above 8 MB, incorrect roles, unsupported versions and invalid saves. An existing career must be kept or separately cleared. The download is a manual snapshot and does not sync between devices.
+
 [Local storage](../../src/lib/careerWorld/storage.ts) holds one versioned slot per sport and job. It checks the generation and bytes before writes, verifies stored data and returns an error on a stale tab, denied storage or quota failure. Saves over 65,536 JSON characters use UTF-16 compression. Browser storage still has a finite quota and clearing site data removes the careers. A stale tab should reload. A damaged slot stays intact until a confirmed clear. The soccer save paths are described in the [foundation audit](soccer-simulation-foundation.md).
 
 Club Manager keeps using the existing compressed match ledger when a slot is parked in the opening week of a later season. The empty summer ledger previously switched the save back to plain text. In the default `node scripts/simClubManagerSlots.mjs` run, three season-15 careers took 596,948 characters across the active save, two parked saves and index. The same run on the base commit took 624,690. The budget remains 603,000. All 20 compared season outcomes stayed identical and all six refused swaps left the saved careers unchanged.

@@ -1,6 +1,14 @@
-## December 16, 2026. Changes under review
+## December 18, 2026. Changes under review
 
 The following notes cover two independent pull requests. Check [player feedback fixes](https://github.com/PapiSalgueroM/ballpark-hero/pull/1255) and [career games](https://github.com/PapiSalgueroM/ballpark-hero/pull/1256) for their current release status.
+
+### December 18, 2026. Career backups, earned traits and lineup cover
+
+On #1255, **Soccer Career → Career saves** lists readable earlier copies in this browser. Download a copy and import it into an empty slot. Account copies require a previous manual save. Cleared site data cannot be reconstructed from a different browser.
+
+Club Manager gives available keepers priority when filling a vacancy in goal. Emergency selections prefer defensive cover. Squad search includes outgoing loans. Starting squads use a selection of real players and generated cover. No specific missing player was identified in the latest MLS roster report. NFL Connect 4 can find Joe Burrow when the player lookup fails and recognizes verified draft, franchise, passing and Pro Bowl combinations locally.
+
+On #1256, **Development → Earned traits** tracks readiness, performance, promises and rivalry wins across seasons. Both jobs in the ten Career Hub circuits can activate one trait at a time. **Career backup** exports a single career and restores it to an empty slot for the same sport and job. The import preview includes any round in progress.
 
 ### December 16, 2026. Classic view, practice and saved games
 

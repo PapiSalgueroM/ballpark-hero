@@ -144,6 +144,8 @@ try {
     assert.equal(await career.getByRole('button', { name: /^Go public/ }).count(), 0);
     await noOverflow(path + ' challenge');
     await btn('Development').click();
+    await career.getByRole('region', { name: 'Earned traits' }).waitFor();
+    assert.equal(await career.getByRole('region', { name: 'Earned traits' }).getByRole('progressbar').count(), 4);
     await noOverflow(path + ' staff candidates');
     await career.getByRole('button', { name: /Hire specialist/ }).first().click();
     assert.equal((await resume(path)).staff, 0);
@@ -353,6 +355,27 @@ try {
       await btn('Relationships').click();
       await career.getByText('Active · +$200 on each performance bonus', { exact: true }).waitFor();
       await noOverflow(path + ' relationship history');
+    }
+    if (i === 0 || i === 1) {
+      // Round-trip an actual downloaded file in the isolated test browser.
+      const expected = await resume(path);
+      const download = page.waitForEvent('download');
+      await btn('Download backup').click();
+      const file = await (await download).path();
+      await btn('Clear this career').click();
+      await btn('Delete this save').click();
+      await btn('Choose backup').waitFor();
+      const input = career.getByLabel('Choose Career Hub backup');
+      await input.setInputFiles(file);
+      await btn('Restore career').waitFor();
+      await noOverflow(path + ' backup preview');
+      await btn('Cancel').click();
+      assert.equal(await resume(path), null);
+      await input.setInputFiles(file);
+      await btn('Restore career').click();
+      await btn('Download backup').waitFor();
+      assert.deepEqual(await resume(path), expected);
+      assert.equal(await btn('Choose backup').count(), 0);
     }
     console.log('OK', width, path);
     await page.getByRole('link', { name: 'Career Hub', exact: true }).first().click();

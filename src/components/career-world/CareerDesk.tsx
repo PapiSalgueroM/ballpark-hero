@@ -1,3 +1,4 @@
+import { careerTraits } from '@/lib/careerWorld/traits';
 import { PracticeRoom } from './PracticeRoom';
 import { Rivals, RivalStatus } from './Rivals';
 import { Paths, PlanBenefits, Specialist } from './DevelopmentPaths';
@@ -99,6 +100,9 @@ function Planner({ f, w, send, plan, setPlan, open, finances }: Screen & { finan
           </option>)}
         </select>
       </label>}
+      {quote.trait && <p className="rounded-lg bg-secondary/70 p-3 text-sm">
+        <strong>{quote.trait.name}</strong> · {quote.trait.benefit || 'No additional bonus with this plan. ' + quote.trait.effect}
+      </p>}
       <PlanBenefits f={f} w={w} quote={quote} />
       {quote.booking && <div className="rounded-xl bg-secondary/60 p-3 text-sm" aria-live="polite">
         <p className={label}>Prepaid · {quote.booking.left} left</p>
@@ -169,6 +173,29 @@ function Development({ f, w, send }: Screen) {
         </section>;
       })}
     </div>
+    <section className={panel + ' space-y-3'} aria-label="Earned traits">
+      <h3 className={title}>Earned traits</h3>
+      <p className={subtle}>Results across seasons unlock traits. Choose one for free between events. It stays active until you switch or remove it.</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {careerTraits(w).map(trait => {
+          const active = w.trait === trait.id;
+          return <div key={trait.id} className={cn('flex flex-col gap-2 rounded-xl border p-3', active && 'border-primary bg-primary/5')}>
+            <div className="flex flex-wrap justify-between gap-1 text-sm font-semibold">
+              <h4>{trait.name}</h4><span className={active ? 'text-primary' : 'text-muted-foreground'}>
+                {active ? 'Active' : trait.unlocked ? 'Unlocked' : 'Locked'}
+              </span>
+            </div>
+            <progress className="h-1.5 w-full accent-primary" aria-label={trait.name} max={trait.target} value={Math.min(trait.target, trait.progress)} />
+            <p className={subtle}>{trait.goal} · {Math.min(trait.target, trait.progress)}/{trait.target}</p>
+            <p className="flex-1 text-sm">{trait.effect}</p>
+            {trait.unlocked && !closed && !w.live && <Button variant={active ? 'outline' : 'secondary'} className="min-h-11"
+              onClick={() => send({ type: 'trait', season: w.season, round: w.events.length, id: active ? null : trait.id })}>
+              {active ? 'Remove ' : 'Activate '}{trait.name}
+            </Button>}
+          </div>;
+        })}
+      </div>
+    </section>
     <p className={subtle}>One specialist per season adds 4 to the selected skill during competition. The bonus ends after the final event. At rank 3, spend extra XP in the event planner to peak for a single event. Only one skill can peak at a time.</p>
     {w.ledger.length > 0 && <div className={panel} aria-live="polite"><h3 className={title}>Career decisions</h3>
       <ul className="mt-2 divide-y text-sm">{w.ledger.map((text, i) => <li key={i} className="py-2">{text}</li>)}</ul></div>}

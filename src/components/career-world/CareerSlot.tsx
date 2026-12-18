@@ -9,6 +9,7 @@ import { teamManagerRole } from '@/lib/careerWorld/teamSports';
 import { careers } from '@/lib/careerWorld/catalog';
 import type { Job, SportFormat } from '@/lib/careerWorld/format';
 import { openSlot } from '@/lib/careerWorld/storage';
+import { CareerBackup } from './CareerBackup';
 import { CareerDesk } from './CareerDesk';
 import { clubSport, label, panel, Pick, showsRole, subtle, title } from './shared';
 
@@ -122,6 +123,8 @@ export function CareerSlot({ f, job }: SlotProps) {
       <p>{error}</p><Button variant="outline" onClick={() => window.location.reload()}><RotateCcw /> Reload save</Button>
     </div>}
     {w ? <CareerDesk f={f} w={w} send={send} /> : !slot.damaged && !slot.blocked && <Create f={f} job={job} start={persist} />}
+    {!slot.damaged && !slot.blocked && <CareerBackup key={w ? 'active' : 'empty'} world={w} f={f} job={job}
+      restore={next => { if (!w && !latest.current) persist(next); }} />}
     {(slot.damaged || w) && <div className="border-t pt-3">
       {confirm ? <div className="space-y-2">
         <p className="text-sm">Permanently delete this {f.name} {job} save and all its seasons from this browser?</p>

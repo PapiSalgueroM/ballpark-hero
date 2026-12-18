@@ -19,6 +19,7 @@ try {
     stdin: {
       contents: [
         "export { statement, packages, eventDeal } from './src/lib/careerWorld/agreements';",
+        "export { careerTraits } from './src/lib/careerWorld/traits';",
         "export { recordBook } from './src/lib/careerWorld/records';",
         "export { formats } from './src/lib/careerWorld/catalog';",
         "export * from './src/lib/careerWorld/engine';",
@@ -28,7 +29,7 @@ try {
     },
     outfile: output, platform: 'node', format: 'esm', bundle: true, logLevel: 'error',
   });
-  const { statement, packages, eventDeal, recordBook, formats, createWorld, act, contracts, endOfSeason, eventContext, previewPlan, readWorld, skillCost, STAFF_FEE, standings } =
+  const { careerTraits, statement, packages, eventDeal, recordBook, formats, createWorld, act, contracts, endOfSeason, eventContext, previewPlan, readWorld, skillCost, STAFF_FEE, standings } =
     await import(pathToFileURL(output));
   assert.equal(new Set(formats.map(format => format.id)).size, 10);
   assert.equal(formats.length, 10);
@@ -76,6 +77,12 @@ try {
           state = act(format, state, { type: 'specialize', index: focus, path, season });
           assert.deepEqual(state.focus, { index: focus, path });
         }
+        const available = careerTraits(state).filter(trait => trait.unlocked);
+        if (available.length && sample % 4 !== 3) {
+          const id = available[(round + sample) % available.length].id;
+          state = act(format, state, { type: 'trait', id, round, season });
+          assert.equal(state.trait, id);
+        }
         const before = state;
         const beforeBytes = JSON.stringify(before);
         assert.equal(typeof format.preview(eventContext(before)), 'string');
@@ -101,6 +108,9 @@ try {
           assert.equal(xp, round === start + 2 && total > against ? state.challenge.reward : 0);
           assert.equal(total, state.events.slice(start).reduce((n, e) => n + e.duel.own, 0));
           assert.equal(against, state.events.slice(start).reduce((n, e) => n + e.duel.rival, 0));
+        }
+        if (finalQuote.trait?.benefit) {
+          assert.ok(event.highlights.includes(finalQuote.trait.name + ' · ' + finalQuote.trait.benefit));
         }
         if (finalQuote.booking) {
           assert.ok(event.highlights.some(line => line.includes(finalQuote.booking.summary)));

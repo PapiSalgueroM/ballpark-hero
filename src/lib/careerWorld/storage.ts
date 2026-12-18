@@ -1,3 +1,4 @@
+import { careerTraits } from './traits';
 import { validChallenges } from './rivals';
 import { validDevelopment } from './development';
 import { validAccounts } from './agreements';
@@ -67,6 +68,7 @@ export function readWorld(raw: string, f: SportFormat, job: Job): World | null {
       if (w.depth === undefined) w.depth = createDepth(f, w);
       else if (!validDepth(w, f, w.depth)) return null;
     } else if (w.depth !== undefined) return null;
+    if (w.trait !== undefined && !careerTraits(w).some(t => t.id === w.trait && t.unlocked)) return null;
     return w;
   } catch { return null; }
 }
