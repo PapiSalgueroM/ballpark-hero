@@ -18,7 +18,7 @@ function findBouts(st: PromoterState, card: Booking[], mode: Mode) {
     mode === 'fresh' ? a.wear - b.wear : 0) || b.appeal - a.appeal || a.gap - b.gap);
 }
 
-function pricePlans(st: PromoterState, card: Booking[]) {
+function pricePlans(st: PromoterState, card: Booking[], turnout: number) {
   if (!card.length) return [];
   const guarantees = rounded(card.reduce((sum, b) => {
     const a = st.pool.find(f => f.id === b.aId), c = st.pool.find(f => f.id === b.bId);
@@ -27,12 +27,25 @@ function pricePlans(st: PromoterState, card: Booking[]) {
   return VENUES.filter(v => v.needs <= st.reputation && v.rent <= st.money).map(venue => {
     const prices = Array.from({ length: 55 }, (_, i) => {
       const price = 60 + 10 * i;
-      const seats = expectedAttendance(st, { venueId: venue.id, ticketPrice: price / 1e6, bookings: card });
-      const gate = rounded(seats * (price / 1e6));
-      const net = rounded(gate - Math.max(guarantees, rounded(gate * 0.58)) - venue.rent);
-      return { venue, seats, price, net };
+      const normal = expectedAttendance(st, { venueId: venue.id, ticketPrice: price / 1e6, bookings: card });
+      const seats = Math.min(venue.capacity, Math.round(normal * turnout / 100));
+      const budget = (sold: number) => {
+        const gate = rounded(sold * (price / 1e6));
+        const purses = Math.max(guarantees, rounded(gate * 0.58));
+        return { gate, purses, net: rounded(gate - purses - venue.rent) };
+      };
+      return { venue, seats, price, normal, budget, ...budget(seats) };
     });
-    return prices.sort((a, b) => b.net - a.net || b.seats - a.seats)[0];
+    const best = prices.sort((a, b) => b.net - a.net || b.seats - a.seats)[0];
+    // The purse share never rises faster than ticket revenue. Use the
+    // game's rounded gate and purse rules to find the first solvent crowd.
+    let low = 0, high = venue.capacity + 1;
+    while (low < high) {
+      const mid = Math.floor((low + high) / 2);
+      if (best.budget(mid).net >= 0) high = mid;
+      else low = mid + 1;
+    }
+    return { ...best, breakEven: low, normalProfit: best.budget(best.normal).net };
   }).sort((a, b) => b.net - a.net || b.seats - a.seats);
 }
 
@@ -43,11 +56,12 @@ export default function Matchmaker({ st, card, book, price }: {
   const [open, setOpen] = useState(false);
   const [division, setDivision] = useState('');
   const [page, setPage] = useState(0);
+  const [turnout, setTurnout] = useState(100);
   const [notice, setNotice] = useState('');
   const bouts = open ? findBouts(st, card, mode) : [];
   const matching = bouts.filter(b => !division || weightOf(b.a) === division);
   const start = Math.min(page * 3, Math.max(0, Math.floor((matching.length - 1) / 3) * 3));
-  const rooms = open ? pricePlans(st, card) : [];
+  const rooms = open ? pricePlans(st, card, turnout) : [];
   return <section className="rounded-xl border bg-card px-4 text-xs">
     <button type="button" className="flex min-h-12 w-full items-center gap-2 text-sm font-bold" onClick={() => setOpen(!open)} aria-expanded={open}>
       <Search size={16} className="text-primary" />Matchmaker & ticket desk<span className="ml-auto">{open ? '−' : '+'}</span>
@@ -86,13 +100,23 @@ export default function Matchmaker({ st, card, book, price }: {
       {notice && <p role="status" className="font-semibold text-primary">{notice}</p>}
       <h3 className="border-t pt-3 font-bold">Best ticket price by venue</h3>
       {!card.length ? <p>Book a bout to see projections.</p> : !rooms.length ? <p>No available venue fits your budget.</p> : <>
+        <label className="block rounded-lg border bg-background p-3 font-semibold">Attendance scenario · {turnout}% of forecast
+          <input className="block min-h-11 w-full accent-primary" type="range" min={50} max={120} step={5} value={turnout}
+            onChange={e => setTurnout(Number(e.target.value))} />
+          <span className="block font-normal text-muted-foreground">This recalculates the best ticket price for every venue. Booking sets the room and price only. The actual show uses normal demand.</span>
+        </label>
+        {turnout !== 100 && <button type="button" className="min-h-11 font-bold text-primary" onClick={() => setTurnout(100)}>Restore normal demand</button>}
         <p className="leading-relaxed text-muted-foreground">Projected profit after rent and purses at each room’s best price. Select a row to set the venue and ticket price. Your card stays editable.</p>
         {rooms.map(r => <button type="button" key={r.venue.id} className="block w-full rounded-lg border p-3 text-left hover:border-primary"
           onClick={() => { price(r.venue.id, r.price); setNotice(r.venue.name + ' selected at ' + r.price + ' per ticket.'); }}>
           <span className="flex flex-wrap justify-between gap-1 font-bold">{r.venue.name}
             <span className={r.net < 0 ? 'text-destructive' : 'text-primary'}>{r.net < 0 ? 'Loss ' : 'Profit '}{cash(Math.abs(r.net))}</span>
           </span>
-          <span>{r.seats.toLocaleString('en-US')} seats at {r.price} each</span>
+          <span className="mt-1 block">{r.seats.toLocaleString('en-US')} seats at {r.price} each · Gate {cash(r.gate)}</span>
+          <span className="block text-muted-foreground">Rent {cash(r.venue.rent)} · Purses {cash(r.purses)}</span>
+          <span className="mt-1 block font-semibold">{r.breakEven > r.venue.capacity ? 'Even a sellout loses money' :
+            'Break even at ' + r.breakEven.toLocaleString('en-US') + ' seats · ' + Math.abs(r.seats - r.breakEven).toLocaleString('en-US') + (r.seats >= r.breakEven ? ' above' : ' short')}</span>
+          {turnout !== 100 && <span className="block">Normal demand at this price · {r.normal.toLocaleString('en-US')} seats · Net {cash(r.normalProfit)}</span>}
         </button>)}
       </>}
     </div>}

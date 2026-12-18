@@ -26,6 +26,24 @@ The simulation uses original ratings and a fixed historical schedule. Six decisi
 * In all four US Front Office games, open **Trades → Target a player → Succession planner**. Project active roster salaries and depth one or two years ahead. Model renewals at current rates, including exercised option years in existing commitments. Use **Scout** to filter targets under contract in the chosen season. The model assumes current ratings and healthy players. Only a confirmed transaction changes your roster.
 * In Fight Career, open **Virtual sparring** on the game plan screen to compare four plans over the same sample of simulated fights. Apply the preferred sequence or edit the three calls. In Fight Promoter, use **Matchmaker** for boxing or MMA to find available opponents and ticket prices. Boxing offers separate pricing by room. MMA suggests eligible bouts and a venue together. You still choose when to run the show.
 
+### Specialties in ten Career Hub competitions
+
+In **Development**, choose one player or coaching specialty alongside the existing trait. The [targets](../../src/lib/careerWorld/specialties.ts) use completed box scores. The first, third and sixth qualifying results unlock ranks. Changing positions keeps credit for earlier qualifying games. The more demanding option adds 6, 9 or 12 to a skill and uses 5 energy per event. The other adds 3, 5 or 7 without an energy cost. The 99 skill cap applies in practice and in competition. You can switch freely between events.
+
+### Hometown academy in US My Career
+
+In **Hometown academy**, choose which position skill to teach. Coach in person using one of this season’s new development points before the bank cap, or fund a grant with $0.1M of a successful endorsement. A missed target cannot spend existing savings. A year with no appearances runs no clinic. Every two completed clinics on a skill improve its effect by one percentage point from the next season, up to three before stat caps. Larger venues open after three and six clinics.
+
+### Two-year trade outlook
+
+All four pro front offices project each package over the next two seasons under **Trades → Target a player**. Sort by the change in the sum of projected starter ratings, or rule out trades which leave fewer covered slots at any affected position in either season. Review the players who would start with and without the deal and the annual change in salary. The [calculation](../../src/lib/tradeProjection.ts) assumes full health at current ratings and includes exercised options. It omits unsigned renewals, tax, dead money, new signings and future draft selections. Incomplete contract information disqualifies a package from the future coverage filter.
+
+### Corner and ticket decisions
+
+In **Virtual sparring**, ask the corner to compare all 64 three-call sequences over the same 40 simulations each. Filter by opener and rank by wins, finishes, average damage or stoppage losses. Apply a sequence to your fight plan without consuming the bout’s random draws. Results are estimates.
+
+In the boxing promoter’s **Matchmaker & ticket desk**, vary attendance between 50% and 120% of projected demand. The desk prices every available venue for that scenario, shows the cash result at normal demand, and finds break-even ticket sales using the same rounding and guarantee or gate share as the actual show. Only the selected venue and price transfer to the card.
+
 ### Film room in US My Career
 
 Open **Film room** below **Player development** in NFL, NBA, NHL or MLB My Career. Each season has two position reads and one team situation. Pick a call, read the coach’s explanation, then advance when ready. The 96 situations cover 29 positions. Players in similar roles share scenarios. Each position cycles through nine different situations over three consecutive years.
