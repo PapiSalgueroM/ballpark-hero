@@ -1,3 +1,4 @@
+import { specialties } from './specialties';
 import { validStories } from './stories';
 import { validHalves } from './halftime';
 import { careerTraits } from './traits';
@@ -71,6 +72,7 @@ export function readWorld(raw: string, f: SportFormat, job: Job): World | null {
       if (w.depth === undefined) w.depth = createDepth(f, w);
       else if (!validDepth(w, f, w.depth)) return null;
     } else if (w.depth !== undefined) return null;
+    if (w.specialty !== undefined && !specialties(w).some(s => s.id === w.specialty && s.rank > 0)) return null;
     if (w.trait !== undefined && !careerTraits(w).some(t => t.id === w.trait && t.unlocked)) return null;
     if (w.live?.halftime !== undefined) {
       if (complete || !w.live.halftime || !list(w.live.stages, 0)) return null;

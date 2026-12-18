@@ -1,3 +1,4 @@
+import { Specialties } from './Specialties';
 import { StoryDesk } from './StoryDesk';
 import { OpponentReport } from './FixtureDesk';
 import { HalftimeDesk } from './HalftimeDesk';
@@ -95,6 +96,11 @@ function Planner({ f, w, send, plan, setPlan, open, finances }: Screen & { finan
           <strong className="tabular-nums">{w.field[0].skills[i]} → {quote.effective.skills[i]}</strong></p>)}
         <p className="flex justify-between gap-1">Available funds <strong>{money(w.resources + quote.cost)}</strong></p>
       </div>
+      {quote.specialty && <p className="rounded-lg border border-primary/40 bg-primary/5 p-3 text-sm">
+        <strong>{quote.specialty.name} · Rank {quote.specialty.rank}</strong><br />
+        +{quote.specialtyGain} {f.skills[quote.specialty.skill]} · {quote.specialtyCost ? '−' + quote.specialtyCost + ' energy' : 'No energy cost'}
+        {quote.specialtyGain < quote.specialty.bonus && ' · Skill capped'}
+      </p>}
       {quote.legacy > 0 && <p className="text-sm font-semibold text-primary">Legacy · +{quote.legacy} {f.skills[plan.tactic]} with this opening tactic</p>}
       {w.levels.includes(3) && <label className="block text-sm font-semibold">Peak for one event · {PEAK_COST} XP
         <select className="mt-1 min-h-11 w-full rounded-md border bg-background px-2 font-normal"
@@ -185,6 +191,7 @@ function Development({ f, w, send }: Screen) {
         </section>;
       })}
     </div>
+    <Specialties f={f} w={w} send={send} />
     <section className={panel + ' space-y-3'} aria-label="Earned traits">
       <h3 className={title}>Earned traits</h3>
       <p className={subtle}>Results across seasons unlock traits. Choose one for free between events. It stays active until you switch or remove it.</p>

@@ -1,3 +1,4 @@
+import { specialties } from '@/lib/careerWorld/specialties';
 import { FixtureDesk } from './FixtureDesk';
 import { HalftimeReport } from './HalftimeDesk';
 import { packageNames } from '@/lib/careerWorld/agreements';
@@ -21,6 +22,10 @@ export function EventReport({ f, w, event, round, entries = w.field }: Info & { 
       {event.stats.map((stat, index) => <Metric key={index} name={stat.label} value={stat.value} />)}
     </dl>
     <p className="text-sm font-semibold tabular-nums">Performance {event.performance}/100 · {signed(event.earned)} XP · {event.cash >= 0 && '+'}{money(event.cash)} net · Rank #{event.rank}</p>
+    {event === w.events[w.events.length - 1] && specialties(w).filter(s => s.hits(event) && [1,3,6].includes(s.progress)).map(s =>
+      <p key={s.id} className="rounded-lg border border-primary/40 bg-primary/5 p-3 text-sm">
+        <b>{s.name} · Rank {s.rank} earned</b> · +{s.bonus} {f.skills[s.skill]}{w.specialty === s.id ? ' when active.' : '. Equip in Development.'}
+      </p>)}
     {event.settlement && <p className="rounded-lg bg-primary/10 p-3 text-sm font-semibold">
       Season target {event.settlement.met ? 'met' : 'missed'} · {money(event.settlement.paid)} included in pay · {signed(event.settlement.trust)} trust from the agreement
     </p>}

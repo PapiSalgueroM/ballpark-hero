@@ -1,3 +1,4 @@
+import { specialties, type Specialty, type SpecialtyAction } from './specialties';
 import { legacyRanks, playStory, type Episode, type StoryAction } from './stories';
 import type { Interval, MatchAction, Restart } from './halftime';
 import { careerTraits, traitEffect, type Trait, type TraitAction } from './traits';
@@ -57,6 +58,7 @@ interface Archive {
 export interface World {
   stories?: Episode[];
   trait?: Trait;
+  specialty?: Specialty;
   version: 1;
   challenge?: Challenge;
   agreement?: Agreement;
@@ -90,7 +92,7 @@ export interface World {
 }
 type Option = { title: string; reason: string; energy?: number; morale?: number; trust?: number; cash?: number; xp?: number; boost?: number };
 export type Plan = { tactic: number; prep: number; choice: number; unit?: string; peak?: number; promise?: Person; reply?: number };
-export type Action = StoryAction | MatchAction | TraitAction | BookingAction | ChallengeAction | FocusAction | Negotiation | TourAction | GarageAction | SquadAction | { type: 'compete'; plan: Plan } | { type: 'simulate'; plan: Plan; until: 'three' | 'season' } | { type: 'improve' | 'staff'; index: number } | { type: 'renew'; index: number; destination?: number; position?: string } | { type: 'retire' };
+export type Action = SpecialtyAction | StoryAction | MatchAction | TraitAction | BookingAction | ChallengeAction | FocusAction | Negotiation | TourAction | GarageAction | SquadAction | { type: 'compete'; plan: Plan } | { type: 'simulate'; plan: Plan; until: 'three' | 'season' } | { type: 'improve' | 'staff'; index: number } | { type: 'renew'; index: number; destination?: number; position?: string } | { type: 'retire' };
 const meter = (n: number) => Math.min(100, Math.max(0, n));
 const rating = (n: number) => Math.min(99, Math.max(40, Math.round(n)));
 const indexOfThree = (i: number) => Number.isInteger(i) && i >= 0 && i <= 2;
@@ -250,7 +252,9 @@ export function previewPlan(w: World, p: Plan) {
   const bookedEnergy = baseEnergy + (booking?.energyGain ?? 0);
   const bookedTrust = baseTrust + (booking?.trustGain ?? 0);
   const trait = traitEffect(w, p.prep, bookedEnergy, bookedTrust);
-  const energy = bookedEnergy + (trait?.energyGain ?? 0);
+  const specialty = w.specialty ? specialties(w).find(s => s.id === w.specialty && s.rank > 0) : undefined;
+  const ready = bookedEnergy + (trait?.energyGain ?? 0);
+  const energy = meter(ready - (specialty?.energyCost ?? 0));
   const morale = baseMorale + (booking?.moraleGain ?? 0);
   const trust = bookedTrust + (trait?.trustGain ?? 0);
   const mentor = mentoring(w, p.prep);
@@ -268,6 +272,8 @@ export function previewPlan(w: World, p: Plan) {
   if (focus) skills[focus.index] += focusGain;
   const legacy = Math.min(99 - skills[p.tactic], legacyRanks(w)[p.tactic] * 2);
   skills[p.tactic] += legacy;
+  const specialtyGain = specialty ? Math.min(99 - skills[specialty.skill], specialty.bonus) : 0;
+  if (specialty) skills[specialty.skill] += specialtyGain;
   const gains = skills.map((n, i) => w.levels[i] === 3 && w.xp >= PEAK_COST ? Math.min(6, 99 - n) : 0);
   // Charge only if a skill actually improves. Changing the plan or spending
   // development points in another tab of the desk can remove the benefit.
@@ -277,7 +283,7 @@ export function previewPlan(w: World, p: Plan) {
   const squad = w.depth ? lineup(w.depth, p.unit ?? w.role, strength(skills)) : null;
   const battle = w.job === 'athlete' && hasSquad(w) ? selection(w, strength(skills), trust) : null;
   const effective = { ...base, skills, drawRating: base.rating, rating: rating(strength(skills) + (squad?.boost ?? 0)) };
-  return { legacy, trait, booking, focus, focusGain, staffGain, mentor, squad, battle, life, energy, morale, trust, risk, cost, effective, gains, peak, xp: (trait?.xp ?? 0) + (booking?.xp ?? 0) + (a.xp ?? 0) + (b.xp ?? 0) + (extra?.xp ?? 0) + life.coach + (mentor?.xp ?? 0), a, b };
+  return { specialty, specialtyGain, specialtyCost: ready - energy, legacy, trait, booking, focus, focusGain, staffGain, mentor, squad, battle, life, energy, morale, trust, risk, cost, effective, gains, peak, xp: (trait?.xp ?? 0) + (booking?.xp ?? 0) + (a.xp ?? 0) + (b.xp ?? 0) + (extra?.xp ?? 0) + life.coach + (mentor?.xp ?? 0), a, b };
 }
 
 export function eventContext(w: World) {
@@ -378,6 +384,10 @@ function compete(f: SportFormat, w: World, p: Plan, automatic = false, stageTact
       : `${closest.name} trails by ${gap} ${f.pointsLabel === 'Wins' ? (gap === 1 ? 'win' : 'wins') : (gap === 1 ? 'point' : 'points')}.`);
   const moraleFinal = meter(morale + Math.round((score - 50) / 11) - 1);
   const played = !byId.get(0)!.bye;
+  if (quote.specialty) {
+    const s = quote.specialty;
+    receipt.highlights = [...receipt.highlights, s.name + ' · Rank ' + s.rank + ' · +' + quote.specialtyGain + ' ' + f.skills[s.skill] + ' · −' + quote.specialtyCost + ' energy'];
+  }
   if (quote.legacy) receipt.highlights = [...receipt.highlights, 'Career legacy · +' + quote.legacy + ' ' + f.skills[p.tactic]];
   if (quote.trait?.benefit) {
     receipt.highlights = [...receipt.highlights, quote.trait.name + ' · ' + quote.trait.benefit];
@@ -458,6 +468,13 @@ function resolveAction(f: SportFormat, w: World, action: Action): World {
   }
   if (w.live) return w;
   if (action.type === 'story') return playStory(f, w, action);
+  if (action.type === 'specialty') {
+    if (action.season !== w.season || action.round !== w.events.length || endOfSeason(f, w)
+      || action.id === (w.specialty ?? null)) return w;
+    const selected = specialties(w).find(s => s.id === action.id && s.rank > 0);
+    if (action.id !== null && !selected) return w;
+    return { ...w, specialty: selected?.id, ledger: addNote(w, selected ? 'Specialty · ' + selected.name : 'Removed specialty') };
+  }
   if (action.type === 'trait') {
     if (action.season !== w.season || action.round !== w.events.length || endOfSeason(f, w)
       || action.id === (w.trait ?? null)) return w;
