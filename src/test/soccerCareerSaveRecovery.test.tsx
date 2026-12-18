@@ -1,8 +1,9 @@
-import { Component, type ReactNode } from 'react';
-import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { Component, useState, type ReactNode } from 'react';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HelmetProvider } from 'react-helmet-async';
 import { MemoryRouter, useLocation } from 'react-router-dom';
+import { within } from '@testing-library/dom';
 
 vi.mock('@/lib/completions', async (original) => ({
   ...(await original<Record<string, unknown>>()),
@@ -44,7 +45,8 @@ vi.mock('@/components/ui/select', () => ({
 }));
 
 import * as E from '@/lib/soccerCareerEngine';
-import { backupKeysOf, routeSaveEntry } from '@/lib/brokenSaveRecovery';
+import { backupKeysOf, BROKEN_SAVE_MARK, routeSaveEntry } from '@/lib/brokenSaveRecovery';
+import { BrokenSaveRestore, SoccerTransferNoticeTarget } from '@/components/BrokenSaveRestore';
 import { recordCompletion } from '@/lib/completions';
 import { keyedRng } from '@/lib/keyedRng';
 import { serializeSoccerCareerSave, SOCCER_CAREER_SAVE_VERSION } from '@/lib/soccerCareerSave';
@@ -112,6 +114,58 @@ beforeEach(() => {
   window.scrollTo = () => undefined;
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); Math.random = realRandom; });
+
+it('shows the retained save in the career content while keeping the season action available', () => {
+  function CareerWithSaveNotice() {
+    const [target, setTarget] = useState<HTMLDivElement | null>(null);
+    return <SoccerTransferNoticeTarget.Provider value={setTarget}>
+      <SoccerCareer />
+      <BrokenSaveRestore pathname="/soccer-career" transferTarget={target} />
+    </SoccerTransferNoticeTarget.Provider>;
+  }
+  const career = { ...transferCareer(), phase: 'playing' as const, transferSituation: null };
+  const retained = serializeSoccerCareerSave(nativeCareer());
+  const backupKey = `${KEY}${BROKEN_SAVE_MARK}2026-12-16T08-00-00`;
+  localStorage.setItem(KEY, serializeSoccerCareerSave(career, SOCCER_CAREER_SAVE_VERSION));
+  localStorage.setItem(backupKey, retained);
+  const view = render(<HelmetProvider><MemoryRouter><CareerWithSaveNotice /></MemoryRouter></HelmetProvider>);
+  const notice = view.getByRole('region', { name: 'Your kept aside save' });
+  const actionBar = view.container.querySelector<HTMLElement>('[data-career-action-bar="floating"]')!;
+  expect(notice.parentElement).toHaveAttribute('data-career-save-notice');
+  expect(within(actionBar).getByRole('button', { name: 'Next Season' })).toBeEnabled();
+  const active = localStorage.getItem(KEY);
+  fireEvent.click(within(notice).getByRole('button', { name: 'Leave it aside' }));
+  expect(notice).not.toBeInTheDocument();
+  expect(localStorage.getItem(KEY)).toBe(active);
+  expect(localStorage.getItem(backupKey)).toBe(retained);
+});
+
+it('chooses a development branch and next-season schedule on the career page, then restores both from storage', async () => {
+  Math.random = keyedRng('development desk starting fixture');
+  const academy = E.advanceYouthYear(nativeCareer(), E.FALLBACK_CLUBS);
+  const signed = E.acceptOffer(academy, academy.pendingOffers[0]);
+  const first = { ...signed.seasons.at(-1)!, year: E.nextSeasonYear(signed), type: 'playing' as const,
+    club: signed.currentClub, clubCountry: signed.currentClubCountry, clubTier: signed.currentClubTier,
+    apps: 21, leagueApps: 18, rating: 7.2 };
+  const raw = serializeSoccerCareerSave({ ...signed, phase: 'playing', seasons: [...signed.seasons, first] }, SOCCER_CAREER_SAVE_VERSION);
+  const open = mount(raw).view;
+  fireEvent.click(open.getByRole('button', { name: /Player development/ }));
+  const development = within(open.getByRole('dialog', { name: 'Player development' }));
+  fireEvent.click(development.getByRole('button', { name: 'Choose Late runner' }));
+  expect(development.getByRole('button', { name: 'Unlock Box-to-box midfielder' })).toBeDisabled();
+  fireEvent.click(development.getByRole('button', { name: /Protect personal time/ }));
+  expect(read().developmentTree).toEqual({ version: 1, branch: 'team', milestones: [first.year], schedule: { id: 'personal', year: first.year + 1 } });
+  open.unmount();
+
+  const restored = mount(null).view;
+  const trigger = restored.getByRole('button', { name: /Player development/ });
+  expect(trigger).toHaveTextContent('Late runner · Protect personal time');
+  fireEvent.click(trigger);
+  const reopened = within(restored.getByRole('dialog', { name: 'Player development' }));
+  expect(reopened.getByRole('button', { name: /Protect personal time/ })).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(reopened.getByRole('button', { name: 'Close' }));
+  await waitFor(() => expect(trigger).toHaveFocus());
+});
 
 describe('Soccer Career national selection uses the club season just played', () => {
   it.each([
@@ -234,6 +288,61 @@ describe('Soccer Career actual save recovery', () => {
     fireEvent.click(view.getByRole('button', { name: 'Sign contract' }));
     expect(read()).toMatchObject({ phase: 'playing', currentClub: surviving.club.name, seasons: saved.seasons });
   });
+
+  it('keeps a signed permanent transfer through reload and records the next season at the new club', async () => {
+    const firstClub = E.stayAtClub(transferCareer());
+    const played = E.advanceProSeason(firstClub, E.FALLBACK_CLUBS, true);
+    expect(played.seasons.at(-1)).toMatchObject({ type: 'playing', club: firstClub.currentClub });
+
+    const club = E.FALLBACK_CLUBS.find(row => row.name === 'Twente')!;
+    expect(club.name).not.toBe(firstClub.currentClub);
+    const offer: E.ContractOffer = { club, wage: 10_000, contractYears: 3, transferFee: 8 };
+    const saved: E.CareerState = {
+      ...played, agentId: 'shark', phase: 'transfer_window', pendingSummary: null, pendingNews: [],
+      transferSituation: { type: 'one_offer', offer },
+    };
+    const pastSeasons = copy(saved.seasons);
+    const raw = serializeSoccerCareerSave(saved, SOCCER_CAREER_SAVE_VERSION);
+    const { view } = mount(raw);
+    assertPlayable(view);
+    const reviewName = `Review contract with ${club.name}`;
+    fireEvent.click(await view.findByRole('button', { name: reviewName }));
+    expect(localStorage.getItem(KEY)).toBe(raw);
+    fireEvent.click(view.getByRole('button', { name: 'Sign contract' }));
+
+    const signedRaw = localStorage.getItem(KEY);
+    expect(read()).toMatchObject({
+      phase: 'playing', currentClub: club.name, currentLeague: club.league,
+      contractYearsLeft: 3, weeklyWage: 11_000, transferSituation: null, loan: null,
+      agentFeesPaid: saved.agentFeesPaid + 0.64,
+    });
+    expect(read().seasons).toEqual(pastSeasons);
+
+    view.unmount();
+    const reopened = mount(null).view;
+    expect(localStorage.getItem(KEY)).toBe(signedRaw);
+    expect(reopened.queryByRole('button', { name: reviewName })).not.toBeInTheDocument();
+    fireEvent.click(reopened.getByRole('button', { name: 'Next Season' }));
+
+    const advanced = read();
+    expect(advanced).toMatchObject({ age: saved.age + 1, currentClub: club.name, contractYearsLeft: 2 });
+    expect(advanced.seasons).toHaveLength(pastSeasons.length + 1);
+    expect(advanced.seasons.slice(0, -1)).toEqual(pastSeasons);
+    const newSeason = advanced.seasons.at(-1);
+    expect(newSeason).toMatchObject({
+      type: 'playing', club: club.name, year: pastSeasons.at(-1)!.year + 1,
+    });
+    expect(newSeason.apps).toBeGreaterThan(0);
+    expect(newSeason.leagueApps).toBeGreaterThan(0);
+    expect(newSeason.leagueApps).toBeLessThanOrEqual(newSeason.apps);
+    expect(newSeason.rating).toBeGreaterThan(0);
+
+    reopened.unmount();
+    const completed = mount(null).view;
+    assertPlayable(completed);
+    expect(read()).toEqual(advanced);
+  });
+
   it.each(['sale', 'loan'] as const)('acknowledges a damaged completed %s without executing it again', mode => {
     const career = transferCareer();
     const offered = E.advanceYouthYear(nativeCareer(), E.FALLBACK_CLUBS).pendingOffers.find(o => o.club.name !== career.currentClub)!;

@@ -1,8 +1,8 @@
 {
   "__version": 3,
   "/": {
-    "hash": "bf73e961fc2a5a7c",
-    "date": "2026-11-27"
+    "hash": "80e126d0de73b516",
+    "date": "2026-12-16"
   },
   "/about": {
     "hash": "a51853ba64b61812",
@@ -25,8 +25,8 @@
     "date": "2026-12-04"
   },
   "/ball-iq": {
-    "hash": "6f8a7e00e1863905",
-    "date": "2026-09-19"
+    "hash": "2b6798c30999ca68",
+    "date": "2026-12-16"
   },
   "/baseball": {
     "hash": "e018e8f3b90cbcd8",
@@ -59,6 +59,10 @@
   "/career": {
     "hash": "082418ed69282829",
     "date": "2026-09-30"
+  },
+  "/career-hub": {
+    "hash": "69714227f992c659",
+    "date": "2026-12-16"
   },
   "/career-ladder": {
     "hash": "e0367fd07ebdb5df",
@@ -153,8 +157,8 @@
     "date": "2026-11-14"
   },
   "/emoji-guess": {
-    "hash": "8efdfa83625d452f",
-    "date": "2026-10-01"
+    "hash": "bda0dc959b088218",
+    "date": "2026-12-16"
   },
   "/f1-constructor": {
     "hash": "49c2ad0ea3272ecb",
@@ -193,8 +197,8 @@
     "date": "2026-11-27"
   },
   "/football-grid": {
-    "hash": "3733cdbaf661cb4a",
-    "date": "2026-12-02"
+    "hash": "ad4fdccf7b4e3515",
+    "date": "2026-12-16"
   },
   "/footle": {
     "hash": "0bd38ccf55d0ae2e",
@@ -345,8 +349,8 @@
     "date": "2026-09-19"
   },
   "/mystery-box": {
-    "hash": "cd968905ea3bcdf3",
-    "date": "2026-11-16"
+    "hash": "56e6286f95faf1ca",
+    "date": "2026-12-16"
   },
   "/nascar-chain": {
     "hash": "5778e2429ea707a9",
@@ -421,8 +425,8 @@
     "date": "2026-11-13"
   },
   "/nfl-higher-lower": {
-    "hash": "a627bb99372bc75d",
-    "date": "2026-12-02"
+    "hash": "0beccacb961a0708",
+    "date": "2026-12-16"
   },
   "/nfl-my-career": {
     "hash": "8f8eeff4511be54b",

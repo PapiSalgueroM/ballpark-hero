@@ -216,6 +216,7 @@ import { takeFresh } from "./careerEventDeck";
 import { keyedRng } from "./keyedRng";
 import { monthAwards, monthYear, tournamentWinnerShown } from "./soccerWorldTruth";
 import { personalGoalMilestone } from "./soccerCareerMilestone";
+import { careerDevelopmentEffects, settleCareerDevelopment, type CareerDevelopment, type DevelopmentSeasonRecord } from './soccerCareerDevelopment';
 /* Round 1334: the lazy soccer deck, reached only through its gate (src/lib/soccerDeckGate.ts says why); inert until loaded. */
 import { soccerDeckPending, soccerDeckSlot } from "./soccerDeckGate";
 
@@ -241,6 +242,7 @@ export interface SeasonRecord {
   /** Round 1180: the chosen personal target and its actual club season result. */
   ambition?: SeasonAmbitionResult;
   preparation?: PreparationResult;
+  development?: DevelopmentSeasonRecord;
   /** Round 1190: the recorded outcome of one manager's reduced selection plan. */
   reducedRole?: ReducedRoleResult;
   programme?: SoccerProgrammeReceipt;
@@ -1000,6 +1002,7 @@ export interface CareerState {
   /** Round 1180: one optional personal target for the next club season. */
   seasonAmbition?: CareerSeasonAmbition;
   seasonPreparation?: CareerPreparationPlan;
+  developmentTree?: CareerDevelopment;
   mentor?: CareerMentor;
   /** Round 1190: four fewer planned league games at this club next year. */
   reducedRole?: ReducedRolePlan;
@@ -4229,7 +4232,7 @@ export function calcAppearances(overall: number, clubTier: number, age: number, 
      fragile, capped at six points so a career of shortcuts is a real
      handicap rather than a death sentence. */
   injuryChance += state?.rehabFragility ?? 0;
-  if (state) injuryChance += preparationInjuryDelta(state);
+  if (state) injuryChance += preparationInjuryDelta(state) + careerDevelopmentEffects(state).injuryDelta;
   injuryChance += programme?.injuryDelta ?? 0;
   injuryChance = clamp(injuryChance, 0.04, 0.42);
   const injuryRoll = rollSeasonInjury(injuryChance);
@@ -4426,23 +4429,25 @@ function generateSeasonStats(
   const { apps, leagueApps, served } = serveClubSuspension(appearance.apps, appearance.leagueApps, state.pendingSuspensionMatches);
   const { injured, injuryWeeks, injuryName, injurySevere } = appearance;
   const programme = programmeEffects(state);
+  const development = careerDevelopmentEffects(state);
   const goalRoll = !isGK ? Math.random() : undefined;
   const assistRoll = Math.random();
-  const goalMult = fx.goalMult * programme.goalMult;
-  const assistMult = fx.assistMult * programme.assistMult;
+  const goalMult = fx.goalMult * programme.goalMult * development.goalMult;
+  const assistMult = fx.assistMult * programme.assistMult * development.assistMult;
   const goalBonus = apps > 0 && state.divingActive && !isGK ? 2 : 0;
   /* A clean sheet belongs to the whole back line, not the keeper alone. This
      was gated on GK, so a defender's Clean Sheets tile read 0 for an entire
      career (a player reported it on 2026-09-23). The back line now draws the
      same share of the team's shutouts as the keeper does. */
   const keepsSheets = isGK || position === "CB" || position === "LB" || position === "RB";
-  const cleanSheets = keepsSheets ? clamp(Math.round(apps * rand(20, 45) / 100 * fx.cleanSheetMult * programme.cleanSheetMult), 0, apps) : 0;
+  const cleanSheets = keepsSheets ? clamp(Math.round(apps * rand(20, 45) / 100 * fx.cleanSheetMult * programme.cleanSheetMult * development.cleanSheetMult), 0, apps) : 0;
   const yellowCards = Math.round(rand(0, Math.min(8, Math.round(apps * 0.25))) * programme.yellowCardMult);
   const redCards = Math.random() < 0.08 * programme.redCardMult && apps > 0 ? 1 : 0;
   /* Round 1523: his morale is worth a tenth of a rating point a step, beside the build's own delta. */
   const ratingRoll = Math.random();
+  const ratingDelta = fx.ratingDelta + soccerMoraleRating(moraleAtPress(state)) + development.ratingDelta;
   const ratingAt = (ovr: number, goals: number, assists: number) => calcSeasonRating(position, apps, goals, assists, cleanSheets,
-    ovr, currentClubTier, fx.ratingDelta + soccerMoraleRating(moraleAtPress(state)), ratingRoll);
+    ovr, currentClubTier, ratingDelta, ratingRoll);
   let goals = calcGoals(position, apps, overall, goalMult, goalRoll) + goalBonus;
   let assists = calcAssists(position, apps, overall, assistMult, assistRoll);
   let rating = ratingAt(overall, goals, assists);
@@ -4540,7 +4545,7 @@ function generateSeasonStats(
     otherGoals: Math.min(goals, calcGoals(position, otherApps, effectiveOvr, goalMult, goalRoll)),
     otherAssists: Math.min(assists, calcAssists(position, otherApps, effectiveOvr, assistMult, assistRoll)),
     otherSheets: apps ? Math.round(cleanSheets * otherApps / apps) : 0,
-    ratingDelta: fx.ratingDelta + soccerMoraleRating(moraleAtPress(state)),
+    ratingDelta,
     ratingRoll,
   } : undefined;
   return { season, cupReview, leagueBaseline };
@@ -6444,6 +6449,7 @@ function continueProSeason(s: CareerState, clubs: ClubData[], worldClubs: ClubDa
       }
       if (shieldMatch?.player.apps === 1) shieldMatch.annualRating = injuryRow.apps > 0 ? injuryRow.rating : 0;
       Object.assign(injuryRow, communityShieldSeasonStats(injuryRow, shieldMatch));
+      settleCareerDevelopment(s, injuryRow);
       return s;
     }
   }
@@ -6920,6 +6926,7 @@ function settleProSeason(
   if (s.events.length === 0) s.events.push(`⚽ Solid season at ${s.currentClub}`);
   settleCareerAmbition(s, season);
   settleCareerPreparation(s, season);
+  settleCareerDevelopment(s, season);
   Object.assign(s, recordMentorSeason(s, season));
   Object.assign(s, resolveCareerProject(s, season));
 

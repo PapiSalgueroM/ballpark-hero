@@ -308,6 +308,7 @@ export const CATEGORIES: GameCategory[] = [
     title: 'World & Olympic Games',
     emoji: '🌍',
     games: [
+      { path: '/career-hub', label: 'Career Hub', emoji: '🏆', description: 'My Career and Manager across sports. Choose a role, build skills and play full seasons', addedOn: '2026-12-16' },
       { path: '/rank-em', label: "Rank 'Em", emoji: '📊', description: 'Put five players in order by a career stat, most to fewest', daily: true, addedOn: '2026-08-04' },
       { path: '/teammates', label: 'Teammates or Not?', emoji: '🤝', description: 'Were they ever teammates?', addedOn: '2026-03-08' },
       { path: '/olympics', label: 'The Medal Games', emoji: '🏅', description: 'Guess the mystery athlete from clues', daily: true, addedOn: '2026-03-08' },

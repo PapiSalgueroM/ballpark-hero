@@ -227,11 +227,19 @@ describe('Round 1018: the NBA GM desk on the real board', () => {
     }
   });
 
-  it('a sweetener that would leave no first in two drafts running is refused before the trade engine runs', () => {
-    const { team, S, found, offer, myName } = tradeSave(true);
+  it('excludes sweeteners that would leave no first in two drafts running', () => {
+    const { team, S, found, myName } = tradeSave(true);
+    const before = localStorage.getItem(SAVE_KEY);
     render(<NbaFrontOfficeBoard />);
-    acceptSweetened(myName, offer);
-    expect(document.body.textContent ?? '').toContain('two drafts running');
+    fireEvent.click(screen.getByText('Trades'));
+    const shop = document.querySelector('[data-trade-shop-list]')!;
+    fireEvent.click([...shop.querySelectorAll('button')].find(b => b.textContent?.includes(myName))!);
+    fireEvent.click(screen.getByText('Shop him around the league'));
+    const searchOptions = vi.mocked(findTrades).mock.calls[0][6];
+    expect(searchOptions?.isEligible?.(found.partner, found.theirs, true)).toBe(false);
+    expect(searchOptions?.isEligible?.(found.partner, found.theirs, false)).toBe(true);
+    expect(screen.queryByText(new RegExp(`${S} round 1 pick`))).toBeNull();
+    expect(localStorage.getItem(SAVE_KEY)).toBe(before);
     const s = saved();
     expect(s.league.teams[team].players.some((p: any) => p.id === found.mine)).toBe(true);
     const first = s.gm.blocks.picks.picks.find((p: any) => p.year === S && p.round === 1 && p.orig === team);

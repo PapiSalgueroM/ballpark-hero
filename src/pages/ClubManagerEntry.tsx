@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { ClubManagerEraPicker, ClubManagerPickerHeading } from '@/components/club-manager/ClubManagerEraPicker';
 import { ClubManagerFrame, ClubManagerStartup, ManagerSaveFilesButton } from '@/components/club-manager/ClubManagerFrame';
 import { hasClubManagerBootData } from '@/lib/clubManagerOpening';
@@ -21,6 +21,9 @@ export default function ClubManagerEntry() {
   const openCareer = openDirect || pickedEra !== null;
   const picker = <>
     <ClubManagerPickerHeading step="era" />
+    <Link to="/career-hub?sport=classic&job=manager" className="mb-3 flex min-h-12 items-center justify-center rounded-xl border border-primary/40 bg-primary/5 px-3 text-center text-sm font-bold text-primary hover:bg-primary/10">
+      Manage a national team · World Cup Years 1950–1990
+    </Link>
     <ClubManagerEraPicker
       onPick={(id, wasFocused) => setPickedEra({ id, wasFocused })}
       pendingEra={pickedEra?.id}

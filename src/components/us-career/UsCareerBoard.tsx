@@ -1,6 +1,7 @@
+import type { CounterBid } from '@/lib/usCareerCounter';
 import { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { RotationCampContext } from './RotationCampContext';
+import { RotationCampContext } from '@/components/us-career/RotationCampContext';
 import { toast } from 'sonner';
 import { Crown, Dumbbell, RotateCcw, Sparkles } from 'lucide-react';
 import ShareButtons from '@/components/game/ShareButtons';
@@ -22,7 +23,7 @@ import { applyFaSigning, faLeverage, oneYearWindow } from '@/lib/usCareerFreeAge
 import type { FaWindow } from '@/lib/usCareerFreeAgency';
 import FreeAgencyPanel from '@/components/us-career/FreeAgencyPanel';
 /* Round 207: the extension talk, shared engine and shared card. */
-import { extensionDue, type ExtensionTalk } from '@/lib/usCareerExtension';
+import { extensionDue, extensionLeverage, type ExtensionTalk } from '@/lib/usCareerExtension';
 import { acknowledgeMarketWheel, declineMarketExtension, extensionMarketProbabilities, freeAgencyMarketProbabilities, openMarketExtension, openMarketFreeAgency, pushMarketExtension, pushMarketFreeAgency, restoreMarketTalk, type UsCareerMarketTalk } from '@/lib/usCareerMarket';
 import ExtensionCard from '@/components/us-career/ExtensionCard';
 // Round 186: the season curtain, shared engine and shared card.
@@ -77,6 +78,8 @@ import { createUsCareerProspect, loadUsCareerProspect, type UsCareerProspect } f
 import { loadPreDraft, type PreDraftState } from '@/lib/careerPreDraft';
 import { keyedRng } from '@/lib/keyedRng';
 import { bankTrainingRating, trainingBankNote, trainingScore, trainingSessionOpen } from '@/lib/careerTraining';
+import { changeUsCareerDevelopment, prepareUsCareerDevelopment, settleUsCareerDevelopment } from '@/lib/usCareerDevelopment';
+import UsCareerDevelopment from '@/components/us-career/UsCareerDevelopment';
 import { buildCareerDecisionOutcome, type CareerDecisionOutcomeData } from '@/lib/usCareerDecisionOutcome';
 import CareerDecisionOutcome from '@/components/us-career/CareerDecisionOutcome';
 import { answerSummerCard, newSummerSalt, repairSummerOnLoad, seekSummerCard, startSummer, summerCareerKey, summerOn, summerPlace } from '@/lib/usCareerSummer';
@@ -263,6 +266,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
   }, [phase]);
   const [practiceOpen, setPracticeOpen] = useState(false);
   const practiceBankedRef = useRef(false);
+  const developmentActionSource = useRef<CareerState | null>(null);
   const practiceButtonRef = useRef<HTMLButtonElement>(null);
   const [teamQuality, setTeamQuality] = useState<number | null>(null);
   const creatorSport = sport.slug === 'nba' ? null : sport.slug;
@@ -926,6 +930,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
       return;
     }
 
+    const developmentHealth = prepareUsCareerDevelopment(c, sport.slug);
     /* Round 182: every season starts with a camp, and camps have losers. */
     const campNote = rotation?.held(c) ? rotation.annual(c, teamQuality, Math.random) : sport.campBattle(c, teamQuality, Math.random);
     const programmePreparation = prepareUsCareerProgramme(c, sport.slug);
@@ -934,6 +939,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     restoreUsCareerProgramme(c, programmePreparation);
     const progressNotes = sport.progress(c, Math.random, line.seasonRating);
     settleUsCareerProgramme(c, line, sport.slug, programmePreparation);
+    notes.push(...settleUsCareerDevelopment(c, sport.slug, line, developmentHealth));
     /* Round 469: the paper writes the season up, position aware, and the
        lines stay on the save so the News screen survives a reload. */
     c.headlines = pushHeadlines(c.headlines, sport.headlinesFor(c, line));
@@ -1166,11 +1172,11 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     persist(c, 'season', teamQuality);
   };
 
-  const pushExt = () => {
+  const pushExt = (bid?: CounterBid) => {
     if (talkMovedElsewhere()) return;
     const held = marketRef.current;
     if (!career || held?.kind !== 'extension' || held.declined || held.talk.pushed || !held.talk.offer) return;
-    const next = pushMarketExtension(held, sport.extPushArgs(career, Math.random));
+    const next = pushMarketExtension(held, sport.extPushArgs(career, Math.random), bid);
     if (next === held) return;
     setMarketTalk(next);
     persist(career, 'extension', teamQuality);
@@ -1208,12 +1214,12 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     setPhase('season');
     persist(c, 'season', offer.quality);
   };
-  const pushFa = (idx: number) => {
+  const pushFa = (idx: number, bid?: CounterBid) => {
     if (talkMovedElsewhere()) return;
     const held = marketRef.current;
     if (!career || held?.kind !== 'freeagency' || !held.window.offers[idx] || held.window.offers[idx].pushed || held.window.offers[idx].gone || (held.wheel && !held.wheel.seen)) return;
     const args = sport.faPushArgs(career, Math.random);
-    const next = pushMarketFreeAgency(held, idx, isFarewellSeason(career.retirement, career.year) ? { ...args, maxYears: 1 } : args);
+    const next = pushMarketFreeAgency(held, idx, isFarewellSeason(career.retirement, career.year) ? { ...args, maxYears: 1 } : args, bid);
     if (next === held) return;
     setMarketTalk(next);
     persist(career, 'freeagency', teamQuality);
@@ -1466,9 +1472,12 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
   const hallRefused = hallWallKeyNow !== null && !hallKept && (wallRefused === hallWallKeyNow || !!saveFailure);
   const camp = career && teamQuality != null && rotation?.held(career) ? rotation.view(career, teamQuality) : null;
   const campHeld = !!career && !!rotation?.held(career);
-  const campReady = !!rotation && !!career && phase === 'season' && teamQuality != null && !practiceOpen
+  // Keep the camp button's place while practice covers the season board.
+  // Removing it shifts the practice opener when focus returns on mobile.
+  const campAvailable = !!rotation && !!career && phase === 'season' && teamQuality != null
     && (!marketTalk || (marketTalk.kind === 'extension' && marketTalk.declined))
     && (!extensionDue(career) || extDeclinedRef.current) && rotation.available(career, teamQuality);
+  const campReady = campAvailable && !practiceOpen;
   const campBytes = savedBytes.current;
   const readCampRevision = useCallback(() => {
     if (!campRevisionRead.current) {
@@ -2137,7 +2146,8 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
 
       {phase === 'extension' && extTalk ? (
         <div ref={revealRef}>
-          <ExtensionCard talk={extTalk} seasonWord={sport.seasonWord} onPush={pushExt} onSign={signExt} onDecline={declineExt} wheel={marketTalk?.wheel} onWheelContinue={acknowledgeMarket} odds={extensionMarketProbabilities(sport.extPushArgs(career, Math.random))}
+          <ExtensionCard leverage={extensionLeverage(sport.extPushArgs(career, Math.random))}
+            talk={extTalk} seasonWord={sport.seasonWord} onPush={pushExt} onSign={signExt} onDecline={declineExt} wheel={marketTalk?.wheel} onWheelContinue={acknowledgeMarket} odds={extensionMarketProbabilities(sport.extPushArgs(career, Math.random))}
             why={extTalk.offer || extTalk.pulled ? null : noOfferWhy({ age: career.age, ovr: career.ovr, cliffAge: sport.extPushArgs(career, Math.random).cliffAge, market: extTalk.market })}
             lastSeason={seasonAheadIsLast(career, sport.shouldRetire)}
             retire={retireFromMarket('Retire now')} />
@@ -2145,7 +2155,8 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
       ) : phase === 'freeagency' && faWindow ? (
         <div ref={revealRef}>
           {tradeReceipt && <p className="mb-2 rounded-lg border border-border px-3 py-2 text-sm" role="status">{tradeReceipt}</p>}
-          <FreeAgencyPanel window={faWindow} sportNoun={sport.faSportNoun} talkLine={talkLine} onPush={pushFa} onSign={signFa} wheel={marketTalk?.wheel} onWheelContinue={acknowledgeMarket} compare reviewSigning={sport.slug === 'nba' || sport.slug === 'nfl'} odds={faWindow.offers.map((_, index) => freeAgencyMarketProbabilities(faWindow, index, sport.faPushArgs(career, Math.random)))}
+          <FreeAgencyPanel custom={{ leverage: faLeverage(sport.faPushArgs(career, Math.random)), maxYears: isFarewellSeason(career.retirement, career.year) ? 1 : 5 }}
+            window={faWindow} sportNoun={sport.faSportNoun} talkLine={talkLine} onPush={pushFa} onSign={signFa} wheel={marketTalk?.wheel} onWheelContinue={acknowledgeMarket} compare reviewSigning={sport.slug === 'nba' || sport.slug === 'nfl'} odds={faWindow.offers.map((_, index) => freeAgencyMarketProbabilities(faWindow, index, sport.faPushArgs(career, Math.random)))}
             contact={sport.freeAgencyContact ? { teams: sport.freeAgencyContact.teams(career), chance: faLeverage(sport.faPushArgs(career, Math.random)), onContact: contactFaTeam } : undefined} />
           {!(marketTalk?.wheel && !marketTalk.wheel.seen) && retireFromMarket('Retire instead')}
         </div>
@@ -2204,7 +2215,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
             <Dumbbell className="h-4 w-4" /> Play the {career.year} season
           </button>
           <UsSeasonCentreEntry sport={sport} career={career} busy={practiceOpen || tradeSaveMoved} onPlay={playFromHub} played={() => playedRef.current} />
-          {campReady && <button type="button" data-rotation-camp-open="" disabled={!!saveFailure || tradeSaveMoved}
+          {campAvailable && <button type="button" data-rotation-camp-open="" disabled={practiceOpen || !!saveFailure || tradeSaveMoved}
             className="mt-2 min-h-11 w-full rounded-xl border border-border px-3 text-sm font-bold hover:border-primary" onClick={openCamp}>
             Play rotation camp
           </button>}
@@ -2341,6 +2352,18 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
             setCareer(next);
             persist(next, 'season', teamQuality);
           }} />
+          <UsCareerDevelopment career={career} sport={sport.slug}
+            disabled={!!marketTalk || practiceOpen || !!saveFailure || tradeSaveMoved}
+            onAction={action => {
+              if (phase !== 'season' || developmentActionSource.current === career || pendingSave.current || marketRef.current
+                || practiceOpen || careerSaveMoved(true)) return false;
+              const next = changeUsCareerDevelopment(career, sport.slug, action);
+              if (next === career) return false;
+              developmentActionSource.current = career;
+              setCareer(next);
+              persist(next, 'season', teamQuality);
+              return true;
+            }} />
           <section data-career-practice aria-label="Season practice" className="mt-4 rounded-xl border border-primary/30 bg-gradient-to-br from-primary/15 via-card to-card p-3 text-left">
             <div className="flex items-start justify-between gap-3">
               <div>

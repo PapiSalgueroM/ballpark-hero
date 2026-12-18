@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -80,7 +80,7 @@ async function mountTactics(c: CareerState, E: Engine) {
     return <TacticsScreen career={g.career} onFormation={g.setFormationIndex} onMentality={g.setMentality}
       onSlot={g.setXiSlot} onSwap={g.swapXiSlots} onAutoPick={g.autoPick} onDuty={g.setSlotDuty}
       onSetPiece={g.assignSetPiece} onAutoSetPieces={g.autoPickSetPieces} onShootoutOrder={g.setShootoutOrder}
-      onCustomShape={g.setCustomShape} />;
+      onCustomShape={g.setCustomShape} onCommitRotation={g.commitClubAction} />;
   }
   const view = render(<Harness />);
   const read = (): Api => { if (!current) throw new Error('Real hook not mounted'); return current; };
@@ -217,6 +217,47 @@ describe('Club Manager fresh XI', () => {
     expect(drawDelta, 'The actual rotation action draws nothing').toBe(0);
     expect(screen.getByText(/80\+/).textContent, 'The threshold and fallback are explained').toMatch(/fit|fitness|available/i);
     f.view.unmount();
+  });
+
+  it('previews three fixtures and applies only the suggested, available cover', async () => {
+    const { E, c, player } = await fixture();
+    c.cupRound = 'R16';
+    c.cupDraw.R16 = 'Wellington Phoenix';
+    c.calendar.splice(c.week + 1, 0, { type: 'cup', round: 0, cupRound: 'R16' });
+    c.squad.push({ ...player('banned-rb', 'RB', 99), suspendedMatches: 1 }, player('wrong-line', 'ST', 99));
+    const f = await mountTactics(c, E);
+    const before = copy(f.read().career!);
+    const saved = localStorage.getItem(E.SAVE_KEY);
+    const at = draws.length;
+    const planner = within(f.view.container.querySelector<HTMLElement>('[data-cm-rotation-planner]')!);
+    fireEvent.click(planner.getByRole('button', { name: 'Fixture rotation' }));
+    const schedule = within(planner.getByRole('list', { name: 'Upcoming confirmed fixtures' }));
+    expect(schedule.getAllByRole('listitem')).toHaveLength(3);
+    const first = E.nextFixture(c);
+    expect(first.kind).toBe('match');
+    if (first.kind === 'match') expect(schedule.getAllByRole('listitem')[0]).toHaveTextContent(first.opponent);
+    expect(schedule.getByText('4 days after previous fixture')).toBeVisible();
+    expect(planner.getByText(/Start Rotation Player fresh-rb/)).toBeVisible();
+    expect(planner.getByText(/Fit-adjusted XI rating/)).toBeVisible();
+    expect(planner.queryByText(/banned-rb|wrong-line/)).toBeNull();
+    expect(localStorage.getItem(E.SAVE_KEY)).toBe(saved);
+    fireEvent.click(planner.getByRole('button', { name: 'Apply to starting XI' }));
+    expect(planner.getByRole('status')).toHaveTextContent('Rotated XI saved.');
+    expect(f.read().career).toStrictEqual({ ...before, xiIds: ROTATED });
+    expect(E.loadCareer()!.xiIds).toEqual(ROTATED);
+    expect(draws.length).toBe(at);
+  });
+
+  it('withholds a rotation if the player would still start as automatic injury cover', async () => {
+    const { E, c } = await fixture();
+    c.squad.find(p => p.id === 'p2')!.injuryWeeks = 4;
+    const f = await mountTactics(c, E);
+    const candidate = { ...c, xiIds: ROTATED };
+    expect(E.effectiveXIWithSlots(candidate).some(row => row.p.id === 'starter-rb')).toBe(true);
+    const planner = within(f.view.container.querySelector<HTMLElement>('[data-cm-rotation-planner]')!);
+    fireEvent.click(planner.getByRole('button', { name: 'Fixture rotation' }));
+    expect(planner.queryByRole('button', { name: 'Apply to starting XI' })).toBeNull();
+    expect(E.loadCareer()!.xiIds).toEqual(ORDINARY);
   });
 
   it('keeps ordinary Auto Pick rating-first with no new draws or state edits', async () => {

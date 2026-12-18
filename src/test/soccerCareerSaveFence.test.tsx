@@ -52,11 +52,13 @@ vi.mock('@/components/ui/select', () => ({
 }));
 
 import * as E from '@/lib/soccerCareerEngine';
+import { recordActivity, recordStreakDay } from '@/lib/completions';
 import { toast } from 'sonner';
 import SoccerCareer from '@/pages/SoccerCareer';
 import SoccerCareerEntry from '@/pages/SoccerCareerEntry';
 import { parseSoccerCareerSave, serializeSoccerCareerSave } from '@/lib/soccerCareerSave';
 import { BROKEN_SAVE_MARK, offeredBackup, routeSaveEntry } from '@/lib/brokenSaveRecovery';
+import { soccerSeasonKey } from '@/lib/season/soccer';
 
 const KEY = 'soccerCareerSave', FENCE = 'dukb-fence:soccerCareerSave';
 const SECOND_KEY = 'soccerCareerSave-slot-2';
@@ -95,6 +97,11 @@ function pressNext(view: ReturnType<typeof render>) {
   const button = view.container.querySelector('[data-career-action-bar] button');
   expect(button).toBeInstanceOf(HTMLButtonElement);
   act(() => { fireEvent.click(button!); });
+}
+function expectNoSeasonAdvance() {
+  expect(Math.random).not.toHaveBeenCalled();
+  expect(recordActivity).not.toHaveBeenCalled();
+  expect(recordStreakDay).not.toHaveBeenCalled();
 }
 async function noticeShows(message = 'This career moved on in another tab. Reload to carry on.') {
   const shown = await screen.findByTestId('save-moved-notice');
@@ -267,7 +274,9 @@ describe('Soccer Career save fence', () => {
     await view.findByRole('button', { name: 'Career saves' });
     const newer = serializeSoccerCareerSave(E.advanceYouthYear(career, E.FALLBACK_CLUBS));
     localStorage.setItem(SECOND_KEY, newer);
+    vi.mocked(Math.random).mockClear();
     pressNext(view);
+    expectNoSeasonAdvance();
     await noticeShows('This slot changed. Reload to open the saved career.');
     expect(localStorage.getItem(SECOND_KEY)).toBe(newer);
     expect(localStorage.getItem(KEY)).toBeNull();
@@ -311,6 +320,28 @@ describe('Soccer Career save fence', () => {
     expect(notice()).toBeNull();
   });
 
+  it('advances and tracks a season once when two presses reach the same career state', async () => {
+    const view = mount(JSON.stringify(nativeCareer()));
+    const nextYear = view.getByRole('button', { name: 'Next Year' });
+    act(() => {
+      fireEvent.click(nextYear);
+      fireEvent.click(nextYear);
+    });
+    expect(read()).toMatchObject({ age: 17, phase: 'contract_offer' });
+    expect(read().seasons).toHaveLength(2);
+    expect(recordActivity).toHaveBeenCalledTimes(1);
+    expect(recordStreakDay).toHaveBeenCalledTimes(1);
+
+    const [review] = await view.findAllByRole('button', { name: /Review contract with/ });
+    fireEvent.click(review);
+    fireEvent.click(view.getByRole('button', { name: 'Sign contract' }));
+    fireEvent.click(view.getByRole('button', { name: 'Next Season' }));
+    expect(read().age).toBe(18);
+    expect(read().seasons).toHaveLength(3);
+    expect(recordActivity).toHaveBeenCalledTimes(2);
+    expect(recordStreakDay).toHaveBeenCalledTimes(2);
+  });
+
   it('another tab playing on shows the notice at once, and a press forced past it writes nothing', async () => {
     const view = mount(JSON.stringify(nativeCareer()));
     const theirs = otherTabPlays();
@@ -325,15 +356,43 @@ describe('Soccer Career save fence', () => {
     expect(failedBanner(view)).toBeNull();
   });
 
-  it('with no event at all, the press finds the move at write time and writes nothing', async () => {
+  it('without a storage event, rejects a moved save before simulating or recording play', async () => {
     const view = mount(JSON.stringify(nativeCareer()));
     const theirs = otherTabPlays();
     expect(notice()).toBeNull();
+    vi.mocked(Math.random).mockClear();
     pressNext(view);
+    expectNoSeasonAdvance();
     await noticeShows();
     expect(localStorage.getItem(KEY)).toBe(theirs);
     expect(failedBanner(view)).toBeNull();
     expect(toast.dismiss).toHaveBeenCalled();
+  });
+
+  it('rechecks the save before playing a season that waited for unbanked moments', async () => {
+    const youth = E.advanceYouthYear(nativeCareer(), E.FALLBACK_CLUBS);
+    const signed = E.acceptOffer(youth, youth.pendingOffers[0]);
+    const played = E.advanceProSeason(signed, E.FALLBACK_CLUBS);
+    const season = played.seasons.at(-1)!;
+    const save: E.CareerState = {
+      ...played, phase: 'playing', pendingSummary: null, pendingNews: [],
+      seasonMoments: { v: 1, key: soccerSeasonKey(played.playerName, season)!, m: [[1, 0, 2]] },
+    };
+    const view = mount(JSON.stringify(save));
+    const replacement = serializeSoccerCareerSave({ ...save, netWorth: 20 });
+    const simulate = vi.spyOn(E, 'advanceProSeason');
+    await act(async () => {});
+    vi.mocked(Math.random).mockClear();
+    await act(async () => {
+      fireEvent.click(view.getByRole('button', { name: 'Next Season' }));
+      expect(read().seasons).toHaveLength(save.seasons.length);
+      localStorage.setItem(KEY, replacement);
+      await import('@/lib/season/soccerMoments');
+    });
+    await noticeShows('This slot changed. Reload to open the saved career.');
+    expect(localStorage.getItem(KEY)).toBe(replacement);
+    expect(simulate).not.toHaveBeenCalled();
+    expectNoSeasonAdvance();
   });
 
   it('New Career in a stale tab clears nothing', async () => {

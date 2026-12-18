@@ -61,6 +61,7 @@ const AdminLogin = lazy(() => import("./pages/AdminLogin"));
 const AdminReports = lazy(() => import("./pages/AdminReports"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const UfcChain = lazy(() => import("./pages/UfcChain"));
+const CareerHub = lazy(() => import("./pages/CareerHub"));
 const FightCareer = lazy(() => import("./pages/FightCareer"));
 const FightGym = lazy(() => import("./pages/FightGym"));
 const FightPromoter = lazy(() => import("./pages/FightPromoter"));
@@ -452,6 +453,7 @@ const AppContent = () => {
         <Route path="/admin/login" element={<AdminLogin />} />
         <Route path="/admin/reports" element={<AdminReports />} />
         <Route path="/ufc-chain" element={<UfcChain />} />
+        <Route path="/career-hub" element={<CareerHub />} />
         <Route path="/fight-career" element={<FightCareer />} />
         <Route path="/fight-gym" element={<FightGym />} />
         <Route path="/fight-promoter" element={<FightPromoter />} />

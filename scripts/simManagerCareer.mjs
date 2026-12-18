@@ -410,9 +410,9 @@ const PLAIN = new Set(['city', 'united', 'club', 'real', 'sporting', 'athletic',
 const words = n => foldName(n).split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !PLAIN.has(w));
 /** Distinct clubs of `league` the list knows in `year`, his own (and, when he
  *  is not in that league, its look alikes) left out. */
-function knownIn(league, club, year) {
+function knownIn(league, club, year, pool = FB) {
   if (!league) return 0;
-  const world = ce.adjustClubsForYear([...FB], year);
+  const world = ce.adjustClubsForYear([...pool], year);
   const mine = keyOf(club), mw = words(club);
   const inLeague = world.some(c => c.league === league && keyOf(c.name) === mine);
   return new Set(world.filter(c => c.league === league && keyOf(c.name) !== mine
@@ -452,7 +452,7 @@ const firstBad = [];
 const note = s => { if (firstBad.length < 6) firstBad.push(s); };
 /** Every check of a), b) and e) on one employed season. `want` is the league
  *  this harness tracked for him: his job's, moved by the table's own rule. */
-function checkSeason(s, club0, want, lastYear, unplaced = false) {
+function checkSeason(s, club0, want, lastYear, unplaced = false, pool = FB) {
   const ms = s.managerState;
   const row = ms.seasonResults[ms.seasonResults.length - 1];
   const calYear = lastYear + ms.season;
@@ -460,7 +460,7 @@ function checkSeason(s, club0, want, lastYear, unplaced = false) {
   if ((row.league ?? null) !== want) { bad.table += 1; note(`${club0} S${ms.season}: table ${row.league ?? 'none'}, his league ${want ?? 'none'}`); }
   /* the field holds every club it knows of that league when they fit, and
      a field of unknown size is 20 or one more than it knows */
-  const K = knownIn(want, club0, calYear);
+  const K = knownIn(want, club0, calYear, pool);
   /* a season before the list's own (2026-27) names nobody, and is flagged
      whenever it is played in a league the game holds (the lead's decision
      on F14: then it names no league either, see below) */
@@ -517,7 +517,7 @@ function checkSeason(s, club0, want, lastYear, unplaced = false) {
   if (moves && row.league === 'Premier League' && row.playerPos >= row.leagueSize - 2 && !rele) { bad.words += 1; note(`PL ${row.playerPos}/${row.leagueSize} not relegated: ${row.result.slice(0, 60)}`); }
   if (moves && row.league === 'Championship' && row.playerPos <= 2 && !promo) { bad.words += 1; note(`Championship ${row.playerPos} not promoted: ${row.result.slice(0, 60)}`); }
   cover.seasons += 1;
-  if (FB.some(c => keyOf(c.name) === keyOf(club0))) cover.home += 1; else cover.market += 1;
+  if (pool.some(c => keyOf(c.name) === keyOf(club0))) cover.home += 1; else cover.market += 1;
   if (row.sizeVerified) cover.verified += 1;
   const rivals = (row.table ?? []).filter(r => !r.you);
   if (!rivals.some(r => !r.unnamed)) cover.thin += 1;
@@ -586,6 +586,21 @@ for (const seed of SEEDS) {
       }
     }
   }
+}
+// The current career pool covers every market club. Recreate older pools
+// missing the employer, keeping all its actual opponents. These extra saves
+// exercise the market-only path without changing the eight-seed rate sample.
+const market = jm.allOfferClubs();
+const uniqueJobs = market.filter(o => market.filter(x => x.name === o.name).length === 1);
+const oldPool = club => FB.filter(c => keyOf(c.name) !== keyOf(club));
+seedRandom(0x1029d);
+for (const [i, job] of uniqueJobs.entries()) {
+  if (i % Math.max(1, Math.floor(uniqueJobs.length / 64))) continue;
+  const clubs = oldPool(job.name);
+  const career = dugout(job.name, 4, 2030);
+  career.managerState.seasonResults.push({ year: 0, club: job.name, tier: 4, result: `Took the ${job.name} job. Fine.`, trophy: false });
+  const next = e.advanceManagerSeason(career, clubs);
+  checkSeason(next, job.name, expectedLeague(job.name, job.league), 2030, false, clubs);
 }
 console.log(`   ${cover.seasons} seasons: ${cover.home} at a club of the list, ${cover.market} at a market club, ${cover.verified} with a verified size, ${cover.thin} with no rival to name`);
 console.log(`   ${cover.named} named rows checked, ${cover.unnamed} unnamed; wrong league ${bad.league}, himself twice ${bad.self}, "of N" wrong ${bad.ofN}, size wrong ${bad.size}`);
@@ -773,12 +788,12 @@ const probe = (club, tier, league, check) => {
   }
   /* a save from before the round: a market job, no league saved. The
      market (loaded in section 2) gives it back by the club's exact name. */
-  const lost = jm.allOfferClubs().find(o => !FB.some(c => keyOf(c.name) === keyOf(o.name))
-    && jm.allOfferClubs().filter(x => x.name === o.name).length === 1);
+  const lost = uniqueJobs.find(o => oldPool(o.name).length === FB.length) ?? uniqueJobs[0];
+  if (!lost) throw new Error('No unique market employer for the old-save check');
   seedRandom(0x1029e);
   let s = dugout(lost.name, 4, 2030);
   s = { ...s, managerState: { ...s.managerState, seasonResults: [{ year: 0, club: lost.name, tier: 4, result: `Took the ${lost.name} job. Fine.`, trophy: false }] } };
-  s = e.advanceManagerSeason(s, FB);
+  s = e.advanceManagerSeason(s, oldPool(lost.name));
   const row = s.managerState.seasonResults[s.managerState.seasonResults.length - 1];
   const want = expectedLeague(lost.name, lost.league);
   console.log(`   an old save at ${lost.name} (${lost.league}) with no league saved plays ${row.league ?? 'nothing named'}`);

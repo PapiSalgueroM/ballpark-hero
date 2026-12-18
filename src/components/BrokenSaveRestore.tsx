@@ -32,7 +32,7 @@ import { reopenGame, restoreNow, takeCopyTrouble, takeOutcome, type KeeperOutcom
  * way a backup goes on the player's word.
  *
  * Fixed to the bottom of the screen so its arrival never moves the page (the
- * no scroll rule), except beside Soccer Career transfer decisions. Only read
+ * no scroll rule), except alongside Soccer Career's transfer and career controls. Only read
  * after mount. A saved page never captures it, and every storage call goes
  * through the library, which never throws.
  *

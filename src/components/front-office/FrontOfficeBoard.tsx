@@ -35,7 +35,8 @@ import { deadMoneyFor, deadCapUsed, signRefusal, cutRefusal, tradeRefusal } from
 /* Round 531: the cap on screen says which day its figure was read. */
 import { capNote } from '@/lib/leagueCaps';
 import { leagueNames } from '@/lib/foNames';
-import { findTrades, type FinderFilters, type FinderOffer } from '@/lib/tradeFinder';
+import { findTrades, hasFinderFilters, type FinderFilters, type FinderOffer, type FinderTarget } from '@/lib/tradeFinder';
+import TradeTargetFinder from '@/components/front-office-shared/TradeTargetFinder';
 import { TradeFinderFilters, TradeFinderOfferDetails } from '@/components/front-office-shared/TradeFinderFilters';
 /* Round 190: true negotiations, shared engine and shared card. The direct
    propose is a phone call now, not a coin flip. */
@@ -276,6 +277,7 @@ export default function FrontOfficeBoard() {
   const [shopOffers, setShopOffers] = useState<FinderOffer[]>([]);
   const [shopTried, setShopTried] = useState(false);
   const [shopFilters, setShopFilters] = useState<FinderFilters>({});
+  const shopQuoteContext = useRef<{ league: LeagueState; desk: GmDesk | null } | null>(null);
   const [myTradePiece, setMyTradePiece] = useState<string>('');
   /* Round 631: the man whose Cut button has been tapped once. The second tap
      is only offered once the dead money is on screen. Transient. */
@@ -1338,24 +1340,42 @@ export default function FrontOfficeBoard() {
     setShopOffers([]);
     setShopTried(false);
   };
+  const quoteTrades = (piece: string, filters: FinderFilters, target?: FinderTarget) => {
+    if (!league) return [];
+    /* Round 828: the cheap probe copy, so fifty men a club does not freeze the button */
+    return findTrades(league.teams, myTeam, piece, league.cap, proposeTrade, tradeValue, {
+      cloneTeam: tradeProbeCopy,
+      filters, target,
+      depthSlots: STARTER_SLOTS,
+      roster: nflActiveRoster,
+      finances: (team, trade) => {
+        const projected = { ...team };
+        const deadMoney = gm && trade ? nflApplyTradeDeadMoney(
+          { ...league, teams: { [team.abbr]: projected, [trade.partner.abbr]: trade.partner } },
+          [{ club: team.abbr, playerId: trade.outgoing.id }],
+        )[0]?.amount : undefined;
+        return { payroll: capUsed(projected), room: capRoom(projected, league.cap), deadMoney };
+      },
+      isEligible: gm ? (teamId, playerId) => !deskCapRefusal(league, teamId, piece, playerId) : undefined,
+    });
+  };
   const doShop = () => {
     if (!league || !myTradePiece || deadlineBlock()) return;
-    /* Round 828: the cheap probe copy, so fifty men a club does not freeze the button */
-    const offers = findTrades(league.teams, myTeam, myTradePiece, league.cap, proposeTrade, tradeValue, {
-      cloneTeam: tradeProbeCopy,
-      filters: shopFilters,
-      isEligible: gm ? (teamId, playerId) => !deskCapRefusal(league, teamId, myTradePiece, playerId) : undefined,
-    });
+    const offers = quoteTrades(myTradePiece, shopFilters);
+    shopQuoteContext.current = { league, desk: gm };
     setShopOffers(offers); setShopTried(true);
   };
-  const acceptShopOffer = (o: FinderOffer) => {
-    if (!league || !myTradePiece || deadlineBlock()) return;
+  const shopNeedsRefresh = shopTried && (shopQuoteContext.current?.league !== league || shopQuoteContext.current?.desk !== gm);
+  const acceptShopOffer = (o: FinderOffer, targetedPiece?: string) => {
+    if (!targetedPiece && shopNeedsRefresh) return false;
+    const piece = targetedPiece ?? myTradePiece;
+    if (!league || !piece || deadlineBlock()) return false;
     const lg: LeagueState = JSON.parse(JSON.stringify(league));
     const pickRound = lastPickRound(lg, o.sweeten);
-    if (deskCapBlock(lg, o.teamId, myTradePiece, o.playerId)) { setShopOffers([]); setShopTried(false); return; }
-    const res = proposeTrade(lg.teams[myTeam], lg.teams[o.teamId], myTradePiece, o.playerId, o.sweeten, lg.cap);
+    if (deskCapBlock(lg, o.teamId, piece, o.playerId)) { setShopOffers([]); setShopTried(false); return false; }
+    const res = proposeTrade(lg.teams[myTeam], lg.teams[o.teamId], piece, o.playerId, o.sweeten, lg.cap);
     if (res === 'accepted') {
-      const deskNow = deskAfterTrade(lg, o.teamId, myTradePiece, o.playerId, pickRound);
+      const deskNow = deskAfterTrade(lg, o.teamId, piece, o.playerId, pickRound);
       if (deskNow?.line) setNewsFeed(f => [deskNow.line!, ...f].slice(0, 6));
       slamFeed(`🤝 Trade finder deal done with ${label(o.teamId)}: ${o.playerName} arrives.`);
       setMyTradePiece(''); setShopOffers([]); setShopTried(false);
@@ -1365,10 +1385,13 @@ export default function FrontOfficeBoard() {
       if (deskNow) setGm(deskNow.desk);
       setLeague(lg);
       persist({ seasonTradeLine: line }, lg, myTeam);
+      setTalks(null);
+      return true;
     } else {
       setNewsFeed(f => ['❌ That offer went stale, shop him again.', ...f].slice(0, 6));
       setShopOffers([]); setShopTried(false);
     }
+    return false;
   };
 
   const reset = () => {
@@ -2638,12 +2661,16 @@ export default function FrontOfficeBoard() {
             const dead = p ? nflTradeDeadMoney(p) : 0;
             return p ? <p data-nfl-trade-dead className="text-center text-[11px] text-muted-foreground">Trading {p.name} leaves {dead > 0 ? `$${dead}M of dead money on your cap this season` : 'no dead money behind because his guaranteed salary moves with him'}.</p> : null;
           })()}
+          <TradeTargetFinder depthSlots={STARTER_SLOTS} league={league} desk={gm} myTeam={myTeam} saveKey={SAVE_KEY}
+            label={label} roster={nflActiveRoster} blocked={deadlineBlock}
+            ratingMark={(team, id) => draftMark(league.teams[team]?.players.find(p => p.id === id))}
+            quote={(piece, target) => quoteTrades(piece, {}, target)} accept={acceptShopOffer} />
           {/* Round 82: Trade Finder, shop a player and let the league bid */}
           <div className="rounded-xl border border-gold/30 bg-gold/5 p-2.5 space-y-2">
             <p className="text-center text-[11px] font-bold text-foreground">🔍 Trade Finder</p>
             <p className="text-center text-[10px] text-muted-foreground">Pick one of your players and shop him. Only deals the AI genuinely accepts show up, cap checked.</p>
             {tradeChips}
-            <div className="grid grid-cols-2 gap-1">
+            <div data-trade-shop-list className="grid grid-cols-2 gap-1">
               {tradeFilter(my).sort((a, b) => b.ovr - a.ovr).map(p => (
                 <button key={p.id} onClick={() => selectTradePlayer(p.id)} className={cn('flex items-center justify-between rounded-lg border px-2 py-1 text-[11px]', myTradePiece === p.id ? 'border-gold bg-gold/10' : 'border-border/60 bg-background')}>
                   <span className="truncate text-foreground">{p.name} ({p.pos})</span><b className="text-primary">{p.ovr}{draftMark(p)}</b>
@@ -2651,26 +2678,27 @@ export default function FrontOfficeBoard() {
               ))}
             </div>
             {draftLegend(tradeFilter(my))}
-            <TradeFinderFilters teams={league.teams} myTeam={myTeam} filters={shopFilters} onChange={changeShopFilters} />
+            <TradeFinderFilters teams={league.teams} myTeam={myTeam} roster={activeRoster} depthSlots={STARTER_SLOTS} filters={shopFilters} onChange={changeShopFilters} />
             <button onClick={doShop} disabled={!myTradePiece} className="w-full rounded-full bg-primary px-4 py-1.5 text-[11px] font-bold text-primary-foreground disabled:opacity-40">
               Shop him around the league
             </button>
-            {shopTried && shopOffers.length === 0 && (
-              <p role="status" className="text-center text-[10px] text-muted-foreground">
-                {shopFilters.position || shopFilters.noSalaryIncrease || shopFilters.keepPicks
+            {shopNeedsRefresh && <p role="status" className="text-center text-xs text-muted-foreground">The league changed. Search again for current offers.</p>}
+            {shopTried && !shopNeedsRefresh && shopOffers.length === 0 && (
+              <p role="status" className="text-center text-xs text-muted-foreground">
+                {hasFinderFilters(shopFilters)
                   ? 'No offers match your filters. Try changing them or shop another player.'
                   : 'Nobody bit. Shop another player or build a deal below.'}
               </p>
             )}
-            {shopOffers.map(o => (
-              <div key={o.teamId + o.playerId} className="flex items-center justify-between gap-1 rounded-lg border border-border/60 bg-background px-2 py-1.5 text-[11px]">
-                <span className="min-w-0">
-                  <span className="block truncate text-foreground"><b>{o.teamId}</b> offer: {o.playerName} ({o.playerPos}) <b className="text-primary">{o.playerOvr}{draftMark(league.teams[o.teamId]?.players.find(p => p.id === o.playerId))}</b></span>
-                  <TradeFinderOfferDetails offer={o} outgoingSalary={my.players.find(p => p.id === myTradePiece)?.salary ?? o.playerSalary} />
-                </span>
-                <button onClick={() => acceptShopOffer(o)} className="shrink-0 rounded-full bg-primary px-2.5 py-1 text-[9px] font-bold text-primary-foreground">Accept</button>
-              </div>
-            ))}
+            {!shopNeedsRefresh && shopOffers.map(o => {
+              const outgoing = my.players.find(p => p.id === myTradePiece);
+              return outgoing && (
+                <TradeFinderOfferDetails key={o.teamId + o.playerId} offer={o} outgoing={outgoing}
+                  teamLabel={label(myTeam)} partnerLabel={label(o.teamId)} season={league.season}
+                  incomingRatingMark={draftMark(league.teams[o.teamId]?.players.find(p => p.id === o.playerId))}
+                  onAccept={() => acceptShopOffer(o)} />
+              );
+            })}
           </div>
           <p className="text-center text-[10px] font-bold uppercase text-muted-foreground pt-1">Or build your own deal</p>
           <div className="flex flex-wrap items-center justify-center gap-1">
