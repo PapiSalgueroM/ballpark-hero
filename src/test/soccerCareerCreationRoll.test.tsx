@@ -186,6 +186,50 @@ describe('Soccer Career creation roll belongs to its selected position', () => {
     expect(view.getByText(/2025 · U20 friendly · Age 18/)).toBeVisible();
   }, 20_000);
 
+  it('finishes immediately with reduced motion and preserves the normal roll sequence', () => {
+    const view = prepare();
+    roll(view);
+    settle();
+    const normal = preview(view, 'ST');
+    expect(normal).not.toBeNull();
+    const draws = vi.mocked(Math.random).mock.calls.length;
+    view.unmount();
+    vi.mocked(Math.random).mockClear();
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(prefers-reduced-motion: reduce)', addEventListener() {}, removeEventListener() {} }));
+    const reduced = prepare();
+    roll(reduced);
+    expect(preview(reduced, 'ST')).toEqual(normal);
+    expect(vi.mocked(Math.random)).toHaveBeenCalledTimes(draws);
+    expect(begin(reduced)).toBeEnabled();
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it('recovers from a failed scout calculation and keeps an earlier valid roll', () => {
+    const engine = getCreationSupport();
+    const rollPotential = vi.spyOn(engine, 'rollPotential');
+    const view = render(<MemoryRouter><SoccerCareerCreator initialSupport={engine} onBegin={vi.fn()} /></MemoryRouter>);
+    fireEvent.change(view.getByPlaceholderText('Enter your player name...'), { target: { value: 'Roll Tester' } });
+    for (const [index, value] of ['England', 'ST', '2020-24'].entries()) {
+      fireEvent.change(view.container.querySelectorAll('select')[index], { target: { value } });
+    }
+    rollPotential.mockReturnValueOnce(NaN);
+    roll(view); settle();
+    expect(view.getByRole('alert')).toHaveTextContent('Try rolling again');
+    expect(begin(view)).toBeDisabled();
+    roll(view); settle();
+    const previous = preview(view, 'ST');
+    expect(previous).not.toBeNull();
+    rollPotential.mockImplementationOnce(() => { throw new Error('failed calculation'); });
+    roll(view); settle();
+    expect(preview(view, 'ST')).toEqual(previous);
+    expect(begin(view)).toBeEnabled();
+    expect(view.getByText(/^Roll 1\./)).toBeVisible();
+    roll(view); settle();
+    expect(view.queryByRole('alert')).toBeNull();
+    expect(view.getByText(/^Roll 2\./)).toBeVisible();
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
   it('keeps the keyboard target and ignores repeats while creation support loads', () => {
     const loadSupport = vi.fn(() => new Promise<never>(() => {}));
     const view = render(<MemoryRouter><SoccerCareerCreator onBegin={vi.fn()} loadSupport={loadSupport} /></MemoryRouter>);

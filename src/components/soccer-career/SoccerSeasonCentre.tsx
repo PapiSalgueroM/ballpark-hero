@@ -55,6 +55,7 @@ import { focusDialogOnMount, escapeCloses } from '@/lib/dialogA11y';
 import { SeasonCentre, type CentreModel, type CentrePlace, type CentreSport } from '@/components/season-centre/SeasonCentre';
 import { minuteLabel } from '@/lib/clubManagerClock';
 import { readSeasonRatingPath, seasonOverallAtRound } from '@/lib/careerSeasonRatings';
+import { soccerLiveRating } from '@/lib/season/soccerLiveRating';
 import { SOCCER_FULL_TIME, soccerOwnGoals } from '@/lib/season/soccerEvents';
 import type { HelpWords } from '@/components/season-centre/SeasonCentreHelp';
 import { SeasonPicker, type PickerRow } from '@/components/season-centre/SeasonPicker';
@@ -97,7 +98,7 @@ export interface SoccerSeasonCentreProps {
 const HELP: HelpWords = {
   title: 'How the Season Centre works',
   intro: [
-    'Season OVR follows the five saved development checkpoints. League and scheduled cup games show the estimate for their slot in your replay. A match rating still shows your performance that day.',
+    'Season OVR follows the five saved development checkpoints. League and scheduled cup games show the estimate for their slot in your replay. Your live estimate starts at 6.0. Goals, assists, cards and own goals move it. Keepers and defenders also gain for time without conceding and lose points for goals against. At full time the official match rating from your season record replaces this estimate.',
     'Your season was played the moment you pressed Next Season or 📺 Week by week. Here you watch it one matchday at a time, and the final table and your season totals end where your season summary has them.',
     "Earlier seasons use the league's real clubs and competition rules where the game has them checked. From 2026-27, a season with a saved league world runs on your career's simulated clubs, with promotion and relegation between two divisions. Every score, every other club's result and every minute are your career's own.",
     'When the table changes, each club slides from where it was to where it is now. The little pitch shows who scored and when. The ring is you, whenever you are in the move: scoring it, setting it up, or up there with the attack if you play in midfield or up front, and at the back when one goes in past you as a keeper or a defender. ⚽ Yours or 🅰️ Your assist under the pitch tells you when the goal or the assist was yours. How the move looked is the game\'s own drawing.',
@@ -150,14 +151,23 @@ function soccerSport(keepsSheets: boolean, color: string, role: Exclude<PitchRol
   return {
     form: ratingRange ? { head: 'Your season, game by game', label: 'Your match rating in each league game', range: ratingRange } : undefined,
     /* the minutes he was on the pitch are the events file's own window (pitchWindow in soccerEvents.ts) */
-    pitch: (g, at) => (
+    pitch: (g, at) => {
+      const grade = soccerLiveRating(g, at.shown, role);
+      return <>
+      <div className="mb-1 flex min-h-7 flex-wrap items-center justify-between gap-x-2 rounded-lg bg-muted/40 px-2 text-xs" data-soccer-grade>
+        {grade ? <>
+          <span>{grade.final ? 'Match rating' : 'Live estimate'} <strong className="ml-1 text-sm tabular-nums text-primary">{grade.rating.toFixed(1)}</strong></span>
+          <span className="text-muted-foreground">{grade.reason}</span>
+        </> : <span className="text-muted-foreground">{!g.played ? 'No appearance' : at.shown === 0 && g.started ? 'Awaiting kick-off' : 'On the bench'}</span>}
+      </div>
       <PitchBoundary>
         <Suspense fallback={PITCH_EMPTY}>
           <MiniPitch md={g.md} events={g.events} shown={at.shown} paused={at.paused} instant={at.instant} usColor={color}
             role={g.played ? role : null} onFrom={g.onAt ?? 1} onTo={g.offAt ? g.offAt - 1 : SOCCER_FULL_TIME} boxClass={PITCH_BOX} />
         </Suspense>
       </PitchBoundary>
-    ),
+      </>;
+    },
     clock: { length: SOCCER_FULL_TIME, label: minute => minuteLabel({ minute }), words: eventWords },
     fixed: { badge: 'DERBY', poster: 'Derby day', recordSoFar: 'Your derby record so far', recordPlayed: 'Derbies you played' },
     missed: why => (why === 'injured' ? 'Not in the squad: injured' : why === 'suspended' ? 'Suspended' : 'Not in the matchday squad'),

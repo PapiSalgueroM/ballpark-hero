@@ -212,7 +212,7 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
   const [attrShape, setAttrShape] = useState<AttrShape>({});
   const [support, setSupport] = useState(initialSupport);
   const [clubsLoading, setClubsLoading] = useState(false);
-  const [clubsError, setClubsError] = useState<"failed" | "timeout" | null>(null);
+  const [clubsError, setClubsError] = useState<"failed" | "timeout" | "roll" | null>(null);
   const loadGeneration = useRef(0);
   const loadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const stopSupportLoad = useCallback(() => {
@@ -265,6 +265,7 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
   const handlePositionChange = (pos: string) => {
     stopSupportLoad();
     setClubsLoading(false);
+    setClubsError(null);
     setPosition(pos);
     setPreviewStats(null);
     setPhysique(defaultPhysique(pos));
@@ -280,35 +281,44 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
        and opening it again, which is a worse game and the same outcome. The
        odds behind the roll have not moved a point, so a generational ceiling is
        exactly as rare per roll as it has always been. */
-    setIsRolling(true);
-    showAcademy(null);
-    // Slot machine animation: cycle through random numbers
-    let ticks = 0;
-    const totalTicks = 18;
-    const interval = setInterval(() => {
-      ticks++;
-      setDisplayOvr(engine.rollStartingOverall(position));
-      if (ticks >= totalTicks) {
-        clearInterval(interval);
-        rollTimer.current = null;
+    setClubsError(null);
+    const frames = 18;
+    let drawn = 0;
+    const start = performance.now();
+    // Keep the same draws for every motion setting. If a background tab
+    // throttled the timers, finish on return instead of waiting 18 more ticks.
+    const tick = (finish: boolean) => {
+      try {
+        const last = finish || performance.now() - start >= frames * 60;
+        let display: number;
+        do {
+          display = engine.rollStartingOverall(position);
+          drawn++;
+        } while (last && drawn < frames);
+        if (drawn < frames) { setDisplayOvr(display); return; }
         const finalOvr = engine.rollStartingOverall(position);
-        // Round 78: potential rolled alongside the overall. Weighted low,
-        // tiny chance of a generational ceiling, exactly like he asked.
+        if (!Number.isInteger(finalOvr) || finalOvr < 25 || finalOvr > 99) throw new Error("Invalid starting rating");
         const pot = engine.rollPotential(finalOvr);
+        if (!Number.isInteger(pot) || pot < finalOvr || pot > 99) throw new Error("Invalid potential");
+        const stats = generateStatsFromOverall(finalOvr, position);
+        // Publish a complete preview together, keeping a previous roll if this fails.
+        placeAcademy(engine, finalOvr, nationality, era);
         setDisplayOvr(finalOvr);
         setRolledOvr(finalOvr);
         setRolledPot(pot);
+        setPreviewStats(stats);
         setRollCount(prev => prev + 1);
         setBestPotSeen(prev => Math.max(prev, pot));
-        // Generate stats that average to exactly this overall
-        const stats = generateStatsFromOverall(finalOvr, position);
-        setPreviewStats(stats);
-        setIsRolling(false);
-        // Preview academy (era-adjusted, and the one initCareer is handed)
-        placeAcademy(engine, finalOvr, nationality, era);
+      } catch {
+        setClubsError("roll");
       }
-    }, 60);
-    rollTimer.current = interval;
+      if (rollTimer.current !== null) clearInterval(rollTimer.current);
+      rollTimer.current = null;
+      setIsRolling(false);
+    };
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) { tick(true); return; }
+    setIsRolling(true);
+    rollTimer.current = setInterval(() => tick(false), 60);
   };
 
   const doRoll = () => {
@@ -325,7 +335,9 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
       setClubsError(error);
     };
     loadTimer.current = setTimeout(() => failSupportLoad("timeout"), CREATION_SUPPORT_WAIT_MS);
-    loadSupport().then(engine => {
+    let loading: Promise<CareerCreationSupport>;
+    try { loading = loadSupport(); } catch { failSupportLoad("failed"); return; }
+    loading.then(engine => {
       if (generation !== loadGeneration.current) return;
       stopSupportLoad();
       setSupport(engine);
@@ -497,13 +509,13 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
         )}
         {!clubsLoading && clubsError && (
           <p role="alert" className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-center text-xs text-amber-400">
-            {clubsError === "timeout" ? "The clubs took too long to load. Try generating again." : "Couldn't load the clubs. Try generating again."}
+            {clubsError === "roll" ? "Couldn’t generate a new player. Your choices are safe. Try rolling again." : clubsError === "timeout" ? "The clubs took too long to load. Try generating again." : "Couldn't load the clubs. Try generating again."}
           </p>
         )}
 
         {(rolledOvr !== null || isRolling) && (
           <div className={`min-h-[180px] rounded-xl border p-5 text-center space-y-2 transition-all ${tier ? tier.bgColor : "bg-muted/20 border-border"}`}>
-            <div className={`text-6xl font-black tabular-nums transition-all ${isRolling ? "animate-pulse" : "animate-scale-in"} ${tier ? tier.color : "text-foreground"}`}>
+            <div className={`text-6xl font-black tabular-nums transition-all ${isRolling ? "motion-safe:animate-pulse" : "motion-safe:animate-scale-in"} ${tier ? tier.color : "text-foreground"}`}>
               {rollOverall}
             </div>
             <div className={`text-sm font-bold ${tier ? tier.color : "text-muted-foreground"}`}>
@@ -512,7 +524,7 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
             {/* Round 78: scout projection. Potential is rolled once and the
                 engine walls growth at it, so this number actually matters. */}
             {!isRolling && rolledPot !== null && (
-              <div className="pt-1 border-t border-border/50 space-y-0.5 animate-fade-in">
+              <div className="pt-1 border-t border-border/50 space-y-0.5 motion-safe:animate-fade-in">
                 <div className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">Scout Projection</div>
                 <div className={`text-sm font-bold ${support!.potentialTier(rolledPot).color}`}>
                   {support!.potentialTier(rolledPot).label} · {rolledPot} ceiling

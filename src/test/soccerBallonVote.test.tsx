@@ -44,6 +44,14 @@ describe('Ballon d’Or performance ballot', () => {
         const own = ballot.vote!;
         expect(ballot.playerPoints).toBe(calcBdorPoints(own.goals, own.assists, own.trophies, own.rolePoints));
         expect(ballot.nominees).toHaveLength(10);
+        const place = ballot.nominees.findIndex(row => row.isPlayer) + 1;
+        if (place) expect(ballot.playerRank).toBe(place);
+        const scores = ballot.nominees.map(row => row.points);
+        expect(scores).toEqual([...scores].sort((a, b) => b - a));
+        const rivals = ballot.nominees.filter(row => !row.isPlayer);
+        if (ballot.playerPoints > Math.max(...rivals.map(row => row.points))) {
+          expect(ballot.playerRank).toBe(1);
+        }
         for (const row of ballot.nominees) {
           const raw = calcBdorPoints(row.goals, row.assists!, row.trophies, row.rolePoints);
           if (row.protection) {
