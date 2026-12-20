@@ -5,6 +5,10 @@ import { supabase } from '@/integrations/supabase/client';
 import type { Tables } from '@/integrations/supabase/types';
 import { LogOut, Loader2, Flag } from 'lucide-react';
 import { fetchAllRows } from '@/lib/fetchAllRows';
+import { ReportReview } from '@/components/admin/ReportReview';
+import { ReportOverview } from '@/components/admin/ReportOverview';
+import { groupFooterReports } from '@/lib/reportOverview';
+import { reportReason } from '@/lib/reportReasons';
 import { cn } from '@/lib/utils';
 import { Helmet } from 'react-helmet-async';
 import { toast } from 'sonner';
@@ -35,16 +39,8 @@ import {
   type StatusFilter,
 } from '@/lib/reportTriage';
 
-type Report = Tables<'question_reports'> & {
-  // Provider acceptance recorded by the relay. Older and fallback rows may have no result.
-  emailed?: boolean | null;
-  /* Round 713: the triage columns. Absent until the migration is applied,
-     which is why every read goes through statusOf and priorityOf. */
-  status?: string | null;
-  priority?: string | null;
-  admin_note?: string | null;
-  fix_ref?: string | null;
-};
+type Report = Tables<'question_reports'>;
+const BATCH = 24;
 
 const SAVE_FIELDS = [
   { key: 'note', label: 'Note' },
@@ -98,6 +94,11 @@ const AdminReports = () => {
   const [game, setGame] = useState<string>(ALL_GAMES);
   const [search, setSearch] = useState('');
   const [priorityFilter, setPriorityFilter] = useState('all');
+  const [reviewFilter, setReviewFilter] = useState('all');
+  const [limit, setLimit] = useState(BATCH);
+  const [reason, setReason] = useState('');
+  const [includeFooter, setIncludeFooter] = useState(true);
+  const [loadedAt, setLoadedAt] = useState(0);
   const [reportType, setReportType] = useState('all');
   const [emailStatusFilter, setEmailStatusFilter] = useState('all');
   const [drafts, setDrafts] = useState<Record<string, { note: string; fixRef: string }>>({});
@@ -163,10 +164,12 @@ const AdminReports = () => {
       message: `Could not load every report. ${typeof error === 'object' && 'message' in error ? String(error.message) : String(error)}`,
     } : null);
     setReports(data);
+    setLoadedAt(Date.now());
     setLoading(false);
   };
 
   const withColumns = hasTriageColumns(reports);
+  const withReview = reports.some(row => 'assigned_to' in row);
   const accessFailed = loadError?.source === 'access';
 
   const say = (id: string, field: SaveField, text: string) =>
@@ -191,7 +194,13 @@ const AdminReports = () => {
       return false;
     }
     onSaved?.();
-    setReports((prev) => prev.map((r) => (r.id === report.id ? { ...r, ...patch } : r)));
+    setReports(prev => prev.map(row => {
+      if (row.id !== report.id) return row;
+      const next = { ...row, ...patch };
+      // The database revokes verification if the fix or status changes.
+      return next.status !== row.status || next.fix_ref !== row.fix_ref
+        ? { ...next, verified_at: null, verified_by: null } : next;
+    }));
     say(report.id, field, 'Saved');
     return true;
   };
@@ -265,25 +274,34 @@ const AdminReports = () => {
     navigate('/admin/login');
   };
 
-  const matchingReports = useMemo(() => {
+  const byId = useMemo(() => new Map(reports.map(row => [row.id, row])), [reports]);
+  const grouped = useMemo(() => includeFooter ? groupFooterReports(reports) : reports, [reports, includeFooter]);
+  const refined = useMemo(() => {
     const words = search.toLowerCase().split(/\s+/).filter(Boolean);
-    return reports.filter((report) => {
+    return grouped.filter((report) => {
+      if (withReview && reviewFilter === 'unassigned' && report.assigned_to) return false;
+      if (withReview && reviewFilter === 'assigned' && !report.assigned_to) return false;
+      if (withReview && reviewFilter === 'verified' && !report.verified_at) return false;
+      if (withReview && reviewFilter === 'pending' && (statusOf(report) !== 'fixed' || report.verified_at)) return false;
       if (priorityFilter !== 'all' && (priorityOf(report) ?? 'unranked') !== priorityFilter) return false;
       if (reportType !== 'all' && report.description.startsWith('Idea:') !== (reportType === 'ideas')) return false;
       if (emailStatusFilter !== 'all' && emailStatusOf(report.emailed) !== emailStatusFilter) return false;
       if (words.length === 0) return true;
       const text = [
-        report.description, report.game_type, report.id, report.admin_note, report.fix_ref, JSON.stringify(report.game_context),
+        report.description, report.game_type, report.id, report.assigned_to, report.admin_note, report.fix_ref, JSON.stringify(report.game_context),
       ].join(' ').toLowerCase();
       return words.every((word) => text.includes(word));
     });
-  }, [reports, search, priorityFilter, reportType, emailStatusFilter]);
+  }, [grouped, search, priorityFilter, reportType, emailStatusFilter, withReview, reviewFilter]);
+  const matchingReports = reason ? refined.filter(r => reportReason(r.description) === reason) : refined;
+  const overviewRows = refined.filter(r => matchesGame(r, game) && matchesStatus(r, filter));
   const counts = statusCounts(matchingReports, game);
-  const games = useMemo(() => gameCounts(reports), [reports]);
+  const games = useMemo(() => gameCounts(grouped), [grouped]);
   const filtered = reportId
     ? reports.filter((r) => r.id === reportId)
     : sortForTriage(matchingReports.filter((r) => matchesGame(r, game) && matchesStatus(r, filter)));
-  const visibleReportIds = new Set(filtered.map((report) => report.id));
+  const visible = filtered.slice(0, limit);
+  const visibleReportIds = new Set(visible.map((report) => report.id));
   const hiddenSaveFailures = reports.flatMap((report) => {
     if (visibleReportIds.has(report.id)) return [];
     const failures = SAVE_FIELDS.flatMap(({ key, label }) => {
@@ -294,7 +312,7 @@ const AdminReports = () => {
   });
   const critical = matchingReports.filter((r) => matchesGame(r, game) && priorityOf(r) === 'critical' && !isClosed(statusOf(r))).length;
   const filterLabel = FILTERS.find((f) => f.key === filter)?.label ?? '';
-  const hasRefinement = Boolean(search.trim()) || priorityFilter !== 'all'
+  const hasRefinement = Boolean(search.trim() || reason) || reviewFilter !== 'all' || priorityFilter !== 'all'
     || reportType !== 'all' || emailStatusFilter !== 'all';
 
   return (
@@ -417,13 +435,41 @@ const AdminReports = () => {
           </label>
         </div>
 
+        {withReview && (
+          <label className="mb-3 block text-xs font-medium text-muted-foreground">
+            Review
+            <select value={reviewFilter} onChange={e => {
+              setReviewFilter(e.target.value);
+              if (['verified', 'pending'].includes(e.target.value)) setFilter('fixed');
+            }} className="mt-1 block min-h-11 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground">
+              <option value="all">All reviews</option>
+              <option value="unassigned">Unassigned</option>
+              <option value="assigned">Assigned</option>
+              <option value="pending">Fixed, awaiting verification</option>
+              <option value="verified">Verified fixes</option>
+            </select>
+          </label>
+        )}
+        {reports.some(row => row.game_type === 'site') && (
+          <label className="mb-2 flex min-h-10 items-center gap-2 text-sm">
+            <input type="checkbox" checked={includeFooter} onChange={event => {
+              setIncludeFooter(event.target.checked);
+              if (game === 'site') setGame(ALL_GAMES);
+            }} />
+            Group footer reports with their game when the route matches
+          </label>
+        )}
+
         {/* Status filter, with a count on every chip */}
         <div className="flex flex-wrap gap-2 mb-6" role="group" aria-label="Filter by status">
           {FILTERS.map((f) => (
             <button
               key={f.key}
               ref={filter === f.key ? activeFilterRef : undefined}
-              onClick={() => setFilter(f.key)}
+              onClick={() => {
+                setFilter(f.key);
+                if (f.key !== 'fixed' && f.key !== 'all' && ['pending', 'verified'].includes(reviewFilter)) setReviewFilter('all');
+              }}
               aria-pressed={filter === f.key}
               data-filter={f.key}
               className={cn(
@@ -437,6 +483,12 @@ const AdminReports = () => {
             </button>
           ))}
         </div>
+        {!loading && !loadError && (
+          <ReportOverview rows={overviewRows} now={loadedAt} reason={reason} setReason={setReason} />
+        )}
+        {loadError && reason && (
+          <button type="button" className="mb-3 min-h-11 text-sm text-primary" onClick={() => setReason('')}>Clear {reason} filter</button>
+        )}
         </>}
 
         {!reportId && !accessFailed && !loading && (
@@ -480,6 +532,8 @@ const AdminReports = () => {
                   type="button"
                   onClick={() => {
                     setSearch('');
+                    setReason('');
+                    setReviewFilter('all');
                     setPriorityFilter('all');
                     setReportType('all');
                     setEmailStatusFilter('all');
@@ -493,7 +547,7 @@ const AdminReports = () => {
           </div>
         ) : (
           <div className="space-y-3">
-            {filtered.map((report) => {
+            {visible.map((report) => {
               const status = statusOf(report);
               const priority = priorityOf(report);
               const email = EMAIL_STATES[emailStatusOf(report.emailed)];
@@ -522,11 +576,13 @@ const AdminReports = () => {
               >
                 <div className="flex flex-wrap items-center gap-2 mb-1">
                   <span className="text-xs font-mono px-2 py-0.5 rounded bg-primary/10 text-primary">
-                    {report.game_type}
+                    {report.game_type}{byId.get(report.id)?.game_type === 'site' && report.game_type !== 'site' ? ' · footer' : ''}
                   </span>
                   <span className="text-xs px-2 py-0.5 rounded bg-secondary text-foreground" data-testid="status-badge">
                     {statusLabel(status, withColumns)}
                   </span>
+                  {report.assigned_to && <span className="break-all text-xs">Assigned to {report.assigned_to}</span>}
+                  {report.verified_at && <span className="text-xs text-correct">Fix verified</span>}
                   {priority && (
                     <span className={cn('text-xs px-2 py-0.5 rounded capitalize', PRIORITY_STYLE[priority])}>
                       {priority}
@@ -643,9 +699,17 @@ const AdminReports = () => {
                     {message}
                   </p>
                 ))}
+                {reportId && 'assigned_to' in report && (
+                  <ReportReview report={report} busy={noteSaving || statusSaving || unsavedNote}
+                    onSaved={patch => setReports(prev => prev.map(row => row.id === report.id ? { ...row, ...patch } : row))} />
+                )}
               </div>
               );
             })}
+            {filtered.length > visible.length && (
+              <button type="button" className="min-h-11 w-full rounded-lg border border-border text-sm font-medium"
+                onClick={() => setLimit(n => n + BATCH)}>Show more reports ({visible.length} of {filtered.length})</button>
+            )}
           </div>
         )}
       </div>

@@ -7396,8 +7396,40 @@ export type Database = {
         }
         Relationships: []
       }
+      question_report_comments: {
+        Row: {
+          author_id: string
+          body: string
+          created_at: string
+          id: string
+          report_id: string
+        }
+        Insert: {
+          body: string
+          id: string
+          report_id: string
+        }
+        Update: never
+        Relationships: [
+          {
+            foreignKeyName: "question_report_comments_report_id_fkey"
+            columns: ["report_id"]
+            isOneToOne: false
+            referencedRelation: "question_reports"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       question_reports: {
         Row: {
+          admin_note: string | null
+          assigned_to: string | null
+          emailed: boolean | null
+          fix_ref: string | null
+          priority: string | null
+          status: string
+          verified_at: string | null
+          verified_by: string | null
           created_at: string
           description: string
           game_context: Json | null
@@ -7407,6 +7439,14 @@ export type Database = {
           resolved_at: string | null
         }
         Insert: {
+          admin_note?: string | null
+          assigned_to?: string | null
+          emailed?: boolean | null
+          fix_ref?: string | null
+          priority?: string | null
+          status?: string
+          verified_at?: string | null
+          verified_by?: string | null
           created_at?: string
           description: string
           game_context?: Json | null
@@ -7416,6 +7456,14 @@ export type Database = {
           resolved_at?: string | null
         }
         Update: {
+          admin_note?: string | null
+          assigned_to?: string | null
+          emailed?: boolean | null
+          fix_ref?: string | null
+          priority?: string | null
+          status?: string
+          verified_at?: string | null
+          verified_by?: string | null
           created_at?: string
           description?: string
           game_context?: Json | null

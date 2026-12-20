@@ -1,3 +1,5 @@
+import { ReportDetail } from '@/components/game/ReportDetail';
+import { reportGroup } from '@/lib/reportReasons';
 import { useRef, useState } from 'react';
 import { Bug, Loader2, CheckCircle } from 'lucide-react';
 import { REPORT_KINDS_SITEWIDE } from '@/components/game/reportKinds';
@@ -89,7 +91,7 @@ export function ReportSiteIssue() {
 
       <Dialog open={open} onOpenChange={changeOpen}>
         <DialogContent
-          className="max-w-sm"
+          className="max-h-[90dvh] max-w-sm overflow-y-auto"
           onCloseAutoFocus={event => { event.preventDefault(); trigger.current?.focus({ preventScroll: true }); }}
         >
           <DialogHeader>
@@ -98,7 +100,7 @@ export function ReportSiteIssue() {
               Report a problem
             </DialogTitle>
             <DialogDescription>
-              Tell us what you did and what happened. Limited game and browser details are attached to help us reproduce it.
+              We attach limited game and browser details. Leave out passwords and personal information.
             </DialogDescription>
           </DialogHeader>
 
@@ -113,13 +115,14 @@ export function ReportSiteIssue() {
                 {REPORT_KINDS.map((k) => (
                   <button
                     key={k}
+                    aria-pressed={reportGroup(kind) === k}
                     onClick={() => {
                       if (kind !== k) markDraftChanged();
                       setKind(k);
                     }}
                     className={cn(
                       'px-3 py-1.5 rounded-full text-xs font-medium transition-all border',
-                      kind === k
+                      reportGroup(kind) === k
                         ? 'bg-primary text-primary-foreground border-primary'
                         : 'bg-secondary text-secondary-foreground border-border hover:border-primary/50'
                     )}
@@ -129,13 +132,15 @@ export function ReportSiteIssue() {
                 ))}
               </div>
 
+              <ReportDetail value={kind} onChange={next => { markDraftChanged(); setKind(next); }} />
               <textarea
+                aria-describedby="report-prompt"
                 value={details}
                 onChange={(e) => {
                   if (details !== e.target.value) markDraftChanged();
                   setDetails(e.target.value);
                 }}
-                placeholder="What did you do, what happened, and what did you expect?"
+                placeholder="Describe it here…"
                 aria-label="Describe the problem"
                 required
                 rows={3}
@@ -144,7 +149,7 @@ export function ReportSiteIssue() {
               />
 
               {status === 'error' && (
-                <p className="text-xs text-destructive">Something went wrong. Try again.</p>
+                <p role="alert" className="text-xs text-destructive">Something went wrong. Try again.</p>
               )}
 
               <button

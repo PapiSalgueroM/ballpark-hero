@@ -72,6 +72,32 @@ function openQueue(entry = '/admin/reports') {
 }
 
 describe('admin report queue', () => {
+
+  it('groups footer reports with their game and drills into actual reasons without changing the original records', async () => {
+    const direct = { ...contract, game_type: 'club-manager', description: 'Bug: player left' };
+    const footer = { ...fixture, game_type: 'site', game_context: { path: '/club-manager' }, description: 'Save or load: lost season' };
+    const closed = { ...archive, game_type: 'club-manager', description: 'Save or load: archive', fix_ref: null };
+    serve([direct, footer, closed, scoring]);
+    openQueue();
+    await screen.findByText(footer.description);
+    const game = screen.getByRole('combobox', { name: 'Game' });
+    fireEvent.change(game, { target: { value: direct.game_type } });
+    const chart = within(screen.getByRole('region', { name: 'Report breakdown' }));
+    const save = chart.getByRole('button', { name: 'Save or load (1)' });
+    fireEvent.click(save);
+    expect(save).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText(footer.description)).toBeVisible();
+    expect(screen.queryByText(direct.description)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Fixed (1)' }));
+    expect(screen.getByText(closed.description)).toBeVisible();
+    expect(chart.getByText('Fixed without a reference').nextElementSibling).toHaveTextContent('1');
+    fireEvent.click(screen.getByRole('button', { name: 'Open (1)' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Group footer reports/ }));
+    expect(screen.queryByText(footer.description)).toBeNull();
+    fireEvent.click(chart.getByRole('button', { name: 'Clear Save or load (0)' }));
+    expect(screen.getByText(direct.description)).toBeVisible();
+    expect(db.write).not.toHaveBeenCalled();
+  });
   beforeEach(() => {
     vi.resetAllMocks();
     db.getUser.mockResolvedValue({ data: { user: { id: 'fixture-admin' } } });
@@ -564,6 +590,24 @@ describe('admin report queue', () => {
     expect(db.write).toHaveBeenCalledTimes(2);
   });
 
+  it('keeps the whole queue searchable while rendering reports in batches', async () => {
+    const rows = Array.from({ length: 25 }, (_, i) => ({ ...fixture, id: `match-${i}`, description: `Match issue ${i}` }));
+    serve([...rows, scoring]);
+    const { container } = openQueue();
+    const more = await screen.findByText('Show more reports (24 of 26)');
+    expect(container.querySelectorAll('[data-report]')).toHaveLength(24);
+    expect(screen.queryByText(scoring.description)).toBeNull();
+    const search = screen.getByLabelText('Search reports');
+    fireEvent.change(search, { target: { value: 'cup scoring' } });
+    expect(screen.getByText(scoring.description)).toBeVisible();
+    expect(more).not.toBeInTheDocument();
+    fireEvent.change(search, { target: { value: '' } });
+    fireEvent.click(screen.getByText('Show more reports (24 of 26)'));
+    expect(container.querySelectorAll('[data-report]')).toHaveLength(26);
+    expect(screen.getByText(scoring.description)).toBeVisible();
+    expect(screen.queryByText(/Show more reports/)).toBeNull();
+  });
+
   it('finds an older report beyond the first request and supports unranked reports', async () => {
     const newer = Array.from({ length: 1000 }, (_, i) => ({ ...archive, id: `closed-${i}` }));
     serve([...newer, scoring]);
@@ -583,6 +627,7 @@ describe('admin report queue', () => {
       : { data: null, error: { message: 'The report service timed out.' } });
     openQueue();
     expect(await screen.findByRole('alert', {}, { timeout: 2500 })).toHaveTextContent('Could not load every report.');
+    expect(screen.queryByRole('region', { name: 'Report breakdown' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'All (1000)' })).toBeVisible();
     serve([...newer, scoring]);
     fireEvent.click(screen.getByRole('button', { name: 'Retry loading reports' }));

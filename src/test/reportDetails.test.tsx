@@ -23,6 +23,26 @@ const surfaces = [
 
 for (const surface of surfaces) {
   describe(surface.name, () => {
+    it('keeps the subtype and game context on fallback and shows a matching prompt', async () => {
+      delivery.invoke.mockResolvedValue({ data: { ok: false }, error: null });
+      const view = open();
+      fireEvent.click(view.getByRole('button', { name: 'Wrong info' }));
+      const specific = view.getByRole('combobox', { name: 'Specific issue (optional)' });
+      fireEvent.change(specific, { target: { value: 'Wrong position' } });
+      expect(view.getByRole('button', { name: 'Wrong info' })).toHaveAttribute('aria-pressed', 'true');
+      expect(view.getByRole('textbox')).toHaveAccessibleDescription(/season and correction/);
+      fireEvent.click(view.getByRole('button', { name: 'Bug' }));
+      expect(specific).toHaveValue('Bug');
+      fireEvent.change(specific, { target: { value: 'Save or load' } });
+      expect(view.getByRole('textbox')).toHaveAccessibleDescription(/save slot/);
+      fireEvent.change(view.getByRole('textbox'), { target: { value: 'Slot three after playoffs' } });
+      await send(view);
+      expect(delivery.insert).toHaveBeenCalledWith(expect.objectContaining({
+        description: 'Save or load: Slot three after playoffs',
+        game_context: expect.objectContaining({ path: '/player-bingo', source: surface.source }),
+      }));
+    });
+
     const open = () => {
       const view = render(surface.page());
       fireEvent.click(view.getByRole('button', { name: 'Report a problem' }));

@@ -118,6 +118,27 @@ function recoverOriginalForms() {
   for (const spec of specs) {
     const file = forms[spec.alias], fixed = sourceBefore[file].toString('utf8');
     const hunks = [
+      { name: 'lazy import', fixed: "import { loadSupabase } from '@/integrations/supabase/loadClient';",
+        original: "import { supabase } from '@/integrations/supabase/client';" },
+      { name: 'lazy delivery',
+        fixed: "    try {\n      const supabase = await loadSupabase();\n      " + (spec.field === 'reason' ? 'const description' : 'let delivered'),
+        original: "    try {\n      " + (spec.field === 'reason' ? 'const description' : 'let delivered') },
+      // Later shared report prompts also change the form. Reverse each of those
+      // hunks before comparing the actual source with the frozen 775 revision.
+      { name: 'prompt imports',
+        fixed: "import { ReportDetail } from '@/components/game/ReportDetail';\nimport { reportGroup } from '@/lib/reportReasons';\nimport { useRef, useState } from 'react';",
+        original: "import { useRef, useState } from 'react';" },
+      { name: 'dialog height', fixed: 'className="max-h-[90dvh] max-w-sm overflow-y-auto"', original: 'className="max-w-sm"' },
+      { name: 'privacy reminder', fixed: 'We attach limited game and browser details. Leave out passwords and personal information.',
+        original: 'Tell us what you did and what happened. Limited game and browser details are attached to help us reproduce it.' },
+      { name: 'category selection', fixed: `key={${spec.option}}\n                    aria-pressed={reportGroup(${spec.field}) === ${spec.option}}`,
+        original: `key={${spec.option}}` },
+      { name: 'category style', fixed: `                      reportGroup(${spec.field}) === ${spec.option}\n`,
+        original: `                      ${spec.field} === ${spec.option}\n` },
+      { name: 'issue detail', fixed: `<ReportDetail value={${spec.field}} onChange={next => { markDraftChanged(); ${spec.setter}(next); }} />\n              <textarea\n                aria-describedby="report-prompt"`,
+        original: '<textarea' },
+      { name: 'placeholder', fixed: 'placeholder="Describe it here…"', original: 'placeholder="What did you do, what happened, and what did you expect?"' },
+      { name: 'error feedback', fixed: '<p role="alert" className="text-xs text-destructive">', original: '<p className="text-xs text-destructive">' },
       { name: 'lifecycle import', fixed: spec.importAnchor + hookImport, original: spec.importAnchor },
       { name: 'dialog open state', fixed: spec.header + '\n', original: spec.header + '\n  const [open, setOpen] = useState(false);\n' },
       { name: 'lifecycle state owner',

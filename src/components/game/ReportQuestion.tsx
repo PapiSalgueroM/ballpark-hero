@@ -1,3 +1,5 @@
+import { ReportDetail } from '@/components/game/ReportDetail';
+import { reportGroup } from '@/lib/reportReasons';
 import { useRef, useState } from 'react';
 import { Flag, Loader2, CheckCircle } from 'lucide-react';
 import {
@@ -86,7 +88,7 @@ const ReportQuestion = ({ gameType, gameContext = {}, kinds = REPORT_REASONS }: 
 
       <Dialog open={open} onOpenChange={changeOpen}>
         <DialogContent
-          className="max-w-sm"
+          className="max-h-[90dvh] max-w-sm overflow-y-auto"
           onCloseAutoFocus={event => { event.preventDefault(); trigger.current?.focus({ preventScroll: true }); }}
         >
           <DialogHeader>
@@ -95,7 +97,7 @@ const ReportQuestion = ({ gameType, gameContext = {}, kinds = REPORT_REASONS }: 
               Report a problem
             </DialogTitle>
             <DialogDescription>
-              Tell us what you did and what happened. Limited game and browser details are attached to help us reproduce it.
+              We attach limited game and browser details. Leave out passwords and personal information.
             </DialogDescription>
           </DialogHeader>
 
@@ -111,13 +113,14 @@ const ReportQuestion = ({ gameType, gameContext = {}, kinds = REPORT_REASONS }: 
                 {kinds.map((r) => (
                   <button
                     key={r}
+                    aria-pressed={reportGroup(reason) === r}
                     onClick={() => {
                       if (reason !== r) markDraftChanged();
                       setReason(r);
                     }}
                     className={cn(
                       'px-3 py-1.5 rounded-full text-xs font-medium transition-all border',
-                      reason === r
+                      reportGroup(reason) === r
                         ? 'bg-primary text-primary-foreground border-primary'
                         : 'bg-secondary text-secondary-foreground border-border hover:border-primary/50'
                     )}
@@ -128,13 +131,15 @@ const ReportQuestion = ({ gameType, gameContext = {}, kinds = REPORT_REASONS }: 
               </div>
 
               {/* Details */}
+              <ReportDetail value={reason} onChange={next => { markDraftChanged(); setReason(next); }} />
               <textarea
+                aria-describedby="report-prompt"
                 value={details}
                 onChange={(e) => {
                   if (details !== e.target.value) markDraftChanged();
                   setDetails(e.target.value);
                 }}
-                placeholder="What did you do, what happened, and what did you expect?"
+                placeholder="Describe it here…"
                 aria-label="Describe the problem"
                 required
                 rows={3}
@@ -143,7 +148,7 @@ const ReportQuestion = ({ gameType, gameContext = {}, kinds = REPORT_REASONS }: 
               />
 
               {status === 'error' && (
-                <p className="text-xs text-destructive">Something went wrong. Try again.</p>
+                <p role="alert" className="text-xs text-destructive">Something went wrong. Try again.</p>
               )}
 
               <button
