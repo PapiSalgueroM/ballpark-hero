@@ -22,7 +22,7 @@
     ],
     "state": "Partial",
     "evidence": "scripts/qa/soccerBallotRanking.mjs",
-    "detail": "The live ceremony and saved votes compare each finalist by points for performance, titles and any Standard adjustment. A six-club simulation tests 720 votes before and after dismissal. A separate tournament check covers concurrent international titles and other clubs winning extra cups. Review balance across club levels and ability ranges."
+    "detail": "The live ceremony and saved votes compare each finalist by points for performance, titles and any Standard adjustment. A six-club simulation tests 720 votes before and after dismissal. A separate tournament check covers concurrent international titles and other clubs winning extra cups. Review balance across club levels and ability ranges. In 6,718 comparisons, the minimum extra goals and assists suggested by the review beat the chosen finalist. One fewer failed every time an increase was necessary."
   },
   {
     "ids": [
@@ -31,7 +31,7 @@
     ],
     "state": "Partial",
     "evidence": "src/test/internationalPanelTruth.test.tsx",
-    "detail": "Soccer Career shows the rival tally and ties on international result cards. New tournament history records ties, winning margins and the recorded awards. No missing scores are inferred. Other scoring races remain open."
+    "detail": "Soccer Career shows the rival tally and ties on international result cards. New tournament history records ties, winning margins and the recorded awards. No missing scores are inferred. Other scoring races remain open. Completed votes can be compared with all finalists and tested against a projected goal or assist increase. A live in-season race still needs separate verification."
   },
   {
     "ids": [
@@ -63,7 +63,7 @@
     ],
     "state": "Partial",
     "evidence": "src/test/clubManagerPlayerForm.test.tsx",
-    "detail": "A Club Manager match report keeps the grade that left the window, temporary form, base and match OVR and before-and-after sale estimates. The squad and match strength use the rolling grades from the third appearance. Review the complete weekly timeline across clubs and other sports."
+    "detail": "A Club Manager match report keeps the grade that left the window, temporary form, base and match OVR and before-and-after sale estimates. The squad and match strength use the rolling grades from the third appearance. Review the complete weekly timeline across clubs and other sports. The seeded match audit checks each expired grade, replacement grade and value against the current squad."
   },
   {
     "ids": [
@@ -79,7 +79,7 @@
     ],
     "state": "Partial",
     "evidence": "src/test/reportSteps.test.tsx",
-    "detail": "Players can add steps, expected result and frequency in game and in the footer. Both delivery paths respect removal and category changes. Typed details stay in the message when diagnostics are off. Reviewers can filter and search the steps. With details enabled, the admin queue can show the latest Soccer Career progression attempt and current decision, Club Manager search counts and window status, the active screen and save warnings for NBA, NFL, MLB and NHL My Career, Squad Deal position and case counts, and the current panel, last match action and storage warning for both Aussie Rules modes. A visible Classic Soccer Grid or Hockey Grid review can include the cell, both clues, ruling and a recognized roster entry. Unmatched free text and checker messages stay out. Check remaining games and the published relay. These details cannot recover the original reports."
+    "detail": "Players can add steps, expected result and frequency in game and in the footer. Both delivery paths respect removal and category changes. Typed details stay in the message when diagnostics are off. Reviewers can filter and search the steps. With details enabled, the admin queue can show the latest Soccer Career progression attempt and current decision, Club Manager search counts and window status, the active screen and save warnings for NBA, NFL, MLB and NHL My Career, Squad Deal position and case counts, and the current panel, last match action and storage warning for both Aussie Rules modes. A visible Classic Soccer Grid or Hockey Grid review can include the cell, both clues, ruling and a recognized roster entry. Unmatched free text and checker messages stay out. Check remaining games and the published relay. These details cannot recover the original reports. A report from a disputed vote can identify the selected rival by rank and show both point calculations to the reviewer."
   },
   {
     "ids": [
@@ -138,7 +138,7 @@
     ],
     "state": "Local tests",
     "evidence": "src/test/reportDetails.test.tsx",
-    "detail": "Game and footer forms let players exclude diagnostics and optional game details. Both delivery paths preserve that choice. Check the published form and server relay before release."
+    "detail": "Game and footer forms let players exclude diagnostics and optional game details. Both delivery paths preserve that choice. Check the published form and server relay before release. The Soccer Career vote review can attach both recorded score lines. Names and hypothetical results are excluded. Turning off game details omits the ballot. A local admin queue received the original 50 points while the player previewed 61.5. The opt-out case omitted all automatic game and browser details."
   },
   {
     "ids": [
@@ -178,7 +178,7 @@
     ],
     "state": "Local tests",
     "evidence": "src/test/reportDuplicates.test.tsx",
-    "detail": "A reviewer can search across games, link a duplicate to an original and follow both directions without losing notes or submissions. Reopening detaches the link and retains its history. Reject stale updates, chains and self-links. Requires the references migration."
+    "detail": "A reviewer can search across games, link a duplicate to an original and follow both directions without losing notes or submissions. Reopening detaches the link and retains its history. Reject stale updates, chains and self-links. Requires the references migration. Admin search supports quoted phrases within a field and distinguishes numeric references such as #1 and #10. Unquoted terms can still match across fields."
   },
   {
     "ids": [
@@ -194,7 +194,7 @@
     ],
     "state": "Partial",
     "evidence": "src/test/soccerBallonHistory.test.tsx",
-    "detail": "The Soccer Career Trophy Cabinet preserves completed votes for winners, other finalists and missed shortlists. Old results stay intact without inventing missing nominees. Tests include 31 seasons and both save formats. In 96 careers all 1,825 ballots and ten finalists per ballot matched after a compact save and reload. A separate score calculation verified 720 votes including 29 fourth places. All six players who led every rival in goals, assists and title count won. Reconcile the other awards and retirement totals."
+    "detail": "The Soccer Career Trophy Cabinet preserves completed votes for winners, other finalists and missed shortlists. Old results stay intact without inventing missing nominees. Tests include 31 seasons and both save formats. In 96 careers all 1,825 ballots and ten finalists per ballot matched after a compact save and reload. A separate score calculation verified 720 votes including 29 fourth places. All six players who led every rival in goals, assists and title count won. Reconcile the other awards and retirement totals. Players can test extra goals and assists while holding position score and honours fixed. All 6,718 finalist comparisons produced the smallest whole increase needed to lead, including ties and role scores. No projection changes the saved finish."
   },
   {
     "ids": [
@@ -202,7 +202,7 @@
     ],
     "state": "Partial",
     "evidence": "src/components/club-manager/SquadScreen.tsx",
-    "detail": "Club Manager can compare season averages and the most recent five rated appearances. The list reports sample sizes, keeps missing grades last and shows the form adjustment behind the match rating. Check equivalent filters in other sports."
+    "detail": "Club Manager can compare season averages and the most recent five rated appearances. The list reports sample sizes, keeps missing grades last and shows the form adjustment behind the match rating. Check equivalent filters in other sports. On both phone and desktop, three starters rated 78 showed 80, 76 and 78 in Squad and Tactics. The last player had only two ratings. The base ratings, grades and values survived reload. Replaying 48 fixtures at three levels of form changed 28 scorelines and seven outcomes. All 1,584 individual form records matched the squad and sale estimate. A repeat and the combined branches produced identical totals."
   },
   {
     "ids": [
@@ -631,5 +631,21 @@
     "state": "Partial",
     "evidence": "src/test/gridAnswerReview.test.tsx",
     "detail": "Timed Classic Soccer Grid retains the last failed attempt until another selection, settings change or overtime. Network and malformed decisions keep a free retry. Keep broader timed game history open."
+  },
+  {
+    "ids": [
+      "X022.6"
+    ],
+    "state": "Local tests",
+    "evidence": "src/test/soccerBallotTarget.test.tsx",
+    "detail": "Soccer Career lets a player pin the last recorded podium score, or the winning score after a top-three finish. Beating it by at least half a point earns one position-specific training point. A Standard voting bonus cannot earn training. All 720 saved ballots yielded the right benchmark. In 24 pairs of seasons, enabling a target preserved the recorded vote and random draws. Pin, reload and clear worked at 320, 360 and 1,366 pixels."
+  },
+  {
+    "ids": [
+      "X022.8"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/soccerBallotTarget.test.tsx",
+    "detail": "The season review and career records show the shortfall or why a target was interrupted. Coverage includes injuries, suspensions, conviction, zero games, a short rating sample and a missing ballot. Match goals and substitution-specific credit remain open."
   }
 ]

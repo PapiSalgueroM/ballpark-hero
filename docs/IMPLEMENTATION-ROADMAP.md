@@ -8,7 +8,11 @@ Use chapter 30 within the owner’s order. Start with reports and preservation, 
 
 The [August checks](#august-checks) retain earlier details and link reviewed source ranges to their December actions. An area link signals relevance. Only a reviewed range identifies a specific shared check.
 
-Of 361 August sections, 277 have detailed checks for all source text and 84 still need comparison. Of 889 reviewed ranges, 557 relate to December actions and 332 retain separate checks. Source coverage does not establish that the game passes a check.
+Of 361 August sections, 361 have detailed checks for all source text and 0 still need comparison. Of 1132 reviewed ranges, 666 relate to December actions and 466 retain separate checks. Source coverage does not establish that the game passes a check.
+
+**Implementation by action row**
+
+1,326 review · 99 partial · 11 local tests · 0 blocked · 0 verified live · 0 inapplicable
 
 Unchecked entries need review. Local tests cover the cited behavior in a fixture. Partial work still has known gaps. Every grouped ID and check must pass before a shared result can be marked verified live. Historical grades never establish current behavior.
 
@@ -24,13 +28,13 @@ August [19 · Report issue system](MASTER-BUILD-SPEC-2026-08.md#L817) · [122 ·
 
 Check — Admin totals reconcile across filters and pages without exposing private submissions.
 
-- [ ] [X116.1](roadmap/december-index.txt#L1774) Select affected game · [August 10 L509-516](MASTER-BUILD-SPEC-2026-08.md#L509-L516) · [August 17 L775-776](MASTER-BUILD-SPEC-2026-08.md#L775-L776) · [August 19 L819](MASTER-BUILD-SPEC-2026-08.md#L819) · [August 19 L840-849](MASTER-BUILD-SPEC-2026-08.md#L840-L849) · [August 19 L862](MASTER-BUILD-SPEC-2026-08.md#L862) · [August 20 L877-883](MASTER-BUILD-SPEC-2026-08.md#L877-L883) · [August 93 L2699-2702](MASTER-BUILD-SPEC-2026-08.md#L2699-L2702) · [August 107 L3005](MASTER-BUILD-SPEC-2026-08.md#L3005) · [August 165 L3967-3972](MASTER-BUILD-SPEC-2026-08.md#L3967-L3972) · [August D8 L4716-4720](MASTER-BUILD-SPEC-2026-08.md#L4716-L4720) · [August D17 L4900-4904](MASTER-BUILD-SPEC-2026-08.md#L4900-L4904) · [Local tests](../src/test/reportDetails.test.tsx) — The footer can target any listed game or one of five direct game routes. Checked routing through the relay and fallback and exclusion of unrelated career data. In-game buttons retain their own game.
-- [ ] [X116.2](roadmap/december-index.txt#L1775) Attach anonymous diagnostics by choice · [August 19 L840-849](MASTER-BUILD-SPEC-2026-08.md#L840-L849) · [August 19 L862](MASTER-BUILD-SPEC-2026-08.md#L862) · [Local tests](../src/test/reportDetails.test.tsx) — Game and footer forms let players exclude diagnostics and optional game details. Both delivery paths preserve that choice. Check the published form and server relay before release.
-- [ ] [X116.3](roadmap/december-index.txt#L1776) Choose issue type · [August 19 L821-836](MASTER-BUILD-SPEC-2026-08.md#L821-L836) · [August 19 L860](MASTER-BUILD-SPEC-2026-08.md#L860) · [August 107 L3005](MASTER-BUILD-SPEC-2026-08.md#L3005) · [August D143 L7034-7035](MASTER-BUILD-SPEC-2026-08.md#L7034-L7035) · [Partial](../src/test/reportDetails.test.tsx) — Category prompts ask for steps, expected outcome and relevant details. NFL Connect 4 reports can attach the refused turn and clues. Test report coverage on each game.
-- [ ] [X116.4](roadmap/december-index.txt#L1777) Capture reproduction steps · [August 19 L838](MASTER-BUILD-SPEC-2026-08.md#L838) · [August 19 L862](MASTER-BUILD-SPEC-2026-08.md#L862) · [Partial](../src/test/reportSteps.test.tsx) — Players can add steps, expected result and frequency in game and in the footer. Both delivery paths respect removal and category changes. Typed details stay in the message when diagnostics are off. Reviewers can filter and search the steps. With details enabled, the admin queue can show the latest Soccer Career progression attempt and current decision, Club Manager search counts and window status, the active screen and save warnings for NBA, NFL, MLB and NHL My Career, Squad Deal position and case counts, and the current panel, last match action and storage warning for both Aussie Rules modes. A visible Classic Soccer Grid or Hockey Grid review can include the cell, both clues, ruling and a recognized roster entry. Unmatched free text and checker messages stay out. Check remaining games and the published relay. These details cannot recover the original reports.
-- [ ] [X116.5](roadmap/december-index.txt#L1778) Filter reopened reports · [August 19 L851-855](MASTER-BUILD-SPEC-2026-08.md#L851-L855) · [August 122 L3228-3229](MASTER-BUILD-SPEC-2026-08.md#L3228-L3229) · [August 123 L3247-3254](MASTER-BUILD-SPEC-2026-08.md#L3247-L3254) · [August 123 L3256-3260](MASTER-BUILD-SPEC-2026-08.md#L3256-L3260) · [August 123 L3262-3267](MASTER-BUILD-SPEC-2026-08.md#L3262-L3267) · [August D2 L4580-4582](MASTER-BUILD-SPEC-2026-08.md#L4580-L4582) · [August D142 L7018](MASTER-BUILD-SPEC-2026-08.md#L7018) · [Local tests](../src/test/adminReportSearch.test.tsx) — Filter all submissions by New York dates. After the reopen migration, isolate earlier reports last reopened in the window, including reclosed cases. Show counts before and after grouping linked duplicates. Older reopening history remains unknown. Reviewers can narrow the list to one exact script location and then return to all error references. All 52 queue tests passed across runs, including a separate sign-in rerun. A concurrent status or priority change prevents the stale update, including on older schemas. Phone and desktop checks used fictional reports.
-- [ ] [X116.6](roadmap/december-index.txt#L1779) Merge duplicate references · [August 122 L3228-3229](MASTER-BUILD-SPEC-2026-08.md#L3228-L3229) · [August 123 L3247-3254](MASTER-BUILD-SPEC-2026-08.md#L3247-L3254) · [Local tests](../src/test/reportDuplicates.test.tsx) — A reviewer can search across games, link a duplicate to an original and follow both directions without losing notes or submissions. Reopening detaches the link and retains its history. Reject stale updates, chains and self-links. Requires the references migration.
-- [ ] [X116.7](roadmap/december-index.txt#L1780) Track verification build · [August 19 L856-859](MASTER-BUILD-SPEC-2026-08.md#L856-L859) · [August 159 L3815-3821](MASTER-BUILD-SPEC-2026-08.md#L3815-L3821) · [August D1 L4556-4563](MASTER-BUILD-SPEC-2026-08.md#L4556-L4563) · [Local tests](../src/test/reportReview.test.tsx) — Private reviews require the tested release or commit on upgraded databases. Search finds the recorded build. Removing verification preserves the original review in history. This is a reviewer-entered reference. The site does not infer which release was tested.
+- [ ] [X116.1](roadmap/december-index.txt#L1774) Select affected game · [August 0 L24-27](MASTER-BUILD-SPEC-2026-08.md#L24-L27) · [August 4 L194-200](MASTER-BUILD-SPEC-2026-08.md#L194-L200) · [August 10 L509-516](MASTER-BUILD-SPEC-2026-08.md#L509-L516) · [August 17 L775-776](MASTER-BUILD-SPEC-2026-08.md#L775-L776) · [August 19 L819](MASTER-BUILD-SPEC-2026-08.md#L819) · [August 19 L840-849](MASTER-BUILD-SPEC-2026-08.md#L840-L849) · [August 19 L862](MASTER-BUILD-SPEC-2026-08.md#L862) · [August 20 L877-883](MASTER-BUILD-SPEC-2026-08.md#L877-L883) · [August 93 L2699-2702](MASTER-BUILD-SPEC-2026-08.md#L2699-L2702) · [August 107 L3005](MASTER-BUILD-SPEC-2026-08.md#L3005) · [August 160 L3839-3843](MASTER-BUILD-SPEC-2026-08.md#L3839-L3843) · [August 161 L3885-3892](MASTER-BUILD-SPEC-2026-08.md#L3885-L3892) · [August 165 L3967-3972](MASTER-BUILD-SPEC-2026-08.md#L3967-L3972) · [August B L4297-4303](MASTER-BUILD-SPEC-2026-08.md#L4297-L4303) · [August B L4326-4329](MASTER-BUILD-SPEC-2026-08.md#L4326-L4329) · [August D8 L4716-4720](MASTER-BUILD-SPEC-2026-08.md#L4716-L4720) · [August D17 L4900-4904](MASTER-BUILD-SPEC-2026-08.md#L4900-L4904) · [August D157 L7208-7214](MASTER-BUILD-SPEC-2026-08.md#L7208-L7214) · [August D163 L7279-7283](MASTER-BUILD-SPEC-2026-08.md#L7279-L7283) · [August I L7444-7447](MASTER-BUILD-SPEC-2026-08.md#L7444-L7447) · [August N L7572-7578](MASTER-BUILD-SPEC-2026-08.md#L7572-L7578) · [August Q L7685-7689](MASTER-BUILD-SPEC-2026-08.md#L7685-L7689) · [Local tests](../src/test/reportDetails.test.tsx) — The footer can target any listed game or one of five direct game routes. Checked routing through the relay and fallback and exclusion of unrelated career data. In-game buttons retain their own game.
+- [ ] [X116.2](roadmap/december-index.txt#L1775) Attach anonymous diagnostics by choice · [August 19 L840-849](MASTER-BUILD-SPEC-2026-08.md#L840-L849) · [August 19 L862](MASTER-BUILD-SPEC-2026-08.md#L862) · [August 160 L3839-3843](MASTER-BUILD-SPEC-2026-08.md#L3839-L3843) · [August B L4387-4395](MASTER-BUILD-SPEC-2026-08.md#L4387-L4395) · [Local tests](../src/test/reportDetails.test.tsx) — Game and footer forms let players exclude diagnostics and optional game details. Both delivery paths preserve that choice. Check the published form and server relay before release. The Soccer Career vote review can attach both recorded score lines. Names and hypothetical results are excluded. Turning off game details omits the ballot. A local admin queue received the original 50 points while the player previewed 61.5. The opt-out case omitted all automatic game and browser details.
+- [ ] [X116.3](roadmap/december-index.txt#L1776) Choose issue type · [August 19 L821-836](MASTER-BUILD-SPEC-2026-08.md#L821-L836) · [August 19 L860](MASTER-BUILD-SPEC-2026-08.md#L860) · [August 107 L3005](MASTER-BUILD-SPEC-2026-08.md#L3005) · [August 160 L3839-3843](MASTER-BUILD-SPEC-2026-08.md#L3839-L3843) · [August 161 L3885-3892](MASTER-BUILD-SPEC-2026-08.md#L3885-L3892) · [August D143 L7034-7035](MASTER-BUILD-SPEC-2026-08.md#L7034-L7035) · [Partial](../src/test/reportDetails.test.tsx) — Category prompts ask for steps, expected outcome and relevant details. NFL Connect 4 reports can attach the refused turn and clues. Test report coverage on each game.
+- [ ] [X116.4](roadmap/december-index.txt#L1777) Capture reproduction steps · [August 19 L838](MASTER-BUILD-SPEC-2026-08.md#L838) · [August 19 L862](MASTER-BUILD-SPEC-2026-08.md#L862) · [August D157 L7208-7214](MASTER-BUILD-SPEC-2026-08.md#L7208-L7214) · [August Q L7685-7689](MASTER-BUILD-SPEC-2026-08.md#L7685-L7689) · [Partial](../src/test/reportSteps.test.tsx) — Players can add steps, expected result and frequency in game and in the footer. Both delivery paths respect removal and category changes. Typed details stay in the message when diagnostics are off. Reviewers can filter and search the steps. With details enabled, the admin queue can show the latest Soccer Career progression attempt and current decision, Club Manager search counts and window status, the active screen and save warnings for NBA, NFL, MLB and NHL My Career, Squad Deal position and case counts, and the current panel, last match action and storage warning for both Aussie Rules modes. A visible Classic Soccer Grid or Hockey Grid review can include the cell, both clues, ruling and a recognized roster entry. Unmatched free text and checker messages stay out. Check remaining games and the published relay. These details cannot recover the original reports. A report from a disputed vote can identify the selected rival by rank and show both point calculations to the reviewer.
+- [ ] [X116.5](roadmap/december-index.txt#L1778) Filter reopened reports · [August 19 L851-855](MASTER-BUILD-SPEC-2026-08.md#L851-L855) · [August 122 L3228-3229](MASTER-BUILD-SPEC-2026-08.md#L3228-L3229) · [August 123 L3247-3254](MASTER-BUILD-SPEC-2026-08.md#L3247-L3254) · [August 123 L3256-3260](MASTER-BUILD-SPEC-2026-08.md#L3256-L3260) · [August 123 L3262-3267](MASTER-BUILD-SPEC-2026-08.md#L3262-L3267) · [August D2 L4580-4582](MASTER-BUILD-SPEC-2026-08.md#L4580-L4582) · [August D142 L7018](MASTER-BUILD-SPEC-2026-08.md#L7018) · [August D163 L7284-7286](MASTER-BUILD-SPEC-2026-08.md#L7284-L7286) · [Local tests](../src/test/adminReportSearch.test.tsx) — Filter all submissions by New York dates. After the reopen migration, isolate earlier reports last reopened in the window, including reclosed cases. Show counts before and after grouping linked duplicates. Older reopening history remains unknown. Reviewers can narrow the list to one exact script location and then return to all error references. All 52 queue tests passed across runs, including a separate sign-in rerun. A concurrent status or priority change prevents the stale update, including on older schemas. Phone and desktop checks used fictional reports.
+- [ ] [X116.6](roadmap/december-index.txt#L1779) Merge duplicate references · [August 122 L3228-3229](MASTER-BUILD-SPEC-2026-08.md#L3228-L3229) · [August 123 L3247-3254](MASTER-BUILD-SPEC-2026-08.md#L3247-L3254) · [Local tests](../src/test/reportDuplicates.test.tsx) — A reviewer can search across games, link a duplicate to an original and follow both directions without losing notes or submissions. Reopening detaches the link and retains its history. Reject stale updates, chains and self-links. Requires the references migration. Admin search supports quoted phrases within a field and distinguishes numeric references such as #1 and #10. Unquoted terms can still match across fields.
+- [ ] [X116.7](roadmap/december-index.txt#L1780) Track verification build · [August 19 L856-859](MASTER-BUILD-SPEC-2026-08.md#L856-L859) · [August 159 L3815-3821](MASTER-BUILD-SPEC-2026-08.md#L3815-L3821) · [August D1 L4556-4563](MASTER-BUILD-SPEC-2026-08.md#L4556-L4563) · [August Q L7685-7689](MASTER-BUILD-SPEC-2026-08.md#L7685-L7689) · [Local tests](../src/test/reportReview.test.tsx) — Private reviews require the tested release or commit on upgraded databases. Search finds the recorded build. Removing verification preserves the original review in history. This is a reviewer-entered reference. The site does not infer which release was tested.
 - [ ] [X116.8](roadmap/december-index.txt#L1781) Reopen with evidence · [August 19 L856-859](MASTER-BUILD-SPEC-2026-08.md#L856-L859) · [August 123 L3247-3254](MASTER-BUILD-SPEC-2026-08.md#L3247-L3254) · [Local tests](../supabase/tests/admin_report_review.test.sql) — A reopen adds private evidence, clears verification, preserves the original fix and rejects stale retries. Tested database permissions and UI failure recovery. Needs migration and live checks.
 
 ## Save safety, checkpoints and recovery
@@ -41,16 +45,16 @@ August [26 · Club Manager save setup](MASTER-BUILD-SPEC-2026-08.md#L1042) · [1
 
 ### D01 · Resume
 
-- [ ] [D01.1](roadmap/december-index.txt#L37) Open the exact save and pending decision · [August 11 L541-542](MASTER-BUILD-SPEC-2026-08.md#L541-L542) · [August 153 L3717-3718](MASTER-BUILD-SPEC-2026-08.md#L3717-L3718) · [August 153 L3720-3726](MASTER-BUILD-SPEC-2026-08.md#L3720-L3726) · [August D57 L5681-5684](MASTER-BUILD-SPEC-2026-08.md#L5681-L5684) · [August D134 L6868-6875](MASTER-BUILD-SPEC-2026-08.md#L6868-L6875) · [August D134 L6876-6879](MASTER-BUILD-SPEC-2026-08.md#L6876-L6879) · [August D135 L6890-6895](MASTER-BUILD-SPEC-2026-08.md#L6890-L6895) · [August D152 L7148-7152](MASTER-BUILD-SPEC-2026-08.md#L7148-L7152) · [August D156 L7191-7193](MASTER-BUILD-SPEC-2026-08.md#L7191-L7193) · [Partial](../src/test/refereeScreen.test.tsx) — Referee Career reopens the exact pending ruling, including assistance used. Refused writes preserve play. Test the full decision set across the remaining modes and devices.
+- [ ] [D01.1](roadmap/december-index.txt#L37) Open the exact save and pending decision · [August 1 L67-68](MASTER-BUILD-SPEC-2026-08.md#L67-L68) · [August 2 L101-105](MASTER-BUILD-SPEC-2026-08.md#L101-L105) · [August 11 L541-542](MASTER-BUILD-SPEC-2026-08.md#L541-L542) · [August 153 L3717-3718](MASTER-BUILD-SPEC-2026-08.md#L3717-L3718) · [August 153 L3720-3726](MASTER-BUILD-SPEC-2026-08.md#L3720-L3726) · [August 174 L4149-4157](MASTER-BUILD-SPEC-2026-08.md#L4149-L4157) · [August 178 L4236-4240](MASTER-BUILD-SPEC-2026-08.md#L4236-L4240) · [August B L4304-4307](MASTER-BUILD-SPEC-2026-08.md#L4304-L4307) · [August B L4320-4325](MASTER-BUILD-SPEC-2026-08.md#L4320-L4325) · [August D57 L5681-5684](MASTER-BUILD-SPEC-2026-08.md#L5681-L5684) · [August D134 L6868-6875](MASTER-BUILD-SPEC-2026-08.md#L6868-L6875) · [August D134 L6876-6879](MASTER-BUILD-SPEC-2026-08.md#L6876-L6879) · [August D135 L6890-6895](MASTER-BUILD-SPEC-2026-08.md#L6890-L6895) · [August D152 L7148-7152](MASTER-BUILD-SPEC-2026-08.md#L7148-L7152) · [August D156 L7191-7193](MASTER-BUILD-SPEC-2026-08.md#L7191-L7193) · [Partial](../src/test/refereeScreen.test.tsx) — Referee Career reopens the exact pending ruling, including assistance used. Refused writes preserve play. Test the full decision set across the remaining modes and devices.
 - [ ] [D01.2](roadmap/december-index.txt#L38) Preview opponent and in-world date · [Partial](../src/test/soccerCareerSlotPreview.test.tsx) — View a saved league opponent, venue, round and recorded date where available. Finished rounds show the score. An unfinished fixture keeps its score hidden. Check additional competitions, careers and modes.
 - [ ] [D01.3](roadmap/december-index.txt#L39) Choose another slot · [August 11 L541-542](MASTER-BUILD-SPEC-2026-08.md#L541-L542) · [August 128 L3368-3371](MASTER-BUILD-SPEC-2026-08.md#L3368-L3371) · [August D57 L5672-5676](MASTER-BUILD-SPEC-2026-08.md#L5672-L5676) · [August D57 L5685-5688](MASTER-BUILD-SPEC-2026-08.md#L5685-L5688) · [Partial](../src/test/soccerCareerCopies.test.tsx) — Soccer Career supports separate names for saves, independent copies and an empty destination before migration. Renaming preserves a backup. Aussie Rules Manager reads back a backup before replacing an unrecognized full season. Check the remaining games.
-- [ ] [D01.5](roadmap/december-index.txt#L41) See last session changes · [August D57 L5677-5679](MASTER-BUILD-SPEC-2026-08.md#L5677-L5679) · [Partial](../scripts/qa/soccerCareerCopyBrowser.mjs) — Browser favorites survive a Soccer Career rename, signing and reload. Last played tracks verified changes during play. Saving a label or making a copy cannot invent a session. Compare the stage, team change, rating and recorded skill changes in career details. Check account saves and the other games separately.
+- [ ] [D01.5](roadmap/december-index.txt#L41) See last session changes · [August 2 L101-105](MASTER-BUILD-SPEC-2026-08.md#L101-L105) · [August D57 L5677-5679](MASTER-BUILD-SPEC-2026-08.md#L5677-L5679) · [Partial](../scripts/qa/soccerCareerCopyBrowser.mjs) — Browser favorites survive a Soccer Career rename, signing and reload. Last played tracks verified changes during play. Saving a label or making a copy cannot invent a session. Compare the stage, team change, rating and recorded skill changes in career details. Check account saves and the other games separately.
 
 Shared decisions · D01.4 → D84.4
 
 ### D84 · Saves
 
-- [ ] [D01.4](roadmap/december-index.txt#L40) Recover the previous checkpoint / [D84.4](roadmap/december-index.txt#L620) Restore last valid state / [X117.8](roadmap/december-index.txt#L1791) Restore valid backup · [August D58 L5694-5699](MASTER-BUILD-SPEC-2026-08.md#L5694-L5699) · [August D58 L5701](MASTER-BUILD-SPEC-2026-08.md#L5701) · [August D135 L6904-6908](MASTER-BUILD-SPEC-2026-08.md#L6904-L6908) · [Partial](../src/test/soccerCareerSaveRecovery.test.tsx) — Soccer Career supports export, recovery and verified backup before repair. A missing appeal ruling can be reconstructed from its saved draw. Without proof, keep prior suspensions and outstanding decisions. Check other games and original affected devices.
+- [ ] [D01.4](roadmap/december-index.txt#L40) Recover the previous checkpoint / [D84.4](roadmap/december-index.txt#L620) Restore last valid state / [X117.8](roadmap/december-index.txt#L1791) Restore valid backup · [August D58 L5694-5699](MASTER-BUILD-SPEC-2026-08.md#L5694-L5699) · [August D58 L5701](MASTER-BUILD-SPEC-2026-08.md#L5701) · [August D135 L6904-6908](MASTER-BUILD-SPEC-2026-08.md#L6904-L6908) · [August Q L7671-7675](MASTER-BUILD-SPEC-2026-08.md#L7671-L7675) · [Partial](../src/test/soccerCareerSaveRecovery.test.tsx) — Soccer Career supports export, recovery and verified backup before repair. A missing appeal ruling can be reconstructed from its saved draw. Without proof, keep prior suspensions and outstanding decisions. Check other games and original affected devices.
 - [ ] [D84.1](roadmap/december-index.txt#L617) Name a branch · [August D57 L5681-5684](MASTER-BUILD-SPEC-2026-08.md#L5681-L5684) · [Partial](../src/test/soccerCareerCopies.test.tsx) — Soccer Career supports separate names for saves, independent copies and an empty destination before migration. Renaming preserves a backup. Aussie Rules Manager reads back a backup before replacing an unrecognized full season. Check the remaining games.
 - [ ] [D84.2](roadmap/december-index.txt#L618) Export supported save · [Partial](../src/test/soccerCareerSaveRecovery.test.tsx) — Soccer Career supports export, recovery and verified backup before repair. A missing appeal ruling can be reconstructed from its saved draw. Without proof, keep prior suspensions and outstanding decisions. Check other games and original affected devices.
 - [ ] [D84.3](roadmap/december-index.txt#L619) Preview import compatibility · [August 128 L3377-3380](MASTER-BUILD-SPEC-2026-08.md#L3377-L3380) · [Partial](../src/test/soccerCareerCopies.test.tsx) — Preview a Soccer Career archive, file, active career or checkpoint before writing. The preview identifies the format, next decision and score restrictions. A successful format check cannot guarantee every historical item is available.
@@ -74,7 +78,7 @@ Check — In-world date remains distinct from real save time.
 
 Check — Failed conversion leaves source bytes untouched.
 
-- [ ] [X117.1](roadmap/december-index.txt#L1784) Preview migration · [August 128 L3372-3375](MASTER-BUILD-SPEC-2026-08.md#L3372-L3375) · [August 128 L3377-3380](MASTER-BUILD-SPEC-2026-08.md#L3377-L3380) · [Partial](../src/test/soccerCareerCopies.test.tsx) — Preview a Soccer Career archive, file, active career or checkpoint before writing. The preview identifies the format, next decision and score restrictions. A successful format check cannot guarantee every historical item is available.
+- [ ] [X117.1](roadmap/december-index.txt#L1784) Preview migration · [August 128 L3372-3375](MASTER-BUILD-SPEC-2026-08.md#L3372-L3375) · [August 128 L3377-3380](MASTER-BUILD-SPEC-2026-08.md#L3377-L3380) · [August B L4414-4418](MASTER-BUILD-SPEC-2026-08.md#L4414-L4418) · [Partial](../src/test/soccerCareerCopies.test.tsx) — Preview a Soccer Career archive, file, active career or checkpoint before writing. The preview identifies the format, next decision and score restrictions. A successful format check cannot guarantee every historical item is available.
 - [ ] [X117.2](roadmap/december-index.txt#L1785) Compare timestamps and progress · [August D57 L5677-5679](MASTER-BUILD-SPEC-2026-08.md#L5677-L5679) · [Partial](../src/test/soccerCareerAccountSaves.test.tsx) — Soccer Career compares browser and account names, stage, season and recorded save times. Selecting a version checks the account revision and the local bytes. Test live account sync, additional devices and other games.
 - [ ] [X117.3](roadmap/december-index.txt#L1786) Duplicate before conversion · [August 128 L3377-3380](MASTER-BUILD-SPEC-2026-08.md#L3377-L3380) · [August D57 L5681-5684](MASTER-BUILD-SPEC-2026-08.md#L5681-L5684) · [Partial](../src/test/soccerCareerCopies.test.tsx) — Soccer Career supports separate names for saves, independent copies and an empty destination before migration. Renaming preserves a backup. Aussie Rules Manager reads back a backup before replacing an unrecognized full season. Check the remaining games.
 - [ ] [X117.4](roadmap/december-index.txt#L1787) Choose device copy · [August 125 L3315-3320](MASTER-BUILD-SPEC-2026-08.md#L3315-L3320) · [August 128 L3372-3375](MASTER-BUILD-SPEC-2026-08.md#L3372-L3375) · [Partial](../src/test/soccerCareerAccountSaves.test.tsx) — Soccer Career compares browser and account names, stage, season and recorded save times. Selecting a version checks the account revision and the local bytes. Test live account sync, additional devices and other games.
@@ -123,10 +127,10 @@ Check — Cosmetic edits do not reroll ability.
 
 - [ ] [X013.1](roadmap/december-index.txt#L744) Pick body preset
 - [ ] [X013.2](roadmap/december-index.txt#L745) Adjust proportions within sport limits
-- [ ] [X013.3](roadmap/december-index.txt#L746) Choose hair
-- [ ] [X013.4](roadmap/december-index.txt#L747) Set facial hair
+- [ ] [X013.3](roadmap/december-index.txt#L746) Choose hair · [August 3 L121-126](MASTER-BUILD-SPEC-2026-08.md#L121-L126) · [August 4 L168-176](MASTER-BUILD-SPEC-2026-08.md#L168-L176) · [August D118 L6634-6639](MASTER-BUILD-SPEC-2026-08.md#L6634-L6639) · [August P L7627-7632](MASTER-BUILD-SPEC-2026-08.md#L7627-L7632)
+- [ ] [X013.4](roadmap/december-index.txt#L747) Set facial hair · [August D118 L6634-6639](MASTER-BUILD-SPEC-2026-08.md#L6634-L6639)
 - [ ] [X013.5](roadmap/december-index.txt#L748) Select eyewear
-- [ ] [X013.6](roadmap/december-index.txt#L749) Choose accessory side
+- [ ] [X013.6](roadmap/december-index.txt#L749) Choose accessory side · [August D118 L6640-6644](MASTER-BUILD-SPEC-2026-08.md#L6640-L6644)
 - [ ] [X013.7](roadmap/december-index.txt#L750) Rotate preview
 - [ ] [X013.8](roadmap/december-index.txt#L751) Restore original look
 
@@ -180,7 +184,7 @@ August [49 · Player development](MASTER-BUILD-SPEC-2026-08.md#L1679) · [106 ·
 - [ ] [D12.1](roadmap/december-index.txt#L113) Inspect base skills · [August 39 L1424-1425](MASTER-BUILD-SPEC-2026-08.md#L1424-L1425) · [August D35 L5288-5293](MASTER-BUILD-SPEC-2026-08.md#L5288-L5293)
 - [ ] [D12.2](roadmap/december-index.txt#L114) Open role-specific overall · [August 40 L1452-1453](MASTER-BUILD-SPEC-2026-08.md#L1452-L1453) · [August D23 L4999-5001](MASTER-BUILD-SPEC-2026-08.md#L4999-L5001)
 - [ ] [D12.3](roadmap/december-index.txt#L115) Compare percentile by league
-- [ ] [D12.4](roadmap/december-index.txt#L116) Trace weekly changes · [August 6 L275-279](MASTER-BUILD-SPEC-2026-08.md#L275-L279) · [August 39 L1424-1425](MASTER-BUILD-SPEC-2026-08.md#L1424-L1425) · [August 39 L1435-1436](MASTER-BUILD-SPEC-2026-08.md#L1435-L1436) · [August D23 L4999-5001](MASTER-BUILD-SPEC-2026-08.md#L4999-L5001) · [August D23 L5006](MASTER-BUILD-SPEC-2026-08.md#L5006) · [August D35 L5294](MASTER-BUILD-SPEC-2026-08.md#L5294) · [August D35 L5301](MASTER-BUILD-SPEC-2026-08.md#L5301) · [Partial](../src/test/clubManagerPlayerForm.test.tsx) — A Club Manager match report keeps the grade that left the window, temporary form, base and match OVR and before-and-after sale estimates. The squad and match strength use the rolling grades from the third appearance. Review the complete weekly timeline across clubs and other sports.
+- [ ] [D12.4](roadmap/december-index.txt#L116) Trace weekly changes · [August 6 L275-279](MASTER-BUILD-SPEC-2026-08.md#L275-L279) · [August 39 L1424-1425](MASTER-BUILD-SPEC-2026-08.md#L1424-L1425) · [August 39 L1435-1436](MASTER-BUILD-SPEC-2026-08.md#L1435-L1436) · [August D23 L4999-5001](MASTER-BUILD-SPEC-2026-08.md#L4999-L5001) · [August D23 L5006](MASTER-BUILD-SPEC-2026-08.md#L5006) · [August D35 L5294](MASTER-BUILD-SPEC-2026-08.md#L5294) · [August D35 L5301](MASTER-BUILD-SPEC-2026-08.md#L5301) · [Partial](../src/test/clubManagerPlayerForm.test.tsx) — A Club Manager match report keeps the grade that left the window, temporary form, base and match OVR and before-and-after sale estimates. The squad and match strength use the rolling grades from the third appearance. Review the complete weekly timeline across clubs and other sports. The seeded match audit checks each expired grade, replacement grade and value against the current squad.
 - [ ] [D12.5](roadmap/december-index.txt#L117) Separate current fitness · [August 39 L1430](MASTER-BUILD-SPEC-2026-08.md#L1430)
 - [ ] [D12.6](roadmap/december-index.txt#L118) View scouting confidence · [August 36 L1377](MASTER-BUILD-SPEC-2026-08.md#L1377) · [August 37 L1388-1390](MASTER-BUILD-SPEC-2026-08.md#L1388-L1390) · [August 37 L1392-1394](MASTER-BUILD-SPEC-2026-08.md#L1392-L1394) · [August 39 L1424-1425](MASTER-BUILD-SPEC-2026-08.md#L1424-L1425)
 
@@ -255,7 +259,7 @@ August [28 · Manager XP / skill tree](MASTER-BUILD-SPEC-2026-08.md#L1109) · [4
 ### D17 · Training
 
 - [ ] [D17.1](roadmap/december-index.txt#L148) Split weekly time · [August 49 L1681-1685](MASTER-BUILD-SPEC-2026-08.md#L1681-L1685)
-- [ ] [D17.2](roadmap/december-index.txt#L149) Choose individual drill · [August 49 L1681-1685](MASTER-BUILD-SPEC-2026-08.md#L1681-L1685) · [August 49 L1687-1689](MASTER-BUILD-SPEC-2026-08.md#L1687-L1689) · [August 50 L1708-1713](MASTER-BUILD-SPEC-2026-08.md#L1708-L1713) · [August 50 L1715-1719](MASTER-BUILD-SPEC-2026-08.md#L1715-L1719) · [August 50 L1721-1725](MASTER-BUILD-SPEC-2026-08.md#L1721-L1725) · [August 50 L1727-1730](MASTER-BUILD-SPEC-2026-08.md#L1727-L1730) · [August 50 L1732-1736](MASTER-BUILD-SPEC-2026-08.md#L1732-L1736) · [August 50 L1738-1741](MASTER-BUILD-SPEC-2026-08.md#L1738-L1741) · [August 50 L1743-1748](MASTER-BUILD-SPEC-2026-08.md#L1743-L1748) · [August D96 L6262-6266](MASTER-BUILD-SPEC-2026-08.md#L6262-L6266) · [Partial](../src/test/usCareerFreePractice.test.tsx) — After the season reward, NBA and NFL let players retry all four drills. Tests confirmed no extra reward, career write or change to the career random sequence. MLB and NHL currently close the drills. Verify weekly limits and the individual soccer drills separately.
+- [ ] [D17.2](roadmap/december-index.txt#L149) Choose individual drill · [August 49 L1681-1685](MASTER-BUILD-SPEC-2026-08.md#L1681-L1685) · [August 49 L1687-1689](MASTER-BUILD-SPEC-2026-08.md#L1687-L1689) · [August 50 L1708-1713](MASTER-BUILD-SPEC-2026-08.md#L1708-L1713) · [August 50 L1715-1719](MASTER-BUILD-SPEC-2026-08.md#L1715-L1719) · [August 50 L1721-1725](MASTER-BUILD-SPEC-2026-08.md#L1721-L1725) · [August 50 L1727-1730](MASTER-BUILD-SPEC-2026-08.md#L1727-L1730) · [August 50 L1732-1736](MASTER-BUILD-SPEC-2026-08.md#L1732-L1736) · [August 50 L1738-1741](MASTER-BUILD-SPEC-2026-08.md#L1738-L1741) · [August 50 L1743-1748](MASTER-BUILD-SPEC-2026-08.md#L1743-L1748) · [August B L4349-4355](MASTER-BUILD-SPEC-2026-08.md#L4349-L4355) · [August D96 L6262-6266](MASTER-BUILD-SPEC-2026-08.md#L6262-L6266) · [August P L7639-7643](MASTER-BUILD-SPEC-2026-08.md#L7639-L7643) · [Partial](../src/test/usCareerFreePractice.test.tsx) — After the season reward, NBA and NFL let players retry all four drills. Tests confirmed no extra reward, career write or change to the career random sequence. MLB and NHL currently close the drills. Verify weekly limits and the individual soccer drills separately.
 - [ ] [D17.3](roadmap/december-index.txt#L150) Pair with a mentor
 - [ ] [D17.4](roadmap/december-index.txt#L151) Switch tactical system
 - [ ] [D17.5](roadmap/december-index.txt#L152) Retrain position · [August 42 L1499-1506](MASTER-BUILD-SPEC-2026-08.md#L1499-L1506) · [August 42 L1508-1513](MASTER-BUILD-SPEC-2026-08.md#L1508-L1513) · [August 49 L1687-1689](MASTER-BUILD-SPEC-2026-08.md#L1687-L1689) · [August 54 L1833-1833](MASTER-BUILD-SPEC-2026-08.md#L1833)
@@ -335,7 +339,7 @@ August [48 · Soccer Career 2.0](MASTER-BUILD-SPEC-2026-08.md#L1662) · [52 · S
 
 - [ ] [D20.1](roadmap/december-index.txt#L169) Set preferred destinations
 - [ ] [D20.2](roadmap/december-index.txt#L170) Exclude rival clubs
-- [ ] [D20.3](roadmap/december-index.txt#L171) Choose salary or minutes priority · [August D37 L5329-5336](MASTER-BUILD-SPEC-2026-08.md#L5329-L5336)
+- [ ] [D20.3](roadmap/december-index.txt#L171) Choose salary or minutes priority · [August B L4349-4355](MASTER-BUILD-SPEC-2026-08.md#L4349-L4355) · [August D37 L5329-5336](MASTER-BUILD-SPEC-2026-08.md#L5329-L5336)
 - [ ] [D20.4](roadmap/december-index.txt#L172) Seek competing bids · [August D96 L6267-6269](MASTER-BUILD-SPEC-2026-08.md#L6267-L6269)
 - [ ] [D20.5](roadmap/december-index.txt#L173) Change representative
 - [ ] [D20.6](roadmap/december-index.txt#L174) Review commission · [August D36 L5318](MASTER-BUILD-SPEC-2026-08.md#L5318)
@@ -349,9 +353,9 @@ Check — A substituted athlete cannot be blamed for later events outside their 
 - [ ] [X022.3](roadmap/december-index.txt#L836) Set record chase
 - [ ] [X022.4](roadmap/december-index.txt#L837) Replace impossible objective
 - [ ] [X022.5](roadmap/december-index.txt#L838) Request coach review
-- [ ] [X022.6](roadmap/december-index.txt#L839) Pin award criterion
+- [ ] [X022.6](roadmap/december-index.txt#L839) Pin award criterion · [Local tests](../src/test/soccerBallotTarget.test.tsx) — Soccer Career lets a player pin the last recorded podium score, or the winning score after a top-three finish. Beating it by at least half a point earns one position-specific training point. A Standard voting bonus cannot earn training. All 720 saved ballots yielded the right benchmark. In 24 pairs of seasons, enabling a target preserved the recorded vote and random draws. Pin, reload and clear worked at 320, 360 and 1,366 pixels.
 - [ ] [X022.7](roadmap/december-index.txt#L840) View progress after substitution
-- [ ] [X022.8](roadmap/december-index.txt#L841) Inspect failure explanation
+- [ ] [X022.8](roadmap/december-index.txt#L841) Inspect failure explanation · [Partial](../src/test/soccerBallotTarget.test.tsx) — The season review and career records show the shortfall or why a target was interrupted. Coverage includes injuries, suspensions, conviction, zero games, a short rating sample and a missing ballot. Match goals and substitution-specific credit remain open.
 
 ### X023 · Agent negotiation
 
@@ -376,7 +380,7 @@ August [56 · International career](MASTER-BUILD-SPEC-2026-08.md#L1862) · [114 
 
 - [ ] [D21.1](roadmap/december-index.txt#L176) Check eligibility · [August 56 L1864-1865](MASTER-BUILD-SPEC-2026-08.md#L1864-L1865)
 - [ ] [D21.2](roadmap/december-index.txt#L177) Track selection bubble · [August 56 L1868](MASTER-BUILD-SPEC-2026-08.md#L1868)
-- [ ] [D21.3](roadmap/december-index.txt#L178) Accept a call-up · [August 56 L1866](MASTER-BUILD-SPEC-2026-08.md#L1866) · [August D85 L6115](MASTER-BUILD-SPEC-2026-08.md#L6115)
+- [ ] [D21.3](roadmap/december-index.txt#L178) Accept a call-up · [August 56 L1866](MASTER-BUILD-SPEC-2026-08.md#L1866) · [August B L4356-4363](MASTER-BUILD-SPEC-2026-08.md#L4356-L4363) · [August D85 L6115](MASTER-BUILD-SPEC-2026-08.md#L6115)
 - [ ] [D21.4](roadmap/december-index.txt#L179) Manage club conflict · [August D85 L6115](MASTER-BUILD-SPEC-2026-08.md#L6115)
 - [ ] [D21.5](roadmap/december-index.txt#L180) Review tournament squad · [August 56 L1866](MASTER-BUILD-SPEC-2026-08.md#L1866) · [August 56 L1867](MASTER-BUILD-SPEC-2026-08.md#L1867)
 - [ ] [D21.6](roadmap/december-index.txt#L181) Retire from international play · [August 56 L1870](MASTER-BUILD-SPEC-2026-08.md#L1870) · [Partial](../scripts/simInternational.mjs) — All 54 retired players who declined returns and nationality changes earned zero new caps. In 160 separate World Cup pairs, retirees retained their existing 20 caps and earned no further awards. Check mid-career retirement and return on older saves.
@@ -402,10 +406,10 @@ August [48 · Soccer Career 2.0](MASTER-BUILD-SPEC-2026-08.md#L1662) · [137 · 
 
 ### D22 · Legacy
 
-- [ ] [D22.1](roadmap/december-index.txt#L183) Compare award races · [August 53 L1801-1802](MASTER-BUILD-SPEC-2026-08.md#L1801-L1802) · [August D41 L5422-5424](MASTER-BUILD-SPEC-2026-08.md#L5422-L5424) · [August D98 L6312-6314](MASTER-BUILD-SPEC-2026-08.md#L6312-L6314) · [Partial](../src/test/internationalPanelTruth.test.tsx) — Soccer Career shows the rival tally and ties on international result cards. New tournament history records ties, winning margins and the recorded awards. No missing scores are inferred. Other scoring races remain open.
-- [ ] [D22.2](roadmap/december-index.txt#L184) Inspect voting rationale · [August 55 L1857-1858](MASTER-BUILD-SPEC-2026-08.md#L1857-L1858) · [Partial](../scripts/qa/soccerBallotRanking.mjs) — The live ceremony and saved votes compare each finalist by points for performance, titles and any Standard adjustment. A six-club simulation tests 720 votes before and after dismissal. A separate tournament check covers concurrent international titles and other clubs winning extra cups. Review balance across club levels and ability ranges.
+- [ ] [D22.1](roadmap/december-index.txt#L183) Compare award races · [August 53 L1801-1802](MASTER-BUILD-SPEC-2026-08.md#L1801-L1802) · [August D41 L5422-5424](MASTER-BUILD-SPEC-2026-08.md#L5422-L5424) · [August D98 L6312-6314](MASTER-BUILD-SPEC-2026-08.md#L6312-L6314) · [Partial](../src/test/internationalPanelTruth.test.tsx) — Soccer Career shows the rival tally and ties on international result cards. New tournament history records ties, winning margins and the recorded awards. No missing scores are inferred. Other scoring races remain open. Completed votes can be compared with all finalists and tested against a projected goal or assist increase. A live in-season race still needs separate verification.
+- [ ] [D22.2](roadmap/december-index.txt#L184) Inspect voting rationale · [August 55 L1857-1858](MASTER-BUILD-SPEC-2026-08.md#L1857-L1858) · [Partial](../scripts/qa/soccerBallotRanking.mjs) — The live ceremony and saved votes compare each finalist by points for performance, titles and any Standard adjustment. A six-club simulation tests 720 votes before and after dismissal. A separate tournament check covers concurrent international titles and other clubs winning extra cups. Review balance across club levels and ability ranges. In 6,718 comparisons, the minimum extra goals and assists suggested by the review beat the chosen finalist. One fewer failed every time an increase was necessary.
 - [ ] [D22.3](roadmap/december-index.txt#L185) Track records within reach
-- [ ] [D22.4](roadmap/december-index.txt#L186) Save career highlights · [August D90 L6183-6187](MASTER-BUILD-SPEC-2026-08.md#L6183-L6187) · [August D97 L6293-6296](MASTER-BUILD-SPEC-2026-08.md#L6293-L6296)
+- [ ] [D22.4](roadmap/december-index.txt#L186) Save career highlights · [August B L4356-4363](MASTER-BUILD-SPEC-2026-08.md#L4356-L4363) · [August D90 L6183-6187](MASTER-BUILD-SPEC-2026-08.md#L6183-L6187) · [August D97 L6293-6296](MASTER-BUILD-SPEC-2026-08.md#L6293-L6296)
 - [ ] [D22.5](roadmap/december-index.txt#L187) Retire into coaching · [Partial](../src/test/usCareerReports1569.test.tsx) — After a completed season, MLB players can retire from the hub, an extension offer or free agency. Cancelling preserves the offer. Confirming records the last year, keeps the season and opens coaching after reload. Check more sports and the subsequent coaching career separately.
 - [ ] [D22.6](roadmap/december-index.txt#L188) Face a former teammate
 
@@ -444,13 +448,13 @@ Check — The player can retire injured without blocking the world.
 
 Check — Changing controlled league alone does not change the winner.
 
-- [ ] [X034.1](roadmap/december-index.txt#L954) Inspect shortlist · [Partial](../scripts/qa/soccerBallotRanking.mjs) — The live ceremony and saved votes compare each finalist by points for performance, titles and any Standard adjustment. A six-club simulation tests 720 votes before and after dismissal. A separate tournament check covers concurrent international titles and other clubs winning extra cups. Review balance across club levels and ability ranges.
+- [ ] [X034.1](roadmap/december-index.txt#L954) Inspect shortlist · [Partial](../scripts/qa/soccerBallotRanking.mjs) — The live ceremony and saved votes compare each finalist by points for performance, titles and any Standard adjustment. A six-club simulation tests 720 votes before and after dismissal. A separate tournament check covers concurrent international titles and other clubs winning extra cups. Review balance across club levels and ability ranges. In 6,718 comparisons, the minimum extra goals and assists suggested by the review beat the chosen finalist. One fewer failed every time an increase was necessary.
 - [ ] [X034.2](roadmap/december-index.txt#L955) Check qualifying dates
 - [ ] [X034.3](roadmap/december-index.txt#L956) Compare league strength
 - [ ] [X034.4](roadmap/december-index.txt#L957) Review keeper candidates
 - [ ] [X034.5](roadmap/december-index.txt#L958) See teammate vote split
-- [ ] [X034.6](roadmap/december-index.txt#L959) Inspect award history · [August D84 L6096-6100](MASTER-BUILD-SPEC-2026-08.md#L6096-L6100) · [August D90 L6175-6182](MASTER-BUILD-SPEC-2026-08.md#L6175-L6182) · [Partial](../src/test/soccerBallonHistory.test.tsx) — The Soccer Career Trophy Cabinet preserves completed votes for winners, other finalists and missed shortlists. Old results stay intact without inventing missing nominees. Tests include 31 seasons and both save formats. In 96 careers all 1,825 ballots and ten finalists per ballot matched after a compact save and reload. A separate score calculation verified 720 votes including 29 fourth places. All six players who led every rival in goals, assists and title count won. Reconcile the other awards and retirement totals.
-- [ ] [X034.7](roadmap/december-index.txt#L960) Track golden boot ties · [August 56 L1867](MASTER-BUILD-SPEC-2026-08.md#L1867) · [Partial](../src/test/internationalPanelTruth.test.tsx) — Soccer Career shows the rival tally and ties on international result cards. New tournament history records ties, winning margins and the recorded awards. No missing scores are inferred. Other scoring races remain open.
+- [ ] [X034.6](roadmap/december-index.txt#L959) Inspect award history · [August D84 L6096-6100](MASTER-BUILD-SPEC-2026-08.md#L6096-L6100) · [August D90 L6175-6182](MASTER-BUILD-SPEC-2026-08.md#L6175-L6182) · [August I L7449-7454](MASTER-BUILD-SPEC-2026-08.md#L7449-L7454) · [Partial](../src/test/soccerBallonHistory.test.tsx) — The Soccer Career Trophy Cabinet preserves completed votes for winners, other finalists and missed shortlists. Old results stay intact without inventing missing nominees. Tests include 31 seasons and both save formats. In 96 careers all 1,825 ballots and ten finalists per ballot matched after a compact save and reload. A separate score calculation verified 720 votes including 29 fourth places. All six players who led every rival in goals, assists and title count won. Reconcile the other awards and retirement totals. Players can test extra goals and assists while holding position score and honours fixed. All 6,718 finalist comparisons produced the smallest whole increase needed to lead, including ties and role scores. No projection changes the saved finish.
+- [ ] [X034.7](roadmap/december-index.txt#L960) Track golden boot ties · [August 56 L1867](MASTER-BUILD-SPEC-2026-08.md#L1867) · [Partial](../src/test/internationalPanelTruth.test.tsx) — Soccer Career shows the rival tally and ties on international result cards. New tournament history records ties, winning margins and the recorded awards. No missing scores are inferred. Other scoring races remain open. Completed votes can be compared with all finalists and tested against a projected goal or assist increase. A live in-season race still needs separate verification.
 - [ ] [X034.8](roadmap/december-index.txt#L961) Review club world tournament scorers
 
 ## Live match decisions and feedback
@@ -472,7 +476,7 @@ August [43 · Match center](MASTER-BUILD-SPEC-2026-08.md#L1517) · [44 · Live m
 
 - [ ] [D40.1](roadmap/december-index.txt#L309) Pause on any event · [August 43 L1528-1531](MASTER-BUILD-SPEC-2026-08.md#L1528-L1531) · [August D26 L5062-5082](MASTER-BUILD-SPEC-2026-08.md#L5062-L5082) · [August D26 L5084-5096](MASTER-BUILD-SPEC-2026-08.md#L5084-L5096) · [August D26 L5098-5113](MASTER-BUILD-SPEC-2026-08.md#L5098-L5113) · [August D26 L5115-5126](MASTER-BUILD-SPEC-2026-08.md#L5115-L5126) · [August D26 L5128-5138](MASTER-BUILD-SPEC-2026-08.md#L5128-L5138) · [Partial](../src/test/soccerEventSteps.test.tsx) — Soccer Career league playback can start paused. Step to the next event minute, stopping before an unresolved decision. The same minute can contain several events. Check more competitions and sports.
 - [ ] [D40.2](roadmap/december-index.txt#L310) Queue substitutions · [August 41 L1476-1479](MASTER-BUILD-SPEC-2026-08.md#L1476-L1479) · [August 41 L1481-1485](MASTER-BUILD-SPEC-2026-08.md#L1481-L1485) · [August 43 L1528-1531](MASTER-BUILD-SPEC-2026-08.md#L1528-L1531) · [August D67 L5844-5850](MASTER-BUILD-SPEC-2026-08.md#L5844-L5850)
-- [ ] [D40.3](roadmap/december-index.txt#L311) Adjust tempo · [August 43 L1528-1531](MASTER-BUILD-SPEC-2026-08.md#L1528-L1531) · [August D23 L5002-5005](MASTER-BUILD-SPEC-2026-08.md#L5002-L5005)
+- [ ] [D40.3](roadmap/december-index.txt#L311) Adjust tempo · [August 3 L134-140](MASTER-BUILD-SPEC-2026-08.md#L134-L140) · [August 43 L1528-1531](MASTER-BUILD-SPEC-2026-08.md#L1528-L1531) · [August D23 L5002-5005](MASTER-BUILD-SPEC-2026-08.md#L5002-L5005) · [August D24 L5029-5036](MASTER-BUILD-SPEC-2026-08.md#L5029-L5036) · [August D158 L7227-7233](MASTER-BUILD-SPEC-2026-08.md#L7227-L7233) · [August P L7639-7643](MASTER-BUILD-SPEC-2026-08.md#L7639-L7643)
 - [ ] [D40.4](roadmap/december-index.txt#L312) Change shape · [August 43 L1528-1531](MASTER-BUILD-SPEC-2026-08.md#L1528-L1531) · [August D23 L5002-5005](MASTER-BUILD-SPEC-2026-08.md#L5002-L5005)
 - [ ] [D40.5](roadmap/december-index.txt#L313) Inspect live stats · [August 43 L1533-1547](MASTER-BUILD-SPEC-2026-08.md#L1533-L1547) · [August D23 L5011-5016](MASTER-BUILD-SPEC-2026-08.md#L5011-L5016) · [August D23 L5017-5021](MASTER-BUILD-SPEC-2026-08.md#L5017-L5021) · [August D25 L5045-5056](MASTER-BUILD-SPEC-2026-08.md#L5045-L5056) · [August D67 L5844-5850](MASTER-BUILD-SPEC-2026-08.md#L5844-L5850) · [Partial](../src/test/soccerLiveRating.test.tsx) — Soccer Career estimates match grades from visible events until the final whistle. Your stats tracks minutes, goals, assists, cards, own goals and the score during the appearance. Shot and possession data, cup playback and other sports remain open.
 - [ ] [D40.6](roadmap/december-index.txt#L314) Jump to next key moment · [August 44 L1573](MASTER-BUILD-SPEC-2026-08.md#L1573) · [August D67 L5844-5850](MASTER-BUILD-SPEC-2026-08.md#L5844-L5850) · [Partial](../src/test/soccerEventSteps.test.tsx) — Soccer Career league playback can start paused. Step to the next event minute, stopping before an unresolved decision. The same minute can contain several events. Check more competitions and sports.
@@ -525,9 +529,9 @@ August [25 · Club Manager 2.0 flagship pillars](MASTER-BUILD-SPEC-2026-08.md#L1
 
 ### D27 · Board
 
-- [ ] [D27.1](roadmap/december-index.txt#L218) Negotiate season objectives · [August 28 L1111-1116](MASTER-BUILD-SPEC-2026-08.md#L1111-L1116) · [August 30 L1177-1182](MASTER-BUILD-SPEC-2026-08.md#L1177-L1182) · [August 30 L1183-1185](MASTER-BUILD-SPEC-2026-08.md#L1183-L1185) · [August 30 L1186-1192](MASTER-BUILD-SPEC-2026-08.md#L1186-L1192) · [August 30 L1194-1198](MASTER-BUILD-SPEC-2026-08.md#L1194-L1198) · [August 30 L1200-1203](MASTER-BUILD-SPEC-2026-08.md#L1200-L1203) · [August 30 L1204-1206](MASTER-BUILD-SPEC-2026-08.md#L1204-L1206) · [August 59 L1945-1946](MASTER-BUILD-SPEC-2026-08.md#L1945-L1946) · [August 78 L2371-2378](MASTER-BUILD-SPEC-2026-08.md#L2371-L2378) · [August D1 L4518-4522](MASTER-BUILD-SPEC-2026-08.md#L4518-L4522) · [August D30 L5201-5206](MASTER-BUILD-SPEC-2026-08.md#L5201-L5206) · [August D39 L5376-5380](MASTER-BUILD-SPEC-2026-08.md#L5376-L5380)
+- [ ] [D27.1](roadmap/december-index.txt#L218) Negotiate season objectives · [August 3 L121-126](MASTER-BUILD-SPEC-2026-08.md#L121-L126) · [August 28 L1111-1116](MASTER-BUILD-SPEC-2026-08.md#L1111-L1116) · [August 30 L1177-1182](MASTER-BUILD-SPEC-2026-08.md#L1177-L1182) · [August 30 L1183-1185](MASTER-BUILD-SPEC-2026-08.md#L1183-L1185) · [August 30 L1186-1192](MASTER-BUILD-SPEC-2026-08.md#L1186-L1192) · [August 30 L1194-1198](MASTER-BUILD-SPEC-2026-08.md#L1194-L1198) · [August 30 L1200-1203](MASTER-BUILD-SPEC-2026-08.md#L1200-L1203) · [August 30 L1204-1206](MASTER-BUILD-SPEC-2026-08.md#L1204-L1206) · [August 59 L1945-1946](MASTER-BUILD-SPEC-2026-08.md#L1945-L1946) · [August 78 L2371-2378](MASTER-BUILD-SPEC-2026-08.md#L2371-L2378) · [August B L4331-4338](MASTER-BUILD-SPEC-2026-08.md#L4331-L4338) · [August D1 L4518-4522](MASTER-BUILD-SPEC-2026-08.md#L4518-L4522) · [August D30 L5201-5206](MASTER-BUILD-SPEC-2026-08.md#L5201-L5206) · [August D39 L5376-5380](MASTER-BUILD-SPEC-2026-08.md#L5376-L5380) · [August P L7633-7638](MASTER-BUILD-SPEC-2026-08.md#L7633-L7638)
 - [ ] [D27.2](roadmap/december-index.txt#L219) Explain a missed goal · [August 30 L1200-1203](MASTER-BUILD-SPEC-2026-08.md#L1200-L1203) · [August 30 L1204-1206](MASTER-BUILD-SPEC-2026-08.md#L1204-L1206) · [August 79 L2396-2400](MASTER-BUILD-SPEC-2026-08.md#L2396-L2400) · [August 125 L3326-3330](MASTER-BUILD-SPEC-2026-08.md#L3326-L3330) · [August 166 L3987-3992](MASTER-BUILD-SPEC-2026-08.md#L3987-L3992) · [August D39 L5376-5380](MASTER-BUILD-SPEC-2026-08.md#L5376-L5380) · [August D40 L5393-5399](MASTER-BUILD-SPEC-2026-08.md#L5393-L5399) · [August D148 L7094-7102](MASTER-BUILD-SPEC-2026-08.md#L7094-L7102)
-- [ ] [D27.3](roadmap/december-index.txt#L220) Request extra funding · [August D39 L5373-5375](MASTER-BUILD-SPEC-2026-08.md#L5373-L5375) · [August D39 L5382-5383](MASTER-BUILD-SPEC-2026-08.md#L5382-L5383) · [Local tests](../src/test/clubManagerFunding.test.tsx) — One board request per club each season. Confidence, table and spending room affect approval. Checked a blocked signing, refusal and rollover. Preview, cancel, commit and reload passed at 360 and 1366 pixels.
+- [ ] [D27.3](roadmap/december-index.txt#L220) Request extra funding · [August D39 L5373-5375](MASTER-BUILD-SPEC-2026-08.md#L5373-L5375) · [August D39 L5382-5383](MASTER-BUILD-SPEC-2026-08.md#L5382-L5383) · [August D158 L7227-7233](MASTER-BUILD-SPEC-2026-08.md#L7227-L7233) · [Local tests](../src/test/clubManagerFunding.test.tsx) — One board request per club each season. Confidence, table and spending room affect approval. Checked a blocked signing, refusal and rollover. Preview, cancel, commit and reload passed at 360 and 1366 pixels.
 - [ ] [D27.4](roadmap/december-index.txt#L221) Review job security · [August 31 L1212-1217](MASTER-BUILD-SPEC-2026-08.md#L1212-L1217) · [August 31 L1219-1227](MASTER-BUILD-SPEC-2026-08.md#L1219-L1227) · [August 79 L2396-2400](MASTER-BUILD-SPEC-2026-08.md#L2396-L2400) · [August 143 L3611-3616](MASTER-BUILD-SPEC-2026-08.md#L3611-L3616) · [August D30 L5195-5200](MASTER-BUILD-SPEC-2026-08.md#L5195-L5200) · [August D32 L5243-5248](MASTER-BUILD-SPEC-2026-08.md#L5243-L5248) · [August D39 L5384-5387](MASTER-BUILD-SPEC-2026-08.md#L5384-L5387) · [August D40 L5393-5399](MASTER-BUILD-SPEC-2026-08.md#L5393-L5399) · [August D40 L5401-5405](MASTER-BUILD-SPEC-2026-08.md#L5401-L5405) · [August D41 L5417-5421](MASTER-BUILD-SPEC-2026-08.md#L5417-L5421)
 - [ ] [D27.5](roadmap/december-index.txt#L222) Interview elsewhere · [August D83 L6075-6077](MASTER-BUILD-SPEC-2026-08.md#L6075-L6077)
 - [ ] [D27.6](roadmap/december-index.txt#L223) Continue after dismissal · [August D39 L5384-5387](MASTER-BUILD-SPEC-2026-08.md#L5384-L5387)
@@ -540,11 +544,11 @@ August [32 · Finance system](MASTER-BUILD-SPEC-2026-08.md#L1231) · [33 · Tick
 
 ### D28 · Owner
 
-- [ ] [D28.1](roadmap/december-index.txt#L225) Set ticket tiers · [August 33 L1271-1274](MASTER-BUILD-SPEC-2026-08.md#L1271-L1274)
+- [ ] [D28.1](roadmap/december-index.txt#L225) Set ticket tiers · [August 33 L1271-1274](MASTER-BUILD-SPEC-2026-08.md#L1271-L1274) · [August D38 L5352-5357](MASTER-BUILD-SPEC-2026-08.md#L5352-L5357) · [August D158 L7227-7233](MASTER-BUILD-SPEC-2026-08.md#L7227-L7233)
 - [ ] [D28.2](roadmap/december-index.txt#L226) Expand venue capacity · [August 34 L1293-1298](MASTER-BUILD-SPEC-2026-08.md#L1293-L1298) · [August 34 L1305-1310](MASTER-BUILD-SPEC-2026-08.md#L1305-L1310) · [August 149 L3672-3676](MASTER-BUILD-SPEC-2026-08.md#L3672-L3676)
-- [ ] [D28.3](roadmap/december-index.txt#L227) Fund academy facilities · [August 34 L1293-1298](MASTER-BUILD-SPEC-2026-08.md#L1293-L1298) · [August 34 L1305-1310](MASTER-BUILD-SPEC-2026-08.md#L1305-L1310) · [August 149 L3672-3676](MASTER-BUILD-SPEC-2026-08.md#L3672-L3676)
+- [ ] [D28.3](roadmap/december-index.txt#L227) Fund academy facilities · [August 3 L127-133](MASTER-BUILD-SPEC-2026-08.md#L127-L133) · [August 34 L1293-1298](MASTER-BUILD-SPEC-2026-08.md#L1293-L1298) · [August 34 L1305-1310](MASTER-BUILD-SPEC-2026-08.md#L1305-L1310) · [August 149 L3672-3676](MASTER-BUILD-SPEC-2026-08.md#L3672-L3676) · [August B L4339-4347](MASTER-BUILD-SPEC-2026-08.md#L4339-L4347)
 - [ ] [D28.4](roadmap/december-index.txt#L228) Select sponsor terms · [August 33 L1277-1285](MASTER-BUILD-SPEC-2026-08.md#L1277-L1285) · [August 33 L1287](MASTER-BUILD-SPEC-2026-08.md#L1287) · [August 149 L3677-3678](MASTER-BUILD-SPEC-2026-08.md#L3677-L3678) · [August D31 L5230-5233](MASTER-BUILD-SPEC-2026-08.md#L5230-L5233)
-- [ ] [D28.5](roadmap/december-index.txt#L229) Review operating cash · [August 32 L1233-1239](MASTER-BUILD-SPEC-2026-08.md#L1233-L1239) · [August 32 L1240-1243](MASTER-BUILD-SPEC-2026-08.md#L1240-L1243) · [August 32 L1245-1252](MASTER-BUILD-SPEC-2026-08.md#L1245-L1252) · [August 32 L1253-1256](MASTER-BUILD-SPEC-2026-08.md#L1253-L1256) · [August 32 L1258-1265](MASTER-BUILD-SPEC-2026-08.md#L1258-L1265) · [August 34 L1305-1310](MASTER-BUILD-SPEC-2026-08.md#L1305-L1310) · [August 36 L1364-1368](MASTER-BUILD-SPEC-2026-08.md#L1364-L1368) · [August 59 L1949-1951](MASTER-BUILD-SPEC-2026-08.md#L1949-L1951) · [August 149 L3672-3676](MASTER-BUILD-SPEC-2026-08.md#L3672-L3676) · [August D30 L5201-5206](MASTER-BUILD-SPEC-2026-08.md#L5201-L5206) · [August D32 L5249-5253](MASTER-BUILD-SPEC-2026-08.md#L5249-L5253) · [Partial](../src/test/clubManagerTransferBank.test.tsx) — Club Manager retains sale proceeds and adjusts the summer grant. Its opening statement separates loan option income and transfer add-ons even when later news hides both. Reload preserved the balance and precise amounts. Other revenue lines and daily, weekly and monthly forecasts need separate checks.
+- [ ] [D28.5](roadmap/december-index.txt#L229) Review operating cash · [August 3 L127-133](MASTER-BUILD-SPEC-2026-08.md#L127-L133) · [August 4 L184-188](MASTER-BUILD-SPEC-2026-08.md#L184-L188) · [August 32 L1233-1239](MASTER-BUILD-SPEC-2026-08.md#L1233-L1239) · [August 32 L1240-1243](MASTER-BUILD-SPEC-2026-08.md#L1240-L1243) · [August 32 L1245-1252](MASTER-BUILD-SPEC-2026-08.md#L1245-L1252) · [August 32 L1253-1256](MASTER-BUILD-SPEC-2026-08.md#L1253-L1256) · [August 32 L1258-1265](MASTER-BUILD-SPEC-2026-08.md#L1258-L1265) · [August 34 L1305-1310](MASTER-BUILD-SPEC-2026-08.md#L1305-L1310) · [August 36 L1364-1368](MASTER-BUILD-SPEC-2026-08.md#L1364-L1368) · [August 59 L1949-1951](MASTER-BUILD-SPEC-2026-08.md#L1949-L1951) · [August 149 L3672-3676](MASTER-BUILD-SPEC-2026-08.md#L3672-L3676) · [August B L4331-4338](MASTER-BUILD-SPEC-2026-08.md#L4331-L4338) · [August D30 L5201-5206](MASTER-BUILD-SPEC-2026-08.md#L5201-L5206) · [August D32 L5249-5253](MASTER-BUILD-SPEC-2026-08.md#L5249-L5253) · [August P L7639-7643](MASTER-BUILD-SPEC-2026-08.md#L7639-L7643) · [Partial](../src/test/clubManagerTransferBank.test.tsx) — Club Manager retains sale proceeds and adjusts the summer grant. Its opening statement separates loan option income and transfer add-ons even when later news hides both. Reload preserved the balance and precise amounts. Other revenue lines and daily, weekly and monthly forecasts need separate checks.
 - [ ] [D28.6](roadmap/december-index.txt#L230) Appoint a general manager · [August 59 L1945-1946](MASTER-BUILD-SPEC-2026-08.md#L1945-L1946) · [August 149 L3672-3676](MASTER-BUILD-SPEC-2026-08.md#L3672-L3676)
 
 ## Staff, coaching and youth development
@@ -578,7 +582,7 @@ Check — Youth moving to senior squad retain identity and growth history.
 - [ ] [X029.1](roadmap/december-index.txt#L904) Choose scout country · [August 8 L411-413](MASTER-BUILD-SPEC-2026-08.md#L411-L413) · [August 37 L1383-1387](MASTER-BUILD-SPEC-2026-08.md#L1383-L1387) · [August 38 L1400-1408](MASTER-BUILD-SPEC-2026-08.md#L1400-L1408)
 - [ ] [X029.2](roadmap/december-index.txt#L905) Target a role · [August 37 L1383-1387](MASTER-BUILD-SPEC-2026-08.md#L1383-L1387) · [August 38 L1400-1408](MASTER-BUILD-SPEC-2026-08.md#L1400-L1408)
 - [ ] [X029.3](roadmap/december-index.txt#L906) Set assignment length
-- [ ] [X029.4](roadmap/december-index.txt#L907) Read monthly intake · [August D80 L6033-6037](MASTER-BUILD-SPEC-2026-08.md#L6033-L6037) · [August D81 L6049-6057](MASTER-BUILD-SPEC-2026-08.md#L6049-L6057)
+- [ ] [X029.4](roadmap/december-index.txt#L907) Read monthly intake · [August 3 L127-133](MASTER-BUILD-SPEC-2026-08.md#L127-L133) · [August B L4339-4347](MASTER-BUILD-SPEC-2026-08.md#L4339-L4347) · [August D80 L6033-6037](MASTER-BUILD-SPEC-2026-08.md#L6033-L6037) · [August D81 L6049-6057](MASTER-BUILD-SPEC-2026-08.md#L6049-L6057)
 - [ ] [X029.5](roadmap/december-index.txt#L908) Invite trial · [August D80 L6033-6037](MASTER-BUILD-SPEC-2026-08.md#L6033-L6037)
 - [ ] [X029.6](roadmap/december-index.txt#L909) Monitor youth minutes · [August 28 L1111-1116](MASTER-BUILD-SPEC-2026-08.md#L1111-L1116) · [August 30 L1183-1185](MASTER-BUILD-SPEC-2026-08.md#L1183-L1185) · [August D80 L6038-6041](MASTER-BUILD-SPEC-2026-08.md#L6038-L6041)
 - [ ] [X029.7](roadmap/december-index.txt#L910) Delay promotion · [August D80 L6038-6041](MASTER-BUILD-SPEC-2026-08.md#L6038-L6041)
@@ -592,9 +596,9 @@ August [39 · Squad page](MASTER-BUILD-SPEC-2026-08.md#L1419) · [40 · Tactics]
 
 ### D23 · Squad
 
-- [ ] [D23.1](roadmap/december-index.txt#L190) Drag any athlete into a tactical slot / [X025.2](roadmap/december-index.txt#L865) Move a player freely · [August 40 L1449-1451](MASTER-BUILD-SPEC-2026-08.md#L1449-L1451) · [August 40 L1465-1470](MASTER-BUILD-SPEC-2026-08.md#L1465-L1470) · [Partial](../src/test/clubLineupUndo.test.tsx) — Club Manager starters can swap by dragging or using the position picker. Touch and mouse checks confirmed the preview against the saved XI. Escape and touch cancellation left it intact. Bench dragging, other sports and accessibility still need work.
+- [ ] [D23.1](roadmap/december-index.txt#L190) Drag any athlete into a tactical slot / [X025.2](roadmap/december-index.txt#L865) Move a player freely · [August 3 L146-149](MASTER-BUILD-SPEC-2026-08.md#L146-L149) · [August 40 L1449-1451](MASTER-BUILD-SPEC-2026-08.md#L1449-L1451) · [August 40 L1465-1470](MASTER-BUILD-SPEC-2026-08.md#L1465-L1470) · [August G L7380-7388](MASTER-BUILD-SPEC-2026-08.md#L7380-L7388) · [August G L7390-7397](MASTER-BUILD-SPEC-2026-08.md#L7390-L7397) · [Partial](../src/test/clubLineupUndo.test.tsx) — Club Manager starters can swap by dragging or using the position picker. Touch and mouse checks confirmed the preview against the saved XI. Escape and touch cancellation left it intact. Bench dragging, other sports and accessibility still need work.
 - [ ] [D23.2](roadmap/december-index.txt#L191) Use tap-to-swap · [August 41 L1481-1485](MASTER-BUILD-SPEC-2026-08.md#L1481-L1485) · [Partial](../src/test/clubLineupUndo.test.tsx) — Club Manager starters can swap by dragging or using the position picker. Touch and mouse checks confirmed the preview against the saved XI. Escape and touch cancellation left it intact. Bench dragging, other sports and accessibility still need work.
-- [ ] [D23.3](roadmap/december-index.txt#L192) Preview out-of-position cost · [August 76 L2322-2328](MASTER-BUILD-SPEC-2026-08.md#L2322-L2328) · [August D23 L4999-5001](MASTER-BUILD-SPEC-2026-08.md#L4999-L5001) · [Partial](../src/test/clubLineupUndo.test.tsx) — Club Manager starters can swap by dragging or using the position picker. Touch and mouse checks confirmed the preview against the saved XI. Escape and touch cancellation left it intact. Bench dragging, other sports and accessibility still need work.
+- [ ] [D23.3](roadmap/december-index.txt#L192) Preview out-of-position cost · [August 3 L134-140](MASTER-BUILD-SPEC-2026-08.md#L134-L140) · [August 76 L2322-2328](MASTER-BUILD-SPEC-2026-08.md#L2322-L2328) · [August B L4339-4347](MASTER-BUILD-SPEC-2026-08.md#L4339-L4347) · [August D23 L4999-5001](MASTER-BUILD-SPEC-2026-08.md#L4999-L5001) · [Partial](../src/test/clubLineupUndo.test.tsx) — Club Manager starters can swap by dragging or using the position picker. Touch and mouse checks confirmed the preview against the saved XI. Escape and touch cancellation left it intact. Bench dragging, other sports and accessibility still need work.
 - [ ] [D23.4](roadmap/december-index.txt#L193) Save alternate lineups
 - [ ] [D23.5](roadmap/december-index.txt#L194) Auto-fill unlocked slots
 - [ ] [D23.6](roadmap/december-index.txt#L195) Assign captain hierarchy · [August 56 L1869](MASTER-BUILD-SPEC-2026-08.md#L1869)
@@ -687,12 +691,12 @@ August [35 · Transfer engine](MASTER-BUILD-SPEC-2026-08.md#L1316) · [37 · Sco
 
 ### D34 · Transfer desk
 
-- [ ] [D34.1](roadmap/december-index.txt#L267) Enquire about price · [August 35 L1318-1324](MASTER-BUILD-SPEC-2026-08.md#L1318-L1324) · [August 35 L1329-1334](MASTER-BUILD-SPEC-2026-08.md#L1329-L1334) · [August 35 L1354-1358](MASTER-BUILD-SPEC-2026-08.md#L1354-L1358) · [August 36 L1364-1368](MASTER-BUILD-SPEC-2026-08.md#L1364-L1368) · [August 36 L1370-1375](MASTER-BUILD-SPEC-2026-08.md#L1370-L1375) · [August 36 L1377](MASTER-BUILD-SPEC-2026-08.md#L1377) · [August 140 L3576-3581](MASTER-BUILD-SPEC-2026-08.md#L3576-L3581) · [August D34 L5272-5277](MASTER-BUILD-SPEC-2026-08.md#L5272-L5277) · [August D35 L5288-5293](MASTER-BUILD-SPEC-2026-08.md#L5288-L5293) · [August D35 L5295-5299](MASTER-BUILD-SPEC-2026-08.md#L5295-L5299) · [August D35 L5301](MASTER-BUILD-SPEC-2026-08.md#L5301) · [Partial](../src/test/clubManagerTransferInstalments.test.ts) — The seller quotes a price before personal terms. Cash and a guaranteed payment count at their stated values. Verify the complete history of bids, counteroffers and club relationships separately.
+- [ ] [D34.1](roadmap/december-index.txt#L267) Enquire about price · [August 35 L1318-1324](MASTER-BUILD-SPEC-2026-08.md#L1318-L1324) · [August 35 L1329-1334](MASTER-BUILD-SPEC-2026-08.md#L1329-L1334) · [August 35 L1354-1358](MASTER-BUILD-SPEC-2026-08.md#L1354-L1358) · [August 36 L1364-1368](MASTER-BUILD-SPEC-2026-08.md#L1364-L1368) · [August 36 L1370-1375](MASTER-BUILD-SPEC-2026-08.md#L1370-L1375) · [August 36 L1377](MASTER-BUILD-SPEC-2026-08.md#L1377) · [August 140 L3576-3581](MASTER-BUILD-SPEC-2026-08.md#L3576-L3581) · [August D34 L5272-5277](MASTER-BUILD-SPEC-2026-08.md#L5272-L5277) · [August D35 L5288-5293](MASTER-BUILD-SPEC-2026-08.md#L5288-L5293) · [August D35 L5295-5299](MASTER-BUILD-SPEC-2026-08.md#L5295-L5299) · [August D35 L5301](MASTER-BUILD-SPEC-2026-08.md#L5301) · [August P L7639-7643](MASTER-BUILD-SPEC-2026-08.md#L7639-L7643) · [Partial](../src/test/clubManagerTransferInstalments.test.ts) — The seller quotes a price before personal terms. Cash and a guaranteed payment count at their stated values. Verify the complete history of bids, counteroffers and club relationships separately.
 - [ ] [D34.2](roadmap/december-index.txt#L268) Offer cash plus a player · [August 35 L1329-1334](MASTER-BUILD-SPEC-2026-08.md#L1329-L1334) · [Local tests](../src/test/clubManagerDealMoment.test.tsx) — The Buy screen combined a fee and an eligible reserve. The seller accepted, personal terms completed, the reserve left the squad and his departure was recorded. The full eligible list matched the squad.
 - [ ] [D34.3](roadmap/december-index.txt#L269) Schedule installments · [August 32 L1253-1256](MASTER-BUILD-SPEC-2026-08.md#L1253-L1256) · [August 35 L1329-1334](MASTER-BUILD-SPEC-2026-08.md#L1329-L1334) · [Partial](../src/test/clubManagerTransferInstalments.test.ts) — One guaranteed payment can be deferred to next summer. It is booked on signing, persists after resale and settles once. Tests cover reserves, arrears, switching jobs and reload. Choosing multiple dates remains open.
 - [ ] [D34.4](roadmap/december-index.txt#L270) Set sell-on share · [August 35 L1329-1334](MASTER-BUILD-SPEC-2026-08.md#L1329-L1334) · [Partial](../scripts/simDealDepth.mjs) — The contract retained a 20% sell-on. Reselling for 30 million increased the selling club’s balance by 24 million. Check the previous club’s own ledger and other disposal routes separately.
 - [ ] [D34.5](roadmap/december-index.txt#L271) Add performance bonuses · [August 35 L1325-1327](MASTER-BUILD-SPEC-2026-08.md#L1325-L1327) · [August 35 L1329-1334](MASTER-BUILD-SPEC-2026-08.md#L1329-L1334) · [August 35 L1347-1352](MASTER-BUILD-SPEC-2026-08.md#L1347-L1352) · [August D36 L5310-5314](MASTER-BUILD-SPEC-2026-08.md#L5310-L5314) · [Partial](../src/test/clubManagerAppearanceFees.test.ts) — A senior league appearance clause charges once on the fifth or fifteenth appearance. Used substitutes count. Unused substitutes and European matches do not. Tested arrears, loans and identity after transfers. Other bonus types need separate checks.
-- [ ] [D34.6](roadmap/december-index.txt#L272) Negotiate personal terms · [August 6 L275-279](MASTER-BUILD-SPEC-2026-08.md#L275-L279) · [August 35 L1325-1327](MASTER-BUILD-SPEC-2026-08.md#L1325-L1327) · [August 35 L1342-1346](MASTER-BUILD-SPEC-2026-08.md#L1342-L1346) · [August 35 L1347-1352](MASTER-BUILD-SPEC-2026-08.md#L1347-L1352) · [August 39 L1426-1429](MASTER-BUILD-SPEC-2026-08.md#L1426-L1429) · [August 39 L1437-1440](MASTER-BUILD-SPEC-2026-08.md#L1437-L1440) · [August 125 L3322-3325](MASTER-BUILD-SPEC-2026-08.md#L3322-L3325) · [August 140 L3576-3581](MASTER-BUILD-SPEC-2026-08.md#L3576-L3581) · [August 166 L3987-3992](MASTER-BUILD-SPEC-2026-08.md#L3987-L3992) · [August D8 L4732-4737](MASTER-BUILD-SPEC-2026-08.md#L4732-L4737) · [August D36 L5315](MASTER-BUILD-SPEC-2026-08.md#L5315) · [August D36 L5318](MASTER-BUILD-SPEC-2026-08.md#L5318) · [August D36 L5320-5323](MASTER-BUILD-SPEC-2026-08.md#L5320-L5323) · [Partial](../src/test/clubManagerDealMoment.test.tsx) — Tested player demands, counteroffers, wage and bonus costs, agreed length, release clause and a signed deal. Young players cannot accept adult terms. Verify the rest of the individual bonus and loyalty terms.
+- [ ] [D34.6](roadmap/december-index.txt#L272) Negotiate personal terms · [August 3 L127-133](MASTER-BUILD-SPEC-2026-08.md#L127-L133) · [August 4 L184-188](MASTER-BUILD-SPEC-2026-08.md#L184-L188) · [August 6 L275-279](MASTER-BUILD-SPEC-2026-08.md#L275-L279) · [August 35 L1325-1327](MASTER-BUILD-SPEC-2026-08.md#L1325-L1327) · [August 35 L1342-1346](MASTER-BUILD-SPEC-2026-08.md#L1342-L1346) · [August 35 L1347-1352](MASTER-BUILD-SPEC-2026-08.md#L1347-L1352) · [August 39 L1426-1429](MASTER-BUILD-SPEC-2026-08.md#L1426-L1429) · [August 39 L1437-1440](MASTER-BUILD-SPEC-2026-08.md#L1437-L1440) · [August 125 L3322-3325](MASTER-BUILD-SPEC-2026-08.md#L3322-L3325) · [August 140 L3576-3581](MASTER-BUILD-SPEC-2026-08.md#L3576-L3581) · [August 166 L3987-3992](MASTER-BUILD-SPEC-2026-08.md#L3987-L3992) · [August B L4331-4338](MASTER-BUILD-SPEC-2026-08.md#L4331-L4338) · [August D8 L4732-4737](MASTER-BUILD-SPEC-2026-08.md#L4732-L4737) · [August D36 L5315](MASTER-BUILD-SPEC-2026-08.md#L5315) · [August D36 L5318](MASTER-BUILD-SPEC-2026-08.md#L5318) · [August D36 L5320-5323](MASTER-BUILD-SPEC-2026-08.md#L5320-L5323) · [August D158 L7220-7226](MASTER-BUILD-SPEC-2026-08.md#L7220-L7226) · [August P L7639-7643](MASTER-BUILD-SPEC-2026-08.md#L7639-L7643) · [Partial](../src/test/clubManagerDealMoment.test.tsx) — Tested player demands, counteroffers, wage and bonus costs, agreed length, release clause and a signed deal. Young players cannot accept adult terms. Verify the rest of the individual bonus and loyalty terms.
 
 ### D35 · Loans
 
@@ -771,8 +775,8 @@ August [46 · Competitions engine](MASTER-BUILD-SPEC-2026-08.md#L1598) · [47 ·
 
 ### D43 · League center
 
-- [ ] [D43.1](roadmap/december-index.txt#L330) Sort standings · [August 6 L348-354](MASTER-BUILD-SPEC-2026-08.md#L348-L354) · [August 47 L1632-1638](MASTER-BUILD-SPEC-2026-08.md#L1632-L1638) · [August 47 L1639-1643](MASTER-BUILD-SPEC-2026-08.md#L1639-L1643) · [August 47 L1645-1646](MASTER-BUILD-SPEC-2026-08.md#L1645-L1646) · [August 125 L3326-3330](MASTER-BUILD-SPEC-2026-08.md#L3326-L3330) · [August 166 L3981-3986](MASTER-BUILD-SPEC-2026-08.md#L3981-L3986) · [August D30 L5195-5200](MASTER-BUILD-SPEC-2026-08.md#L5195-L5200)
-- [ ] [D43.2](roadmap/december-index.txt#L331) Explain tiebreakers · [August 6 L320-324](MASTER-BUILD-SPEC-2026-08.md#L320-L324) · [August 6 L348-354](MASTER-BUILD-SPEC-2026-08.md#L348-L354) · [August D76 L5963-5971](MASTER-BUILD-SPEC-2026-08.md#L5963-L5971) · [Partial](../src/lib/clubManagerSpanishPlayoffs.ts) — The higher finisher hosts each second leg and advances on level aggregate after extra time. Earlier Spanish careers retain direct promotion. Check other competitions, historical tiebreaks and each era’s rules separately.
+- [ ] [D43.1](roadmap/december-index.txt#L330) Sort standings · [August 3 L134-140](MASTER-BUILD-SPEC-2026-08.md#L134-L140) · [August 6 L348-354](MASTER-BUILD-SPEC-2026-08.md#L348-L354) · [August 47 L1632-1638](MASTER-BUILD-SPEC-2026-08.md#L1632-L1638) · [August 47 L1639-1643](MASTER-BUILD-SPEC-2026-08.md#L1639-L1643) · [August 47 L1645-1646](MASTER-BUILD-SPEC-2026-08.md#L1645-L1646) · [August 125 L3326-3330](MASTER-BUILD-SPEC-2026-08.md#L3326-L3330) · [August 166 L3981-3986](MASTER-BUILD-SPEC-2026-08.md#L3981-L3986) · [August B L4339-4347](MASTER-BUILD-SPEC-2026-08.md#L4339-L4347) · [August D30 L5195-5200](MASTER-BUILD-SPEC-2026-08.md#L5195-L5200)
+- [ ] [D43.2](roadmap/december-index.txt#L331) Explain tiebreakers · [August 3 L134-140](MASTER-BUILD-SPEC-2026-08.md#L134-L140) · [August 6 L320-324](MASTER-BUILD-SPEC-2026-08.md#L320-L324) · [August 6 L348-354](MASTER-BUILD-SPEC-2026-08.md#L348-L354) · [August D76 L5963-5971](MASTER-BUILD-SPEC-2026-08.md#L5963-L5971) · [Partial](../src/lib/clubManagerSpanishPlayoffs.ts) — The higher finisher hosts each second leg and advances on level aggregate after extra time. Earlier Spanish careers retain direct promotion. Check other competitions, historical tiebreaks and each era’s rules separately.
 - [ ] [D43.3](roadmap/december-index.txt#L332) Follow playoff picture · [August 6 L320-324](MASTER-BUILD-SPEC-2026-08.md#L320-L324) · [August 46 L1612-1614](MASTER-BUILD-SPEC-2026-08.md#L1612-L1614) · [August 47 L1648-1654](MASTER-BUILD-SPEC-2026-08.md#L1648-L1654) · [August D77 L5984-5987](MASTER-BUILD-SPEC-2026-08.md#L5984-L5987) · [August D99 L6332-6333](MASTER-BUILD-SPEC-2026-08.md#L6332-L6333) · [Partial](../src/test/clubManagerSpanishPlayoffs.test.ts) — In new Spanish Club Manager starts the top two in Segunda go up directly. Two semifinals and a final settle the third place. The draw, scores and aggregate survive reload. The review and next league use the actual winner. Other playoff formats remain open.
 - [ ] [D43.4](roadmap/december-index.txt#L333) Inspect relegation risk · [August 6 L320-324](MASTER-BUILD-SPEC-2026-08.md#L320-L324) · [August 46 L1612-1614](MASTER-BUILD-SPEC-2026-08.md#L1612-L1614) · [August D77 L5984-5987](MASTER-BUILD-SPEC-2026-08.md#L5984-L5987) · [August D135 L6901-6903](MASTER-BUILD-SPEC-2026-08.md#L6901-L6903)
 - [ ] [D43.5](roadmap/december-index.txt#L334) Preview qualification paths · [August 6 L348-354](MASTER-BUILD-SPEC-2026-08.md#L348-L354) · [August 6 L355-356](MASTER-BUILD-SPEC-2026-08.md#L355-L356) · [August 46 L1619-1620](MASTER-BUILD-SPEC-2026-08.md#L1619-L1620) · [August 47 L1639-1643](MASTER-BUILD-SPEC-2026-08.md#L1639-L1643) · [August 47 L1648-1654](MASTER-BUILD-SPEC-2026-08.md#L1648-L1654) · [August 47 L1658-1658](MASTER-BUILD-SPEC-2026-08.md#L1658) · [August 155 L3758-3763](MASTER-BUILD-SPEC-2026-08.md#L3758-L3763) · [August D76 L5963-5971](MASTER-BUILD-SPEC-2026-08.md#L5963-L5971)
@@ -822,7 +826,7 @@ August [31 · Fan / board / player sentiment](MASTER-BUILD-SPEC-2026-08.md#L1210
 - [ ] [D45.3](roadmap/december-index.txt#L346) Inspect original event · [August 53 L1794-1795](MASTER-BUILD-SPEC-2026-08.md#L1794-L1795) · [August 53 L1800-1800](MASTER-BUILD-SPEC-2026-08.md#L1800) · [August 53 L1801-1802](MASTER-BUILD-SPEC-2026-08.md#L1801-L1802) · [August 53 L1805-1805](MASTER-BUILD-SPEC-2026-08.md#L1805) · [August 53 L1807-1813](MASTER-BUILD-SPEC-2026-08.md#L1807-L1813) · [August 59 L1947-1948](MASTER-BUILD-SPEC-2026-08.md#L1947-L1948) · [August 100 L2836-2842](MASTER-BUILD-SPEC-2026-08.md#L2836-L2842) · [August 100 L2844-2848](MASTER-BUILD-SPEC-2026-08.md#L2844-L2848) · [August 100 L2849-2853](MASTER-BUILD-SPEC-2026-08.md#L2849-L2853) · [August D31 L5234-5237](MASTER-BUILD-SPEC-2026-08.md#L5234-L5237) · [August D41 L5411-5416](MASTER-BUILD-SPEC-2026-08.md#L5411-L5416) · [August D41 L5426](MASTER-BUILD-SPEC-2026-08.md#L5426)
 - [ ] [D45.4](roadmap/december-index.txt#L347) Read correction after deal collapses · [August 53 L1796-1796](MASTER-BUILD-SPEC-2026-08.md#L1796) · [August 100 L2849-2853](MASTER-BUILD-SPEC-2026-08.md#L2849-L2853) · [August D41 L5417-5421](MASTER-BUILD-SPEC-2026-08.md#L5417-L5421)
 - [ ] [D45.5](roadmap/december-index.txt#L348) Track a rivalry · [August 13 L657-664](MASTER-BUILD-SPEC-2026-08.md#L657-L664) · [August 53 L1797-1799](MASTER-BUILD-SPEC-2026-08.md#L1797-L1799) · [August 55 L1847-1850](MASTER-BUILD-SPEC-2026-08.md#L1847-L1850)
-- [ ] [D45.6](roadmap/december-index.txt#L349) Read local and national reactions · [August 31 L1219-1227](MASTER-BUILD-SPEC-2026-08.md#L1219-L1227) · [August 53 L1794-1795](MASTER-BUILD-SPEC-2026-08.md#L1794-L1795) · [August 53 L1797-1799](MASTER-BUILD-SPEC-2026-08.md#L1797-L1799) · [August 57 L1894-1895](MASTER-BUILD-SPEC-2026-08.md#L1894-L1895) · [August 58 L1928-1930](MASTER-BUILD-SPEC-2026-08.md#L1928-L1930) · [August 59 L1947-1948](MASTER-BUILD-SPEC-2026-08.md#L1947-L1948) · [August 59 L1949-1951](MASTER-BUILD-SPEC-2026-08.md#L1949-L1951) · [August D41 L5422-5424](MASTER-BUILD-SPEC-2026-08.md#L5422-L5424) · [August D87 L6136-6139](MASTER-BUILD-SPEC-2026-08.md#L6136-L6139) · [August D88 L6149-6154](MASTER-BUILD-SPEC-2026-08.md#L6149-L6154)
+- [ ] [D45.6](roadmap/december-index.txt#L349) Read local and national reactions · [August 31 L1219-1227](MASTER-BUILD-SPEC-2026-08.md#L1219-L1227) · [August 53 L1794-1795](MASTER-BUILD-SPEC-2026-08.md#L1794-L1795) · [August 53 L1797-1799](MASTER-BUILD-SPEC-2026-08.md#L1797-L1799) · [August 57 L1894-1895](MASTER-BUILD-SPEC-2026-08.md#L1894-L1895) · [August 58 L1928-1930](MASTER-BUILD-SPEC-2026-08.md#L1928-L1930) · [August 59 L1947-1948](MASTER-BUILD-SPEC-2026-08.md#L1947-L1948) · [August 59 L1949-1951](MASTER-BUILD-SPEC-2026-08.md#L1949-L1951) · [August B L4339-4347](MASTER-BUILD-SPEC-2026-08.md#L4339-L4347) · [August D41 L5422-5424](MASTER-BUILD-SPEC-2026-08.md#L5422-L5424) · [August D87 L6136-6139](MASTER-BUILD-SPEC-2026-08.md#L6136-L6139) · [August D88 L6149-6154](MASTER-BUILD-SPEC-2026-08.md#L6149-L6154)
 
 ### X007 · Activity feed
 
@@ -845,10 +849,10 @@ August [8 · Country and region display](MASTER-BUILD-SPEC-2026-08.md#L405) · [
 
 ### D02 · Find a game
 
-- [ ] [D02.1](roadmap/december-index.txt#L43) Search by nickname or sport · [August 11 L559-560](MASTER-BUILD-SPEC-2026-08.md#L559-L560)
-- [ ] [D02.2](roadmap/december-index.txt#L44) Filter by available time
+- [ ] [D02.1](roadmap/december-index.txt#L43) Search by nickname or sport · [August 11 L559-560](MASTER-BUILD-SPEC-2026-08.md#L559-L560) · [August D124 L6717-6724](MASTER-BUILD-SPEC-2026-08.md#L6717-L6724) · [August D125 L6730-6732](MASTER-BUILD-SPEC-2026-08.md#L6730-L6732) · [August O L7591-7599](MASTER-BUILD-SPEC-2026-08.md#L7591-L7599)
+- [ ] [D02.2](roadmap/december-index.txt#L44) Filter by available time · [August 1 L43-50](MASTER-BUILD-SPEC-2026-08.md#L43-L50)
 - [ ] [D02.3](roadmap/december-index.txt#L45) Filter solo or local group
-- [ ] [D02.4](roadmap/december-index.txt#L46) Pin favorites
+- [ ] [D02.4](roadmap/december-index.txt#L46) Pin favorites · [August B L4320-4325](MASTER-BUILD-SPEC-2026-08.md#L4320-L4325)
 - [ ] [D02.5](roadmap/december-index.txt#L47) Hide completed daily challenges · [August 138 L3542-3544](MASTER-BUILD-SPEC-2026-08.md#L3542-L3544)
 - [ ] [D02.6](roadmap/december-index.txt#L48) Randomize among unplayed games · [August 152 L3704-3711](MASTER-BUILD-SPEC-2026-08.md#L3704-L3711)
 
@@ -859,7 +863,7 @@ August [8 · Country and region display](MASTER-BUILD-SPEC-2026-08.md#L405) · [
 - [ ] [D05.3](roadmap/december-index.txt#L66) Switch competition
 - [ ] [D05.4](roadmap/december-index.txt#L67) Open recent players
 - [ ] [D05.5](roadmap/december-index.txt#L68) Return to prior filter and scroll · [August 11 L559-560](MASTER-BUILD-SPEC-2026-08.md#L559-L560)
-- [ ] [D05.6](roadmap/december-index.txt#L69) Search historical records · [August 155 L3751-3757](MASTER-BUILD-SPEC-2026-08.md#L3751-L3757)
+- [ ] [D05.6](roadmap/december-index.txt#L69) Search historical records · [August 155 L3751-3757](MASTER-BUILD-SPEC-2026-08.md#L3751-L3757) · [August D125 L6734-6735](MASTER-BUILD-SPEC-2026-08.md#L6734-L6735)
 
 ### X001 · First visit
 
@@ -878,7 +882,7 @@ Check — Skipping preserves defaults and leaves help accessible.
 
 Check — A zero-result screen preserves the query and offers one useful reset.
 
-- [ ] [X002.1](roadmap/december-index.txt#L634) Search abbreviations
+- [ ] [X002.1](roadmap/december-index.txt#L634) Search abbreviations · [August D124 L6717-6724](MASTER-BUILD-SPEC-2026-08.md#L6717-L6724)
 - [ ] [X002.2](roadmap/december-index.txt#L635) Exclude unavailable modes · [August D11 L4804-4811](MASTER-BUILD-SPEC-2026-08.md#L4804-L4811)
 - [ ] [X002.3](roadmap/december-index.txt#L636) Filter input type
 - [ ] [X002.4](roadmap/december-index.txt#L637) Show recently updated games · [August 11 L550-557](MASTER-BUILD-SPEC-2026-08.md#L550-L557) · [August 152 L3704-3711](MASTER-BUILD-SPEC-2026-08.md#L3704-L3711) · [August D11 L4795-4802](MASTER-BUILD-SPEC-2026-08.md#L4795-L4802)
@@ -897,8 +901,8 @@ August [95 · Mobile](MASTER-BUILD-SPEC-2026-08.md#L2732) · [96 · Accessibilit
 
 - [ ] [D83.1](roadmap/december-index.txt#L610) Remap shortcuts
 - [ ] [D83.2](roadmap/december-index.txt#L611) Toggle sound separately · [August 167 L4012-4014](MASTER-BUILD-SPEC-2026-08.md#L4012-L4014)
-- [ ] [D83.3](roadmap/december-index.txt#L612) Reduce motion · [August 96 L2756-2757](MASTER-BUILD-SPEC-2026-08.md#L2756-L2757) · [August 96 L2763](MASTER-BUILD-SPEC-2026-08.md#L2763) · [August 159 L3815-3821](MASTER-BUILD-SPEC-2026-08.md#L3815-L3821) · [August 167 L4012-4014](MASTER-BUILD-SPEC-2026-08.md#L4012-L4014) · [August D51 L5576-5580](MASTER-BUILD-SPEC-2026-08.md#L5576-L5580) · [August D63 L5791-5798](MASTER-BUILD-SPEC-2026-08.md#L5791-L5798) · [August D155 L7180](MASTER-BUILD-SPEC-2026-08.md#L7180)
-- [ ] [D83.4](roadmap/december-index.txt#L613) Use high contrast · [August 96 L2760-2761](MASTER-BUILD-SPEC-2026-08.md#L2760-L2761) · [August 159 L3815-3821](MASTER-BUILD-SPEC-2026-08.md#L3815-L3821) · [August D63 L5791-5798](MASTER-BUILD-SPEC-2026-08.md#L5791-L5798) · [August D66 L5836-5838](MASTER-BUILD-SPEC-2026-08.md#L5836-L5838) · [August D155 L7180](MASTER-BUILD-SPEC-2026-08.md#L7180)
+- [ ] [D83.3](roadmap/december-index.txt#L612) Reduce motion · [August 96 L2756-2757](MASTER-BUILD-SPEC-2026-08.md#L2756-L2757) · [August 96 L2763](MASTER-BUILD-SPEC-2026-08.md#L2763) · [August 159 L3815-3821](MASTER-BUILD-SPEC-2026-08.md#L3815-L3821) · [August 167 L4012-4014](MASTER-BUILD-SPEC-2026-08.md#L4012-L4014) · [August B L4407-4413](MASTER-BUILD-SPEC-2026-08.md#L4407-L4413) · [August D51 L5576-5580](MASTER-BUILD-SPEC-2026-08.md#L5576-L5580) · [August D63 L5791-5798](MASTER-BUILD-SPEC-2026-08.md#L5791-L5798) · [August D119 L6650-6657](MASTER-BUILD-SPEC-2026-08.md#L6650-L6657) · [August D155 L7180](MASTER-BUILD-SPEC-2026-08.md#L7180) · [August Q L7677-7683](MASTER-BUILD-SPEC-2026-08.md#L7677-L7683)
+- [ ] [D83.4](roadmap/december-index.txt#L613) Use high contrast · [August 96 L2760-2761](MASTER-BUILD-SPEC-2026-08.md#L2760-L2761) · [August 159 L3815-3821](MASTER-BUILD-SPEC-2026-08.md#L3815-L3821) · [August B L4407-4413](MASTER-BUILD-SPEC-2026-08.md#L4407-L4413) · [August D63 L5791-5798](MASTER-BUILD-SPEC-2026-08.md#L5791-L5798) · [August D66 L5836-5838](MASTER-BUILD-SPEC-2026-08.md#L5836-L5838) · [August D155 L7180](MASTER-BUILD-SPEC-2026-08.md#L7180)
 - [ ] [D83.5](roadmap/december-index.txt#L614) Scale text · [August 39 L1443](MASTER-BUILD-SPEC-2026-08.md#L1443) · [August 95 L2734-2738](MASTER-BUILD-SPEC-2026-08.md#L2734-L2738) · [August 159 L3815-3821](MASTER-BUILD-SPEC-2026-08.md#L3815-L3821) · [August D51 L5581-5583](MASTER-BUILD-SPEC-2026-08.md#L5581-L5583) · [August D63 L5783-5790](MASTER-BUILD-SPEC-2026-08.md#L5783-L5790) · [August D66 L5832-5835](MASTER-BUILD-SPEC-2026-08.md#L5832-L5835) · [August D68 L5858-5864](MASTER-BUILD-SPEC-2026-08.md#L5858-L5864) · [August D155 L7180](MASTER-BUILD-SPEC-2026-08.md#L7180)
 - [ ] [D83.6](roadmap/december-index.txt#L615) Replace drag with menu · [August 95 L2734-2738](MASTER-BUILD-SPEC-2026-08.md#L2734-L2738) · [August 159 L3815-3821](MASTER-BUILD-SPEC-2026-08.md#L3815-L3821) · [August D68 L5858-5864](MASTER-BUILD-SPEC-2026-08.md#L5858-L5864) · [August D154 L7169-7174](MASTER-BUILD-SPEC-2026-08.md#L7169-L7174)
 
@@ -932,14 +936,14 @@ Check — Keyboard users can finish every roster task.
 
 Check — A repeated request creates one result.
 
-- [ ] [X012.1](roadmap/december-index.txt#L734) See autosave status · [August 127 L3358-3360](MASTER-BUILD-SPEC-2026-08.md#L3358-L3360) · [August 128 L3368-3371](MASTER-BUILD-SPEC-2026-08.md#L3368-L3371) · [August D17 L4900-4904](MASTER-BUILD-SPEC-2026-08.md#L4900-L4904) · [Partial](../src/test/aussieRulesSaveRecovery.test.tsx) — Aussie Rules keeps the current browser session playable when backup fails, shows a warning and retries on the next action. Both game modes protect another tab’s progress. NBA, NFL, MLB and NHL player setup now reads back changes and offers an explicit retry. A newer setup in another tab takes precedence. Check remaining games and production devices.
-- [ ] [X012.2](roadmap/december-index.txt#L735) Retry failed write · [August 127 L3358-3360](MASTER-BUILD-SPEC-2026-08.md#L3358-L3360) · [August D17 L4900-4904](MASTER-BUILD-SPEC-2026-08.md#L4900-L4904) · [August D17 L4906-4907](MASTER-BUILD-SPEC-2026-08.md#L4906-L4907) · [August D51 L5581-5583](MASTER-BUILD-SPEC-2026-08.md#L5581-L5583) · [August D156 L7186-7190](MASTER-BUILD-SPEC-2026-08.md#L7186-L7190) · [Partial](../src/test/aussieRulesSaveRecovery.test.tsx) — Aussie Rules keeps the current browser session playable when backup fails, shows a warning and retries on the next action. Both game modes protect another tab’s progress. NBA, NFL, MLB and NHL player setup now reads back changes and offers an explicit retry. A newer setup in another tab takes precedence. Check remaining games and production devices.
+- [ ] [X012.1](roadmap/december-index.txt#L734) See autosave status · [August 0 L28-29](MASTER-BUILD-SPEC-2026-08.md#L28-L29) · [August 127 L3358-3360](MASTER-BUILD-SPEC-2026-08.md#L3358-L3360) · [August 128 L3368-3371](MASTER-BUILD-SPEC-2026-08.md#L3368-L3371) · [August 160 L3839-3843](MASTER-BUILD-SPEC-2026-08.md#L3839-L3843) · [August D17 L4900-4904](MASTER-BUILD-SPEC-2026-08.md#L4900-L4904) · [Partial](../src/test/aussieRulesSaveRecovery.test.tsx) — Aussie Rules keeps the current browser session playable when backup fails, shows a warning and retries on the next action. Both game modes protect another tab’s progress. NBA, NFL, MLB and NHL player setup now reads back changes and offers an explicit retry. A newer setup in another tab takes precedence. Check remaining games and production devices.
+- [ ] [X012.2](roadmap/december-index.txt#L735) Retry failed write · [August 127 L3358-3360](MASTER-BUILD-SPEC-2026-08.md#L3358-L3360) · [August 160 L3839-3843](MASTER-BUILD-SPEC-2026-08.md#L3839-L3843) · [August D17 L4900-4904](MASTER-BUILD-SPEC-2026-08.md#L4900-L4904) · [August D17 L4906-4907](MASTER-BUILD-SPEC-2026-08.md#L4906-L4907) · [August D51 L5581-5583](MASTER-BUILD-SPEC-2026-08.md#L5581-L5583) · [August D156 L7186-7190](MASTER-BUILD-SPEC-2026-08.md#L7186-L7190) · [Partial](../src/test/aussieRulesSaveRecovery.test.tsx) — Aussie Rules keeps the current browser session playable when backup fails, shows a warning and retries on the next action. Both game modes protect another tab’s progress. NBA, NFL, MLB and NHL player setup now reads back changes and offers an explicit retry. A newer setup in another tab takes precedence. Check remaining games and production devices.
 - [ ] [X012.3](roadmap/december-index.txt#L736) Copy anonymous error code · [August 127 L3349-3351](MASTER-BUILD-SPEC-2026-08.md#L3349-L3351) · [August 127 L3362](MASTER-BUILD-SPEC-2026-08.md#L3362) · [Local tests](../src/test/reportFailure.test.tsx) — Copy the error class and bundled script location from the recovery screen. If the browser blocks copying, select the code for manual copying. Report opens the existing form and sends nothing automatically. The admin queue distinguishes a general error class from an exact frame.
 - [ ] [X012.4](roadmap/december-index.txt#L737) Dismiss success toast
 - [ ] [X012.5](roadmap/december-index.txt#L738) Expand rules error · [August D51 L5581-5583](MASTER-BUILD-SPEC-2026-08.md#L5581-L5583)
 - [ ] [X012.6](roadmap/december-index.txt#L739) Reopen last notice
-- [ ] [X012.7](roadmap/december-index.txt#L740) Review conflict versions · [August 129 L3386-3390](MASTER-BUILD-SPEC-2026-08.md#L3386-L3390)
-- [ ] [X012.8](roadmap/december-index.txt#L741) Retry offline queue · [August 15 L713-719](MASTER-BUILD-SPEC-2026-08.md#L713-L719) · [August 129 L3386-3390](MASTER-BUILD-SPEC-2026-08.md#L3386-L3390) · [August 129 L3392-3394](MASTER-BUILD-SPEC-2026-08.md#L3392-L3394) · [August D17 L4906-4907](MASTER-BUILD-SPEC-2026-08.md#L4906-L4907)
+- [ ] [X012.7](roadmap/december-index.txt#L740) Review conflict versions · [August 0 L28-29](MASTER-BUILD-SPEC-2026-08.md#L28-L29) · [August 4 L194-200](MASTER-BUILD-SPEC-2026-08.md#L194-L200) · [August 129 L3386-3390](MASTER-BUILD-SPEC-2026-08.md#L3386-L3390) · [August 160 L3849-3855](MASTER-BUILD-SPEC-2026-08.md#L3849-L3855) · [August 161 L3900-3903](MASTER-BUILD-SPEC-2026-08.md#L3900-L3903)
+- [ ] [X012.8](roadmap/december-index.txt#L741) Retry offline queue · [August 15 L713-719](MASTER-BUILD-SPEC-2026-08.md#L713-L719) · [August 129 L3386-3390](MASTER-BUILD-SPEC-2026-08.md#L3386-L3390) · [August 129 L3392-3394](MASTER-BUILD-SPEC-2026-08.md#L3392-L3394) · [August 160 L3849-3855](MASTER-BUILD-SPEC-2026-08.md#L3849-L3855) · [August D17 L4906-4907](MASTER-BUILD-SPEC-2026-08.md#L4906-L4907)
 
 ## Profiles, comparison and data presentation
 
@@ -950,7 +954,7 @@ August [13 · Profile system](MASTER-BUILD-SPEC-2026-08.md#L609) · [39 · Squad
 ### D07 · Tables
 
 - [ ] [D07.1](roadmap/december-index.txt#L78) Pin player names · [August 95 L2745](MASTER-BUILD-SPEC-2026-08.md#L2745)
-- [ ] [D07.2](roadmap/december-index.txt#L79) Sort by two fields · [August 96 L2758](MASTER-BUILD-SPEC-2026-08.md#L2758)
+- [ ] [D07.2](roadmap/december-index.txt#L79) Sort by two fields · [August 96 L2758](MASTER-BUILD-SPEC-2026-08.md#L2758) · [August 113 L3083-3086](MASTER-BUILD-SPEC-2026-08.md#L3083-L3086)
 - [ ] [D07.3](roadmap/december-index.txt#L80) Switch totals to rates
 - [ ] [D07.4](roadmap/december-index.txt#L81) Set minimum sample
 - [ ] [D07.5](roadmap/december-index.txt#L82) Save a custom view
@@ -965,7 +969,7 @@ Check — Back restores the original minute and scroll position.
 - [ ] [X004.3](roadmap/december-index.txt#L656) Pin comparison
 - [ ] [X004.4](roadmap/december-index.txt#L657) Flip comparison sides
 - [ ] [X004.5](roadmap/december-index.txt#L658) Expand full name
-- [ ] [X004.6](roadmap/december-index.txt#L659) Inspect data provenance · [August 6 L280-284](MASTER-BUILD-SPEC-2026-08.md#L280-L284) · [August D79 L6024-6027](MASTER-BUILD-SPEC-2026-08.md#L6024-L6027)
+- [ ] [X004.6](roadmap/december-index.txt#L659) Inspect data provenance · [August 0 L24-27](MASTER-BUILD-SPEC-2026-08.md#L24-L27) · [August 6 L280-284](MASTER-BUILD-SPEC-2026-08.md#L280-L284) · [August 119 L3173-3177](MASTER-BUILD-SPEC-2026-08.md#L3173-L3177) · [August 171 L4084-4087](MASTER-BUILD-SPEC-2026-08.md#L4084-L4087) · [August B L4309-4318](MASTER-BUILD-SPEC-2026-08.md#L4309-L4318) · [August D79 L6024-6027](MASTER-BUILD-SPEC-2026-08.md#L6024-L6027)
 - [ ] [X004.7](roadmap/december-index.txt#L660) Copy sandbox player code
 - [ ] [X004.8](roadmap/december-index.txt#L661) Return to event
 
@@ -973,8 +977,8 @@ Check — Back restores the original minute and scroll position.
 
 Check — Bulk action shows the actual number affected across pages.
 
-- [ ] [X005.1](roadmap/december-index.txt#L664) Search without accents · [Partial](../src/test/clubManagerFindPlayer.test.tsx) — Club Manager matches accents and reordered names, lists loans out separately, shows hidden matches and reaches players past the first 50. Squad results lead to the current market or free agents. The original missing-player report lacks the names and starting era. Check other lists and the option to exclude loans.
-- [ ] [X005.2](roadmap/december-index.txt#L665) Filter multiple positions · [August 6 L265-274](MASTER-BUILD-SPEC-2026-08.md#L265-L274) · [August D72 L5916-5920](MASTER-BUILD-SPEC-2026-08.md#L5916-L5920)
+- [ ] [X005.1](roadmap/december-index.txt#L664) Search without accents · [August 113 L3083-3086](MASTER-BUILD-SPEC-2026-08.md#L3083-L3086) · [August H L7417-7422](MASTER-BUILD-SPEC-2026-08.md#L7417-L7422) · [Partial](../src/test/clubManagerFindPlayer.test.tsx) — Club Manager matches accents and reordered names, lists loans out separately, shows hidden matches and reaches players past the first 50. Squad results lead to the current market or free agents. The original missing-player report lacks the names and starting era. Check other lists and the option to exclude loans.
+- [ ] [X005.2](roadmap/december-index.txt#L665) Filter multiple positions · [August 6 L265-274](MASTER-BUILD-SPEC-2026-08.md#L265-L274) · [August 113 L3083-3086](MASTER-BUILD-SPEC-2026-08.md#L3083-L3086) · [August D72 L5916-5920](MASTER-BUILD-SPEC-2026-08.md#L5916-L5920) · [August H L7424-7431](MASTER-BUILD-SPEC-2026-08.md#L7424-L7431)
 - [ ] [X005.3](roadmap/december-index.txt#L666) Include loans · [Partial](../src/test/clubManagerFindPlayer.test.tsx) — Club Manager matches accents and reordered names, lists loans out separately, shows hidden matches and reaches players past the first 50. Squad results lead to the current market or free agents. The original missing-player report lacks the names and starting era. Check other lists and the option to exclude loans.
 - [ ] [X005.4](roadmap/december-index.txt#L667) Exclude injured athletes
 - [ ] [X005.5](roadmap/december-index.txt#L668) Hide unaffordable targets
@@ -989,7 +993,7 @@ Check — A zero denominator renders unavailable, distinct from a real zero.
 - [ ] [X006.1](roadmap/december-index.txt#L674) Choose per-90 or per-game
 - [ ] [X006.2](roadmap/december-index.txt#L675) Toggle playoffs
 - [ ] [X006.3](roadmap/december-index.txt#L676) Split home and away
-- [ ] [X006.4](roadmap/december-index.txt#L677) View rolling form · [August 39 L1431](MASTER-BUILD-SPEC-2026-08.md#L1431) · [August 39 L1435-1436](MASTER-BUILD-SPEC-2026-08.md#L1435-L1436) · [August D23 L5006](MASTER-BUILD-SPEC-2026-08.md#L5006) · [Partial](../src/components/club-manager/SquadScreen.tsx) — Club Manager can compare season averages and the most recent five rated appearances. The list reports sample sizes, keeps missing grades last and shows the form adjustment behind the match rating. Check equivalent filters in other sports.
+- [ ] [X006.4](roadmap/december-index.txt#L677) View rolling form · [August 39 L1431](MASTER-BUILD-SPEC-2026-08.md#L1431) · [August 39 L1435-1436](MASTER-BUILD-SPEC-2026-08.md#L1435-L1436) · [August D23 L5006](MASTER-BUILD-SPEC-2026-08.md#L5006) · [Partial](../src/components/club-manager/SquadScreen.tsx) — Club Manager can compare season averages and the most recent five rated appearances. The list reports sample sizes, keeps missing grades last and shows the form adjustment behind the match rating. Check equivalent filters in other sports. On both phone and desktop, three starters rated 78 showed 80, 76 and 78 in Squad and Tactics. The last player had only two ratings. The base ratings, grades and values survived reload. Replaying 48 fixtures at three levels of form changed 28 scorelines and seven outcomes. All 1,584 individual form records matched the squad and sale estimate. A repeat and the combined branches produced identical totals.
 - [ ] [X006.5](roadmap/december-index.txt#L678) Remove garbage time where defined
 - [ ] [X006.6](roadmap/december-index.txt#L679) Inspect denominator · [August 39 L1431](MASTER-BUILD-SPEC-2026-08.md#L1431)
 - [ ] [X006.7](roadmap/december-index.txt#L680) Explain rounding
@@ -1025,7 +1029,7 @@ August [4 · Development strategy: reusable engines](MASTER-BUILD-SPEC-2026-08.m
 - [ ] [D04.1](roadmap/december-index.txt#L57) Choose player or front office · [August D45 L5475-5480](MASTER-BUILD-SPEC-2026-08.md#L5475-L5480)
 - [ ] [D04.2](roadmap/december-index.txt#L58) Delegate routine tasks
 - [ ] [D04.3](roadmap/december-index.txt#L59) Set stop conditions
-- [ ] [D04.4](roadmap/december-index.txt#L60) Choose text or visual recap
+- [ ] [D04.4](roadmap/december-index.txt#L60) Choose text or visual recap · [August A L4263-4270](MASTER-BUILD-SPEC-2026-08.md#L4263-L4270)
 - [ ] [D04.5](roadmap/december-index.txt#L61) Toggle hidden scouting
 - [ ] [D04.6](roadmap/december-index.txt#L62) Change units and date format
 
@@ -1069,7 +1073,7 @@ August [58 · Draft night presentation](MASTER-BUILD-SPEC-2026-08.md#L1910) · [
 
 ### D31 · Draft night
 
-- [ ] [D31.1](roadmap/december-index.txt#L246) Trade up or down · [August 59 L1941-1942](MASTER-BUILD-SPEC-2026-08.md#L1941-L1942) · [August 61 L1981](MASTER-BUILD-SPEC-2026-08.md#L1981)
+- [ ] [D31.1](roadmap/december-index.txt#L246) Trade up or down · [August 3 L141-145](MASTER-BUILD-SPEC-2026-08.md#L141-L145) · [August 59 L1941-1942](MASTER-BUILD-SPEC-2026-08.md#L1941-L1942) · [August 61 L1981](MASTER-BUILD-SPEC-2026-08.md#L1981)
 - [ ] [D31.2](roadmap/december-index.txt#L247) Shop current pick · [August 61 L1981](MASTER-BUILD-SPEC-2026-08.md#L1981)
 - [ ] [D31.3](roadmap/december-index.txt#L248) Pause on target selection · [August 58 L1920-1923](MASTER-BUILD-SPEC-2026-08.md#L1920-L1923) · [August 58 L1932-1932](MASTER-BUILD-SPEC-2026-08.md#L1932)
 - [ ] [D31.4](roadmap/december-index.txt#L249) Select best fit · [August 58 L1920-1923](MASTER-BUILD-SPEC-2026-08.md#L1920-L1923) · [August 60 L1965-1966](MASTER-BUILD-SPEC-2026-08.md#L1965-L1966) · [August 61 L1981](MASTER-BUILD-SPEC-2026-08.md#L1981) · [August 62 L2008](MASTER-BUILD-SPEC-2026-08.md#L2008) · [August 63 L2022](MASTER-BUILD-SPEC-2026-08.md#L2022)
@@ -1083,7 +1087,7 @@ August [58 · Draft night presentation](MASTER-BUILD-SPEC-2026-08.md#L1910) · [
 - [ ] [D32.3](roadmap/december-index.txt#L255) Lock protected assets · [August 61 L1989](MASTER-BUILD-SPEC-2026-08.md#L1989)
 - [ ] [D32.4](roadmap/december-index.txt#L256) Require a position back · [August 61 L1989](MASTER-BUILD-SPEC-2026-08.md#L1989)
 - [ ] [D32.5](roadmap/december-index.txt#L257) Compare legal packages · [August 59 L1941-1942](MASTER-BUILD-SPEC-2026-08.md#L1941-L1942) · [August 60 L1963-1963](MASTER-BUILD-SPEC-2026-08.md#L1963) · [August 61 L1989](MASTER-BUILD-SPEC-2026-08.md#L1989) · [August 141 L3589-3593](MASTER-BUILD-SPEC-2026-08.md#L3589-L3593)
-- [ ] [D32.6](roadmap/december-index.txt#L258) Save a search alert
+- [ ] [D32.6](roadmap/december-index.txt#L258) Save a search alert · [August D126 L6741-6748](MASTER-BUILD-SPEC-2026-08.md#L6741-L6748)
 
 ### D33 · Trade desk
 
@@ -1394,7 +1398,7 @@ Check — A withdrawn offer correctly releases only its own allocation.
 
 - [ ] [X052.1](roadmap/december-index.txt#L1134) Filter uncommitted athletes · [August 57 L1881-1882](MASTER-BUILD-SPEC-2026-08.md#L1881-L1882) · [August D92 L6218-6222](MASTER-BUILD-SPEC-2026-08.md#L6218-L6222)
 - [ ] [X052.2](roadmap/december-index.txt#L1135) Compare family priorities · [August D92 L6208-6214](MASTER-BUILD-SPEC-2026-08.md#L6208-L6214)
-- [ ] [X052.3](roadmap/december-index.txt#L1136) Send staff visit · [August 57 L1881-1882](MASTER-BUILD-SPEC-2026-08.md#L1881-L1882)
+- [ ] [X052.3](roadmap/december-index.txt#L1136) Send staff visit · [August 3 L141-145](MASTER-BUILD-SPEC-2026-08.md#L141-L145) · [August 57 L1881-1882](MASTER-BUILD-SPEC-2026-08.md#L1881-L1882)
 - [ ] [X052.4](roadmap/december-index.txt#L1137) Pitch playing time · [August 57 L1881-1882](MASTER-BUILD-SPEC-2026-08.md#L1881-L1882)
 - [ ] [X052.5](roadmap/december-index.txt#L1138) Withdraw pitch
 - [ ] [X052.6](roadmap/december-index.txt#L1139) Schedule rivalry weekend · [August 57 L1891-1892](MASTER-BUILD-SPEC-2026-08.md#L1891-L1892) · [August D91 L6193-6197](MASTER-BUILD-SPEC-2026-08.md#L6193-L6197)
@@ -1900,16 +1904,16 @@ August [51 · Player life](MASTER-BUILD-SPEC-2026-08.md#L1752) · [53 · Media /
 - [ ] [D66.3](roadmap/december-index.txt#L493) Mentor a rookie · [August 54 L1819-1822](MASTER-BUILD-SPEC-2026-08.md#L1819-L1822)
 - [ ] [D66.4](roadmap/december-index.txt#L494) Reconcile with former coach · [August 54 L1819-1822](MASTER-BUILD-SPEC-2026-08.md#L1819-L1822) · [August D85 L6113-6114](MASTER-BUILD-SPEC-2026-08.md#L6113-L6114)
 - [ ] [D66.5](roadmap/december-index.txt#L495) Discuss relocation · [August 51 L1756-1757](MASTER-BUILD-SPEC-2026-08.md#L1756-L1757) · [August 54 L1839-1841](MASTER-BUILD-SPEC-2026-08.md#L1839-L1841) · [Partial](../src/test/phoneLanguage.test.tsx) — A professional with a partner can discuss changing clubs, affecting the relationship, morale and agent opportunities. Check longer-term commitments and shared household changes after signing.
-- [ ] [D66.6](roadmap/december-index.txt#L496) Maintain friendships after trade · [August 51 L1756-1757](MASTER-BUILD-SPEC-2026-08.md#L1756-L1757) · [August D85 L6106-6108](MASTER-BUILD-SPEC-2026-08.md#L6106-L6108)
+- [ ] [D66.6](roadmap/december-index.txt#L496) Maintain friendships after trade · [August 51 L1756-1757](MASTER-BUILD-SPEC-2026-08.md#L1756-L1757) · [August B L4356-4363](MASTER-BUILD-SPEC-2026-08.md#L4356-L4363) · [August D85 L6106-6108](MASTER-BUILD-SPEC-2026-08.md#L6106-L6108)
 
 ### D67 · Reputation
 
-- [ ] [D67.1](roadmap/december-index.txt#L498) Answer a difficult question · [August 54 L1823-1825](MASTER-BUILD-SPEC-2026-08.md#L1823-L1825) · [August 148 L3661-3664](MASTER-BUILD-SPEC-2026-08.md#L3661-L3664) · [August D85 L6109-6110](MASTER-BUILD-SPEC-2026-08.md#L6109-L6110) · [August D96 L6267-6269](MASTER-BUILD-SPEC-2026-08.md#L6267-L6269)
+- [ ] [D67.1](roadmap/december-index.txt#L498) Answer a difficult question · [August 54 L1823-1825](MASTER-BUILD-SPEC-2026-08.md#L1823-L1825) · [August 148 L3661-3664](MASTER-BUILD-SPEC-2026-08.md#L3661-L3664) · [August B L4356-4363](MASTER-BUILD-SPEC-2026-08.md#L4356-L4363) · [August D85 L6109-6110](MASTER-BUILD-SPEC-2026-08.md#L6109-L6110) · [August D96 L6267-6269](MASTER-BUILD-SPEC-2026-08.md#L6267-L6269)
 - [ ] [D67.2](roadmap/december-index.txt#L499) Challenge a false rumor · [August 51 L1763-1764](MASTER-BUILD-SPEC-2026-08.md#L1763-L1764) · [August 53 L1796-1796](MASTER-BUILD-SPEC-2026-08.md#L1796) · [August 53 L1803-1803](MASTER-BUILD-SPEC-2026-08.md#L1803) · [August D85 L6111-6112](MASTER-BUILD-SPEC-2026-08.md#L6111-L6112) · [August D87 L6140-6143](MASTER-BUILD-SPEC-2026-08.md#L6140-L6143)
 - [ ] [D67.3](roadmap/december-index.txt#L500) Credit a teammate
-- [ ] [D67.4](roadmap/december-index.txt#L501) Accept a local partnership · [August 52 L1782-1782](MASTER-BUILD-SPEC-2026-08.md#L1782) · [August D85 L6109-6110](MASTER-BUILD-SPEC-2026-08.md#L6109-L6110) · [August D96 L6267-6269](MASTER-BUILD-SPEC-2026-08.md#L6267-L6269)
+- [ ] [D67.4](roadmap/december-index.txt#L501) Accept a local partnership · [August 52 L1782-1782](MASTER-BUILD-SPEC-2026-08.md#L1782) · [August B L4356-4363](MASTER-BUILD-SPEC-2026-08.md#L4356-L4363) · [August D85 L6109-6110](MASTER-BUILD-SPEC-2026-08.md#L6109-L6110) · [August D96 L6267-6269](MASTER-BUILD-SPEC-2026-08.md#L6267-L6269)
 - [ ] [D67.5](roadmap/december-index.txt#L502) Organize community event
-- [ ] [D67.6](roadmap/december-index.txt#L503) Review stakeholder reactions · [August 52 L1784-1786](MASTER-BUILD-SPEC-2026-08.md#L1784-L1786) · [August 53 L1797-1799](MASTER-BUILD-SPEC-2026-08.md#L1797-L1799) · [August 54 L1823-1825](MASTER-BUILD-SPEC-2026-08.md#L1823-L1825) · [August 55 L1852-1856](MASTER-BUILD-SPEC-2026-08.md#L1852-L1856) · [August 148 L3661-3664](MASTER-BUILD-SPEC-2026-08.md#L3661-L3664) · [August D32 L5243-5248](MASTER-BUILD-SPEC-2026-08.md#L5243-L5248) · [August D85 L6109-6110](MASTER-BUILD-SPEC-2026-08.md#L6109-L6110) · [August D85 L6113-6114](MASTER-BUILD-SPEC-2026-08.md#L6113-L6114) · [August D87 L6140-6143](MASTER-BUILD-SPEC-2026-08.md#L6140-L6143) · [August D88 L6149-6154](MASTER-BUILD-SPEC-2026-08.md#L6149-L6154)
+- [ ] [D67.6](roadmap/december-index.txt#L503) Review stakeholder reactions · [August 52 L1784-1786](MASTER-BUILD-SPEC-2026-08.md#L1784-L1786) · [August 53 L1797-1799](MASTER-BUILD-SPEC-2026-08.md#L1797-L1799) · [August 54 L1823-1825](MASTER-BUILD-SPEC-2026-08.md#L1823-L1825) · [August 55 L1852-1856](MASTER-BUILD-SPEC-2026-08.md#L1852-L1856) · [August 148 L3661-3664](MASTER-BUILD-SPEC-2026-08.md#L3661-L3664) · [August D32 L5243-5248](MASTER-BUILD-SPEC-2026-08.md#L5243-L5248) · [August D85 L6109-6110](MASTER-BUILD-SPEC-2026-08.md#L6109-L6110) · [August D85 L6113-6114](MASTER-BUILD-SPEC-2026-08.md#L6113-L6114) · [August D87 L6140-6143](MASTER-BUILD-SPEC-2026-08.md#L6140-L6143) · [August D88 L6149-6154](MASTER-BUILD-SPEC-2026-08.md#L6149-L6154) · [August P L7633-7638](MASTER-BUILD-SPEC-2026-08.md#L7633-L7638)
 
 ### X092 · Early life
 
@@ -2010,7 +2014,7 @@ August [52 · Sponsorships / brand](MASTER-BUILD-SPEC-2026-08.md#L1775) · [80 �
 
 ### D68 · Personal finances
 
-- [ ] [D68.1](roadmap/december-index.txt#L505) Inspect take-home game income · [August 51 L1765-1766](MASTER-BUILD-SPEC-2026-08.md#L1765-L1766) · [August D85 L6116](MASTER-BUILD-SPEC-2026-08.md#L6116)
+- [ ] [D68.1](roadmap/december-index.txt#L505) Inspect take-home game income · [August 3 L141-145](MASTER-BUILD-SPEC-2026-08.md#L141-L145) · [August 51 L1765-1766](MASTER-BUILD-SPEC-2026-08.md#L1765-L1766) · [August D85 L6116](MASTER-BUILD-SPEC-2026-08.md#L6116)
 - [ ] [D68.2](roadmap/december-index.txt#L506) Compare housing costs · [August 51 L1758-1758](MASTER-BUILD-SPEC-2026-08.md#L1758)
 - [ ] [D68.3](roadmap/december-index.txt#L507) Lease training space
 - [ ] [D68.4](roadmap/december-index.txt#L508) Budget for travel · [August 51 L1759-1760](MASTER-BUILD-SPEC-2026-08.md#L1759-L1760)
@@ -2159,9 +2163,9 @@ August [71 · Sports Bingo](MASTER-BUILD-SPEC-2026-08.md#L2208) · [99 · Sports
 
 ### D73 · Bingo
 
-- [ ] [D73.1](roadmap/december-index.txt#L540) Inspect criterion definition / [X106.1](roadmap/december-index.txt#L1674) Inspect row definition / [X106.2](roadmap/december-index.txt#L1675) Inspect column definition · [August 18 L802-807](MASTER-BUILD-SPEC-2026-08.md#L802-L807) · [August 71 L2210-2218](MASTER-BUILD-SPEC-2026-08.md#L2210-L2218) · [August 112 L3063-3067](MASTER-BUILD-SPEC-2026-08.md#L3063-L3067)
+- [ ] [D73.1](roadmap/december-index.txt#L540) Inspect criterion definition / [X106.1](roadmap/december-index.txt#L1674) Inspect row definition / [X106.2](roadmap/december-index.txt#L1675) Inspect column definition · [August 18 L802-807](MASTER-BUILD-SPEC-2026-08.md#L802-L807) · [August 71 L2210-2218](MASTER-BUILD-SPEC-2026-08.md#L2210-L2218) · [August 112 L3063-3067](MASTER-BUILD-SPEC-2026-08.md#L3063-L3067) · [August E3 L7320-7324](MASTER-BUILD-SPEC-2026-08.md#L7320-L7324) · [August P L7644-7648](MASTER-BUILD-SPEC-2026-08.md#L7644-L7648)
 - [ ] [D73.2](roadmap/december-index.txt#L541) Search aliases / [X106.3](roadmap/december-index.txt#L1676) Show alternate names · [August 6 L280-284](MASTER-BUILD-SPEC-2026-08.md#L280-L284)
-- [ ] [D73.3](roadmap/december-index.txt#L542) Preview eligibility · [August 6 L265-274](MASTER-BUILD-SPEC-2026-08.md#L265-L274) · [August 6 L280-284](MASTER-BUILD-SPEC-2026-08.md#L280-L284) · [August 71 L2210-2218](MASTER-BUILD-SPEC-2026-08.md#L2210-L2218) · [August 71 L2220-2221](MASTER-BUILD-SPEC-2026-08.md#L2220-L2221) · [August D14 L4847-4851](MASTER-BUILD-SPEC-2026-08.md#L4847-L4851) · [August D14 L4852-4854](MASTER-BUILD-SPEC-2026-08.md#L4852-L4854) · [August D72 L5922-5923](MASTER-BUILD-SPEC-2026-08.md#L5922-L5923) · [August D73 L5929-5937](MASTER-BUILD-SPEC-2026-08.md#L5929-L5937)
+- [ ] [D73.3](roadmap/december-index.txt#L542) Preview eligibility · [August 6 L265-274](MASTER-BUILD-SPEC-2026-08.md#L265-L274) · [August 6 L280-284](MASTER-BUILD-SPEC-2026-08.md#L280-L284) · [August 71 L2210-2218](MASTER-BUILD-SPEC-2026-08.md#L2210-L2218) · [August 71 L2220-2221](MASTER-BUILD-SPEC-2026-08.md#L2220-L2221) · [August B L4376-4385](MASTER-BUILD-SPEC-2026-08.md#L4376-L4385) · [August D14 L4847-4851](MASTER-BUILD-SPEC-2026-08.md#L4847-L4851) · [August D14 L4852-4854](MASTER-BUILD-SPEC-2026-08.md#L4852-L4854) · [August D72 L5922-5923](MASTER-BUILD-SPEC-2026-08.md#L5922-L5923) · [August D73 L5929-5937](MASTER-BUILD-SPEC-2026-08.md#L5929-L5937) · [August E2 L7314-7317](MASTER-BUILD-SPEC-2026-08.md#L7314-L7317)
 - [ ] [D73.4](roadmap/december-index.txt#L543) Challenge disputed cell
 - [ ] [D73.5](roadmap/december-index.txt#L544) Reveal supporting season · [Partial](../src/test/playerBingoClubRotation.test.ts) — Football placements can show the latest matching club season and its recorded totals. Check unknown years and dismissals credited outside club records separately. Dated evidence for other criteria remains open.
 - [ ] [D73.6](roadmap/december-index.txt#L545) Retry with same board · [August D105 L6426-6431](MASTER-BUILD-SPEC-2026-08.md#L6426-L6431) · [Partial](../src/test/retroBingoPage.test.tsx) — Replay the same 2005–06 deal for practice without another score credit. Check other boards and server-issued challenges separately.
@@ -2200,7 +2204,7 @@ August [68 · NBA Stat Line](MASTER-BUILD-SPEC-2026-08.md#L2123) · [72 · Searc
 - [ ] [D75.3](roadmap/december-index.txt#L556) Use one optional swap
 - [ ] [D75.4](roadmap/december-index.txt#L557) Compare final order
 - [ ] [D75.5](roadmap/december-index.txt#L558) Review ranking metric
-- [ ] [D75.6](roadmap/december-index.txt#L559) Share spoiler-free result · [August 102 L2881-2888](MASTER-BUILD-SPEC-2026-08.md#L2881-L2888)
+- [ ] [D75.6](roadmap/december-index.txt#L559) Share spoiler-free result · [August 1 L64-65](MASTER-BUILD-SPEC-2026-08.md#L64-L65) · [August 102 L2881-2888](MASTER-BUILD-SPEC-2026-08.md#L2881-L2888) · [August 174 L4149-4157](MASTER-BUILD-SPEC-2026-08.md#L4149-L4157) · [August B L4326-4329](MASTER-BUILD-SPEC-2026-08.md#L4326-L4329) · [August D121 L6676-6681](MASTER-BUILD-SPEC-2026-08.md#L6676-L6681) · [August I L7444-7447](MASTER-BUILD-SPEC-2026-08.md#L7444-L7447)
 
 ### X107 · Timed games
 
@@ -2213,18 +2217,18 @@ Check — Background tab handling is disclosed before a ranked run.
 - [ ] [X107.5](roadmap/december-index.txt#L1688) Return to missed prompt
 - [ ] [X107.6](roadmap/december-index.txt#L1689) Accept multiword answers · [August 112 L3072-3074](MASTER-BUILD-SPEC-2026-08.md#L3072-L3074)
 - [ ] [X107.7](roadmap/december-index.txt#L1690) Show time earned
-- [ ] [X107.8](roadmap/december-index.txt#L1691) Inspect rarity sample · [August 74 L2276-2277](MASTER-BUILD-SPEC-2026-08.md#L2276-L2277) · [August 74 L2279-2284](MASTER-BUILD-SPEC-2026-08.md#L2279-L2284)
+- [ ] [X107.8](roadmap/december-index.txt#L1691) Inspect rarity sample · [August 1 L58-62](MASTER-BUILD-SPEC-2026-08.md#L58-L62) · [August 3 L150-154](MASTER-BUILD-SPEC-2026-08.md#L150-L154) · [August 74 L2276-2277](MASTER-BUILD-SPEC-2026-08.md#L2276-L2277) · [August 74 L2279-2284](MASTER-BUILD-SPEC-2026-08.md#L2279-L2284) · [August E2 L7314-7317](MASTER-BUILD-SPEC-2026-08.md#L7314-L7317)
 
 ### X108 · Guessing games
 
 Check — Multiple valid answers are accepted under the displayed definition.
 
-- [ ] [X108.1](roadmap/december-index.txt#L1694) Reveal silhouette clue
-- [ ] [X108.2](roadmap/december-index.txt#L1695) Reveal career path
+- [ ] [X108.1](roadmap/december-index.txt#L1694) Reveal silhouette clue · [August 1 L58-62](MASTER-BUILD-SPEC-2026-08.md#L58-L62)
+- [ ] [X108.2](roadmap/december-index.txt#L1695) Reveal career path · [August 1 L52-57](MASTER-BUILD-SPEC-2026-08.md#L52-L57) · [August E2 L7309-7313](MASTER-BUILD-SPEC-2026-08.md#L7309-L7313)
 - [ ] [X108.3](roadmap/december-index.txt#L1696) Choose next clue
 - [ ] [X108.4](roadmap/december-index.txt#L1697) Show direction arrows
 - [ ] [X108.5](roadmap/december-index.txt#L1698) Compare age at cutoff · [August 108 L3013-3015](MASTER-BUILD-SPEC-2026-08.md#L3013-L3015)
-- [ ] [X108.6](roadmap/december-index.txt#L1699) Track guesses left
+- [ ] [X108.6](roadmap/december-index.txt#L1699) Track guesses left · [August E2 L7305-7308](MASTER-BUILD-SPEC-2026-08.md#L7305-L7308)
 - [ ] [X108.7](roadmap/december-index.txt#L1700) Hide friend spoilers
 - [ ] [X108.8](roadmap/december-index.txt#L1701) View valid alternatives · [August 106 L2986-2990](MASTER-BUILD-SPEC-2026-08.md#L2986-L2990) · [August 107 L2996-3000](MASTER-BUILD-SPEC-2026-08.md#L2996-L3000)
 
@@ -2235,11 +2239,11 @@ Check — Shuffle leaves solution IDs unchanged.
 - [ ] [X109.1](roadmap/december-index.txt#L1704) Shuffle tiles
 - [ ] [X109.2](roadmap/december-index.txt#L1705) Deselect group
 - [ ] [X109.3](roadmap/december-index.txt#L1706) Clear selection
-- [ ] [X109.4](roadmap/december-index.txt#L1707) Show near miss · [Partial](../src/test/hockeyGridReview.test.tsx) — Hockey Grid distinguishes missing row, column, neither and split namesake matches. Classic Soccer Grid recognizes a specific failed clue only from a matching record response. Check remaining grid and connections games.
+- [ ] [X109.4](roadmap/december-index.txt#L1707) Show near miss · [August 1 L52-57](MASTER-BUILD-SPEC-2026-08.md#L52-L57) · [August E2 L7305-7308](MASTER-BUILD-SPEC-2026-08.md#L7305-L7308) · [Partial](../src/test/hockeyGridReview.test.tsx) — Hockey Grid distinguishes missing row, column, neither and split namesake matches. Classic Soccer Grid recognizes a specific failed clue only from a matching record response. Check remaining grid and connections games.
 - [ ] [X109.5](roadmap/december-index.txt#L1708) Inspect remaining lives
 - [ ] [X109.6](roadmap/december-index.txt#L1709) Open category reasoning · [Partial](../src/test/gridAnswerReview.test.tsx) — Classic Soccer Grid and Hockey Grid explain the last ruling, both clues and the impact on guesses. Further work includes source evidence and category reasoning in Connections.
 - [ ] [X109.7](roadmap/december-index.txt#L1710) Replay alternate puzzle · [August 109 L3032-3035](MASTER-BUILD-SPEC-2026-08.md#L3032-L3035)
-- [ ] [X109.8](roadmap/december-index.txt#L1711) Challenge ambiguous grouping · [August 107 L2996-3000](MASTER-BUILD-SPEC-2026-08.md#L2996-L3000)
+- [ ] [X109.8](roadmap/december-index.txt#L1711) Challenge ambiguous grouping · [August 107 L2996-3000](MASTER-BUILD-SPEC-2026-08.md#L2996-L3000) · [August E2 L7305-7308](MASTER-BUILD-SPEC-2026-08.md#L7305-L7308)
 
 ### X111 · Bracket games
 
@@ -2262,7 +2266,7 @@ August [69 · Universal draft engine](MASTER-BUILD-SPEC-2026-08.md#L2161) · [70
 
 ### D76 · Draft duel
 
-- [ ] [D76.1](roadmap/december-index.txt#L561) Choose snake order · [August 69 L2163-2171](MASTER-BUILD-SPEC-2026-08.md#L2163-L2171)
+- [ ] [D76.1](roadmap/december-index.txt#L561) Choose snake order · [August 2 L95-100](MASTER-BUILD-SPEC-2026-08.md#L95-L100) · [August 3 L150-154](MASTER-BUILD-SPEC-2026-08.md#L150-L154) · [August 3 L155-158](MASTER-BUILD-SPEC-2026-08.md#L155-L158) · [August 4 L189-193](MASTER-BUILD-SPEC-2026-08.md#L189-L193) · [August 69 L2163-2171](MASTER-BUILD-SPEC-2026-08.md#L2163-L2171) · [August B L4376-4385](MASTER-BUILD-SPEC-2026-08.md#L4376-L4385) · [August E3 L7320-7324](MASTER-BUILD-SPEC-2026-08.md#L7320-L7324) · [August P L7644-7648](MASTER-BUILD-SPEC-2026-08.md#L7644-L7648)
 - [ ] [D76.2](roadmap/december-index.txt#L562) Ban a category
 - [ ] [D76.3](roadmap/december-index.txt#L563) Steal with preset limits
 - [ ] [D76.4](roadmap/december-index.txt#L564) Hide local opponent picks
@@ -2287,11 +2291,11 @@ Check — A shared item can belong to saved squads without being duplicated.
 Check — An expired timer and manual pick cannot consume two slots.
 
 - [ ] [X110.1](roadmap/december-index.txt#L1714) Choose hidden picks
-- [ ] [X110.2](roadmap/december-index.txt#L1715) Set pick timer · [August D101 L6354-6358](MASTER-BUILD-SPEC-2026-08.md#L6354-L6358)
+- [ ] [X110.2](roadmap/december-index.txt#L1715) Set pick timer · [August D101 L6354-6358](MASTER-BUILD-SPEC-2026-08.md#L6354-L6358) · [August D111 L6523-6530](MASTER-BUILD-SPEC-2026-08.md#L6523-L6530)
 - [ ] [X110.3](roadmap/december-index.txt#L1716) Allow one veto
-- [ ] [X110.4](roadmap/december-index.txt#L1717) Set budget · [August 69 L2175-2184](MASTER-BUILD-SPEC-2026-08.md#L2175-L2184) · [August D101 L6354-6358](MASTER-BUILD-SPEC-2026-08.md#L6354-L6358)
-- [ ] [X110.5](roadmap/december-index.txt#L1718) Auto-pick on timeout
-- [ ] [X110.6](roadmap/december-index.txt#L1719) Review draft order
+- [ ] [X110.4](roadmap/december-index.txt#L1717) Set budget · [August 69 L2175-2184](MASTER-BUILD-SPEC-2026-08.md#L2175-L2184) · [August 113 L3087-3088](MASTER-BUILD-SPEC-2026-08.md#L3087-L3088) · [August D101 L6354-6358](MASTER-BUILD-SPEC-2026-08.md#L6354-L6358) · [August D111 L6523-6530](MASTER-BUILD-SPEC-2026-08.md#L6523-L6530)
+- [ ] [X110.5](roadmap/december-index.txt#L1718) Auto-pick on timeout · [August D111 L6523-6530](MASTER-BUILD-SPEC-2026-08.md#L6523-L6530)
+- [ ] [X110.6](roadmap/december-index.txt#L1719) Review draft order · [August 113 L3087-3088](MASTER-BUILD-SPEC-2026-08.md#L3087-L3088)
 - [ ] [X110.7](roadmap/december-index.txt#L1720) Compare judges
 - [ ] [X110.8](roadmap/december-index.txt#L1721) Rotate first pick
 
@@ -2307,8 +2311,8 @@ August [65 · Conquest engine 2.0](MASTER-BUILD-SPEC-2026-08.md#L2052) · [66 ·
 - [ ] [D80.2](roadmap/december-index.txt#L590) Try academy-only season · [August D149 L7108-7113](MASTER-BUILD-SPEC-2026-08.md#L7108-L7113)
 - [ ] [D80.3](roadmap/december-index.txt#L591) Escape last-place scenario · [August 146 L3647-3649](MASTER-BUILD-SPEC-2026-08.md#L3647-L3649)
 - [ ] [D80.4](roadmap/december-index.txt#L592) Set one-club career
-- [ ] [D80.5](roadmap/december-index.txt#L593) Share rules and seed
-- [ ] [D80.6](roadmap/december-index.txt#L594) Compare equal-settings results · [August 138 L3545-3550](MASTER-BUILD-SPEC-2026-08.md#L3545-L3550) · [August 139 L3564-3566](MASTER-BUILD-SPEC-2026-08.md#L3564-L3566)
+- [ ] [D80.5](roadmap/december-index.txt#L593) Share rules and seed · [August 2 L88-94](MASTER-BUILD-SPEC-2026-08.md#L88-L94) · [August 160 L3865-3870](MASTER-BUILD-SPEC-2026-08.md#L3865-L3870) · [August 162 L3915-3917](MASTER-BUILD-SPEC-2026-08.md#L3915-L3917) · [August 174 L4141-4148](MASTER-BUILD-SPEC-2026-08.md#L4141-L4148) · [August D122 L6687-6695](MASTER-BUILD-SPEC-2026-08.md#L6687-L6695) · [August D162 L7263-7268](MASTER-BUILD-SPEC-2026-08.md#L7263-L7268) · [August O L7601-7607](MASTER-BUILD-SPEC-2026-08.md#L7601-L7607)
+- [ ] [D80.6](roadmap/december-index.txt#L594) Compare equal-settings results · [August 138 L3545-3550](MASTER-BUILD-SPEC-2026-08.md#L3545-L3550) · [August 139 L3564-3566](MASTER-BUILD-SPEC-2026-08.md#L3564-L3566) · [August Q L7671-7675](MASTER-BUILD-SPEC-2026-08.md#L7671-L7675)
 
 ## Arcade and party games
 
@@ -2338,11 +2342,11 @@ August [73 · Player Stock Market](MASTER-BUILD-SPEC-2026-08.md#L2256) · [98 ·
 ### D79 · Collection
 
 - [ ] [D79.1](roadmap/december-index.txt#L582) Earn club pennants
-- [ ] [D79.2](roadmap/december-index.txt#L583) Display rare feats · [August 16 L734-741](MASTER-BUILD-SPEC-2026-08.md#L734-L741) · [August 137 L3532-3533](MASTER-BUILD-SPEC-2026-08.md#L3532-L3533)
+- [ ] [D79.2](roadmap/december-index.txt#L583) Display rare feats · [August 1 L70-71](MASTER-BUILD-SPEC-2026-08.md#L70-L71) · [August 16 L734-741](MASTER-BUILD-SPEC-2026-08.md#L734-L741) · [August 137 L3532-3533](MASTER-BUILD-SPEC-2026-08.md#L3532-L3533) · [August 173 L4125-4135](MASTER-BUILD-SPEC-2026-08.md#L4125-L4135) · [August I L7437-7443](MASTER-BUILD-SPEC-2026-08.md#L7437-L7443)
 - [ ] [D79.3](roadmap/december-index.txt#L584) Collect position mastery stamps
-- [ ] [D79.4](roadmap/december-index.txt#L585) Pin favorite season
+- [ ] [D79.4](roadmap/december-index.txt#L585) Pin favorite season · [August 1 L70-71](MASTER-BUILD-SPEC-2026-08.md#L70-L71)
 - [ ] [D79.5](roadmap/december-index.txt#L586) Unlock original themes
-- [ ] [D79.6](roadmap/december-index.txt#L587) Review missing achievements · [August 11 L562-563](MASTER-BUILD-SPEC-2026-08.md#L562-L563) · [August 13 L636-644](MASTER-BUILD-SPEC-2026-08.md#L636-L644) · [August 16 L725-733](MASTER-BUILD-SPEC-2026-08.md#L725-L733) · [August 16 L742-745](MASTER-BUILD-SPEC-2026-08.md#L742-L745) · [August 16 L747-756](MASTER-BUILD-SPEC-2026-08.md#L747-L756) · [August 20 L884-887](MASTER-BUILD-SPEC-2026-08.md#L884-L887) · [August 125 L3296-3301](MASTER-BUILD-SPEC-2026-08.md#L3296-L3301) · [August D8 L4707-4715](MASTER-BUILD-SPEC-2026-08.md#L4707-L4715)
+- [ ] [D79.6](roadmap/december-index.txt#L587) Review missing achievements · [August 4 L168-176](MASTER-BUILD-SPEC-2026-08.md#L168-L176) · [August 11 L562-563](MASTER-BUILD-SPEC-2026-08.md#L562-L563) · [August 13 L636-644](MASTER-BUILD-SPEC-2026-08.md#L636-L644) · [August 16 L725-733](MASTER-BUILD-SPEC-2026-08.md#L725-L733) · [August 16 L742-745](MASTER-BUILD-SPEC-2026-08.md#L742-L745) · [August 16 L747-756](MASTER-BUILD-SPEC-2026-08.md#L747-L756) · [August 20 L884-887](MASTER-BUILD-SPEC-2026-08.md#L884-L887) · [August 125 L3296-3301](MASTER-BUILD-SPEC-2026-08.md#L3296-L3301) · [August 162 L3915-3917](MASTER-BUILD-SPEC-2026-08.md#L3915-L3917) · [August 173 L4125-4135](MASTER-BUILD-SPEC-2026-08.md#L4125-L4135) · [August B L4304-4307](MASTER-BUILD-SPEC-2026-08.md#L4304-L4307) · [August D8 L4707-4715](MASTER-BUILD-SPEC-2026-08.md#L4707-L4715) · [August D157 L7199-7207](MASTER-BUILD-SPEC-2026-08.md#L7199-L7207)
 
 ### X080 · Collection binder
 
@@ -2355,7 +2359,7 @@ Check — An equipped card cannot disappear in a bulk exchange.
 - [ ] [X080.5](roadmap/december-index.txt#L1418) Exclude locked items
 - [ ] [X080.6](roadmap/december-index.txt#L1419) Preview upgrade history
 - [ ] [X080.7](roadmap/december-index.txt#L1420) Compare owned versions · [August 98 L2799-2806](MASTER-BUILD-SPEC-2026-08.md#L2799-L2806) · [August 99 L2820-2826](MASTER-BUILD-SPEC-2026-08.md#L2820-L2826) · [August D102 L6376-6384](MASTER-BUILD-SPEC-2026-08.md#L6376-L6384)
-- [ ] [X080.8](roadmap/december-index.txt#L1421) See acquisition source · [August D102 L6386-6389](MASTER-BUILD-SPEC-2026-08.md#L6386-L6389)
+- [ ] [X080.8](roadmap/december-index.txt#L1421) See acquisition source · [August 2 L95-100](MASTER-BUILD-SPEC-2026-08.md#L95-L100) · [August 4 L189-193](MASTER-BUILD-SPEC-2026-08.md#L189-L193) · [August D102 L6386-6389](MASTER-BUILD-SPEC-2026-08.md#L6386-L6389)
 
 ### X082 · Earned rewards
 
@@ -2417,12 +2421,12 @@ August [14 · Ball IQ](MASTER-BUILD-SPEC-2026-08.md#L670) · [15 · Streak syste
 
 ### D77 · Daily and endless
 
-- [ ] [D77.1](roadmap/december-index.txt#L568) Play dated seed · [August 11 L534-539](MASTER-BUILD-SPEC-2026-08.md#L534-L539) · [August 17 L762-770](MASTER-BUILD-SPEC-2026-08.md#L762-L770) · [August 18 L808-813](MASTER-BUILD-SPEC-2026-08.md#L808-L813) · [August 74 L2286-2290](MASTER-BUILD-SPEC-2026-08.md#L2286-L2290) · [August 103 L2902-2907](MASTER-BUILD-SPEC-2026-08.md#L2902-L2907) · [August 103 L2908-2914](MASTER-BUILD-SPEC-2026-08.md#L2908-L2914) · [August 138 L3542-3544](MASTER-BUILD-SPEC-2026-08.md#L3542-L3544) · [August 153 L3717-3718](MASTER-BUILD-SPEC-2026-08.md#L3717-L3718) · [August 157 L3782-3784](MASTER-BUILD-SPEC-2026-08.md#L3782-L3784) · [August 168 L4020-4027](MASTER-BUILD-SPEC-2026-08.md#L4020-L4027) · [August D1 L4495-4506](MASTER-BUILD-SPEC-2026-08.md#L4495-L4506) · [August D4 L4619-4627](MASTER-BUILD-SPEC-2026-08.md#L4619-L4627) · [August D8 L4716-4720](MASTER-BUILD-SPEC-2026-08.md#L4716-L4720) · [August D13 L4832-4836](MASTER-BUILD-SPEC-2026-08.md#L4832-L4836) · [August D13 L4837-4839](MASTER-BUILD-SPEC-2026-08.md#L4837-L4839) · [August D45 L5475-5480](MASTER-BUILD-SPEC-2026-08.md#L5475-L5480) · [August D137 L6933-6939](MASTER-BUILD-SPEC-2026-08.md#L6933-L6939) · [August D152 L7148-7152](MASTER-BUILD-SPEC-2026-08.md#L7148-L7152)
+- [ ] [D77.1](roadmap/december-index.txt#L568) Play dated seed · [August 1 L64-65](MASTER-BUILD-SPEC-2026-08.md#L64-L65) · [August 2 L88-94](MASTER-BUILD-SPEC-2026-08.md#L88-L94) · [August 4 L177-183](MASTER-BUILD-SPEC-2026-08.md#L177-L183) · [August 11 L534-539](MASTER-BUILD-SPEC-2026-08.md#L534-L539) · [August 17 L762-770](MASTER-BUILD-SPEC-2026-08.md#L762-L770) · [August 18 L808-813](MASTER-BUILD-SPEC-2026-08.md#L808-L813) · [August 74 L2286-2290](MASTER-BUILD-SPEC-2026-08.md#L2286-L2290) · [August 103 L2902-2907](MASTER-BUILD-SPEC-2026-08.md#L2902-L2907) · [August 103 L2908-2914](MASTER-BUILD-SPEC-2026-08.md#L2908-L2914) · [August 138 L3542-3544](MASTER-BUILD-SPEC-2026-08.md#L3542-L3544) · [August 153 L3717-3718](MASTER-BUILD-SPEC-2026-08.md#L3717-L3718) · [August 157 L3782-3784](MASTER-BUILD-SPEC-2026-08.md#L3782-L3784) · [August 168 L4020-4027](MASTER-BUILD-SPEC-2026-08.md#L4020-L4027) · [August B L4320-4325](MASTER-BUILD-SPEC-2026-08.md#L4320-L4325) · [August D1 L4495-4506](MASTER-BUILD-SPEC-2026-08.md#L4495-L4506) · [August D4 L4619-4627](MASTER-BUILD-SPEC-2026-08.md#L4619-L4627) · [August D8 L4716-4720](MASTER-BUILD-SPEC-2026-08.md#L4716-L4720) · [August D13 L4832-4836](MASTER-BUILD-SPEC-2026-08.md#L4832-L4836) · [August D13 L4837-4839](MASTER-BUILD-SPEC-2026-08.md#L4837-L4839) · [August D45 L5475-5480](MASTER-BUILD-SPEC-2026-08.md#L5475-L5480) · [August D137 L6933-6939](MASTER-BUILD-SPEC-2026-08.md#L6933-L6939) · [August D152 L7148-7152](MASTER-BUILD-SPEC-2026-08.md#L7148-L7152)
 - [ ] [D77.2](roadmap/december-index.txt#L569) Practice archived rounds · [August 103 L2916](MASTER-BUILD-SPEC-2026-08.md#L2916) · [August D13 L4840-4841](MASTER-BUILD-SPEC-2026-08.md#L4840-L4841)
 - [ ] [D77.3](roadmap/december-index.txt#L570) Select endless difficulty · [August 17 L762-770](MASTER-BUILD-SPEC-2026-08.md#L762-L770) · [August 18 L808-813](MASTER-BUILD-SPEC-2026-08.md#L808-L813) · [August 103 L2916](MASTER-BUILD-SPEC-2026-08.md#L2916) · [August 106 L2981-2985](MASTER-BUILD-SPEC-2026-08.md#L2981-L2985) · [August 106 L2986-2990](MASTER-BUILD-SPEC-2026-08.md#L2986-L2990) · [August 109 L3032-3035](MASTER-BUILD-SPEC-2026-08.md#L3032-L3035)
 - [ ] [D77.4](roadmap/december-index.txt#L571) Take an untimed run
 - [ ] [D77.5](roadmap/december-index.txt#L572) Resume interrupted round · [August 103 L2908-2914](MASTER-BUILD-SPEC-2026-08.md#L2908-L2914) · [August 157 L3786-3789](MASTER-BUILD-SPEC-2026-08.md#L3786-L3789) · [August D15 L4864-4869](MASTER-BUILD-SPEC-2026-08.md#L4864-L4869) · [August D134 L6876-6879](MASTER-BUILD-SPEC-2026-08.md#L6876-L6879) · [August D152 L7148-7152](MASTER-BUILD-SPEC-2026-08.md#L7148-L7152)
-- [ ] [D77.6](roadmap/december-index.txt#L573) View personal streak calendar · [August 11 L562-563](MASTER-BUILD-SPEC-2026-08.md#L562-L563) · [August 13 L621-625](MASTER-BUILD-SPEC-2026-08.md#L621-L625) · [August 13 L666](MASTER-BUILD-SPEC-2026-08.md#L666) · [August 15 L698-704](MASTER-BUILD-SPEC-2026-08.md#L698-L704) · [August 15 L705-706](MASTER-BUILD-SPEC-2026-08.md#L705-L706) · [August 15 L708-711](MASTER-BUILD-SPEC-2026-08.md#L708-L711) · [August 15 L713-719](MASTER-BUILD-SPEC-2026-08.md#L713-L719) · [August 16 L725-733](MASTER-BUILD-SPEC-2026-08.md#L725-L733) · [August 125 L3296-3301](MASTER-BUILD-SPEC-2026-08.md#L3296-L3301) · [August 137 L3527-3531](MASTER-BUILD-SPEC-2026-08.md#L3527-L3531) · [August 153 L3720-3726](MASTER-BUILD-SPEC-2026-08.md#L3720-L3726) · [August D3 L4602-4611](MASTER-BUILD-SPEC-2026-08.md#L4602-L4611)
+- [ ] [D77.6](roadmap/december-index.txt#L573) View personal streak calendar · [August 1 L64-65](MASTER-BUILD-SPEC-2026-08.md#L64-L65) · [August 2 L88-94](MASTER-BUILD-SPEC-2026-08.md#L88-L94) · [August 11 L562-563](MASTER-BUILD-SPEC-2026-08.md#L562-L563) · [August 13 L621-625](MASTER-BUILD-SPEC-2026-08.md#L621-L625) · [August 13 L666](MASTER-BUILD-SPEC-2026-08.md#L666) · [August 15 L698-704](MASTER-BUILD-SPEC-2026-08.md#L698-L704) · [August 15 L705-706](MASTER-BUILD-SPEC-2026-08.md#L705-L706) · [August 15 L708-711](MASTER-BUILD-SPEC-2026-08.md#L708-L711) · [August 15 L713-719](MASTER-BUILD-SPEC-2026-08.md#L713-L719) · [August 16 L725-733](MASTER-BUILD-SPEC-2026-08.md#L725-L733) · [August 125 L3296-3301](MASTER-BUILD-SPEC-2026-08.md#L3296-L3301) · [August 137 L3527-3531](MASTER-BUILD-SPEC-2026-08.md#L3527-L3531) · [August 153 L3720-3726](MASTER-BUILD-SPEC-2026-08.md#L3720-L3726) · [August 173 L4115-4124](MASTER-BUILD-SPEC-2026-08.md#L4115-L4124) · [August D3 L4602-4611](MASTER-BUILD-SPEC-2026-08.md#L4602-L4611)
 
 ### D78 · Cross-mode
 
@@ -2437,14 +2441,14 @@ August [14 · Ball IQ](MASTER-BUILD-SPEC-2026-08.md#L670) · [15 · Streak syste
 
 Check — Unranked matches cannot change ladder placement.
 
-- [ ] [X090.1](roadmap/december-index.txt#L1514) Inspect placement progress
+- [ ] [X090.1](roadmap/december-index.txt#L1514) Inspect placement progress · [August 136 L3510-3514](MASTER-BUILD-SPEC-2026-08.md#L3510-L3514)
 - [ ] [X090.2](roadmap/december-index.txt#L1515) Choose ranked or casual
 - [ ] [X090.3](roadmap/december-index.txt#L1516) View promotion conditions
 - [ ] [X090.4](roadmap/december-index.txt#L1517) Track remaining fixtures
 - [ ] [X090.5](roadmap/december-index.txt#L1518) Check tiebreak
 - [ ] [X090.6](roadmap/december-index.txt#L1519) Read season reset policy
-- [ ] [X090.7](roadmap/december-index.txt#L1520) Inspect previous finishes
-- [ ] [X090.8](roadmap/december-index.txt#L1521) Claim cosmetic banner
+- [ ] [X090.7](roadmap/december-index.txt#L1520) Inspect previous finishes · [August 136 L3521](MASTER-BUILD-SPEC-2026-08.md#L3521)
+- [ ] [X090.8](roadmap/december-index.txt#L1521) Claim cosmetic banner · [August D120 L6663-6670](MASTER-BUILD-SPEC-2026-08.md#L6663-L6670)
 
 ## Custom worlds, community tools and safety
 
@@ -2454,11 +2458,11 @@ August [119 · Legal / rights safeguards](MASTER-BUILD-SPEC-2026-08.md#L3171) ·
 
 ### D81 · Commissioner
 
-- [ ] [D81.1](roadmap/december-index.txt#L596) Create fictional league · [August D78 L6003-6007](MASTER-BUILD-SPEC-2026-08.md#L6003-L6007)
+- [ ] [D81.1](roadmap/december-index.txt#L596) Create fictional league · [August 3 L121-126](MASTER-BUILD-SPEC-2026-08.md#L121-L126) · [August D78 L6003-6007](MASTER-BUILD-SPEC-2026-08.md#L6003-L6007) · [August P L7633-7638](MASTER-BUILD-SPEC-2026-08.md#L7633-L7638)
 - [ ] [D81.2](roadmap/december-index.txt#L597) Choose schedule format · [August 64 L2048](MASTER-BUILD-SPEC-2026-08.md#L2048) · [August D78 L5993-5996](MASTER-BUILD-SPEC-2026-08.md#L5993-L5996)
 - [ ] [D81.3](roadmap/december-index.txt#L598) Edit draft order
 - [ ] [D81.4](roadmap/december-index.txt#L599) Expand league · [August 64 L2048](MASTER-BUILD-SPEC-2026-08.md#L2048) · [August D78 L5993-5996](MASTER-BUILD-SPEC-2026-08.md#L5993-L5996)
-- [ ] [D81.5](roadmap/december-index.txt#L600) Realign divisions · [August D78 L5993-5996](MASTER-BUILD-SPEC-2026-08.md#L5993-L5996) · [Partial](../src/test/clubManagerHistoricEditor.test.ts) — Swap eligible clubs between leagues in the current and four historical editions. Check league sizes, invalid memberships, the board rankings, all home and away fixtures, other tables and the following summer. Wider commissioner rules remain.
+- [ ] [D81.5](roadmap/december-index.txt#L600) Realign divisions · [August 3 L121-126](MASTER-BUILD-SPEC-2026-08.md#L121-L126) · [August D78 L5993-5996](MASTER-BUILD-SPEC-2026-08.md#L5993-L5996) · [Partial](../src/test/clubManagerHistoricEditor.test.ts) — Swap eligible clubs between leagues in the current and four historical editions. Check league sizes, invalid memberships, the board rankings, all home and away fixtures, other tables and the following summer. Wider commissioner rules remain.
 - [ ] [D81.6](roadmap/december-index.txt#L601) Validate custom playoffs
 
 ### X087 · Competition formats
@@ -2482,22 +2486,22 @@ Check — A rules change cannot silently invalidate an existing save.
 - [ ] [X112.2](roadmap/december-index.txt#L1735) Set roster limits · [August 69 L2173](MASTER-BUILD-SPEC-2026-08.md#L2173)
 - [ ] [X112.3](roadmap/december-index.txt#L1736) Choose scoring edition · [August D12 L4824-4826](MASTER-BUILD-SPEC-2026-08.md#L4824-L4826) · [August D78 L5997-6001](MASTER-BUILD-SPEC-2026-08.md#L5997-L6001)
 - [ ] [X112.4](roadmap/december-index.txt#L1737) Edit promotion slots · [August D78 L5997-6001](MASTER-BUILD-SPEC-2026-08.md#L5997-L6001)
-- [ ] [X112.5](roadmap/december-index.txt#L1738) Set season length · [August 64 L2048](MASTER-BUILD-SPEC-2026-08.md#L2048)
-- [ ] [X112.6](roadmap/december-index.txt#L1739) Check impossible pairings · [August D93 L6235](MASTER-BUILD-SPEC-2026-08.md#L6235) · [Partial](../src/lib/clubManagerMembership.ts) — Reject a division with the wrong size, mixed editions, missing clubs and duplicate members. Still need full custom format and calendar validation.
-- [ ] [X112.7](roadmap/december-index.txt#L1740) Run test season
+- [ ] [X112.5](roadmap/december-index.txt#L1738) Set season length · [August 64 L2048](MASTER-BUILD-SPEC-2026-08.md#L2048) · [August 171 L4093](MASTER-BUILD-SPEC-2026-08.md#L4093) · [August C L4432-4439](MASTER-BUILD-SPEC-2026-08.md#L4432-L4439)
+- [ ] [X112.6](roadmap/december-index.txt#L1739) Check impossible pairings · [August 171 L4089-4091](MASTER-BUILD-SPEC-2026-08.md#L4089-L4091) · [August D93 L6235](MASTER-BUILD-SPEC-2026-08.md#L6235) · [Partial](../src/lib/clubManagerMembership.ts) — Reject a division with the wrong size, mixed editions, missing clubs and duplicate members. Still need full custom format and calendar validation.
+- [ ] [X112.7](roadmap/december-index.txt#L1740) Run test season · [August 171 L4089-4091](MASTER-BUILD-SPEC-2026-08.md#L4089-L4091) · [August C L4432-4439](MASTER-BUILD-SPEC-2026-08.md#L4432-L4439)
 - [ ] [X112.8](roadmap/december-index.txt#L1741) Save version · [August 6 L326-333](MASTER-BUILD-SPEC-2026-08.md#L326-L333) · [August D12 L4817-4822](MASTER-BUILD-SPEC-2026-08.md#L4817-L4822) · [August D100 L6344-6348](MASTER-BUILD-SPEC-2026-08.md#L6344-L6348)
 
 ### X113 · Content editor
 
 Check — Invalid rows are reported with recoverable line references.
 
-- [ ] [X113.1](roadmap/december-index.txt#L1744) Create fictional athlete
+- [ ] [X113.1](roadmap/december-index.txt#L1744) Create fictional athlete · [August 119 L3187](MASTER-BUILD-SPEC-2026-08.md#L3187)
 - [ ] [X113.2](roadmap/december-index.txt#L1745) Bulk edit by team · [August D78 L6003-6007](MASTER-BUILD-SPEC-2026-08.md#L6003-L6007)
-- [ ] [X113.3](roadmap/december-index.txt#L1746) Preview import errors
-- [ ] [X113.4](roadmap/december-index.txt#L1747) Map duplicate identities · [August 6 L253-264](MASTER-BUILD-SPEC-2026-08.md#L253-L264) · [August D2 L4569-4572](MASTER-BUILD-SPEC-2026-08.md#L4569-L4572)
+- [ ] [X113.3](roadmap/december-index.txt#L1746) Preview import errors · [August B L4309-4318](MASTER-BUILD-SPEC-2026-08.md#L4309-L4318) · [August D18 L4913-4917](MASTER-BUILD-SPEC-2026-08.md#L4913-L4917)
+- [ ] [X113.4](roadmap/december-index.txt#L1747) Map duplicate identities · [August 6 L253-264](MASTER-BUILD-SPEC-2026-08.md#L253-L264) · [August D2 L4569-4572](MASTER-BUILD-SPEC-2026-08.md#L4569-L4572) · [August D18 L4913-4917](MASTER-BUILD-SPEC-2026-08.md#L4913-L4917)
 - [ ] [X113.5](roadmap/december-index.txt#L1748) Design original uniform
 - [ ] [X113.6](roadmap/december-index.txt#L1749) Set contrast fallback
-- [ ] [X113.7](roadmap/december-index.txt#L1750) Manage roster versions · [August 6 L302-308](MASTER-BUILD-SPEC-2026-08.md#L302-L308) · [August 6 L334-337](MASTER-BUILD-SPEC-2026-08.md#L334-L337) · [August 26 L1062](MASTER-BUILD-SPEC-2026-08.md#L1062) · [August 117 L3140-3145](MASTER-BUILD-SPEC-2026-08.md#L3140-L3145) · [August 155 L3751-3757](MASTER-BUILD-SPEC-2026-08.md#L3751-L3757) · [August D1 L4489-4493](MASTER-BUILD-SPEC-2026-08.md#L4489-L4493) · [August D2 L4569-4572](MASTER-BUILD-SPEC-2026-08.md#L4569-L4572) · [August D20 L4952-4955](MASTER-BUILD-SPEC-2026-08.md#L4952-L4955) · [August D136 L6920-6927](MASTER-BUILD-SPEC-2026-08.md#L6920-L6927)
+- [ ] [X113.7](roadmap/december-index.txt#L1750) Manage roster versions · [August 4 L177-183](MASTER-BUILD-SPEC-2026-08.md#L177-L183) · [August 6 L302-308](MASTER-BUILD-SPEC-2026-08.md#L302-L308) · [August 6 L334-337](MASTER-BUILD-SPEC-2026-08.md#L334-L337) · [August 26 L1062](MASTER-BUILD-SPEC-2026-08.md#L1062) · [August 117 L3140-3145](MASTER-BUILD-SPEC-2026-08.md#L3140-L3145) · [August 155 L3751-3757](MASTER-BUILD-SPEC-2026-08.md#L3751-L3757) · [August 171 L4084-4087](MASTER-BUILD-SPEC-2026-08.md#L4084-L4087) · [August B L4309-4318](MASTER-BUILD-SPEC-2026-08.md#L4309-L4318) · [August D1 L4489-4493](MASTER-BUILD-SPEC-2026-08.md#L4489-L4493) · [August D2 L4569-4572](MASTER-BUILD-SPEC-2026-08.md#L4569-L4572) · [August D18 L4918-4923](MASTER-BUILD-SPEC-2026-08.md#L4918-L4923) · [August D20 L4952-4955](MASTER-BUILD-SPEC-2026-08.md#L4952-L4955) · [August D136 L6920-6927](MASTER-BUILD-SPEC-2026-08.md#L6920-L6927) · [August P L7633-7638](MASTER-BUILD-SPEC-2026-08.md#L7633-L7638)
 - [ ] [X113.8](roadmap/december-index.txt#L1751) Export private pack
 
 ### X114 · Challenge creator
@@ -2505,7 +2509,7 @@ Check — Invalid rows are reported with recoverable line references.
 Check — A changed route receives a separate leaderboard.
 
 - [ ] [X114.1](roadmap/december-index.txt#L1754) Place checkpoints
-- [ ] [X114.2](roadmap/december-index.txt#L1755) Set time limit
+- [ ] [X114.2](roadmap/december-index.txt#L1755) Set time limit · [August 134 L3473-3478](MASTER-BUILD-SPEC-2026-08.md#L3473-L3478)
 - [ ] [X114.3](roadmap/december-index.txt#L1756) Choose eligible equipment
 - [ ] [X114.4](roadmap/december-index.txt#L1757) Test route
 - [ ] [X114.5](roadmap/december-index.txt#L1758) Require creator completion
@@ -2517,13 +2521,13 @@ Check — A changed route receives a separate leaderboard.
 
 Check — Blocking removes the affected interactions across linked views.
 
-- [ ] [X115.1](roadmap/december-index.txt#L1764) Choose private profile · [August 101 L2870-2875](MASTER-BUILD-SPEC-2026-08.md#L2870-L2875) · [August 102 L2896](MASTER-BUILD-SPEC-2026-08.md#L2896) · [August 104 L2929-2933](MASTER-BUILD-SPEC-2026-08.md#L2929-L2933) · [August D1 L4465-4476](MASTER-BUILD-SPEC-2026-08.md#L4465-L4476) · [August D54 L5634-5639](MASTER-BUILD-SPEC-2026-08.md#L5634-L5639)
+- [ ] [X115.1](roadmap/december-index.txt#L1764) Choose private profile · [August 0 L30-33](MASTER-BUILD-SPEC-2026-08.md#L30-L33) · [August 101 L2870-2875](MASTER-BUILD-SPEC-2026-08.md#L2870-L2875) · [August 102 L2896](MASTER-BUILD-SPEC-2026-08.md#L2896) · [August 104 L2929-2933](MASTER-BUILD-SPEC-2026-08.md#L2929-L2933) · [August B L4387-4395](MASTER-BUILD-SPEC-2026-08.md#L4387-L4395) · [August D1 L4465-4476](MASTER-BUILD-SPEC-2026-08.md#L4465-L4476) · [August D54 L5634-5639](MASTER-BUILD-SPEC-2026-08.md#L5634-L5639)
 - [ ] [X115.2](roadmap/december-index.txt#L1765) Restrict invitations
-- [ ] [X115.3](roadmap/december-index.txt#L1766) Mute opponent · [August D54 L5634-5639](MASTER-BUILD-SPEC-2026-08.md#L5634-L5639)
-- [ ] [X115.4](roadmap/december-index.txt#L1767) Block contact · [August D54 L5627-5632](MASTER-BUILD-SPEC-2026-08.md#L5627-L5632) · [August D55 L5645-5649](MASTER-BUILD-SPEC-2026-08.md#L5645-L5649) · [August D137 L6940-6943](MASTER-BUILD-SPEC-2026-08.md#L6940-L6943)
-- [ ] [X115.5](roadmap/december-index.txt#L1768) Report content · [August 12 L602-605](MASTER-BUILD-SPEC-2026-08.md#L602-L605) · [August 122 L3236](MASTER-BUILD-SPEC-2026-08.md#L3236) · [August D52 L5591-5598](MASTER-BUILD-SPEC-2026-08.md#L5591-L5598) · [August D127 L6763-6766](MASTER-BUILD-SPEC-2026-08.md#L6763-L6766)
+- [ ] [X115.3](roadmap/december-index.txt#L1766) Mute opponent · [August D54 L5634-5639](MASTER-BUILD-SPEC-2026-08.md#L5634-L5639) · [August D112 L6536-6539](MASTER-BUILD-SPEC-2026-08.md#L6536-L6539)
+- [ ] [X115.4](roadmap/december-index.txt#L1767) Block contact · [August D54 L5627-5632](MASTER-BUILD-SPEC-2026-08.md#L5627-L5632) · [August D55 L5645-5649](MASTER-BUILD-SPEC-2026-08.md#L5645-L5649) · [August D112 L6536-6539](MASTER-BUILD-SPEC-2026-08.md#L6536-L6539) · [August D137 L6940-6943](MASTER-BUILD-SPEC-2026-08.md#L6940-L6943)
+- [ ] [X115.5](roadmap/december-index.txt#L1768) Report content · [August 0 L30-33](MASTER-BUILD-SPEC-2026-08.md#L30-L33) · [August 12 L602-605](MASTER-BUILD-SPEC-2026-08.md#L602-L605) · [August 122 L3236](MASTER-BUILD-SPEC-2026-08.md#L3236) · [August B L4387-4395](MASTER-BUILD-SPEC-2026-08.md#L4387-L4395) · [August D52 L5591-5598](MASTER-BUILD-SPEC-2026-08.md#L5591-L5598) · [August D112 L6536-6539](MASTER-BUILD-SPEC-2026-08.md#L6536-L6539) · [August D127 L6763-6766](MASTER-BUILD-SPEC-2026-08.md#L6763-L6766)
 - [ ] [X115.6](roadmap/december-index.txt#L1769) Hide user creations
-- [ ] [X115.7](roadmap/december-index.txt#L1770) Request review · [August 122 L3236](MASTER-BUILD-SPEC-2026-08.md#L3236) · [August D52 L5600-5606](MASTER-BUILD-SPEC-2026-08.md#L5600-L5606)
+- [ ] [X115.7](roadmap/december-index.txt#L1770) Request review · [August 122 L3236](MASTER-BUILD-SPEC-2026-08.md#L3236) · [August 131 L3430-3431](MASTER-BUILD-SPEC-2026-08.md#L3430-L3431) · [August D52 L5600-5606](MASTER-BUILD-SPEC-2026-08.md#L5600-L5606) · [August D163 L7284-7286](MASTER-BUILD-SPEC-2026-08.md#L7284-L7286)
 - [ ] [X115.8](roadmap/december-index.txt#L1771) See moderation outcome · [August 12 L602-605](MASTER-BUILD-SPEC-2026-08.md#L602-L605) · [August 122 L3236](MASTER-BUILD-SPEC-2026-08.md#L3236) · [August D1 L4556-4563](MASTER-BUILD-SPEC-2026-08.md#L4556-L4563) · [August D52 L5600-5606](MASTER-BUILD-SPEC-2026-08.md#L5600-L5606) · [August D127 L6763-6766](MASTER-BUILD-SPEC-2026-08.md#L6763-L6766)
 
 ## Multiplayer, friends, identity and sharing
@@ -2534,7 +2538,7 @@ August [12 · User identity system (usernames)](MASTER-BUILD-SPEC-2026-08.md#L57
 
 ### D82 · Friends
 
-- [ ] [D82.1](roadmap/december-index.txt#L603) Invite private league · [August 20 L884-887](MASTER-BUILD-SPEC-2026-08.md#L884-L887) · [August 90 L2628-2634](MASTER-BUILD-SPEC-2026-08.md#L2628-L2634) · [August 101 L2865-2868](MASTER-BUILD-SPEC-2026-08.md#L2865-L2868) · [August D1 L4524-4533](MASTER-BUILD-SPEC-2026-08.md#L4524-L4533)
+- [ ] [D82.1](roadmap/december-index.txt#L603) Invite private league · [August 20 L884-887](MASTER-BUILD-SPEC-2026-08.md#L884-L887) · [August 90 L2628-2634](MASTER-BUILD-SPEC-2026-08.md#L2628-L2634) · [August 101 L2865-2868](MASTER-BUILD-SPEC-2026-08.md#L2865-L2868) · [August 135 L3497](MASTER-BUILD-SPEC-2026-08.md#L3497) · [August 160 L3865-3870](MASTER-BUILD-SPEC-2026-08.md#L3865-L3870) · [August 163 L3923-3928](MASTER-BUILD-SPEC-2026-08.md#L3923-L3928) · [August 178 L4236-4240](MASTER-BUILD-SPEC-2026-08.md#L4236-L4240) · [August D1 L4524-4533](MASTER-BUILD-SPEC-2026-08.md#L4524-L4533) · [August D162 L7263-7268](MASTER-BUILD-SPEC-2026-08.md#L7263-L7268)
 - [ ] [D82.2](roadmap/december-index.txt#L604) Set advance deadline · [August 90 L2648-2649](MASTER-BUILD-SPEC-2026-08.md#L2648-L2649)
 - [ ] [D82.3](roadmap/december-index.txt#L605) Assign commissioner permissions · [August 90 L2628-2634](MASTER-BUILD-SPEC-2026-08.md#L2628-L2634)
 - [ ] [D82.4](roadmap/december-index.txt#L606) Mark ready · [August 90 L2648-2649](MASTER-BUILD-SPEC-2026-08.md#L2648-L2649)
@@ -2571,8 +2575,8 @@ Check — A disconnected player and replacement never control the same slot.
 
 Check — A host disconnect preserves the result and removes stale invites.
 
-- [ ] [X091.1](roadmap/december-index.txt#L1524) Create private lobby · [August 90 L2628-2634](MASTER-BUILD-SPEC-2026-08.md#L2628-L2634)
-- [ ] [X091.2](roadmap/december-index.txt#L1525) Share expiring code · [August 90 L2628-2634](MASTER-BUILD-SPEC-2026-08.md#L2628-L2634)
+- [ ] [X091.1](roadmap/december-index.txt#L1524) Create private lobby · [August 90 L2628-2634](MASTER-BUILD-SPEC-2026-08.md#L2628-L2634) · [August 160 L3865-3870](MASTER-BUILD-SPEC-2026-08.md#L3865-L3870) · [August B L4376-4385](MASTER-BUILD-SPEC-2026-08.md#L4376-L4385) · [August D110 L6505-6512](MASTER-BUILD-SPEC-2026-08.md#L6505-L6512)
+- [ ] [X091.2](roadmap/december-index.txt#L1525) Share expiring code · [August 90 L2628-2634](MASTER-BUILD-SPEC-2026-08.md#L2628-L2634) · [August D110 L6505-6512](MASTER-BUILD-SPEC-2026-08.md#L6505-L6512) · [August D110 L6513-6517](MASTER-BUILD-SPEC-2026-08.md#L6513-L6517)
 - [ ] [X091.3](roadmap/december-index.txt#L1526) Choose side · [August 90 L2628-2634](MASTER-BUILD-SPEC-2026-08.md#L2628-L2634)
 - [ ] [X091.4](roadmap/december-index.txt#L1527) Set input delay preference
 - [ ] [X091.5](roadmap/december-index.txt#L1528) Agree to pause
@@ -2634,17 +2638,49 @@ Check the linked actions together. Each range refers to the private December spe
 Keep older criteria open until their behavior has been verified. An August requirement without a December action ID has its own check. Historical assessments are available from the August index. Each referenced range includes the original wording.
 
 - [ ] [0 · Executive directive and non-negotiable principles](MASTER-BUILD-SPEC-2026-08.md#L8-L40)
-  - [ ] Compare remaining text · [L8-40](MASTER-BUILD-SPEC-2026-08.md#L8-L40)
+  - [ ] [L10-16](MASTER-BUILD-SPEC-2026-08.md#L10-L16) · August requirement — Preserve the August context for product, architecture, roadmap and acceptance checks. Build the connected sports platform in layers, prioritizing accuracy and durable foundations.
+  - [ ] [L18-23](MASTER-BUILD-SPEC-2026-08.md#L18-L23) · August requirement — Protect working features, inspect code, routes, data, components, styles, APIs, simulations, tests and deployment before redesign. Reuse shared systems.
+  - [ ] [L24-27](MASTER-BUILD-SPEC-2026-08.md#L24-L27) · X004.6 / X116.1 — Verify facts, version competition rules and check each game’s goal, rules, scoring, help, reporting and results.
+  - [ ] [L28-29](MASTER-BUILD-SPEC-2026-08.md#L28-L29) · X012.1 / X012.7 — Check long-session persistence and account sync when available. Tie movement, timing, input and animation to real outcomes.
+  - [ ] [L30-33](MASTER-BUILD-SPEC-2026-08.md#L30-L33) · X115.1 / X115.5 — Use non-cash rewards, family-safe moderation, privacy and ad defaults, useful pages and original implementation and branding.
+  - [ ] [L34-37](MASTER-BUILD-SPEC-2026-08.md#L34-L37) · August requirement — Keep uncertain data out of verified results, require acceptance checks, support short and long sessions and maintain a connected experience.
 - [ ] [1 · Product vision and layers](MASTER-BUILD-SPEC-2026-08.md#L41-L77)
-  - [ ] Compare remaining text · [L41-77](MASTER-BUILD-SPEC-2026-08.md#L41-L77)
+  - [ ] [L43-50](MASTER-BUILD-SPEC-2026-08.md#L43-L50) · D02.2 — Support sports knowledge, competition, careers, teams, arcade play and identity. Test understanding within ten seconds and quick completion within five minutes.
+  - [ ] [L52-57](MASTER-BUILD-SPEC-2026-08.md#L52-L57) · X109.4 / X108.2 — Retain grids, Connections, Higher or Lower, Career Path and missing-player lineups as entry examples.
+  - [ ] [L58-62](MASTER-BUILD-SPEC-2026-08.md#L58-L62) · X107.8 / X108.1 — Retain Rarity, Stat Line, Guess the Player, Alphabet Sprint and Clue Auction for short sessions.
+  - [ ] [L64-65](MASTER-BUILD-SPEC-2026-08.md#L64-L65) · D77.1 / D77.6 / D75.6 — Include daily games, streaks, standings, challenges, sharing, recurring competitions and daily score limits.
+  - [ ] [L67-68](MASTER-BUILD-SPEC-2026-08.md#L67-L68) · D01.1 — Retain persistent career, dynasty, front office, club, idle, conquest, card and draft games.
+  - [ ] [L70-71](MASTER-BUILD-SPEC-2026-08.md#L70-L71) · D79.2 / D79.4 — Preserve profiles, avatars, safe generated names, platform and sport ratings, honours, career and dynasty history, records, friends and rivalries.
+  - [ ] [L73-74](MASTER-BUILD-SPEC-2026-08.md#L73-L74) · August requirement — Include live ticker, upcoming games, live and final scores, results, contextual news, team pages and sport hubs.
 - [ ] [2 · Product north star](MASTER-BUILD-SPEC-2026-08.md#L78-L108)
-  - [ ] Compare remaining text · [L78-108](MASTER-BUILD-SPEC-2026-08.md#L78-L108)
+  - [ ] [L80-86](MASTER-BUILD-SPEC-2026-08.md#L80-L86) · August requirement — Assess whether players experience an ongoing sports identity across the catalogue.
+  - [ ] [L88-94](MASTER-BUILD-SPEC-2026-08.md#L88-L94) · D77.1 / D77.6 / D80.5 — Support daily play, scores, profile creation, XP, streaks and friend challenges.
+  - [ ] [L95-100](MASTER-BUILD-SPEC-2026-08.md#L95-L100) · D76.1 / X080.8 — Include careers, management, drafting, collecting cards, territory play and tournaments in the longer journey.
+  - [ ] [L101-105](MASTER-BUILD-SPEC-2026-08.md#L101-L105) · D01.1 / D01.5 — Retain long worlds, compare histories across users and surface what changed on return.
 - [ ] [3 · Current-product baseline and owner pain points](MASTER-BUILD-SPEC-2026-08.md#L109-L165)
-  - [ ] Compare remaining text · [L109-165](MASTER-BUILD-SPEC-2026-08.md#L109-L165)
+  - [ ] [L111-115](MASTER-BUILD-SPEC-2026-08.md#L111-L115) · August requirement — Preserve the live catalogue, owner feedback and shared baseline covering the ticker, moderation, profiles, simulations, interactive games, conquest, drafts, data and indexing.
+  - [ ] [L116-120](MASTER-BUILD-SPEC-2026-08.md#L116-L120) · August requirement — Verify current and upcoming ticker events, profile accuracy, safe generated leaderboard names, homepage headline length and poll engagement.
+  - [ ] [L121-126](MASTER-BUILD-SPEC-2026-08.md#L121-L126) · X013.3 / D81.1 / D81.5 / D27.1 — Cover Club Manager leagues, teams and eras, animated creation, custom membership, sandbox controls, coaching hires and stakeholder attitudes.
+  - [ ] [L127-133](MASTER-BUILD-SPEC-2026-08.md#L127-L133) · D34.6 / D28.5 / D28.3 / X029.4 — Connect contract talks, finances, facilities, XP and skill trees, media, dressing-room relationships and academy scouting.
+  - [ ] [L134-140](MASTER-BUILD-SPEC-2026-08.md#L134-L140) · D23.3 / D40.3 / D43.1 / D43.2 — Check flags, squad controls, tactics, position training, match visuals and outcomes, tables, brackets, era formats, substitutions and player management.
+  - [ ] [L141-145](MASTER-BUILD-SPEC-2026-08.md#L141-L145) · D31.1 / X052.3 / D68.1 — Expand front offices, college atmosphere, NIL and recruiting, draft presentation, career life and meaningful animation.
+  - [ ] [L146-149](MASTER-BUILD-SPEC-2026-08.md#L146-L149) · D23.1 — Reassess simplistic games, Rebuild, Stadium Tycoon and Wonderkid Factory. Test position rules.
+  - [ ] [L150-154](MASTER-BUILD-SPEC-2026-08.md#L150-L154) · X107.8 / D76.1 — Check puzzle supply, Rarity answer leakage, Sign the Player auctions, Fantasy Draft and Player Stock Market.
+  - [ ] [L155-158](MASTER-BUILD-SPEC-2026-08.md#L155-L158) · D76.1 — Extend Conquest including the five major soccer leagues, shared drafts and packs and keyboard, pointer and touch play.
+  - [ ] [L159-162](MASTER-BUILD-SPEC-2026-08.md#L159-L162) · August requirement — Retain indexing of useful pages, ad readiness, one footer and a pipeline of new game concepts.
 - [ ] [4 · Development strategy: reusable engines](MASTER-BUILD-SPEC-2026-08.md#L166-L203)
-  - [ ] Compare remaining text · [L166-203](MASTER-BUILD-SPEC-2026-08.md#L166-L203)
+  - [ ] [L168-176](MASTER-BUILD-SPEC-2026-08.md#L168-L176) · X013.3 / D79.6 — Reuse account, profile, username, avatar, achievement, experience and leaderboard services.
+  - [ ] [L177-183](MASTER-BUILD-SPEC-2026-08.md#L177-L183) · D77.1 / X113.7 — Share daily and puzzle logic, current and historical data, competitions, simulation and live feeds.
+  - [ ] [L184-188](MASTER-BUILD-SPEC-2026-08.md#L184-L188) · D34.6 / D28.5 — Reuse transfer and contract handling, staff and relationship logic, finances, careers and management.
+  - [ ] [L189-193](MASTER-BUILD-SPEC-2026-08.md#L189-L193) · D76.1 / X080.8 — Keep draft, card, pack, territory, arcade, news and event logic reusable across games.
+  - [ ] [L194-200](MASTER-BUILD-SPEC-2026-08.md#L194-L200) · X116.1 / X012.7 — Share moderation, reports, cloud saves, analytics, metadata and ad guardrails. Prefer sport configuration to duplicated logic.
 - [ ] [5 · Repository-first execution rule](MASTER-BUILD-SPEC-2026-08.md#L204-L250)
-  - [ ] Compare remaining text · [L204-250](MASTER-BUILD-SPEC-2026-08.md#L204-L250)
+  - [ ] [L206-217](MASTER-BUILD-SPEC-2026-08.md#L206-L217) · August requirement — Inventory package manager, framework, folders, navigation, API routes, schema, authentication, Supabase and fetching.
+  - [ ] [L218-224](MASTER-BUILD-SPEC-2026-08.md#L218-L224) · August requirement — Inspect games, common layout, header, footer, ticker, analytics, ads and search components.
+  - [ ] [L225-230](MASTER-BUILD-SPEC-2026-08.md#L225-L230) · August requirement — Review styles, tests, build and deployment configuration, environment settings and data imports.
+  - [ ] [L232-237](MASTER-BUILD-SPEC-2026-08.md#L232-L237) · August requirement — Locate repeated logic, dead routes, unused or inconsistent components and private copies of shared game data.
+  - [ ] [L238-242](MASTER-BUILD-SPEC-2026-08.md#L238-L242) · August requirement — Identify browser-only saves, fixed competition rules or rosters, missing indexes and slow pages.
+  - [ ] [L244-247](MASTER-BUILD-SPEC-2026-08.md#L244-L247) · August requirement — Map refactors before removing anything. Mark planned game rework, deprecation or removal in the central registry and preserve existing games during review.
 - [ ] [6 · Shared data model (player, team, league, season, competition)](MASTER-BUILD-SPEC-2026-08.md#L251-L359)
   - [ ] [L253-264](MASTER-BUILD-SPEC-2026-08.md#L253-L264) · X113.4 — Normalize player records with a stable ID, canonical and display names, birth date, nationality, region and valid additional nationalities.
   - [ ] [L265-274](MASTER-BUILD-SPEC-2026-08.md#L265-L274) · X005.2 / D73.3 — Retain preferred foot where relevant, primary and secondary roles, sport, current and historical teams, activity, career dates and seasons.
@@ -3235,13 +3271,18 @@ Keep older criteria open until their behavior has been verified. An August requi
   - [ ] [L3068-3070](MASTER-BUILD-SPEC-2026-08.md#L3068-L3070) · August requirement — Check difficulty, time limits and the scoring formula separately in all three games.
   - [ ] [L3072-3074](MASTER-BUILD-SPEC-2026-08.md#L3072-L3074) · D74.3 / X107.2 / X107.6 — Tell players when Alphabet Sprint requires the full name. Accept spelling variants only under the selected normalization rules.
 - [ ] [113 · Fantasy Draft UX](MASTER-BUILD-SPEC-2026-08.md#L3078-L3098)
-  - [ ] Compare remaining text · [L3078-3098](MASTER-BUILD-SPEC-2026-08.md#L3078-L3098)
+  - [ ] [L3080-3082](MASTER-BUILD-SPEC-2026-08.md#L3080-L3082) · August requirement — Keep the draft roster visible alongside a compact player list without long page scrolling.
+  - [ ] [L3083-3086](MASTER-BUILD-SPEC-2026-08.md#L3083-L3086) · X005.1 / X005.2 / D07.2 — Verify general filters, position filters, player search and ordering work together during the draft.
+  - [ ] [L3087-3088](MASTER-BUILD-SPEC-2026-08.md#L3087-L3088) · X110.4 / X110.6 — Show remaining money and pick order as picks change hands.
+  - [ ] [L3089](MASTER-BUILD-SPEC-2026-08.md#L3089) · August requirement — Confirm the selected player before locking in each pick.
+  - [ ] [L3091-3095](MASTER-BUILD-SPEC-2026-08.md#L3091-L3095) · August requirement — Clearly identify lineup, full roster, starter and bench selections in each phase.
 - [ ] [114 · World Cup / event-specific games](MASTER-BUILD-SPEC-2026-08.md#L3099-L3108)
   - [ ] [L3101-3105](MASTER-BUILD-SPEC-2026-08.md#L3101-L3105) · August requirement — Give current competitions priority in daily discovery and keep earlier tournaments in an archive where they have historical value.
 - [ ] [115 · Sports ticker + game pages](MASTER-BUILD-SPEC-2026-08.md#L3109-L3121)
   - [ ] [L3111-3118](MASTER-BUILD-SPEC-2026-08.md#L3111-L3118) · August requirement — Connect a ticker event with its preview, live match center, completed result, statistics and relevant games.
 - [ ] [116 · Football/soccer terminology](MASTER-BUILD-SPEC-2026-08.md#L3122-L3137)
-  - [ ] Compare remaining text · [L3122-3137](MASTER-BUILD-SPEC-2026-08.md#L3122-L3137)
+  - [ ] [L3124-3132](MASTER-BUILD-SPEC-2026-08.md#L3124-L3132) · August requirement — Choose football or soccer for the market and page. Keep manager, coach, transfer, lineup, squad, fixture and matchday consistent.
+  - [ ] [L3134](MASTER-BUILD-SPEC-2026-08.md#L3134) · August requirement — Check terminology across controls, headlines and help throughout a single game.
 - [ ] [117 · Historical era architecture](MASTER-BUILD-SPEC-2026-08.md#L3138-L3154)
   - [ ] [L3140-3145](MASTER-BUILD-SPEC-2026-08.md#L3140-L3145) · D03.1 / X113.7 — Verify that a saved era retains its data, rules, squads and league membership together.
   - [ ] [L3146-3149](MASTER-BUILD-SPEC-2026-08.md#L3146-L3149) · D03.1 — Check historical competitions, available transfers, managers and ratings against the selected season.
@@ -3249,11 +3290,18 @@ Keep older criteria open until their behavior has been verified. An August requi
 - [ ] [118 · Real-time data vs simulation data](MASTER-BUILD-SPEC-2026-08.md#L3155-L3170)
   - [ ] [L3157-3167](MASTER-BUILD-SPEC-2026-08.md#L3157-L3167) · August requirement — Keep live events, the fictional simulated world and archived history distinct. Check the source shown for each fact.
 - [ ] [119 · Legal / rights safeguards](MASTER-BUILD-SPEC-2026-08.md#L3171-L3190)
-  - [ ] Compare remaining text · [L3171-3190](MASTER-BUILD-SPEC-2026-08.md#L3171-L3190)
+  - [ ] [L3173-3177](MASTER-BUILD-SPEC-2026-08.md#L3173-L3177) · X004.6 — Record sources, permission or lawful basis for data and assets. Track risk reduction without promising legal immunity.
+  - [ ] [L3178-3180](MASTER-BUILD-SPEC-2026-08.md#L3178-L3180) · August requirement — Check independence statements, league disclaimers and rights to each athlete likeness.
+  - [ ] [L3181-3183](MASTER-BUILD-SPEC-2026-08.md#L3181-L3183) · August requirement — Review code, interface, branding and artwork for originality.
+  - [ ] [L3184-3185](MASTER-BUILD-SPEC-2026-08.md#L3184-L3185) · August requirement — Review for defamatory claims and consult legal counsel about commercial expansion when appropriate.
+  - [ ] [L3187](MASTER-BUILD-SPEC-2026-08.md#L3187) · X113.1 — Distinguish generated athletes and fictional player personas from real people.
 - [ ] [120 · Player likeness / avatar strategy](MASTER-BUILD-SPEC-2026-08.md#L3191-L3202)
-  - [ ] Compare remaining text · [L3191-3202](MASTER-BUILD-SPEC-2026-08.md#L3191-L3202)
+  - [ ] [L3193-3197](MASTER-BUILD-SPEC-2026-08.md#L3193-L3197) · August requirement — Prefer stylized fictional avatars, licensed or public domain imagery and original interface design. Verify rights for each asset.
+  - [ ] [L3199](MASTER-BUILD-SPEC-2026-08.md#L3199) · August requirement — Avoid implying an athlete endorses the site.
 - [ ] [121 · AI usage policy](MASTER-BUILD-SPEC-2026-08.md#L3203-L3225)
-  - [ ] Compare remaining text · [L3203-3225](MASTER-BUILD-SPEC-2026-08.md#L3203-L3225)
+  - [ ] [L3205-3209](MASTER-BUILD-SPEC-2026-08.md#L3205-L3209) · August requirement — Allow assisted code, draft copy, news based on verified facts and puzzle generation.
+  - [ ] [L3210-3212](MASTER-BUILD-SPEC-2026-08.md#L3210-L3212) · August requirement — Allow assistance with quality checks, data conflicts and moderation.
+  - [ ] [L3214-3222](MASTER-BUILD-SPEC-2026-08.md#L3214-L3222) · August requirement — Use deterministic sources for scores, player identities, official statistics, current teams, historical rules and match outcomes. Keep generated copy out of adjudication.
 - [ ] [122 · Admin console](MASTER-BUILD-SPEC-2026-08.md#L3226-L3244)
   - [ ] [L3228-3229](MASTER-BUILD-SPEC-2026-08.md#L3228-L3229) · X116.5 / X116.6 — Review all reports, including closed reports and linked duplicates, in the admin console.
   - [ ] [L3230-3231](MASTER-BUILD-SPEC-2026-08.md#L3230-L3231) · August requirement — Give authorized staff separate user and username review tools.
@@ -3293,19 +3341,28 @@ Keep older criteria open until their behavior has been verified. An August requi
   - [ ] [L3386-3390](MASTER-BUILD-SPEC-2026-08.md#L3386-L3390) · X012.8 / X012.7 — For short games, cache the puzzle, limit offline play to safe actions, queue results and reconcile conflicts on the server.
   - [ ] [L3392-3394](MASTER-BUILD-SPEC-2026-08.md#L3392-L3394) · X012.8 — Surface live connection state and prevent double submission after reconnection.
 - [ ] [130 · Security](MASTER-BUILD-SPEC-2026-08.md#L3398-L3419)
-  - [ ] Compare remaining text · [L3398-3419](MASTER-BUILD-SPEC-2026-08.md#L3398-L3419)
+  - [ ] [L3400-3406](MASTER-BUILD-SPEC-2026-08.md#L3400-L3406) · August requirement — Protect identifiers, administrative routes, submissions, email, authentication and user saves from unauthorized access.
+  - [ ] [L3408-3416](MASTER-BUILD-SPEC-2026-08.md#L3408-L3416) · August requirement — Check scores, usernames, leaderboard points, card ownership, balances and achievements on the server before accepting them.
 - [ ] [131 · Anti-cheat](MASTER-BUILD-SPEC-2026-08.md#L3420-L3434)
-  - [ ] Compare remaining text · [L3420-3434](MASTER-BUILD-SPEC-2026-08.md#L3420-L3434)
+  - [ ] [L3422-3428](MASTER-BUILD-SPEC-2026-08.md#L3422-L3428) · August requirement — Flag implausible time or score, repeated submissions, altered timestamps, client changes and extra attempts at a daily puzzle.
+  - [ ] [L3430-3431](MASTER-BUILD-SPEC-2026-08.md#L3430-L3431) · X115.7 — Route suspicious activity to review. No single signal can justify an automatic ban.
 - [ ] [132 · Virtual economy](MASTER-BUILD-SPEC-2026-08.md#L3435-L3454)
-  - [ ] Compare remaining text · [L3435-3454](MASTER-BUILD-SPEC-2026-08.md#L3435-L3454)
+  - [ ] [L3437-3441](MASTER-BUILD-SPEC-2026-08.md#L3437-L3441) · August requirement — Limit virtual currency uses to cosmetics, packs, upgrades and idle resources.
+  - [ ] [L3443-3451](MASTER-BUILD-SPEC-2026-08.md#L3443-L3451) · August requirement — Track earning and spending of coins, gems, XP and reputation. Check long saves for unbounded inflation.
 - [ ] [133 · No pay-to-win core leaderboard](MASTER-BUILD-SPEC-2026-08.md#L3455-L3470)
-  - [ ] Compare remaining text · [L3455-3470](MASTER-BUILD-SPEC-2026-08.md#L3455-L3470)
+  - [ ] [L3457-3460](MASTER-BUILD-SPEC-2026-08.md#L3457-L3460) · August requirement — Verify payments cannot award leaderboard points, championships or correct answers directly.
+  - [ ] [L3462-3467](MASTER-BUILD-SPEC-2026-08.md#L3462-L3467) · August requirement — Keep premium options for ad removal, cosmetics, enhanced statistics, extra saves and profile customization.
 - [ ] [134 · Social challenges](MASTER-BUILD-SPEC-2026-08.md#L3471-L3486)
-  - [ ] Compare remaining text · [L3471-3486](MASTER-BUILD-SPEC-2026-08.md#L3471-L3486)
+  - [ ] [L3473-3478](MASTER-BUILD-SPEC-2026-08.md#L3473-L3478) · X114.2 — Target a game or puzzle, score or time and a particular friend.
+  - [ ] [L3480-3483](MASTER-BUILD-SPEC-2026-08.md#L3480-L3483) · August requirement — Support asynchronous, timed and first-to-finish challenges.
 - [ ] [135 · Private leagues](MASTER-BUILD-SPEC-2026-08.md#L3487-L3507)
-  - [ ] Compare remaining text · [L3487-3507](MASTER-BUILD-SPEC-2026-08.md#L3487-L3507)
+  - [ ] [L3489-3495](MASTER-BUILD-SPEC-2026-08.md#L3489-L3495) · August requirement — Let the host set a league name, sport, season, teams, rules and manager count.
+  - [ ] [L3497](MASTER-BUILD-SPEC-2026-08.md#L3497) · D82.1 — Join a private league by invitation code.
+  - [ ] [L3499-3504](MASTER-BUILD-SPEC-2026-08.md#L3499-L3504) · August requirement — Show each user manager alongside wins, losses, points and trophies in private standings.
 - [ ] [136 · Seasonal platform](MASTER-BUILD-SPEC-2026-08.md#L3508-L3524)
-  - [ ] Compare remaining text · [L3508-3524](MASTER-BUILD-SPEC-2026-08.md#L3508-L3524)
+  - [ ] [L3510-3514](MASTER-BUILD-SPEC-2026-08.md#L3510-L3514) · X090.1 — Run named DoUKnowBall seasons with global and sport-specific rankings.
+  - [ ] [L3515-3519](MASTER-BUILD-SPEC-2026-08.md#L3515-L3519) · August requirement — Include awards, special games, events, achievements and Hall of Fame entries in each season.
+  - [ ] [L3521](MASTER-BUILD-SPEC-2026-08.md#L3521) · X090.7 — Preserve past seasons and finishes after a restart.
 - [ ] [137 · DoUKnowBall Hall of Fame](MASTER-BUILD-SPEC-2026-08.md#L3525-L3539)
   - [ ] [L3527-3531](MASTER-BUILD-SPEC-2026-08.md#L3527-L3531) · D77.6 — Keep permanent site records for points, longest streak, wins and championships. A personal streak calendar alone does not establish the site record.
   - [ ] [L3532-3533](MASTER-BUILD-SPEC-2026-08.md#L3532-L3533) · D79.2 — Judge the best dynasty and the best playing career separately. Keep the result and the achievements that earned it.
@@ -3374,15 +3431,28 @@ Keep older criteria open until their behavior has been verified. An August requi
   - [ ] [L3815-3821](MASTER-BUILD-SPEC-2026-08.md#L3815-L3821) · X116.7 / D83.3 / D83.4 / D83.5 / D83.6 — For each major game, review the design, data and implementation, then record internal, mobile and accessibility checks.
   - [ ] [L3822-3829](MASTER-BUILD-SPEC-2026-08.md#L3822-L3829) · August requirement — Check search visibility, analytics and performance before release. Monitor after release and record follow-up changes. Keep experimental status visible for unfinished work.
 - [ ] [160 · Product priority matrix](MASTER-BUILD-SPEC-2026-08.md#L3833-L3879)
-  - [ ] Compare remaining text · [L3833-3879](MASTER-BUILD-SPEC-2026-08.md#L3833-L3879)
+  - [ ] [L3835-3838](MASTER-BUILD-SPEC-2026-08.md#L3835-L3838) · August requirement — Track immediate correctness problems with data, profiles, accounts and leaderboards.
+  - [ ] [L3839-3843](MASTER-BUILD-SPEC-2026-08.md#L3839-L3843) · X116.1 / X116.2 / X116.3 / X012.1 / X012.2 — Give immediate priority to ticker, footer duplication, reporting, global help and save integrity.
+  - [ ] [L3844-3847](MASTER-BUILD-SPEC-2026-08.md#L3844-L3847) · August requirement — Treat broken standings, competitions, positions, team or league mappings and performance bottlenecks as immediate issues.
+  - [ ] [L3849-3855](MASTER-BUILD-SPEC-2026-08.md#L3849-L3855) · X012.7 / X012.8 — Keep both soccer flagships, competitions, the match centre, a reusable manager engine and cloud saves in the first depth milestone.
+  - [ ] [L3857-3863](MASTER-BUILD-SPEC-2026-08.md#L3857-L3863) · August requirement — Retain the next expansion stage for Conquest, a shared draft system, Sports Bingo, cards, arcade games and the WNBA.
+  - [ ] [L3865-3870](MASTER-BUILD-SPEC-2026-08.md#L3865-L3870) · D82.1 / D80.5 / X091.1 — Retain friends, shared challenges, private rooms, leagues and tournaments in the social stage.
+  - [ ] [L3872-3876](MASTER-BUILD-SPEC-2026-08.md#L3872-L3876) · August requirement — Keep tower defense, Sports Party, Sports Empire and futuristic worlds as experimental work.
 - [ ] [161 · 90-day build target](MASTER-BUILD-SPEC-2026-08.md#L3880-L3906)
-  - [ ] Compare remaining text · [L3880-3906](MASTER-BUILD-SPEC-2026-08.md#L3880-L3906)
+  - [ ] [L3882-3883](MASTER-BUILD-SPEC-2026-08.md#L3882-L3883) · August requirement — Retain a repository and data audit as the first two weeks of the original sequence.
+  - [ ] [L3885-3892](MASTER-BUILD-SPEC-2026-08.md#L3885-L3892) · X116.1 / X116.3 — The second stage covers profile, leaderboard, ticker, footer, reporting and help fixes in weeks two to four.
+  - [ ] [L3894-3898](MASTER-BUILD-SPEC-2026-08.md#L3894-L3898) · August requirement — Retain central data checks for weeks three to six and the Club Manager infrastructure review for weeks five to ten.
+  - [ ] [L3900-3903](MASTER-BUILD-SPEC-2026-08.md#L3900-L3903) · X012.7 — Start cloud save, competition and match centre foundations in weeks seven to twelve. Limit simultaneous major games.
 - [ ] [162 · 6-Month Target](MASTER-BUILD-SPEC-2026-08.md#L3907-L3920)
-  - [ ] Compare remaining text · [L3907-3920](MASTER-BUILD-SPEC-2026-08.md#L3907-L3920)
+  - [ ] [L3909-3914](MASTER-BUILD-SPEC-2026-08.md#L3909-L3914) · August requirement — Keep the six-month targets for the soccer games, WNBA, Conquest and universal draft.
+  - [ ] [L3915-3917](MASTER-BUILD-SPEC-2026-08.md#L3915-L3917) · D79.6 / D80.5 — Include shareable cards, achievements and social challenges in the same target.
 - [ ] [163 · 12-Month Target](MASTER-BUILD-SPEC-2026-08.md#L3921-L3934)
-  - [ ] Compare remaining text · [L3921-3934](MASTER-BUILD-SPEC-2026-08.md#L3921-L3934)
+  - [ ] [L3923-3928](MASTER-BUILD-SPEC-2026-08.md#L3923-L3928) · D82.1 — Retain the annual targets for a unified profile, deep careers, multiplayer leagues, an arcade system and Sports Empire.
+  - [ ] [L3929-3931](MASTER-BUILD-SPEC-2026-08.md#L3929-L3931) · August requirement — Retain the tower defense prototype and large seasonal contests. Check player demand before investing in further native or PWA polish.
 - [ ] [164 · Greatest Website Ever Quality Bar](MASTER-BUILD-SPEC-2026-08.md#L3935-L3955)
-  - [ ] Compare remaining text · [L3935-3955](MASTER-BUILD-SPEC-2026-08.md#L3935-L3955)
+  - [ ] [L3937-3940](MASTER-BUILD-SPEC-2026-08.md#L3937-L3940) · August requirement — Require working outcomes beyond compilation, a page load and visible controls.
+  - [ ] [L3942-3948](MASTER-BUILD-SPEC-2026-08.md#L3942-L3948) · August requirement — Check enjoyment, clarity, correctness, responsiveness, accessibility and speed with representative players and devices.
+  - [ ] [L3949-3952](MASTER-BUILD-SPEC-2026-08.md#L3949-L3952) · August requirement — Require testing, measurement, integration with the platform and regression checks before completion.
 - [ ] [165 · Definition of Done, Game](MASTER-BUILD-SPEC-2026-08.md#L3956-L3978)
   - [ ] [L3958-3963](MASTER-BUILD-SPEC-2026-08.md#L3958-L3963) · August requirement — Require a clear objective, accurate rules, reliable controls, validated data and deterministic scoring before closing any game.
   - [ ] [L3964-3966](MASTER-BUILD-SPEC-2026-08.md#L3964-L3966) · August requirement — Verify the stored result, profile update and leaderboard contribution together.
@@ -3401,33 +3471,66 @@ Keep older criteria open until their behavior has been verified. An August requi
   - [ ] [L4028-4030](MASTER-BUILD-SPEC-2026-08.md#L4028-L4030) · August requirement — Include Club Manager, Soccer Career and a representative game from every engine in the release checks.
   - [ ] [L4031-4035](MASTER-BUILD-SPEC-2026-08.md#L4031-L4035) · D84.6 — Repeat mobile play, ad placement, footer, metadata, save and reload checks before release.
 - [ ] [169 · Product Philosophy](MASTER-BUILD-SPEC-2026-08.md#L4039-L4058)
-  - [ ] Compare remaining text · [L4039-4058](MASTER-BUILD-SPEC-2026-08.md#L4039-L4058)
+  - [ ] [L4041-4048](MASTER-BUILD-SPEC-2026-08.md#L4041-L4048) · August requirement — Check whether each sport combines fast, playful competition with detailed information, surprise and optional depth.
+  - [ ] [L4050-4055](MASTER-BUILD-SPEC-2026-08.md#L4050-L4055) · August requirement — Check for excessive spreadsheets, gambling cues, shallow content, crowded directories and slow statistics.
 - [ ] [170 · Competitor Inspiration Rule](MASTER-BUILD-SPEC-2026-08.md#L4059-L4081)
-  - [ ] Compare remaining text · [L4059-4081](MASTER-BUILD-SPEC-2026-08.md#L4059-L4081)
+  - [ ] [L4061-4066](MASTER-BUILD-SPEC-2026-08.md#L4061-L4066) · August requirement — Preserve original reference list for management depth, franchise structure, careers, media, social features and live information.
+  - [ ] [L4067-4071](MASTER-BUILD-SPEC-2026-08.md#L4067-L4071) · August requirement — Retain swipe input, quiz variety, daily social puzzles, easy browser controls and idle improvements as interaction references.
+  - [ ] [L4073-4078](MASTER-BUILD-SPEC-2026-08.md#L4073-L4078) · August requirement — Review originality of code, art, interface, writing and mechanics.
 - [ ] [171 · External-Fact Verification Rule](MASTER-BUILD-SPEC-2026-08.md#L4082-L4096)
-  - [ ] Compare remaining text · [L4082-4096](MASTER-BUILD-SPEC-2026-08.md#L4082-L4096)
+  - [ ] [L4084-4087](MASTER-BUILD-SPEC-2026-08.md#L4084-L4087) · X004.6 / X113.7 — Verify rules, fixtures, membership, expansion, formats and player status against authoritative sources. Date and preserve each edition.
+  - [ ] [L4089-4091](MASTER-BUILD-SPEC-2026-08.md#L4089-L4091) · X112.6 / X112.7 — Verify the source examples of a 36-team Champions League phase with eight opponents and four pots of nine against the former 32-team group format. Test by year.
+  - [ ] [L4093](MASTER-BUILD-SPEC-2026-08.md#L4093) · X112.5 — Check the cited 2027 WNBA 50-game schedule against the official season before enabling the configuration.
 - [ ] [172 · Google / Ads / Search Rule of Thumb](MASTER-BUILD-SPEC-2026-08.md#L4097-L4112)
-  - [ ] Compare remaining text · [L4097-4112](MASTER-BUILD-SPEC-2026-08.md#L4097-L4112)
+  - [ ] [L4099-4103](MASTER-BUILD-SPEC-2026-08.md#L4099-L4103) · August requirement — Recheck current search spam and game advertisement guidance. Assess usefulness, accidental clicks and navigation safety.
+  - [ ] [L4105-4109](MASTER-BUILD-SPEC-2026-08.md#L4105-L4109) · August requirement — Prohibit low-value bulk pages, ads beside repeated controls, misleading navigation and incentives that degrade play.
 - [ ] [173 · The Meta-Game](MASTER-BUILD-SPEC-2026-08.md#L4113-L4138)
-  - [ ] Compare remaining text · [L4113-4138](MASTER-BUILD-SPEC-2026-08.md#L4113-L4138)
+  - [ ] [L4115-4124](MASTER-BUILD-SPEC-2026-08.md#L4115-L4124) · D77.6 — Unify platform and sport IQ, XP, level and streak on the user profile.
+  - [ ] [L4125-4135](MASTER-BUILD-SPEC-2026-08.md#L4125-L4135) · D79.2 / D79.6 — Connect achievements, trophies, rankings, careers, dynasties, territory, cards, friends and records to the same returning player.
 - [ ] [174 · The Sports Life Loop](MASTER-BUILD-SPEC-2026-08.md#L4139-L4160)
-  - [ ] Compare remaining text · [L4139-4160](MASTER-BUILD-SPEC-2026-08.md#L4139-L4160)
+  - [ ] [L4141-4148](MASTER-BUILD-SPEC-2026-08.md#L4141-L4148) · D80.5 — Test discovery through search or sharing, a quick game, scoring, profile, leaderboard and challenge.
+  - [ ] [L4149-4157](MASTER-BUILD-SPEC-2026-08.md#L4149-L4157) · D01.1 / D75.6 — Follow deeper play through account setup, saving, achievements, return play, a long career, sharing and reinviting a friend.
 - [ ] [175 · The Biggest Product Opportunity](MASTER-BUILD-SPEC-2026-08.md#L4161-L4181)
-  - [ ] Compare remaining text · [L4161-4181](MASTER-BUILD-SPEC-2026-08.md#L4161-L4181)
+  - [ ] [L4163-4170](MASTER-BUILD-SPEC-2026-08.md#L4163-L4170) · August requirement — Measure retained players, daily activity, session length and games played per person alongside catalogue size.
+  - [ ] [L4171-4178](MASTER-BUILD-SPEC-2026-08.md#L4171-L4178) · August requirement — Measure resumed saves, challenge participation, sharing, registration and fourth-week retention. Identify a reason to return tomorrow.
 - [ ] [176 · Game Portfolio Strategy](MASTER-BUILD-SPEC-2026-08.md#L4182-L4205)
-  - [ ] Compare remaining text · [L4182-4205](MASTER-BUILD-SPEC-2026-08.md#L4182-L4205)
+  - [ ] [L4184-4196](MASTER-BUILD-SPEC-2026-08.md#L4184-L4196) · August requirement — Preserve S-tier flagship promotion, A-tier growth and retention, B-tier variety and discovery and inexpensive experiments.
+  - [ ] [L4198-4202](MASTER-BUILD-SPEC-2026-08.md#L4198-L4202) · August requirement — Review each game quarterly for promotion, maintenance, rework or retirement.
 - [ ] [177 · Final Vision](MASTER-BUILD-SPEC-2026-08.md#L4206-L4223)
-  - [ ] Compare remaining text · [L4206-4223](MASTER-BUILD-SPEC-2026-08.md#L4206-L4223)
+  - [ ] [L4208-4214](MASTER-BUILD-SPEC-2026-08.md#L4208-L4214) · August requirement — Connect daily puzzles, arcade play, social interaction, player careers and franchise management.
+  - [ ] [L4215-4220](MASTER-BUILD-SPEC-2026-08.md#L4215-L4220) · August requirement — Include fantasy drafts, collecting cards, territory games and live scores. Test entry in a minute and sustained sessions over hours.
 - [ ] [178 · Final Instruction to Claude Code](MASTER-BUILD-SPEC-2026-08.md#L4224-L4260)
-  - [ ] Compare remaining text · [L4224-4260](MASTER-BUILD-SPEC-2026-08.md#L4224-L4260)
+  - [ ] [L4226-4235](MASTER-BUILD-SPEC-2026-08.md#L4226-L4235) · August requirement — Retain staged repository discovery, dependency mapping, reuse, planning, critical repairs and shared engines as engineering criteria.
+  - [ ] [L4236-4240](MASTER-BUILD-SPEC-2026-08.md#L4236-L4240) · D01.1 / D82.1 — Validate the manager systems before reuse. Check shared stability for interactive games and identity and saves for multiplayer.
+  - [ ] [L4242-4247](MASTER-BUILD-SPEC-2026-08.md#L4242-L4247) · August requirement — Keep decisions documented, maintainable, configurable and based on verified data. Derive settings safely when possible.
+  - [ ] [L4249-4257](MASTER-BUILD-SPEC-2026-08.md#L4249-L4257) · August requirement — Require usable features, working actions and visible error handling. Review quality independently of code volume.
 - [ ] [A · Owner's Priority Phrases Translated](MASTER-BUILD-SPEC-2026-08.md#L4261-L4294)
-  - [ ] Compare remaining text · [L4261-4294](MASTER-BUILD-SPEC-2026-08.md#L4261-L4294)
+  - [ ] [L4263-4270](MASTER-BUILD-SPEC-2026-08.md#L4263-L4270) · D04.4 — Tie animation and control feedback to events, use original configurable management rules and prioritize reusable player value.
+  - [ ] [L4272-4279](MASTER-BUILD-SPEC-2026-08.md#L4272-L4279) · August requirement — Audit valuable routes for discovery, rendering, canonical tags, sitemap, metadata and substance. Validate central data and every production action.
+  - [ ] [L4281-4291](MASTER-BUILD-SPEC-2026-08.md#L4281-L4291) · August requirement — Automate verified puzzles, model realistic consequences, animate meaningful changes and use original interactions and layouts.
 - [ ] [B · Master Checklist](MASTER-BUILD-SPEC-2026-08.md#L4295-L4421)
-  - [ ] Compare remaining text · [L4295-4421](MASTER-BUILD-SPEC-2026-08.md#L4295-L4421)
+  - [ ] [L4297-4303](MASTER-BUILD-SPEC-2026-08.md#L4297-L4303) · X116.1 — Check the shared shell, single footer, help, reports, analytics and ad integration.
+  - [ ] [L4304-4307](MASTER-BUILD-SPEC-2026-08.md#L4304-L4307) · D01.1 / D79.6 — Cover the same profile, saves, leaderboards and achievements across games.
+  - [ ] [L4309-4318](MASTER-BUILD-SPEC-2026-08.md#L4309-L4318) · X004.6 / X113.3 / X113.7 — Check canonical players, clubs, leagues, seasons and competitions, validation, current and historical snapshots and provenance.
+  - [ ] [L4320-4325](MASTER-BUILD-SPEC-2026-08.md#L4320-L4325) · D01.1 / D02.4 / D77.1 — Check home clarity, resume, today’s games, live ticker and favorite teams.
+  - [ ] [L4326-4329](MASTER-BUILD-SPEC-2026-08.md#L4326-L4329) · D75.6 / X116.1 — Verify profile, sharing, help and report access.
+  - [ ] [L4331-4338](MASTER-BUILD-SPEC-2026-08.md#L4331-L4338) · D27.1 / D28.5 / D34.6 — Review manager creation, staff, board, supporters, finance, transfers and contracts in Club Manager.
+  - [ ] [L4339-4347](MASTER-BUILD-SPEC-2026-08.md#L4339-L4347) · X029.4 / D23.3 / D43.1 / D28.3 / D45.6 — Retain scouting, academy, tactics, matches, competition eras, facilities, manager XP and news in the manager checklist.
+  - [ ] [L4349-4355](MASTER-BUILD-SPEC-2026-08.md#L4349-L4355) · D17.2 / D20.3 — Check academy entry, development, training drills, matches, contracts and moves in Soccer Career.
+  - [ ] [L4356-4363](MASTER-BUILD-SPEC-2026-08.md#L4356-L4363) · D66.6 / D67.1 / D67.4 / D21.3 / D22.4 — Include life, fame, media, relationships, sponsors, injuries, international selection and legacy in the career checklist.
+  - [ ] [L4365-4374](MASTER-BUILD-SPEC-2026-08.md#L4365-L4374) · August requirement — Track NBA, NFL, MLB, NHL, WNBA, college football and basketball, soccer and future sports separately.
+  - [ ] [L4376-4385](MASTER-BUILD-SPEC-2026-08.md#L4376-L4385) · D76.1 / D73.3 / X091.1 — Preserve engines for territory, drafts, cards, bingo, interactive arcade, Sports Party, Sports Empire, tower defense and multiplayer.
+  - [ ] [L4387-4395](MASTER-BUILD-SPEC-2026-08.md#L4387-L4395) · X115.1 / X115.5 / X116.2 — Check moderation, filtered names, reporting, privacy, ad safety, rights and fictional sponsors. Exclude real-money betting.
+  - [ ] [L4397-4405](MASTER-BUILD-SPEC-2026-08.md#L4397-L4405) · August requirement — Check sitemap, canonical URLs, metadata, internal links, indexing directives, page quality and render speed. Reject redundant bulk content.
+  - [ ] [L4407-4413](MASTER-BUILD-SPEC-2026-08.md#L4407-L4413) · D83.3 / D83.4 — Include unit, integration, full journey, visual, mobile and accessibility coverage.
+  - [ ] [L4414-4418](MASTER-BUILD-SPEC-2026-08.md#L4414-L4418) · X117.1 — Verify source data, migration, leaderboards, ticker and ads.
 - [ ] [C · Sources / Current-Fact References](MASTER-BUILD-SPEC-2026-08.md#L4422-L4451)
-  - [ ] Compare remaining text · [L4422-4451](MASTER-BUILD-SPEC-2026-08.md#L4422-L4451)
+  - [ ] [L4424-4430](MASTER-BUILD-SPEC-2026-08.md#L4424-L4430) · August requirement — Keep the Club Manager and What’s New source links for comparison with published behavior.
+  - [ ] [L4432-4439](MASTER-BUILD-SPEC-2026-08.md#L4432-L4439) · X112.5 / X112.7 — Preserve both UEFA format references and the WNBA schedule reference. Recheck each edition before use.
+  - [ ] [L4441-4448](MASTER-BUILD-SPEC-2026-08.md#L4441-L4448) · August requirement — Keep the Google search spam, game-page ads and placement policy references with the release checks.
 - [ ] [END · End of Master Specification (changelog, status)](MASTER-BUILD-SPEC-2026-08.md#L4452-L4462)
-  - [ ] Compare remaining text · [L4452-4462](MASTER-BUILD-SPEC-2026-08.md#L4452-L4462)
+  - [ ] [L4454](MASTER-BUILD-SPEC-2026-08.md#L4454) · August requirement — Keep a changelog, versioned schema and current implementation record.
+  - [ ] [L4459-4461](MASTER-BUILD-SPEC-2026-08.md#L4459-L4461) · August requirement — Retain Appendix D as the source of reusable engineering requirements.
 - [ ] [D1 · Domain Model Overview](MASTER-BUILD-SPEC-2026-08.md#L4463-L4566)
   - [ ] [L4465-4476](MASTER-BUILD-SPEC-2026-08.md#L4465-L4476) · X001.4 / X115.1 — Model users, usernames, avatars, preferences, favorite sports and teams, safety flags and roles as identity data.
   - [ ] [L4478-4488](MASTER-BUILD-SPEC-2026-08.md#L4478-L4488) · August requirement — Represent sport, country, region, player, team, league, competition, season and venue in the sports data model.
@@ -3501,9 +3604,12 @@ Keep older criteria open until their behavior has been verified. An August requi
   - [ ] [L4900-4904](MASTER-BUILD-SPEC-2026-08.md#L4900-L4904) · X012.1 / X012.2 / X116.1 — Explain a failure, state whether progress is safe and offer retry and reporting from that screen.
   - [ ] [L4906-4907](MASTER-BUILD-SPEC-2026-08.md#L4906-L4907) · X012.2 / X012.8 — Test a failed result submission, keeping the local session and preventing a double award on retry.
 - [ ] [D18 · Sports Data Import Pipeline](MASTER-BUILD-SPEC-2026-08.md#L4911-L4933)
-  - [ ] Compare remaining text · [L4911-4933](MASTER-BUILD-SPEC-2026-08.md#L4911-L4933)
+  - [ ] [L4913-4917](MASTER-BUILD-SPEC-2026-08.md#L4913-L4917) · X113.3 / X113.4 — Fetch, parse and normalize each sports feed. Validate the rows and resolve identity conflicts before accepting changes.
+  - [ ] [L4918-4923](MASTER-BUILD-SPEC-2026-08.md#L4918-L4923) · X113.7 — Compare against the previous snapshot, review material changes, version and publish, invalidate affected caches and rerun regressions.
+  - [ ] [L4925-4930](MASTER-BUILD-SPEC-2026-08.md#L4925-L4930) · August requirement — Require review when a player moves, a competition changes format, league membership changes or a player changes position or retirement status.
 - [ ] [D19 · Data Diff View](MASTER-BUILD-SPEC-2026-08.md#L4934-L4944)
-  - [ ] Compare remaining text · [L4934-4944](MASTER-BUILD-SPEC-2026-08.md#L4934-L4944)
+  - [ ] [L4936-4939](MASTER-BUILD-SPEC-2026-08.md#L4936-L4939) · August requirement — Show administrators the previous and new value for age, club and league. Retain all three source examples.
+  - [ ] [L4941](MASTER-BUILD-SPEC-2026-08.md#L4941) · August requirement — Support explicit acceptance or rejection of changes on manually reviewed imports.
 - [ ] [D20 · Historical Snapshot Rule](MASTER-BUILD-SPEC-2026-08.md#L4945-L4958)
   - [ ] [L4947-4950](MASTER-BUILD-SPEC-2026-08.md#L4947-L4950) · D03.1 — After a live player edit, compare the saved 2005–06 Barcelona squad to its original record.
   - [ ] [L4952-4955](MASTER-BUILD-SPEC-2026-08.md#L4952-L4955) · D03.1 / X113.7 — Resolve season, roster and rules versions from a historical save.
@@ -3524,7 +3630,8 @@ Keep older criteria open until their behavior has been verified. An August requi
   - [ ] [L5017-5021](MASTER-BUILD-SPEC-2026-08.md#L5017-L5021) · D40.5 / D42.1 / D42.4 — Keep cards, fouls, substitutions and player ratings consistent with the event timeline.
   - [ ] [L5023](MASTER-BUILD-SPEC-2026-08.md#L5023) · D42.2 — Across repeated matches require measurable differences from team strength and preparation while still allowing upsets.
 - [ ] [D24 · Event Probability Model](MASTER-BUILD-SPEC-2026-08.md#L5027-L5042)
-  - [ ] Compare remaining text · [L5027-5042](MASTER-BUILD-SPEC-2026-08.md#L5027-L5042)
+  - [ ] [L5029-5036](MASTER-BUILD-SPEC-2026-08.md#L5029-L5036) · D40.3 — Include time, score, team strength, tactics, fatigue, role and recent events when calculating the chance of each event.
+  - [ ] [L5038-5039](MASTER-BUILD-SPEC-2026-08.md#L5038-L5039) · August requirement — Confirm a trailing side usually takes more attacking risks in the final ten minutes when its tactics allow that response.
 - [ ] [D25 · Match Presentation Engine](MASTER-BUILD-SPEC-2026-08.md#L5043-L5059)
   - [ ] [L5045-5056](MASTER-BUILD-SPEC-2026-08.md#L5045-L5056) · D40.5 / D42.1 — Drive commentary, animation, statistics, score, timeline and crowd reaction from the same match event. Presentation changes must leave the simulation intact.
 - [ ] [D26 · Match Event Types](MASTER-BUILD-SPEC-2026-08.md#L5060-L5143)
@@ -3576,7 +3683,9 @@ Keep older criteria open until their behavior has been verified. An August requi
   - [ ] [L5337-5338](MASTER-BUILD-SPEC-2026-08.md#L5337-L5338) · D06.6 / D35.2 / D66.1 — Preserve playing-time promises and account for injuries before judging whether the manager kept them.
   - [ ] [L5340-5346](MASTER-BUILD-SPEC-2026-08.md#L5340-L5346) · D19.1 / D19.4 / D19.5 — Make morale effects on performance, transfer interest and conversations understandable and bounded.
 - [ ] [D38 · Fan model](MASTER-BUILD-SPEC-2026-08.md#L5350-L5370)
-  - [ ] Compare remaining text · [L5350-5370](MASTER-BUILD-SPEC-2026-08.md#L5350-L5370)
+  - [ ] [L5352-5357](MASTER-BUILD-SPEC-2026-08.md#L5352-L5357) · D28.1 — Model fan reaction to results, rivalries, ticket prices, transfer policy and use of young players.
+  - [ ] [L5358-5361](MASTER-BUILD-SPEC-2026-08.md#L5358-L5361) · August requirement — Include attacking style, trophies, controversial decisions and stadium investment in fan sentiment.
+  - [ ] [L5363-5367](MASTER-BUILD-SPEC-2026-08.md#L5363-L5367) · August requirement — Follow the effect on attendance, mood, social reaction and pressure on the club.
 - [ ] [D39 · Board model](MASTER-BUILD-SPEC-2026-08.md#L5371-L5390)
   - [ ] [L5373-5375](MASTER-BUILD-SPEC-2026-08.md#L5373-L5375) · D27.3 — Keep results and available funds in the board decision. Avoid judging an alphabetical opening table.
   - [ ] [L5376-5380](MASTER-BUILD-SPEC-2026-08.md#L5376-L5380) · D27.1 / D27.2 — Include brand, objectives, facilities, transfer business and the long-term plan in the board review.
@@ -3794,47 +3903,61 @@ Keep older criteria open until their behavior has been verified. An August requi
   - [ ] [L6426-6431](MASTER-BUILD-SPEC-2026-08.md#L6426-L6431) · D73.6 — Generate boards on the server. Return the same puzzle identifier, board and pack seed to all eligible players for a replay.
   - [ ] [L6433](MASTER-BUILD-SPEC-2026-08.md#L6433) · August requirement — Recompute results on the server using the issued board and allowable picks.
 - [ ] [D106 · Conquest data model](MASTER-BUILD-SPEC-2026-08.md#L6437-L6456)
-  - [ ] Compare remaining text · [L6437-6456](MASTER-BUILD-SPEC-2026-08.md#L6437-L6456)
+  - [ ] [L6439-6446](MASTER-BUILD-SPEC-2026-08.md#L6439-L6446) · August requirement — Give each Conquest map an ID, region polygons, team ownership, adjacency, starting state, season and mode.
+  - [ ] [L6448-6453](MASTER-BUILD-SPEC-2026-08.md#L6448-L6453) · August requirement — Record attacker, defender, outcome, contested territory and time for every battle.
 - [ ] [D107 · Conquest map UI](MASTER-BUILD-SPEC-2026-08.md#L6457-L6474)
-  - [ ] Compare remaining text · [L6457-6474](MASTER-BUILD-SPEC-2026-08.md#L6457-L6474)
+  - [ ] [L6459-6466](MASTER-BUILD-SPEC-2026-08.md#L6459-L6466) · August requirement — Support map zoom, pan, hover, tap, filters, timeline and team legend.
+  - [ ] [L6468-6471](MASTER-BUILD-SPEC-2026-08.md#L6468-L6471) · August requirement — On phones support pinch zoom and open territory details in a bottom sheet on tap.
 - [ ] [D108 · Conquest map history](MASTER-BUILD-SPEC-2026-08.md#L6475-L6486)
-  - [ ] Compare remaining text · [L6475-6486](MASTER-BUILD-SPEC-2026-08.md#L6475-L6486)
+  - [ ] [L6477-6483](MASTER-BUILD-SPEC-2026-08.md#L6477-L6483) · August requirement — Connect the current map, round history and turn replay to a shareable account of how territory changed.
 - [ ] [D109 · Conquest multiplayer](MASTER-BUILD-SPEC-2026-08.md#L6487-L6502)
-  - [ ] Compare remaining text · [L6487-6502](MASTER-BUILD-SPEC-2026-08.md#L6487-L6502)
+  - [ ] [L6489-6493](MASTER-BUILD-SPEC-2026-08.md#L6489-L6493) · August requirement — Assign starting territory to each claimed team. Resolve turns and transfer contested territory to the winner.
+  - [ ] [L6495-6499](MASTER-BUILD-SPEC-2026-08.md#L6495-L6499) · August requirement — Give the host control of map, rules, simulation speed and team selection.
 - [ ] [D110 · Private room architecture](MASTER-BUILD-SPEC-2026-08.md#L6503-L6520)
-  - [ ] Compare remaining text · [L6503-6520](MASTER-BUILD-SPEC-2026-08.md#L6503-L6520)
+  - [ ] [L6505-6512](MASTER-BUILD-SPEC-2026-08.md#L6505-L6512) · X091.1 / X091.2 — Store room ID, join code, host, mode, configuration, status and participants together.
+  - [ ] [L6513-6517](MASTER-BUILD-SPEC-2026-08.md#L6513-L6517) · X091.2 — Track room creation, start and end times and reject expired join codes.
 - [ ] [D111 · Multiplayer anti-cheat](MASTER-BUILD-SPEC-2026-08.md#L6521-L6533)
-  - [ ] Compare remaining text · [L6521-6533](MASTER-BUILD-SPEC-2026-08.md#L6521-L6533)
+  - [ ] [L6523-6530](MASTER-BUILD-SPEC-2026-08.md#L6523-L6530) · X110.2 / X110.4 / X110.5 — Have the server decide timers, picks, budgets, availability and results. Clients display the accepted state.
 - [ ] [D112 · Chat safety](MASTER-BUILD-SPEC-2026-08.md#L6534-L6547)
-  - [ ] Compare remaining text · [L6534-6547](MASTER-BUILD-SPEC-2026-08.md#L6534-L6547)
+  - [ ] [L6536-6539](MASTER-BUILD-SPEC-2026-08.md#L6536-L6539) · X115.3 / X115.4 / X115.5 — Include report, block and mute actions with any chat feature.
+  - [ ] [L6540-6544](MASTER-BUILD-SPEC-2026-08.md#L6540-L6544) · August requirement — Filter profanity, limit message rates and moderate appropriately for age. Allow asynchronous challenges to work without open chat.
 - [ ] [D113 · Sports party architecture](MASTER-BUILD-SPEC-2026-08.md#L6548-L6560)
-  - [ ] Compare remaining text · [L6548-6560](MASTER-BUILD-SPEC-2026-08.md#L6548-L6560)
+  - [ ] [L6550-6557](MASTER-BUILD-SPEC-2026-08.md#L6550-L6557) · August requirement — Support twenty Sports Party mini-games through shared player, timer, score, result and leaderboard handling.
 - [ ] [D114 · Tower defense architecture](MASTER-BUILD-SPEC-2026-08.md#L6561-L6577)
-  - [ ] Compare remaining text · [L6561-6577](MASTER-BUILD-SPEC-2026-08.md#L6561-L6577)
+  - [ ] [L6563-6572](MASTER-BUILD-SPEC-2026-08.md#L6563-L6572) · August requirement — Represent tower defense heroes, towers, enemies, waves, maps, projectiles, abilities, modifiers and rewards.
+  - [ ] [L6574](MASTER-BUILD-SPEC-2026-08.md#L6574) · August requirement — Use original fictional hero archetypes unless licensed.
 - [ ] [D115 · Tower defense game loop](MASTER-BUILD-SPEC-2026-08.md#L6578-L6592)
-  - [ ] Compare remaining text · [L6578-6592](MASTER-BUILD-SPEC-2026-08.md#L6578-L6592)
+  - [ ] [L6580-6583](MASTER-BUILD-SPEC-2026-08.md#L6580-L6583) · August requirement — Choose the map and heroes, place defenses and begin the wave.
+  - [ ] [L6584-6589](MASTER-BUILD-SPEC-2026-08.md#L6584-L6589) · August requirement — Earn and reinvest currency, trigger abilities, survive a boss, accept rewards and unlock the next challenge.
 - [ ] [D116 · Sports Empire architecture](MASTER-BUILD-SPEC-2026-08.md#L6593-L6611)
-  - [ ] Compare remaining text · [L6593-6611](MASTER-BUILD-SPEC-2026-08.md#L6593-L6611)
+  - [ ] [L6595-6600](MASTER-BUILD-SPEC-2026-08.md#L6595-L6600) · August requirement — Include club, squad, academy, training and scouting views in Sports Empire.
+  - [ ] [L6601-6606](MASTER-BUILD-SPEC-2026-08.md#L6601-L6606) · August requirement — Connect facilities, finances, sponsors, packs, matches and world views.
+  - [ ] [L6608](MASTER-BUILD-SPEC-2026-08.md#L6608) · August requirement — Check elapsed idle time against server records to prevent client clock changes from increasing income.
 - [ ] [D117 · Sports Empire economy](MASTER-BUILD-SPEC-2026-08.md#L6612-L6631)
-  - [ ] Compare remaining text · [L6612-6631](MASTER-BUILD-SPEC-2026-08.md#L6612-L6631)
+  - [ ] [L6614-6619](MASTER-BUILD-SPEC-2026-08.md#L6614-L6619) · August requirement — Track match, sponsorship, facility, quest and achievement income.
+  - [ ] [L6621-6628](MASTER-BUILD-SPEC-2026-08.md#L6621-L6628) · August requirement — Track spending on upgrades, training, scouting, packs and cosmetics. Test progression limits against long-run exponential growth.
 - [ ] [D118 · User customization (avatar)](MASTER-BUILD-SPEC-2026-08.md#L6632-L6647)
-  - [ ] Compare remaining text · [L6632-6647](MASTER-BUILD-SPEC-2026-08.md#L6632-L6647)
+  - [ ] [L6634-6639](MASTER-BUILD-SPEC-2026-08.md#L6634-L6639) · X013.3 / X013.4 — Customize face, hair, beard, skin tone and eyes.
+  - [ ] [L6640-6644](MASTER-BUILD-SPEC-2026-08.md#L6640-L6644) · X013.6 — Add clothing, accessories and colors. Keep avatar identity distinct from real athletes.
 - [ ] [D119 · Animated profile](MASTER-BUILD-SPEC-2026-08.md#L6648-L6660)
-  - [ ] Compare remaining text · [L6648-6660](MASTER-BUILD-SPEC-2026-08.md#L6648-L6660)
+  - [ ] [L6650-6657](MASTER-BUILD-SPEC-2026-08.md#L6650-L6657) · D83.3 — Include options for breathing, blinks, expressions, celebrations and sport poses. Honor reduced motion.
 - [ ] [D120 · Profile cosmetics](MASTER-BUILD-SPEC-2026-08.md#L6661-L6673)
-  - [ ] Compare remaining text · [L6661-6673](MASTER-BUILD-SPEC-2026-08.md#L6661-L6673)
+  - [ ] [L6663-6670](MASTER-BUILD-SPEC-2026-08.md#L6663-L6670) · X090.8 — Earn profile banners, frames, titles, badges and backgrounds through play.
 - [ ] [D121 · Sharing](MASTER-BUILD-SPEC-2026-08.md#L6674-L6684)
-  - [ ] Compare remaining text · [L6674-6684](MASTER-BUILD-SPEC-2026-08.md#L6674-L6684)
+  - [ ] [L6676-6681](MASTER-BUILD-SPEC-2026-08.md#L6676-L6681) · D75.6 — Offer short text, result card and a link for every result. Open the correct result or challenge without private data.
 - [ ] [D122 · Invite flow](MASTER-BUILD-SPEC-2026-08.md#L6685-L6698)
-  - [ ] Compare remaining text · [L6685-6698](MASTER-BUILD-SPEC-2026-08.md#L6685-L6698)
+  - [ ] [L6687-6695](MASTER-BUILD-SPEC-2026-08.md#L6687-L6695) · D80.5 — Preserve the invitation to beat a score, the landing result, challenge, playthrough, recipient result and return challenge.
 - [ ] [D123 · Friend leaderboard](MASTER-BUILD-SPEC-2026-08.md#L6699-L6714)
-  - [ ] Compare remaining text · [L6699-6714](MASTER-BUILD-SPEC-2026-08.md#L6699-L6714)
+  - [ ] [L6701-6705](MASTER-BUILD-SPEC-2026-08.md#L6701-L6705) · August requirement — Filter the friends leaderboard by day, week, season and game.
+  - [ ] [L6707-6711](MASTER-BUILD-SPEC-2026-08.md#L6707-L6711) · August requirement — Show avatar, safe username, score and change of rank for friends.
 - [ ] [D124 · Platform search](MASTER-BUILD-SPEC-2026-08.md#L6715-L6727)
-  - [ ] Compare remaining text · [L6715-6727](MASTER-BUILD-SPEC-2026-08.md#L6715-L6727)
+  - [ ] [L6717-6724](MASTER-BUILD-SPEC-2026-08.md#L6717-L6724) · D02.1 / X002.1 — Search games, sports, players, teams and leagues without leaking internal admin data.
 - [ ] [D125 · Sport search](MASTER-BUILD-SPEC-2026-08.md#L6728-L6738)
-  - [ ] Compare remaining text · [L6728-6738](MASTER-BUILD-SPEC-2026-08.md#L6728-L6738)
+  - [ ] [L6730-6732](MASTER-BUILD-SPEC-2026-08.md#L6730-L6732) · D02.1 — Look up NBA and find its games, teams, players and news.
+  - [ ] [L6734-6735](MASTER-BUILD-SPEC-2026-08.md#L6734-L6735) · D05.6 — Look up Barcelona and find its club page, games, owned saves and history. Exclude other users’ saves.
 - [ ] [D126 · Notification preferences](MASTER-BUILD-SPEC-2026-08.md#L6739-L6756)
-  - [ ] Compare remaining text · [L6739-6756](MASTER-BUILD-SPEC-2026-08.md#L6739-L6756)
+  - [ ] [L6741-6748](MASTER-BUILD-SPEC-2026-08.md#L6741-L6748) · D32.6 — Support notification preferences for daily games, streaks, challenges, saves, transfers, careers and friends.
+  - [ ] [L6750-6753](MASTER-BUILD-SPEC-2026-08.md#L6750-L6753) · August requirement — Keep in-app notices, supported push channels and compliant opt-in email separate.
 - [ ] [D127 · Legal/safety checkpoints](MASTER-BUILD-SPEC-2026-08.md#L6757-L6771)
   - [ ] [L6759-6762](MASTER-BUILD-SPEC-2026-08.md#L6759-L6762) · August requirement — Review current privacy and terms pages, including consent behavior where applicable, before launch.
   - [ ] [L6763-6766](MASTER-BUILD-SPEC-2026-08.md#L6763-L6766) · X115.5 / X115.8 — Check usage rights, ad placement, moderation and data retention before launch.
@@ -3924,46 +4047,86 @@ Keep older criteria open until their behavior has been verified. An August requi
   - [ ] [L7186-7190](MASTER-BUILD-SPEC-2026-08.md#L7186-L7190) · X012.2 — Check the ordinary path, missing data, duplicate clicks and leaving during every action.
   - [ ] [L7191-7193](MASTER-BUILD-SPEC-2026-08.md#L7191-L7193) · D01.1 / D46.6 — Return after an interruption, a new season and a change to the underlying data source.
 - [ ] [D157 · First milestone: platform shell](MASTER-BUILD-SPEC-2026-08.md#L7197-L7217)
-  - [ ] Compare remaining text · [L7197-7217](MASTER-BUILD-SPEC-2026-08.md#L7197-L7217)
+  - [ ] [L7199-7207](MASTER-BUILD-SPEC-2026-08.md#L7199-L7207) · D79.6 — Verify the shared header, ticker, footer, account, profile, leaderboard and achievement system.
+  - [ ] [L7208-7214](MASTER-BUILD-SPEC-2026-08.md#L7208-L7214) · X116.1 / X116.4 — Include reports, registry, data checks, analytics and search optimization. Verify the shared platform independently of new games.
 - [ ] [D158 · Second milestone: Club Manager](MASTER-BUILD-SPEC-2026-08.md#L7218-L7236)
-  - [ ] Compare remaining text · [L7218-7236](MASTER-BUILD-SPEC-2026-08.md#L7218-L7236)
+  - [ ] [L7220-7226](MASTER-BUILD-SPEC-2026-08.md#L7220-L7226) · D34.6 — Check Club Manager players and clubs, historical saves, transfers and contracts.
+  - [ ] [L7227-7233](MASTER-BUILD-SPEC-2026-08.md#L7227-L7233) · D27.3 / D28.1 / D40.3 — Check staff, board, finances, competitions, tactics, match centre and save round trips.
 - [ ] [D159 · Third milestone: Soccer Career](MASTER-BUILD-SPEC-2026-08.md#L7237-L7242)
-  - [ ] Compare remaining text · [L7237-7242](MASTER-BUILD-SPEC-2026-08.md#L7237-L7242)
+  - [ ] [L7239](MASTER-BUILD-SPEC-2026-08.md#L7239) · August requirement — Retain the separate Soccer Career overhaul and follow the current priority order.
 - [ ] [D160 · Fourth milestone: shared engines](MASTER-BUILD-SPEC-2026-08.md#L7243-L7248)
-  - [ ] Compare remaining text · [L7243-7248](MASTER-BUILD-SPEC-2026-08.md#L7243-L7248)
+  - [ ] [L7245](MASTER-BUILD-SPEC-2026-08.md#L7245) · August requirement — Share the underlying Conquest, draft, card and interactive arcade systems.
 - [ ] [D161 · Fifth milestone: expansion](MASTER-BUILD-SPEC-2026-08.md#L7249-L7260)
-  - [ ] Compare remaining text · [L7249-7260](MASTER-BUILD-SPEC-2026-08.md#L7249-L7260)
+  - [ ] [L7251-7257](MASTER-BUILD-SPEC-2026-08.md#L7251-L7257) · August requirement — Keep WNBA, further sports, multiplayer, Sports Empire, tower defense and Sports Party in the expansion milestone.
 - [ ] [D162 · Sixth milestone: personalization and social](MASTER-BUILD-SPEC-2026-08.md#L7261-L7271)
-  - [ ] Compare remaining text · [L7261-7271](MASTER-BUILD-SPEC-2026-08.md#L7261-L7271)
+  - [ ] [L7263-7268](MASTER-BUILD-SPEC-2026-08.md#L7263-L7268) · D82.1 / D80.5 — Include friends, challenges, private leagues, seasonal events and a Hall of Fame in personalization and social work.
 - [ ] [D163 · Final product quality gate](MASTER-BUILD-SPEC-2026-08.md#L7272-L7291)
-  - [ ] Compare remaining text · [L7272-7291](MASTER-BUILD-SPEC-2026-08.md#L7272-L7291)
+  - [ ] [L7274-7278](MASTER-BUILD-SPEC-2026-08.md#L7274-L7278) · August requirement — Verify data accuracy, reliable saves, fair leaderboards and ticker reliability before platform sign-off.
+  - [ ] [L7279-7283](MASTER-BUILD-SPEC-2026-08.md#L7279-L7283) · X116.1 — Check help, reports and scoring in every active game, flagship depth, mobile usability, useful search pages and ad placement clear of play.
+  - [ ] [L7284-7286](MASTER-BUILD-SPEC-2026-08.md#L7284-L7286) · X115.7 / X116.5 — Verify moderation, administrator actions and operational monitoring.
+  - [ ] [L7290](MASTER-BUILD-SPEC-2026-08.md#L7290) · August requirement — Retain separate portfolio reviews for potential reworks, ongoing support and new games.
 - [ ] [E1 · Games to retire/rework](MASTER-BUILD-SPEC-2026-08.md#L7292-L7303)
-  - [ ] Compare remaining text · [L7292-7303](MASTER-BUILD-SPEC-2026-08.md#L7292-L7303)
+  - [ ] [L7293-7297](MASTER-BUILD-SPEC-2026-08.md#L7293-L7297) · August requirement — Evaluate Overrated or Underrated, Tier List, Billion Dollar Game, Rebuild and Stadium Tycoon for rework. Preserve live games and saves during review.
+  - [ ] [L7298-7302](MASTER-BUILD-SPEC-2026-08.md#L7298-L7302) · August requirement — Review Wonderkid Factory, Banker’s Offer, Player Stock Market, Fantasy Draft and Sign the Player for rework.
 - [ ] [E2 · Games to maintain/expand](MASTER-BUILD-SPEC-2026-08.md#L7304-L7318)
-  - [ ] Compare remaining text · [L7304-7318](MASTER-BUILD-SPEC-2026-08.md#L7304-L7318)
+  - [ ] [L7305-7308](MASTER-BUILD-SPEC-2026-08.md#L7305-L7308) · X109.4 / X109.8 / X108.6 — Retain and improve Soccer Grid, Connect 4, Connections and Footle.
+  - [ ] [L7309-7313](MASTER-BUILD-SPEC-2026-08.md#L7309-L7313) · X108.2 — Maintain Career Quiz, Higher or Lower, Transfer Path, World XI and Missing XI.
+  - [ ] [L7314-7317](MASTER-BUILD-SPEC-2026-08.md#L7314-L7317) · D73.3 / X107.8 — Retain Player Bingo, Clue Auction, Alphabet Sprint and Rarity.
 - [ ] [E3 · New flagship candidates](MASTER-BUILD-SPEC-2026-08.md#L7319-L7331)
-  - [ ] Compare remaining text · [L7319-7331](MASTER-BUILD-SPEC-2026-08.md#L7319-L7331)
+  - [ ] [L7320-7324](MASTER-BUILD-SPEC-2026-08.md#L7320-L7324) · D73.1 / D76.1 — Preserve the candidates NBA Stat Line, Soccer Conquest, Universal Draft, Sports Bingo and Search & Discard.
+  - [ ] [L7325-7328](MASTER-BUILD-SPEC-2026-08.md#L7325-L7328) · August requirement — Retain Interactive Soccer, Sports Empire, tower defense and Sports Party as flagship candidates.
 - [ ] [F · NBA Stat Line detailed spec](MASTER-BUILD-SPEC-2026-08.md#L7332-L7377)
-  - [ ] Compare remaining text · [L7332-7377](MASTER-BUILD-SPEC-2026-08.md#L7332-L7377)
+  - [ ] [L7334-7342](MASTER-BUILD-SPEC-2026-08.md#L7334-L7342) · August requirement — Test NBA knowledge through Game Finder. Identify the player, opponent and, when required, the game or date from the line.
+  - [ ] [L7344-7348](MASTER-BUILD-SPEC-2026-08.md#L7344-L7348) · August requirement — Match the player and season in Season Finder. In the aggregation mode combine five player-seasons to approximate a target.
+  - [ ] [L7350-7354](MASTER-BUILD-SPEC-2026-08.md#L7350-L7354) · August requirement — Compare two users on proximity to one statistical profile. Restrict the historical pool to the chosen era.
+  - [ ] [L7356-7368](MASTER-BUILD-SPEC-2026-08.md#L7356-L7368) · August requirement — Weight points, rebounds, assists, steals, blocks, field goal percentage, three-point percentage and free throw percentage separately by mode.
+  - [ ] [L7370-7374](MASTER-BUILD-SPEC-2026-08.md#L7370-L7374) · August requirement — Show overall similarity, a bar for each component, exactness and rank.
 - [ ] [G · Universal position compatibility matrix](MASTER-BUILD-SPEC-2026-08.md#L7378-L7414)
-  - [ ] Compare remaining text · [L7378-7414](MASTER-BUILD-SPEC-2026-08.md#L7378-L7414)
+  - [ ] [L7380-7388](MASTER-BUILD-SPEC-2026-08.md#L7380-L7388) · D23.1 — Use sport-specific eligibility. In soccer reserve goalkeeper for keepers and allow RWB or CB at RB only under permissive rules.
+  - [ ] [L7390-7397](MASTER-BUILD-SPEC-2026-08.md#L7390-L7397) · D23.1 — Preserve the source options for RWB with RB, RM and RW, CB with DM and LB with LWB and LM. Test permissive placement separately.
+  - [ ] [L7399-7406](MASTER-BUILD-SPEC-2026-08.md#L7399-L7406) · August requirement — Retain DM and AM for CM. Require player evidence for right-wing alternatives RM, RF or CF and left-wing alternatives LM, LF or CF.
+  - [ ] [L7408-7411](MASTER-BUILD-SPEC-2026-08.md#L7408-L7411) · August requirement — Include CF at striker and require verified historical usage for every strict placement.
 - [ ] [H · Player search/selection rule](MASTER-BUILD-SPEC-2026-08.md#L7415-L7434)
-  - [ ] Compare remaining text · [L7415-7434](MASTER-BUILD-SPEC-2026-08.md#L7415-L7434)
+  - [ ] [L7417-7422](MASTER-BUILD-SPEC-2026-08.md#L7417-L7422) · X005.1 — Put exact names first. Show current team, primary position, flag and active status.
+  - [ ] [L7424-7431](MASTER-BUILD-SPEC-2026-08.md#L7424-L7431) · X005.2 — Combine era, sport, club, league and position filters. Keep Premier League players out of a La Liga list unless cross-league history applies.
 - [ ] [I · Game result screen standard](MASTER-BUILD-SPEC-2026-08.md#L7435-L7457)
-  - [ ] Compare remaining text · [L7435-7457](MASTER-BUILD-SPEC-2026-08.md#L7435-L7457)
+  - [ ] [L7437-7443](MASTER-BUILD-SPEC-2026-08.md#L7437-L7443) · D79.2 — Show a result headline, score, percentile or rank, experience, streak and earned badges.
+  - [ ] [L7444-7447](MASTER-BUILD-SPEC-2026-08.md#L7444-L7447) · D75.6 / X116.1 — Offer sharing, replay, a related game and reporting from each result.
+  - [ ] [L7449-7454](MASTER-BUILD-SPEC-2026-08.md#L7449-L7454) · X034.6 — Include a season recap, trophies, finances, manager or player development and a path to next season in long simulations.
 - [ ] [J · Social result copy](MASTER-BUILD-SPEC-2026-08.md#L7458-L7480)
-  - [ ] Compare remaining text · [L7458-7480](MASTER-BUILD-SPEC-2026-08.md#L7458-L7480)
+  - [ ] [L7460-7465](MASTER-BUILD-SPEC-2026-08.md#L7460-L7465) · August requirement — Retain the NBA Stat Line sharing example with 94 percent similarity, top six percent and a challenge.
+  - [ ] [L7467-7470](MASTER-BUILD-SPEC-2026-08.md#L7467-L7470) · August requirement — Retain the Soccer Grid example with a complete board, rarity of 31 and a 42-game streak.
+  - [ ] [L7472-7477](MASTER-BUILD-SPEC-2026-08.md#L7472-L7477) · August requirement — Preserve season six and both titles in the Club Manager sharing example. Exclude private financial and account data.
 - [ ] [K · Implementation order by reusability](MASTER-BUILD-SPEC-2026-08.md#L7481-L7496)
-  - [ ] Compare remaining text · [L7481-7496](MASTER-BUILD-SPEC-2026-08.md#L7481-L7496)
+  - [ ] [L7483-7493](MASTER-BUILD-SPEC-2026-08.md#L7483-L7493) · August requirement — Retain the reuse sequence across data, identity, results, saves, competitions, simulation, presentation, social features, economy and experimental games.
 - [ ] [L · Claude Code operating instructions](MASTER-BUILD-SPEC-2026-08.md#L7497-L7537)
-  - [ ] Compare remaining text · [L7497-7537](MASTER-BUILD-SPEC-2026-08.md#L7497-L7537)
+  - [ ] [L7499-7506](MASTER-BUILD-SPEC-2026-08.md#L7499-L7506) · August requirement — Review the repository, dependencies, shared components and baseline checks before changes.
+  - [ ] [L7508-7515](MASTER-BUILD-SPEC-2026-08.md#L7508-L7515) · August requirement — Keep changes reversible, preserve routes, reuse components and update tests, types, schema and data checks.
+  - [ ] [L7517-7525](MASTER-BUILD-SPEC-2026-08.md#L7517-L7525) · August requirement — Review tests, production build, static checks, pages, phones, migrations, analytics and metadata after changes.
+  - [ ] [L7527-7534](MASTER-BUILD-SPEC-2026-08.md#L7527-L7534) · August requirement — Record implementation, test evidence, limitations and next work. Keep interface-only work open.
 - [ ] [M · AI coding agent rules](MASTER-BUILD-SPEC-2026-08.md#L7538-L7562)
-  - [ ] Compare remaining text · [L7538-7562](MASTER-BUILD-SPEC-2026-08.md#L7538-L7562)
+  - [ ] [L7540-7544](MASTER-BUILD-SPEC-2026-08.md#L7540-L7544) · August requirement — Verify APIs, packages, manifest and lockfile. Reuse framework conventions and providers.
+  - [ ] [L7545-7549](MASTER-BUILD-SPEC-2026-08.md#L7545-L7549) · August requirement — Keep one authentication system, justify database changes, reuse layout and entity schemas and verify replacements before removing live code.
+  - [ ] [L7550-7554](MASTER-BUILD-SPEC-2026-08.md#L7550-L7554) · August requirement — Keep schedules and historical formats data-driven. Check scores on the server and keep secrets out of client code and public output.
+  - [ ] [L7555-7559](MASTER-BUILD-SPEC-2026-08.md#L7555-L7559) · August requirement — Verify image rights, quote authenticity, absence of cash wagering, edge cases and reuse before release.
 - [ ] [N · Do-not-ship list](MASTER-BUILD-SPEC-2026-08.md#L7563-L7588)
-  - [ ] Compare remaining text · [L7563-7588](MASTER-BUILD-SPEC-2026-08.md#L7563-L7588)
+  - [ ] [L7565-7571](MASTER-BUILD-SPEC-2026-08.md#L7565-L7571) · August requirement — Reject wrong positions, missing ages shown as zero, present-day teams in past seasons, incorrect tables, crossed cup views and broken brackets.
+  - [ ] [L7572-7578](MASTER-BUILD-SPEC-2026-08.md#L7572-L7578) · X116.1 — Block misleading ticker data, unstable or duplicate scoring, duplicate footers, missing help or reports and dead controls.
+  - [ ] [L7579-7585](MASTER-BUILD-SPEC-2026-08.md#L7579-L7585) · August requirement — Block invented live results or quotes, unmoderated usernames, unlicensed images, ads covering controls, wagering and empty search pages.
 - [ ] [O · Success definition](MASTER-BUILD-SPEC-2026-08.md#L7589-L7624)
-  - [ ] Compare remaining text · [L7589-7624](MASTER-BUILD-SPEC-2026-08.md#L7589-L7624)
+  - [ ] [L7591-7599](MASTER-BUILD-SPEC-2026-08.md#L7591-L7599) · D02.1 — Check first-session comprehension, a clear daily activity on return, finding a sport within seconds and dozens of meaningful trivia games.
+  - [ ] [L7601-7607](MASTER-BUILD-SPEC-2026-08.md#L7601-L7607) · D80.5 — Check long sessions in a save, direct friend challenges, persistent identity and timely real-world sport coverage.
+  - [ ] [L7609-7615](MASTER-BUILD-SPEC-2026-08.md#L7609-L7615) · August requirement — Measure speed, accuracy, simulation depth, interface quality and confidence in the data.
+  - [ ] [L7617-7621](MASTER-BUILD-SPEC-2026-08.md#L7617-L7621) · August requirement — Verify consistent navigation and identity across games and revenue placements that preserve play.
 - [ ] [P · Owner's feature translation matrix](MASTER-BUILD-SPEC-2026-08.md#L7625-L7660)
-  - [ ] Compare remaining text · [L7625-7660](MASTER-BUILD-SPEC-2026-08.md#L7625-L7660)
+  - [ ] [L7627-7632](MASTER-BUILD-SPEC-2026-08.md#L7627-L7632) · X013.3 — Map the live ticker, generated and moderated usernames, profile animation and flags to shared services.
+  - [ ] [L7633-7638](MASTER-BUILD-SPEC-2026-08.md#L7633-L7638) · X113.7 / D81.1 / D27.1 / D67.6 — Retain original management and live information design, versioned eras, sandbox settings, staff and separate board, fan and player sentiment.
+  - [ ] [L7639-7643](MASTER-BUILD-SPEC-2026-08.md#L7639-L7643) · D28.5 / D34.1 / D34.6 / D40.3 / D17.2 — Connect the finance ledger, multistage signings, match events, interactive drills and life decisions to game systems.
+  - [ ] [L7644-7648](MASTER-BUILD-SPEC-2026-08.md#L7644-L7648) · D73.1 / D76.1 — Reuse career and manager logic across sports. Keep WNBA rules, territory maps, constrained pack bingo and Search & Discard selection distinct.
+  - [ ] [L7649-7654](MASTER-BUILD-SPEC-2026-08.md#L7649-L7654) · August requirement — Retain idle progress, hero and tower play, party mini-games, search landing pages, ad placement and review of rights and moderation.
+  - [ ] [L7655-7657](MASTER-BUILD-SPEC-2026-08.md#L7655-L7657) · August requirement — Check puzzle generation against verified answers, enforce rules with real consequences and run acceptance tests.
 - [ ] [Q · Final build commandment](MASTER-BUILD-SPEC-2026-08.md#L7661-L7690)
-  - [ ] Compare remaining text · [L7661-7690](MASTER-BUILD-SPEC-2026-08.md#L7661-L7690)
+  - [ ] [L7663-7669](MASTER-BUILD-SPEC-2026-08.md#L7663-L7669) · August requirement — Require accurate behavior, core stability and real data. Prefer one reusable engine for repeated requirements.
+  - [ ] [L7671-7675](MASTER-BUILD-SPEC-2026-08.md#L7671-L7675) · D84.4 / D80.6 — Preserve long sessions, fair competitive results and clear separation of advertising from controls.
+  - [ ] [L7677-7683](MASTER-BUILD-SPEC-2026-08.md#L7677-L7683) · D83.3 — Animate meaningful moments selectively. Retain historical facts and identify delayed feeds.
+  - [ ] [L7685-7689](MASTER-BUILD-SPEC-2026-08.md#L7685-L7689) · X116.1 / X116.4 / X116.7 — Ensure administrators can find and act on errors. Assess quality, depth, return play and trust together.

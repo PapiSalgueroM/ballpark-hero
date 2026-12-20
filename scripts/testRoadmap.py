@@ -1,4 +1,5 @@
 """Run with python3 -B scripts/testRoadmap.py. All mutations use temporary files."""
+import json
 import re
 import shutil
 import tempfile
@@ -10,6 +11,35 @@ import buildRoadmap as roadmap
 
 
 class RoadmapChecks(unittest.TestCase):
+    def test_older_checks_cover_every_content_line(self):
+        _, data = roadmap.build()
+        self.assertEqual(data['pendingAugust'], {})
+        content = (roadmap.docs / roadmap.aug).read_text().splitlines()
+        headings = {values[0] for values in data['august'].values()}
+        self.assertEqual(len(headings), 361)
+        relevant = {i for i, line in enumerate(content, 1)
+                    if i >= min(headings) and line.strip() not in ('', '---')}
+        covered = set(headings)
+        for link in data['links']:
+            bounds = list(map(int, link['lines'].split('-')))
+            covered.update(range(bounds[0], bounds[-1] + 1))
+        self.assertEqual(relevant - covered, set())
+
+    def test_loss_of_an_independent_requirement_reopens_its_section(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            config = Path(tmp) / 'roadmap'
+            shutil.copytree(roadmap.config, config)
+            path = config / 'august-links.json'
+            rows = json.loads(path.read_text())
+            removed = next(r for r in rows if r['section'] == 'F' and r['lines'] == '7370-7374')
+            self.assertFalse(removed['related'])
+            rows.remove(removed)
+            path.write_text(json.dumps(rows))
+            with patch.object(roadmap, 'config', config):
+                body, data = roadmap.build()
+                self.assertEqual(data['pendingAugust'], {'F': ['7370-7374']})
+                self.assertIn('Compare remaining text · [L7370-7374]', body)
+
     def test_complete_index_and_valid_line_links(self):
         body, data = roadmap.build()
         self.assertEqual(body, roadmap.output.read_text())

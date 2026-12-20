@@ -194,12 +194,15 @@ def build():
                                                    [k for a in areas_for for k in a['august']])),
                          links=[link for link in anchors if code in link['related']],
                          **evidence.get(code, dict(state='Review', detail='', evidence=''))))
+    states = ('Review', 'Partial', 'Local tests', 'Blocked', 'Verified live', 'Inapplicable')
+    progress = ' · '.join(f"{sum(row['state'] == state for row in rows):,} {state.lower()}" for state in states)
     md = ['# DoUKnowBall implementation roadmap', '',
           'The [December specification index](' + dec + ') is primary. Retain every unique [August requirement](' + aug + '), including its nested lists, constraints and edge cases. The [checkpoint](../PRODUCT_STATUS.md) records the active batch and release gates. The [August index](MASTER-PROGRESS.md) preserves previous evidence.', '',
           f'{len(areas)} work areas cover 35 chapters, 1,447 numbered references and 361 August sections. The {len(rows):,} action rows group reviewed overlaps. A related August section may apply to multiple areas. Carry its distinct criteria through the relevant release tests.', '',
           'Use chapter 30 within the owner’s order. Start with reports and preservation, then Soccer Career, Club Manager, the shared UI and the remaining games. The index keeps source line numbers. The [worked examples](#december-scenarios) cover the original December brief from line 1870 through the catalog introduction, the register instructions and final coverage checks.', '',
           'The [August checks](#august-checks) retain earlier details and link reviewed source ranges to their December actions. An area link signals relevance. Only a reviewed range identifies a specific shared check.', '',
           f"Of {len(old)} August sections, {len(old) - len(pending)} have detailed checks for all source text and {len(pending)} still need comparison. Of {len(anchors)} reviewed ranges, {linked} relate to December actions and {len(anchors) - linked} retain separate checks. Source coverage does not establish that the game passes a check.", '',
+          '**Implementation by action row**', '', progress, '',
           'Unchecked entries need review. Local tests cover the cited behavior in a fixture. Partial work still has known gaps. Every grouped ID and check must pass before a shared result can be marked verified live. Historical grades never establish current behavior.', '',
           'Edit roadmap/areas.txt, roadmap/evidence.json, roadmap/august-links.json and roadmap/december-scenarios.json. Review shared actions in scripts/buildRoadmap.py. Run python3 scripts/buildRoadmap.py to regenerate and add --check to validate.', '']
     seen = set()
@@ -261,6 +264,8 @@ if __name__ == '__main__':
             (docs / dec).write_text(original)
     body, data = build()
     if args.check:
+        if data['pendingAugust']:
+            raise SystemExit('Missing August checks in sections ' + ', '.join(data['pendingAugust']))
         if output.read_text() != body:
             raise SystemExit('Outdated roadmap')
     else:
