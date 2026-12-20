@@ -71,6 +71,14 @@ describe('Soccer Career European champion', () => {
     expect(career.pendingBallonDor?.nominees.some(nominee => nominee.club !== final.opponent && nominee.trophies.includes('UCL'))).toBe(false);
   });
 
+  it('keeps the former final fixture on the current European scoring model', () => {
+    const { career, season, calls, lcg } = playSeason(10);
+    expect(season.clubCupRun).toMatchObject({ result: 'R16', cup: 'ucl' });
+    expect(season.championsLeague).toBe(false);
+    expect(career.phone?.world?.ucl).toBe('PSG');
+    expect([calls, lcg]).toEqual([965, 123649637]);
+  });
+
   it('preserves the player club champion when it wins the saved final', () => {
     const { career, season, calls, lcg } = playSeason(3);
     const run = season.clubCupRun!;

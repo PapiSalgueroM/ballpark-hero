@@ -21,6 +21,8 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { offers, move } from '@/lib/careerWorld/market';
 import { teamManagerRole } from '@/lib/careerWorld/teamSports';
+import { FilmRoom } from './FilmRoom';
+import { seasonScore } from '@/lib/careerWorld/score';
 import { contracts, dilemma, endOfSeason, eventContext, previewPlan, seasonLimit, skillCost, PEAK_COST, training, type Plan, type World } from '@/lib/careerWorld/engine';
 import { leadStrategies, isRace } from '@/lib/careerWorld/garage';
 import { GarageDesk, StrategySummary, Teammates } from './RaceDesk';
@@ -103,6 +105,7 @@ function Planner({ f, w, send, plan, setPlan, open, finances }: Screen & { finan
         +{quote.specialtyGain} {f.skills[quote.specialty.skill]} · {quote.specialtyCost ? '−' + quote.specialtyCost + ' energy' : 'No energy cost'}
         {quote.specialtyGain < quote.specialty.bonus && ' · Skill capped'}
       </p>}
+      {quote.filmGain > 0 && <p className="text-sm font-semibold text-primary">Film room · +{quote.filmGain} {f.skills[plan.tactic]}</p>}
       {quote.legacy > 0 && <p className="text-sm font-semibold text-primary">Legacy · +{quote.legacy} {f.skills[plan.tactic]} with this opening tactic</p>}
       {w.levels.includes(3) && <label className="block text-sm font-semibold">Peak for one event · {PEAK_COST} XP
         <select className="mt-1 min-h-11 w-full rounded-md border bg-background px-2 font-normal"
@@ -176,6 +179,7 @@ function Development({ f, w, send }: Screen) {
       <p className={subtle}>Each rank adds 3 to the base skill. At rank 2, pick one focus across all skills for the rest of the season. Rank 3 increases the focus bonus by 2 and unlocks a permanent trait worth 4 more in competition. All skills cap at 99.</p>
       {closed && !w.retired && w.season < seasonLimit(w) && <p className={subtle}>Sign a new deal to resume training.</p>}
     </div>
+    <FilmRoom f={f} w={w} send={send} />
     <div className="grid gap-3 md:grid-cols-3">
       {f.skills.map((skill, i) => {
         const level = w.levels[i];
@@ -241,6 +245,7 @@ function Offseason({ f, w, send }: Screen) {
       <div><p className={label}>Season {w.season} · {last.review}</p>
         <h2 className={title}>Finished #{last.finish} of {w.field.length} · {last.points} {f.pointsLabel.toLowerCase()}</h2>
         <p className={subtle}>Champion · {last.winner}</p>
+        <p className={subtle}>Season score · {seasonScore(w)}/100 from your final position</p>
       </div></div>
     <p className="text-sm">{w.history.filter(h => h.finish === 1).length} titles · {w.history.reduce((total, h) => total + h.wins, 0)} wins · Best finish #{Math.min(...w.history.map(h => h.finish))}</p>
     {w.job === 'athlete' && <ManagerLink f={f} />}

@@ -1,3 +1,5 @@
+import { useGameCompletion } from '@/hooks/useGameCompletion';
+import { seasonScore } from '@/lib/careerWorld/score';
 import { AppointmentDesk } from './AppointmentDesk';
 import { isTour } from '@/lib/careerWorld/tourRounds';
 import { useRef, useState } from 'react';
@@ -97,6 +99,10 @@ export function CareerSlot({ f, job }: SlotProps) {
   const [slot, setSlot] = useState(() => openSlot(f, job));
   const [w, setWorld] = useState(slot.initial);
   const latest = useRef(w);
+  // setWorld only runs after a verified write. A reloaded finish is already
+  // complete on mount and the shared hook will not credit it again.
+  const score = w && !w.importedFromFile ? seasonScore(w) : undefined;
+  useGameCompletion('career-hub', score !== undefined, score);
   const [issue, setIssue] = useState('');
   const [confirm, setConfirm] = useState(false);
   const icon = careers.find(c => c.id === f.id)!.icon;
@@ -132,6 +138,7 @@ export function CareerSlot({ f, job }: SlotProps) {
       </div>
       {w && !error && <p className="inline-flex items-center gap-1 text-xs text-muted-foreground max-sm:basis-full"><Check size={15} className="text-primary" /> Saved locally</p>}
     </header>
+    {w?.importedFromFile && <p className={subtle}>Restored backup · Unranked career</p>}
     {error && <div role="alert" className="space-y-2 rounded-xl border border-destructive p-4">
       <p>{error}</p><Button variant="outline" onClick={() => window.location.reload()}><RotateCcw /> Reload save</Button>
     </div>}
@@ -140,7 +147,7 @@ export function CareerSlot({ f, job }: SlotProps) {
       <Create f={f} job={job} start={persist} />
     </>}
     {!slot.damaged && !slot.blocked && <CareerBackup key={w ? 'active' : 'empty'} world={w} f={f} job={job}
-      restore={next => { if (!w && !latest.current) persist(next); }} />}
+      restore={next => { if (!w && !latest.current) persist({ ...next, importedFromFile: true }); }} />}
     {(slot.damaged || w) && <div className="border-t pt-3">
       {confirm ? <div className="space-y-2">
         <p className="text-sm">Permanently delete this {f.name} {job} save and all its seasons from this browser?</p>

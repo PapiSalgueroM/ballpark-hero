@@ -1,3 +1,4 @@
+import { validFilm } from './film';
 import { validRadio } from './raceOrders';
 import { validAppointment } from './appointments';
 import { specialties } from './specialties';
@@ -26,6 +27,7 @@ const list = (v: unknown, size: number) => Array.isArray(v) && v.length === size
 export function readWorld(raw: string, f: SportFormat, job: Job): World | null {
   try {
     const w: World = JSON.parse(raw.startsWith('lz1:') ? LZString.decompressFromUTF16(raw.slice(4)) : raw);
+    if (w.importedFromFile !== undefined && w.importedFromFile !== true) return null;
     if (w.version !== 1 || w.job !== job || w.sport !== f.id || !label(w.name) || w.name.length > 28
       || !label(w.seed) || !f.roles.includes(w.role) || typeof w.retired !== 'boolean'
       || !bounded(w.season, seasonLimit(w)) || !w.season || !bounded(w.resources, 1e9) || !bounded(w.xp, 1e7)
@@ -37,7 +39,7 @@ export function readWorld(raw: string, f: SportFormat, job: Job): World | null {
       && p.drawRating === undefined && bounded(p.starts, w.events.length) && bounded(p.wins, p.starts) && bounded(p.rating, 99) && p.rating >= 40
       && list(p.skills, 3) && p.skills.every(n => bounded(n, 99) && n >= 40)
       && Array.isArray(p.log) && p.log.every(Number.isFinite))) return null;
-    if (!validAppointment(w, f) || !validStories(w, f.calendar.length) || !validDevelopment(w)) return null;
+    if (!validFilm(w, f.calendar.length) || !validAppointment(w, f) || !validStories(w, f.calendar.length) || !validDevelopment(w)) return null;
     if (w.garage !== undefined && !validGarage(w.garage, f, job, w.events.length)) return null;
     const complete = w.events.length === f.calendar.length;
     if (w.live?.race !== undefined) {

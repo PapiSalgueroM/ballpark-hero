@@ -72,6 +72,7 @@
  * line and exit 0.
  */
 import path from 'node:path';
+import { soccerAnnualReplay } from './lib/soccerAnnualReplay.mjs';
 import { bundleAwardsNight } from './lib/careerAwardsNightBundle.mjs';
 import { mulberry32 } from './lib/careerAwardsNightProbe.mjs';
 
@@ -91,7 +92,7 @@ const CONTROLS = {
   derby: [{ file: 'src/lib/season/soccer.ts', from: 'const g: FixedGame = { key: d.rival, home: m.home,', to: 'const g: FixedGame = { key: d.rival, home: !m.home,' }],
   cleansheet: [{ file: 'src/lib/season/core.ts', from: "marks[i] = s ? 'shutout' : 'concede';", to: 'marks[i] = undefined;' }, SELF_OFF],
   points: [{ file: 'src/data/leagueFormat.ts', from: '"Serie A": [{ from: 1995 }],', to: '"Serie A": [{ from: 1990 }],' }],
-  leagueapps: [{ file: 'src/lib/season/soccer.ts', from: 'const want = Math.min(row.leagueApps ?? row.apps, room, row.apps);', to: 'const want = Math.min((row.leagueApps ?? row.apps) + 1, room, row.apps);' }],
+  leagueapps: [{ file: 'src/lib/season/soccer.ts', from: 'const want = Math.min(row.leagueApps ?? annual.apps, room, annual.apps);', to: 'const want = Math.min((row.leagueApps ?? annual.apps) + 1, room, annual.apps);' }],
   offtime: [{ file: 'src/lib/season/soccerEvents.ts', from: 'Math.max(1, offAt - lastMine)', to: 'Math.max(1, SOCCER_FULL_TIME + 1 - lastMine)' }, SELF_OFF],
   ladder: [{ file: 'src/lib/season/soccer.ts', from: "const tier = fromFinish ?? (target.kind === 'band' ? 1 : byTier);", to: "const tier = target.kind === 'band' ? 1 : fromFinish ?? byTier;" }],
   resultstitle: [{ file: 'src/lib/season/core.ts', from: "    return ppg < target.ppgMin ? { slot: 0, dir: 1 } : ppg > target.ppgMax ? { slot: 0, dir: -1 } : null;", to: '    return null;' }, SELF_OFF],
@@ -412,7 +413,8 @@ function onSeason(career, row, c) {
   stats.ok[r.mode] += 1;
   bump(stats.attempts, r.attempt < 3 ? r.attempt : r.attempt < 10 ? '3-9' : '10+');
   bump(stats.repairs, r.repairs === 0 ? '0' : r.repairs <= 5 ? '1-5' : r.repairs <= 15 ? '6-15' : '16-40');
-  checkSeason(career, row, ctx, r, tag);
+  const annual = soccerAnnualReplay(row);
+  checkSeason(career, annual, ctx, r, tag);
   /* 14 determinism: again, and from a JSON round trip of the row */
   const again = C.deriveSeason(S.SOCCER, row, ctx);
   const trip = C.deriveSeason(S.SOCCER, JSON.parse(JSON.stringify(row)), S.buildSoccerSeasonCtx(career, CLUBS, JSON.parse(JSON.stringify(row))));
@@ -425,8 +427,8 @@ function onSeason(career, row, c) {
     const simulationOnly = snapshot && ['Ligue 2', 'Serie B', 'Segunda Division'].includes(snapshot.league);
     const drawn = simulationOnly ? { leagueFinish: LW.drawLeagueWorldFinish(row, career.playerName, snapshot.members.length) } : LG.drawLeagueFinish({
       league: snapshot?.league ?? LG.leagueKeyInYear({ name: row.club, league: career.currentLeague }, row.year), year: row.year, tier: row.clubTier,
-      elite: LG.eliteInYear(soccer.ELITE_CLUBS, row.club, row.year), rating: row.rating, leagueTitle: false,
-      seedKey: `${career.playerName}|${row.club}|${row.year}|${row.apps}|${row.goals}|${row.assists}|${row.rating}`,
+      elite: LG.eliteInYear(soccer.ELITE_CLUBS, row.club, row.year), rating: annual.rating, leagueTitle: false,
+      seedKey: `${career.playerName}|${row.club}|${row.year}|${annual.apps}|${annual.goals}|${annual.assists}|${annual.rating}`,
     });
     if (drawn.leagueFinish === row.leagueFinish) stats.keyOk += 1; else { stats.keyBad += 1; fail('14 key', `${tag}: drew ${drawn.leagueFinish} for ${row.leagueFinish}`); }
   }

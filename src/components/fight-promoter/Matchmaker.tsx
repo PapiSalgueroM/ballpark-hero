@@ -2,17 +2,18 @@ import { useState } from 'react';
 import { Search } from 'lucide-react';
 import { appealOf, expectedAttendance, legalMatch, purseFor, VENUES, weightOf, type Booking, type PromoterState } from '@/lib/fightPromoter';
 import { ratingOf, weightById } from '@/lib/fightCareer';
+import { titleRestriction } from '@/components/fight-promoter/boxingTerms';
 
 type Mode = 'close' | 'appeal' | 'cost' | 'fresh';
 const rounded = (n: number) => Math.round(n * 1000) / 1000;
 const cash = (n: number) => n.toFixed(3) + 'm';
 
-function findBouts(st: PromoterState, card: Booking[], mode: Mode) {
+function findBouts(st: PromoterState, card: Booking[], mode: Mode, title: boolean) {
   const booked = new Set(card.flatMap(b => [b.aId, b.bId]));
   const fighters = st.pool.filter(p => !booked.has(p.id));
-  const bouts = fighters.flatMap((a, i) => fighters.slice(i + 1).filter(b => legalMatch(a, b)).map(b => ({
-    a, b, gap: Math.abs(ratingOf(a) - ratingOf(b)), appeal: appealOf(a, b, false),
-    cost: purseFor(a, b, false), wear: Math.max(a.damage, b.damage),
+  const bouts = fighters.flatMap((a, i) => fighters.slice(i + 1).filter(b => title ? !titleRestriction(a, b) : legalMatch(a, b)).map(b => ({
+    a, b, gap: Math.abs(ratingOf(a) - ratingOf(b)), appeal: appealOf(a, b, title),
+    cost: purseFor(a, b, title), wear: Math.max(a.damage, b.damage),
   })));
   return bouts.sort((a, b) => (mode === 'cost' ? a.cost - b.cost : mode === 'close' ? a.gap - b.gap :
     mode === 'fresh' ? a.wear - b.wear : 0) || b.appeal - a.appeal || a.gap - b.gap);
@@ -55,10 +56,13 @@ export default function Matchmaker({ st, card, book, price }: {
   const [mode, setMode] = useState<Mode>('close');
   const [open, setOpen] = useState(false);
   const [division, setDivision] = useState('');
+  const [titleOnly, setTitleOnly] = useState(false);
   const [page, setPage] = useState(0);
   const [turnout, setTurnout] = useState(100);
   const [notice, setNotice] = useState('');
-  const bouts = open ? findBouts(st, card, mode) : [];
+  const titleTaken = card.some(b => b.title);
+  const title = titleOnly && !titleTaken;
+  const bouts = open ? findBouts(st, card, mode, title) : [];
   const matching = bouts.filter(b => !division || weightOf(b.a) === division);
   const start = Math.min(page * 3, Math.max(0, Math.floor((matching.length - 1) / 3) * 3));
   const rooms = open ? pricePlans(st, card, turnout) : [];
@@ -81,11 +85,18 @@ export default function Matchmaker({ st, card, book, price }: {
           </select>
         </label>
       </div>
-      <p>{matching.length} available pairings · Eight rounds</p>
+      {titleTaken ? <p>One title fight booked. Change its format on tonight's card to free the slot.</p>
+        : <label className="flex min-h-11 cursor-pointer items-center gap-2">
+          <input type="checkbox" checked={title} onChange={e => { setTitleOnly(e.target.checked); setPage(0); }} />
+          Find a 12-round title fight
+        </label>}
+      {title && <p className="text-muted-foreground">One title for this show. Each fighter needs three wins and a winning record. The ratings gap must be 12 or less.</p>}
+      <p>{matching.length} available pairings · {title ? '12 rounds' : '8 rounds'} · Edit rounds on the card</p>
       {matching.slice(start, start + 3).map(({ a, b, gap, cost, appeal, wear }) =>
         <button type="button" key={a.id + ':' + b.id} className="block w-full space-y-1 rounded-xl border bg-background p-3 text-left hover:border-primary"
           onClick={() => {
-            book({ aId: a.id, bId: b.id, rounds: 8, title: false });
+            book({ aId: a.id, bId: b.id, rounds: title ? 12 : 8, title });
+            setTitleOnly(false);
             setNotice('Booked ' + a.name + ' vs ' + b.name + '.'); setPage(0);
           }}>
           <span className="block font-bold">{a.name} ({ratingOf(a)}) vs {b.name} ({ratingOf(b)})</span>

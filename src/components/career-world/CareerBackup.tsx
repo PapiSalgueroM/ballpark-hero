@@ -69,6 +69,7 @@ export function CareerBackup({ f, job, world, restore }: {
       <p className="text-sm">{preview.retired ? 'Retired' : f.calendar[preview.events.length] ?? 'Season review'}
         {preview.live?.halftime ? ' · Halftime ' + preview.live.halftime.us + '–' + preview.live.halftime.them : preview.live?.race ? ' · Race in progress' : preview.live && ' · In progress after ' + preview.live.stages.at(-1)?.title}</p>
       <div className="flex flex-wrap gap-2">
+        <p className={subtle}>Restored careers keep their progress and play without leaderboard credit.</p>
         <Button className="min-h-11" onClick={() => restore(preview)}>Restore career</Button>
         <Button className="min-h-11" variant="outline" onClick={() => setPreview(null)}>Cancel</Button>
       </div>

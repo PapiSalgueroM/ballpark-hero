@@ -1,6 +1,20 @@
-## December 18, 2026. Changes under review
+## December 20, 2026. Changes under review
 
 The following notes cover two independent pull requests. Check [player feedback fixes](https://github.com/PapiSalgueroM/ballpark-hero/pull/1255) and [career games](https://github.com/PapiSalgueroM/ballpark-hero/pull/1256) for their current release status.
+
+### December 20, 2026. Player feedback and career decisions
+
+**Club Manager on #1255** lets adults negotiate up to ten years, including renewals before their final year. A renewal must extend the current term. Under-18 players keep the three-year limit. Recent form affects match OVR by up to two and sale estimates by −25% to +30% after three rated appearances. The last five appearances count. Elite veterans retain more ability. Buyers account for committed transfer fees. Promotion funding considers the new division and the board sets targets using squad strength.
+
+In **Finances**, preview an optional financial hearing before committing. Settlement costs three points, a challenge risks six and administration costs nine. League position and relegation take the actual deduction into account. Only match points count toward the season score. In **Cups**, choose a plan to enable simulated international tournaments at season end. An annual Intercontinental Cup starts in 2026. A 32-club World Cup runs every four years from 2029. European places use available Champions League winners and final league tables. Other continental berths and the host spot are simulated. The historical 2025 tournaments keep their original draws.
+
+Interviews now respond to cups, comeback results and titles. Season awards show the player shortlist and league coach standings. Coaches are compared on league results because personal conduct is unavailable across clubs. Eligible retirements can generate a fictional family trial subject to normal academy limits and fees.
+
+**Soccer Career on #1255** compares candidates on the same ballot. Goals and assists contribute throughout the season without a scoring cap. The stronger of the attacking and positional scores counts once, then trophies add points. Open **Compare scores** after a new reveal. Completed votes keep their original result. Use the agent filter to block new risky offers or review the cost of declaring existing income. This branch also updates Rarity Round, Missing XI, transfer clues and squad position eligibility. Report submissions after a render failure can include an error type and a first-party asset location.
+
+**Career Hub on #1256** offers 60 tactical situations in **Development → Film room** across ten competitions and both jobs. Make one call before each event. A correct first call earns 20 XP. Review a miss at a later event to unlock the tactic bonus without XP. The matching opening strategy adds up to three skill points. Completed circuit seasons score the percentage of rivals beaten. World Cup Years scores the percentage of available match points won. Imported circuit backups are unranked. Fight Promoter also supports choosing bout lengths and eligible title contests.
+
+Both changes remain under review. Club simulations keep their own saves. Deployment needs the Career Hub score cap migration and the updated validation functions from the report branch. Check the published site before closing reports.
 
 ### December 18, 2026. Career backups, earned traits and lineup cover
 

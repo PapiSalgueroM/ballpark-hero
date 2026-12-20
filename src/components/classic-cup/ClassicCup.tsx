@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Trophy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { useGameCompletion } from '@/hooks/useGameCompletion';
+import { campaignScore } from '@/lib/careerWorld/score';
 import { jobs, modes } from '@/lib/careerWorld/directory';
 import type { Job } from '@/lib/careerWorld/format';
 import { createSaveFence } from '@/lib/saveFence';
@@ -82,7 +84,7 @@ function Results({ c, table }: { c: Campaign; table: Table }) {
     </div>
     <p className={small}>{table.wins} wins · {table.reads} correct reads · {table.stops} stops
       {c.job === 'athlete' && ' · ' + table.goals + ' goals · ' + table.assists + ' assists'}</p>
-    {table.finished && <p className={small}>Campaign complete. Choose another year or role above to keep this result.</p>}
+    {table.finished && <p className={small}>Campaign complete. Score {campaignScore(table)}/100 from match points earned. Choose another year or role above to keep this result.</p>}
     <details open={table.finished}>
       <summary className="cursor-pointer py-2 text-sm font-bold">Fixture list and results</summary>
       <Schedule schedule={table.schedule} played={table.played} />
@@ -136,6 +138,8 @@ function Season(props: SeasonProps) {
   }
   const { c } = slot;
   const table = c && campaignTable(c, data);
+  const score = table ? campaignScore(table) : undefined;
+  useGameCompletion('career-hub', score !== undefined, score);
   const played = table?.played.length ?? 0;
   const review = table && played > 0 && (table.finished || readyFor !== played);
   return <div ref={panel} tabIndex={-1} className="scroll-mt-20 space-y-3 outline-none">

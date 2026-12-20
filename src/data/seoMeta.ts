@@ -25,6 +25,10 @@ export interface SeoMeta {
 }
 
 export const SEO_META: Record<string, SeoMeta> = {
+  '/career-hub': {
+    title: 'Career Hub: Sports Career and Manager Games',
+    description: 'Play free sports career games as an athlete or manager. Choose from 16 competitions, develop skills, negotiate contracts and chase titles.',
+  },
   '/closing-time': {
     title: 'Closing Time: Basketball Clock Management Game',
     description: 'Coach both ends of three fourth quarters in this free basketball game. Read the coverage, manage the shot clock and use a timeout to set up a winning shot.',

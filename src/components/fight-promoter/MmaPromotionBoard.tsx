@@ -1,6 +1,6 @@
-import MmaCardBuilder from './MmaCardBuilder';
+import MmaCardBuilder from '@/components/fight-promoter/MmaCardBuilder';
 import { useEffect, useRef, useState } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import ShareButtons from '@/components/game/ShareButtons';
 import MmaBoutRecap from '@/components/fight-promoter/MmaBoutRecap';
 import { useGameCompletion } from '@/hooks/useGameCompletion';
@@ -27,7 +27,16 @@ function MmaRulesText() {
 }
 
 function MmaRules() {
-  return <Dialog><DialogTrigger asChild><button aria-label="MMA rules" className={`${action} min-w-[44px]`}>?</button></DialogTrigger><DialogContent className="max-h-[85vh] overflow-y-auto [&>button:last-child]:min-h-[44px] [&>button:last-child]:min-w-[44px]"><DialogHeader><DialogTitle>How to run an MMA promotion</DialogTitle></DialogHeader><MmaRulesText /></DialogContent></Dialog>;
+  return <Dialog>
+    <DialogTrigger asChild><button aria-label="MMA rules" className={`${action} min-w-[44px]`}>?</button></DialogTrigger>
+    <DialogContent className="max-h-[85vh] overflow-y-auto [&>button:last-child]:min-h-[44px] [&>button:last-child]:min-w-[44px]">
+      <DialogHeader>
+        <DialogTitle>How to run an MMA promotion</DialogTitle>
+        <DialogDescription className="sr-only">Read the rules for booking fights, paying fighters and earning a promotion score.</DialogDescription>
+      </DialogHeader>
+      <MmaRulesText />
+    </DialogContent>
+  </Dialog>;
 }
 
 export default function MmaPromotionBoard() {

@@ -31,7 +31,11 @@ try {
   await page.getByRole('heading', { name: 'Career Hub', exact: true }).waitFor();
   const cards = page.getByRole('region', { name: 'Sports' }).locator('article');
   assert.equal(await cards.count(), 16);
-  const urls = await cards.locator('a[href^="/career-hub?"]').evaluateAll(items => items.map(el => el.getAttribute('href')));
+  const hubLinks = await cards.locator('a[href^="/career-hub?"]').evaluateAll(items => items.map(el => el.getAttribute('href')));
+  assert.deepEqual(hubLinks.filter(path => path.includes('sport=classic')).sort(), [
+    '/career-hub?sport=classic&job=athlete', '/career-hub?sport=classic&job=manager',
+  ]);
+  const urls = hubLinks.filter(path => !path.includes('sport=classic'));
   assert.equal(new Set(urls).size, 20);
   await page.evaluate(() => document.fonts.ready);
   await noOverflow('directory');
@@ -426,7 +430,7 @@ try {
       await input.setInputFiles(file);
       await btn('Restore career').click();
       await btn('Download backup').waitFor();
-      assert.deepEqual(await resume(path), expected);
+      assert.deepEqual(await resume(path), { ...expected, importedFromFile: true });
       assert.equal(await btn('Choose backup').count(), 0);
     }
     console.log('OK', width, path);
