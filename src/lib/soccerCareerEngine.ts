@@ -6371,6 +6371,10 @@ function playPendingProSeason(s: CareerState, clubs: ClubData[], offerShieldKick
 
 function continueProSeason(s: CareerState, clubs: ClubData[], worldClubs: ClubData[], season: SeasonRecord,
   cupReview: CupFirstReview | undefined, offerContinentalFinal: boolean): CareerState {
+  // Cup form and assists use the rating from the matches just played. A
+  // missing archived OVR must not switch them to next year's post-growth
+  // rating or turn off the knockout bonus for an otherwise identical season.
+  const cupOverall = season.ovr ?? (season.ratingPath ? seasonAverageOvr(season.ratingPath) : s.overall);
   const shieldMatch = season.extraCups?.[0];
   const germanMatch = season.germanSupercup;
   if (season.suspensionMatches) {
@@ -6566,7 +6570,7 @@ function continueProSeason(s: CareerState, clubs: ClubData[], worldClubs: ClubDa
   if (forcedRivalry) s.pendingRivalryEvent = forcedRivalry;
 
   // UCL Simulation
-  const uclResult = simulateUCL(s, season);
+  const uclResult = simulateUCL(s, { ...season, ovr: cupOverall });
   const draft: ProSeasonSettlement = { season, thisYear, firstInternationalSeason, firstCallUp, cupReview };
   if (offerContinentalFinal) {
     const seed = continentalFinalSeed(s);

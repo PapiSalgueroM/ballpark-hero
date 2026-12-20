@@ -857,14 +857,14 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     return requesting || Boolean(currentBullpen || currentTandem || currentPassingDown || currentQbRun || currentBatting || currentRest);
   };
 
+  const lastPlayingYear = (c: CareerState) => isFarewellSeason(c.retirement, c.year) || seasonAheadIsLast(c, sport.shouldRetire);
+
   const playSeason = () => {
     playedRef.current = null;
     if (pendingCampSave.current || (career && teamQuality != null && rotation?.held(career)
       && !rotation.view(career, teamQuality)?.roleAfter)) return;
     if (!career || teamQuality == null || practiceOpen || tradeSaveMoved || teamPlanSaveChanged(false) || careerSaveMoved(true)) return;
-    /* Round 195: a played season counts as playing TODAY, the Round 159
-       soccer rule reaching the American careers. Unscored on purpose: the
-       scored completion stays the retirement legacy. */
+    /* Round 195: mark today’s play. Only retirement scores the legacy. */
     recordActivity(`/${sport.gameSlug}`);
     const c: CareerState = JSON.parse(JSON.stringify(career));
 
@@ -924,7 +924,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
       /* Round 1039: a farewell season's market offers one year. Cut after the
          build, so the draws are the same ones. */
       const fa = sport.buildFaWindow(c, teamQuality, Math.random);
-      setMarketTalk(openMarketFreeAgency(c, sport.slug, isFarewellSeason(c.retirement, c.year) ? oneYearWindow(fa) : fa));
+      setMarketTalk(openMarketFreeAgency(c, sport.slug, lastPlayingYear(c) ? oneYearWindow(fa) : fa));
       setPhase('freeagency');
       persist(c, 'freeagency', teamQuality);
       return;
@@ -1219,7 +1219,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     const held = marketRef.current;
     if (!career || held?.kind !== 'freeagency' || !held.window.offers[idx] || held.window.offers[idx].pushed || held.window.offers[idx].gone || (held.wheel && !held.wheel.seen)) return;
     const args = sport.faPushArgs(career, Math.random);
-    const next = pushMarketFreeAgency(held, idx, isFarewellSeason(career.retirement, career.year) ? { ...args, maxYears: 1 } : args, bid);
+    const next = pushMarketFreeAgency(held, idx, lastPlayingYear(career) ? { ...args, maxYears: 1 } : args, bid);
     if (next === held) return;
     setMarketTalk(next);
     persist(career, 'freeagency', teamQuality);
@@ -2155,7 +2155,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
       ) : phase === 'freeagency' && faWindow ? (
         <div ref={revealRef}>
           {tradeReceipt && <p className="mb-2 rounded-lg border border-border px-3 py-2 text-sm" role="status">{tradeReceipt}</p>}
-          <FreeAgencyPanel custom={{ leverage: faLeverage(sport.faPushArgs(career, Math.random)), maxYears: isFarewellSeason(career.retirement, career.year) ? 1 : 5 }}
+          <FreeAgencyPanel custom={{ leverage: faLeverage(sport.faPushArgs(career, Math.random)), maxYears: lastPlayingYear(career) ? 1 : 5 }}
             window={faWindow} sportNoun={sport.faSportNoun} talkLine={talkLine} onPush={pushFa} onSign={signFa} wheel={marketTalk?.wheel} onWheelContinue={acknowledgeMarket} compare reviewSigning={sport.slug === 'nba' || sport.slug === 'nfl'} odds={faWindow.offers.map((_, index) => freeAgencyMarketProbabilities(faWindow, index, sport.faPushArgs(career, Math.random)))}
             contact={sport.freeAgencyContact ? { teams: sport.freeAgencyContact.teams(career), chance: faLeverage(sport.faPushArgs(career, Math.random)), onContact: contactFaTeam } : undefined} />
           {!(marketTalk?.wheel && !marketTalk.wheel.seen) && retireFromMarket('Retire instead')}

@@ -24,6 +24,26 @@ beforeEach(() => { localStorage.clear(); vi.stubGlobal('matchMedia', vi.fn(() =>
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('US market on the saved board', () => {
+  it('limits counters at the retirement boundary and preserves older multi-year offers on load', () => {
+    const sport: UsCareerSport = NBA_CAREER_SPORT, c = makeCareer(sport, 0);
+    c.age = 40;
+    const window = sport.buildFaWindow(c, 80, () => 0.6);
+    expect(window.offers.length).toBeGreaterThan(1);
+    window.offers.forEach((offer, i) => { offer.years = i === 0 ? 3 : 1; });
+    const contractTalk = openMarketFreeAgency(c, sport.slug, window);
+    const bytes = JSON.stringify({ c, phase: 'freeagency', teamQuality: 80, coach: null, contractTalk });
+    localStorage.setItem(sport.saveKey, bytes);
+    mount(sport);
+    expect(screen.getByText(/older offer keeps its original terms/)).toBeInTheDocument();
+    const terms = screen.getAllByLabelText(/Contract length/) as HTMLSelectElement[];
+    expect(terms).toHaveLength(window.offers.length - 1);
+    for (const term of terms) {
+      expect(term).toBeDisabled();
+      expect(Array.from(term.options, option => option.textContent)).toEqual(['1 year']);
+    }
+    expect(localStorage.getItem(sport.saveKey)).toBe(bytes);
+  });
+
   it.each(SPORTS)('%s restores the exact opening extension without a draw or save write', (_slug, binding) => {
     const sport = binding(), c = makeCareer(sport, 1), t = openMarketExtension(c, sport.slug, sport.buildExtension(c, () => 0.6));
     const bytes = JSON.stringify({ c, phase: 'extension', teamQuality: 80, coach: null, contractTalk: t });

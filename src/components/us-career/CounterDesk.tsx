@@ -9,6 +9,9 @@ export default function CounterDesk({ label, offer, context, send }: {
   const [extra, setExtra] = useState(0);
   const bid = { raise, extra };
   const quote = quoteCounter(offer, bid, context);
+  if (offer.years > context.maxYears) {
+    return <p className="mt-2 text-xs text-muted-foreground">This older offer keeps its original terms. With one season left you can sign it, but you can’t counter for multiple years.</p>;
+  }
   const max = Math.min(2, context.maxYears - offer.years);
   const odds = quote?.probabilities;
   const pct = (p: number) => (p * 100).toFixed(1) + '%';
