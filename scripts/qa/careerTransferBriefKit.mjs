@@ -21,7 +21,7 @@ export const copy=v=>JSON.parse(JSON.stringify(v));
 export const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:30*1024*1024}).trim();
 export function seeded(seed,fn){const random=Math.random,now=Date.now;let n=seed>>>0;const draws=[];Math.random=()=>{n+=0x6D2B79F5;let t=n;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);const v=((t^t>>>14)>>>0)/4294967296;draws.push(v);return v;};Date.now=()=>NOW;try{return{value:fn(),draws};}finally{Math.random=random;Date.now=now;}}
 const common="export * as engine from './src/lib/soccerCareerEngine';export * as eras from './src/lib/careerEras';export * as world from './src/lib/soccerCareerLeagueWorld';";
-const extras="export * as brief from './src/lib/soccerCareerTransferBrief';export * as moments from './src/components/soccer-career/careerMoments';export * as review from './src/lib/soccerOfferReview';";
+const extras="export * as saves from './src/lib/soccerCareerSave';export * as brief from './src/lib/soccerCareerTransferBrief';export * as moments from './src/components/soccer-career/careerMoments';export * as review from './src/lib/soccerOfferReview';";
 // Keep the archived engine and its exact inverse receipts as a second, independent comparison.
 // Only transplant the brief's public API and helper. The clubs, projections and seasons in this
 // replay have to stay in the same era on both sides. Modern engines include other competitions.

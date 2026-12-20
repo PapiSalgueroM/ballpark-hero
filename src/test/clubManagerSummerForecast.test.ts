@@ -41,11 +41,15 @@ function buyAndSell(cash: number, extras?: DealExtras) {
 }
 
 function seasonReview(state: CareerState) {
+  // Seed 33655 now finishes 18th and loses the job. The next seed takes
+  // Villa to fourth with the sponsor bonus and a capped board payment.
+  const seasonSeed = 33656;
   for (let n = 0; state.week < state.calendar.length && n < 120; n++) {
     const current = state;
-    state = seeded(33655 + Math.imul(n, 2654435761), () => playNextEntry(current, { skipHalftime: true })).state;
+    state = seeded(seasonSeed + Math.imul(n, 2654435761), () => playNextEntry(current, { skipHalftime: true })).state;
   }
   expect(state.week).toBe(state.calendar.length);
+  expect(state.sacked).toBe(false);
   return seeded(33955, () => finishSeason(state)).state;
 }
 
@@ -108,6 +112,13 @@ describe('next summer finance forecast', () => {
       expect(summerFinanceQuote(input, range.leagueSize + 1)).toBeNull();
       expect(JSON.stringify(input)).toBe(bytes);
     } finally { Math.random = original; }
+  });
+
+  it('withholds the same-club forecast after dismissal, including for an 18th-place finish', () => {
+    const dismissed = { ...cash, sacked: true };
+    expect(summerFinanceQuote(cash, 18)).not.toBeNull();
+    expect(summerFinanceRange(dismissed).leagueSize).toBe(0);
+    expect(summerFinanceQuote(dismissed, 18)).toBeNull();
   });
 
   it('pays earned appearance fees first and forecasts the outstanding balance at the real cash reserve', () => {

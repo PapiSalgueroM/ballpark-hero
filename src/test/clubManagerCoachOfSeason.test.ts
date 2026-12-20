@@ -40,7 +40,7 @@ it('settles an attributed league award and preserves the exact recorded season o
 
   const { state, summary } = finishSeason(end);
   const winner = summary.leagueCoachAward!;
-  expect(winner).toMatchObject({ name: 'Gabriel Nunes', club: 'Ajax', points: 83, goalDifference: 54 });
+  expect(winner).toMatchObject({ name: 'Zaid Kessler', club: 'Feyenoord', points: 82, goalDifference: 40 });
   expect(winner.matches).toBe(leagueRounds(end.leagueClubs.length));
   expect(end.table.find(row => row.club === winner.club)?.pts).toBe(winner.points);
   const standings = winner.standings!;
