@@ -79,7 +79,7 @@
     ],
     "state": "Partial",
     "evidence": "src/test/gameScreenReport.test.tsx",
-    "detail": "With details enabled, the admin queue can show the latest Soccer Career progression attempt and current decision, Squad Deal position and case counts, and the current panel, last match action and storage warning for both Aussie Rules modes. Check remaining games and the published relay. These details cannot recover the original reports."
+    "detail": "With details enabled, the admin queue can show the latest Soccer Career progression attempt and current decision, Club Manager search counts and window status, the active screen and save warnings for NBA, NFL, MLB and NHL My Career, Squad Deal position and case counts, and the current panel, last match action and storage warning for both Aussie Rules modes. Check remaining games and the published relay. These details cannot recover the original reports."
   },
   {
     "ids": [
@@ -219,7 +219,7 @@
     ],
     "state": "Partial",
     "evidence": "src/test/aussieRulesSaveRecovery.test.tsx",
-    "detail": "Aussie Rules keeps the current browser session playable when backup fails, shows a warning and retries on the next action. Both game modes protect another tab’s progress. Verify recovery and explicit retry controls across other games."
+    "detail": "Aussie Rules keeps the current browser session playable when backup fails, shows a warning and retries on the next action. Both game modes protect another tab’s progress. NBA, NFL, MLB and NHL player setup now reads back changes and offers an explicit retry. A newer setup in another tab takes precedence. Check remaining games and production devices."
   },
   {
     "ids": [
@@ -240,11 +240,13 @@
   },
   {
     "ids": [
-      "X003.6"
+      "X003.6",
+      "X003.7",
+      "D01.5"
     ],
     "state": "Partial",
-    "evidence": "src/test/soccerCareerSlotPreview.test.tsx",
-    "detail": "Sort browser slots by verified save time without moving their contents. A separate last-played time is still needed. Check account and cross-game sorting."
+    "evidence": "scripts/qa/soccerCareerCopyBrowser.mjs",
+    "detail": "Browser favorites survive a Soccer Career rename, signing and reload. Last played tracks verified changes during play. Saving a label or making a copy cannot invent a session. Compare the stage, team change, rating and recorded skill changes in career details. Check account saves and the other games separately."
   },
   {
     "ids": [
@@ -253,5 +255,43 @@
     "state": "Partial",
     "evidence": "src/test/soccerCareerSlotPreview.test.tsx",
     "detail": "Soccer Career reports the UTF-8 size of the saved payload. Browser quota, checkpoints, additional backups and account copies are separate."
+  },
+  {
+    "ids": [
+      "X005.1",
+      "X005.3"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerFindPlayer.test.tsx",
+    "detail": "Club Manager matches accents and reordered names, lists loans out separately, shows hidden matches and reaches players past the first 50. Squad results lead to the current market or free agents. The original missing-player report lacks the names and starting era. Check other lists and the option to exclude loans."
+  },
+  {
+    "ids": [
+      "D23.1",
+      "D23.2",
+      "D23.3",
+      "X011.5",
+      "X011.6"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubLineupUndo.test.tsx",
+    "detail": "Club Manager starters can swap by dragging or using the position picker. Touch and mouse checks confirmed the preview against the saved XI. Escape and touch cancellation left it intact. Bench dragging, other sports and accessibility still need work."
+  },
+  {
+    "ids": [
+      "X011.7"
+    ],
+    "state": "Partial",
+    "evidence": "src/components/club-manager/LineupUndo.tsx",
+    "detail": "One Club Manager personnel edit can be reversed in Tactics. The original XI persisted after reload at phone and desktop sizes. Changing formation, career or match invalidates the edit. Check other roster editors."
+  },
+  {
+    "ids": [
+      "D17.2",
+      "X020.3"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/usCareerFreePractice.test.tsx",
+    "detail": "After the season reward, NBA and NFL let players retry all four drills. Tests confirmed no extra reward, career write or change to the career random sequence. MLB and NHL currently close the drills. Verify weekly limits and the individual soccer drills separately."
   }
 ]
