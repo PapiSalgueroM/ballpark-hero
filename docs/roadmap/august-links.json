@@ -316,5 +316,20 @@
   {"section":"D76","lines":"5963-5971","related":["X032.2","D43.2","D43.5"],"check":"Test team and round counts, home and away legs, qualifying, tie resolution, knockout progression and elimination."},
   {"section":"D76","lines":"5973","related":["D03.1","X032.2"],"check":"Store known historical season fixtures for repeatable rule tests."},
   {"section":"D136","lines":"6914-6918","related":["D03.1"],"check":"Sample the 2000s, 2010s, 2020s and current starts separately."},
-  {"section":"D136","lines":"6920-6927","related":["D03.1","X113.7"],"check":"Verify clubs, rosters, rules, competition, managers, transfer context and schedule in each tested edition."}
+  {"section":"D136","lines":"6920-6927","related":["D03.1","X113.7"],"check":"Verify clubs, rosters, rules, competition, managers, transfer context and schedule in each tested edition."},
+  {"section":"D134","lines":"6868-6875","related":["X001.2","D01.1"],"check":"For every game compare new and returning visits, guests and accounts, phones and desktops, including a slow connection."},
+  {"section":"D134","lines":"6876-6879","related":["D01.1","D77.5"],"check":"Verify refresh, tab closure, repeated input and browser Back during play and after scoring."},
+  {"section":"D134","lines":"6880-6884","related":[],"check":"Check invalid, maximum and empty inputs, an unusual valid answer and an unavailable data source."},
+  {"section":"D135","lines":"6890-6895","related":["D01.1","D08.5","D46.6"],"check":"For each simulation create and load a save, advance a day, a week and a season, and reopen the result."},
+  {"section":"D135","lines":"6896-6900","related":["D08.4","D46.5","D14.4","D46.3"],"check":"Test open and closed windows, an expiring contract, an injury and a retirement in the same career."},
+  {"section":"D135","lines":"6901-6903","related":["D43.4","D47.5","D47.6"],"check":"Verify promotion, relegation and cup advancement with the final table and next competition."},
+  {"section":"D135","lines":"6904-6908","related":["X102.1","D84.4"],"check":"Test a user dismissal, a staff firing, financial deficit, negative budget and recovery of damaged state."},
+  {"section":"D150","lines":"7119-7128","related":[],"check":"State why a deal failed. Distinguish valuation, interest, available funds, promised role and club refusal."},
+  {"section":"D151","lines":"7134-7142","related":["D03.3","X001.5"],"check":"Vary uncertainty, opponent intelligence, time, budget, injuries and simulation volatility. A lower score multiplier alone is insufficient."},
+  {"section":"D152","lines":"7148-7152","related":["D01.1","D77.1","D77.5"],"check":"Refresh must preserve the save, dated puzzle and account. Verify that no result is counted again."},
+  {"section":"D153","lines":"7158-7163","related":[],"check":"Use server UTC for daily resets, transfer windows, auctions, room timers and idle rewards."},
+  {"section":"D154","lines":"7169-7174","related":["D83.6","X011.6"],"check":"Test touch early, enlarge hit targets, remove hover dependency, respect safe areas and prevent unintended scrolling during gestures."},
+  {"section":"D155","lines":"7180","related":["D83.3","D83.4","D83.5"],"check":"Test accessibility during component development, including reduced motion, contrast and text size."},
+  {"section":"D156","lines":"7186-7190","related":["X012.2"],"check":"Check the ordinary path, missing data, duplicate clicks and leaving during every action."},
+  {"section":"D156","lines":"7191-7193","related":["D01.1","D46.6"],"check":"Return after an interruption, a new season and a change to the underlying data source."}
 ]

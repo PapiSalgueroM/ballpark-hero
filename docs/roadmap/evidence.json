@@ -414,5 +414,22 @@
     "state": "Partial",
     "evidence": "src/test/clubManagerArrivalSummers.test.ts",
     "detail": "Rollover tests from all four historical starting editions retain distinct arrival classes through 2024. The current edition stays outside this option. Verify historical rules independently, including qualification, competition formats and club moves."
+  },
+  {
+    "ids": [
+      "D01.1"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/refereeScreen.test.tsx",
+    "detail": "Referee Career reopens the exact pending ruling, including assistance used. Refused writes preserve play. Test the full decision set across the remaining modes and devices."
+  },
+  {
+    "ids": [
+      "D42.1",
+      "D42.2"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/refereeCareer.test.ts",
+    "detail": "Referee Career reconstructs an ordered match notebook from saved decisions. Compare selected and expected calls, goals, converted and missed penalties and the impact of a red card. Other sports and full match simulations need their own reviews."
   }
 ]
