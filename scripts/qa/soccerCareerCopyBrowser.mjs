@@ -110,6 +110,18 @@ try {
       assert.equal(await slot(two), snapshot);
       assert.equal(await slot(one), raw);
       console.log(width, 'Previewed pending terms and sorted by verified receipt without changes');
+      const star = button('Favorite slot 2');
+      const mark = two + '.saved-at';
+      const whenSaved = JSON.parse(await slot(mark)).at;
+      await click(star);
+      assert.equal(await star.getAttribute('aria-pressed'), 'true');
+      assert.equal(await slot(two), snapshot);
+      assert.equal(JSON.parse(await slot(mark)).at, whenSaved);
+      assert.equal(JSON.parse(await slot(mark)).playedAt, undefined);
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await star.waitFor();
+      assert.equal(await activeSlots.first().textContent(), 'Resume slot 2');
+      assert.equal(await order.inputValue(), 'favorite');
       await click(resume(2));
       const club = contract.pendingOffers.at(-1).club.name;
       await click(button('Review contract with ' + club).first());
@@ -125,6 +137,22 @@ try {
       assert.equal(await slot(one), raw);
       await fit();
       console.log(width, 'Rename, reload and independent signing passed');
+      const receipt = JSON.parse(await slot(mark));
+      assert(receipt.favorite && receipt.playedAt);
+      await chooser();
+      await order.selectOption('played');
+      assert.equal(await activeSlots.first().textContent(), 'Resume slot 2');
+      await click(details);
+      await panel.getByText('First contract → Playing career', { exact: true }).waitFor();
+      await panel.scrollIntoViewIfNeeded();
+      await fit();
+      await shot('played');
+      await click(star);
+      assert.equal(JSON.parse(await slot(mark)).playedAt, receipt.playedAt);
+      assert.equal(await slot(one), raw);
+      await click(resume(2));
+      await button('Next Season').first().waitFor();
+      console.log(width, 'Favorite survived signing, summary and last play time survived reload');
 
       // Keep the offer open while training. A fixed notice used to intercept
       // the tap on Sprint Burst on a small screen.

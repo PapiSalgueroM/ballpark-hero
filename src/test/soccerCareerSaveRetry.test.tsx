@@ -48,6 +48,7 @@ vi.mock('@/components/ui/select', () => ({
 }));
 
 import * as E from '@/lib/soccerCareerEngine';
+import { readSoccerCareerReceipt, soccerCareerReceiptKey } from '@/lib/soccerCareerSaveReceipt';
 import { settlePendingSaves } from '@/lib/safeStorage';
 import { isSoccerCareerSave } from '@/lib/soccerCareerSave';
 import { restoreSoccerCareerCheckpoint } from '@/lib/soccerCareerCheckpoint';
@@ -180,14 +181,21 @@ describe('Soccer Career failed write recovery', () => {
   it('retries the actually earned training result exactly once and restores it on the next mount', async () => {
     const m = mount(), before = read(), oldBytes = localStorage.getItem(KEY), expected = copy(E.applyTrainingResult(copy(before), 'pace', 80));
     const fenceBefore = localStorage.getItem(FENCE); expect(fenceBefore).not.toBeNull();
-    m.refuse(true); await bankSprint(m.view); assertWarning(m.view); expect(localStorage.getItem(FENCE)).toBe(fenceBefore);
+    const beforeTime = localStorage.getItem(soccerCareerReceiptKey(KEY));
+    expect(readSoccerCareerReceipt(localStorage, KEY, oldBytes!).playedAt).toBeNull();
+    m.refuse(true); await bankSprint(m.view);
+    expect(localStorage.getItem(soccerCareerReceiptKey(KEY))).toBe(beforeTime); assertWarning(m.view); expect(localStorage.getItem(FENCE)).toBe(fenceBefore);
     expect(localStorage.getItem(KEY)).toBe(oldBytes); expect(JSON.parse(m.attempts[m.attempts.length - 1])).toEqual(expected);
     expect(expected.statBoostNextSeason.pace).toBe((before.statBoostNextSeason.pace || 0) + 2); const attempts = m.attempts.length;
     clearReplayCounts(); m.refuse(false); retry(m.view);
     expect(m.attempts).toHaveLength(attempts + 1); expect(read()).toEqual(expected); expect(warning(m.view)).toBeNull(); noReplay();
     expect(recordCompletion).not.toHaveBeenCalled(); expect(m.removes).not.toHaveBeenCalledWith(KEY);
     m.view.unmount(); vi.restoreAllMocks(); vi.spyOn(Math, 'random').mockReturnValue(0.52);
+    const played = readSoccerCareerReceipt(localStorage, KEY, localStorage.getItem(KEY)!);
+    expect(played.playedAt).toBeTruthy();
+    expect(played.visit).toMatchObject({ overall: before.overall, trained: false });
     const restored = mount(read()); expect(read()).toEqual(expected); expect(warning(restored.view)).toBeNull();
+    expect(readSoccerCareerReceipt(localStorage, KEY, localStorage.getItem(KEY)!).playedAt).toBe(played.playedAt);
     await openTraining(restored.view);
     expect(restored.view.queryByText('Already trained this season')).toBeVisible(); expect(recordCompletion).not.toHaveBeenCalled();
   }, 20000);

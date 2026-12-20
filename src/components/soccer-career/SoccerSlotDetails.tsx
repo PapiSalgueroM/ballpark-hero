@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
+import type { VisitSummary } from '@/lib/soccerCareerSaveReceipt';
 import type { inspectCareerSlot } from '@/lib/soccerCareerSlotPreview';
 
 function dataSize(raw: string) {
@@ -9,7 +10,7 @@ function dataSize(raw: string) {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MiB`;
 }
 
-export default function SoccerSlotDetails({ number, raw }: { number: number; raw: string }) {
+export default function SoccerSlotDetails({ number, raw, visit }: { number: number; raw: string; visit: VisitSummary | null }) {
   const [open, setOpen] = useState(false);
   const [preview, setPreview] = useState<{ raw: string; details: ReturnType<typeof inspectCareerSlot> }>();
   // The save picker stays lightweight. Only load the season engine after
@@ -18,10 +19,10 @@ export default function SoccerSlotDetails({ number, raw }: { number: number; raw
     if (!open) return;
     let active = true;
     import('@/lib/soccerCareerSlotPreview').then(module => {
-      if (active) setPreview({ raw, details: module.inspectCareerSlot(raw) });
+      if (active) setPreview({ raw, details: module.inspectCareerSlot(raw, visit) });
     }).catch(() => { if (active) setPreview({ raw, details: null }); });
     return () => { active = false; };
-  }, [open, raw]);
+  }, [open, raw, visit]);
   const details = preview?.raw === raw ? preview.details : undefined;
   const id = `soccer-save-details-${number}`;
   const fixture = details?.fixture;
@@ -36,6 +37,10 @@ export default function SoccerSlotDetails({ number, raw }: { number: number; raw
         {details === undefined && <p role="status">Reading career…</p>}
         {details === null && <p>Match and offer details unavailable. Close and reopen to retry.</p>}
         {details && <p className="font-semibold">{details.position} · {details.overall} OVR</p>}
+        {!!details?.changes.length && <div>
+          <p className="font-semibold text-primary">Last session</p>
+          <ul>{details.changes.map(change => <li key={change}>{change}</li>)}</ul>
+        </div>}
         {fixture && <div>
           <p className="font-semibold text-primary">{fixture.interrupted ? 'Match in progress' : 'Next league match'}</p>
           <p className="text-sm font-semibold">{fixture.opponent} · {fixture.venue}</p>

@@ -3,11 +3,12 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import SoccerCareerSlots from '@/components/soccer-career/SoccerCareerSlots';
 import {
-  acceptOffer, advanceCareerPlayedLeague, advanceProSeason, advanceYouthYear, FALLBACK_CLUBS as clubs, formatWage,
+  acceptOffer, applyTrainingResult, advanceCareerPlayedLeague, advanceProSeason, advanceYouthYear, FALLBACK_CLUBS as clubs, formatWage,
   initCareer, readPendingPlayedLeague, type CareerState,
 } from '@/lib/soccerCareerEngine';
 import { inspectCareerSlot } from '@/lib/soccerCareerSlotPreview';
-import { recordSoccerCareerSavedAt } from '@/lib/soccerCareerSaveReceipt';
+import { renameCareerSave, createCareerCopy } from '@/lib/soccerCareerCopies';
+import { readSoccerCareerReceipt, setCareerFavorite, startCareerVisit, soccerCareerReceiptKey, recordSoccerCareerSavedAt } from '@/lib/soccerCareerSaveReceipt';
 import { serializeSoccerCareerSave } from '@/lib/soccerCareerSave';
 import { PLAYED_PREMIER_BOOK_V1 } from '@/lib/soccerCareerPlayedLeagueBook';
 import { PLAYED_LEAGUE_PREPARATION } from '@/lib/soccerCareerMatchPreparation';
@@ -118,4 +119,86 @@ it('orders verified receipts, keeps slot identities and previews offers without 
   fireEvent(window, new StorageEvent('storage', { key: slots[2].saveKey }));
   expect(screen.queryByText(/Pending offers/)).toBeNull();
   await waitFor(() => expect(screen.getByText(/CM · .* OVR/)).toBeVisible(), { timeout: 15000 });
+});
+
+it('keeps preferences across renaming and playing, never assigning a play time to a copy', async () => {
+  const key = slots[1].saveKey;
+  const raw = serializeSoccerCareerSave(offers, 1);
+  localStorage.setItem(key, raw);
+  expect(setCareerFavorite(localStorage, key, raw, true)).toBe('saved');
+  expect(readSoccerCareerReceipt(localStorage, key, raw)).toEqual({ at: null, playedAt: null, favorite: true, visit: null });
+  const signedRaw = serializeSoccerCareerSave(signed, 1);
+  localStorage.setItem(key, signedRaw);
+  const when = new Date('2026-12-04T18:00:00Z');
+  recordSoccerCareerSavedAt(localStorage, key, signedRaw, when, {
+    original: raw, played: { start: startCareerVisit(offers), career: signed },
+  });
+  expect(renameCareerSave(localStorage, key, signedRaw, 'Older story')).toBe('renamed');
+  const renamed = localStorage.getItem(key)!;
+  const active = readSoccerCareerReceipt(localStorage, key, renamed);
+  expect(active).toMatchObject({ playedAt: when.toISOString(), favorite: true });
+  expect(active.at).not.toBe(active.playedAt);
+  expect(inspectCareerSlot(renamed, active.visit)?.changes).toContain('First contract → Playing career');
+  expect(localStorage.getItem(soccerCareerReceiptKey(key))).not.toMatch(/Arsenal|Match Preparation Proof|Older story/);
+  const copyKey = slots[0].saveKey;
+  expect(createCareerCopy(localStorage, { kind: 'slot', key, slotKey: key, raw: renamed }, copyKey, 'Branch')).toBe('copied');
+  const duplicate = localStorage.getItem(copyKey)!;
+  expect(readSoccerCareerReceipt(localStorage, copyKey, duplicate)).toMatchObject({ playedAt: null, favorite: false, visit: null });
+  render(<MemoryRouter><SoccerCareerSlots slots={slots} backPath="/soccer-career" /></MemoryRouter>);
+  const sort = screen.getByRole('combobox', { name: 'Sort careers' });
+  const first = () => screen.getAllByRole('link', { name: /Resume slot/ })[0].getAttribute('href');
+  expect(first()).toBe(slots[1].path);
+  expect(sort).toHaveValue('favorite');
+  fireEvent.change(sort, { target: { value: 'recent' } });
+  expect(first()).toBe(slots[0].path);
+  fireEvent.change(sort, { target: { value: 'played' } });
+  expect(first()).toBe(slots[1].path);
+  fireEvent.click(screen.getByRole('button', { name: 'Career details for slot 2' }));
+  await waitFor(() => expect(screen.getByText('First contract → Playing career')).toBeVisible(), { timeout: 15000 });
+  const star = screen.getByRole('button', { name: 'Favorite slot 2' });
+  expect(star).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(star);
+  expect(star).toHaveAttribute('aria-pressed', 'false');
+  expect(readSoccerCareerReceipt(localStorage, key, renamed)).toEqual({ ...active, favorite: false });
+  expect(localStorage.getItem(key)).toBe(renamed);
+  expect(localStorage.getItem(copyKey)).toBe(duplicate);
+});
+
+it('distinguishes pending training from current growth and uses goalkeeper skill names', () => {
+  for (const [position, label] of [['ST', 'Pace'], ['GK', 'Sweeping Speed']] as const) {
+    const player = { ...signed, position, trainingSeasonYear: undefined };
+    const trained = applyTrainingResult(player, 'pace', 80);
+    const start = startCareerVisit(player);
+    const changes = inspectCareerSlot(serializeSoccerCareerSave(trained), { ...start.before, clubChanged: false })!.changes;
+    expect(changes).toEqual(['Training completed', 'Next season · ' + label + ' +2']);
+    const grew = { ...trained, pace: player.pace + 1, overall: player.overall - 1 };
+    const next = inspectCareerSlot(serializeSoccerCareerSave(grew), { ...start.before, clubChanged: false })!.changes;
+    expect(next).toContain(label + ' +1');
+    expect(next).toContain('OVR ' + player.overall + ' → ' + grew.overall);
+  }
+});
+
+it('cannot star an unseen replacement and does not damage a career when metadata writes are blocked', () => {
+  const key = slots[0].saveKey;
+  const first = serializeSoccerCareerSave(offers, 1);
+  const replacement = serializeSoccerCareerSave(signed, 1);
+  localStorage.setItem(key, first);
+  render(<MemoryRouter><SoccerCareerSlots slots={slots} backPath="/soccer-career" /></MemoryRouter>);
+  const star = screen.getByRole('button', { name: 'Favorite slot 1' });
+  localStorage.setItem(key, replacement);
+  fireEvent.click(star);
+  expect(star).toHaveAttribute('aria-pressed', 'false');
+  expect(localStorage.getItem(soccerCareerReceiptKey(key))).toBeNull();
+  const refused = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('Quota'); });
+  fireEvent.click(star);
+  expect(screen.getByRole('alert')).toHaveTextContent('Could not update favorites');
+  expect(star).toHaveAttribute('aria-pressed', 'false');
+  refused.mockRestore();
+  fireEvent.click(star);
+  expect(star).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(localStorage.getItem(key)).toBe(replacement);
+  localStorage.setItem(key, first);
+  fireEvent(window, new StorageEvent('storage', { key }));
+  expect(star).toHaveAttribute('aria-pressed', 'false');
 });

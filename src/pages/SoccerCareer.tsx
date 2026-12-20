@@ -161,7 +161,7 @@ import { topInset, useRevealScroll } from "@/hooks/useRevealScroll";
 import { saveFence } from '@/lib/saveFence';
 import { browserStorage, SET_ASIDE_SLOT_KEY } from '@/lib/brokenSaveRecovery';
 import { keepSoccerCareerBeforeImage } from '@/lib/soccerCareerMigration';
-import { readSoccerCareerSavedAt, recordSoccerCareerSavedAt } from '@/lib/soccerCareerSaveReceipt';
+import { startCareerVisit, recordSoccerCareerSavedAt } from '@/lib/soccerCareerSaveReceipt';
 import { keepSoccerCareerCheckpoint } from '@/lib/soccerCareerCheckpoint';
 import { holdPendingSave } from '@/lib/safeStorage';
 import { useSaveFenceWatch } from '@/hooks/useSaveFenceWatch';
@@ -871,6 +871,8 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
   const [career, setCareer] = useState<CareerState | null>(restoredSave.career);
   const expectedRaw = useRef(restoredSave.raw);
   const lastSavedCounts = useRef(savedSeasonCounts(restoredSave.career));
+  const initialVisit = useMemo(() => restoredSave.career ? startCareerVisit(restoredSave.career) : null, [restoredSave]);
+  const visitStart = useRef(initialVisit);
   const pendingMigration = useRef(restoredSave.needsMigration ?? false);
   const [migrationCopyFailed, setMigrationCopyFailed] = useState(false);
   const agentReviewAttempt = useRef<CareerState | null>(null);
@@ -1043,9 +1045,11 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
       if (storage) keepSoccerCareerCheckpoint(storage, saveKey, previousRaw, writtenRaw);
     }
     lastSavedCounts.current = savedCounts;
-    if (writtenRaw !== previousRaw || !readSoccerCareerSavedAt(localStorage, saveKey, writtenRaw)) {
-      recordSoccerCareerSavedAt(localStorage, saveKey, writtenRaw);
-    }
+    // Opening a slot can migrate or repair it. Count new play only after
+    // creating the career or changing its state, once the write is verified.
+    const played = visitStart.current && (career !== restoredSave.career || restoredSave.raw === null)
+      ? { start: visitStart.current, career } : undefined;
+    recordSoccerCareerSavedAt(localStorage, saveKey, writtenRaw, new Date(), { original: previousRaw, played });
     setSaveFailed(false);
     if (career.retired === true && career.phase === 'retired') {
       const totals = getCareerTotals(career.seasons);
@@ -1063,7 +1067,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
         : { status: 'blocked', reason: 'unsupported-record' });
     } else setRecordOutcome(null);
     return ack;
-  }, [career, saveKey, sourceIsCurrent, checkSaveMoved]);
+  }, [career, saveKey, sourceIsCurrent, checkSaveMoved, restoredSave]);
   // An optional report can name the most recent progression step attempted
   // on this visit. This is transient and independent of the player's save.
   const lastStep = useRef<SoccerProgressStep | null>(null);
@@ -1125,7 +1129,9 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     setSaveError(false);
     setArrivalCount(n => n + 1);
     lastStep.current = null;
-    setCareer(startSoccerCareer(draft));
+    const started = startSoccerCareer(draft);
+    visitStart.current = startCareerVisit(started);
+    setCareer(started);
   };
 
   /* Round 1047: the stars from this season's Season Centre moments bank before
@@ -1745,6 +1751,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     setRecordOutcome(null);
     setShowRecordDiscard(false);
     setSaveError(false);
+    visitStart.current = null;
     lastStep.current = null;
     setCareer(null);
     setPhoneOpen(false);

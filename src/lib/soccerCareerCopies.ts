@@ -61,7 +61,7 @@ export function renameCareerSave(
     const raw = serializeSoccerCareerSave({ ...previous, careerCopyName: label }, version);
     const checked = decodeSoccerCareerSave(raw);
     if (checked.version !== version || !isSoccerCareerSave(checked.value)) return 'failed';
-    const result = replaceSoccerCareerSave(storage, saveKey, original, raw);
+    const result = replaceSoccerCareerSave(storage, saveKey, original, raw, undefined, 'rename');
     return result === 'restored' ? 'renamed' : result;
   } catch { return 'failed'; }
 }

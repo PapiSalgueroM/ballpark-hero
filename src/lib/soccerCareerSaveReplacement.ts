@@ -12,6 +12,7 @@ export function isSoccerCareerSaveKey(saveKey: string): boolean {
 export function replaceSoccerCareerSave(
   storage: ListableStorage, saveKey: string, expectedActive: string | null, replacement: string,
   sourceIsCurrent = () => true,
+  purpose: 'restore' | 'rename' = 'restore',
 ): 'restored' | 'changed' | 'failed' {
   if (!isSoccerCareerSaveKey(saveKey)) return 'failed';
   const unchanged = () => storage.getItem(saveKey) === expectedActive && sourceIsCurrent();
@@ -40,7 +41,8 @@ export function replaceSoccerCareerSave(
     }, true);
     if (moved || result === 'moved') return 'changed';
     if (result !== 'written' || storage.getItem(saveKey) !== replacement) return 'failed';
-    recordSoccerCareerSavedAt(storage, saveKey, replacement);
+    recordSoccerCareerSavedAt(storage, saveKey, replacement, new Date(),
+      purpose === 'rename' ? { original: expectedActive } : undefined);
     return 'restored';
   } catch { return 'failed'; }
 }

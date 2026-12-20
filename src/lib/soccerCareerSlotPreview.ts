@@ -1,3 +1,6 @@
+import { attrTreeFor } from './soccerCareerAttributes';
+import { soccerCareerPhaseLabel } from './soccerCareerPhase';
+import { visitAttributes, type VisitSummary } from './soccerCareerSaveReceipt';
 import { formatWage, readCareerPlayedLeague, readPendingPlayedLeague, type CareerState, type ContractOffer } from './soccerCareerEngine';
 import { playedLeagueOwnResults, type PlayedLeagueFixture } from './soccerCareerPlayedLeague';
 import { isSavedClubVerdictOffer, isSoccerCareerSave, offersInIncompleteWindow, parseSoccerCareerSave } from './soccerCareerSave';
@@ -85,14 +88,43 @@ function previewLeague(career: CareerState) {
 
 /** Inspect once on request. Never call repairCareer, advance time, draw
  * offers or update a local receipt from the save picker. */
-export function inspectCareerSlot(raw: string) {
+export function inspectCareerSlot(raw: string, visit?: VisitSummary | null) {
   try {
     const parsed = parseSoccerCareerSave(raw);
     if (!isSoccerCareerSave(parsed)) return null;
     const career = parsed as CareerState;
     return {
-      position: career.position, overall: career.overall,
+      position: career.position, overall: career.overall, changes: visit ? careerVisitChanges(visit, career) : [],
       ...previewLeague(career), ...previewOffers(career),
     };
   } catch { return null; }
+}
+
+function careerVisitChanges(before: VisitSummary, career: CareerState) {
+  const now = { phase: career.phase, overall: career.overall, year: career.seasons.at(-1)?.year, queued: career.pendingEvents.length };
+  const changes: string[] = [];
+  if (before.year !== now.year && now.year) changes.push(`Season ${before.year} → ${now.year}`);
+  if (before.phase !== now.phase) changes.push(`${soccerCareerPhaseLabel(before.phase)} → ${soccerCareerPhaseLabel(now.phase)}`);
+  if (before.clubChanged) changes.push('Joined ' + career.currentClub);
+  if (before.overall !== now.overall) changes.push(`OVR ${before.overall} → ${now.overall}`);
+  if (before.phase === 'random_events' && before.queued > now.queued && before.year === now.year) {
+    const count = before.queued - now.queued;
+    changes.push(`${count} ${count === 1 ? 'event' : 'events'} resolved`);
+  }
+  if (career.trainingSeasonYear === now.year && (!before.trained || before.year !== now.year)) {
+    changes.push('Training completed');
+  }
+  const banked: string[] = [];
+  const skills: string[] = [];
+  for (const { key, label } of attrTreeFor(career.position)) {
+    const i = visitAttributes.indexOf(key);
+    const prior = before.skills[i];
+    const boost = (career.statBoostNextSeason?.[key] ?? 0) - (before.year === now.year ? before.banked[i] : 0);
+    if (boost && Number.isSafeInteger(boost)) banked.push(label + (boost > 0 ? ' +' : ' ') + boost);
+    const delta = career[key] - prior;
+    if (delta && Number.isFinite(delta)) skills.push(label + (delta > 0 ? ' +' : ' ') + delta);
+  }
+  if (skills.length) changes.push(skills.join(' · '));
+  if (banked.length) changes.push('Next season · ' + banked.join(' · '));
+  return changes;
 }
