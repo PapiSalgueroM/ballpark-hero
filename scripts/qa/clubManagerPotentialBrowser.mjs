@@ -14,7 +14,7 @@ async function createFixture() {
   try {
     await build({
       stdin: { contents: `
-        import { startCareer, startNextSeason, SAVE_KEY } from '@/lib/clubManager';
+        import { startCareer, startNextSeason, resolveXI, sellValue, SAVE_KEY } from '@/lib/clubManager';
         import { reviewPotential } from '@/lib/clubManagerPotential';
         const initial = startCareer('Everton', 'now', undefined, undefined, undefined, undefined, { inSeasonRatings: true });
         const a = initial.squad.find(p => !p.onLoan && p.age <= 24);
@@ -25,7 +25,14 @@ async function createFixture() {
         }
         initial.pendingSummary = { season: initial.season, club: initial.clubName, position: 10 };
         const state = startNextSeason(initial);
-        module.exports = { key: SAVE_KEY, save: JSON.stringify(state), a };
+        const inSeason = startCareer('Everton', 'now', undefined, undefined, undefined, undefined, { inSeasonRatings: true });
+        const [hot, cold, newPlayer] = resolveXI(inSeason).filter(p => p && !p.onLoan);
+        for (const [p, grades] of [[hot, [90,91,88,91,90]], [cold, [50,49,51,48,52]], [newPlayer, [99,99]]]) {
+          Object.assign(p, { rating: 78, value: 50, contractYears: 3, apps: grades.length,
+            ratingSum: grades.reduce((a, b) => a + b, 0) / 10, recentGrades: grades });
+        }
+        module.exports = { key: SAVE_KEY, save: JSON.stringify(state), a, formSave: JSON.stringify(inSeason),
+          players: [hot, cold, newPlayer].map(p => ({ id: p.id, sale: sellValue(p), grades: p.recentGrades })) };
       `, resolveDir: process.cwd() },
       bundle: true, platform: 'node', format: 'cjs', outfile, alias: { '@': resolve('src') }, logLevel: 'error',
     });
@@ -35,11 +42,12 @@ async function createFixture() {
   }
 }
 
-const { key, save, a } = await createFixture();
+const { key, save, a, formSave, players } = await createFixture();
+assert.deepEqual(players.map(p => p.sale), [58.5, 33.8, 45]);
 const origin = 'http://127.0.0.1:' + Number(process.env.PORT || 4173);
 const browser = await chromium.launch({ timeout: 180000 });
 try {
-  for (const width of [360, 1366]) {
+  for (const width of [360, 1366]) for (const form of [true, false]) {
     const touch = width === 360;
     const context = await browser.newContext({ viewport: { width, height: 820 }, serviceWorkers: 'block',
       hasTouch: touch, reducedMotion: touch ? 'reduce' : 'no-preference' });
@@ -48,7 +56,7 @@ try {
     await context.addInitScript(({ key, save }) => {
       localStorage.setItem('cookie-consent', 'essential');
       if (!localStorage.getItem(key)) localStorage.setItem(key, save);
-    }, { key, save });
+    }, { key, save: form ? formSave : save });
     const page = await context.newPage();
     page.setDefaultTimeout(90000);
     const errors = [];
@@ -71,6 +79,43 @@ try {
     try {
       await resume();
       await press(page.getByRole('tab', { name: 'Squad', exact: true }));
+      if (form) {
+        const fit = async () => assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+        const expected = [80, 76, 78];
+        await press(page.getByRole('button', { name: 'Last five', exact: true }));
+        const listed = await page.locator('[data-cm-squad-row]').evaluateAll(nodes => nodes.map(n => n.dataset.cmSquadRow));
+        assert(listed.indexOf(players[0].id) < listed.indexOf(players[1].id));
+        for (const [i, p] of players.entries()) {
+          const r = row(p);
+          assert.equal(await r.getAttribute('data-cm-rating'), String(expected[i]));
+          await press(r.locator('button[aria-expanded]').first());
+          const details = r.locator('[data-cm-squad-detail]');
+          await details.getByText('Match OVR ' + expected[i] + ' · Base 78', { exact: true }).waitFor();
+          await details.getByText('Value from form ' + ['+30%', '-25%', '0%'][i], { exact: true }).waitFor();
+          await fit();
+          if (!i && process.env.SHOTS) {
+            await details.evaluate(n => n.scrollIntoView({ block: 'center', behavior: 'instant' }));
+            await page.screenshot({ path: join(process.env.SHOTS, 'club-form-' + width + '.png'), animations: 'disabled' });
+          }
+        }
+        await press(page.getByRole('tab', { name: 'Tactics', exact: true }));
+        for (const [i, p] of players.entries()) {
+          const slot = page.locator('[data-cm-slot][data-cm-pid="' + p.id + '"]');
+          await slot.getByText(String(expected[i]), { exact: true }).waitFor();
+        }
+        await fit();
+        await resume();
+        const stored = JSON.parse(await read());
+        for (const wanted of players) {
+          const p = stored.squad.find(item => item.id === wanted.id);
+          assert.equal(p.rating, 78);
+          assert.equal(p.value, 50);
+          assert.deepEqual(p.recentGrades, wanted.grades);
+        }
+        assert.deepEqual(errors, []);
+        console.log(width, 'hot and cold form, short sample, match OVR in Squad and Tactics, unchanged base values after reload');
+        continue;
+      }
       await press(row(a).locator('button[aria-expanded]').first());
       const report = row(a).locator('[data-potential-review]');
       await report.waitFor();
@@ -85,6 +130,9 @@ try {
       await check();
       assert.deepEqual(errors, []);
       console.log(width, 'summer review, hidden ceiling, base OVR and reload passed');
+    } catch (error) {
+      if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'club-form-failed-' + width + '.png') });
+      throw error;
     } finally { await context.close(); }
   }
 } finally { await browser.close(); }

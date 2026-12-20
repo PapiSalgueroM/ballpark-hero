@@ -210,7 +210,12 @@ vi.mock('@/lib/mlbGrid', async (importOriginal) => ({
 }));
 vi.mock('@/lib/hockeyGrid', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/hockeyGrid')>()),
-  fetchHockeyGridData: async () => F.EMPTY_GRID(),
+  fetchHockeyGridData: async () => {
+    // The page only charges a verified mismatch. This skater is indexed
+    // but has no eligible franchise or achievement on any daily board.
+    const p = { name: 'Fixture Skater', franchises: new Set(['ZZZ']), points: 0, goals: 0, assists: 0, games: 1 };
+    return { players: [p], byNormalizedName: new Map([['fixture skater', [p]]]) };
+  },
 }));
 /* Football Grid's answer key: one name, and no cell it fits, so any guess of
    it is a miss. The grid's board is still built by the real engine. */
@@ -228,7 +233,7 @@ vi.mock('@/lib/cbbGrid', async (importOriginal) => {
 });
 /* The search box is a network autocomplete, and it is not what is under
    test. The stand in hands the page one name: by default one nobody in the
-   (empty) grid data matches, which a grid scores as a wrong guess, or the
+   grid data matches, or the
    name a row put in F.STUB.pick. */
 vi.mock('@/components/game/PlayerAutocomplete', () => ({
   PlayerAutocomplete: ({ onSelect }: { onSelect: (e: { name: string; rawName: string; meta: { playerId?: number } }) => void }) => {
@@ -397,12 +402,32 @@ function page(
 
 /* A grid is finished by nine wrong guesses, the guess limit. */
 const gridReady = (c: HTMLElement) => !!c.querySelector('button[aria-label^="Answer for"]');
+async function gridGuess(api: Api): Promise<void> {
+  const cell = api.container.querySelector<HTMLButtonElement>('button[aria-label^="Answer for"]');
+  if (!cell) throw new Error('no open cell on the grid');
+  await click(cell);
+  await click(button(api.container, /^stub guess$/));
+}
+
 async function gridFinish(api: Api): Promise<void> {
   for (let i = 0; i < 12 && !resultCard(api.container); i += 1) {
-    const cell = api.container.querySelector<HTMLButtonElement>('button[aria-label^="Answer for"]');
-    if (!cell) throw new Error('no open cell on the grid');
-    await click(cell);
-    await click(button(api.container, /^stub guess$/));
+    await gridGuess(api);
+  }
+}
+
+async function hockeyFinish(api: Api): Promise<void> {
+  const daily = () => JSON.parse(localStorage.getItem(dailyKey('hockey-grid'))!);
+  await gridGuess(api);
+  expect(daily(), 'a name outside the roster does not consume a guess').toMatchObject({ wrong: 0, cells: {} });
+  F.STUB.pick = 'Fixture Skater';
+  try {
+    for (let misses = 1; misses <= 9; misses++) {
+      await gridGuess(api);
+      expect(daily()).toMatchObject({ wrong: misses, cells: {} });
+      expect(!!resultCard(api.container)).toBe(misses === 9);
+    }
+  } finally {
+    F.STUB.pick = '';
   }
 }
 
@@ -607,7 +632,7 @@ const CASES: Case[] = [
   /* toggle: the recorder reads the daily status alone */
   page('nba-grid', () => <NbaGrid />, gridFinish, { usesMark: false, ready: gridReady }),
   page('mlb-grid', () => <MlbGrid />, gridFinish, { usesMark: false, ready: gridReady }),
-  page('hockey-grid', () => <HockeyGrid />, gridFinish, { usesMark: false, ready: gridReady }),
+  page('hockey-grid', () => <HockeyGrid />, hockeyFinish, { usesMark: false, ready: gridReady }),
   page('cbb-grid', () => <CbbGrid />, gridFinish, { usesMark: false, ready: gridReady }),
   page('missing-five', () => <MissingFive />, giveUpFinish, { usesMark: true, ready: c => !!findButton(c, /^Give up$/) }),
   page('missing-nine', () => <MissingNine />, giveUpFinish, { usesMark: true, ready: c => !!findButton(c, /^Give up$/) }),
