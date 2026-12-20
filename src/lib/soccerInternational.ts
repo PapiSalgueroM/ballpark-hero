@@ -610,6 +610,10 @@ export interface IntlHistoryEntry {
   apps: number;
   goals: number;
   assists?: number;
+  /** Recorded at the tournament. Older saves may have totals only. */
+  leadingRivalGoals?: number;
+  goldenBoot?: boolean;
+  bestPlayer?: boolean;
 }
 
 /** `eligible` is false for a player with no international career at all. His
@@ -619,6 +623,9 @@ export function toHistoryEntry(t: IntlTournament, eligible = true): IntlHistoryE
   return {
     year: t.year, short: t.short, nation: t.nation, champion: t.champion,
     myResult: eligible ? t.myResult : '', apps: t.playerApps, goals: t.playerGoals, assists: t.playerAssists,
+    ...(eligible && t.squad?.called && t.playerApps > 0 ? {
+      leadingRivalGoals: t.leadingRivalGoals, goldenBoot: t.goldenBoot, bestPlayer: t.bestPlayer,
+    } : {}),
   };
 }
 

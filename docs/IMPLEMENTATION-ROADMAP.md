@@ -372,12 +372,12 @@ August [56 · International career](MASTER-BUILD-SPEC-2026-08.md#L1862) · [114 
 
 ### D21 · National team
 
-- [ ] [D21.1](roadmap/december-index.txt#L176) Check eligibility
-- [ ] [D21.2](roadmap/december-index.txt#L177) Track selection bubble
-- [ ] [D21.3](roadmap/december-index.txt#L178) Accept a call-up
-- [ ] [D21.4](roadmap/december-index.txt#L179) Manage club conflict
-- [ ] [D21.5](roadmap/december-index.txt#L180) Review tournament squad
-- [ ] [D21.6](roadmap/december-index.txt#L181) Retire from international play
+- [ ] [D21.1](roadmap/december-index.txt#L176) Check eligibility · [August 56 L1865](MASTER-BUILD-SPEC-2026-08.md#L1865)
+- [ ] [D21.2](roadmap/december-index.txt#L177) Track selection bubble · [August 56 L1868](MASTER-BUILD-SPEC-2026-08.md#L1868)
+- [ ] [D21.3](roadmap/december-index.txt#L178) Accept a call-up · [August 56 L1866](MASTER-BUILD-SPEC-2026-08.md#L1866) · [August D85 L6115](MASTER-BUILD-SPEC-2026-08.md#L6115)
+- [ ] [D21.4](roadmap/december-index.txt#L179) Manage club conflict · [August D85 L6115](MASTER-BUILD-SPEC-2026-08.md#L6115)
+- [ ] [D21.5](roadmap/december-index.txt#L180) Review tournament squad · [August 56 L1866](MASTER-BUILD-SPEC-2026-08.md#L1866) · [August 56 L1867](MASTER-BUILD-SPEC-2026-08.md#L1867)
+- [ ] [D21.6](roadmap/december-index.txt#L181) Retire from international play · [August 56 L1870](MASTER-BUILD-SPEC-2026-08.md#L1870) · [Partial](../scripts/simInternational.mjs) — All 54 retired players who declined returns and nationality changes earned zero new caps. In 160 separate World Cup pairs, retirees retained their existing 20 caps and earned no further awards. Check mid-career retirement and return on older saves.
 
 ### X033 · International
 
@@ -385,12 +385,12 @@ Check — Call-up overlap never creates two appearances at the same time.
 
 - [ ] [X033.1](roadmap/december-index.txt#L944) Choose eligible association
 - [ ] [X033.2](roadmap/december-index.txt#L945) Inspect commitment implications
-- [ ] [X033.3](roadmap/december-index.txt#L946) Watch provisional squad
+- [ ] [X033.3](roadmap/december-index.txt#L946) Watch provisional squad · [August 56 L1868](MASTER-BUILD-SPEC-2026-08.md#L1868)
 - [ ] [X033.4](roadmap/december-index.txt#L947) Select injury replacement
 - [ ] [X033.5](roadmap/december-index.txt#L948) Manage travel fatigue
 - [ ] [X033.6](roadmap/december-index.txt#L949) Call dual-national prospect
-- [ ] [X033.7](roadmap/december-index.txt#L950) Track qualification
-- [ ] [X033.8](roadmap/december-index.txt#L951) Review separate national records
+- [ ] [X033.7](roadmap/december-index.txt#L950) Track qualification · [August 56 L1867](MASTER-BUILD-SPEC-2026-08.md#L1867)
+- [ ] [X033.8](roadmap/december-index.txt#L951) Review separate national records · [August 56 L1865](MASTER-BUILD-SPEC-2026-08.md#L1865) · [August 56 L1869](MASTER-BUILD-SPEC-2026-08.md#L1869) · [August 56 L1870](MASTER-BUILD-SPEC-2026-08.md#L1870) · [August D90 L6175-6182](MASTER-BUILD-SPEC-2026-08.md#L6175-L6182) · [Partial](../src/components/soccer-career/InternationalPanel.tsx) — Tournament history retains appearances, goals, available assists and individual honors for each edition. Check all national records and the retirement summary across long careers and transfers.
 
 ## Awards, record books and retirement
 
@@ -400,10 +400,10 @@ August [48 · Soccer Career 2.0](MASTER-BUILD-SPEC-2026-08.md#L1662) · [137 · 
 
 ### D22 · Legacy
 
-- [ ] [D22.1](roadmap/december-index.txt#L183) Compare award races · [August D41 L5422-5424](MASTER-BUILD-SPEC-2026-08.md#L5422-L5424)
+- [ ] [D22.1](roadmap/december-index.txt#L183) Compare award races · [August D41 L5422-5424](MASTER-BUILD-SPEC-2026-08.md#L5422-L5424) · [Partial](../src/test/internationalPanelTruth.test.tsx) — Soccer Career shows the rival tally and ties on international result cards. New tournament history records ties, winning margins and the recorded awards. No missing scores are inferred. Other scoring races remain open.
 - [ ] [D22.2](roadmap/december-index.txt#L184) Inspect voting rationale · [Partial](../scripts/qa/soccerBallotRanking.mjs) — All 194 outright points leaders won in 720 simulated seasons across six clubs. All ballots survived reload. A first-team appearance now earns a score at any club. The old club rating rule excluded 98 of the 120 Everton seasons. Check broader ability ranges and league strength before drawing balance conclusions.
 - [ ] [D22.3](roadmap/december-index.txt#L185) Track records within reach
-- [ ] [D22.4](roadmap/december-index.txt#L186) Save career highlights
+- [ ] [D22.4](roadmap/december-index.txt#L186) Save career highlights · [August D90 L6183-6187](MASTER-BUILD-SPEC-2026-08.md#L6183-L6187)
 - [ ] [D22.5](roadmap/december-index.txt#L187) Retire into coaching
 - [ ] [D22.6](roadmap/december-index.txt#L188) Face a former teammate
 
@@ -436,7 +436,7 @@ Check — The player can retire injured without blocking the world.
 - [ ] [X024.5](roadmap/december-index.txt#L858) Select testimonial opponent
 - [ ] [X024.6](roadmap/december-index.txt#L859) Preserve number history
 - [ ] [X024.7](roadmap/december-index.txt#L860) Nominate successor
-- [ ] [X024.8](roadmap/december-index.txt#L861) Export career summary
+- [ ] [X024.8](roadmap/december-index.txt#L861) Export career summary · [August D90 L6175-6182](MASTER-BUILD-SPEC-2026-08.md#L6175-L6182) · [August D90 L6183-6187](MASTER-BUILD-SPEC-2026-08.md#L6183-L6187)
 
 ### X034 · Awards and records
 
@@ -447,8 +447,8 @@ Check — Changing controlled league alone does not change the winner.
 - [ ] [X034.3](roadmap/december-index.txt#L956) Compare league strength
 - [ ] [X034.4](roadmap/december-index.txt#L957) Review keeper candidates
 - [ ] [X034.5](roadmap/december-index.txt#L958) See teammate vote split
-- [ ] [X034.6](roadmap/december-index.txt#L959) Inspect award history
-- [ ] [X034.7](roadmap/december-index.txt#L960) Track golden boot ties
+- [ ] [X034.6](roadmap/december-index.txt#L959) Inspect award history · [August D90 L6175-6182](MASTER-BUILD-SPEC-2026-08.md#L6175-L6182) · [Partial](../src/components/soccer-career/InternationalPanel.tsx) — Tournament history retains appearances, goals, available assists and individual honors for each edition. Check all national records and the retirement summary across long careers and transfers.
+- [ ] [X034.7](roadmap/december-index.txt#L960) Track golden boot ties · [August 56 L1867](MASTER-BUILD-SPEC-2026-08.md#L1867) · [Partial](../src/test/internationalPanelTruth.test.tsx) — Soccer Career shows the rival tally and ties on international result cards. New tournament history records ties, winning margins and the recorded awards. No missing scores are inferred. Other scoring races remain open.
 - [ ] [X034.8](roadmap/december-index.txt#L961) Review club world tournament scorers
 
 ## Live match decisions and feedback
@@ -515,7 +515,7 @@ August [25 · Club Manager 2.0 flagship pillars](MASTER-BUILD-SPEC-2026-08.md#L1
 ### D03 · New world
 
 - [ ] [D03.1](roadmap/december-index.txt#L50) Pick era and rules edition
-- [ ] [D03.2](roadmap/december-index.txt#L51) Choose club or accept a job offer
+- [ ] [D03.2](roadmap/december-index.txt#L51) Choose club or accept a job offer · [August 56 L1872-1873](MASTER-BUILD-SPEC-2026-08.md#L1872-L1873)
 - [ ] [D03.3](roadmap/december-index.txt#L52) Preview difficulty and board demands
 - [ ] [D03.4](roadmap/december-index.txt#L53) Select simulated leagues
 - [ ] [D03.5](roadmap/december-index.txt#L54) Name the save · [August D57 L5672-5676](MASTER-BUILD-SPEC-2026-08.md#L5672-L5676)
@@ -595,7 +595,7 @@ August [39 · Squad page](MASTER-BUILD-SPEC-2026-08.md#L1419) · [40 · Tactics]
 - [ ] [D23.3](roadmap/december-index.txt#L192) Preview out-of-position cost
 - [ ] [D23.4](roadmap/december-index.txt#L193) Save alternate lineups
 - [ ] [D23.5](roadmap/december-index.txt#L194) Auto-fill unlocked slots
-- [ ] [D23.6](roadmap/december-index.txt#L195) Assign captain hierarchy
+- [ ] [D23.6](roadmap/december-index.txt#L195) Assign captain hierarchy · [August 56 L1869](MASTER-BUILD-SPEC-2026-08.md#L1869)
 
 ### D24 · Tactics
 
@@ -2677,6 +2677,13 @@ Keep older criteria open until their behavior has been verified. Historical asse
 - [ ] [54 · Player relationships](MASTER-BUILD-SPEC-2026-08.md#L1817-L1844)
 - [ ] [55 · Rivalry system](MASTER-BUILD-SPEC-2026-08.md#L1845-L1861)
 - [ ] [56 · International career](MASTER-BUILD-SPEC-2026-08.md#L1862-L1876)
+  - [L1865](MASTER-BUILD-SPEC-2026-08.md#L1865) · D21.1 / X033.8 — Keep youth selections and age-group appearances separate from senior eligibility and caps.
+  - [L1866](MASTER-BUILD-SPEC-2026-08.md#L1866) · D21.3 / D21.5 — A senior call-up is distinct from a debut. Verify a substitute who never leaves the bench.
+  - [L1867](MASTER-BUILD-SPEC-2026-08.md#L1867) · D21.5 / X033.7 / X034.7 — Keep qualifying, squad selection, finals results and individual awards distinct. Check tied scorers against the recorded tournament.
+  - [L1868](MASTER-BUILD-SPEC-2026-08.md#L1868) · D21.2 / X033.3 — Make selection pressure visible before the final squad announcement and explain exclusions.
+  - [L1869](MASTER-BUILD-SPEC-2026-08.md#L1869) · D23.6 / X033.8 — Track national captaincy separately from a club appointment, including after an international retirement.
+  - [L1870](MASTER-BUILD-SPEC-2026-08.md#L1870) · X033.8 / D21.6 — Keep national goals and caps out of club totals and stop new caps during international retirement.
+  - [L1872-1873](MASTER-BUILD-SPEC-2026-08.md#L1872-L1873) · D03.2 — Offer a national team job in Club Manager only when international management is enabled.
 - [ ] [57 · College Football Dynasty 2.0](MASTER-BUILD-SPEC-2026-08.md#L1877-L1909)
 - [ ] [58 · Draft night presentation](MASTER-BUILD-SPEC-2026-08.md#L1910-L1935)
 - [ ] [59 · Front office engine, universal](MASTER-BUILD-SPEC-2026-08.md#L1936-L1956)
@@ -2925,11 +2932,14 @@ Keep older criteria open until their behavior has been verified. Historical asse
 - [ ] [D83 · Manager market](MASTER-BUILD-SPEC-2026-08.md#L6073-L6085)
 - [ ] [D84 · Career retirement](MASTER-BUILD-SPEC-2026-08.md#L6086-L6103)
 - [ ] [D85 · Soccer Career life events](MASTER-BUILD-SPEC-2026-08.md#L6104-L6125)
+  - [L6115](MASTER-BUILD-SPEC-2026-08.md#L6115) · D21.3 / D21.4 — Apply the life event requirements to a national selection, including the decision and club consequences.
 - [ ] [D86 · Life choice safety](MASTER-BUILD-SPEC-2026-08.md#L6126-L6133)
 - [ ] [D87 · Career fame](MASTER-BUILD-SPEC-2026-08.md#L6134-L6146)
 - [ ] [D88 · Career social media](MASTER-BUILD-SPEC-2026-08.md#L6147-L6159)
 - [ ] [D89 · Career brand](MASTER-BUILD-SPEC-2026-08.md#L6160-L6172)
 - [ ] [D90 · Player career legacy](MASTER-BUILD-SPEC-2026-08.md#L6173-L6190)
+  - [L6175-6182](MASTER-BUILD-SPEC-2026-08.md#L6175-L6182) · X024.8 / X034.6 / X033.8 — Reconcile games, goals, assists, trophies, awards, clubs and national records with the retirement summary.
+  - [L6183-6187](MASTER-BUILD-SPEC-2026-08.md#L6183-L6187) · X024.8 / D22.4 — Keep wealth, fan reputation and rivalries in the career summary alongside sporting highlights.
 - [ ] [D91 · College dynasty atmosphere](MASTER-BUILD-SPEC-2026-08.md#L6191-L6205)
 - [ ] [D92 · College recruiting](MASTER-BUILD-SPEC-2026-08.md#L6206-L6225)
 - [ ] [D93 · CFB custom schedule](MASTER-BUILD-SPEC-2026-08.md#L6226-L6238)

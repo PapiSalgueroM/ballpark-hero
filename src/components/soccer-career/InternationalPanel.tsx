@@ -40,6 +40,59 @@ const ROUND_LABEL: Record<IntlRound, string> = {
     wants to thumb past 24 group stage leftovers on a phone. */
 const FULL_ROUNDS: IntlRound[] = ["QF", "SF", "TP", "F"];
 
+const goalCount = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n >= 0;
+const goalsLabel = (n: number) => `${n} ${n === 1 ? "goal" : "goals"}`;
+
+function ScoringRace({ goals, rival, won, compact = false }: {
+  goals: number; rival?: number; won?: boolean; compact?: boolean;
+}) {
+  // A missing or inconsistent tally cannot establish why an old award was given.
+  if (!goalCount(goals) || !goalCount(rival) || (goals === 0 && rival === 0)
+    || won !== (goals > rival)) return null;
+  const tied = goals === rival;
+  const margin = goalsLabel(Math.abs(goals - rival));
+  if (compact) {
+    return <p className={won ? "font-semibold text-amber-500" : "text-muted-foreground"}>
+      {won ? `Golden Boot · won by ${margin}` : tied ? `Tied for top scorer · ${goalsLabel(goals)} each`
+        : `Top scorer · ${goalsLabel(rival)}`}
+    </p>;
+  }
+  return (
+    <section aria-label="Golden Boot race" className="space-y-1 rounded-lg border border-border px-3 py-2 text-xs">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 font-semibold">
+        <span>Golden Boot</span>
+        <span className={won ? "text-amber-500" : "text-muted-foreground"}>
+          {won ? `Won by ${margin}` : tied ? "Tied for top scorer" : `${margin} behind`}
+        </span>
+      </div>
+      {([["You", goals], ["Top rival", rival]] as const).map(([label, score]) => (
+        <div key={label} className="flex items-center gap-2 tabular-nums">
+          <span className="w-14">{label}</span>
+          <div aria-hidden="true" className="h-1.5 min-w-0 flex-1 rounded-full bg-muted">
+            <div className={`h-full rounded-full ${label === "You" ? "bg-primary" : "bg-muted-foreground"}`}
+              style={{ width: `${100 * score / Math.max(goals, rival)}%` }} />
+          </div>
+          <span className="font-semibold">{score}</span>
+        </div>
+      ))}
+      {tied && <p className="text-muted-foreground">You needed one more goal to win outright.</p>}
+    </section>
+  );
+}
+
+function HistoryStats({ entry: h }: { entry: IntlHistoryEntry }) {
+  if (!h.myResult || h.myResult === "Did Not Qualify" || h.myResult === "Not Selected"
+    || !goalCount(h.apps) || !h.apps || !goalCount(h.goals)) return null;
+  return (
+    <div className="border-t border-border pt-1 tabular-nums">
+      <p>{h.apps} {h.apps === 1 ? "appearance" : "appearances"} · {goalsLabel(h.goals)}
+        {goalCount(h.assists) && ` · ${h.assists} ${h.assists === 1 ? "assist" : "assists"}`}</p>
+      <ScoringRace goals={h.goals} rival={h.leadingRivalGoals} won={h.goldenBoot} compact />
+      {h.bestPlayer === true && <p className="font-semibold text-amber-500">Best Player of the tournament</p>}
+    </div>
+  );
+}
+
 function ResultPill({ result }: { result: string }) {
   const good = result === "Winner";
   const okay = result === "Runner-up" || result === "Third place" || result === "Fourth place" || result === "Semi-final";
@@ -485,9 +538,8 @@ export function TournamentCard({
         </div>
       )}
 
-      {t.leadingRivalGoals !== undefined && (
-        <p className="text-xs text-center text-muted-foreground">Highest rival tally · {t.leadingRivalGoals} goals</p>
-      )}
+      {!missed && t.playerApps > 0 &&
+        <ScoringRace goals={t.playerGoals} rival={t.leadingRivalGoals} won={t.goldenBoot} />}
 
       {(t.bestPlayer || t.goldenBoot) && (
         <div
@@ -495,7 +547,7 @@ export function TournamentCard({
           style={won ? nextBeat() : undefined}
         >
           {t.bestPlayer && <div className="text-xs font-bold">🌟 Best Player of the tournament</div>}
-          {t.goldenBoot && <div className="text-xs font-bold">👟 Golden Boot, {t.playerGoals} goals</div>}
+          {t.goldenBoot && <div className="text-xs font-bold">👟 Golden Boot, {goalsLabel(t.playerGoals)}</div>}
         </div>
       )}
 
@@ -586,6 +638,7 @@ export function InternationalHistoryTile({
                 )}
                 {h.myResult && <span className="shrink-0"><ResultPill result={h.myResult} /></span>}
               </div>
+              <HistoryStats entry={h} />
             </div>
           ))}
         </div>

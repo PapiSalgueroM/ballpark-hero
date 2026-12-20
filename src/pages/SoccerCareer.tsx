@@ -2470,6 +2470,12 @@ function WorldCupResultCard({ wc, career, onDismiss, onSpeech }: { wc: WorldCupR
   );
 }
 
+function careerAwardLabel(name: string) {
+  // Keep the key used by existing years and votes. International awards
+  // already carry the tournament name.
+  return name === "Golden Boot" ? "League Golden Boot" : name;
+}
+
 /* ─── International Stats Panel ─── */
 function InternationalStatsPanel({ career, onRetire, onReturn }: { career: CareerState; onRetire: () => void; onReturn: () => void }) {
   const is = career.intStats;
@@ -4419,7 +4425,7 @@ function GameScreen({ career, clubs, resumeGame, onRecoverDecision, onNextSeason
                     <div key={a.name} className="text-center rounded-lg p-1.5 bg-amber-500/10 border border-amber-500/20">
                       <div className="text-base"><FlagFromEmoji emoji={a.emoji} size={16} /></div>
                       <div className="text-xs font-black">{a.count > 1 ? `×${a.count}` : ""}</div>
-                      <div className="text-[8px] text-muted-foreground leading-tight">{a.name}</div>
+                      <div className="text-[8px] text-muted-foreground leading-tight">{careerAwardLabel(a.name)}</div>
                     </div>
                   ))}
                 </div>
@@ -4528,7 +4534,7 @@ function GameScreen({ career, clubs, resumeGame, onRecoverDecision, onNextSeason
                   if (heroes > 0) awardCounts["Derby Hero"] = { emoji: "🔥", count: heroes };
                   return Object.entries(awardCounts).map(([name, { emoji, count }]) => (
                     <span key={name} className="text-[10px] px-2 py-1 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-300 font-semibold">
-                      {emoji} {name} {count > 1 ? `×${count}` : ""}
+                      {emoji} {careerAwardLabel(name)} {count > 1 ? `×${count}` : ""}
                     </span>
                   ));
                 })()}

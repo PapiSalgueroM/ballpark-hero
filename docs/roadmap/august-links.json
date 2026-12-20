@@ -44,5 +44,15 @@
   {"section":"D41","lines":"5411-5416","related":["D45.3","D42.1"],"check":"Derive breaking news, match previews and match reports from events in the saved world."},
   {"section":"D41","lines":"5417-5421","related":["D45.2","D45.4","D27.4"],"check":"Distinguish rumors, completed transfers, injury reports, controversies and board pressure. Preserve later corrections."},
   {"section":"D41","lines":"5422-5424","related":["D22.1","D42.5","D45.6"],"check":"Check award coverage, tactical analysis and fan reactions against the actual season and matches."},
-  {"section":"D41","lines":"5426","related":["D45.3"],"check":"Give every generated article a durable reference to its originating event."}
+  {"section":"D41","lines":"5426","related":["D45.3"],"check":"Give every generated article a durable reference to its originating event."},
+  {"section":"56","lines":"1865","related":["D21.1","X033.8"],"check":"Keep youth selections and age-group appearances separate from senior eligibility and caps."},
+  {"section":"56","lines":"1866","related":["D21.3","D21.5"],"check":"A senior call-up is distinct from a debut. Verify a substitute who never leaves the bench."},
+  {"section":"56","lines":"1867","related":["D21.5","X033.7","X034.7"],"check":"Keep qualifying, squad selection, finals results and individual awards distinct. Check tied scorers against the recorded tournament."},
+  {"section":"56","lines":"1868","related":["D21.2","X033.3"],"check":"Make selection pressure visible before the final squad announcement and explain exclusions."},
+  {"section":"56","lines":"1869","related":["D23.6","X033.8"],"check":"Track national captaincy separately from a club appointment, including after an international retirement."},
+  {"section":"56","lines":"1870","related":["X033.8","D21.6"],"check":"Keep national goals and caps out of club totals and stop new caps during international retirement."},
+  {"section":"56","lines":"1872-1873","related":["D03.2"],"check":"Offer a national team job in Club Manager only when international management is enabled."},
+  {"section":"D85","lines":"6115","related":["D21.3","D21.4"],"check":"Apply the life event requirements to a national selection, including the decision and club consequences."},
+  {"section":"D90","lines":"6175-6182","related":["X024.8","X034.6","X033.8"],"check":"Reconcile games, goals, assists, trophies, awards, clubs and national records with the retirement summary."},
+  {"section":"D90","lines":"6183-6187","related":["X024.8","D22.4"],"check":"Keep wealth, fan reputation and rivalries in the career summary alongside sporting highlights."}
 ]

@@ -7,7 +7,7 @@ Updated 20 December 2026. Work is in progress on [player feedback and careers](h
 The [combined roadmap](docs/IMPLEMENTATION-ROADMAP.md) uses December as the primary specification. Preserve all additional requirements and examples in [August](docs/MASTER-BUILD-SPEC-2026-08.md). The [previous checklist](docs/MASTER-PROGRESS.md) retains earlier assessments. Verify each one against the running product and the current code before counting it as complete.
 
 - [x] Index all 35 December chapters, 1,447 action IDs and 118 group checks. Cross-reference all 361 August sections across 50 areas.
-- [x] Keep the original IDs on 1,436 action rows. Link 46 reviewed August ranges to specific actions. Similar names in unrelated sports remain separate.
+- [x] Keep the original IDs on 1,436 action rows. Link 56 reviewed August ranges to specific actions. Similar names in unrelated sports remain separate.
 - [ ] Finish the detailed overlap review. Area assignments preserve access to the complete source sections. They do not settle equivalence between individual requirements.
 - [x] Generate the [route inventory](docs/roadmap/routes.md) from the router and registry. This branch has 199 routes, 137 listed games and five more direct game routes. The combined tree adds Career Hub, bringing it to 200 routes and 138 listed games.
 - [ ] Check every route and mode for entry, active play, decisions, results, replay, recovery, data ownership, analytics, consent and ads. Test phone and desktop layouts.
@@ -51,9 +51,15 @@ Run [the paired simulations](scripts/qa/soccerBallotRanking.mjs) with `node scri
 
 The simulations use 26-year-olds rated 88–98. Club, year and season outcomes vary. These results cannot establish typical win rates or isolate league strength. Review younger players, average ratings, lower divisions, injuries and eligibility in short seasons. Keep the existing score and order when opening a saved vote.
 
+**International tournament awards** now compare the player's goals with the top rival. A tie still needs one more goal for the Golden Boot. Each new tournament history row keeps the margin or tie, appearances, goals, assists and honors. An older row can show only the data it has. “League Golden Boot” clarifies the competition on the career page while the saved award name stays unchanged.
+
+Run [the international simulation](scripts/simInternational.mjs) with `node scripts/simInternational.mjs`. Each pair now starts on the same random draw. The retired player declines both nationality changes and invitations to return. The previous comparison accepted them and averaged one cap. Keep the full-career award check separate from the 160 additional World Cup pairs. That group uses 26-year-old attackers and playmakers rated 94–98 in eight nations. It exercises rare outcomes and cannot estimate a typical player's chances. In this run 150 of the 160 active players appeared, two won the Golden Boot, 20 won Best Player and two tied the leading scorer. No player in the 54 retired full careers earned a cap. All 90 additional careers finished across 727 tournament summers.
+
 **Club Manager** offers one board request per club each season. Choose extra transfer funds or short-term weekly wage room. Approval uses financial need, confidence and league performance against the opening target after five games. Larger requests cost five confidence points and smaller ones cost two, even on refusal. Preview and cancel for free. The saved receipt prevents a second payment. Wage support expires in summer while signed wages continue. The existing form adjustment uses up to five rated appearances and affects selection, match calculations and price without permanently inflating base ratings.
 
 ## Save recovery and mobile checks
+
+- [x] All 23 international panel and tournament scoring tests passed. A browser replay of an eight-goal tie showed the Golden Boot margin, Best Player award and unchanged career history at 360 and 1366 pixels. The player also won the league scoring award, shown separately. The domestic and World Cup award keys stayed distinct after reload.
 
 - [x] The Home launch checks passed at 320, 390, 430, 768 and 1440 pixels plus 720 pixels at double scale. With the compact layout shared between both branches, the first Daily card starts at 740 pixels on the two smallest screens. All three launch links tested with a keyboard still work.
 - [x] All 249 tests in 12 files passed in four groups on the combined branches. Coverage includes save recovery, copies, slot and account handling, contracts, checkpoints, receipts, report privacy and admin search. Several suites also appear in the earlier totals below.

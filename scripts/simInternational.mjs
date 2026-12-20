@@ -388,7 +388,10 @@ function runCareer(seed, { nation, intlOff = false } = {}) {
       case 'random_events': {
         const ev = (s.pendingEvents || [])[0];
         if (!ev?.choices?.length) { s = { ...s, phase: 'playing', pendingEvents: [] }; break; }
-        s = applyEventChoice(s, 0, clubs);
+        // The first answer to these invitations accepts a new passport
+        // or comes out of retirement. The comparison player declines both.
+        const refuse = intlOff && (ev.id === 452 || ev.id === 456);
+        s = applyEventChoice(s, refuse ? 1 : 0, clubs);
         break;
       }
       case 'contract_expiring': s = signExtension(s); break;
@@ -515,13 +518,26 @@ console.log('6) An international career against a paired do nothing baseline');
   // position on both sides, so the only difference is whether the player
   // stays in the international picture or walks away from it.
   const N = Math.max(40, Math.round(CAREERS * 0.6));
+  function pairedRun(seed, simulate) {
+    const original = Math.random;
+    try {
+      Math.random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
+      return simulate();
+    } finally {
+      Math.random = original;
+    }
+  }
   const withIntl = [], without = [];
   for (let i = 0; i < N; i++) {
     const nation = NATIONS[i % NATIONS.length];
     try {
-      const a = runCareer(i, { nation });
-      const b = runCareer(i, { nation, intlOff: true });
-      if (a.stuck || b.stuck) continue;
+      const seed = Math.floor(Math.random() * 4294967296);
+      const a = pairedRun(seed, () => runCareer(i, { nation }));
+      const b = pairedRun(seed, () => runCareer(i, { nation, intlOff: true }));
+      if (a.stuck || b.stuck) {
+        fail(`paired career ${i} stuck at ${a.stuck || b.stuck}`);
+        continue;
+      }
       withIntl.push(a); without.push(b);
     } catch (e) {
       fail(`paired career ${i} crashed: ${e && e.message}`);
@@ -543,6 +559,7 @@ console.log('6) An international career against a paired do nothing baseline');
   console.log(`   walked away:           ${B.caps.toFixed(0)} caps, ${B.trophies.toFixed(2)} international trophies, ${B.awards.toFixed(1)} awards, legacy ${B.legacy.toFixed(1)}`);
   if (withIntl.length < 20) fail('not enough paired careers completed to measure anything');
   if (A.caps <= B.caps * 3) fail('staying in the international picture barely wins you any caps');
+  if (B.caps !== 0) fail('the retired comparison group earned caps');
   if (B.trophies > 0.01) fail('a player who retired from international football still wins international trophies');
   if (A.trophies <= 0) fail('nobody who plays international football ever wins anything');
   /* Total awards is mostly CLUB awards, which swing far harder than anything
@@ -554,6 +571,60 @@ console.log('6) An international career against a paired do nothing baseline');
   console.log(`   international awards won: ${iaA.toFixed(2)} against ${iaB.toFixed(2)}`);
   if (iaA <= 0) fail('nobody ever wins a Golden Boot or a Best Player at a tournament');
   if (iaB > 0) fail('a player who never played international football won an international award');
+
+  // The untrained sample cycles through eight positions and six ceilings.
+  // It never includes a striker with potential above 90. Add a separate
+  // paired World Cup benchmark for rare individual awards. Leave the
+  // original careers, their legacy comparisons and the RNG stream intact.
+  const pairs = 160;
+  const club = clubs.find(c => c.name === 'Real Madrid');
+  const nations = ['Brazil', 'England', 'Argentina', 'France', 'Spain', 'Nigeria', 'Japan', 'Morocco'];
+  const positions = ['ST', 'CAM', 'RW', 'LW'];
+  let boots = 0, stars = 0, ties = 0, appearances = 0;
+  for (let i = 0; i < pairs; i++) {
+    const nation = nations[i % nations.length];
+    const position = positions[Math.floor(i / nations.length) % positions.length];
+    const ovr = 94 + Math.floor(i / (nations.length * positions.length));
+    for (const off of [false, true]) {
+      const state = pairedRun(7187 + i * 1987, () => {
+        const career = initCareer('Cup', nation, position, '2020s', stats(ovr), ovr, 2025, clubs, null, 99);
+        const player = acceptOffer(career, { club, contractYears: 5, wage: 300000, transferFee: 0 });
+        const pro = { ...player, phase: 'playing', age: 26, internationalCareer: true,
+          intStats: { ...player.intStats, caps: 20 }, rival: null };
+        return advanceProSeason(off ? engine.retireFromInternational(pro) : pro, clubs);
+      });
+      const t = state.lastTournament;
+      const record = JSON.parse(JSON.stringify(state.intlHistory.at(-1)));
+      const label = `${nation} ${position} ${ovr} retired=${off}`;
+      if (t?.year !== 2026 || t.kind !== 'World Cup' || record.year !== t.year) {
+        fail(`${label}: World Cup missing`);
+        continue;
+      }
+      const awards = state.awards.filter(a => a.year === t.year && INTL_AWARD.test(a.name));
+      if (off && (state.intStats.caps !== 20 || t.playerApps || record.myResult)) fail(`${label}: played after retirement`);
+      if (!t.playerApps) {
+        if (awards.length || record.leadingRivalGoals !== undefined || record.bestPlayer || record.goldenBoot) {
+          fail(`${label}: spectator entered the award race`);
+        }
+        continue;
+      }
+      appearances++;
+      const boot = t.playerGoals > t.leadingRivalGoals;
+      const star = t.playerApps >= 4 && t.playerAvgRating >= 7.6 &&
+        ['Winner', 'Runner-up', 'Semi-final', 'Third place', 'Fourth place'].includes(t.myResult);
+      if (!Number.isInteger(t.leadingRivalGoals) || record.leadingRivalGoals !== t.leadingRivalGoals
+        || record.goals !== t.playerGoals || record.goldenBoot !== boot || record.bestPlayer !== star
+        || awards.filter(a => a.name === 'World Cup Golden Boot').length !== Number(boot)
+        || awards.filter(a => a.name === 'World Cup Best Player').length !== Number(star)) {
+        fail(`${label}: tournament, history and awards disagree`);
+      }
+      boots += Number(boot);
+      stars += Number(star);
+      ties += Number(t.playerGoals > 0 && t.playerGoals === t.leadingRivalGoals);
+    }
+  }
+  console.log(`   ${pairs} additional World Cup pairs: ${appearances} active players appeared, ${boots} Golden Boots, ${stars} Best Players, ${ties} scoring ties`);
+  if (!boots || !stars || !ties) fail('the World Cup sample must exercise both awards and a tie');
 
   /* Whole career legacy is dominated by the club career and by the ceiling
      you were born with, and those swing far harder than anything a summer

@@ -26,6 +26,32 @@
   },
   {
     "ids": [
+      "D22.1",
+      "X034.7"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/internationalPanelTruth.test.tsx",
+    "detail": "Soccer Career shows the rival tally and ties on international result cards. New tournament history records ties, winning margins and the recorded awards. No missing scores are inferred. Other scoring races remain open."
+  },
+  {
+    "ids": [
+      "X034.6",
+      "X033.8"
+    ],
+    "state": "Partial",
+    "evidence": "src/components/soccer-career/InternationalPanel.tsx",
+    "detail": "Tournament history retains appearances, goals, available assists and individual honors for each edition. Check all national records and the retirement summary across long careers and transfers."
+  },
+  {
+    "ids": [
+      "D21.6"
+    ],
+    "state": "Partial",
+    "evidence": "scripts/simInternational.mjs",
+    "detail": "All 54 retired players who declined returns and nationality changes earned zero new caps. In 160 separate World Cup pairs, retirees retained their existing 20 caps and earned no further awards. Check mid-career retirement and return on older saves."
+  },
+  {
+    "ids": [
       "D37.6"
     ],
     "state": "Partial",
