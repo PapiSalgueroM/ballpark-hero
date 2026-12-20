@@ -85,6 +85,14 @@ try {
       await button('Clear filters').click();
       await checkField(buy, player);
       await button('Save ' + player).waitFor();
+      const row = page.locator('[data-market-result]');
+      assert.equal(await row.count(), 1);
+      assert.equal(await row.locator('[data-market-name]').textContent(), player);
+      assert.ok(await row.evaluate(el => {
+        const name = el.querySelector('[data-market-name]');
+        return name.scrollWidth <= name.clientWidth + 1 && el.scrollWidth <= el.clientWidth + 1 &&
+          [...el.querySelectorAll('button')].every(button => button.offsetHeight >= 44 && button.offsetWidth >= 44);
+      }), 'Full player name and 44px targets fit the market');
       if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'market-search-' + width + '.png') });
       await button('Clear search').click();
       await button('Next players').click();

@@ -1140,54 +1140,54 @@ export function TransferScreen({
               const cold = (career.coldNames ?? []).includes(m.name);
               const unavailable = negBusy || cold || !!approach.refusal;
               return (
-                <div key={m.name} className="flex items-center gap-2 py-1.5 border-b border-border/30 last:border-0">
-                  <span className="w-9 shrink-0 text-[10px] font-bold text-muted-foreground bg-secondary rounded px-1 py-0.5 text-center">{m.position}</span>
+                <div key={m.worldRosterKey ?? m.name + '|' + m.club} data-market-result
+                  className="grid grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-2 py-2.5 sm:flex border-b border-border/30 last:border-0">
+                  <span className="w-11 shrink-0 text-xs font-bold text-muted-foreground bg-secondary rounded px-1 py-0.5 text-center">{m.position}</span>
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       {/* Round 194: his real nationality's flag, from this
                           world's own map. Round 1520: a made up man shows his
                           own, and the MADE UP tag beside his name says so. */}
                       {(() => { const nat = shownNation(career.eraId, m); return nat ? <FlagImg name={nat} size={14} /> : null; })()}
-                      <span className="text-xs text-foreground truncate">{m.name}</span>
+                      <span data-market-name className="min-w-0 break-words text-sm font-semibold text-foreground">{m.name}</span>
                       {/* Round 132: you are about to spend real money on him, so
                           you get told whether he is a real person. */}
                       {m.generated && <MadeUpTag />}
                     </div>
-                    <div className="text-[9px] text-muted-foreground truncate">
+                    <div className="break-words text-xs text-muted-foreground">
                       {/* Round 506: your recruitment desk's read, not the
                           number off the table. A weak lead scout gives you a
                           wide band and a good one gives you a figure. */}
                       {m.club} · {m.age}y{m.value !== undefined ? <> · {valuationLine(career, m)}</> : null}
                     </div>
-                    <p className="text-[10px] text-muted-foreground">{approach.refusal ?? `${approach.attitude}${approach.sellerReason ? ` · ${approach.sellerReason}` : ''}`}</p>
-                    {packageQuote && packageQuote.bonus > 0 && <p className="text-[10px] text-gold">
+                    <p className="break-words text-xs text-muted-foreground">{approach.refusal ?? `${approach.attitude}${approach.sellerReason ? ` · ${approach.sellerReason}` : ''}`}</p>
+                    {packageQuote && packageQuote.bonus > 0 && <p className="text-xs text-gold">
                       {money(packageQuote.fee)} clause + {money(packageQuote.bonus)} signing bonus
                     </p>}
                   </div>
-                  {/* Release BS fix: Save sits at row level, a 44 px target whose negative margin
-                      fits the row's own padding, so a row is no taller than before it came */}
-                  {onCommitRecruitment && <button className="shrink-0 min-h-11 min-w-11 -my-1.5 rounded-lg border border-border px-2 text-xs font-bold" aria-label={`Save ${m.name}`} onClick={e => { shortlistOpener.current = e.currentTarget; marketPlace.current = { top: marketList.current?.scrollTop ?? 0, name: m.name }; setShortlist({ career, player: m }); }}>Save</button>}
-                  <span className={cn('text-sm font-bold font-display', ratingTint(m.rating))}>{m.rating}</span>
-                  <div className="shrink-0 flex flex-col gap-1 items-stretch">
+                  {/* Keep the actions on a second line in narrow windows so names and fees can wrap. */}
+                  {onCommitRecruitment && <button className="col-start-1 row-start-2 shrink-0 min-h-11 min-w-11 rounded-lg border border-border px-1.5 text-xs font-bold" aria-label={`Save ${m.name}`} onClick={e => { shortlistOpener.current = e.currentTarget; marketPlace.current = { top: marketList.current?.scrollTop ?? 0, name: m.name }; setShortlist({ career, player: m }); }}>Save</button>}
+                  <span className={cn('col-start-3 row-start-1 text-base font-bold font-display', ratingTint(m.rating))}>{m.rating}</span>
+                  <div className="col-span-2 col-start-2 row-start-2 flex min-w-0 flex-wrap items-stretch gap-1 sm:w-40 sm:flex-col">
                     <button
                       onClick={() => onNegotiate(m)}
                       disabled={unavailable}
                       title={approach.refusal ?? (cold ? 'They walked away from you this window' : 'Open talks')}
-                      className={cn('px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all min-w-[72px]',
+                      className={cn('min-h-11 flex-1 px-2 py-1 rounded-lg text-xs font-bold transition-all min-w-[72px]',
                         !unavailable ? 'bg-primary text-primary-foreground hover:opacity-90' : 'bg-secondary text-muted-foreground cursor-not-allowed')}
                     >
                       {approach.refusal ? 'Will not sell' : cold ? 'Cold' : <>Talk · {money(approach.askingFee)}</>}
                     </button>
-                    <div className="flex gap-1">
+                    <div className="flex flex-wrap gap-1 empty:hidden">
                       {clause !== null && (
                         <button
                           onClick={() => onClause(m)}
                           disabled={clause > career.budget}
                           title={`Release clause: pay ${money(clause)} and the deal is instant`}
-                          className={cn('flex-1 px-1.5 py-0.5 rounded text-[9px] font-bold border transition-all inline-flex items-center justify-center gap-0.5',
+                          className={cn('min-h-11 min-w-11 flex-1 px-1.5 py-1 rounded-lg text-xs font-bold border transition-all inline-flex items-center justify-center gap-0.5',
                             clause <= career.budget ? 'border-gold/50 text-gold hover:bg-gold/10' : 'border-border text-muted-foreground cursor-not-allowed')}
                         >
-                          <Zap className="w-2.5 h-2.5" />{money(clause)}
+                          <Zap aria-hidden="true" className="w-3 h-3" /><span>Clause {money(clause)}</span>
                         </button>
                       )}
                       {canLoan && (
@@ -1195,7 +1195,7 @@ export function TransferScreen({
                           onClick={() => onLoan(m)}
                           disabled={loanFeeOf(m) > career.budget}
                           title={`Season loan for ${money(loanFeeOf(m))}, with an option to buy and a release figure agreed up front`}
-                          className={cn('flex-1 px-1.5 py-0.5 rounded text-[9px] font-bold border transition-all',
+                          className={cn('min-h-11 min-w-11 flex-1 px-1.5 py-1 rounded-lg text-xs font-bold border transition-all',
                             loanFeeOf(m) <= career.budget ? 'border-border text-muted-foreground hover:text-foreground hover:border-primary' : 'border-border text-muted-foreground/50 cursor-not-allowed')}
                         >
                           Loan {money(loanFeeOf(m))}
