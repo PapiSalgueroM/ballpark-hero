@@ -565,6 +565,19 @@ async function overlayClubsFor(foldedName: string, identities: Set<string>): Pro
 
 /* Round 707: the one shape of refusal the records pass writes, kept beside the
    pattern the cache read uses to recognise it, so the two cannot drift. */
+// JSON can parse successfully without containing a verdict. In particular
+// the string "false" is truthy. Never persist a guess or serve a cache hit
+// on the strength of a coerced flag, a placeholder name or a retry signal.
+function isVerdict(value: unknown): value is Record<string, unknown> & { valid: boolean } {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const v = value as Record<string, unknown>;
+  if (typeof v.valid !== "boolean" || v.error != null ||
+      (v.unverified !== undefined && v.unverified !== false) ||
+      (v.exhausted !== undefined && v.exhausted !== false) ||
+      (v.reason != null && typeof v.reason !== "string")) return false;
+  if (v.fullName == null) return !v.valid;
+  return typeof v.fullName === "string" && v.fullName.length <= 150 && /\p{L}/u.test(v.fullName);
+}
 const recordsRefusalReason = (shown: string, which: string) => `${shown} does not satisfy "${which}".`;
 const RECORDS_REFUSAL = / does not satisfy "(.+)"\.$/;
 /* Round 707 fix: which cached refusals are worked out again. The capture is the
@@ -716,7 +729,7 @@ serve(async (req) => {
        would otherwise never reach a cell it had refused. A held refusal leaves
        cachedVerdict empty here and is returned after the records pass below,
        and only when nothing proved a half. A stored yes is served as before. */
-    const stored = hit?.verdict as Record<string, unknown> | undefined;
+    const stored = isVerdict(hit?.verdict) ? hit.verdict : undefined;
     if (stored && stored.valid === false && !isRecomputedRefusal(stored)) cachedRefusal = stored;
     const cachedVerdict = cachedRefusal ? undefined : stored;
     const recordsRefusal = isRecomputedRefusal(cachedVerdict);
@@ -889,6 +902,7 @@ serve(async (req) => {
     const m = content.match(/\{[\s\S]*\}/);
     if (!m) { console.log(`ai no verdict: status ${resp.status} body ${content.slice(0, 160)}`); return unverified(); }
     const result = JSON.parse(m[0]);
+    if (!isVerdict(result)) return unverified();
     // The partial stint records cannot disprove a coach relationship. A model
     // refusal or an unnamed answer leaves the guess available for another try.
     if (manager && (result.valid !== true || typeof result.fullName !== "string")) return unverified();
@@ -899,6 +913,7 @@ serve(async (req) => {
        is a miss, never a match handed to a stranger. */
     const guessTokens = norm(sanitized.player).split(" ").filter((t) => t.length > 2);
     const nameTokens = norm(String(result.fullName || "")).split(" ").filter((t) => t.length > 2);
+    if (result.valid && !nameTokens.length && norm(String(result.fullName)) !== norm(sanitized.player)) return unverified();
     if (manager && (!guessTokens.length || !guessTokens.every(token => nameTokens.includes(token)))) return unverified();
     const sameName = nameTokens.length === 0 || nameTokens.some((t) => guessTokens.includes(t));
     /* ROUND 501: A NAME WE COULD NOT AGREE ON IS NOT A DEFINITE NO, AND IT MUST
@@ -917,7 +932,7 @@ serve(async (req) => {
     if (result.valid && !sameName) {
       return json({ valid: false, unverified: true, reason: "That name did not match a player we could verify.", fullName: null });
     }
-    const verdict = { valid: !!result.valid, reason: result.reason || null, fullName: result.fullName || null };
+    const verdict = { valid: result.valid, reason: result.reason || null, fullName: result.fullName || null };
     try { await sb.from("ai_validation_cache").upsert({ game: cacheGame, cache_key: cacheKey, verdict }); } catch { /* non-fatal */ }
     return json(verdict);
   } catch (err) {

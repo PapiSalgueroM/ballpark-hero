@@ -49,6 +49,8 @@ interface Props {
 interface State {
   failed: boolean;
   code?: string;
+  copy?: 'pending' | 'copied' | 'manual';
+  reportMissing?: boolean;
   /** Round 958: the long game on this route, when this browser holds its save. */
   recover?: ContinueSave | null;
   /** Round 958: a fresh start was asked for and the save could not be copied aside. */
@@ -59,10 +61,41 @@ interface State {
 
 export class RouteErrorBoundary extends Component<Props, State> {
   state: State = { failed: false };
+  private copyAttempt = 0;
+  private reference: HTMLInputElement | null = null;
 
   static getDerivedStateFromError(): State {
     return { failed: true };
   }
+
+  componentWillUnmount() {
+    this.copyAttempt++;
+  }
+
+  copyCode = async () => {
+    const { code } = this.state;
+    if (!code || this.state.copy === 'pending') return;
+    const attempt = ++this.copyAttempt;
+    this.setState({ copy: 'pending' });
+    try {
+      await navigator.clipboard.writeText(code);
+      if (attempt === this.copyAttempt) this.setState({ copy: 'copied' });
+    } catch {
+      if (attempt !== this.copyAttempt) return;
+      this.setState({ copy: 'manual' }, () => {
+        this.reference?.focus();
+        this.reference?.select();
+      });
+    }
+  };
+
+  openReport = () => {
+    const trigger = document.getElementById('dukb-report-problem');
+    if (!trigger) { this.setState({ reportMissing: true }); return; }
+    this.setState({ reportMissing: false });
+    trigger.focus();
+    trigger.click();
+  };
 
   /* Round 958: before this, the only button here reloaded the page, which read
      the same broken save and broke the same way, so a long game whose save
@@ -108,7 +141,8 @@ export class RouteErrorBoundary extends Component<Props, State> {
 
   componentDidUpdate(prev: Props) {
     if (this.state.failed && prev.resetKey !== this.props.resetKey) {
-      this.setState({ failed: false, code: undefined, recover: null, recoverFailed: false, unsaved: false });
+      this.copyAttempt++;
+      this.setState({ failed: false, code: undefined, copy: undefined, reportMissing: false, recover: null, recoverFailed: false, unsaved: false });
     }
   }
 
@@ -116,23 +150,17 @@ export class RouteErrorBoundary extends Component<Props, State> {
     if (!this.state.failed) return this.props.children;
     return (
       <div className="min-h-[60vh] flex items-center justify-center px-4">
-        <div className="max-w-md w-full text-center">
+        <div className="min-w-0 max-w-md w-full py-6 text-center">
           <div className="text-4xl mb-3" aria-hidden="true">😬</div>
           <h1 className="text-xl font-bold font-display text-foreground mb-2">
             This page broke
           </h1>
           <p className="text-sm text-muted-foreground mb-1">
-            Something in this game went wrong and it stopped drawing. It is our fault, not
-            anything you did.
+            We couldn’t display this page. Try loading it again.
           </p>
           <p className="text-sm text-muted-foreground mb-5">
-            If you had a save going, it is still on this device. It is kept in your browser, and
-            nothing here has touched it.
+            Any progress saved in this browser is still on this device.
           </p>
-          {this.state.code && <p data-dukb-render-failure={this.state.code} className="mb-4 break-words text-xs text-muted-foreground">
-            If you report this at the bottom of the page, include the last button you pressed.
-            Your report will include error reference <code>{this.state.code}</code>.
-          </p>}
           {this.state.unsaved && (
             <p role="status" data-dukb-unsaved-lost="" className="text-sm text-muted-foreground mb-5">
               Your latest changes had not been saved yet when this happened, so those did not make
@@ -177,10 +205,33 @@ export class RouteErrorBoundary extends Component<Props, State> {
               was and did not start over.
             </p>
           )}
-          <p className="mt-5 text-xs text-muted-foreground">
-            Telling us what you were doing helps a lot. The Report a problem button is at the bottom
-            of this page.
-          </p>
+          {this.state.code && (
+            <section aria-label="Error reference" data-dukb-render-failure={this.state.code}
+              className="mt-5 space-y-2 rounded-xl border border-border bg-card p-3 text-left text-sm">
+              <h2 className="font-semibold">Error reference</h2>
+              <input ref={el => { this.reference = el; }} aria-label="Error code" readOnly value={this.state.code}
+                onFocus={event => event.currentTarget.select()}
+                className="min-h-11 w-full rounded-md border border-border bg-background px-2 font-mono text-xs" />
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                Tell us the last action you took. Leave game and browser details on to include this reference for this page.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={this.copyCode} disabled={this.state.copy === 'pending'}
+                  className="min-h-11 flex-1 rounded-lg border border-border px-3 text-xs font-semibold disabled:opacity-60">
+                  Copy error code
+                </button>
+                <button type="button" onClick={this.openReport} aria-label="Report a problem with this page" className="min-h-11 flex-1 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground">
+                  Report a problem
+                </button>
+              </div>
+              <div role="status" className="text-xs text-muted-foreground">
+                {this.state.copy === 'copied' && 'Error code copied.'}
+                {this.state.copy === 'manual' && 'Use Copy on the selected code. You can still report the error.'}
+                {this.state.reportMissing && <p>Use Report a problem at the bottom of the page when it loads.</p>}
+              </div>
+            </section>
+          )}
+          {!this.state.code && <p className="mt-5 text-xs text-muted-foreground">Use Report a problem at the bottom of the page.</p>}
         </div>
       </div>
     );

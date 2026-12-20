@@ -126,6 +126,7 @@ function recoverOriginalForms() {
       // Later shared report prompts also change the form. Reverse each of those
       // hunks before comparing the actual source with the frozen 775 revision.
       ...(spec.field === 'kind' ? [
+        { name: 'recovery trigger', fixed: '        id="dukb-report-problem"\n        ref={trigger}', original: '        ref={trigger}' },
         { name: 'picker state', fixed: "  const [kind, setKind] = useState('');\n  const [affectedGame, setAffectedGame] = useState('');", original: "  const [kind, setKind] = useState('');" },
         { name: 'picker control', fixed: "              <ReportGamePicker value={affectedGame} pending={status === 'loading'} onChange={value => { markDraftChanged(); setAffectedGame(value); }} />\n              <div className=\"flex flex-wrap gap-2\">", original: "              <div className=\"flex flex-wrap gap-2\">" },
         { name: 'picker relay', fixed: "body: { game_type: affectedGame || 'site', game_context: context,", original: "body: { game_type: 'site', game_context: context," },

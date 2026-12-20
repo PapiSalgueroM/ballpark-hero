@@ -12,6 +12,7 @@ import { ReportOverview } from '@/components/admin/ReportOverview';
 import { ReportDateFilter } from '@/components/admin/ReportDateFilter';
 import { allReportDates, hasReportDates, reportMinute, withinReportDates } from '@/lib/reportWindow';
 import { gameScreenSummary } from '@/lib/gameScreenSummary';
+import { reportedFailureCode } from '@/lib/reportFailure';
 import { groupFooterReports } from '@/lib/reportOverview';
 import { hasReportSteps, reportReason } from '@/lib/reportReasons';
 import { cn } from '@/lib/utils';
@@ -314,6 +315,8 @@ const AdminReports = () => {
       if (withReview && reviewFilter === 'pending' && (statusOf(report) !== 'fixed' || report.verified_at)) return false;
       if (priorityFilter !== 'all' && (priorityOf(report) ?? 'unranked') !== priorityFilter) return false;
       if (reportType === 'steps' && !hasReportSteps(report.description)) return false;
+      if (reportType === 'errors' && !reportedFailureCode(report.game_context)) return false;
+      if (reportType.startsWith('frame:') && reportedFailureCode(report.game_context) !== reportType.slice(6)) return false;
       if ((reportType === 'ideas' || reportType === 'other') && report.description.startsWith('Idea:') !== (reportType === 'ideas')) return false;
       if (emailStatusFilter !== 'all' && emailStatusOf(report.emailed) !== emailStatusFilter) return false;
       if (words.length === 0) return true;
@@ -465,6 +468,8 @@ const AdminReports = () => {
             >
               <option value="all">All report types</option>
               <option value="steps">With steps to reproduce</option>
+              <option value="errors">With an error reference</option>
+              {reportType.startsWith('frame:') && <option value={reportType}>Exact error reference</option>}
               <option value="ideas">Ideas</option>
               <option value="other">Other reports</option>
             </select>
@@ -576,6 +581,12 @@ const AdminReports = () => {
           </div>
         )}
 
+        {!reportId && !accessFailed && reportType.startsWith('frame:') && (
+          <div className="mb-3 flex flex-wrap items-center gap-x-3 rounded-xl border border-border px-3 text-xs">
+            <code className="min-w-0 break-all">{reportType.slice(6)}</code>
+            <button type="button" className="min-h-11 text-primary underline" onClick={() => setReportType('errors')}>Show all error references</button>
+          </div>
+        )}
         {loading ? (
           <div className="flex justify-center py-12">
             <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
@@ -611,6 +622,7 @@ const AdminReports = () => {
               const status = statusOf(report);
               const priority = priorityOf(report);
               const progress = gameScreenSummary(report.game_type, report.game_context);
+              const failure = reportedFailureCode(report.game_context);
               const email = EMAIL_STATES[emailStatusOf(report.emailed)];
               const closed = isClosed(status);
               const draft = draftOf(report);
@@ -675,6 +687,17 @@ const AdminReports = () => {
                   )}
                 </div>
                 <p className="whitespace-pre-wrap break-words text-sm text-foreground">{report.description}</p>
+                {failure && <section aria-label="Reported error reference" className="mt-2 rounded-lg border border-border bg-background p-3 text-xs">
+                  <p className="mb-1 font-semibold">Page error</p>
+                  <code className="break-all">{failure}</code>
+                  {!failure.includes(' ') ? <p className="mt-2 text-muted-foreground">Error type only. No file location available.</p>
+                    : !reportId && !reportType.startsWith('frame:') && (
+                      <button type="button" className="block min-h-11 text-primary underline" onClick={() => {
+                        setReportType('frame:' + failure);
+                        setLimit(BATCH);
+                      }}>Match this error reference</button>
+                    )}
+                </section>}
                 {progress && <section aria-label={progress.title} className="mt-2 rounded-lg border border-border bg-background px-3 py-2 text-xs">
                   <p className="font-semibold">{progress.heading}</p>
                   {progress.details && <p className="mt-1 leading-relaxed text-muted-foreground">{progress.details}</p>}

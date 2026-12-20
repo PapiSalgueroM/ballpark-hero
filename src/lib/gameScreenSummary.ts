@@ -1,4 +1,5 @@
 import { soccerProgressSummary } from './soccerProgressSummary';
+import { costsGuess, gridFeedback, type GridOutcome } from './gridAnswer';
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value);
@@ -68,6 +69,24 @@ export function gameScreenSummary(game: string, context: unknown) {
   if (!isObject(context.gameScreen)) return season;
   const s = context.gameScreen;
   const details: string[] = [];
+  if (path === '/soccer-grid' || path === '/hockey-grid') {
+    const soccer = path === '/soccer-grid';
+    const title = soccer ? 'Soccer Grid' : 'NHL Franchise Grid';
+    if (![path.slice(1), title, 'site'].includes(game)) return null;
+    const mode = soccer ? label(s.mode, { classic: 'Classic', overtime: 'Overtime' })
+      : label(s.mode, { daily: 'Daily', unlimited: 'Unlimited' });
+    const ruling = label(s.outcome, gridFeedback);
+    const clean = (v: unknown) => typeof v === 'string' && v.trim().length && v.length <= 150 &&
+      !/[<>\p{Cc}\p{Cf}]/u.test(v) ? v.trim() : undefined;
+    const row = clean(s.row), column = clean(s.column), player = clean(s.player);
+    if (!mode || !ruling || !row || !column || !between(s.cell, 1, 9)) return null;
+    const outcome = s.outcome as GridOutcome;
+    if ((soccer ? ['missing', 'duplicate', 'neither', 'namesakes']
+      : ['unavailable', 'unverified', 'exhausted', 'wrong']).includes(outcome)) return null;
+    const spent = costsGuess(outcome) && s.mode !== 'overtime';
+    return { title: title + ' answer', heading: `${title} · ${mode} · Cell ${s.cell}`,
+      details: [row + ' × ' + column, player, spent ? 'One guess used' : 'No guess used', ruling].filter(Boolean).join(' · ') };
+  }
   const sport = /^\/(nba|nfl|mlb|nhl)-my-career$/.exec(path)?.[1];
   if (sport) {
     const title = sport.toUpperCase() + ' My Career';

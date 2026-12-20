@@ -38,7 +38,11 @@ try {
       if (request.method() === 'GET') {
         const row = { ...relays[0], id: reportId, emailed: true, admin_note: null, status: durable, resolved: false,
           created_at: '2026-12-20T01:00:00Z', resolved_at: null, priority: 'high', fix_ref: null };
-        return send([row, { ...row, ...inserts[0], id: '11110000-1000-4000-8000-000000000077' }]);
+        const frames = ['Grid-A.js:1:8', 'Grid-B.js:1:8', 'Grid-A.js:1:8'].map((frame, i) => ({
+          ...row, id: '11110000-1000-4000-8000-00000000008' + i, description: 'Page failed to load.',
+          game_context: { path: '/soccer-grid', diagnostics: { renderFailure: 'TypeError ' + frame } },
+        }));
+        return send([row, { ...row, ...inserts[0], id: '11110000-1000-4000-8000-000000000077' }, ...frames]);
       }
       if (request.method() === 'PATCH') {
         const status = url.searchParams.get('status');
@@ -113,6 +117,21 @@ try {
       await status.selectOption('confirmed');
       await card.getByRole('status', { name: 'Status save' }).filter({ hasText: /Saved/ }).waitFor();
       assert.equal(durable, 'confirmed');
+      await p.getByLabel('Report type').selectOption('errors');
+      const frames = p.getByRole('region', { name: 'Reported error reference' });
+      await frames.nth(2).waitFor();
+      assert.equal(await frames.count(), 3);
+      const match = frames.filter({ hasText: 'Grid-A.js' }).first().getByRole('button', { name: 'Match this error reference' });
+      await match.scrollIntoViewIfNeeded();
+      await press(match);
+      await p.getByRole('button', { name: 'Show all error references' }).waitFor();
+      assert.equal(await frames.count(), 2);
+      assert.equal(await frames.filter({ hasText: 'Grid-B.js' }).count(), 0);
+      await fit(frames.first());
+      await shot('error-filter');
+      await press(p.getByRole('button', { name: 'Show all error references' }));
+      await frames.nth(2).waitFor();
+      console.log(width, 'matched two error references and returned to all three without a write');
       assert.deepEqual(edits, [['eq.new', 'fixed'], ['eq.investigating', 'confirmed']]);
       assert.deepEqual(errors, []);
       console.log(width, 'private filter and search, refused stale closure, refreshed and confirmed');

@@ -326,6 +326,35 @@ describe('admin report queue', () => {
     expect(db.write).not.toHaveBeenCalled();
   });
 
+  it('matches an exact error frame across pages without grouping generic failures or partial matches', async () => {
+    const code = 'TypeError Game-abc.js:2:11';
+    const frame = (renderFailure: string) => ({ diagnostics: { renderFailure } });
+    const other = Array.from({ length: 1003 }, (_, i) => ({ ...contract, id: 'earlier-' + i, description: 'Bug: unrelated ' + i }));
+    serve([{ ...contract, game_context: frame(code) }, ...other,
+      { ...fixture, game_context: frame(code + '1') }, { ...archive, game_context: frame(code) },
+      { ...scoring, game_context: frame('TypeError') },
+      { ...contract, id: 'bad', game_context: frame(code + '?name=private') }]);
+    openQueue();
+    await screen.findByText(contract.description, {}, { timeout: 10000 });
+    const type = screen.getByRole('combobox', { name: 'Report type' });
+    fireEvent.change(type, { target: { value: 'errors' } });
+    const status = within(screen.getByRole('group', { name: 'Filter by status' }));
+    expect(status.getByRole('button', { name: 'All (4)' })).toBeVisible();
+    expect(screen.getByText(/Error type only/)).toBeVisible();
+    expect(screen.getAllByRole('button', { name: 'Match this error reference' })).toHaveLength(2);
+    const card = screen.getByText(contract.description).closest('[data-report]') as HTMLElement;
+    fireEvent.click(within(card).getByRole('button', { name: 'Match this error reference' }));
+    expect(status.getByRole('button', { name: 'All (2)' })).toBeVisible();
+    expect(status.getByRole('button', { name: 'Open (1)' })).toBeVisible();
+    expect(screen.queryByText(fixture.description)).not.toBeInTheDocument();
+    fireEvent.click(status.getByRole('button', { name: 'Fixed (1)' }));
+    expect(screen.getByText(archive.description)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Show all error references' }));
+    expect(type).toHaveValue('errors');
+    expect(status.getByRole('button', { name: 'All (4)' })).toBeVisible();
+    expect(db.write).not.toHaveBeenCalled();
+  });
+
   it('combines report type and email status with search and the active queue', async () => {
     const acceptedIdea = { ...contract, id: 'idea-accepted', description: 'Idea: Add cup fixtures' };
     const pendingIdea = { ...contract, id: 'idea-pending', description: 'Idea: Add cup tables', emailed: false };

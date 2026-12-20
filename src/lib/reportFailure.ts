@@ -15,8 +15,17 @@ export function renderFailureCode(error: unknown, origin: string): string {
   } catch { return 'RenderError'; }
 }
 
-export function currentFailureCode(): string | undefined {
-  const marker = document.querySelector('[data-dukb-render-failure]')?.getAttribute('data-dukb-render-failure');
-  return marker && /^(?:Render|Type|Reference|Range|Syntax)Error(?: [\w-]{1,90}\.js:\d{1,7}:\d{1,8})?$/.test(marker)
+function validReference(marker: unknown): string | undefined {
+  return typeof marker === 'string' && /^(?:Render|Type|Reference|Range|Syntax)Error(?: [\w-]{1,90}\.js:\d{1,7}:\d{1,8})?$/.test(marker)
     ? marker : undefined;
+}
+
+export function currentFailureCode(): string | undefined {
+  return validReference(document.querySelector('[data-dukb-render-failure]')?.getAttribute('data-dukb-render-failure'));
+}
+
+export function reportedFailureCode(context: unknown): string | undefined {
+  if (!context || typeof context !== 'object' || !('diagnostics' in context)) return;
+  const diag = context.diagnostics;
+  if (diag && typeof diag === 'object' && 'renderFailure' in diag) return validReference(diag.renderFailure);
 }

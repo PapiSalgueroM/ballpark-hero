@@ -84,6 +84,7 @@ export function ReportSiteIssue() {
   return (
     <>
       <button
+        id="dukb-report-problem"
         ref={trigger}
         onClick={() => changeOpen(true)}
         /* Round 209: padded so the footer report link is a real target. */

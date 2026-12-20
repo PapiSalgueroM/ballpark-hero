@@ -99,6 +99,18 @@ if (archived) {
     }
   }
   await check(actual, 'Other Player', union, english, ['retry', [standard], [], 1]);
+  // Ordinary cells also need a well-formed verdict. The records are
+  // insufficient here, so malformed hits must fall through to the provider.
+  for (const bad of [{}, { valid: 'false', fullName: 'Other Player' }, { valid: 1 },
+    { valid: true }, { valid: true, fullName: ' ' }, { valid: false, reason: {} },
+    { valid: false, error: 'busy' }, { valid: true, fullName: 'Other Player', unverified: true },
+    { valid: false, exhausted: true }, { valid: true, fullName: ['Other Player'] }]) {
+    await check(actual, 'Other Player', union, english, ['retry', [standard], [], 1], { provider: bad });
+    await check(actual, 'Other Player', union, english, ['yes', [standard], [[standard, true]], 1],
+      { cache: { [standard]: bad }, provider: { valid: true, fullName: 'Other Player' } });
+  }
+  await check(actual, 'Other Player', union, english, ['no', [standard], [[standard, false]], 1], { provider: { valid: false } });
+  await check(actual, 'Other Player', union, english, ['retry', [standard], [], 1], { provider: { valid: true, fullName: 'Ax' } });
   await check(actual, 'Carlos Tévez', 'Played for River Plate', english, oldFailure);
   const [name, coach] = pairs[0];
   const club = 'Played for Manchester City';
