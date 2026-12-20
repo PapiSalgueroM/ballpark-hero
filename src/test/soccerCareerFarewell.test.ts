@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { readBallonVote } from '@/lib/soccerBallonHistory';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
@@ -213,7 +214,24 @@ describe('Soccer Career farewell engine boundaries', () => {
     const originalRows = clone(played.seasons); const age = played.age;
     const ended = run(17, () => finish(played)).value;
     expect(ended.retired).toBe(true); expect(ended.phase).toBe('retirement_ceremony');
-    expect(ended.age).toBe(age); expect(ended.seasons).toEqual(originalRows);
+    expect(ended.age).toBe(age);
+    // Closing the last award ceremony archives the displayed vote on the
+    // same season. No new year, changed result or speech metadata is allowed.
+    const night = played.pendingBallonDor!;
+    expect(night?.vote).toBeDefined();
+    const ballot = readBallonVote(ended.seasons.at(-1)!)!;
+    expect(ballot).toMatchObject({
+      rules: 1, year: night.year, playerRank: night.playerRank, playerPoints: night.playerPoints,
+      playerNominated: night.playerNominated, vote: night.vote,
+    });
+    expect(ballot).not.toHaveProperty('speech');
+    expect(ballot.nominees).toEqual(night.nominees.map(line => {
+      const { generatedId, generatedAge, generatedDefenderSeed, ...publicLine } = line;
+      void generatedId; void generatedAge; void generatedDefenderSeed;
+      return publicLine;
+    }));
+    expect(played.seasons).toEqual(originalRows);
+    expect(ended.seasons).toEqual([...originalRows.slice(0, -1), { ...originalRows.at(-1), ballonVote: ballot }]);
     expect(ended.legacy).not.toBeNull();
     const random = vi.spyOn(Math, 'random').mockImplementation(() => { throw new Error('retired callback drew'); });
     expect(advanceProSeason(ended, FALLBACK_CLUBS)).toBe(ended);
