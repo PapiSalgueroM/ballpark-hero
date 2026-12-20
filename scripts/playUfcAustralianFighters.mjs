@@ -4,7 +4,10 @@ import { once } from 'node:events';
 import pw from './lib/playwrightLoader.mjs';
 
 const date = '2026-11-11';
-const names = ['Jack Della Maddalena', 'Steve Erceg', 'Quillan Salkilld'];
+const additions = [
+  'Jack Della Maddalena', 'Steve Erceg', 'Quillan Salkilld',
+  'Cory Sandhagen', 'Kai Kara-France', 'Daniel Cormier',
+];
 const port = process.env.PORT ?? '4599';
 const base = 'http://127.0.0.1:' + port;
 const old = process.env.UFC_OLD === '1';
@@ -20,7 +23,7 @@ try {
     localStorage.setItem('ufc-rules-seen', '1');
   });
   const page = await context.newPage();
-  page.setDefaultTimeout(8000);
+  page.setDefaultTimeout(Number(process.env.UFC_BROWSER_TIMEOUT || 8000));
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.clock.setFixedTime(new Date(date + 'T17:00:00Z'));
@@ -33,7 +36,7 @@ try {
     await page.getByText('The fighter was', { exact: false }).waitFor();
   };
   const dailyRecord = () => page.evaluate(key => localStorage.getItem(key), 'ufc-game-daily-' + date);
-  for (const name of names) {
+  for (const name of additions) {
     await input.fill(name);
     if (old) await page.getByText('No fighters found', { exact: true }).waitFor();
     else await choose(name).waitFor();
@@ -51,9 +54,9 @@ try {
   if (!old) {
     await page.getByRole('button', { name: /Unlimited/ }).tap();
     await reveal();
-    // Replay the three new draws at the end of the 93-fighter Unlimited pool.
-    for (const [index, name] of names.entries()) {
-      await page.evaluate(value => { Math.random = () => value; }, (90.5 + index) / 93);
+    // Replay the appended Unlimited draws in their original order.
+    for (const [index, name] of additions.entries()) {
+      await page.evaluate(value => { Math.random = () => value; }, (90.5 + index) / (90 + additions.length));
       await page.getByRole('button', { name: /Play again/i }).tap();
       await input.fill(name);
       await choose(name).tap();
@@ -62,7 +65,7 @@ try {
     }
     assert.equal(await dailyRecord(), record);
     assert.deepEqual(errors, []);
-    console.log('390px: all three fighters are searchable, each is a valid Unlimited target, and Daily stays saved.');
+    console.log('390px: all six additions are searchable, each is a valid Unlimited target, and Daily stays saved.');
   }
 } finally {
   await browser?.close();
