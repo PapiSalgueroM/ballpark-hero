@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { SegundaPlayoffCard } from './SegundaPlayoffCard';
+import { SegundaPlayoffCard } from '@/components/club-manager/SegundaPlayoffCard';
 import { ChevronLeft, Trophy } from 'lucide-react';
 import { ResultScreen } from '@/components/game/ResultScreen';
 import { revealDelay } from '@/components/club-manager/Celebration';

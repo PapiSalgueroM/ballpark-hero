@@ -126,7 +126,7 @@ export default function PhonePanel({ career, onAnswer, onMoney, onBuyItem, onCar
   const { pt, translate, contact } = language;
   const [app, setApp] = useState<AppId>("home");
   const localizedMoney = pt ? (action: MoneyAction) => onMoney(action, 'pt-BR') : onMoney;
-  const localized = ['home', 'messages', 'thread', 'contacts', 'contact', 'bank', 'market', 'asset'].includes(app);
+  const localized = ['home', 'messages', 'thread', 'contacts', 'contact', 'bank', 'market', 'asset', 'arcade'].includes(app);
   const [openThread, setOpenThread] = useState<string | null>(null);
   const [openContact, setOpenContact] = useState<string | null>(null);
   const [openAsset, setOpenAsset] = useState<string | null>(null);
@@ -303,7 +303,7 @@ export default function PhonePanel({ career, onAnswer, onMoney, onBuyItem, onCar
                 ))}
               </div>
               <p className="text-center text-[10px] text-white/70">{pt
-                ? 'Menu, contatos, mensagens, banco e mercado em português. Outros apps em inglês.'
+                ? 'Menu, contatos, mensagens, banco, mercado e quiz em português. Outros apps em inglês.'
                 : 'Keep in touch and people look after you. Money you leave sitting still does nothing.'}</p>
             </div>
           )}
@@ -474,7 +474,7 @@ export default function PhonePanel({ career, onAnswer, onMoney, onBuyItem, onCar
           )}
 
           {app === "arcade" && (
-            <ArcadeScreen career={career} onBack={() => setApp("home")} onMoney={onMoney} />
+            <ArcadeScreen key={year} pt={pt} career={career} onBack={() => setApp("home")} onMoney={localizedMoney} />
           )}
 
           {app === "cards" && (

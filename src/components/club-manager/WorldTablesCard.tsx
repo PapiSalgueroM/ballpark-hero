@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils';
 import { worldLeagueDefs, careerLeagueOf, sortedWorldTable, leagueRounds, leagueTiebreak, tiebreakFootnote, LEAGUE_NATIONS } from '@/lib/clubManager';
 import type { CareerState, TableRow } from '@/lib/clubManager';
 import { LeagueTableCard } from '@/components/club-manager/LeagueTableCard';
-import { SegundaPlayoffCard } from './SegundaPlayoffCard';
+import { SegundaPlayoffCard } from '@/components/club-manager/SegundaPlayoffCard';
 import PremierRunIn from '@/components/club-manager/PremierRunIn';
 import { FlagImg } from '@/components/FlagImg';
 import { CSL_LEAGUE_2026 } from '@/data/cslLeague2026';

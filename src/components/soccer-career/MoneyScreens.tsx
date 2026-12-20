@@ -18,7 +18,7 @@
    No scroll rule, phone edition, same as Round 130 solved it for Messages: the
    handset scrolls its own body and never the page behind it, and the thing you
    just tapped answers inside the frame you are already looking at. */
-import { useMemo, useState } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CareerState, SpendingCategory } from "@/lib/soccerCareerEngine";
 import { SPENDING_ITEMS, formatNetWorth } from "@/lib/soccerCareerEngine";
 import {
@@ -447,83 +447,104 @@ export function ShopCategoryScreen({ career, cat, onBack, onBuy }: {
 
 /* ─── the game inside the game ───────────────────────────────────────────── */
 
-export function ArcadeScreen({ career, onBack, onMoney }: {
+export function ArcadeScreen({ career, onBack, onMoney, pt = false }: {
   career: CareerState;
   onBack: () => void;
   onMoney: (a: MoneyAction) => void;
+  pt?: boolean;
 }) {
   const m = ensureMoney(career);
-  const year = career.seasons.length ? career.seasons[career.seasons.length - 1].year : 2020;
+  const year = career.seasons.at(-1)?.year ?? 2020;
   const playedThisSeason = m.aYear === year;
-  const questions = useMemo(() => arcadeQuestions(career), [career]);
+  const questions = useMemo(() => arcadeQuestions(career, pt), [career, pt]);
   const [step, setStep] = useState(0);
-  const [picked, setPicked] = useState<number | null>(null);
-  const [right, setRight] = useState(0);
-  const [done, setDone] = useState(false);
-
+  const [answers, setAnswers] = useState<number[]>([]);
+  const [startingMorale, setStartingMorale] = useState<number | null>(null);
   const q = questions[step];
+  const picked = answers[step];
+  const right = answers.filter((answer, i) => questions[i]?.answer === answer).length;
+  const prompt = useRef<HTMLParagraphElement>(null);
+  const nextButton = useRef<HTMLButtonElement>(null);
+  const result = useRef<HTMLDivElement>(null);
+  const feedbackId = useId();
 
-  const pick = (i: number) => {
-    if (picked !== null) return;
-    setPicked(i);
-    if (q && i === q.answer) setRight(r => r + 1);
-  };
+  useLayoutEffect(() => {
+    // The selected answer becomes disabled, then the advance button disappears.
+    // Keep both transitions inside the handset for keyboard players.
+    if (result.current) result.current.focus();
+    else if (picked !== undefined) nextButton.current?.focus();
+    else if (step > 0) prompt.current?.focus();
+  }, [step, picked, playedThisSeason]);
+
   const next = () => {
-    const got = right;
-    if (step + 1 >= questions.length) {
-      setDone(true);
-      onMoney({ t: "arcade", right: got });
-    } else {
-      setStep(step + 1);
-      setPicked(null);
-    }
+    if (picked === undefined || playedThisSeason) return;
+    if (step + 1 === questions.length) {
+      setStartingMorale(career.morale);
+      onMoney({ t: "arcade", right });
+    } else setStep(step + 1);
   };
 
   return (
     <>
-      <AppHeader title="🎮 DoUKnowBall" backLabel="Home" onBack={onBack} />
-      <div className="flex-1 overflow-y-auto p-3 space-y-3">
-        {playedThisSeason || questions.length < 3 ? (
+      <AppHeader title="🎮 DoUKnowBall" backLabel={pt ? "Início" : "Home"} onBack={onBack} />
+      <div className="flex-1 overflow-y-auto p-3 space-y-3 break-words">
+        {playedThisSeason && startingMorale !== null ? (
+          <div className="rounded-2xl border border-white/10 bg-white/5 p-4 text-center space-y-2">
+            <div ref={result} tabIndex={-1} role="heading" aria-level={3} className="text-4xl font-black">{right}/3</div>
+            <p className="text-xs text-white/85 leading-snug">
+              {right === 3
+                ? pt ? `Acertou todas! Você ganhou ${formatNetWorth(ARCADE_PRIZE)}.` : `Three from three. You earned ${formatNetWorth(ARCADE_PRIZE)}.`
+                : pt ? "O prêmio é para quem acerta as três. Tente de novo na próxima temporada." : "A perfect round earns the prize. Try again next season."}
+            </p>
+            {career.morale > startingMorale && (
+              <p className="text-xs text-emerald-300">{pt ? "Moral" : "Morale"} +{career.morale - startingMorale}</p>
+            )}
+            <ol className="text-left space-y-2 py-1">
+              {questions.map((item, i) => (
+                <li key={i} className="text-[11px] leading-snug border-t border-white/10 pt-2">
+                  <p className="font-semibold">{item.q}</p>
+                  {item.answer !== answers[i] && <p className="text-amber-200">{pt ? "Sua resposta" : "You chose"} · {item.options[answers[i]]}</p>}
+                  <p className="text-emerald-200">{pt ? "Resposta certa" : "Correct answer"} · {item.options[item.answer]}</p>
+                </li>
+              ))}
+            </ol>
+            <button onClick={onBack} className="min-h-11 w-full text-xs font-black px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20">
+              {pt ? "Voltar ao início" : "Put it away"}
+            </button>
+          </div>
+        ) : playedThisSeason || questions.length < 3 ? (
           <div className="rounded-2xl border border-white/10 bg-white/5 p-4 text-center space-y-2">
             <div className="text-3xl">🎮</div>
-            <p className="text-[11px] text-white/60 leading-snug">
-              {questions.length < 3
-                ? "Not enough football has happened yet for it to ask you anything. Play a season."
-                : "You have had today's three. It reloads next season, on the bus."}
+            <p className="text-xs text-white/80 leading-snug">
+              {playedThisSeason
+                ? pt ? "Você já jogou. Volte na próxima temporada." : "You played this round. Come back next season."
+                : pt ? "Ainda faltam dados para três perguntas. Jogue mais uma temporada." : "Play another season to unlock three questions about your career."}
             </p>
-            {m.aPlays > 0 && <p className="text-[10px] text-white/40">Best round so far: {m.aBest} out of 3, over {m.aPlays} goes.</p>}
-          </div>
-        ) : done ? (
-          <div className="rounded-2xl border border-white/10 bg-white/5 p-4 text-center space-y-2">
-            <div className="text-4xl font-black">{right}/3</div>
-            <p className="text-[11px] text-white/60 leading-snug">
-              {right === 3
-                ? `Three from three. ${formatNetWorth(ARCADE_PRIZE)} in the app and the group chat hears about it.`
-                : right === 2 ? "Two from three. The lads are not impressed." : "You play the sport for a living."}
-            </p>
-            <button onClick={onBack} className="text-[11px] font-black px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20">Put it away</button>
+            {m.aPlays > 0 && <p className="text-[11px] text-white/70">{pt
+              ? `Recorde de acertos · ${m.aBest}/3 · Rodadas disputadas · ${m.aPlays}`
+              : `Best round · ${m.aBest}/3 · Rounds played · ${m.aPlays}`}</p>}
           </div>
         ) : q ? (
           <>
-            <div className="flex items-center justify-between text-[10px] text-white/40 px-0.5">
-              <span>Question {step + 1} of {questions.length}</span>
-              <span>{right} right so far</span>
+            <div className="flex flex-wrap items-center justify-between text-[11px] text-white/75 px-0.5">
+              <span>{pt ? `Pergunta ${step + 1} de ${questions.length}` : `Question ${step + 1} of ${questions.length}`}</span>
+              <span>{pt ? `Acertos · ${right}` : `${right} right so far`}</span>
             </div>
             <div className="rounded-2xl border border-white/10 bg-white/5 p-3">
-              <p className="text-[13px] font-black leading-snug">{q.q}</p>
+              <p ref={prompt} tabIndex={-1} className="text-[13px] font-black leading-snug">{q.q}</p>
             </div>
             <div className="space-y-1.5">
               {q.options.map((o, i) => {
-                const state = picked === null ? "idle" : i === q.answer ? "right" : i === picked ? "wrong" : "dim";
+                const state = picked === undefined ? "idle" : i === q.answer ? "right" : i === picked ? "wrong" : "dim";
                 return (
                   <button
                     key={i}
-                    onClick={() => pick(i)}
-                    disabled={picked !== null}
-                    className={`w-full text-left rounded-xl px-3 py-2 text-[12px] font-bold border transition-colors ${
+                    onClick={() => setAnswers(prev => prev.length === step ? [...prev, i] : prev)}
+                    disabled={picked !== undefined}
+                    className={`min-h-11 w-full text-left rounded-xl px-3 py-2 text-[12px] font-bold border transition-colors ${
                       state === "right" ? "border-emerald-500/60 bg-emerald-500/20 text-emerald-200"
                         : state === "wrong" ? "border-red-500/60 bg-red-500/20 text-red-200"
-                          : state === "dim" ? "border-white/5 bg-white/5 text-white/35"
+                          : state === "dim" ? "border-white/5 bg-white/5 text-white/60"
                             : "border-sky-500/40 bg-sky-500/10 hover:bg-sky-500/25"
                     }`}
                   >
@@ -532,11 +553,16 @@ export function ArcadeScreen({ career, onBack, onMoney }: {
                 );
               })}
             </div>
-            {picked !== null && (
-              <div className="space-y-2 animate-fade-in">
-                <p className="text-[10px] text-white/50 leading-snug text-center">{q.source}</p>
-                <button onClick={next} className="w-full rounded-xl bg-sky-600 hover:bg-sky-500 px-3 py-2 text-[12px] font-black">
-                  {step + 1 >= questions.length ? "See how you did" : "Next one"}
+            {picked !== undefined && (
+              <div className="space-y-2 motion-safe:animate-fade-in">
+                <div id={feedbackId} className="text-[11px] text-white/80 leading-snug text-center">
+                  <p className="font-black">{picked === q.answer
+                    ? pt ? "Acertou!" : "Correct!"
+                    : pt ? `Resposta certa · ${q.options[q.answer]}` : `Correct answer · ${q.options[q.answer]}`}</p>
+                  <p>{q.source}</p>
+                </div>
+                <button ref={nextButton} aria-describedby={feedbackId} onClick={next} className="min-h-11 w-full rounded-xl bg-sky-700 hover:bg-sky-600 px-3 py-2 text-[12px] font-black">
+                  {step + 1 >= questions.length ? (pt ? "Ver resultado" : "See how you did") : (pt ? "Próxima" : "Next one")}
                 </button>
               </div>
             )}

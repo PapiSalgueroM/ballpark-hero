@@ -526,7 +526,7 @@ const historicalPanelFile = path.join(tmp, 'CoachCareerPanel.historical.tsx');
 fs.writeFileSync(historicalPanelFile, historicalCoachPanel, { flag: 'wx' });
 const nativeRequire = createRequire(path.join(ROOT, 'package.json'));
 const historicalAliases = {
-  ...Object.fromEntries(['react/jsx-dev-runtime', 'react/jsx-runtime', 'react', 'lucide-react'].map(id => [id, nativeRequire.resolve(id)])),
+  ...Object.fromEntries(['react/jsx-dev-runtime', 'react/jsx-runtime', 'react', 'lucide-react', 'sonner'].map(id => [id, nativeRequire.resolve(id)])),
   '@/components/us-career/CoachCareerPanel': historicalPanelFile,
   '@/components/us-career/UsCareerBoard': historicalBoardFile,
 };
@@ -658,6 +658,10 @@ function replay(env) {
   const text = (r.stdout || '') + (r.stderr || '');
   if (!fs.existsSync(out)) return { exit: r.status, passed: [], failed: SPORTS, problems: ['Vitest wrote no report: ' + text.slice(-800)] };
   const rows = (JSON.parse(fs.readFileSync(out, 'utf8')).testResults || []).flatMap(f => f.assertionResults || []);
+  if (!rows.length) {
+    const reason = text.split('\n').find(line => /Error:|Failed to resolve/.test(line)) || text.slice(-300);
+    return { exit: r.status, passed: [], failed: [], problems: ['Vitest collected no board replays: ' + reason] };
+  }
   const titled = status => rows.filter(a => a.status === status).map(a => a.title);
   return { exit: r.status, passed: titled('passed'), failed: titled('failed'), problems: read(report).split('\n').filter(Boolean) };
 }

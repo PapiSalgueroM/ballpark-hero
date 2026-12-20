@@ -330,5 +330,13 @@
     "state": "Partial",
     "evidence": "src/test/phoneLanguage.test.tsx",
     "detail": "A professional with a partner can discuss changing clubs, affecting the relationship, morale and agent opportunities. Check longer-term commitments and shared household changes after signing."
+  },
+  {
+    "ids": [
+      "D78.5"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/soccerPhoneQuiz.test.tsx",
+    "detail": "In Soccer Career, play three questions about your own save, switch languages after a choice and review the result. Check the reward and reopen the save. Shared scoring records cannot create another correct option. Other sports still need review."
   }
 ]
