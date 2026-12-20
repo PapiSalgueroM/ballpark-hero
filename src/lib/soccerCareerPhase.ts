@@ -2,7 +2,7 @@ import type { CareerState } from './soccerCareerEngine';
 
 const phases: Record<CareerState['phase'], string> = {
   youth: 'Academy', contract_offer: 'First contract', playing: 'Playing career',
-  shield_kick: 'Shield kick', continental_final: 'Continental final', played_league: 'League match',
+  shield_kick: 'Opening cup penalty', continental_final: 'Continental final', played_league: 'League match',
   newspaper: 'Headlines', season_summary: 'Season review', transfer_window: 'Transfer window',
   random_events: 'Event choice', international_debut: 'International debut', world_cup: 'Tournament',
   rivalry_event: 'Rivalry', ballon_dor: 'Ballon d’Or', retirement_ceremony: 'Retirement ceremony',

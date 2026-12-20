@@ -3,8 +3,8 @@ import { soccerCareerPhaseLabel } from './soccerCareerPhase';
 // Only these codes can be shown. Never pass a button label, selection,
 // action arguments or an engine result through the report.
 const steps = {
-  fast: 'Advance season', league: 'Start league', continental: 'Start continental final', shield: 'Start shield kick',
-  leagueStep: 'Continue league', finalStep: 'Continue continental final', shieldStep: 'Continue shield kick',
+  fast: 'Advance season', league: 'Start league', continental: 'Start continental final', shield: 'Start opening cup penalty',
+  leagueStep: 'Continue league', finalStep: 'Continue continental final', shieldStep: 'Continue opening cup penalty',
   recover: 'Recover a decision', event: 'Answer an event', appeal: 'Continue after an appeal',
   cardLoading: 'Load an event card', cardLate: 'Event card timed out', cardFailed: 'Event card failed to load',
   contract: 'Accept a contract', loan: 'Accept a loan', extend: 'Extend contract', request: 'Request transfer',

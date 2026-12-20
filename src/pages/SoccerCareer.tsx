@@ -32,7 +32,7 @@ import {
   type SocialMediaAction, type SponsorshipTier,
   type MoralDilemma, type MoralDilemmaChoice,
   initCareer, advanceYouthYear, acceptOffer, advanceProSeason,
-  canOfferShieldKick, canRecoverPendingShieldKick, readPendingShieldKick, resolvePendingShieldKick,
+  canOfferShieldKick, openingKickCompetition, canRecoverPendingShieldKick, readPendingShieldKick, resolvePendingShieldKick,
   canOfferContinentalFinal, canRecoverPendingContinentalFinal, readPendingContinentalFinal,
   resolvePendingContinentalFinal, readContinentalFinalKick,
   advanceCareerPlayedLeague, canOfferPlayedLeague, readPendingPlayedLeague, type PlayedCareerAction,
@@ -4027,7 +4027,7 @@ function GameScreen({ career, clubs, resumeGame, onRecoverDecision, onNextSeason
       )}
 
       {/* Main panels */}
-      {canOfferShieldKick(career) && <ShieldKickOffer onStart={onPlayShieldKick} />}
+      {canOfferShieldKick(career) && <ShieldKickOffer german={openingKickCompetition(career) === 'german-supercup'} onStart={onPlayShieldKick} />}
       {canOfferContinentalFinal(career) && <ContinentalFinalOffer onStart={onPlayContinentalFinal} />}
       {playedLeagueAvailable && !playedLeaguePreferred && <PlayedLeagueOffer league="Premier League" roundCount={38}
         disabled={playedLeagueDisabled} showBook={career.playedLeagueBook === PLAYED_PREMIER_BOOK_V1}

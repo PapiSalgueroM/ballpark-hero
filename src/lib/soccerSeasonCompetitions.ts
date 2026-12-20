@@ -94,6 +94,7 @@ export function savedSeasonCompetitions(career: Pick<CareerState, 'lastUCLResult
     const note = [
       `Opening match in ${german.eventYear}.`,
       german.decidedBy === 'penalties' ? `${german.penalties![germanSide]}-${german.penalties![other]} on penalties. Shootout kicks are separate from the match score and player goals.` : null,
+      german.playerKick ? `You aimed ${german.playerKick.direction} and ${german.playerKick.scored ? 'scored' : 'missed'}. The keeper went ${german.playerKick.keeperRead}.` : null,
       participation,
     ].filter(Boolean).join(' ');
     competitions.push({ id: 'german-supercup', name: 'German Supercup', result: won ? 'Club won' : 'Club lost',

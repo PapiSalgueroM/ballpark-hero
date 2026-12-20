@@ -28,6 +28,8 @@ export type ShieldKickDirection = typeof SHIELD_KICK_DIRECTIONS[number];
 type ShieldKeeperLean = Exclude<ShieldKickDirection, 'centre'>;
 
 export interface CommunityShieldKickPreview {
+  /** Omitted for Community Shield previews, including existing careers. */
+  competition?: 'german-supercup';
   id: string;
   eventYear: number;
   club: string;
@@ -127,19 +129,29 @@ export function communityShieldPlayerSide(result: CommunityShieldResult): 0 | 1 
   return null;
 }
 type RegularKickChoice = (index: number, tally: readonly [number, number], roll: number) => boolean | undefined;
-function shootout(rng: () => number, choose?: RegularKickChoice): [number, number] {
+export interface OpeningCupKick {
+  side: 0 | 1;
+  round: number;
+  scored: boolean;
+  tally: [number, number];
+}
+function shootout(rng: () => number, choose?: RegularKickChoice, log?: OpeningCupKick[]): [number, number] {
   const score: [number, number] = [0, 0];
   const taken: [number, number] = [0, 0];
+  const record = (side: 0 | 1, scored: boolean) => {
+    taken[side]++;
+    if (scored) score[side]++;
+    log?.push({ side, round: taken[side], scored, tally: [...score] });
+  };
   for (let kick = 0; kick < 10; kick++) {
     const side = kick % 2 as 0 | 1;
-    taken[side]++;
     const roll = rng();
-    if (choose?.(kick, score, roll) ?? (roll < 0.75)) score[side]++;
+    record(side, choose?.(kick, score, roll) ?? (roll < 0.75));
     if (score[0] > score[1] + 5 - taken[1] || score[1] > score[0] + 5 - taken[0]) return score;
   }
   while (score[0] === score[1]) {
-    if (rng() < 0.75) score[0]++;
-    if (rng() < 0.75) score[1]++;
+    record(0, rng() < 0.75);
+    record(1, rng() < 0.75);
   }
   return score;
 }
@@ -148,8 +160,8 @@ export interface CommunityShieldOpeningInput {
   selectionChance: number; unavailableReason: 'unresolved-rehab' | 'pending-generic-suspension' | null;
   teamStrengths: readonly [number, number] | null;
 }
-function shieldKey(q: CommunityShieldQualification): string {
-  return 'extra-cup|' + JSON.stringify(['community-shield', q.eventYear, q.seed, ...q.entrants.map(e => clubKeyOf(e.club))]);
+function shieldKey(q: CommunityShieldQualification | GermanSupercupReadyQualification): string {
+  return 'extra-cup|' + JSON.stringify([q.competition, q.eventYear, q.seed, ...q.entrants.map(e => clubKeyOf(e.club))]);
 }
 
 function isShieldDirection(value: unknown): value is ShieldKickDirection {
@@ -176,7 +188,7 @@ function shieldPlayerSelection(input: CommunityShieldOpeningInput, key: string, 
 const keeperLeanFor = (key: string, side: 0 | 1): ShieldKeeperLean =>
   keyedRng(key + '|penalty-keeper|' + side)() < 0.5 ? 'left' : 'right';
 
-function shieldShootout(rng: () => number, key: string, side: 0 | 1, direction: ShieldKickDirection) {
+function shieldShootout(rng: () => number, key: string, side: 0 | 1, direction: ShieldKickDirection, log?: OpeningCupKick[]) {
   const keeperLean = keeperLeanFor(key, side);
   let playerKick: CommunityShieldKickReceipt | undefined;
   const penalties = shootout(rng, (index, tally, roll) => {
@@ -186,12 +198,20 @@ function shieldShootout(rng: () => number, key: string, side: 0 | 1, direction: 
     const scored = roll < (direction === keeperRead ? 0.40 : direction === 'centre' ? 0.65 : 0.85);
     playerKick = { version: 1, direction, keeperLean, keeperRead, side, round: 5, penaltiesBefore: [...tally], scored };
     return scored;
-  });
+  }, log);
   return { penalties, playerKick };
 }
 
 export function previewCommunityShieldKick(input: CommunityShieldOpeningInput): CommunityShieldKickPreview | null {
-  const match = prepareShieldOpening(input);
+  return previewOpeningKick(input, prepareShieldOpening(input));
+}
+
+export function previewGermanSupercupKick(input: GermanSupercupOpeningInput): CommunityShieldKickPreview | null {
+  return previewOpeningKick(input, prepareGermanOpening(input));
+}
+
+function previewOpeningKick(input: CommunityShieldOpeningInput,
+  match: ReturnType<typeof prepareShieldOpening | typeof prepareGermanOpening>): CommunityShieldKickPreview | null {
   if (!match || match.score[0] !== match.score[1] || (match.side !== 0 && match.side !== 1)
     || !shieldPlayerSelection(input, match.key, match.side).selected) return null;
   const { q, key, rng, score, side } = match;
@@ -199,8 +219,9 @@ export function previewCommunityShieldKick(input: CommunityShieldOpeningInput): 
   shootout(rng, (index, tally) => { if (index === 8 + side) penaltiesBefore = [...tally]; return undefined; });
   if (!penaltiesBefore) return null;
   const keeperLean = keeperLeanFor(key, side);
-  const id = 'shield-kick|' + JSON.stringify([1, q.eventYear, q.seed, ...q.entrants.map(e => clubKeyOf(e.club)), side, score, penaltiesBefore, keeperLean]);
-  return { id, eventYear: q.eventYear, club: q.entrants[side].club, opponent: q.entrants[1 - side].club,
+  const german = q.competition === 'german-supercup';
+  const id = (german ? 'german-supercup-kick|' : 'shield-kick|') + JSON.stringify([1, q.eventYear, q.seed, ...q.entrants.map(e => clubKeyOf(e.club)), side, score, penaltiesBefore, keeperLean]);
+  return { ...(german && { competition: 'german-supercup' as const }), id, eventYear: q.eventYear, club: q.entrants[side].club, opponent: q.entrants[1 - side].club,
     side, round: 5, score, penaltiesBefore, keeperLean };
 }
 
@@ -245,15 +266,19 @@ function possiblePenalties(score: [number, number]): boolean {
   const hi = Math.max(...score), lo = Math.min(...score);
   return hi > 5 ? hi - lo === 1 : ['1:0', '2:0', '2:1', '3:0', '3:1', '3:2', '4:1', '4:2', '4:3', '5:3', '5:4'].includes(hi + ':' + lo);
 }
+function afterOpeningGoals(key: string, score: [number, number]) {
+  const rng = keyedRng(key);
+  // The Poisson sampler uses one draw beyond each goal count, including at its cap.
+  for (let i = 0; i < score[0] + score[1] + 2; i++) rng();
+  return rng;
+}
 function validShieldKickStamp(
-  raw: unknown, qualification: CommunityShieldQualification, score: [number, number], penalties: [number, number], side: 0 | 1,
+  raw: unknown, qualification: CommunityShieldQualification | GermanSupercupReadyQualification, score: [number, number], penalties: [number, number], side: 0 | 1,
 ): boolean {
   if (!object(raw) || Object.keys(raw).length !== 8 || raw.version !== 1 || raw.side !== side || raw.round !== 5
     || !isShieldDirection(raw.direction) || !pair(raw.penaltiesBefore, 5)) return false;
-  const key = shieldKey(qualification), rng = keyedRng(key);
-  // The Poisson sampler uses one draw beyond the goal count, including at its cap.
-  for (let i = 0; i < score[0] + score[1] + 2; i++) rng();
-  const replay = shieldShootout(rng, key, side, raw.direction);
+  const key = shieldKey(qualification);
+  const replay = shieldShootout(afterOpeningGoals(key, score), key, side, raw.direction);
   const stamp = replay.playerKick;
   return !!stamp && raw.scored === stamp.scored && raw.keeperLean === stamp.keeperLean && raw.keeperRead === stamp.keeperRead
     && raw.penaltiesBefore[0] === stamp.penaltiesBefore[0] && raw.penaltiesBefore[1] === stamp.penaltiesBefore[1]
@@ -365,6 +390,7 @@ export type GermanSupercupQualification = GermanSupercupReadyQualification | {
 export interface GermanSupercupResult {
   version: 1; competition: 'german-supercup'; qualifyingYear: number; eventYear: number; seed: number;
   qualification: GermanSupercupReadyQualification; annualRating?: number;
+  playerKick?: CommunityShieldKickReceipt;
   entrants: [GermanSupercupEntrant, GermanSupercupEntrant];
   minutes: 90; score: [number, number];
   decidedBy: 'normal-time' | 'penalties'; penalties?: [number, number]; winner: string;
@@ -424,7 +450,7 @@ export interface GermanSupercupOpeningInput extends CommunityShieldOpeningInput 
   clubCountry: string;
   englishOpening: CommunityShieldResult | null;
 }
-export function playGermanSupercup(input: GermanSupercupOpeningInput): GermanSupercupResult | null {
+function prepareGermanOpening(input: GermanSupercupOpeningInput) {
   const q = germanQualification(input.qualification, input.eventYear), strengths = input.teamStrengths;
   if (!q || input.clubCountry !== 'Germany' || !club(input.club) || !Number.isFinite(input.overall) || !Number.isFinite(input.selectionChance)
     || !Array.isArray(strengths) || strengths.length !== 2 || !strengths.every(Number.isFinite)) return null;
@@ -438,15 +464,23 @@ export function playGermanSupercup(input: GermanSupercupOpeningInput): GermanSup
       apps: p.apps, goals: p.goals, assists: p.assists, cleanSheets: p.cleanSheets, rating: p.rating ?? 0, extraCups: [e] });
     if (!english || communityShieldPlayerSide(english) !== null) return null;
   }
-  const key = 'extra-cup|' + JSON.stringify(['german-supercup', q.eventYear, q.seed, ...q.entrants.map(e => clubKeyOf(e.club))]);
+  const key = shieldKey(q);
   const rng = keyedRng(key), d = (strengths[0] - strengths[1]) / 2;
   const score: [number, number] = [poissonGoals(clamp(1.32 + d, 0.25, 3.4), rng), poissonGoals(clamp(1.32 - d, 0.25, 3.4), rng)];
-  const penalties = score[0] === score[1] ? shootout(rng) : undefined;
+  return { q, key, rng, score, side };
+}
+
+export function playGermanSupercup(input: GermanSupercupOpeningInput, direction?: ShieldKickDirection | 'fast'): GermanSupercupResult | null {
+  const opening = prepareGermanOpening(input);
+  if (!opening) return null;
+  const { q, key, rng, side, score } = opening;
+  const { availability, playerRng, selected } = shieldPlayerSelection(input, key, side);
+  const draw = score[0] === score[1];
+  const choice = draw && selected && (side === 0 || side === 1) && isShieldDirection(direction)
+    ? shieldShootout(rng, key, side, direction) : undefined;
+  const penalties = choice?.penalties ?? (draw ? shootout(rng) : undefined);
   const winnerSide = (penalties ? penalties[0] > penalties[1] : score[0] > score[1]) ? 0 : 1;
   const winner = q.entrants[winnerSide].club;
-  const availability = input.unavailableReason ? 'unknown' : 'available';
-  const playerRng = keyedRng(key + '|player|' + JSON.stringify([input.playerName, clubKeyOf(input.club), input.position]));
-  const selected = availability === 'available' && playerRng() < clamp(input.selectionChance, 0, 1);
   let goals = 0, assists = 0, rating: number | null = null;
   if (selected) {
     const group = input.position === 'GK' ? 'GK' : ['ST', 'CAM', 'LW', 'RW'].includes(input.position) ? 'ATT'
@@ -464,6 +498,7 @@ export function playGermanSupercup(input: GermanSupercupOpeningInput): GermanSup
     version: 1, competition: 'german-supercup', qualifyingYear: q.qualifyingYear, eventYear: q.eventYear, seed: q.seed,
     qualification: saved, entrants: saved.entrants.map(e => ({ ...e })) as [GermanSupercupEntrant, GermanSupercupEntrant],
     minutes: 90, score, decidedBy: penalties ? 'penalties' : 'normal-time', ...(penalties ? { penalties } : {}), winner,
+    ...(choice?.playerKick && { playerKick: choice.playerKick }),
     player: { club: input.club, availability, ...(input.unavailableReason ? { reason: input.unavailableReason } : {}),
       selected, apps: selected ? 1 : 0, goals, assists, cleanSheets, rating, title: selected && same(input.club, winner) },
   };
@@ -501,6 +536,8 @@ export function readGermanSupercup(row: unknown): GermanSupercupResult | null {
       || p.rating < 4 || p.rating > 10 || Math.abs(p.rating * 10 - Math.round(p.rating * 10)) > 1e-8
       || p.title !== same(p.club, r.winner)) return null;
   } else if (p.apps !== 0 || p.goals !== 0 || p.assists !== 0 || p.cleanSheets !== 0 || p.rating !== null || p.title) return null;
+  if (r.playerKick !== undefined && (!p.selected || (side !== 0 && side !== 1) || !pair(r.penalties)
+    || !validShieldKickStamp(r.playerKick, q, r.score, r.penalties, side))) return null;
   for (const name of ['apps', 'goals', 'assists', 'cleanSheets'] as const) {
     const total = row[name], part = p[name];
     if (!integer(total) || !integer(part) || total < part) return null;
@@ -515,6 +552,23 @@ export function readGermanSupercup(row: unknown): GermanSupercupResult | null {
     && !recordedAnnualStats(row, result as unknown as CommunityShieldResult)) return null;
   return result;
 }
+/** Rebuild the saved edition's shootout without changing career randomness.
+ * A legacy result with an unmatched seed keeps its score but has no log. */
+export function openingCupShootout(row: unknown, competition: 'shield' | 'german-supercup') {
+  const match = competition === 'shield' ? readCommunityShield(row) : readGermanSupercup(row);
+  if (!match?.penalties) return null;
+  const side = match.competition === 'community-shield' ? communityShieldPlayerSide(match) : germanSupercupPlayerSide(match);
+  if (side === null) return null;
+  const key = shieldKey(match.qualification);
+  const rng = afterOpeningGoals(key, match.score);
+  const kicks: OpeningCupKick[] = [];
+  const tally = match.playerKick
+    ? shieldShootout(rng, key, side, match.playerKick.direction, kicks).penalties
+    : shootout(rng, undefined, kicks);
+  if (tally[0] !== match.penalties[0] || tally[1] !== match.penalties[1]) return null;
+  return { kicks, side, teams: match.entrants.map(t => t.club), playerKick: match.playerKick };
+}
+
 export function germanSupercupSeasonStats(annual: CommunityShieldStats, result: GermanSupercupResult | null): CommunityShieldStats {
   return communityShieldSeasonStats(annual, result as unknown as CommunityShieldResult | null);
 }

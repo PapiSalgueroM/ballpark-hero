@@ -23,7 +23,7 @@ import { capturePlayedBook } from './soccerCareerPlayedLeagueBookCapture';
 import { isPlayedPremierDepth, PLAYED_PREMIER_BOOK_V1, type PlayedPremierDepth } from './soccerCareerPlayedLeagueBook';
 import { squadSaveKey } from './soccerClubSquad';
 import { readCommunityShield, captureCommunityShield, playCommunityShield, previewCommunityShieldKick, SHIELD_KICK_DIRECTIONS, communityShieldSeasonStats, countCommunityShields, type ExtraCupQualification, type CommunityShieldKickPreview, type CommunityShieldOpeningInput, type CommunityShieldResult, type ShieldKickDirection } from './soccerCareerExtraCups';
-import { readGermanSupercup, captureGermanSupercup, playGermanSupercup, germanSupercupSeasonStats, countGermanSupercups, type GermanSupercupQualification, type GermanSupercupResult } from './soccerCareerExtraCups';
+import { readGermanSupercup, captureGermanSupercup, playGermanSupercup, previewGermanSupercupKick, germanSupercupSeasonStats, countGermanSupercups, type GermanSupercupQualification, type GermanSupercupOpeningInput, type GermanSupercupResult } from './soccerCareerExtraCups';
 import { settleCareerAmbition, type CareerSeasonAmbition, type SeasonAmbitionResult } from './soccerCareerAmbitions';
 import { recentClubForm } from './soccerCareerSelection';
 import { readSeasonRatingPath } from './careerSeasonRatings';
@@ -6040,6 +6040,8 @@ export function careerGrowthForecast(career: CareerState) {
 
 interface PendingShieldKick {
   version: 1;
+  competition?: 'german-supercup';
+  englishStrengths?: [number, number] | null;
   id: string;
   eventYear: number;
   teamStrengths: [number, number];
@@ -6051,13 +6053,20 @@ function nextShieldYear(career: CareerState): number {
   return (career.seasons[career.seasons.length - 1]?.year ?? 2024) + 1;
 }
 
+export function openingKickCompetition(career: CareerState): 'community-shield' | 'german-supercup' | null {
+  if (career.phase !== 'playing' || career.retired || career.pendingShieldKick !== undefined || career.pendingRehab
+    || (career.pendingSuspensionMatches ?? 0) > 0 || career.matchFixBanned > 1 || career.prisonSeasons) return null;
+  const qualified = (entry?: ExtraCupQualification | GermanSupercupQualification) =>
+    entry?.status === 'ready' && entry.eventYear === nextShieldYear(career)
+      && Array.isArray(entry.entrants) && entry.entrants.some(entrant => typeof entrant?.club === 'string'
+        && clubKeyOf(entrant.club) === clubKeyOf(career.currentClub));
+  if (qualified(career.extraCupQualification)) return 'community-shield';
+  if (career.currentClubCountry === 'Germany' && qualified(career.germanSupercupQualification)) return 'german-supercup';
+  return null;
+}
+
 export function canOfferShieldKick(career: CareerState): boolean {
-  const qualification = career.extraCupQualification;
-  return career.phase === 'playing' && !career.retired && career.pendingShieldKick === undefined
-    && !career.pendingRehab && !((career.pendingSuspensionMatches ?? 0) > 0) && !(career.matchFixBanned > 1) && !career.prisonSeasons
-    && qualification?.status === 'ready' && qualification.eventYear === nextShieldYear(career)
-    && Array.isArray(qualification.entrants) && qualification.entrants.some(entrant => typeof entrant?.club === 'string'
-      && clubKeyOf(entrant.club) === clubKeyOf(career.currentClub));
+  return openingKickCompetition(career) !== null;
 }
 
 function shieldSelectionBand(s: CareerState) {
@@ -6074,9 +6083,19 @@ function shieldOpeningInput(s: CareerState, year: number, teamStrengths: Communi
   };
 }
 
+function germanOpeningInput(s: CareerState, year: number, strengths: GermanSupercupOpeningInput['teamStrengths'],
+  englishOpening: CommunityShieldResult | null, band = shieldSelectionBand(s)): GermanSupercupOpeningInput {
+  return {
+    ...shieldOpeningInput(s, year, strengths, band),
+    qualification: s.germanSupercupQualification, clubCountry: s.currentClubCountry, englishOpening,
+    selectionChance: Math.max(0, Math.min(1, (band.min + band.max) / 2 / 34)),
+  };
+}
+
 export function canRecoverPendingShieldKick(career: CareerState): boolean {
   const held = career.pendingShieldKick;
   return career.phase === 'shield_kick' && !career.retired && held?.version === 1
+    && (held.competition === undefined || held.competition === 'german-supercup')
     && held.eventYear === nextShieldYear(career);
 }
 
@@ -6085,6 +6104,14 @@ function pendingShieldSetup(career: CareerState) {
   const held = career.pendingShieldKick!;
   if (typeof held.id !== 'string' || !Number.isFinite(held.moraleAtPress) || held.moraleAtPress < 0 || held.moraleAtPress > 100
     || !Array.isArray(held.teamStrengths) || held.teamStrengths.length !== 2 || !held.teamStrengths.every(Number.isFinite)) return null;
+  if (held.competition === 'german-supercup') {
+    const english = held.englishStrengths;
+    if (english !== null && (!Array.isArray(english) || english.length !== 2 || !english.every(Number.isFinite))) return null;
+    const opening = shieldOpeningInput(career, held.eventYear, english);
+    const german = germanOpeningInput(career, held.eventYear, held.teamStrengths, playCommunityShield(opening));
+    const preview = previewGermanSupercupKick(german);
+    return preview?.id === held.id ? { opening, german, preview } : null;
+  }
   const opening = shieldOpeningInput(career, held.eventYear, held.teamStrengths);
   const preview = previewCommunityShieldKick(opening);
   return preview?.id === held.id ? { opening, preview } : null;
@@ -6102,7 +6129,7 @@ export function resolvePendingShieldKick(prev: CareerState, clubs: ClubData[], i
   const savedMorale = s.pendingShieldKick!.moraleAtPress;
   MORALE_AT_PRESS.set(s, Number.isFinite(savedMorale) && savedMorale >= 0 && savedMorale <= 100 ? savedMorale : s.morale);
   delete s.pendingShieldKick;
-  return playPendingProSeason(s, clubs, false, { opening: setup?.opening, direction });
+  return playPendingProSeason(s, clubs, false, { opening: setup?.opening, german: setup?.german, direction });
 }
 
 interface ProSeasonSettlement {
@@ -6378,7 +6405,8 @@ export function readContinentalFinalKick(season: SeasonRecord): ContinentalFinal
 }
 
 function playPendingProSeason(s: CareerState, clubs: ClubData[], offerShieldKick = false,
-  resumed?: { opening?: CommunityShieldOpeningInput; direction: ShieldKickChoice }, offerContinentalFinal = false, offerPlayedLeague = false): CareerState {
+  resumed?: { opening?: CommunityShieldOpeningInput; german?: GermanSupercupOpeningInput; direction: ShieldKickChoice },
+  offerContinentalFinal = false, offerPlayedLeague = false): CareerState {
   const shieldYear = nextShieldYear(s);
   if (!resumed) {
     expireStaleCupFirstRotation(s);
@@ -6407,7 +6435,7 @@ function playPendingProSeason(s: CareerState, clubs: ClubData[], offerShieldKick
       return s;
     }
   }
-  const shieldMatch = playCommunityShield(shieldOpening, resumed?.direction);
+  const shieldMatch = resumed?.german ? resumed.german.englishOpening : playCommunityShield(shieldOpening, resumed?.direction);
   const germanEntry = s.germanSupercupQualification;
   const germanEntrants = germanEntry?.status === 'ready' && Array.isArray(germanEntry.entrants) ? germanEntry.entrants : [];
   const germanValues = germanEntrants.length === 2 && germanEntrants.every(e => e && typeof e.club === 'string')
@@ -6419,13 +6447,17 @@ function playPendingProSeason(s: CareerState, clubs: ClubData[], offerShieldKick
     }) : [];
   const germanStrengths: [number, number] | null = germanValues.length === 2 && typeof germanValues[0] === 'number' && typeof germanValues[1] === 'number'
     ? [germanValues[0], germanValues[1]] : null;
-  const germanMatch = playGermanSupercup({
-    qualification: germanEntry, eventYear: shieldYear, playerName: s.playerName, club: s.currentClub,
-    clubCountry: s.currentClubCountry, position: s.position, overall: s.overall,
-    selectionChance: Math.max(0, Math.min(1, (shieldBand.min + shieldBand.max) / 2 / 34)),
-    unavailableReason: s.pendingRehab ? 'unresolved-rehab' : (s.pendingSuspensionMatches ?? 0) > 0 ? 'pending-generic-suspension' : null,
-    teamStrengths: germanStrengths, englishOpening: shieldMatch,
-  });
+  const germanOpening = resumed?.german ?? germanOpeningInput(s, shieldYear, germanStrengths, shieldMatch, shieldBand);
+  if (offerShieldKick && germanStrengths) {
+    const preview = previewGermanSupercupKick(germanOpening);
+    if (preview) {
+      s.pendingShieldKick = { version: 1, competition: 'german-supercup', id: preview.id, eventYear: shieldYear,
+        teamStrengths: germanStrengths, englishStrengths: shieldStrengths, moraleAtPress: moraleAtPress(s) };
+      s.phase = 'shield_kick';
+      return s;
+    }
+  }
+  const germanMatch = playGermanSupercup(germanOpening, resumed?.german ? resumed.direction : undefined);
   let developmentYear: ReturnType<typeof developSeniorYear> | undefined;
   const cupPlan = cupFirstRotationForSeason(s, shieldYear);
   const { season, cupReview, leagueBaseline } = generateSeasonStats(s, worldClubs, s.inSeasonRatings ? (apps, openingForm, injuryWeeks) => {

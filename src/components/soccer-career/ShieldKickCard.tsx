@@ -1,19 +1,19 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { readCommunityShield, SHIELD_KICK_DIRECTIONS, type CommunityShieldKickPreview, type ShieldKickDirection } from '@/lib/soccerCareerExtraCups';
+import { readCommunityShield, readGermanSupercup, SHIELD_KICK_DIRECTIONS, type CommunityShieldKickPreview, type ShieldKickDirection } from '@/lib/soccerCareerExtraCups';
 import type { SeasonRecord } from '@/lib/soccerCareerEngine';
 
 const aims = { left: 'Left', centre: 'Centre', right: 'Right' } as const;
 
-export function ShieldKickOffer({ onStart }: { onStart: () => void }) {
+export function ShieldKickOffer({ onStart, german = false }: { onStart: () => void; german?: boolean }) {
   return (
     <section className="rounded-xl border border-border bg-card p-3 text-sm" data-no-prerender="">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="max-w-md space-y-1">
-          <h3 className="font-bold">Community Shield</h3>
+          <h3 className="font-bold">{german ? 'German Supercup' : 'Community Shield'}</h3>
           <p className="text-xs text-muted-foreground">Start the season and take one kick if you’re selected and the shootout reaches your turn.</p>
         </div>
-        <Button type="button" variant="outline" className="min-h-11" data-shield-kick-start="" onClick={onStart}>Play the Shield</Button>
+        <Button type="button" variant="outline" className="min-h-11" data-shield-kick-start="" onClick={onStart}>{german ? 'Play the Supercup' : 'Play the Shield'}</Button>
       </div>
     </section>
   );
@@ -33,7 +33,7 @@ export function ShieldKickCard({ preview, canRecover, disabled, onResolve }: {
     <section data-soccer-shield-kick={preview ? 'ready' : 'unavailable'} data-no-prerender=""
       className="mx-auto max-w-xl space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-6">
       <header className="space-y-1">
-        <p className="text-sm font-medium text-muted-foreground">Community Shield</p>
+        <p className="text-sm font-medium text-muted-foreground">{!preview ? 'Opening cup' : preview.competition === 'german-supercup' ? 'German Supercup' : 'Community Shield'}</p>
         <h2 ref={heading} tabIndex={-1} className="text-xl font-black outline-none">Your penalty</h2>
       </header>
       {preview ? (
@@ -46,7 +46,7 @@ export function ShieldKickCard({ preview, canRecover, disabled, onResolve }: {
           <p className="text-sm">Your scout says the keeper favours the {preview.keeperLean}. They can still go elsewhere.</p>
           <details className="text-sm text-muted-foreground">
             <summary className="inline-flex min-h-11 cursor-pointer items-center font-medium text-foreground">? How to play</summary>
-            <p>Pick where to aim, then take your kick. The game plays any remaining kicks. For example, if the keeper favours left, you can test the right or aim down the middle. Your kick counts in the shootout and can decide who lifts the Shield.</p>
+            <p>Pick where to aim, then take your kick. If the keeper favours the left, you can try the right or go down the middle. The game plays any remaining kicks. Your kick can win the trophy. It counts only in the shootout.</p>
           </details>
           <div role="group" aria-label="Choose where to aim" className="grid grid-cols-3 gap-2 rounded-t-lg border-2 border-b-0 border-border p-2">
             {SHIELD_KICK_DIRECTIONS.map(direction => (
@@ -74,13 +74,13 @@ export function ShieldKickCard({ preview, canRecover, disabled, onResolve }: {
 }
 
 export function ShieldKickReview({ season }: { season: SeasonRecord }) {
-  const match = readCommunityShield(season);
+  const match = readGermanSupercup(season) ?? readCommunityShield(season);
   const kick = match?.playerKick;
   if (!match?.penalties || !kick) return null;
   const opponent = match.entrants[1 - kick.side].club;
   return (
     <section data-shield-kick-review="" className="space-y-1 rounded-lg border border-border bg-card p-3 text-xs">
-      <h3 className="text-sm font-bold">Community Shield shootout</h3>
+      <h3 className="text-sm font-bold">{match.competition === 'german-supercup' ? 'German Supercup' : 'Community Shield'} shootout</h3>
       <p>{match.player.club} {match.score[kick.side]}-{match.score[1 - kick.side]} {opponent} after 90 minutes.</p>
       <p>You aimed {kick.direction} and {kick.scored ? 'scored' : 'missed'}. The keeper went {kick.keeperRead}.</p>
       <p className="font-medium">{match.winner} won. Penalties finished {match.penalties[kick.side]}-{match.penalties[1 - kick.side]}.</p>
