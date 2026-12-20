@@ -62,7 +62,14 @@ export function OverviewIntro({ summerBudget, summerContracts, retired, freeReti
       ['Carried over', format(carried)],
     );
     if (unspent > carried) budgetRows.push(['Above carryover cap', format(unspent - carried)]);
-    if (adjustments) budgetRows.push(['Summer adjustments', `${adjustments < 0 ? '-' : '+'}${format(Math.abs(adjustments))}`]);
+    const validPayment = (n?: number) => n && Number.isFinite(n) && n > 0 ? n : 0;
+    const sales = validPayment(summerBudget.loanOptionIncome);
+    const paid = validPayment(summerBudget.addOnsPaid);
+    if (sales) budgetRows.push(['Loan options exercised', '+' + format(sales)]);
+    if (paid) budgetRows.push(['Transfer add-ons paid', '-' + format(paid)]);
+    const rest = Math.round((adjustments - sales + paid) * 100) / 100;
+    if (rest) budgetRows.push([sales || paid ? 'Other summer adjustments' : 'Summer adjustments',
+      (rest < 0 ? '-' : '+') + format(Math.abs(rest))]);
     budgetRows.push(['Opening budget', format(opening)]);
   }
   return <>

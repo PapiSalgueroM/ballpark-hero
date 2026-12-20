@@ -121,16 +121,54 @@ describe('Club Manager same-club summer bank', () => {
     };
     const rich = roll(withSettlements, 1000.04, undefined, 0.2);
     expect(rich.budget).toBe(1011.47);
-    expect(rich.summerBudget).toMatchObject({ carried: 1000.04, allocation: 0, adjustments: 11.43, opening: 1011.47 });
+    expect(rich.summerBudget).toMatchObject({
+      carried: 1000.04, allocation: 0, adjustments: 11.43, opening: 1011.47, loanOptionIncome: 3.6, addOnsPaid: 4.7,
+    });
+    rich.aiHeadlines = Array.from({ length: 8 }, (_, i) => 'Later news ' + i);
+    expect(saveCareer(rich)).toBe(true);
+    const restored = loadCareer()!;
+    expect(restored.summerBudget).toEqual(rich.summerBudget);
+    expect(restored.budget).toBe(rich.budget);
+    expect(restored.pendingAddOns).toEqual([]);
+    const view = render(<OverviewIntro summerBudget={{ ...restored.summerBudget!, format: n => `£${n}m` }}
+      retired={null} freeRetired={null} freeLeft={null} deals={null} transfer={null} match={null}
+      windowAction={null} seasonAction={null} />);
+    const read = within(view.container);
+    expect(read.getByText('Loan options exercised').nextElementSibling).toHaveTextContent('+£3.6m');
+    expect(read.getByText('Transfer add-ons paid').nextElementSibling).toHaveTextContent('-£4.7m');
+    expect(read.getByText('Other summer adjustments').nextElementSibling).toHaveTextContent('+£12.53m');
+    expect(read.getByText('Opening budget').nextElementSibling).toHaveTextContent('£1011.47m');
+    expect(read.queryByText('Summer adjustments')).toBeNull();
 
     const due = { ...withSettlements, pendingAddOns: [{ name: 'Fixture add-on', to: 'Chelsea', amount: 10000 }] };
     const low = roll(due, 0.04, undefined, 0.2);
     expect(low.budget).toBe(17.53);
     expect(low.sponsor?.paid).toBe(25.06);
+    expect(low.summerBudget!.addOnsPaid).toBe(cents(0.04 + low.summerBudget!.allocation + 3.6 - 5));
+    const lapsed = roll(withSettlements, 1000.04, undefined, 0.8);
+    expect(lapsed.summerBudget).not.toHaveProperty('addOnsPaid');
+    expect(lapsed.summerBudget).not.toHaveProperty('loanOptionIncome');
+    expect(roll(withSettlements, 1000.04, 'Chelsea', 0.2).summerBudget).toBeUndefined();
   });
 });
 
 describe('Club Manager summer receipt', () => {
+  it('shows offsetting payments and keeps a legacy or malformed breakdown on the original net amount', () => {
+    const context = { retired: null, freeRetired: null, freeLeft: null, deals: null, transfer: null, match: null, windowAction: null, seasonAction: null };
+    const budget = { club: 'Arsenal', unspent: 30, allocation: 10, carried: 30, adjustments: 0, opening: 40, format: (n: number) => `€${n}m` };
+    const view = render(<OverviewIntro {...context} summerBudget={{ ...budget, loanOptionIncome: 5, addOnsPaid: 5 }} />);
+    const read = within(view.container);
+    expect(read.getByText('Loan options exercised').nextElementSibling).toHaveTextContent('+€5m');
+    expect(read.getByText('Transfer add-ons paid').nextElementSibling).toHaveTextContent('-€5m');
+    expect(read.queryByText('Other summer adjustments')).toBeNull();
+    for (const fields of [{}, { loanOptionIncome: -1, addOnsPaid: NaN }]) {
+      view.rerender(<OverviewIntro {...context} summerBudget={{ ...budget, ...fields, adjustments: -1.72, opening: 38.28 }} />);
+      expect(read.queryByText('Transfer add-ons paid')).toBeNull();
+      expect(read.queryByText('Loan options exercised')).toBeNull();
+      expect(read.getByText('Summer adjustments').nextElementSibling).toHaveTextContent('-€1.72m');
+    }
+  });
+
   it('shows who left this club at expiry before the opening match', () => {
     const career = closedCareer();
     career.squad = career.squad.map((p, index) => ({ ...p, age: 24, contractYears: index < 2 ? 1 : 3 }));

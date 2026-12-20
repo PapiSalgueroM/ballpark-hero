@@ -4115,6 +4115,9 @@ export interface CareerState {
     usualAllocation?: number;
     divisionSupport?: number;
     squadRank?: number;
+    /** Included in adjustments. Older statements only stored the net change. */
+    loanOptionIncome?: number;
+    addOnsPaid?: number;
   };
   /**
    * Round 135: the microphone. How the papers are treating you, the question
@@ -28811,6 +28814,10 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
       loanOptionNews.push(`\u{1F4B0} ${sale.club} took up their option on ${sale.name}, ${money(sale.fee)}.`);
     }
   }
+  // Capture actual changes to cash, including the reserve and the rounding
+  // rules of this save. The eight headlines can drop every payment.
+  const afterLoanOptions = budget;
+  const loanOptionIncome = roundBalance(afterLoanOptions - openingBeforeAdjustments);
   const addOnNews: string[] = [];
   for (const due of career.pendingAddOns ?? []) {
     if (moving) continue; // the old club's promises stay with the old club
@@ -28822,6 +28829,7 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
       }
     }
   }
+  const addOnsPaid = roundBalance(afterLoanOptions - budget);
   /* Round 310: prevPos alone lies the summer you come up: first in the
      Championship is not a Champions League place. summary.qualifiedUcl
      already encodes the league it was earned in; the fallback arm now
@@ -29386,6 +29394,8 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
     ...(retainsBank ? { usualAllocation } : {}),
     ...(divisionSupport > 0 ? { divisionSupport } : {}),
     ...(squadReview ? { squadRank: squadReview.rank } : {}),
+    ...(loanOptionIncome > 0 ? { loanOptionIncome } : {}),
+    ...(addOnsPaid > 0 ? { addOnsPaid } : {}),
     adjustments: Math.round((state.budget - openingBeforeAdjustments) * 100) / 100,
     opening: state.budget,
   };

@@ -41,7 +41,8 @@ import { ClubManagerClubList } from '@/components/club-manager/ClubManagerClubLi
 import { ClubManagerFrame, ClubManagerStartup } from '@/components/club-manager/ClubManagerFrame';
 import { ClubHeading, ClubStatus, LeagueSeasonNotice } from '@/components/club-manager/ClubManagerHubHeader';
 import { ClubManagerEraPicker, ClubManagerPickerHeading } from '@/components/club-manager/ClubManagerEraPicker';
-import { CURRENCIES, STRICTNESS_DEFAULT, STRICTNESS_INFO, levelFrom, noSackFrom, startOptionsOf } from '@/lib/clubManagerStart';
+import { CURRENCIES, STRICTNESS_DEFAULT, STRICTNESS_INFO, currencySymbol, levelFrom, noSackFrom, startOptionsOf } from '@/lib/clubManagerStart';
+import { formatNumber } from '@/lib/formatNumber';
 import { DIFFICULTY_INFO } from '@/lib/managerDifficulty';
 import { POINTS_CAP, readPointsIndex } from '@/lib/cmSavePointsStore';
 import type { CareerSetup } from '@/lib/clubManagerStart';
@@ -987,7 +988,9 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
           ) : (
           <>
           <ScreenLoading hub><OverviewIntro
-            summerBudget={!leagueStarted(c) && c.summerBudget?.club === c.clubName ? { ...c.summerBudget, format: n => money(n, c) } : null}
+            summerBudget={!leagueStarted(c) && c.summerBudget?.club === c.clubName ? {
+              ...c.summerBudget, format: n => `${currencySymbol(c)}${formatNumber(Math.round(n * 1_000_000))}`,
+            } : null}
             summerContracts={!leagueStarted(c) ? c : undefined}
             retired={!leagueStarted(c) && (c.retiredLastSummer ?? []).length > 0 ? (c.retiredLastSummer ?? []).map(r => `${r.name} (${r.age}, rated ${r.rating})`).join(' · ') : null}
             freeRetired={!leagueStarted(c) && (c.freeAgentsRetired ?? []).length > 0 ? (c.freeAgentsRetired ?? []).map(r => `${r.name} (${r.age}, rated ${r.rating})`).join(' · ') : null}
