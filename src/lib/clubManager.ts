@@ -64,6 +64,7 @@ import { bindReturn, departReturn, finishReturn, noteReturnTraining, returnAfter
 /* Round 1510: the shared night of a participant and the one match cups. Pure modules: no cycle. */
 import { nightsDoneAt, placeNights, tickingWeeksDone, tickingWeeksIn } from '@/lib/worldNights';
 import { addDays, dateKey, daysBetween, isoDate, parseIsoDate, type CalDate } from '@/lib/calDate';
+import { reviewPotential, potentialReport, type PotentialReview } from './clubManagerPotential';
 import { majorInjuryLabel, matchInjuryLabel, modelMatchInjury, readMajorInjury, readMatchInjury, type MajorInjury, type MatchInjury } from '@/lib/clubManagerInjuries';
 import { OPENING_RESERVES_2026 } from '@/data/clubManagerOpeningReserves2026';
 import { OPENING_2026_ARAUJO_LOAN, OPENING_CONTRACTS_2026, type OpeningContract2026 } from '@/data/clubManagerOpeningContracts2026';
@@ -1957,6 +1958,8 @@ export interface CMPlayer {
   ratingSum?: number;
   /** Last five rated appearances at this club, oldest first, in tenths. */
   recentGrades?: number[];
+  /** Last summer in which the scouts revised this player's development outlook. */
+  potentialReview?: PotentialReview;
   /** Round 164: the same stat line split by competition, credited at the
    *  same moments the season totals are, so the two can never disagree.
    *  Absent until the player's first match after this existed. */
@@ -28365,7 +28368,15 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
      written into the new season's free agent pool below. */
   const walkedFree619: FreeAgent[] = [];
   // Round 71: loan players go back to their parent clubs at season's end.
-  const afterLoans = career.squad.filter(p => !p.onLoan);
+  const owned = career.squad.filter(p => !p.onLoan);
+  // Use the closing club's evidence before agePlayer clears the stat lines.
+  // Borrowed players and returning loans lack a full home-club season here.
+  const reviewDates = career.inSeasonRatings && summary?.season === career.season ? entryDatesOf(career) : [];
+  const outlook = reviewDates.length ? {
+    season: career.season, world: worldSeedOf(career) ?? eraId ?? "now", club: career.clubName,
+    firstDay: isoDate(reviewDates[0]), lastDay: isoDate(reviewDates[reviewDates.length - 1]),
+  } : null;
+  const afterLoans = outlook ? owned.map(p => reviewPotential(p, outlook)) : owned;
   // Round 94: and MY loanees come home, with a season of football in them.
   /* Round 508: some of them do not come home, because the club they spent the
      season at took up the option agreed when they left. That is money in and a
@@ -29145,6 +29156,13 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
   }
   /* Round 308: the merry-go-round's news, same seat as the add-ons and for
      the same reason. */
+  if (outlook && !moving) {
+    const revised = state.squad.flatMap(player => {
+      const report = potentialReport(player, season);
+      return report ? [player.name + ' · ' + report] : [];
+    });
+    if (revised.length) state.aiHeadlines = [...revised, ...state.aiHeadlines].slice(0, 8);
+  }
   if (managerNews.length) state.aiHeadlines = [...managerNews, ...state.aiHeadlines].slice(0, 8);
   /* Round 310: promotion and relegation lead the whole summer, same seat,
      same reason, prepended last so they sit on top of the feed. */

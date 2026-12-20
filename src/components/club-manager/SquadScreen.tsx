@@ -21,6 +21,7 @@ import type { IntlCallUp } from '@/lib/clubManagerInternationals';
 import { ALL_POSITIONS } from '@/lib/positionFit';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
 import { validShirtNumber } from '@/lib/clubManagerShirtNumbers';
+import { potentialReport } from '@/lib/clubManagerPotential';
 import { majorInjuryLabel, matchInjuryLabel } from '@/lib/clubManagerInjuries';
 import { gameWageText, OpeningContractEnd, OpeningContractOption, OpeningLoanTerms } from './OpeningTerms';
 
@@ -315,6 +316,7 @@ export function SquadRowDetail({ p, career, scoutLevel, money }: { p: CMPlayer; 
   const interest = interestOf(p, career.incomingBids ?? [], money);
   const form = formOf(p);
   const { grades, matchOvr, valuePercent } = playerFormImpact(p);
+  const outlook = potentialReport(p, career.season);
   const years = p.contractYears;
   const lengths = renewalLengthOptions(career, p);
   const next = lengths.length ? renewalTerms(p, Math.max(lengths[0], renewalTerms(p).years)) : null;
@@ -346,6 +348,12 @@ export function SquadRowDetail({ p, career, scoutLevel, money }: { p: CMPlayer; 
             After three appearances, the last five ratings can shift match OVR by up to two points and change the sale estimate by -25% to +30%.
             {p.age >= 29 && p.rating > 78 && ' High base OVR slows age decline.'}
           </p>
+          {outlook && <p className="mt-2 border-t border-border pt-2" data-potential-review>
+            <strong>Summer scout review</strong> · {outlook} This changes future development. Base OVR stays the same.
+          </p>}
+          {!p.onLoan && p.age <= 24 && <p className="mt-1 text-muted-foreground">
+            Scouts may revise a young player’s ceiling in summer. They look for at least 16 appearances and a final five that back up the season average. A major injury can also lower the projection.
+          </p>}
         </div>
       )}
       <Tile
