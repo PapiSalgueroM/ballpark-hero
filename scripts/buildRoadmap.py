@@ -57,6 +57,25 @@ def source_index(path):
     return ''.join(f'{n}\t{lines[n-1]}\n' for n in sorted(keep))
 
 
+def december_scenarios(actions):
+    # These passages are outside the chapters and numbered catalog entries.
+    # Keep a single owner per source line, even when several actions apply.
+    scenarios = json.loads((config / 'december-scenarios.json').read_text())
+    required = set(range(1870, 2021)) | set(range(2829, 2836)) | set(range(4394, 4421))
+    for case in scenarios:
+        first, last = map(int, case['lines'].split('-'))
+        span = set(range(first, last + 1))
+        if not span or not span <= required or not case['name'].strip() or not case['check'].strip():
+            raise ValueError('Invalid December scenario ' + str(case))
+        required.difference_update(span)
+        ids = case['related']
+        if not isinstance(ids, list) or not set(ids) <= actions.keys() or len(ids) != len(set(ids)):
+            raise ValueError('Unknown or duplicate December reference ' + str(case))
+    if required:
+        raise ValueError('Missing December scenario lines ' + str(sorted(required)))
+    return scenarios
+
+
 def build():
     pairs = [line.split('\t', 1) for line in (docs / dec).read_text().splitlines()]
     src = {int(n):text for n, text in pairs}
@@ -127,6 +146,7 @@ def build():
         used.update(span)
         link['related'] = list(dict.fromkeys(shared.get(code,code) for code in link['related']))
         link['source'] = f'{aug}#L{left}' + (f'-L{last}' if left != last else '')
+    scenarios = december_scenarios(actions)
     evidence = {}
     for note in json.loads((config / 'evidence.json').read_text()):
         assert (root / note['evidence']).is_file(), note
@@ -154,10 +174,10 @@ def build():
     md = ['# DoUKnowBall implementation roadmap', '',
           'The [December specification index](' + dec + ') is primary. Retain every unique [August requirement](' + aug + '), including its nested lists, constraints and edge cases. The [checkpoint](../PRODUCT_STATUS.md) records the active batch and release gates. The [August index](MASTER-PROGRESS.md) preserves previous evidence.', '',
           f'{len(areas)} work areas cover 35 chapters, 1,447 numbered references and 361 August sections. The {len(rows):,} action rows group reviewed overlaps. A related August section may apply to multiple areas. Carry its distinct criteria through the relevant release tests.', '',
-          'Use chapter 30 within the owner’s order. Start with reports and preservation, then Soccer Career, Club Manager, the shared UI and the remaining games. The index keeps source line numbers. Consult the original December brief for worked examples at line 1872, the product standard at 1734 and coverage checks at 4394.', '',
+          'Use chapter 30 within the owner’s order. Start with reports and preservation, then Soccer Career, Club Manager, the shared UI and the remaining games. The index keeps source line numbers. The [worked examples](#december-scenarios) cover the original December brief from line 1870 through the catalog introduction, the register instructions and final coverage checks.', '',
           'The [August checks](#august-checks) retain earlier details and link reviewed source ranges to their December actions. An area link signals relevance. Only a reviewed range identifies a specific shared check.', '',
           'Unchecked entries need review. Local tests cover the cited behavior in a fixture. Partial work still has known gaps. Every grouped ID and check must pass before a shared result can be marked verified live. Historical grades never establish current behavior.', '',
-          'Edit roadmap/areas.txt, roadmap/evidence.json and the reviewed overlaps in scripts/buildRoadmap.py. Run python3 scripts/buildRoadmap.py to regenerate and add --check to validate.', '']
+          'Edit roadmap/areas.txt, roadmap/evidence.json, roadmap/august-links.json and roadmap/december-scenarios.json. Review shared actions in scripts/buildRoadmap.py. Run python3 scripts/buildRoadmap.py to regenerate and add --check to validate.', '']
     seen = set()
     for a in areas:
         md.extend(['## ' + a['title'], '',
@@ -183,6 +203,11 @@ def build():
                 md.extend(['', 'Shared decisions · ' + ' · '.join(linked)])
             md.append('')
     assert seen == set(actions)
+    md.extend(['## December scenarios', '', 'Check the linked actions together. Each range refers to the private December specification. Suggested tuning values need playtesting. A passing individual action does not establish that a full scenario works.', ''])
+    for case in scenarios:
+        ids = ' · '.join(f'[{k}]({dec}#L{indexed[actions[k][0]]})' for k in case['related'])
+        md.append('- [ ] **' + case['name'] + '** · L' + case['lines'] + (' · ' + ids if ids else '') + ' — ' + case['check'])
+    md.append('')
     md.extend(['## August checks', '', 'Keep older criteria open until their behavior has been verified. An August requirement without a December action ID has its own check. Historical assessments are available from the August index. Each referenced range includes the original wording.', ''])
     for n, k in points:
         md.append(f'- [ ] [{k} · {old[k][1]}]({aug}#L{n}-L{ends[k]})')
@@ -190,7 +215,7 @@ def build():
             if k == link['section']:
                 targets = ' / '.join(link['related']) or 'August requirement'
                 md.append('  - [ ] [L' + link['lines'] + '](' + link['source'] + ') · ' + targets + ' — ' + link['check'])
-    return '\n'.join(md)+'\n', dict(areas=areas, chapters=chapters, august=old, rows=rows, links=anchors)
+    return '\n'.join(md)+'\n', dict(areas=areas, chapters=chapters, august=old, rows=rows, links=anchors, scenarios=scenarios)
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()

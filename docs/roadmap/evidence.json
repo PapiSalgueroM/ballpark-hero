@@ -79,7 +79,7 @@
     ],
     "state": "Partial",
     "evidence": "src/test/gameScreenReport.test.tsx",
-    "detail": "With details enabled, the admin queue can show Soccer Career decisions, Squad Deal position and case counts, and the current panel, last match action and storage warning for both Aussie Rules modes. Check remaining games and the published relay. These details cannot recover the original reports."
+    "detail": "With details enabled, the admin queue can show the latest Soccer Career progression attempt and current decision, Squad Deal position and case counts, and the current panel, last match action and storage warning for both Aussie Rules modes. Check remaining games and the published relay. These details cannot recover the original reports."
   },
   {
     "ids": [

@@ -24,6 +24,10 @@ class RoadmapChecks(unittest.TestCase):
         self.assertEqual(body.count('· August requirement — '), len(independent))
         for entry in independent:
             self.assertIn('  - [ ] [L' + entry['lines'] + '](' + entry['source'] + ') · August requirement — ' + entry['check'], body)
+        self.assertEqual(len(data['scenarios']), 14)
+        for case in data['scenarios']:
+            self.assertIn('- [ ] **' + case['name'] + '** · L' + case['lines'], body)
+            self.assertTrue(set(case['related']) <= set(ids))
         lengths = {}
         for link in re.findall(r'\]\((.*?)\)', body):
             path, _, fragment = link.partition('#')
@@ -48,6 +52,9 @@ class RoadmapChecks(unittest.TestCase):
             with patch.multiple(roadmap, docs=docs, config=config):
                 for name, before, after in [
                     ('december-index.txt', 'D27.3 ·', 'D27.2 ·'),
+                    ('december-scenarios.json', '1921-1928', '1920-1928'),
+                    ('december-scenarios.json', '1921-1928', '1922-1928'),
+                    ('december-scenarios.json', 'D32.1', 'D32.9'),
                     ('areas.txt', '|X116|', '|X116 X116|'),
                     ('august-links.json', '822-836', '822-890'),
                     ('evidence.json', 'src/test/clubManagerFunding.test.tsx', 'missing.test.tsx'),
