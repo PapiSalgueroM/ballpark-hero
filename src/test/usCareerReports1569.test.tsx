@@ -292,6 +292,9 @@ describe('MLB voluntary retirement', () => {
     await click(view.getByRole('button', { name: label }));
     await confirm('Retire this player');
     await waitFor(() => expect(view.getByRole('button', { name: 'Review seasons' })).toBeEnabled());
+    const service = 'You played 1 MLB season. The writers’ ballot requires 10.';
+    expect(await view.findByText(service)).toBeInTheDocument();
+    expect(view.queryByText(/Eligible from the Class|Eligible after/)).toBeNull();
     const saved = JSON.parse(stored());
     expect(saved.phase).toBe('retired');
     expect(saved.c.retired).toBe(true);
@@ -303,6 +306,7 @@ describe('MLB voluntary retirement', () => {
     view.unmount();
     const loaded = render(<row.Board />); await flush();
     expect(loaded.getByRole('button', { name: 'Review seasons' })).toBeEnabled();
+    expect(await loaded.findByText(service)).toBeInTheDocument();
     expect(stored()).toBe(bytes);
     await click(loaded.getByRole('button', { name: /Go after a coaching job/ }));
     expect(loaded.queryByRole('button', { name: 'Review seasons' })).toBeNull();

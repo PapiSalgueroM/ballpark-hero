@@ -50,6 +50,10 @@ try {
     const button = name => page.getByRole('button', { name, exact: typeof name === 'string' });
     const press = name => touch ? button(name).tap() : button(name).click();
     const stored = (key = sport.saveKey) => page.evaluate(k => localStorage.getItem(k), key);
+    const checkHall = async () => {
+      await page.getByText('You played 1 MLB season. The writers’ ballot requires 10.', { exact: true }).waitFor();
+      assert.equal(await page.getByText(/Eligible from the Class|Eligible after/).count(), 0);
+    };
     const fit = async () => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     const shot = async name => {
       if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'mlb-' + name + '-' + width + '.png') });
@@ -67,6 +71,7 @@ try {
       await press('Retire now');
       await press('Retire this player');
       await button('Review seasons').waitFor();
+      await checkHall();
       await page.waitForFunction(key => !!localStorage.getItem(key), hallWallKey(sport.slug));
       const retired = await stored();
       const after = JSON.parse(retired);
@@ -80,6 +85,7 @@ try {
       await shot('retired');
       await page.reload({ waitUntil: 'domcontentloaded' });
       await button('Review seasons').waitFor();
+      await checkHall();
       assert.equal(await stored(), retired);
       assert.equal(await stored(hallWallKey(sport.slug)), wall);
       await press(/Go after a coaching job/);

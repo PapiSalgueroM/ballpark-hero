@@ -1870,6 +1870,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
             <HallOfFameCard
               record={hallRecord}
               rules={sport.hall.rules}
+              seasons={career.seasons}
               speech={career.hallSpeech}
               onSpeech={giveSpeech}
               folded={hallFolded}

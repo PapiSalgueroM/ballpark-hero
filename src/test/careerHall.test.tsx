@@ -328,6 +328,32 @@ describe('the two cards say what they do', () => {
     cleanup();
   }, 30000);
 
+  it('counts distinct MLB seasons with games and keeps the career’s actual ballot intact', async () => {
+    const { render, cleanup } = await import('@testing-library/react');
+    const { HallOfFameCard } = await import('@/components/career/HallOfFameCard');
+    const { rules, lines } = MLB_CAREER_HALL;
+    const record = runHallBallot(rules, lines, { key: 'service', hof: true, score: 950, lastSeasonYear: 2030 });
+    const history = Array.from({ length: 9 }, (_, i) => ({ year: 2021 + i, games: 1 }));
+    const card = (seasons: typeof history, firstClass = record.firstClass) => (
+      <HallOfFameCard record={{ ...record, firstClass, jersey: null }} rules={rules} seasons={seasons} onSpeech={() => {}} onDismiss={() => {}} />
+    );
+    const view = render(card([...history, history[8], { year: 2030, games: 0 }]));
+    const text = () => view.container.textContent!;
+    expect(text()).toContain('You played 9 MLB seasons. The writers’ ballot requires 10.');
+    expect(text()).toContain('This game simulates a ballot');
+    expect(text()).toContain('First ballot. Class of 2036.');
+    expect(text()).not.toContain('Eligible');
+    view.rerender(card([...history, { year: 2030, games: 1 }]));
+    expect(text()).toContain('Eligible from the Class of 2036.');
+    expect(text()).toContain('Eligible after 5 seasons');
+    view.rerender(card([{ year: 2030, games: Number.NaN }]));
+    expect(text()).toContain('season history is incomplete');
+    expect(text()).not.toMatch(/Eligible|You played/);
+    view.rerender(card(history, rules.verifiedFromClass - 1));
+    expect(text()).not.toMatch(/Eligible|requires 10|Class of/);
+    cleanup();
+  });
+
   it('the Hall card prints shares only where the Hall publishes them, and the speech buttons carry their effects', async () => {
     const { render, fireEvent, cleanup } = await import('@testing-library/react');
     const { HallOfFameCard } = await import('@/components/career/HallOfFameCard');
