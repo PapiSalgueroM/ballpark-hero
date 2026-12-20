@@ -1,3 +1,4 @@
+import { MAX_RIVAL_RELEASES, MAX_WAITING_RELEASES, surplusPlayers } from '@/lib/clubManagerRivalReleases';
 import { worldCoachBallot, worldCoachBonus, type CoachLeague, type WorldCoachAward } from '@/lib/clubManagerWorldCoach';
 import { checkedMembership, sameLeagueMembers, type Membership } from '@/lib/clubManagerMembership';
 import { closeGlobalCups, type CupSeries } from '@/lib/clubManagerCupSeries';
@@ -1147,6 +1148,53 @@ export function recordAiDeals(state: CareerState, deals: readonly AiDeal[]): Car
 function rivalCloseRefused(career: CareerState, deal: AiDeal): boolean {
   return livingWorldOf(career) && recordAiDeal(career, deal, career) === career;
 }
+// Called only during rollover after the summer squad and league have been
+// established. Do not change the ownership of a player previously moved in
+// this save or release anyone from either side of the manager's job change.
+function releaseRivalSurplus(career: CareerState, previous: CareerState): CareerState {
+  if (previous.rivalReleases !== true || previous.matchRules || previous.customClub || previous.sandbox
+    || !livingWorldOf(career) || !worldRosterView(career)) return career;
+  const pool = career.freeAgents ?? [];
+  const limit = Math.min(MAX_RIVAL_RELEASES, MAX_WAITING_RELEASES - pool.filter(f => f.rivalExit).length);
+  if (limit <= 0) return career;
+  const domestic = new Set(career.leagueClubs);
+  // Some smaller leagues have only partial squads in the archive. Keep the
+  // same depth threshold everywhere and fill spare places from other leagues.
+  const clubs = new Set(worldLeagueDefs(career).filter(league => !isAsianSquadLeague(league.id))
+    .flatMap(league => league.clubs).filter(club => club !== previous.clubName && club !== career.clubName));
+  const protectedNames = new Set([
+    ...pool.map(f => f.name), ...previous.squad.map(p => p.name), ...previous.goneNames,
+    ...(previous.loanedOut ?? []).map(l => l.player.name), ...(career.academy?.prospects ?? []).map(p => p.name),
+    ...worldRosterView(career)!.records.map(record => record.origin.name),
+  ]);
+  const market = buildMarket(career);
+  const candidates = surplusPlayers(market, clubs, protectedNames, groupOf)
+    .sort((a, b) => Number(domestic.has(b.player.club)) - Number(domestic.has(a.player.club)));
+  const released: FreeAgent[] = [];
+  let next = career;
+  for (const { player: mp, ahead } of candidates) {
+    if (!clubs.has(mp.club)) continue;
+    const player = aiDealPlayer(next, mp);
+    if (!player || player.onLoan || player.openingLoan || player.openingReserve || player.openingContract
+      || player.wage !== undefined || (mp.worldRosterSince ?? 0) >= yearsOn(career)) continue;
+    const changed = recordActualRosterTransfer(next, player, mp.club, null, 'release');
+    if (changed === next) continue;
+    const row = freeAgentRecord(changed, { ...mp, reason: 'released', since: career.season });
+    if (!row || row.owner !== null || row.status !== 'released' || row.origin.club !== mp.club
+      || worldMarket(changed).some(other => other.name === mp.name)) continue;
+    released.push({
+      name: mp.name, age: mp.age, position: mp.position, rating: mp.rating, value: mp.value,
+      ...(mp.generated ? { generated: true } : {}), ...(mp.nation ? { nation: mp.nation } : {}),
+      reason: 'released', since: career.season, worldRosterKey: row.key,
+      rivalExit: { club: mp.club, ahead },
+    });
+    next = changed;
+    clubs.delete(mp.club);
+    if (released.length >= limit) break;
+  }
+  return released.length ? { ...next, freeAgents: [...released, ...pool] } : career;
+}
+
 /** A rival club's projected roster minus every man who is in my squad. */
 export function oppRosterFor(state: CareerState, club: string, mine: ReadonlySet<string> = mySquadNames(state)): ProjectedPlayer[] {
   return projectedRosterWithout(club, yearsOn(state), state.eraId ?? 'now', mine, state);
@@ -3823,6 +3871,8 @@ export interface CareerState {
   summerWindow?: { season: number; matchWeeks: number };
   /** Round 619: men with no club, carried across weeks and seasons. */
   freeAgents?: FreeAgent[];
+  /** Opt in to simulated departures from other clubs at summer rollover. */
+  rivalReleases?: true;
   /** Round 619: what ending a contract early still costs after he has gone. */
   severance?: SeveranceRow[];
   /** Round 619 review: every man this manager has released. None of them
@@ -9076,6 +9126,8 @@ export interface FreeAgent {
   /** Round 1597: let go by the summer trim (a squad over the limit), not by my own release, so releasedByYou does
       not bar him: after his season away he may sign for me again like any man whose deal ran out with me. */
   trimmed?: true;
+  /** A simulated mutual release. Never a claim about a published expiry. */
+  rivalExit?: { club: string; ahead: number };
 }
 
 export interface SeveranceRow {
@@ -9796,7 +9848,7 @@ export function freeAgentTerms(fa: FreeAgent, career?: CareerState, selectedYear
      signs on for less than his value. Without this he was a free asset: over
      ten clubs and two seeds, signing every real free agent and selling him on
      made 0.16m and 0.22m a sale (a man worth 1.5m came for 0.5m). */
-  const floor = fa.reason === 'unattached' && !fa.generated ? Math.max(FREE_AGENT_MIN_FEE, fa.value ?? 0) : FREE_AGENT_MIN_FEE;
+  const floor = (fa.reason === 'unattached' && !fa.generated) || fa.rivalExit ? Math.max(FREE_AGENT_MIN_FEE, fa.value ?? 0) : FREE_AGENT_MIN_FEE;
   const fee = Math.max(floor, Math.round(wage * years * 0.045 * 10) / 10, renewal?.fee ?? 0);
   return { wage, years, fee };
 }
@@ -28669,7 +28721,7 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
   }
   rosterCareer = refreshWorldRoster(snapshotWorldRosterClub(rosterCareer, clubName));
   /* Link the final live pool before pruning, including newly recorded academy exits. */
-  const nextFreeAgents = (() => {
+  let nextFreeAgents = (() => {
     const gone = new Set([...(career.retiredNames ?? []), ...retiredNow.map(r => r.name)]);
     const carried = decayFreeAgents(career.freeAgents ?? [], career.season + 1, gone);
     /* Round 619 review: the made up journeymen stay with the old job. They
@@ -28795,6 +28847,12 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
   const leagueClubs = shuffle(nextCustom
     ? league.clubs.map(c => (c === nextCustom.replacedClub ? nextCustom.name : c))
     : [...league.clubs]);
+
+  if (career.rivalReleases === true) {
+    rosterCareer = releaseRivalSurplus({ ...rosterCareer, leagueClubs, week: 0,
+      goneNames: [...freeAgentsIn], freeAgents: nextFreeAgents }, career);
+    nextFreeAgents = rosterCareer.freeAgents ?? nextFreeAgents;
+  }
 
   const state: CareerState = {
     ...JSON.parse(JSON.stringify(career)) as CareerState,

@@ -535,7 +535,7 @@ export function ContractsCard({ career, onRenew, onRenewWithClause, onCommit, on
         </div>
       )}
 
-      <FreeAgentPool career={career} onSignFreeAgent={onSignFreeAgent ? (name, years) => press(name, signRead(name, years), () =>
+      <FreeAgentPool career={career} onCommit={onCommit} onSignFreeAgent={onSignFreeAgent ? (name, years) => press(name, signRead(name, years), () =>
         years === undefined ? onSignFreeAgent(name) : onSignFreeAgent(name, years)) : undefined} />
 
       {/* Round 982: last on purpose, so the line sticks to the foot of the

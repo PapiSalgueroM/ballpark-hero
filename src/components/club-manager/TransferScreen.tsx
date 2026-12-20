@@ -1226,7 +1226,7 @@ export function TransferScreen({
         <ClosedWindowBusiness career={career} />
       ))}
 
-      {mode === 'free' && <FreeAgentPool career={career} initialQuery={freeSearch} onSignFreeAgent={onSignFreeAgent} />}
+      {mode === 'free' && <FreeAgentPool career={career} onCommit={onCommitRecruitment} initialQuery={freeSearch} onSignFreeAgent={onSignFreeAgent} />}
 
       {mode === 'sell' && (
         <div className="space-y-2">
