@@ -1,4 +1,4 @@
-import { usLeagueShape, type UsDivision } from '@/data/usLeagueShape';
+import { NBA_2025_DIVISIONS, NFL_2025_DIVISIONS, type UsDivision } from '@/data/usTeamDivisions';
 import { MLB_DIVISIONS_2026 } from '@/data/usSeasonLedgerMlb';
 import { NHL_ALIGNMENTS } from '@/data/usSeasonLedgerNhl';
 import { keyedRng } from '@/lib/keyedRng';
@@ -20,7 +20,8 @@ function divisionsFor(sport: Sport, eraId: string | undefined, year: number): re
     year >= alignment.from && (alignment.to === null || year <= alignment.to),
   )?.divisions ?? [];
   if (sport === 'mlb') return (eraId ?? 'now') === 'now' && year >= 2026 ? MLB_DIVISIONS_2026 : [];
-  return usLeagueShape(sport, eraId, year)?.divisions ?? [];
+  if ((eraId ?? 'now') !== 'now' || !(year >= 2025)) return [];
+  return sport === 'nba' ? NBA_2025_DIVISIONS : NFL_2025_DIVISIONS;
 }
 
 function eligibleChampions(sport: Sport, eraId: string | undefined, season: UsCareerSeason, teamIds: readonly string[]): string[] {
