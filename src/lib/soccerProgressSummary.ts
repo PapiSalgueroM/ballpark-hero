@@ -29,6 +29,19 @@ export function soccerProgressSummary(game: string, context: unknown) {
     || (context.path !== '/soccer-career' && context.path !== '/soccer-career/')) return null;
   const p = context.soccerProgress;
   if (!record(p)) return null;
+  if (p.phase === 'referee') {
+    const labels = { briefing: 'Before kickoff', live: 'Incident', ruling: 'Ruling', season: 'Season review', unavailable: 'Save unavailable' };
+    if (typeof p.screen !== 'string' || !Object.prototype.hasOwnProperty.call(labels, p.screen)) return null;
+    const heading = 'Referee Career · ' + labels[p.screen as keyof typeof labels];
+    const summary: string[] = [];
+    if (count(p.level) && p.level < 4) summary.push(['District', 'Regional', 'National', 'International'][p.level]);
+    if (count(p.season) && p.season > 0) summary.push('Season ' + p.season);
+    if (count(p.match) && p.match >= 1 && p.match <= 6) summary.push('Match ' + p.match);
+    if (count(p.incident) && p.incident >= 1 && p.incident <= 5) summary.push('Call ' + p.incident);
+    if (p.save === 'moved') summary.push('Save changed in another tab');
+    if (p.save === 'failed') summary.push('Save write failed');
+    return { heading, details: summary.join(' · ') };
+  }
   const phase = soccerCareerPhaseLabel(p.phase);
   if (!phase) return null;
   const heading = count(p.year) && p.year >= 1800 && p.year <= 9999 ? `${phase} · Season ${p.year}` : phase;

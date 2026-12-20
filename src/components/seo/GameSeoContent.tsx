@@ -24,6 +24,8 @@ interface GameSeoContentProps {
   description: string;
   howToPlay?: string[];
   examples?: string[];
+  /** A separately playable mode sharing the parent game's route and reporting. */
+  modeContent?: GameContent;
   /**
    * Round 198: does the page already print its own first level heading?
    *
@@ -110,7 +112,7 @@ const GuideStory = ({ sections }: { sections: GuideStorySection[] }) => (
   </div>
 );
 
-const GameSeoContent = ({ title, description, howToPlay, pageHasOwnH1, children, reportGameContext, reportControl }: GameSeoContentProps) => {
+const GameSeoContent = ({ title, description, howToPlay, pageHasOwnH1, modeContent, children, reportGameContext, reportControl }: GameSeoContentProps) => {
   /* Round 745: the one spelling of the route, so /soccer-career/ finds its guide. */
   const path = useRoutePath();
   const report = useContext(GameReportContext);
@@ -118,7 +120,8 @@ const GameSeoContent = ({ title, description, howToPlay, pageHasOwnH1, children,
   const game = ALL_GAMES.find(g => g.path === path);
   /* Round 651: the heading is the game's search title, never the old page
      title with the brand on the end. See useSeoMetaTitle in PageSeo. */
-  const heading = useSeoMetaTitle(path) ?? stripBrand(title);
+  const routeTitle = useSeoMetaTitle(path);
+  const heading = modeContent ? stripBrand(title) : routeTitle ?? stripBrand(title);
   /* Fetched, not bundled. The block below renders its fallback copy while
      the sport file is in flight, so the page is never empty and a crawler
      that waits for the network (all of them do, this whole site is client
@@ -136,15 +139,17 @@ const GameSeoContent = ({ title, description, howToPlay, pageHasOwnH1, children,
   /* Round 638: a guide whose sport file is already held (a second game of the
      same sport, or a harness that fetched it first) draws on the first render.
      A first visit still starts at undefined, exactly as before. */
-  const [content, setContent] = useState<GameContent | null | undefined>(() => peekGameContent(path));
+  const [routeContent, setContent] = useState<GameContent | null | undefined>(() => peekGameContent(path));
+  const content = modeContent ?? routeContent;
   useEffect(() => {
+    if (modeContent) return;
     let live = true;
     setContent(peekGameContent(path));
     loadGameContent(path).then(c => { if (live) setContent(c); });
     return () => { live = false; };
-  }, [path]);
+  }, [path, modeContent]);
 
-  const gameLabel = game?.label || title;
+  const gameLabel = modeContent ? title : game?.label || title;
   /* Round 638: a converted guide keeps its sentences only in its sections, so
      the flat lists come through the accessor, and the h2 titles come from the
      guide's own keyword bearing headings when it sets them. */
