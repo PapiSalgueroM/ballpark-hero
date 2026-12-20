@@ -15,6 +15,7 @@ import { isSoccerCareerSave, parseSoccerCareerSave } from '@/lib/soccerCareerSav
 import { readSoccerCareerSavedAt, soccerCareerReceiptKey } from '@/lib/soccerCareerSaveReceipt';
 import { careerCopyDetails, previewCareerCopy, type CopySource } from '@/lib/soccerCareerCopies';
 import { SoccerCareerCopyDialog, RenameCareerDialog, type CopyRequest, type RenameRequest } from './SoccerCareerCopyDialog';
+import SoccerSlotDetails from './SoccerSlotDetails';
 import { getStorageTrouble } from '@/lib/safeStorage';
 
 type Checkpoint = NonNullable<ReturnType<typeof readSoccerCareerCheckpoint>>;
@@ -102,6 +103,18 @@ const SoccerCareerAccountSaves = lazy(() => import('./SoccerCareerAccountSaves')
 export default function SoccerCareerSlots({ slots, backPath }: { slots: readonly ContinueSave[]; backPath: string }) {
   const setNoticeTarget = useContext(SoccerTransferNoticeTarget);
   const [summaries, setSummaries] = useState(() => slots.map(slot => readSlot(slot.saveKey)));
+  const [sortRecent, setSortRecent] = useState(false);
+  const ordered = slots.map((entry, index) => {
+    const slot = summaries[index];
+    return { ...entry, index, slot, time: slot.kind === 'saved' && slot.savedAt ? Date.parse(slot.savedAt) : null };
+  });
+  const canSort = summaries.filter(slot => slot.kind === 'saved').length > 1 && ordered.some(row => row.time !== null);
+  if (sortRecent && canSort) ordered.sort((a, b) => {
+    if (a.time === null && b.time === null) return a.index - b.index;
+    if (a.time === null) return 1;
+    if (b.time === null) return -1;
+    return b.time - a.time || a.index - b.index;
+  });
   const [importing, setImporting] = useState(false);
   const [copies, setCopies] = useState(() => findCopies(slots));
   const [copyRequest, setCopyRequest] = useState<CopyRequest | null>(null);
@@ -282,9 +295,18 @@ export default function SoccerCareerSlots({ slots, backPath }: { slots: readonly
           </Suspense>
         )}
       </div>
+      {!accountOpen && canSort && (
+        <label className="flex flex-wrap items-center justify-between gap-2 text-sm font-medium">
+          Sort careers
+          <select className="min-h-11 rounded-lg border border-border bg-card px-3 text-sm text-foreground"
+            disabled={importing} value={sortRecent ? 'recent' : 'slot'} onChange={event => setSortRecent(event.target.value === 'recent')}>
+            <option value="slot">Slot number</option>
+            <option value="recent">Recently saved</option>
+          </select>
+        </label>
+      )}
       {!accountOpen && <ul className="grid gap-3 sm:grid-cols-3">
-        {slots.map(({ path, saveKey }, index) => {
-          const slot = summaries[index];
+        {ordered.map(({ path, saveKey, index, slot }) => {
           const number = index + 1;
           const action = slot.kind === 'saved' ? `Resume slot ${number}`
             : slot.kind === 'empty' ? `New career in slot ${number}` : `Review slot ${number}`;
@@ -315,6 +337,7 @@ export default function SoccerCareerSlots({ slots, backPath }: { slots: readonly
                   </p>
                 )}
               </div>
+              {slot.kind === 'saved' && <SoccerSlotDetails raw={slot.raw} number={number} />}
               {slot.kind !== 'unavailable' && (
                 <Button asChild variant={slot.kind === 'saved' ? 'default' : 'outline'} className="mt-auto h-auto min-h-11 w-full whitespace-normal px-3 text-center">
                 <Link id={slotLinkId(number)} to={path} data-google-vignette="false" ref={node => {
