@@ -174,15 +174,17 @@ async function verify(page, path, width, requiredDocks = 0) {
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     first = await capture();
   }
-  await approachHubAd(page, process.argv.includes('--baseline'));
+  const kind = registered.has(path) ? 'game' : UNLISTED_GAME_ROUTES.includes(path) ? 'unlisted' : HUB_NAV.some(hub=>hub.route===path) ? 'hub' : path === '/' ? 'home' : 'reading';
+  const noAds = kind === 'unlisted' || ['noindex','excluded save, recovery or search screen'].includes(first.reason);
+  // The footer is reserved on first paint. Its slot is requested only once
+  // the reader gets within 300px, on ordinary pages as well as sport hubs.
+  if (!noAds) await approachHubAd(page, process.argv.includes('--baseline'), true);
   first = await capture();
   if (first.desktopRailViewport && first.placements.length === 1 && !first.reason) {
     await page.waitForTimeout(180);
     first = await capture();
   }
-  const kind = registered.has(path) ? 'game' : UNLISTED_GAME_ROUTES.includes(path) ? 'unlisted' : HUB_NAV.some(hub=>hub.route===path) ? 'hub' : path === '/' ? 'home' : 'reading';
   const roles = first.placements.map(ad=>ad.role).sort();
-  const noAds = kind === 'unlisted' || ['noindex','excluded save, recovery or search screen'].includes(first.reason);
   assert(first.requests.every(hit => hit.role === 'public-footer' || hit.careerBoardReady), 'A rail was requested before the Career Quiz board arrived');
   assert(!first.requests.some(hit=>hit.private), path + ': a request occurred on an excluded screen');
   assert.equal(new Set(first.requests.map(hit => hit.role)).size, first.requests.length, path + ': repeated request for the same placement');
@@ -296,6 +298,7 @@ async function verifyFantasyDraft() {
       if (await page.getByRole('dialog').first().isVisible()) await page.keyboard.press('Escape');
       await chooser.selectOption('scout');
       const roles = width >= 1280 ? ['left-rail', 'public-footer', 'right-rail'] : ['public-footer'];
+      await approachHubAd(page, false, true);
       await page.waitForFunction(n => window.__sweepRequests?.length === n, roles.length);
       const snapshot = () => page.evaluate(readPlacements, placementArgs);
       const issued = (await snapshot()).requests;

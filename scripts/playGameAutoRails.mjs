@@ -1,7 +1,7 @@
 /* Production-build replay. Intercept the publisher loader; never request a live ad. */
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
-import { chromium } from './lib/playwrightLoader.mjs';
+import { adVisitOrigin, guardedAdBrowser, openAdChoices, replaySiteRequest } from './lib/playwrightAdReplay.mjs';
 import { approachHubAd, footerClearance } from './lib/hubEndAdCheck.mjs';
 
 const base = new URL(process.env.BASE ?? 'http://127.0.0.1:4173');
@@ -16,7 +16,8 @@ const result = await build({
 const { ALL_GAMES, HUB_NAV, EDITORIAL_RAIL_ROUTES } = await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].text).toString('base64'));
 const paths = [...new Set(['/', ...ALL_GAMES.map(game => game.path), ...HUB_NAV.map(hub => hub.route), ...EDITORIAL_RAIL_ROUTES])];
 assert(paths.length > 100);
-const browser = await chromium.launch();
+const guard = await guardedAdBrowser();
+const { browser } = guard;
 
 async function check(path, { width = 1280, advertising = true, expected = 1, gpc = false, accept = false, footerSlot = false } = {}) {
   const context = await browser.newContext({ viewport: { width, height: 900 }, serviceWorkers: 'block' });
@@ -32,21 +33,22 @@ async function check(path, { width = 1280, advertising = true, expected = 1, gpc
     }, { advertising, gpc });
 
     const intercepted = [];
+    await context.routeWebSocket('**/*', socket => socket.close());
     await context.route('**/*', route => {
-      const request = route.request(), url = new URL(request.url());
-      if (url.origin === base.origin && ['GET', 'HEAD'].includes(request.method())) return route.continue();
+      const url = new URL(route.request().url());
       if (url.origin + url.pathname === vendor) {
         intercepted.push(url.href);
         return route.fulfill({ contentType: 'text/javascript', body: 'window.__loadedGameAdFixture = true;' });
       }
-      return route.abort();
+      return replaySiteRequest(route, base);
     });
     const page = await context.newPage();
-    await page.goto(new URL(path, base).href, { waitUntil: 'load' });
+    await page.goto(new URL(path, adVisitOrigin).href, { waitUntil: 'load' });
     await page.locator('footer').waitFor();
     if (accept) {
+      const choices = await openAdChoices(page);
       assert.deepEqual(intercepted, [], 'An ad request preceded consent');
-      await page.getByRole('button', { name: 'Accept all', exact: true }).click();
+      await choices.getByRole('button', { name: 'Accept all', exact: true }).click();
     }
     if (expected) {
       await page.waitForFunction(() => window.__loadedGameAdFixture, null, { timeout: 6000 })
@@ -56,7 +58,7 @@ async function check(path, { width = 1280, advertising = true, expected = 1, gpc
       const attributes = await page.locator('script[src*="adsbygoogle.js"]').evaluate(el => ({ async: el.async, crossOrigin: el.crossOrigin }));
       assert.deepEqual(attributes, { async: true, crossOrigin: 'anonymous' }, path + ': standard publisher tag settings');
       await page.waitForTimeout(450);
-      await approachHubAd(page);
+      await approachHubAd(page, false, true);
       const inventory = await page.waitForFunction(() => {
         const slots = document.querySelectorAll('[data-dukb-manual-ad] ins.adsbygoogle').length;
         return slots > 0 && slots === window.adsbygoogle?.length && {
@@ -112,5 +114,5 @@ try {
   }
   console.log('Manual placement counts, declined, pending, GPC, private, footer, query and fragment cases passed');
 } finally {
-  await browser.close();
+  await guard.close();
 }

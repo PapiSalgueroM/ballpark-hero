@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { build } from 'esbuild';
-import { chromium } from './lib/playwrightLoader.mjs';
+import { adVisitOrigin, guardedAdBrowser, openAdChoices, replaySiteRequest } from './lib/playwrightAdReplay.mjs';
 import { approachHubAd, footerClearance } from './lib/hubEndAdCheck.mjs';
 
 const published = process.argv.includes('--published');
@@ -29,7 +29,8 @@ const publicReading = ['/records', '/records/nba-champions'];
 const hubPaths = HUB_NAV.map(hub => hub.route);
 // Soccer Perfect Season also appeared in the host's seven-day most-viewed report.
 const paths = [...new Set([...search, ...host, ...priorHost, ...hubPaths, '/soccer-perfect-season', ...publicReading])];
-const browser = await chromium.launch();
+const guard = await guardedAdBrowser();
+const { browser } = guard;
 const failures = [];
 
 async function session(width, advertising = true, gpc = false) {
@@ -46,24 +47,22 @@ async function session(width, advertising = true, gpc = false) {
   }, { advertising, gpc });
   await context.routeWebSocket('**/*', ws => ws.close());
   await context.route('**/*', route => {
-    const request = route.request(), url = new URL(request.url());
+    const url = new URL(route.request().url());
     if (url.href === publisher) return route.fulfill({ contentType: 'application/javascript',
       body: 'window.__fixturePublisherLoads = (window.__fixturePublisherLoads || 0) + 1;' });
-    if (url.origin === origin.origin && ['GET', 'HEAD'].includes(request.method()) && !url.pathname.startsWith('/__l5e/')) {
-      return route.continue();
-    }
-    return route.abort();
+    return replaySiteRequest(route, origin);
   });
   return context;
 }
 
 async function open(page, path) {
-  await page.goto(new URL(path, origin).href, { waitUntil: 'domcontentloaded' });
+  await page.goto(new URL(path, adVisitOrigin).href, { waitUntil: 'domcontentloaded' });
   await page.locator('#root footer[data-site-chrome]').waitFor({ state: 'attached' });
 }
 
-async function requested(page, previous = 0) {
-  await approachHubAd(page);
+async function requested(page, previous = 0, sameVisit = false) {
+  // The slash-only history update retains the unit we already scrolled to.
+  if (!sameVisit) await approachHubAd(page, false, true);
   await page.waitForFunction(() => document.querySelector('[data-public-footer-ad] ins.adsbygoogle') && window.__fixturePublisherLoads === 1);
   if (page.viewportSize().width >= 1280 && await page.locator('[data-playable-route]').count()) {
     // A game can fetch its guide after its footer mounts. Slow or unavailable
@@ -221,8 +220,7 @@ async function navigation() {
   try {
     const page = await ctx.newPage();
     await open(page, '/');
-    const choices = page.getByRole('region', { name: 'Cookie choices' });
-    await choices.waitFor();
+    const choices = await openAdChoices(page);
     assert.equal(await page.locator(slot).count(), 0);
     assert.equal(await page.evaluate(() => window.__fixturePublisherLoads ?? 0), 0);
     await choices.getByRole('button', { name: 'Accept all', exact: true }).click();
@@ -235,7 +233,7 @@ async function navigation() {
       history.replaceState(history.state, '', '/soccer-career/');
       window.dispatchEvent(new PopStateEvent('popstate', { state: history.state }));
     });
-    await requested(page, home);
+    await requested(page, home, true);
     await page.goBack();
     await page.waitForURL(url => url.pathname === '/');
     const back = await requested(page, home + game);
@@ -248,8 +246,7 @@ async function scrollAndResize(path) {
   try {
     const page = await ctx.newPage();
     await open(page, path);
-    const choices = page.getByRole('region', { name: 'Cookie choices' });
-    await choices.waitFor();
+    const choices = await openAdChoices(page);
     const beforeConsent = await measure(page);
     assert.equal(beforeConsent.modules.length, 0);
     await choices.getByRole('button', { name: 'Accept all', exact: true }).click();
@@ -329,4 +326,4 @@ try {
   } finally { await saves.close(); }
   assert.deepEqual(failures, [], 'Traffic route geometry: ' + failures.join('\n'));
   console.log('PASS: ' + paths.length + ' priority routes at three widths, direct and in-app navigation, consent and exclusion cases. All fills were fixtures.');
-} finally { await browser.close(); }
+} finally { await guard.close(); }
