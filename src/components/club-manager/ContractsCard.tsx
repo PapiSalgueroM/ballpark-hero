@@ -11,6 +11,7 @@ import { expiringDeals } from '@/lib/clubManager';
 import { renewalBlock, renewalLengthOptions, renewContractWithRelegationTerms } from '@/lib/clubManager';
 import { RelegationRenewalOffer, RelegationTermsList } from '@/components/club-manager/RelegationRenewal';
 import { gameWageText, OpeningContractEnd, OpeningContractOption, OpeningLoanTerms } from '@/components/club-manager/OpeningTerms';
+import { RetirementRegister, VeteranTalks } from './VeteranTalks';
 import { CommitmentEstimate, ContractLengthPicker } from '@/components/club-manager/ContractLengthPicker';
 
 /* Round 619 review: what the button says when the engine would refuse, so a
@@ -314,6 +315,8 @@ export function ContractsCard({ career, onRenew, onRenewWithClause, onCommit, on
         </p>
       )}
 
+      {onCommit && <VeteranTalks career={career} onCommit={onCommit} />}
+      <RetirementRegister career={career} />
       {earlyPlayers.length > 0 && (
         <div className="border-t border-border/40 pt-2">
           <p className="mb-1 text-xs leading-relaxed text-muted-foreground">

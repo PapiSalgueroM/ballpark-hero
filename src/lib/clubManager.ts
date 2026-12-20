@@ -64,6 +64,7 @@ import { bindReturn, departReturn, finishReturn, noteReturnTraining, returnAfter
 /* Round 1510: the shared night of a participant and the one match cups. Pure modules: no cycle. */
 import { nightsDoneAt, placeNights, tickingWeeksDone, tickingWeeksIn } from '@/lib/worldNights';
 import { addDays, dateKey, daysBetween, isoDate, parseIsoDate, type CalDate } from '@/lib/calDate';
+import { staysThisSummer, type VeteranTalk } from './clubManagerVeteran';
 import { reviewPotential, potentialReport, type PotentialReview } from './clubManagerPotential';
 import { majorInjuryLabel, matchInjuryLabel, modelMatchInjury, readMajorInjury, readMatchInjury, type MajorInjury, type MatchInjury } from '@/lib/clubManagerInjuries';
 import { OPENING_RESERVES_2026 } from '@/data/clubManagerOpeningReserves2026';
@@ -1960,6 +1961,8 @@ export interface CMPlayer {
   recentGrades?: number[];
   /** Last summer in which the scouts revised this player's development outlook. */
   potentialReview?: PotentialReview;
+  /** A player can agree to put off retirement for one summer in his career. */
+  veteranTalk?: VeteranTalk;
   /** Round 164: the same stat line split by competition, credited at the
    *  same moments the season totals are, so the two can never disagree.
    *  Absent until the player's first match after this existed. */
@@ -28442,7 +28445,8 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
        keepers last and wingers do not. */
     const stillPlaying: CMPlayer[] = [];
     for (const p of aged) {
-      if (Math.random() < retireChance(p.age, p.rating, p.position, eraId, madeUp(p) ? undefined : p.name)) {
+      if (Math.random() < retireChance(p.age, p.rating, p.position, eraId, madeUp(p) ? undefined : p.name)
+        && !staysThisSummer(p, career)) {
         retiredNow.push({ name: p.name, age: p.age, rating: p.rating });
         rosterExits.push({ player: p, kind: 'retire' });
       } else {
