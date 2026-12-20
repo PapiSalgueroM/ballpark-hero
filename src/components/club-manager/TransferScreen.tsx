@@ -3,7 +3,8 @@ import { loanPlanRecordOf } from '@/lib/clubManagerLoanPlan';
 import { matchInjuryLabel } from '@/lib/clubManagerInjuries';
 import { uclDepartureOutlook, uclTransferOutlook } from '@/lib/clubManagerUclRegistration';
 import type { RecruitmentCommit, RecruitmentPick } from '@/lib/clubManagerRecruitment';
-import { normalizeName } from '@/lib/playerSearch';
+import { clubPlayerSearch, type ClubSearchTarget } from '@/lib/clubPlayerSearch';
+import { usePlayerSearchReport } from './usePlayerSearchReport';
 import { cn } from '@/lib/utils';
 import { bannerClearance } from '@/components/club-manager/deskCue';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
@@ -70,7 +71,10 @@ const PRICE_BANDS = [
 ] as const;
 type SortKey = 'rating' | 'value' | 'young' | 'cheap';
 
+const MARKET_PAGE_SIZE = 50;
+
 interface TransferScreenProps {
+  initialSearch?: ClubSearchTarget | null;
   career: CareerState;
   market: MarketPlayer[];
   /* Round 71: the market grew a brain. */
@@ -125,15 +129,18 @@ export function TransferScreen({
   onNegotiate, onOffer, onWalk, onDismissNegotiation, onClause, onLoan,
   onAcceptBid, onRejectBid, onStartBuybackNegotiation, onSetStatus, onLoanOut,
   onProposeTerms, onBuyLoanee, onEndLoanEarly, onRecallLoanee, onSignFreeAgent,
-  deskNote, onClearNote, onCommitLoanPlan, onCommitRecruitment,
+  deskNote, onClearNote, onCommitLoanPlan, onCommitRecruitment, initialSearch,
 }: TransferScreenProps) {
   /* Round 514: the money symbol follows the start option. Shadowing the
      import here is one line instead of a career argument on every call. */
   const money = moneyIn(career);
   const foreignSlots = foreignRosterSlots(career);
   const [filter, setFilter] = useState<PosFilter>('ALL');
-  const [query, setQuery] = useState('');
-  const [mode, setMode] = useState<'buy' | 'sell' | 'news' | 'free'>('buy');
+  const [query, setQuery] = useState(initialSearch?.query ?? '');
+  const [freeSearch, setFreeSearch] = useState(initialSearch?.mode === 'free' ? initialSearch.query : '');
+  const [marketPage, setMarketPage] = useState(0);
+  const queryField = useRef<HTMLInputElement>(null);
+  const [mode, setMode] = useState<'buy' | 'sell' | 'news' | 'free'>(initialSearch?.mode ?? 'buy');
   const [shortlist, setShortlist] = useState<RecruitmentPick | null | false>(false);
   const shortlistOpener = useRef<HTMLButtonElement | null>(null);
   /* Release BS fix: a row's Save opens the board in place of the market list, so Back puts the
@@ -305,17 +312,18 @@ export function TransferScreen({
     && (!/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(maxAskTrimmed) || !Number.isFinite(Number(maxAskTrimmed)));
   const maxAsk = maxAskTrimmed !== '' && !maxAskInvalid ? Number(maxAskTrimmed) : Infinity;
 
+  const lookup = useMemo(() => clubPlayerSearch(query), [query]);
+  const named = useMemo(() => lookup.active ? market.filter(p => lookup.matches(p.name, p.club)) : market,
+    [market, lookup]);
   const filtered = useMemo(() => {
-    const q = normalizeName(query);
     const age = AGE_BANDS.find(b => b.id === ageBand) ?? AGE_BANDS[0];
     const price = PRICE_BANDS.find(b => b.id === priceBand) ?? PRICE_BANDS[0];
-    const list = market
+    const list = named
       .filter(m => filter === 'ALL' || POS_GROUPS[filter].includes(m.position))
       .filter(m => posExact === 'any' || m.position === posExact)
       .filter(m => m.age >= age.lo && m.age <= age.hi)
       .filter(m => leaguePick === 'any' || careerLeagueOf({ clubName: m.club, eraId: career.eraId }).name === leaguePick)
       .filter(m => natPick === 'any' || shownNation(career.eraId, m) === natPick)
-      .filter(m => !q || normalizeName(m.name).includes(q) || normalizeName(m.club).includes(q))
       .map(player => ({ player, approach: transferApproach(career, player) }))
       .filter(({ approach }) => approach.askingFee <= price.max && approach.askingFee <= maxAsk);
     const sorted = [...list];
@@ -323,8 +331,39 @@ export function TransferScreen({
     else if (sortKey === 'value') sorted.sort((a, b) => (b.player.value ?? b.player.price) - (a.player.value ?? a.player.price));
     else if (sortKey === 'young') sorted.sort((a, b) => a.player.age - b.player.age || b.player.rating - a.player.rating);
     else sorted.sort((a, b) => a.approach.askingFee - b.approach.askingFee || b.player.rating - a.player.rating);
-    return sorted.slice(0, 50);
-  }, [market, filter, posExact, ageBand, priceBand, maxAsk, leaguePick, natPick, sortKey, query, career]);
+    return sorted;
+  }, [named, filter, posExact, ageBand, priceBand, maxAsk, leaguePick, natPick, sortKey, career]);
+
+  const maxPage = Math.max(0, Math.ceil(filtered.length / MARKET_PAGE_SIZE) - 1);
+  const page = Math.min(marketPage, maxPage);
+  const start = page * MARKET_PAGE_SIZE;
+  const visible = filtered.slice(start, start + MARKET_PAGE_SIZE);
+  const hidden = named.length - filtered.length;
+  const missing = lookup.active && !named.length;
+  const ours = missing ? career.squad.filter(p => lookup.matches(p.name)) : [];
+  const away = missing ? (career.loanedOut ?? []).filter(loan => lookup.matches(loan.player.name)) : [];
+  const free = missing ? (career.freeAgents ?? []).filter(p => lookup.matches(p.name)) : [];
+  const resetFilters = () => {
+    setFilter('ALL'); setPosExact('any'); setAgeBand('any'); setPriceBand('any');
+    setMaxAskText(''); setLeaguePick('any'); setNatPick('any');
+    setMarketPage(0);
+  };
+  useLayoutEffect(() => {
+    setMarketPage(0);
+    if (marketList.current) marketList.current.scrollTop = 0;
+  }, [query, filter, posExact, ageBand, priceBand, maxAsk, leaguePick, natPick, sortKey]);
+  useLayoutEffect(() => {
+    if (marketList.current) marketList.current.scrollTop = 0;
+  }, [page]);
+  useLayoutEffect(() => {
+    if (initialSearch?.mode !== 'buy') return;
+    queryField.current?.focus({ preventScroll: true });
+    queryField.current?.scrollIntoView?.({ block: 'center' });
+  }, [initialSearch]);
+  usePlayerSearchReport({
+    eraId: career.eraId, phase: 'buy', active: mode === 'buy' && windowOpen && shortlist === false && lookup.active,
+    matches: filtered.length, hidden, closed: !windowOpen, onLoan: away.length, page: page + 1,
+  });
 
   const sellable = useMemo(
     () => [...career.squad].sort((a, b) => b.rating - a.rating),
@@ -449,7 +488,7 @@ export function TransferScreen({
     };
     return <Suspense fallback={<div className="space-y-2"><p role="status">Opening shortlist...</p><button className="min-h-11 min-w-11 px-3 rounded-lg border" onClick={close}>Back</button></div>}>
       <RecruitmentBoard career={career} market={market} initial={shortlist || undefined} onCommit={onCommitRecruitment} onBack={close} onFind={player => {
-        setMode('buy'); setFilter('ALL'); setPosExact('any'); setAgeBand('any'); setPriceBand('any'); setMaxAskText(''); setLeaguePick('any'); setNatPick('any'); setQuery(player.name);
+        setMode('buy'); resetFilters(); setQuery(player.name);
         marketPlace.current = null;
         close();
       }} />
@@ -941,7 +980,7 @@ export function TransferScreen({
         {onSignFreeAgent && (
           <button
             type="button"
-            onClick={() => setMode('free')}
+            onClick={() => { setFreeSearch(''); setMode('free'); }}
             aria-pressed={mode === 'free'}
             className={cn('rounded-lg border py-2 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all',
               mode === 'free' ? 'bg-primary text-primary-foreground border-primary' : 'bg-card border-border text-foreground hover:border-primary')}
@@ -974,7 +1013,7 @@ export function TransferScreen({
               <button
                 key={f}
                 onClick={() => { setFilter(f); setPosExact('any'); }}
-                className={cn('px-2.5 py-1 rounded-full border text-[10px] font-bold transition-all',
+                className={cn('min-h-11 min-w-11 px-2.5 py-1 rounded-full border text-xs font-bold transition-all',
                   filter === f && posExact === 'any' ? 'bg-primary text-primary-foreground border-primary' : 'bg-card border-border text-muted-foreground hover:border-primary')}
               >
                 {f}
@@ -985,7 +1024,7 @@ export function TransferScreen({
             <select
               value={posExact}
               onChange={e => { setPosExact(e.target.value as 'any' | Position); if (e.target.value !== 'any') setFilter('ALL'); }}
-              className="bg-card border border-border rounded-full px-2 py-1 text-[10px] font-bold text-foreground"
+              className="min-h-11 min-w-0 bg-card border border-border rounded-full px-2 py-1 text-xs font-bold text-foreground"
               aria-label="Exact position"
             >
               <option value="any">Exact position…</option>
@@ -996,7 +1035,7 @@ export function TransferScreen({
             <select
               value={ageBand}
               onChange={e => setAgeBand(e.target.value as (typeof AGE_BANDS)[number]['id'])}
-              className="bg-card border border-border rounded-lg px-2 py-1.5 text-[10px] font-bold text-foreground"
+              className="min-h-11 min-w-0 bg-card border border-border rounded-lg px-2 py-1.5 text-xs font-bold text-foreground"
               aria-label="Age range"
             >
               {AGE_BANDS.map(b => <option key={b.id} value={b.id}>{b.label}</option>)}
@@ -1004,7 +1043,7 @@ export function TransferScreen({
             <select
               value={priceBand}
               onChange={e => { setPriceBand(e.target.value as (typeof PRICE_BANDS)[number]['id']); setMaxAskText(''); }}
-              className="bg-card border border-border rounded-lg px-2 py-1.5 text-[10px] font-bold text-foreground"
+              className="min-h-11 min-w-0 bg-card border border-border rounded-lg px-2 py-1.5 text-xs font-bold text-foreground"
               aria-label="Price range"
             >
               {PRICE_BANDS.map(b => <option key={b.id} value={b.id}>{b.label}</option>)}
@@ -1012,7 +1051,7 @@ export function TransferScreen({
             <select
               value={leaguePick}
               onChange={e => setLeaguePick(e.target.value)}
-              className="bg-card border border-border rounded-lg px-2 py-1.5 text-[10px] font-bold text-foreground"
+              className="min-h-11 min-w-0 bg-card border border-border rounded-lg px-2 py-1.5 text-xs font-bold text-foreground"
               aria-label="Selling league"
             >
               <option value="any">Any league</option>
@@ -1021,7 +1060,7 @@ export function TransferScreen({
             <select
               value={natPick}
               onChange={e => setNatPick(e.target.value)}
-              className="bg-card border border-border rounded-lg px-2 py-1.5 text-[10px] font-bold text-foreground"
+              className="min-h-11 min-w-0 bg-card border border-border rounded-lg px-2 py-1.5 text-xs font-bold text-foreground"
               aria-label="Nationality"
               data-nat-filter
             >
@@ -1037,7 +1076,7 @@ export function TransferScreen({
             <select
               value={sortKey}
               onChange={e => setSortKey(e.target.value as SortKey)}
-              className="bg-card border border-border rounded-lg px-2 py-1.5 text-[10px] font-bold text-foreground"
+              className="min-h-11 min-w-0 bg-card border border-border rounded-lg px-2 py-1.5 text-xs font-bold text-foreground"
               aria-label="Sort players"
             >
               <option value="rating">Best first</option>
@@ -1047,7 +1086,7 @@ export function TransferScreen({
             </select>
           </div>
           <div>
-            <label htmlFor="cm-market-max-ask" className="block text-[10px] font-bold text-foreground mb-1">
+            <label htmlFor="cm-market-max-ask" className="block text-xs font-bold text-foreground mb-1">
               Maximum asking price ({currencySymbol(career)}m)
             </label>
             <Input
@@ -1059,21 +1098,41 @@ export function TransferScreen({
               aria-invalid={maxAskInvalid || undefined}
               aria-describedby="cm-market-max-ask-note"
               placeholder="Any asking price"
-              className="min-h-11 bg-card border-border text-sm"
+              className="min-h-11 bg-card border-border text-base"
             />
-            <p id="cm-market-max-ask-note" className="h-4 text-[10px] text-muted-foreground">
+            <p id="cm-market-max-ask-note" className="min-h-4 text-xs text-muted-foreground">
               {maxAskInvalid ? 'Enter a valid amount. No custom ceiling applied.' : 'Blank means no custom ceiling.'}
             </p>
           </div>
           <Input
+            ref={queryField}
             value={query}
             onChange={e => setQuery(e.target.value)}
             placeholder="Search player or club…"
             aria-label="Search player or club"
-            className="bg-card border-border text-sm"
+            className="min-h-11 bg-card border-border text-base"
           />
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+            <p aria-live="polite" aria-atomic="true" className="mr-auto text-muted-foreground">
+              {!visible.length ? '0 results' : visible.length === 1 ? `${start + 1} of ${filtered.length}`
+                : `${start + 1}–${start + visible.length} of ${filtered.length}`}
+              {!!hidden && ` · ${hidden} hidden by filters`}
+            </p>
+            {hidden > 0 && <button type="button" className="min-h-11 px-2 font-semibold text-primary"
+              onClick={() => { resetFilters(); queryField.current?.focus(); }}>Clear filters</button>}
+            {query && <button type="button" className="min-h-11 px-2 font-semibold text-primary"
+              onClick={() => { setQuery(''); queryField.current?.focus(); }}>Clear search</button>}
+            {maxPage > 0 && <nav aria-label="Market results" className="flex items-center gap-2">
+              <button type="button" aria-label="Previous players" disabled={!page}
+                className="min-h-11 rounded-lg border border-border px-3 font-semibold disabled:opacity-50"
+                onClick={() => setMarketPage(page - 1)}>Previous</button>
+              <button type="button" aria-label="Next players" disabled={page === maxPage}
+                className="min-h-11 rounded-lg border border-border px-3 font-semibold disabled:opacity-50"
+                onClick={() => setMarketPage(page + 1)}>Next</button>
+            </nav>}
+          </div>
           <div ref={marketList} className="bg-card border border-border rounded-xl p-2 max-h-96 overflow-y-auto">
-            {filtered.map(({ player: m, approach }) => {
+            {visible.map(({ player: m, approach }) => {
               const packageQuote = buyoutPackage(m, career.season);
               const clause = packageQuote?.total ?? null;
               const canLoan = loanEligible(career, m) && loansUsed < 2;
@@ -1148,7 +1207,15 @@ export function TransferScreen({
               );
             })}
             {filtered.length === 0 && (
-              <p className="text-xs text-muted-foreground text-center py-4">No players match your search.</p>
+              <div className="space-y-2 break-words py-3 text-center text-xs text-muted-foreground">
+                <p>No players match your search.</p>
+                {ours.map(p => <p key={p.id}>{p.name} · Already in your squad</p>)}
+                {away.map(({ player, club }) => <p key={player.id}>{player.name} · Out on loan at {club}</p>)}
+                {free.length > 0 && onSignFreeAgent && <button type="button" className="min-h-11 rounded-lg border border-border px-3 font-semibold text-primary"
+                  onClick={() => { setFreeSearch(query); setMode('free'); }}>View free agents ({free.length})</button>}
+                {missing && !ours.length && !away.length && !(free.length && onSignFreeAgent) &&
+                  <p>This market reflects your starting era and transfers. Try a surname or club.</p>}
+              </div>
             )}
           </div>
           {career.squad.length >= 30 && (
@@ -1159,7 +1226,7 @@ export function TransferScreen({
         <ClosedWindowBusiness career={career} />
       ))}
 
-      {mode === 'free' && <FreeAgentPool career={career} onSignFreeAgent={onSignFreeAgent} />}
+      {mode === 'free' && <FreeAgentPool career={career} initialQuery={freeSearch} onSignFreeAgent={onSignFreeAgent} />}
 
       {mode === 'sell' && (
         <div className="space-y-2">

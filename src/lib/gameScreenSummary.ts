@@ -29,6 +29,17 @@ export function gameScreenSummary(game: string, context: unknown) {
   const path = context.path.replace(/\/$/, '');
   const s = context.gameScreen;
   const details: string[] = [];
+  if (path === '/club-manager' && ['club-manager', 'Club Manager', 'site'].includes(game)) {
+    const screen = label(s.phase, { squad: 'Squad', buy: 'Transfer market', free: 'Free agents' });
+    if (!screen || s.searchActive !== true) return null;
+    if (between(s.startYear, 1800, 2100)) details.push(`Started in ${s.startYear}`);
+    if (between(s.matches, 0, 100000)) details.push(s.matches === 0 ? 'No results' : `${s.matches} found`);
+    if (between(s.hidden, 1, 100000)) details.push(`${s.hidden} hidden by filters`);
+    if (between(s.onLoan, 1, 1000)) details.push(`${s.onLoan} out on loan`);
+    if (between(s.page, 2, 2000)) details.push(`Page ${s.page}`);
+    if (s.closed === true) details.push('Transfer window closed');
+    return { title: 'Club Manager search', heading: `Player search · ${screen}`, details: details.join(' · ') };
+  }
   if (path === '/squad-deal' && ['squad-deal', 'Squad Deal', 'site'].includes(game)) {
     const phase = label(s.phase, { config: 'Setup', loading: 'Loading players', draft: 'Draft', extras: 'Extras', done: 'Results' });
     if (!phase) return null;

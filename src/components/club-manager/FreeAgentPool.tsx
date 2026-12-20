@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { clubPlayerSearch } from '@/lib/clubPlayerSearch';
+import { usePlayerSearchReport } from './usePlayerSearchReport';
 import { cn } from '@/lib/utils';
 import { freeAgentBlock, freeAgentTerms, freeAgentsAtCurrentRatings, moneyIn, negotiableLengths } from '@/lib/clubManager';
 import { CommitmentEstimate, ContractLengthPicker } from '@/components/club-manager/ContractLengthPicker';
@@ -25,24 +27,42 @@ const FREE_AGENT_REASON: Record<FreeAgent['reason'], string> = {
 };
 
 interface FreeAgentPoolProps {
+  initialQuery?: string;
   career: CareerState;
   onSignFreeAgent?: (name: string, years?: number) => void;
 }
 
 /** The existing pool and engine quote, shared by the contracts and transfer desks. */
-export function FreeAgentPool({ career, onSignFreeAgent }: FreeAgentPoolProps) {
+export function FreeAgentPool({ career, onSignFreeAgent, initialQuery = '' }: FreeAgentPoolProps) {
+  const [query, setQuery] = useState(initialQuery);
+  const lookup = clubPlayerSearch(query);
+  const pool = onSignFreeAgent ? freeAgentsAtCurrentRatings(career) : [];
+  const found = pool.map((agent, index) => ({ agent, index })).filter(({ agent }) => lookup.matches(agent.name));
+  const field = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => {
+    if (!initialQuery) return;
+    field.current?.focus({ preventScroll: true });
+    field.current?.scrollIntoView?.({ block: 'center' });
+  }, [initialQuery]);
+  usePlayerSearchReport({
+    eraId: career.eraId, phase: 'free', active: !!onSignFreeAgent && lookup.active,
+    matches: found.length, closed: career.transferWindow === null,
+  });
   const [lengths, setLengths] = useState<Record<string, number>>({});
   if (!onSignFreeAgent) return null;
   const money = moneyIn(career);
-  const pool = freeAgentsAtCurrentRatings(career);
   return (
     <section aria-label="Free agents" className="mt-3 pt-2 border-t border-border/40">
       <div className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1">
         Free agents{career.transferWindow === null ? ', and the window being shut does not stop these' : ''}
       </div>
+      {(pool.length > 0 || query) && <input ref={field} type="search" aria-label="Find a free agent" value={query}
+        placeholder="Find a free agent" onChange={event => setQuery(event.target.value)}
+        className="mb-2 min-h-11 w-full rounded-lg border border-border bg-background px-3 text-base" />}
+      {lookup.active && <p role="status" className="text-xs text-muted-foreground">{found.length} of {pool.length} free agents</p>}
       {pool.length === 0 && <p className="text-xs text-muted-foreground">No free agents available right now.</p>}
       <div className="max-h-80 overflow-y-auto">
-        {pool.map((f, i) => {
+        {found.map(({ agent: f, index: i }) => {
           const options = negotiableLengths(f.age);
           const years = options.includes(lengths[f.name]) ? lengths[f.name] : undefined;
           const block = freeAgentBlock(career, f, years);

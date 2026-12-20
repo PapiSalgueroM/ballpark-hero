@@ -7,6 +7,7 @@ import type { MidSeasonEntry } from '@/lib/clubManagerCalendar';
 import { ChevronRight, ChevronLeft, Trophy, Briefcase } from 'lucide-react';
 import { useClubManager } from '@/hooks/useClubManager';
 import { clubManagerSeasonReport } from '@/lib/clubManagerSeasonReport';
+import type { ClubSearchTarget } from '@/lib/clubPlayerSearch';
 import { registerClubManagerReport } from '@/lib/reportContext';
 import type { HubTab } from '@/hooks/useClubManager';
 import {
@@ -295,6 +296,10 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
   /* Round 782: the pre match card's shortcut to the shootout order asks the
      tactics tab to open that tile on arrival; the tab hands the request back. */
   const [tacticsTile, setTacticsTile] = useState<'shootout' | 'setpieces' | null>(null);
+  const [transferSearch, setTransferSearch] = useState<ClubSearchTarget | null>(null);
+  useEffect(() => {
+    if (g.activeTab !== 'transfers' || g.phase !== 'hub') setTransferSearch(null);
+  }, [g.activeTab, g.phase]);
   /* Round 1597 review fix: each press of the hub's deals line, and the last one the desk has answered (DeskInView). */
   const [deskJump, setDeskJump] = useState(0);
   const deskServed = useRef(0);
@@ -1380,7 +1385,9 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
             <button type="button" className="min-h-11 w-full rounded-xl border border-border bg-card px-3 text-sm font-semibold hover:border-primary"
               onClick={() => setDeskJump(n => n + 1)}>Contracts · Renew or extend a deal</button>
             {c.premierLeagueReserves && <ScreenLoading><PremierLeagueReserves career={c} onCommit={g.commitClubAction} /></ScreenLoading>}
-            <ScreenLoading><SquadScreen squad={c.squad} xiIds={c.xiIds} eraId={c.eraId} captainId={c.setPieces?.captain ?? null} career={c} onShirtNumber={g.setShirtNumber} /></ScreenLoading>
+            <ScreenLoading><SquadScreen market={g.market}
+              onSearchTransfers={target => { setTransferSearch(target); g.setActiveTab('transfers'); }}
+              squad={c.squad} xiIds={c.xiIds} eraId={c.eraId} captainId={c.setPieces?.captain ?? null} career={c} onShirtNumber={g.setShirtNumber} /></ScreenLoading>
             {/* Round 193: the contracts desk, built in Round 105 and never
                mounted until now, so renewals were unreachable for 88 rounds.
                Plain renewal or the cheaper clause deal, and every clause you
@@ -1425,6 +1432,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
           <ScreenLoading><TransferScreen
             career={c}
             market={g.market}
+            initialSearch={transferSearch}
             onSignFreeAgent={g.signFree}
             onNegotiate={g.negotiate}
             onOffer={g.offer}
