@@ -38,11 +38,13 @@ function deferred() {
 
 const cases = [
   { name: 'accepted after nine seconds', elapsed: 9_000, provider: () => providerReply('true'), emailed: true, warnings: [] },
+  { name: 'accepted at the old deadline', elapsed: 12_000, provider: () => providerReply(true), emailed: true, warnings: [] },
+  { name: 'accepted just before the new deadline', elapsed: 29_999, provider: () => providerReply('true'), emailed: true, warnings: [] },
   { name: 'HTTP rejection', provider: () => providerReply(true, 429), warnings: [emailFailure('http_rejected', 429)] },
   { name: 'provider declined', provider: () => providerReply('false'), warnings: [emailFailure('provider_declined', 200)] },
   { name: 'malformed JSON', provider: () => new Response('Not valid JSON'), warnings: [emailFailure('malformed_response', 200)] },
   { name: 'missing success flag', provider: () => providerReply(undefined), warnings: [emailFailure('malformed_response', 200)] },
-  { name: 'provider timeout', elapsed: 12_000, provider: () => providerReply(true), warnings: [emailFailure('timeout')] },
+  { name: 'provider timeout', elapsed: 30_000, provider: () => providerReply(true), warnings: [emailFailure('timeout')] },
   {
     name: 'provider network error',
     provider: () => { throw new TypeError('Private network detail'); },
@@ -146,7 +148,7 @@ for (const scenario of cases) {
       assert.deepEqual(await response.json(), { ok: true, emailed: null }, scenario.name);
       assert.deepEqual(events, ['insert', 'provider'], scenario.name);
       assert.equal(background.length, 1, scenario.name + ': mail task must outlive the response');
-      assert.equal(timeoutMs, 12_000, scenario.name + ': provider budget');
+      assert.equal(timeoutMs, 30_000, scenario.name + ': provider budget');
     }
   } finally {
     if ((scenario.elapsed ?? 0) >= timeoutMs) {

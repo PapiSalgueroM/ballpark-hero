@@ -187,6 +187,7 @@ console.log('4) The privacy page says what the report flow already sends');
   const DISCLOSE = {
     path: /the page/i, date: /date in Eastern Time/i, submittedAt: /time in UTC/i,
     source: /which Report button/i, contextTruncated: /shortened/i, diagnostics: /diagnostics/i,
+    renderFailure: /error type[^.]+script filename, line and column/i,
     build: /build filename/i, viewport: /viewport size/i, width: /viewport size/i, height: /viewport size/i,
     pixelRatio: /pixel ratio/i, timezone: /timezone|time zone/i, browser: /user agent/i, language: /language/i,
   };

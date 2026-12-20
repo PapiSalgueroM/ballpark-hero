@@ -548,7 +548,7 @@ async function fetchWorldCupSets(signal: AbortSignal): Promise<{ all: Set<string
         keys.push('andrew robertson');
       } else if (normalizeName(r.nationality ?? '') === 'south korea') {
         // Both started against Brazil in 2022. Only bridge the recorded squad and market spellings.
-        // https://site.api.espn.com/apis/site/v2/sports/soccer/fifa.world/summary?event=633840
+        // ESPN, Brazil v South Korea, 5 December 2022. https://www.espn.com/soccer/match/_/gameId/633840
         if (key === 'son heung-min') keys.push('heung-min son');
         if (key === 'kim min-jae') keys.push('min-jae kim');
       }

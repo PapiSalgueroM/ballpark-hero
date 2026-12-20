@@ -14,7 +14,7 @@ const prompts = new Map([
   ['Wrong info', 'Name the player or team, season and correction. Include a source if you know one.'],
   ['Bug', 'Which screen were you on, what did you try and what happened instead?'],
   ['Display or controls', 'Which button or screen was hard to use? What happened when you tried it?'],
-  ['Save or load', 'Which season and save slot? What did you see after loading or refreshing?'],
+  ['Save or load', 'What changed after loading or refreshing? Include the season or save slot if you have one.'],
   ['Gameplay', 'Which mode and round or season? What happened after your last move?'],
   ['Scoring', 'Which round, score and action? What score did you expect?'],
   ['Typo', 'Where did you see the text and what should it say?'],
