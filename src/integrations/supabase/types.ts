@@ -7430,6 +7430,8 @@ export type Database = {
           status: string
           verified_at: string | null
           verified_by: string | null
+          verified_build: string | null
+          duplicate_of: string | null
           created_at: string
           description: string
           game_context: Json | null
@@ -7449,6 +7451,8 @@ export type Database = {
           status?: string
           verified_at?: string | null
           verified_by?: string | null
+          verified_build?: string | null
+          duplicate_of?: string | null
           created_at?: string
           description: string
           game_context?: Json | null
@@ -7468,6 +7472,8 @@ export type Database = {
           status?: string
           verified_at?: string | null
           verified_by?: string | null
+          verified_build?: string | null
+          duplicate_of?: string | null
           created_at?: string
           description?: string
           game_context?: Json | null
@@ -7478,7 +7484,15 @@ export type Database = {
           resolved?: boolean
           resolved_at?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "question_reports_duplicate_of_fkey"
+            columns: ["duplicate_of"]
+            isOneToOne: false
+            referencedRelation: "question_reports"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       rarity_round_guesses: {
         Row: {

@@ -13,7 +13,7 @@ export function ReportOverview({ rows, now, reason, setReason }: Props) {
     <section aria-label="Report breakdown" className="mb-4 rounded-xl border border-border bg-card p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold">Reports by reason</h2>
-        <span className="text-xs text-muted-foreground">Across {rows.length} reports before choosing a reason</span>
+        <span className="text-xs text-muted-foreground">Across {rows.length} {rows.length === 1 ? 'report' : 'reports'} before choosing a reason</span>
       </div>
       <dl className="my-3 grid grid-cols-3 gap-2 text-xs text-muted-foreground">
         {([

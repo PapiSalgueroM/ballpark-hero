@@ -4,10 +4,10 @@ import type { Tables } from '@/integrations/supabase/types';
 import { fetchAllRows } from '@/lib/fetchAllRows';
 
 type Comment = Tables<'question_report_comments'>;
-type Review = Pick<Tables<'question_reports'>, 'id' | 'assigned_to' | 'verified_at' | 'verified_by' | 'status' | 'fix_ref'> & { reopen_count?: number };
+type Review = Pick<Tables<'question_reports'>, 'id' | 'assigned_to' | 'verified_at' | 'verified_by' | 'status' | 'fix_ref'> & { reopen_count?: number; verified_build?: string | null; duplicate_of?: string | null };
 type Props = {
   report: Review;
-  onSaved: (update: Pick<Review, 'assigned_to' | 'verified_at' | 'verified_by'>) => void;
+  onSaved: (update: Pick<Review, 'assigned_to' | 'verified_at' | 'verified_by' | 'verified_build'>) => void;
   busy: boolean;
 };
 const classes = 'min-h-11 rounded-lg border border-border bg-background px-3 text-sm disabled:opacity-50';
@@ -25,6 +25,10 @@ export function ReportReview({ report, onSaved, busy }: Props) {
   const draft = useRef<{ id: string; body: string } | null>(null);
   const canVerify = report.status === 'fixed' && Boolean(report.fix_ref?.trim());
   const disabled = busy || pending;
+  const [build, setBuild] = useState('');
+  const tracksBuild = 'verified_build' in report;
+  const needsBuild = tracksBuild && !report.verified_at;
+  const buildReady = !needsBuild || /[a-z0-9]/i.test(build.trim());
 
   useEffect(() => {
     let active = true;
@@ -37,10 +41,15 @@ export function ReportReview({ report, onSaved, busy }: Props) {
         setReading(error ? 'failed' : 'ready');
       }).catch(() => { if (active) setReading('failed'); });
     return () => { active = false; };
-  }, [report.id, report.reopen_count, retry]);
+  }, [report.id, report.reopen_count, report.duplicate_of, report.verified_at, retry]);
+
+  useEffect(() => {
+    setBuild('');
+    setMessage('');
+  }, [report.status, report.fix_ref, report.reopen_count]);
 
   const save = async (action: 'assign' | 'verify' | 'comment') => {
-    if (inFlight.current || disabled) return;
+    if (inFlight.current || disabled || (action === 'verify' && !buildReady)) return;
     inFlight.current = true;
     setPending(true);
     setMessage('Saving…');
@@ -63,7 +72,8 @@ export function ReportReview({ report, onSaved, busy }: Props) {
       } else {
         const assignment = action === 'assign';
         const patch = assignment ? { assigned_to: assignee.trim() || null }
-          : { verified_at: report.verified_at ? null : new Date().toISOString() };
+          : { verified_at: report.verified_at ? null : new Date().toISOString(),
+            ...(tracksBuild ? { verified_build: report.verified_at ? null : build.trim() } : {}) };
         const write = supabase.from('question_reports').update(patch).eq('id', report.id);
         if (assignment) {
           if (report.assigned_to) write.eq('assigned_to', report.assigned_to);
@@ -71,13 +81,21 @@ export function ReportReview({ report, onSaved, busy }: Props) {
         } else {
           if (!canVerify) throw new Error();
           write.eq('status', 'fixed').eq('fix_ref', report.fix_ref!);
+          if (report.reopen_count !== undefined) write.eq('reopen_count', report.reopen_count);
           if (report.verified_at) write.eq('verified_at', report.verified_at);
           else write.is('verified_at', null);
         }
-        const { data, error } = await write.select('assigned_to, verified_at, verified_by').maybeSingle();
+        // A wildcard keeps older deployments working before the build column lands.
+        const { data, error } = await write.select('*').maybeSingle();
         if (error || !data) throw new Error();
         if (assignment) setAssignee(data.assigned_to ?? '');
-        onSaved(data);
+        else {
+          if (Boolean(data.verified_at) === Boolean(report.verified_at)) throw new Error();
+          if (needsBuild && data.verified_build !== build.trim()) throw new Error();
+          setBuild('');
+        }
+        onSaved({ assigned_to: data.assigned_to, verified_at: data.verified_at, verified_by: data.verified_by,
+          ...(tracksBuild ? { verified_build: data.verified_build } : {}) });
       }
       setMessage('Saved');
     } catch {
@@ -105,7 +123,14 @@ export function ReportReview({ report, onSaved, busy }: Props) {
         <div className="space-y-2 text-sm">
           <p>{report.verified_at ? 'Verified on ' + new Date(report.verified_at).toLocaleString()
             : 'Check the fix on the released game before verifying it.'}</p>
-          <button className={classes} type="button" disabled={disabled} onClick={() => void save('verify')}>
+          {report.verified_at && tracksBuild && <p className="break-words">
+            {report.verified_build ? 'Tested build · ' + report.verified_build : 'Build unavailable for this earlier review.'}
+          </p>}
+          {needsBuild && <label className="block text-xs">Tested release or commit
+            <input className={classes + ' mt-1 block w-full'} placeholder="Release tag or commit SHA" maxLength={96}
+              value={build} disabled={disabled} onChange={e => { setBuild(e.target.value); setMessage(''); }} />
+          </label>}
+          <button className={classes} type="button" disabled={disabled || !buildReady} onClick={() => void save('verify')}>
             {report.verified_at ? 'Remove verification' : 'Mark fix verified'}
           </button>
         </div>

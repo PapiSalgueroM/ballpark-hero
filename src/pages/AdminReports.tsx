@@ -6,6 +6,7 @@ import type { Tables } from '@/integrations/supabase/types';
 import { LogOut, Loader2, Flag } from 'lucide-react';
 import { fetchAllRows } from '@/lib/fetchAllRows';
 import { ReopenReport } from '@/components/admin/ReopenReport';
+import { ReportDuplicates } from '@/components/admin/ReportDuplicates';
 import { ReportReview } from '@/components/admin/ReportReview';
 import { ReportOverview } from '@/components/admin/ReportOverview';
 import { groupFooterReports } from '@/lib/reportOverview';
@@ -182,17 +183,21 @@ const AdminReports = () => {
      screen that said "saved" over zero rows would be lying. */
   const save = async (report: Report, field: SaveField, patch: Record<string, unknown>, onSaved?: () => void): Promise<boolean> => {
     say(report.id, field, 'Saving...');
-    const { data, error } = await supabase
-      .from('question_reports' as any)
-      .update(patch as any)
-      .eq('id', report.id)
-      .select('id') as any;
+    const update = supabase.from('question_reports').update(patch).eq('id', report.id).select('id');
+    if (field === 'status' && 'duplicate_of' in report) {
+      update.eq('status', report.status).eq('reopen_count', report.reopen_count);
+      if (report.duplicate_of) update.eq('duplicate_of', report.duplicate_of);
+      else update.is('duplicate_of', null);
+    }
+    const { data, error } = await update;
     if (error) {
       say(report.id, field, `Not saved: ${error.message}`);
       return false;
     }
     if (!data?.length) {
-      say(report.id, field, 'Not saved: the database took nothing. Are you still signed in as admin?');
+      say(report.id, field, field === 'status' && 'duplicate_of' in report
+        ? 'Not saved. Reload this report to check for another reviewer’s changes.'
+        : 'Not saved: the database took nothing. Are you still signed in as admin?');
       return false;
     }
     onSaved?.();
@@ -200,8 +205,12 @@ const AdminReports = () => {
       if (row.id !== report.id) return row;
       const next = { ...row, ...patch };
       // The database revokes verification if the fix or status changes.
-      return next.status !== row.status || next.fix_ref !== row.fix_ref
-        ? { ...next, verified_at: null, verified_by: null } : next;
+      if (next.status !== row.status && row.duplicate_of) next.duplicate_of = null;
+      if (next.status !== row.status || next.fix_ref !== row.fix_ref) {
+        next.verified_at = next.verified_by = null;
+        if ('verified_build' in row) next.verified_build = null;
+      }
+      return next;
     }));
     say(report.id, field, 'Saved');
     return true;
@@ -291,7 +300,7 @@ const AdminReports = () => {
       if (emailStatusFilter !== 'all' && emailStatusOf(report.emailed) !== emailStatusFilter) return false;
       if (words.length === 0) return true;
       const text = [
-        report.description, report.game_type, report.id, report.assigned_to, report.admin_note, report.fix_ref, JSON.stringify(report.game_context),
+        report.description, report.game_type, report.id, report.assigned_to, report.admin_note, report.fix_ref, report.verified_build, report.duplicate_of, JSON.stringify(report.game_context),
       ].join(' ').toLowerCase();
       return words.every((word) => text.includes(word));
     });
@@ -375,7 +384,7 @@ const AdminReports = () => {
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Description, game context, note or fix reference"
+              placeholder="Description, game, note, fix, build or ID"
               className="mt-1 block min-h-11 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground"
             />
           </label>
@@ -593,6 +602,11 @@ const AdminReports = () => {
                     </span>
                   )}
                   {report.verified_at && <span className="text-xs text-correct">Fix verified</span>}
+                  {report.verified_at && report.verified_build && <span className="break-all text-xs">Build {report.verified_build}</span>}
+                  {report.duplicate_of && (
+                    <Link to={{ pathname: '/admin/reports', hash: '#report=' + report.duplicate_of }}
+                      className="py-2 text-xs text-primary underline">View original</Link>
+                  )}
                   {priority && (
                     <span className={cn('text-xs px-2 py-0.5 rounded capitalize', PRIORITY_STYLE[priority])}>
                       {priority}
@@ -662,7 +676,8 @@ const AdminReports = () => {
                 {closed && withReopens && (
                   <ReopenReport report={report} busy={noteSaving || statusSaving || unsavedNote}
                     onSaved={patch => {
-                      setReports(prev => prev.map(row => row.id === report.id ? { ...row, ...patch } : row));
+                      setReports(prev => prev.map(row => row.id === report.id ? { ...row, ...patch,
+                        ...('duplicate_of' in row ? { duplicate_of: null, verified_build: null } : {}) } : row));
                       toast.success('Report reopened. Evidence saved in private review.');
                       if (!reportId) activeFilterRef.current?.focus({ preventScroll: true });
                       else backToQueueRef.current?.focus({ preventScroll: true });
@@ -718,6 +733,10 @@ const AdminReports = () => {
                     {message}
                   </p>
                 ))}
+                {reportId && 'duplicate_of' in report && (
+                  <ReportDuplicates report={report} reports={reports} busy={noteSaving || statusSaving || unsavedNote || !!loadError}
+                    onSaved={patch => setReports(prev => prev.map(row => row.id === report.id ? { ...row, ...patch } : row))} />
+                )}
                 {reportId && 'assigned_to' in report && (
                   <ReportReview report={report} busy={noteSaving || statusSaving || unsavedNote}
                     onSaved={patch => setReports(prev => prev.map(row => row.id === report.id ? { ...row, ...patch } : row))} />

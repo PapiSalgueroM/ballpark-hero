@@ -38,8 +38,10 @@ it('uses conditional writes and shows server verification only for saved fixes',
   expect(mock.is).toHaveBeenCalledWith('verified_at', null);
   view.rerender(<ReportReview report={{ ...report, ...verified }} onSaved={save} busy />);
   expect(view.getByText('Remove verification')).toBeDisabled();
+  await waitFor(() => expect(view.queryByText('Loading comments…')).toBeNull());
   view.rerender(<ReportReview report={{ ...report, fix_ref: null }} onSaved={save} busy={false} />);
   expect(view.queryByText('Mark fix verified')).toBeNull();
+  await waitFor(() => expect(view.queryByText('Loading comments…')).toBeNull());
 });
 
 it('preserves a refused assignment and does not claim another reviewer’s work', async () => {
@@ -73,4 +75,45 @@ it('retries an unconfirmed comment under one id and reloads the private thread',
   expect(mock.insert.mock.calls[0][0].id).toBeTruthy();
   expect(mock.insert.mock.calls[0][0]).toEqual(mock.insert.mock.calls[1][0]);
   expect(await view.findByText('Check save')).toBeVisible();
+});
+
+it('requests the tested build on upgraded databases and checks it against the server receipt', async () => {
+  const save = vi.fn();
+  const modern = { ...report, verified_build: null, reopen_count: 2 };
+  const view = render(<ReportReview report={modern} onSaved={save} busy={false} />);
+  const button = view.getByText('Mark fix verified');
+  const input = view.getByLabelText('Tested release or commit');
+  expect(button).toBeDisabled();
+  fireEvent.change(input, { target: { value: '  -- ' } });
+  expect(button).toBeDisabled();
+  fireEvent.change(input, { target: { value: '  v2.15 ' } });
+  fireEvent.click(button);
+  await view.findByText(/Not saved/);
+  expect(input).toHaveValue('  v2.15 ');
+  expect(save).not.toHaveBeenCalled();
+  expect(mock.eq).toHaveBeenCalledWith('reopen_count', 2);
+  expect(mock.update).toHaveBeenCalledWith({ verified_at: expect.any(String), verified_build: 'v2.15' });
+  const receipt = { ...verified, verified_build: 'v2.15' };
+  mock.result.mockResolvedValueOnce({ data: receipt, error: null });
+  fireEvent.click(button);
+  await waitFor(() => expect(save).toHaveBeenCalledWith(receipt));
+  view.rerender(<ReportReview report={{ ...modern, ...receipt }} onSaved={save} busy={false} />);
+  expect(view.getByText('Tested build · v2.15')).toBeVisible();
+  expect(view.queryByLabelText('Tested release or commit')).toBeNull();
+  mock.result.mockResolvedValueOnce({ data: modern, error: null });
+  fireEvent.click(view.getByText('Remove verification'));
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+  expect(mock.update).toHaveBeenLastCalledWith({ verified_at: null, verified_build: null });
+  expect(mock.eq).toHaveBeenCalledWith('verified_at', receipt.verified_at);
+});
+
+it('never assumes which build an older verification covered or reuses a draft after a reference change', async () => {
+  const modern = { ...report, verified_build: null };
+  const view = render(<ReportReview report={{ ...modern, ...verified }} onSaved={vi.fn()} busy={false} />);
+  expect(view.getByText(/Build unavailable/)).toBeVisible();
+  view.rerender(<ReportReview report={modern} onSaved={vi.fn()} busy={false} />);
+  fireEvent.change(view.getByLabelText('Tested release or commit'), { target: { value: 'build-91' } });
+  view.rerender(<ReportReview report={{ ...modern, fix_ref: 'a different fix' }} onSaved={vi.fn()} busy={false} />);
+  await waitFor(() => expect(view.getByLabelText('Tested release or commit')).toHaveValue(''));
+  expect(view.getByText('Mark fix verified')).toBeDisabled();
 });
