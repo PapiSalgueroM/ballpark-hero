@@ -623,10 +623,9 @@ console.log('4) An old save, from before slots: slot 1, and reading writes nothi
 section = 4;
 store.clear();
 clearCareer();
-/* Second review: a save that has been played in, four seasons and fifteen
-   matches of Everton with real meetings in its h2h, written by the engine's own
-   saveCareer (the branch's engine differs from main's by one export keyword,
-   so these are the bytes main writes for the same play). */
+/* An actual Everton career saved by the engine without a slot index.
+   Four seasons plus fifteen matches do not always produce a seventh
+   meeting. Play on within season five when necessary to exercise parking. */
 pinGeneratedIds(0, 99, 0);
 reseed(0, 99);
 let lived = startCareer('Everton');
@@ -640,6 +639,19 @@ for (let k = 0; k < 4; k++) {
 pinGeneratedIds(0, 103, 2);
 reseed(0, 103);
 for (let i = 0; i < 15; i++) lived = playNextEntry(lived, { skipHalftime: true }).state;
+function hasSeventhMeeting(rows) {
+  const count = new Map();
+  return rows.some(({ opp }) => {
+    count.set(opp, (count.get(opp) ?? 0) + 1);
+    return count.get(opp) > 6;
+  });
+}
+for (let i = 0; i < 140 && !hasSeventhMeeting(lived.h2h ?? []); i++) {
+  if (lived.boardConfidence < 35) lived = { ...lived, boardConfidence: 55 };
+  const entry = playNextEntry(lived, { skipHalftime: true });
+  lived = entry.state;
+  if (entry.kind === 'seasonOver') break;
+}
 saveCareer(lived);
 const oldBytes = store.get(SAVE_KEY);
 const oldH2h = (lived.h2h ?? []).length;
@@ -662,10 +674,13 @@ else {
   if (!ok1 || !ok2 || !back) fail(`the trip through slot 2 did not come back (${ok1}, ${ok2}, ${!!back})`, 'roundtrip');
   else {
     if (digest(back) !== digest(oldOpened)) fail(`the old save came back changed at ${firstPath(JSON.parse(digest(oldOpened)), JSON.parse(digest(back)))}`, 'roundtrip');
-    const last6 = c => { const by = {}; for (const h of c.h2h ?? []) (by[h.opp] ??= []).push(JSON.stringify(h)); return JSON.stringify(Object.keys(by).sort().map(k => [k, by[k].slice(-6)])); };
-    if (last6(back) !== last6(oldOpened)) fail('the old save came back without the last six meetings per opponent', 'roundtrip');
+    // Derive the expected contents independently, including the order
+    // between opponents and the absence of every older meeting.
+    const rows = oldOpened.h2h ?? [];
+    const expected = rows.filter((row, i) => rows.slice(i + 1).filter(other => other.opp === row.opp).length < 6);
+    if (JSON.stringify(back.h2h) !== JSON.stringify(expected)) fail('the old save came back without the exact last six meetings per opponent', 'roundtrip');
     if ((back.h2h ?? []).length >= oldH2h) fail(`the fixture never reaches the lean cut (h2h ${oldH2h} -> ${(back.h2h ?? []).length})`, 'fixture');
-    console.log(`   through slot 2 and back: equal but h2h ${digest(back) === digest(oldOpened)}, h2h ${oldH2h} -> ${(back.h2h ?? []).length} rows, last six per opponent kept ${last6(back) === last6(oldOpened)}`);
+    console.log(`   through slot 2 and back: equal but h2h ${digest(back) === digest(oldOpened)}, h2h ${oldH2h} -> ${(back.h2h ?? []).length} rows, last six per opponent kept ${JSON.stringify(back.h2h) === JSON.stringify(expected)}`);
   }
 }
 
