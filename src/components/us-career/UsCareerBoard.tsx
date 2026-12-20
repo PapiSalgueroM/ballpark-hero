@@ -1394,8 +1394,13 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     });
   };
 
+  const earlyRetirement = sport.hall?.retirement.retireAfterFirstSeason === true;
+  const canRetire = career && !career.retired && career.seasons.length >= (earlyRetirement ? 1 : 6);
   const retireNow = () => {
-    if (!career) return;
+    // Another tab may have advanced this career while the confirmation was open.
+    if (!career || !canRetire || careerSaveMoved(true)) return;
+    setMarketTalk(null);
+    extDeclinedRef.current = false;
     const c: CareerState = JSON.parse(JSON.stringify(career));
     /* Round 1039: 'Hang them up now' writes the last season played as the last.
        With no Hall bound (the parity replay) the save stays the old one. */
@@ -1406,14 +1411,10 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     persist(c, 'retired', teamQuality);
   };
 
-  /* Round 1569: the market and the extension talk with no offer are never a
-     dead end. A veteran (the six seasons Hang them up now waits for) can
-     retire from either, through the same confirmation, and the retirement
-     is the full one: the card, the Hall ballot and the coaching start. The
-     talk is dropped first so the save carries no market for a retired man. */
-  const retireFromMarket = (label: string): ReactNode => (!career || career.seasons.length < 6) ? null : (
+  // Declining the confirmation leaves the current contract offer open.
+  const retireFromMarket = (label: string): ReactNode => !canRetire ? null : (
     <div data-career-market-retire="" className="mt-2 flex justify-center">
-      <USCareerActionConfirm action="retire" sport={sport.label} onConfirm={() => { setMarketTalk(null); extDeclinedRef.current = false; retireNow(); }}>
+      <USCareerActionConfirm action="retire" sport={sport.label} onConfirm={retireNow}>
         <button type="button" className="min-h-11 min-w-11 rounded-full px-4 text-xs font-semibold text-muted-foreground hover:text-destructive">{label}</button>
       </USCareerActionConfirm>
     </div>
@@ -2229,7 +2230,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
           <ExtensionCard talk={extTalk} seasonWord={sport.seasonWord} onPush={pushExt} onSign={signExt} onDecline={declineExt} wheel={marketTalk?.wheel} onWheelContinue={acknowledgeMarket} odds={extensionMarketProbabilities(sport.extPushArgs(career, Math.random))}
             why={extTalk.offer || extTalk.pulled ? null : noOfferWhy({ age: career.age, ovr: career.ovr, cliffAge: sport.extPushArgs(career, Math.random).cliffAge, market: extTalk.market })}
             lastSeason={seasonAheadIsLast(career, sport.shouldRetire)}
-            retire={retireFromMarket('Retire now')} />
+            retire={!extTalk.offer || earlyRetirement ? retireFromMarket('Retire now') : null} />
         </div>
       ) : phase === 'freeagency' && faWindow ? (
         <div ref={revealRef}>
@@ -2460,9 +2461,11 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
                 onComplete={bankPractice} onClose={closePractice} />
             </Suspense>}
           </section>
-          {career.seasons.length >= 6 && (
+          {canRetire && (
             <USCareerActionConfirm action="retire" sport={sport.label} onConfirm={retireNow}>
-              <button className="mt-2 min-h-11 min-w-11 text-[11px] text-muted-foreground hover:text-destructive">Hang them up now</button>
+              <button type="button" className="mt-2 min-h-11 min-w-11 text-xs text-muted-foreground hover:text-destructive">
+                {career.seasons.length < 6 ? 'Retire now' : 'Hang them up now'}
+              </button>
             </USCareerActionConfirm>
           )}
         </div>
