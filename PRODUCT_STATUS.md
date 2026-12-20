@@ -7,7 +7,7 @@ Updated 20 December 2026. Work is in progress on [player feedback and careers](h
 The [combined roadmap](docs/IMPLEMENTATION-ROADMAP.md) uses December as the primary specification. Preserve all additional requirements and examples in [August](docs/MASTER-BUILD-SPEC-2026-08.md). The [previous checklist](docs/MASTER-PROGRESS.md) retains earlier assessments. Verify each one against the running product and the current code before counting it as complete.
 
 - [x] Index all 35 December chapters, 1,447 action IDs and 118 group checks. Cross-reference all 361 August sections across 50 areas.
-- [x] Keep the original IDs on 1,436 action rows. Review 333 August source ranges in detail across 101 sections. Of these, 257 link to specific actions and 76 retain their own checks, including owner-only ad metrics and data import failures. Similar names in unrelated sports remain separate.
+- [x] Keep the original IDs on 1,436 action rows. Review 348 August source ranges in detail across 102 sections. Of these, 264 link to specific actions and 84 retain their own checks, including owner-only ad metrics and data import failures. Similar names in unrelated sports remain separate.
 - [x] Index 14 December scenarios and notes outside the numbered actions. Keep the full examples in the private tracker. Link the acceptance checks to their actions without counting them as extra features.
 - [ ] Finish the detailed overlap review. Area assignments preserve access to the complete source sections. They do not settle equivalence between individual requirements.
 - [x] Generate the [route inventory](docs/roadmap/routes.md) from the router and registry. This branch has 199 routes, 137 listed games and five more direct game routes. The combined tree adds Career Hub, bringing it to 200 routes and 138 listed games.
@@ -132,7 +132,24 @@ In a 2005, 2010, 2015 or 2020 career with a real club, open **Squad → Historic
 - [x] The [summer simulation](src/test/clubManagerArrivalSummers.test.ts) ran 46 season transitions with neutral season summaries and 50 save and reload cycles through 2024. It checked 679 player and club records, including ages, owners and unique listings. This isolates summer changes from match balance.
 - [x] An additional regression preserves Hamburg’s original 2010 player when the two archives list his name in different orders. A separate Barcelona check changed the modern roster while a 2005 career was saved and confirmed the historical squad and projection were unchanged on reload.
 - [x] The [browser check](scripts/qa/clubManagerHistoricalBrowser.mjs) cancelled activation, signed a Monaco prospect, reloaded and located a rival graduate in Transfers at 360 and 1,366 pixels. A second run passed on both screens after the phone review prompted a change to position confirmation next to the contract.
-- [ ] Extend coverage beyond selected players and the 2023–24 class, cross-check individual data disputes with original records and review promotion balance in full match simulations. Custom clubs, historical league editing and a full historical transfer calendar remain separate.
+- [ ] Extend coverage beyond selected players and the 2023–24 class, cross-check individual data disputes with original records and review promotion balance in full match simulations. Custom clubs and a full historical transfer calendar remain separate.
+
+## Club Manager historical league swaps
+
+Open **World editor** on the nation step in 2005, 2010, 2015 or 2020. Swap two clubs from different leagues. The squads move with the clubs. The new division determines the board target and fixtures. Each edition has its own draft. Reset restores that edition before the career starts.
+
+- [x] The [season test](src/test/clubManagerHistoricSeason.test.ts) swapped Arsenal and Bayern Munich in all four editions. It checked 136 league matches, saved and resumed each season at halfway, verified five final tables and 98 unique clubs per season and reached the next kickoff. The existing current-edition [editor simulation](scripts/simWorldEditor.mjs) passed all 2,545 checks.
+- [x] The [browser check](scripts/qa/clubManagerHistoricEditorBrowser.mjs) ran at 360 and 1,366 pixels. It kept the 2015 draft separate from 2010, took the Arsenal job in Germany, checked 34 fixtures and Bayern in England, then reopened the same squad. The production build passed the title, sitemap and guide checks. Removing a required guide sentence failed the intended check.
+- [ ] The historical editor covers the five existing divisions. Additional leagues, custom formats, historical transfer windows and wider international coverage remain open.
+
+## Club Manager coaching awards
+
+Review the **Johan Cruyff Trophy** at season end, or **World Coach of the Season** for awards before 2024. The vote considers champions in completed top divisions and Champions League semi-finalists with a full league result. It awards up to 30 points for league form, 30 for a title and 40, 22 or 10 for European results. Tied leaders share the honour. A manager with a verified full-season appointment earns 60 XP at rollover. An unverified appointment credits the staff collectively.
+
+- [x] The [season and ballot checks](src/test/clubManagerWorldCoach.test.tsx) compare ties, incomplete records, points deductions and played and watched results. A Madrid career won the league and Champions League. Repeating the same summer with and without the honour changed manager experience by 60 XP and left team trophies alone.
+- [x] The [browser check](scripts/qa/clubManagerCoachBrowser.mjs) verified the winning ballot with 19 leagues and 21 candidates at 360 and 1,366 pixels. It followed the manager into season two, checked personal honours, reopened the save and compared XP and all five places in **Stats → Past winners**. Recent seasons retain the shortlist for five years. Winners remain in history.
+- [x] The [club award tests](src/test/clubManagerWatchedAward.test.ts) reload four complete pre-vote saves replayed at `750017699` and retain their original scores and winners. Another four seasons use the current simulator and check credit against the actual final. An eliminated Madrid side now sees PSG’s legacy final as watched. Reopening the season review preserves its recorded award or the absence of one. All 11 tests passed.
+- [ ] Expand verified appointment records beyond the managed league and test recognition over changes of club. Verify outstanding national-team and roster requests separately. The existing **Finances → Adjust wage budget** option converts transfer room into weekly pay.
 
 ## Club Manager veteran talks
 

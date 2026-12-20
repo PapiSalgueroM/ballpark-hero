@@ -418,7 +418,7 @@ August [48 · Soccer Career 2.0](MASTER-BUILD-SPEC-2026-08.md#L1662) · [137 · 
 
 ### D46 · Offseason
 
-- [ ] [D46.1](roadmap/december-index.txt#L351) Review awards before rollover · [August 60 L1972-1973](MASTER-BUILD-SPEC-2026-08.md#L1972-L1973)
+- [ ] [D46.1](roadmap/december-index.txt#L351) Review awards before rollover · [August 60 L1972-1973](MASTER-BUILD-SPEC-2026-08.md#L1972-L1973) · [Partial](../src/test/clubManagerWorldCoach.test.tsx) — Review the world coaching honour, standings and points before rollover. Check the personal XP award, saved standings and archive after the summer. Other sports and complete appointment histories remain.
 - [ ] [D46.2](roadmap/december-index.txt#L352) Vote on eligible rules
 - [ ] [D46.3](roadmap/december-index.txt#L353) Inspect retirements · [August 60 L1972-1973](MASTER-BUILD-SPEC-2026-08.md#L1972-L1973) · [August D21 L4966-4967](MASTER-BUILD-SPEC-2026-08.md#L4966-L4967) · [August D84 L6088-6094](MASTER-BUILD-SPEC-2026-08.md#L6088-L6094) · [August D135 L6896-6900](MASTER-BUILD-SPEC-2026-08.md#L6896-L6900) · [Partial](../src/test/clubManagerVeteran.test.tsx) — Club Manager keeps recent squad and free agent retirements available for inspection and searches older names. A paid agreement can delay retirement at the same club for one summer. Test other sports, AI contracts, health decisions and full historical records separately.
 - [ ] [D46.4](roadmap/december-index.txt#L354) Follow coaching vacancies
@@ -514,9 +514,9 @@ August [25 · Club Manager 2.0 flagship pillars](MASTER-BUILD-SPEC-2026-08.md#L1
 
 ### D03 · New world
 
-- [ ] [D03.1](roadmap/december-index.txt#L50) Pick era and rules edition · [August 117 L3140-3145](MASTER-BUILD-SPEC-2026-08.md#L3140-L3145) · [August 117 L3146-3149](MASTER-BUILD-SPEC-2026-08.md#L3146-L3149) · [August 117 L3151](MASTER-BUILD-SPEC-2026-08.md#L3151) · [August 155 L3758-3763](MASTER-BUILD-SPEC-2026-08.md#L3758-L3763) · [August D20 L4947-4950](MASTER-BUILD-SPEC-2026-08.md#L4947-L4950) · [August D20 L4952-4955](MASTER-BUILD-SPEC-2026-08.md#L4952-L4955) · [August D74 L5948](MASTER-BUILD-SPEC-2026-08.md#L5948) · [August D76 L5973](MASTER-BUILD-SPEC-2026-08.md#L5973) · [August D136 L6914-6918](MASTER-BUILD-SPEC-2026-08.md#L6914-L6918) · [August D136 L6920-6927](MASTER-BUILD-SPEC-2026-08.md#L6920-L6927) · [Partial](../src/test/clubManagerArrivalSummers.test.ts) — Rollover tests from all four historical starting editions retain distinct arrival classes through 2024. The current edition stays outside this option. Verify historical rules independently, including qualification, competition formats and club moves.
-- [ ] [D03.2](roadmap/december-index.txt#L51) Choose club or accept a job offer · [August 56 L1872-1873](MASTER-BUILD-SPEC-2026-08.md#L1872-L1873)
-- [ ] [D03.3](roadmap/december-index.txt#L52) Preview difficulty and board demands · [August D151 L7134-7142](MASTER-BUILD-SPEC-2026-08.md#L7134-L7142)
+- [ ] [D03.1](roadmap/december-index.txt#L50) Pick era and rules edition · [August 117 L3140-3145](MASTER-BUILD-SPEC-2026-08.md#L3140-L3145) · [August 117 L3146-3149](MASTER-BUILD-SPEC-2026-08.md#L3146-L3149) · [August 117 L3151](MASTER-BUILD-SPEC-2026-08.md#L3151) · [August 155 L3758-3763](MASTER-BUILD-SPEC-2026-08.md#L3758-L3763) · [August D20 L4947-4950](MASTER-BUILD-SPEC-2026-08.md#L4947-L4950) · [August D20 L4952-4955](MASTER-BUILD-SPEC-2026-08.md#L4952-L4955) · [August D74 L5948](MASTER-BUILD-SPEC-2026-08.md#L5948) · [August D76 L5973](MASTER-BUILD-SPEC-2026-08.md#L5973) · [August D136 L6914-6918](MASTER-BUILD-SPEC-2026-08.md#L6914-L6918) · [August D136 L6920-6927](MASTER-BUILD-SPEC-2026-08.md#L6920-L6927) · [August 26 L1045](MASTER-BUILD-SPEC-2026-08.md#L1045) · [Partial](../src/test/clubManagerArrivalSummers.test.ts) — Rollover tests from all four historical starting editions retain distinct arrival classes through 2024. The current edition stays outside this option. Verify historical rules independently, including qualification, competition formats and club moves.
+- [ ] [D03.2](roadmap/december-index.txt#L51) Choose club or accept a job offer · [August 56 L1872-1873](MASTER-BUILD-SPEC-2026-08.md#L1872-L1873) · [August 26 L1046](MASTER-BUILD-SPEC-2026-08.md#L1046) · [August 26 L1060](MASTER-BUILD-SPEC-2026-08.md#L1060) · [Partial](../src/test/clubManagerWorldEditorPage.test.tsx) — Take a job with a moved club in the current edition and in 2015. Check the saved league and the unchanged draft when visiting another era. Other modes and full job offer choices remain.
+- [ ] [D03.3](roadmap/december-index.txt#L52) Preview difficulty and board demands · [August D151 L7134-7142](MASTER-BUILD-SPEC-2026-08.md#L7134-L7142) · [August 26 L1052-1053](MASTER-BUILD-SPEC-2026-08.md#L1052-L1053) · [August 26 L1054-1055](MASTER-BUILD-SPEC-2026-08.md#L1054-L1055) · [August 26 L1056-1058](MASTER-BUILD-SPEC-2026-08.md#L1056-L1058)
 - [ ] [D03.4](roadmap/december-index.txt#L53) Select simulated leagues · [August D21 L4973-4976](MASTER-BUILD-SPEC-2026-08.md#L4973-L4976)
 - [ ] [D03.5](roadmap/december-index.txt#L54) Name the save · [August D57 L5672-5676](MASTER-BUILD-SPEC-2026-08.md#L5672-L5676)
 - [ ] [D03.6](roadmap/december-index.txt#L55) Copy the world seed · [August D22 L4982-4988](MASTER-BUILD-SPEC-2026-08.md#L4982-L4988)
@@ -2456,7 +2456,7 @@ August [119 · Legal / rights safeguards](MASTER-BUILD-SPEC-2026-08.md#L3171) ·
 - [ ] [D81.2](roadmap/december-index.txt#L597) Choose schedule format
 - [ ] [D81.3](roadmap/december-index.txt#L598) Edit draft order
 - [ ] [D81.4](roadmap/december-index.txt#L599) Expand league
-- [ ] [D81.5](roadmap/december-index.txt#L600) Realign divisions
+- [ ] [D81.5](roadmap/december-index.txt#L600) Realign divisions · [Partial](../src/test/clubManagerHistoricEditor.test.ts) — Swap eligible clubs between leagues in the current and four historical editions. Check league sizes, invalid memberships, the board rankings, all home and away fixtures, other tables and the following summer. Wider commissioner rules remain.
 - [ ] [D81.6](roadmap/december-index.txt#L601) Validate custom playoffs
 
 ### X087 · Competition formats
@@ -2481,7 +2481,7 @@ Check — A rules change cannot silently invalidate an existing save.
 - [ ] [X112.3](roadmap/december-index.txt#L1736) Choose scoring edition
 - [ ] [X112.4](roadmap/december-index.txt#L1737) Edit promotion slots
 - [ ] [X112.5](roadmap/december-index.txt#L1738) Set season length
-- [ ] [X112.6](roadmap/december-index.txt#L1739) Check impossible pairings
+- [ ] [X112.6](roadmap/december-index.txt#L1739) Check impossible pairings · [Partial](../src/lib/clubManagerMembership.ts) — Reject a division with the wrong size, mixed editions, missing clubs and duplicate members. Still need full custom format and calendar validation.
 - [ ] [X112.7](roadmap/december-index.txt#L1740) Run test season
 - [ ] [X112.8](roadmap/december-index.txt#L1741) Save version
 
@@ -2495,7 +2495,7 @@ Check — Invalid rows are reported with recoverable line references.
 - [ ] [X113.4](roadmap/december-index.txt#L1747) Map duplicate identities
 - [ ] [X113.5](roadmap/december-index.txt#L1748) Design original uniform
 - [ ] [X113.6](roadmap/december-index.txt#L1749) Set contrast fallback
-- [ ] [X113.7](roadmap/december-index.txt#L1750) Manage roster versions · [August 117 L3140-3145](MASTER-BUILD-SPEC-2026-08.md#L3140-L3145) · [August 155 L3751-3757](MASTER-BUILD-SPEC-2026-08.md#L3751-L3757) · [August D20 L4952-4955](MASTER-BUILD-SPEC-2026-08.md#L4952-L4955) · [August D136 L6920-6927](MASTER-BUILD-SPEC-2026-08.md#L6920-L6927)
+- [ ] [X113.7](roadmap/december-index.txt#L1750) Manage roster versions · [August 117 L3140-3145](MASTER-BUILD-SPEC-2026-08.md#L3140-L3145) · [August 155 L3751-3757](MASTER-BUILD-SPEC-2026-08.md#L3751-L3757) · [August D20 L4952-4955](MASTER-BUILD-SPEC-2026-08.md#L4952-L4955) · [August D136 L6920-6927](MASTER-BUILD-SPEC-2026-08.md#L6920-L6927) · [August 26 L1062](MASTER-BUILD-SPEC-2026-08.md#L1062)
 - [ ] [X113.8](roadmap/december-index.txt#L1751) Export private pack
 
 ### X114 · Challenge creator
@@ -2668,6 +2668,21 @@ Keep older criteria open until their behavior has been verified. An August requi
 - [ ] [24 · Casino decision](MASTER-BUILD-SPEC-2026-08.md#L986-L1011)
 - [ ] [25 · Club Manager 2.0 flagship pillars](MASTER-BUILD-SPEC-2026-08.md#L1012-L1041)
 - [ ] [26 · Club Manager save setup](MASTER-BUILD-SPEC-2026-08.md#L1042-L1084)
+  - [ ] [L1045](MASTER-BUILD-SPEC-2026-08.md#L1045) · D03.1 — Pick the starting season. Keep its teams and rules in that save after other seasons are opened.
+  - [ ] [L1046](MASTER-BUILD-SPEC-2026-08.md#L1046) · D03.2 — Choose a club and carry the selection through job confirmation, including clubs in edited leagues.
+  - [ ] [L1047-1050](MASTER-BUILD-SPEC-2026-08.md#L1047-L1050) · August requirement — Keep manager selection, nationality, preferred foot and style separate from the settings for a created athlete.
+  - [ ] [L1051](MASTER-BUILD-SPEC-2026-08.md#L1051) · August requirement — Use the selected currency on contracts, transfers, finances and historical summaries.
+  - [ ] [L1052-1053](MASTER-BUILD-SPEC-2026-08.md#L1052-L1053) · D03.3 — Set and preview transfer realism and negotiation difficulty independently.
+  - [ ] [L1054-1055](MASTER-BUILD-SPEC-2026-08.md#L1054-L1055) · D03.3 — Distinguish board strictness from supporter expectations when presenting job difficulty.
+  - [ ] [L1056-1058](MASTER-BUILD-SPEC-2026-08.md#L1056-L1058) · D03.3 — Keep individual choices for injury severity, financial difficulty and academy difficulty.
+  - [ ] [L1059](MASTER-BUILD-SPEC-2026-08.md#L1059) · August requirement — Preserve the youth generation setting across seasons and different jobs.
+  - [ ] [L1060](MASTER-BUILD-SPEC-2026-08.md#L1060) · D03.2 — A manager can opt out of international job offers. Retain the choice after a move.
+  - [ ] [L1061](MASTER-BUILD-SPEC-2026-08.md#L1061) · August requirement — Offer god mode separately and keep its rules clear on loading and sharing.
+  - [ ] [L1062](MASTER-BUILD-SPEC-2026-08.md#L1062) · X113.7 — Let the manager choose custom rosters. Preserve their versions after reload and future data updates.
+  - [ ] [L1063](MASTER-BUILD-SPEC-2026-08.md#L1063) · August requirement — Keep a transfer-free mode distinct from strict negotiations. Check both user and simulated clubs.
+  - [ ] [L1064-1068](MASTER-BUILD-SPEC-2026-08.md#L1064-L1068) · August requirement — Offer real and fictional managers. Derive a real manager’s attributes from the selected profile and era.
+  - [ ] [L1070-1076](MASTER-BUILD-SPEC-2026-08.md#L1070-L1076) · August requirement — A created manager retains face, skin, hair, facial hair and clothes. Verify the same look on every screen.
+  - [ ] [L1077-1081](MASTER-BUILD-SPEC-2026-08.md#L1077-L1081) · August requirement — Retain nationality, age, tactical style, personality and skill distribution on a created manager. Verify their effects.
 - [ ] [27 · Club Manager manager attributes](MASTER-BUILD-SPEC-2026-08.md#L1085-L1108)
 - [ ] [28 · Manager XP / skill tree](MASTER-BUILD-SPEC-2026-08.md#L1109-L1136)
 - [ ] [29 · Club Manager staff](MASTER-BUILD-SPEC-2026-08.md#L1137-L1174)

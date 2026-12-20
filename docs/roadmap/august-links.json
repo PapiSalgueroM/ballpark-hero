@@ -331,5 +331,20 @@
   {"section":"D154","lines":"7169-7174","related":["D83.6","X011.6"],"check":"Test touch early, enlarge hit targets, remove hover dependency, respect safe areas and prevent unintended scrolling during gestures."},
   {"section":"D155","lines":"7180","related":["D83.3","D83.4","D83.5"],"check":"Test accessibility during component development, including reduced motion, contrast and text size."},
   {"section":"D156","lines":"7186-7190","related":["X012.2"],"check":"Check the ordinary path, missing data, duplicate clicks and leaving during every action."},
-  {"section":"D156","lines":"7191-7193","related":["D01.1","D46.6"],"check":"Return after an interruption, a new season and a change to the underlying data source."}
+  {"section":"D156","lines":"7191-7193","related":["D01.1","D46.6"],"check":"Return after an interruption, a new season and a change to the underlying data source."},
+  {"section":"26","lines":"1045","related":["D03.1"],"check":"Pick the starting season. Keep its teams and rules in that save after other seasons are opened."},
+  {"section":"26","lines":"1046","related":["D03.2"],"check":"Choose a club and carry the selection through job confirmation, including clubs in edited leagues."},
+  {"section":"26","lines":"1047-1050","related":[],"check":"Keep manager selection, nationality, preferred foot and style separate from the settings for a created athlete."},
+  {"section":"26","lines":"1051","related":[],"check":"Use the selected currency on contracts, transfers, finances and historical summaries."},
+  {"section":"26","lines":"1052-1053","related":["D03.3"],"check":"Set and preview transfer realism and negotiation difficulty independently."},
+  {"section":"26","lines":"1054-1055","related":["D03.3"],"check":"Distinguish board strictness from supporter expectations when presenting job difficulty."},
+  {"section":"26","lines":"1056-1058","related":["D03.3"],"check":"Keep individual choices for injury severity, financial difficulty and academy difficulty."},
+  {"section":"26","lines":"1059","related":[],"check":"Preserve the youth generation setting across seasons and different jobs."},
+  {"section":"26","lines":"1060","related":["D03.2"],"check":"A manager can opt out of international job offers. Retain the choice after a move."},
+  {"section":"26","lines":"1061","related":[],"check":"Offer god mode separately and keep its rules clear on loading and sharing."},
+  {"section":"26","lines":"1062","related":["X113.7"],"check":"Let the manager choose custom rosters. Preserve their versions after reload and future data updates."},
+  {"section":"26","lines":"1063","related":[],"check":"Keep a transfer-free mode distinct from strict negotiations. Check both user and simulated clubs."},
+  {"section":"26","lines":"1064-1068","related":[],"check":"Offer real and fictional managers. Derive a real manager’s attributes from the selected profile and era."},
+  {"section":"26","lines":"1070-1076","related":[],"check":"A created manager retains face, skin, hair, facial hair and clothes. Verify the same look on every screen."},
+  {"section":"26","lines":"1077-1081","related":[],"check":"Retain nationality, age, tactical style, personality and skill distribution on a created manager. Verify their effects."}
 ]

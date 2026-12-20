@@ -431,5 +431,37 @@
     "state": "Partial",
     "evidence": "src/test/refereeCareer.test.ts",
     "detail": "Referee Career reconstructs an ordered match notebook from saved decisions. Compare selected and expected calls, goals, converted and missed penalties and the impact of a red card. Other sports and full match simulations need their own reviews."
+  },
+  {
+    "ids": [
+      "D03.2"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerWorldEditorPage.test.tsx",
+    "detail": "Take a job with a moved club in the current edition and in 2015. Check the saved league and the unchanged draft when visiting another era. Other modes and full job offer choices remain."
+  },
+  {
+    "ids": [
+      "D81.5"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerHistoricEditor.test.ts",
+    "detail": "Swap eligible clubs between leagues in the current and four historical editions. Check league sizes, invalid memberships, the board rankings, all home and away fixtures, other tables and the following summer. Wider commissioner rules remain."
+  },
+  {
+    "ids": [
+      "X112.6"
+    ],
+    "state": "Partial",
+    "evidence": "src/lib/clubManagerMembership.ts",
+    "detail": "Reject a division with the wrong size, mixed editions, missing clubs and duplicate members. Still need full custom format and calendar validation."
+  },
+  {
+    "ids": [
+      "D46.1"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerWorldCoach.test.tsx",
+    "detail": "Review the world coaching honour, standings and points before rollover. Check the personal XP award, saved standings and archive after the summer. Other sports and complete appointment histories remain."
   }
 ]
