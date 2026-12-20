@@ -239,13 +239,15 @@ try {
       if (game.slug === 'nba' || game.slug === 'nfl') {
         // A spent season still permits free drills. Play through a real
         // second result and verify that the rating and receipt stay fixed.
+        result.reloadMode = 'free practice';
         await dialog.getByText('Practice only. No career boost.', { exact: true }).waitFor();
         await activate(replay, touch);
-        await playBurst(dialog, dialog.getByRole('button', { name: /Tap to start/ }), touch);
+        result.replayInputMs = await playBurst(dialog, dialog.getByRole('button', { name: /Tap to start/ }), touch);
         assert.equal(await dialog.getByRole('status').innerText(), 'Practice only. No career boost.');
         await dialog.getByRole('button', { name: 'Try again', exact: true }).waitFor();
         assert.equal(await readSave(page, game.key), banked, 'Free practice altered the banked season');
       } else {
+        result.reloadMode = 'locked';
         await dialog.getByText('Already trained this season', { exact: true }).waitFor();
         assert.equal(await replay.count(), 0, 'Reload reopened the spent session');
       }
@@ -257,7 +259,7 @@ try {
       assert.deepEqual(result.pageErrors, [], 'Browser raised an uncaught app error');
       assert.deepEqual(result.localFailures, [], 'A local app asset failed to load');
       result.passed = true;
-      console.log(`${id}: score 80, OVR 70 to 72, reload locked, layout and focus passed`);
+      console.log(`${id}: score 80, OVR 70 to 72, reload ${result.reloadMode}, no second reward, layout and focus passed`);
     } catch (error) {
       result.passed = false; result.error = error.stack || String(error);
       console.error(`${id}: ${result.error}`);
