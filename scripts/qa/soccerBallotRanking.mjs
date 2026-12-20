@@ -14,6 +14,47 @@ const panels = [
 ];
 const positions = ['ST', 'LW', 'RW', 'CAM', 'CM', 'CDM', 'LB', 'RB', 'CB', 'GK'];
 const savedRandom = Math.random;
+// Independent scoring table, so a change in engine weights cannot silently
+// change the explanation for a fourth place finish. Do not import its scorer.
+const titles = new Map(Object.entries({
+  'World Cup': 22, UCL: 18, Continental: 11, League: 9, ClubCup: 6,
+  'Club World Cup': 6, 'Nations League': 4, Cup: 3, Shield: 1, Supercup: 1,
+}));
+const reviews = [];
+function line(vote) {
+  const achieved = [...new Set(vote.trophies)];
+  for (const title of achieved) assert(titles.has(title), 'Unexpected title ' + title);
+  const honours = achieved.reduce((n, title) => n + titles.get(title), 0);
+  const production = vote.goals + vote.assists / 2;
+  const performance = Math.max(production, vote.rolePoints);
+  return { goals: vote.goals, assists: vote.assists, titles: achieved.length, production,
+    performance, honours, raw: performance + honours };
+}
+function reviewBallot(night, label) {
+  const own = line(night.vote);
+  const rivals = night.nominees.filter(n => !n.isPlayer).map(n => {
+    const rival = line(n);
+    assert.equal(rival.raw, n.points, label + ' rival point breakdown');
+    return rival;
+  });
+  assert.equal(night.playerPoints, night.vote.eligible ? own.raw : 0, label + ' raw score');
+  if (!night.vote.eligible) return;
+  const leader = rivals[0];
+  const player = night.nominees.find(n => n.isPlayer);
+  const awarded = player?.points ?? own.raw;
+  const ahead = rivals.filter(n => n.raw >= awarded).length;
+  if (player) assert.equal(night.playerRank, ahead + 1, label + ' result disagrees with displayed scores or tie order');
+  else assert.equal(ahead, 10, label + ' omitted despite beating the cutoff');
+  const leadsAll = rivals.every(r => own.goals > r.goals && own.assists > r.assists && own.titles > r.titles);
+  const beatsWinnerCounts = own.goals > leader.goals && own.assists > leader.assists && own.titles > leader.titles;
+  const leadsWeighted = own.performance >= leader.performance && own.honours >= leader.honours && own.raw > leader.raw;
+  if (leadsWeighted) assert.equal(night.playerRank, 1, label + ' better performance and honours lost');
+  if (night.playerRank !== 1 && beatsWinnerCounts) {
+    assert(leader.honours > own.honours || leader.performance > own.performance || leader.raw === own.raw, label);
+  }
+  reviews.push({ label, rank: night.playerRank, leadsAll, beatsWinnerCounts, leadsWeighted, own, leader, awarded });
+}
+
 function sample(clubName, year) {
   const club = engine.FALLBACK_CLUBS.find(team => team.name === clubName);
   assert.ok(club, 'Club missing from offline dataset: ' + clubName);
@@ -62,6 +103,7 @@ function sample(clubName, year) {
         }
         for (let j = 1; j < field.length; j++) assert.ok(field[j - 1].points >= field[j].points, label);
         const rivals = field.filter(n => !n.isPlayer);
+        reviewBallot(night, label);
         const margin = night.playerPoints - Math.max(...rivals.map(n => n.points));
         if (night.vote.eligible && Math.abs(margin) <= 2) close++;
         if (margin > 0) {
@@ -111,6 +153,14 @@ try {
   assert.ok(samples[0].results.some(row => row.wins < 12), 'Season grid must include losses too');
   console.table(samples[0].results);
   console.table(samples.map(({ results, ...summary }) => summary));
+  const fourth = reviews.filter(r => r.rank === 4);
+  const leaders = reviews.filter(r => r.leadsAll);
+  const countLosses = reviews.filter(r => r.rank !== 1 && r.beatsWinnerCounts);
+  console.log('Ballot audit ' + JSON.stringify({ eligible: reviews.length, fourth: fourth.length,
+    aheadOnBothWeightedComponents: reviews.filter(r => r.leadsWeighted).length,
+    ledAllThreeCountsAcrossFinalists: leaders.length, lostDespiteLeadingAllThreeCounts: leaders.filter(r => r.rank !== 1).length,
+    moreGoalsAssistsAndTitlesThanWinner: countLosses.length, fourthWithMoreOfEachThanWinner: fourth.filter(r => r.beatsWinnerCounts).length,
+    example: countLosses[0] ?? fourth.find(r => r.own.production > r.leader.production) }));
   console.log(JSON.stringify(samples));
 } finally {
   Math.random = savedRandom;
