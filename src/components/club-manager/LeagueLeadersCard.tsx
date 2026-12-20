@@ -10,6 +10,7 @@
  * open is drawn alone: StatsScreen hides everything else while `board` is set, and Back puts the tiles
  * back where they were.
  */
+import { WorldCoachHonour } from '@/components/club-manager/WorldCoachHonour';
 import { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, HelpCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -140,7 +141,7 @@ function PastWinners({ career, onBack }: { career: CareerState; onBack: () => vo
     type AwardRecord = Pick<SeasonRecord, 'season' | 'club'> & Partial<SeasonRecord> & {
       domesticAwardClub?: string; uclAwardClub?: string; unreviewedBoots?: UnreviewedBoot[];
     };
-    const reviewed = career.history.filter(h => h.awards || h.leagueGoldenBoot || h.ballonDor || h.leagueCoachAward || h.clubSeasonAward
+    const reviewed = career.history.filter(h => h.awards || h.leagueGoldenBoot || h.ballonDor || h.leagueCoachAward || h.worldCoachAward || h.clubSeasonAward
       || h.uclScorerAward?.length || h.uelScorerAward?.length || h.domesticScorerAward?.winners?.length);
     const records = new Map<number, AwardRecord>(reviewed.map(rec => [rec.season, rec]));
     for (const receipt of Array.isArray(career.unreviewedLeagueGoldenBoot) ? career.unreviewedLeagueGoldenBoot : []) {
@@ -200,6 +201,7 @@ function PastWinners({ career, onBack }: { career: CareerState; onBack: () => vo
             {rec.ballonDor && !rec.ballonDorShortlist?.length && (
               <p className="text-xs text-muted-foreground">Shortlists are kept for the five most recent seasons.</p>
             )}
+            {rec.worldCoachAward && <WorldCoachHonour award={rec.worldCoachAward} />}
             {rec.leagueCoachAward && <LeagueCoachHonour award={rec.leagueCoachAward} />}
             {rec.clubSeasonAward && <ClubSeasonHonour key={`club-${rec.season}`} award={rec.clubSeasonAward} />}
           </div>
@@ -277,7 +279,7 @@ export function LeagueLeadersCard({ career, board, onBoard }: CardProps) {
     || (Array.isArray(career.unreviewedUclScorerAwards) && career.unreviewedUclScorerAwards.length > 0)
     || (Array.isArray(career.unreviewedUelScorerAwards) && career.unreviewedUelScorerAwards.length > 0)
     || (Array.isArray(career.unreviewedLeagueGoldenBoot) && career.unreviewedLeagueGoldenBoot.length > 0)
-    || career.history.some(h => h.awards || h.leagueGoldenBoot || h.ballonDor || h.leagueCoachAward || h.uclScorerAward?.length || h.uelScorerAward?.length
+    || career.history.some(h => h.awards || h.leagueGoldenBoot || h.ballonDor || h.leagueCoachAward || h.worldCoachAward || h.uclScorerAward?.length || h.uelScorerAward?.length
       || h.domesticScorerAward?.winners?.length);
   const pastTile = hasPast && (
     <button type="button" data-cm-leaders-tile="past" onClick={() => onBoard('past')}

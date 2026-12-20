@@ -1,3 +1,4 @@
+import { WorldCoachHonour } from '@/components/club-manager/WorldCoachHonour';
 import { useEffect, useRef, useState } from 'react';
 import { SegundaPlayoffCard } from '@/components/club-manager/SegundaPlayoffCard';
 import { ChevronLeft, Trophy } from 'lucide-react';
@@ -376,6 +377,7 @@ export default function ClubManagerSeasonSummary({ sm, c, g }: {
             {!!sm.ballonDorShortlist?.length && (
               <BallonDorShortlist rows={sm.ballonDorShortlist} />
             )}
+            {sm.worldCoachAward && <WorldCoachHonour award={sm.worldCoachAward} />}
             {sm.leagueCoachAward && <LeagueCoachHonour award={sm.leagueCoachAward} />}
             {sm.clubSeasonAward && <ClubSeasonHonour award={sm.clubSeasonAward} />}
             {awards && <LeagueKeeperShortlist awards={awards} />}

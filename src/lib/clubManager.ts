@@ -1,3 +1,4 @@
+import { worldCoachBallot, worldCoachBonus, type CoachLeague, type WorldCoachAward } from '@/lib/clubManagerWorldCoach';
 import { checkedMembership, sameLeagueMembers, type Membership } from '@/lib/clubManagerMembership';
 import { closeGlobalCups, type CupSeries } from '@/lib/clubManagerCupSeries';
 import { canRegisterUcl, lockUclList, uclMatchIds, uclMatchSelection, uclNeedsCover, type UclRegistration } from '@/lib/clubManagerUclRegistration';
@@ -3005,6 +3006,7 @@ export interface SeasonRecord {
   ballonDor?: NonNullable<SeasonSummary['ballonDor']>;
   ballonDorShortlist?: BallonDorCandidate[];
   leagueCoachAward?: LeagueCoachAward;
+  worldCoachAward?: WorldCoachAward;
   clubSeasonAward?: ClubSeasonAward;
   /** Round 1335: the summer move the season earned, written only on a season the club really went up or
    *  down or stayed up against the odds (seasonFate). An older record, and every other season, has none. */
@@ -3735,6 +3737,7 @@ export interface SeasonSummary {
   ballonDor?: { name: string; club: string } | null;
   ballonDorShortlist?: BallonDorCandidate[];
   leagueCoachAward?: LeagueCoachAward;
+  worldCoachAward?: WorldCoachAward;
   clubSeasonAward?: ClubSeasonAward;
   /** Round 1311: the same awards the season's record keeps, on a season the league book decided. */
   awards?: SeasonAwards;
@@ -27439,7 +27442,7 @@ function playedModernUclFinal(state: CareerState, cup: WorldCompResult | null): 
   return !!state.worldComps?.ucl?.mine?.[finalNight];
 }
 
-function rankClubsOfSeason(state: CareerState, limit = 5): ClubSeasonAward | undefined {
+function rankClubsOfSeason(state: CareerState, limit = 5, coachTables?: CoachLeague[]): ClubSeasonAward | undefined {
   if (!state.calendar.length || state.week < state.calendar.length) return undefined;
   const era = state.eraId ?? DEFAULT_ERA_ID;
   const historic = isHistoricEra(era);
@@ -27472,6 +27475,7 @@ function rankClubsOfSeason(state: CareerState, limit = 5): ClubSeasonAward | und
     if (new Set(rows.map(row => row.club)).size !== rows.length
       || !rows.every(row => entered.has(row.club) && validClub(row.club) && row.w + row.d + row.l === rounds)) return;
     leagues += 1;
+    coachTables?.push({ id: league.id, name: league.name, rows });
     add(rows[0].club, { kind: 'league-winner', league: league.name, points: 4 });
   };
   if (ownLeague) leagueWinner(ownLeague, sortedWorldTable(state, ownLeague.id, state.table), state.leagueClubs);
@@ -27725,13 +27729,16 @@ export function finishSeason(career: CareerState): { state: CareerState; summary
   const playerOfSeason = potyTop && potyTop.goals > 0
     ? { name: potyTop.name, club: potyTop.club }
     : null;
-  const clubResults = rankClubsOfSeason(state, Infinity);
+  const coachTables: CoachLeague[] = [];
+  const clubResults = rankClubsOfSeason(state, Infinity, coachTables);
   const clubSeasonAward = clubResults?.runnersUp ? { ...clubResults, runnersUp: clubResults.runnersUp.slice(0, 4) } : clubResults;
   const priorAward = previousSummary ?? reviewedLeague;
   const shortlist = priorAward ? priorAward.ballonDorShortlist ?? []
     : state.week >= state.calendar.length ? rankBallonDor(state, bookBoards, clubResults) : [];
   const best = shortlist[0];
   const ballonDor = priorAward ? priorAward.ballonDor ?? null : best ? { name: best.name, club: best.club } : null;
+  const worldCoachAward = priorAward ? priorAward.worldCoachAward
+    : worldCoachBallot(worldYear(state) + 1, coachTables, clubResults, state);
   const leagueCoachAward = priorAward ? priorAward.leagueCoachAward : leagueCoachWinner(state, table);
   /* Round 1311: the top scorer, most assists and most clean sheets of the league, from the book. Only on
      a season the book decides; any other season writes nothing new, so its summary and its record are
@@ -27790,6 +27797,7 @@ export function finishSeason(career: CareerState): { state: CareerState; summary
     ballonDor,
     ...(shortlist.length ? { ballonDorShortlist: shortlist } : {}),
     ...(leagueCoachAward ? { leagueCoachAward } : {}),
+    ...(worldCoachAward ? { worldCoachAward } : {}),
     ...(clubSeasonAward ? { clubSeasonAward } : {}),
     ...(awards ? { awards } : {}),
     ...(fate ? { fate } : {}),
@@ -27797,13 +27805,18 @@ export function finishSeason(career: CareerState): { state: CareerState; summary
 
   state.history = [
     ...state.history.filter(h => h.season !== state.season).map(row => {
-      if (row.season > state.season - TEAMS_KEPT || !(row.ballonDorShortlist || row.leagueCoachAward?.standings || row.clubSeasonAward?.runnersUp || row.awards?.gloveShortlist)) return row;
+      if (row.season > state.season - TEAMS_KEPT || !(row.ballonDorShortlist || row.leagueCoachAward?.standings || row.worldCoachAward?.shortlist || row.clubSeasonAward?.runnersUp || row.awards?.gloveShortlist)) return row;
       const { ballonDorShortlist: discarded, ...record } = row;
       void discarded;
       if (record.leagueCoachAward?.standings) {
         const { standings, ...winner } = record.leagueCoachAward;
         void standings;
         record.leagueCoachAward = winner;
+      }
+      if (record.worldCoachAward?.shortlist) {
+        const { shortlist: oldList, ...award } = record.worldCoachAward;
+        void oldList;
+        record.worldCoachAward = award;
       }
       if (record.clubSeasonAward?.runnersUp) {
         const { leagues, winner } = record.clubSeasonAward;
@@ -27822,6 +27835,7 @@ export function finishSeason(career: CareerState): { state: CareerState; summary
       ...(ballonDor ? { ballonDor } : {}),
       ...(shortlist.length ? { ballonDorShortlist: shortlist } : {}),
       ...(leagueCoachAward ? { leagueCoachAward } : {}),
+      ...(worldCoachAward ? { worldCoachAward } : {}),
       ...(clubSeasonAward ? { clubSeasonAward } : {}),
       ...(uclScorerAward?.length ? { uclScorerAward } : {}),
       ...(uelScorerAward?.length ? { uelScorerAward } : {}),
@@ -29277,8 +29291,9 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
      second time next year. addXp spreads the block, so this carries. */
   const xpBlock = ensureXp(state);
   xpBlock.graduatesSeen = graduatesNow;
-  if (xpAward.total > 0) {
-    state.managerXp = addXp(xpBlock, xpAward.total);
+  const managerEarnings = xpAward.total + worldCoachBonus(career);
+  if (managerEarnings > 0) {
+    state.managerXp = addXp(xpBlock, managerEarnings);
     const beforeLevel = levelFor(xpOf(career).xp);
     const afterLevel = levelFor(state.managerXp.xp);
     if (afterLevel > beforeLevel) {

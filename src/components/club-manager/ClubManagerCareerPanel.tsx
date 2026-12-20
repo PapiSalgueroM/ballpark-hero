@@ -1,3 +1,4 @@
+import { worldCoachTitle } from '@/lib/clubManagerWorldCoach';
 import { lazy, Suspense, useState } from 'react';
 import { formatNumber } from '@/lib/formatNumber';
 import { Pencil, UserPlus } from 'lucide-react';
@@ -317,9 +318,18 @@ export default function ClubManagerCareerPanel({ c, g, nationOffer, onRetireOpen
    plus the highest scoring game after the worst defeat. */
 export function ManagerRecordLines({ c, ended = false }: { c: CareerState; /** On the farewell: no first match is coming. */ ended?: boolean }) {
   const high = highestScoringOf(c);
+  const honours = (c.history ?? []).flatMap(row => {
+    const award = row.worldCoachAward;
+    return award?.winners?.some(w => w.mine) ? [{ season: row.season, club: row.club, award }] : [];
+  });
   const counted = high?.missed ? Math.max(0, c.careerStats.played - high.missed) : 0;
   return (
                   <div data-cm-career-lines className="space-y-0.5 text-xs text-muted-foreground">
+                    {honours.length > 0 && <details data-cm-manager-honours>
+                      <summary className="min-h-11 cursor-pointer py-3 font-semibold text-foreground">World coaching honours · {honours.length}</summary>
+                      <ul className="space-y-2 pb-2">{honours.reverse().map(({ season, club, award }) =>
+                        <li key={season}>{award.year} · {worldCoachTitle(award.year)} · {club}{award.winners.length > 1 && ' · Shared'}</li>)}</ul>
+                    </details>}
                     {Array.isArray(c.history) && c.history.length > 0 && <details>
                       <summary className="min-h-11 cursor-pointer py-3 font-semibold text-foreground">League seasons</summary>
                       <ol className="space-y-2 pb-2 tabular-nums">
