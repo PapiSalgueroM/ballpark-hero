@@ -1,5 +1,6 @@
 /* Actual Soccer Career, an earned practice reward, and a refused local save. */
 import assert from 'node:assert/strict';
+import { captureShippedFonts, shippedFontSources } from '../lib/captureShippedFonts.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -14,38 +15,20 @@ const CACHE = path.resolve(process.env.SOCCER_CAREER_SAVE_RETRY_FONT_CACHE || pa
 const SAVE_KEY = 'soccerCareerSave';
 const WARNING = 'Your latest progress could not be saved. Keep this tab open, then try again.';
 const digest = value => createHash('sha256').update(value).digest('hex');
-const sheets = [...fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').matchAll(/<link\s+href="(https:\/\/fonts\.googleapis\.com\/[^\"]+)"\s+rel="stylesheet"/g)].map(row => new URL(row[1]).href);
-assert.equal(sheets.length, 1, 'Read the actual template font stylesheet');
-assert(process.env.CI, 'Save recovery native execution runs only in remote CI');
+const fontSources = shippedFontSources();
+const fontList = path.join(CACHE, 'shipped-fonts.json');
 if (process.argv.includes('--prefetch-fonts-only')) {
   fs.mkdirSync(CACHE, { recursive: true });
-  const manifest = [];
-  const download = async url => {
-    assert(['https://fonts.googleapis.com', 'https://fonts.gstatic.com'].includes(new URL(url).origin));
-    const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(20000), headers: { 'User-Agent': 'Mozilla/5.0 Chrome/131.0.0.0 Safari/537.36' } });
-    assert(response.ok, 'Font dependency response succeeds');
-    const body = Buffer.from(await response.arrayBuffer()), file = digest(url);
-    fs.writeFileSync(path.join(CACHE, file), body);
-    manifest.push({ url, file, contentType: response.headers.get('content-type'), sha256: digest(body) });
-    return body.toString('utf8');
-  };
-  const css = await download(sheets[0]);
-  const urls = [...new Set([...css.matchAll(/url\(\s*['"]?(https:\/\/[^)'"\s]+)/g)].map(row => row[1]))];
-  assert(urls.length > 0, 'Actual stylesheet declares font files');
-  for (const url of urls) { assert.equal(new URL(url).origin, 'https://fonts.gstatic.com'); await download(url); }
-  fs.writeFileSync(path.join(CACHE, 'manifest.json'), JSON.stringify(manifest, null, 2));
-  console.log(`Prepared ${manifest.length} Soccer Career font dependencies.`);
+  fs.writeFileSync(fontList, JSON.stringify(fontSources, null, 2));
+  console.log(`Verified ${fontSources.length} shipped Soccer Career fonts.`);
   process.exit(0);
 }
-const fonts = new Map(JSON.parse(fs.readFileSync(path.join(CACHE, 'manifest.json'), 'utf8')).map(entry => {
-  assert(['https://fonts.googleapis.com', 'https://fonts.gstatic.com'].includes(new URL(entry.url).origin));
-  assert(/^[a-f0-9]{64}$/.test(entry.file));
-  const body = fs.readFileSync(path.join(CACHE, entry.file)); assert.equal(digest(body), entry.sha256);
-  return [entry.url, { body, contentType: entry.contentType }];
-}));
-assert(fonts.has(sheets[0]), 'Prefetch current fonts before the guarded native run');
+assert(process.env.CI, 'Save recovery native execution runs only in remote CI');
+assert.deepEqual(JSON.parse(fs.readFileSync(fontList, 'utf8')), fontSources, 'Prepared fonts match the checkout');
 assert(fs.existsSync(path.join(ROOT, 'dist/index.html')), 'Build the actual app before native verification');
 const sourceFiles = [
+  'src/index.css', 'src/assets/fonts/fonts.css', 'scripts/lib/captureShippedFonts.mjs',
+  ...fontSources.map(font => `src/assets/fonts/${font.name}.woff2`),
   'src/pages/SoccerCareer.tsx', 'src/components/soccer-career/TrainingPanel.tsx',
   'src/lib/soccerCareerEngine.ts', 'src/lib/soccerCareerSave.ts', 'src/hooks/usePracticeClock.ts',
   'src/components/soccer-career/TrainingFeedback.module.css', 'src/components/ui/sonner.tsx',
@@ -57,7 +40,7 @@ fs.mkdirSync(OUT, { recursive: true });
 const save = () => fs.writeFileSync(path.join(OUT, 'report.json'), JSON.stringify(report, null, 2));
 const { chromium } = await import('../lib/playwrightLoader.mjs');
 const { build } = await import('esbuild');
-const baseline = await build({ absWorkingDir: ROOT, stdin: { contents: "export { initCareer, FALLBACK_CLUBS, repairCareer, applyTrainingResult, trainingAvailable } from './src/lib/soccerCareerEngine'; export { isSoccerCareerSave } from './src/lib/soccerCareerSave';", resolveDir: ROOT }, bundle: true, write: false, format: 'esm', platform: 'node', alias: { '@': path.join(ROOT, 'src') }, logLevel: 'silent' });
+const baseline = await build({ absWorkingDir: ROOT, stdin: { contents: "export { initCareer, FALLBACK_CLUBS, repairCareer, applyTrainingResult, trainingAvailable } from './src/lib/soccerCareerEngine'; export { isSoccerCareerSave, SOCCER_CAREER_SAVE_VERSION, serializeSoccerCareerSave } from './src/lib/soccerCareerSave';", resolveDir: ROOT }, bundle: true, write: false, format: 'esm', platform: 'node', alias: { '@': path.join(ROOT, 'src') }, logLevel: 'silent' });
 const engine = await import('data:text/javascript;base64,' + Buffer.from(baseline.outputFiles[0].text).toString('base64'));
 report.baseline = { sha256: digest(baseline.outputFiles[0].text), mode: 'Unmodified actual engine initialization, repair and training reward reducer; actual built app in browser' };
 const initial = engine.initCareer('Native Save Retry', 'England', 'ST', '2020-24', { pace: 70, shooting: 70, passing: 70, dribbling: 70, defending: 70, physical: 70, reflexes: 70 }, 70, 2020, engine.FALLBACK_CLUBS, undefined, 90);
@@ -141,16 +124,13 @@ try {
       const request = route.request(), url = new URL(request.url());
       if (url.origin === BASE && ['GET', 'HEAD'].includes(request.method())) return route.continue();
       row.network.push({ method: request.method(), url: url.href, body: request.postData(), fulfilledLocally: true });
-      if (request.method() === 'GET' && fonts.has(url.href)) {
-        const cached = fonts.get(url.href); row.fontResponses.push({ url: url.href, sha256: digest(cached.body), bytes: cached.body.length });
-        return route.fulfill({ status: 200, ...cached });
-      }
       const type = request.resourceType();
       if (['font', 'image', 'stylesheet'].includes(type)) { row.unexpectedAssets.push({ type, url: url.href }); return route.abort(); }
       return route.fulfill({ status: 200, contentType: type === 'script' ? 'application/javascript' : 'application/json', body: type === 'script' ? '' : '[]' });
     });
     await context.routeWebSocket('**/*', socket => { row.webSockets.push(socket.url()); socket.close(); });
     const page = await context.newPage(); page.setDefaultTimeout(15000);
+    const verifyFonts = captureShippedFonts(page, BASE);
     await page.clock.install({ time: new Date('2026-10-07T16:00:00Z') });
     await page.addInitScript(({ saveKey, warning }) => {
       window.__saveRetry = { refuse: false, writes: [], fenceWrites: [], events: [], toasts: [] };
@@ -197,11 +177,14 @@ try {
     try {
       await page.goto(`${BASE}/soccer-career`, { waitUntil: 'domcontentloaded' });
       await button('Open the training ground').waitFor(); row.loadedFonts = await loadedFonts(page);
+      row.fontResponses = await verifyFonts();
       await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
       await page.bringToFront(); assert(await page.evaluate(() => document.hasFocus()), 'Actual page has browser focus before practice');
       const loaded = await state(); assert(engine.isSoccerCareerSave(JSON.parse(loaded.bytes)));
       const repaired = engine.repairCareer(JSON.parse(initialBytes));
-      assert.deepEqual(JSON.parse(loaded.bytes), JSON.parse(JSON.stringify(repaired)), 'Actual page restores and repairs the actual engine fixture');
+      const persisted = value => JSON.parse(engine.serializeSoccerCareerSave(value, engine.SOCCER_CAREER_SAVE_VERSION));
+      assert.equal(JSON.parse(loaded.bytes).saveVersion, engine.SOCCER_CAREER_SAVE_VERSION, 'Legacy save upgraded to the current format');
+      assert.deepEqual(JSON.parse(loaded.bytes), persisted(repaired), 'Actual page restores and repairs the actual engine fixture');
       assert.equal(await warning().count(), 0); await inspectProtectedStorage();
       row.initialSavedSha256 = digest(loaded.bytes);
       await activate(button('Open the training ground'));
@@ -211,7 +194,7 @@ try {
       for (let tap = 0; tap < 25; tap++) await activate(track, false);
       await tick(5000); await page.locator('[data-training-result="pace"]').waitFor(); await tick(500);
       assert.equal(await page.locator('[data-training-score]').innerText(), '80', 'Actual 25 trusted taps earn 80');
-      const expected = JSON.parse(JSON.stringify(engine.applyTrainingResult(JSON.parse(loaded.bytes), 'pace', 80)));
+      const expected = persisted(engine.applyTrainingResult(repaired, 'pace', 80));
       assert.equal(engine.trainingAvailable(expected), false);
       assert.equal(expected.statBoostNextSeason.pace, (repaired.statBoostNextSeason?.pace || 0) + 2);
       assert.equal(expected.events.length, repaired.events.length + 1);

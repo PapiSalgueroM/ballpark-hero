@@ -2,6 +2,7 @@
  * public site's HTML and assets and defaults to a 1366px catalog pass.
  * RAIL_WIDTHS and ONLY accept comma-separated widths and paths for replays.
  * --fantasy-draft plays the scout planner on phones, a tablet and desktops.
+ * --active-career runs just the private-dialog and active career checks.
  * The publisher and every fill are local fixtures in both modes. */
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -401,10 +402,18 @@ async function verifyCatalog() {
     await ctx.close();
   }
 
+  await verifyActiveCareer();
+  console.log('Non-game exclusions and active Soccer Career controls passed');
+  assert.deepEqual(failures, []);
+}
+
+const careerWidths = [390, 1280, 1366, 1920];
+async function verifyActiveCareer(widths = careerWidths) {
+  assert(widths.length && widths.every(width => careerWidths.includes(width)), 'Expected an active career viewport');
   const stats = { pace: 62, shooting: 62, passing: 62, dribbling: 62, defending: 62, physical: 62, reflexes: 62 };
   const career = initCareer('Rail Probe', 'England', 'ST', '2020s', stats, 62, 2020, FALLBACK_CLUBS, null);
   const bytes = serializeSoccerCareerSave(career, 1);
-  for (const width of [390, 1280, 1366, 1920]) {
+  for (const width of widths) {
     const session = await context(width);
     const active = await session.newPage();
     await active.addInitScript(save => {
@@ -419,26 +428,38 @@ async function verifyCatalog() {
       assert.equal(sizes[0], 1024, 'Career reading width at ' + width);
       assert(sizes[1] >= 720 && sizes[1] <= sizes[0], 'Career skills must retain their readable width at ' + width);
     }
-    const confirmClear = async stage => {
+    const requested = (await active.evaluate(readPlacements, placementArgs)).requests;
+    assert.equal(requested.length, initial.requests);
+    const confirmClear = async (stage, expectedRoles) => {
       await active.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       const snap = await active.evaluate(readPlacements, placementArgs);
       assert.equal(snap.requests.length, initial.requests, 'A career action repeated an ad request');
-      assert.deepEqual(snap.placements.map(ad => ad.role).sort(), initial.roles, stage + ': inventory changed');
+      assert.deepEqual(snap.requests, requested, stage + ': original requests changed');
+      assert.equal(snap.publisher, 1, stage + ': publisher reloaded');
+      assert.deepEqual(snap.placements.map(ad => ad.role).sort(), expectedRoles, stage + ': inventory changed');
+      assert.equal(await active.locator('[data-dukb-manual-ad]').count(), expectedRoles.length, stage + ': stale ad container');
       assert(snap.placements.every(ad => ad.nearest === null || ad.nearest.px >= 149.5), JSON.stringify(snap.placements));
       console.log(JSON.stringify({ width, stage, requests: snap.requests.length, nearest: snap.placements.map(ad => [ad.role, ad.nearest?.px ?? null]) }));
     };
+    await confirmClear('Before opening phone', initial.roles);
+    // A visible blocking modal retires issued units for the rest of this
+    // visit. Closing it must never buy replacement impressions.
     const saveBefore = await active.evaluate(() => localStorage.getItem('soccerCareerSave'));
     assert(saveBefore);
     await active.locator('[data-career-utility="phone"]').click({ timeout: 5000 });
     await active.getByRole('dialog', { name: 'Your phone', exact: true }).waitFor({ timeout: 5000 });
     assert.equal(await active.evaluate(() => localStorage.getItem('soccerCareerSave')), saveBefore);
-    await confirmClear('Phone open');
+    await confirmClear('Phone open', []);
     await active.keyboard.press('Escape');
+    await active.getByRole('dialog', { name: 'Your phone', exact: true }).waitFor({ state: 'hidden' });
+    await confirmClear('Phone closed', []);
     await active.locator('[data-career-utility="training"]').click();
     const training = active.getByRole('dialog').filter({ has: active.getByRole('heading', { name: /Training Ground/i }) });
     await training.waitFor();
-    await confirmClear('Training open');
+    await confirmClear('Training open', []);
     await training.getByRole('button', { name: 'Close', exact: true }).click();
+    await training.waitFor({ state: 'hidden' });
+    await confirmClear('Training closed', []);
     const focus = active.getByRole('button', { name: 'Passing', exact: true });
     await focus.focus();
     await active.keyboard.press('Enter');
@@ -447,22 +468,21 @@ async function verifyCatalog() {
     const offer = active.getByRole('button', { name: /^Review contract with / }).first();
     const club = (await offer.getAttribute('aria-label')).slice('Review contract with '.length);
     await offer.click();
-    await confirmClear('Contract review');
+    await confirmClear('Contract review', []);
     await active.getByRole('button', {name:'Sign contract',exact:true}).click();
     await active.waitForFunction(club => JSON.parse(localStorage.getItem('soccerCareerSave')).currentClub === club, club);
-    await confirmClear('Signed contract');
+    await confirmClear('Signed contract', []);
     await active.reload({ waitUntil: 'domcontentloaded' });
     await active.locator('[data-career-utility="phone"]').waitFor();
     assert.equal(await active.evaluate(() => JSON.parse(localStorage.getItem('soccerCareerSave')).currentClub), club);
     await session.close();
     console.log(`Active Soccer Career at ${width}px: practice, contract signing, resume and ad clearance passed`);
   }
-  console.log('Non-game exclusions and active Soccer Career controls passed');
-  assert.deepEqual(failures, []);
 }
 
 try {
   if (process.argv.includes('--fantasy-draft')) await verifyFantasyDraft();
+  else if (process.argv.includes('--active-career')) await verifyActiveCareer(process.env.RAIL_WIDTHS?.split(',').map(Number));
   else await verifyCatalog();
 } finally {
   await guard.close();

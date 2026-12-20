@@ -1,5 +1,6 @@
 /* Actual built Soccer Career route, actual signing handler, independent engine outcomes. */
 import assert from 'node:assert/strict';
+import { captureShippedFonts, shippedFontSources } from './lib/captureShippedFonts.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -20,16 +21,14 @@ const writeJSON = (name, value) => fs.writeFileSync(path.join(OUT, name), JSON.s
 fs.mkdirSync(OUT, { recursive: true });
 assert(fs.existsSync(path.join(ROOT, 'dist/index.html')), 'Build the actual application before the native route proof');
 const assets = new Map(JSON.parse(fs.readFileSync(CACHE, 'utf8')).map(entry => {
-  assert(['https://fonts.googleapis.com', 'https://fonts.gstatic.com', 'https://flagcdn.com'].includes(new URL(entry.url).origin));
+  assert.equal(new URL(entry.url).origin, 'https://flagcdn.com');
   assert(/^[a-f0-9]{64}$/.test(entry.file), 'Cache payload stays inside its manifest directory');
   const body = fs.readFileSync(path.join(path.dirname(CACHE), entry.file));
   assert.equal(digest(body), entry.sha256, 'Actual cached asset bytes match their receipt');
   return [entry.url, { body, contentType: entry.contentType }];
 }));
-const fontSheets = [...fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').matchAll(/<link\s+href="(https:\/\/fonts\.googleapis\.com\/[^\"]+)"\s+rel="stylesheet"/g)].map(row => new URL(row[1]).href);
 const serviceOrigin = new URL(fs.readFileSync(path.join(ROOT, 'src/integrations/supabase/config.ts'), 'utf8').match(/export const SUPABASE_URL = "([^"]+)";/)[1]).origin;
-assert.equal(fontSheets.length, 1);
-assert(assets.has(fontSheets[0]), 'The actual template font stylesheet is cached');
+assert.deepEqual(JSON.parse(fs.readFileSync(path.join(path.dirname(CACHE), 'shipped-fonts.json'))), shippedFontSources());
 function sourceHashes() {
   const result = {};
   function walk(relative) {
@@ -40,7 +39,7 @@ function sourceHashes() {
     }
   }
   walk('src');
-  for (const file of ['index.html', 'package.json', 'package-lock.json', 'scripts/playSoccerOfferReview1082.mjs', 'scripts/lib/hostLikeServer.mjs', 'scripts/lib/playwrightLoader.mjs', 'scripts/lib/offlineTransport.cjs']) result[file] = digest(fs.readFileSync(path.join(ROOT, file)));
+  for (const file of ['index.html', 'package.json', 'package-lock.json', 'scripts/lib/captureShippedFonts.mjs', 'scripts/playSoccerOfferReview1082.mjs', 'scripts/lib/hostLikeServer.mjs', 'scripts/lib/playwrightLoader.mjs', 'scripts/lib/offlineTransport.cjs']) result[file] = digest(fs.readFileSync(path.join(ROOT, file)));
   return result;
 }
 function buildHashes() {
@@ -328,6 +327,7 @@ try {
       for (const type of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'click', 'keydown', 'keyup', 'focusin']) window.addEventListener(type, event => { const target = event.target instanceof Element ? event.target : null; state.events.push({ type, trusted: event.isTrusted, key: event.key, pointerType: event.pointerType, target: target?.closest('button')?.getAttribute('aria-label') || target?.closest('button')?.textContent || target?.tagName, layout: state.readLayout() }); }, true);
     }, { seed: BROWSER_SEED, now: FROZEN_NOW, triggerName: `Review contract with ${fixture.offer.club.name}` });
     const page = await context.newPage(); activePage = page; page.setDefaultTimeout(15000);
+    const verifyFonts = captureShippedFonts(page, BASE);
     page.on('pageerror', error => row.errors.push(String(error)));
     page.on('console', message => { if (message.type() === 'error') row.consoleErrors.push(message.text()); });
     page.on('requestfailed', request => { if (request.url().startsWith(BASE)) row.assetErrors.push(`${request.url()}: ${request.failure()?.errorText}`); });
@@ -337,7 +337,7 @@ try {
     const picture = async label => { const file = `${id}-${label}.png`; await page.screenshot({ path: path.join(OUT, file), fullPage: false }); row.screenshots.push(file); };
     const stage = async label => { const value = await snapshot(page); row.stages.push({ label, ...value }); save(); return value; };
     await page.goto(`${BASE}/soccer-career`, { waitUntil: 'networkidle' });
-    await trigger.waitFor(); row.fonts = await loadedFonts(page); await settle(page);
+    await trigger.waitFor(); row.fonts = await loadedFonts(page); row.fontResponses = await verifyFonts(); await settle(page);
     await trigger.scrollIntoViewIfNeeded(); await settle(page);
     row.initialNavigation = 'Driver navigates to the actual offer once; dialog visibility proofs use no driver scrolling.';
     const start = await stage('before-review'), before = JSON.parse(start.storage[SAVE_KEY]);
