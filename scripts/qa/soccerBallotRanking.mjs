@@ -1,9 +1,19 @@
 /** Run the two award modes on paired, reproducible careers and reload every
  * ballot. A title count alone cannot compare awards with different weights. */
 import assert from 'node:assert/strict';
+import { build } from 'esbuild';
 import { bundleTransferBrief } from './careerTransferBriefKit.mjs';
 
 const { value: { engine, saves } } = await bundleTransferBrief();
+const { outputFiles } = await build({
+  stdin: { contents: "export * from './src/lib/soccerBallotComparison';export { ballotAmbition } from './src/lib/soccerCareerAmbitions';",
+    resolveDir: process.cwd() },
+  platform: 'node', bundle: true, format: 'esm', write: false,
+});
+const { ballotComparison, ballotSummary, scoringGap, ballotAmbition } =
+  await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
+let comparisons = 0;
+let chases = 0;
 const panels = [
   ['Real Madrid', 2023],
   ['Liverpool', 2003],
@@ -42,6 +52,26 @@ function reviewBallot(night, label) {
   const leader = rivals[0];
   const player = night.nominees.find(n => n.isPlayer);
   const awarded = player?.points ?? own.raw;
+  for (const [i, nominee] of night.nominees.entries()) {
+    const card = ballotComparison(night, i + 1);
+    if (nominee.isPlayer) {
+      assert.equal(card, null, label + ' self comparison');
+      continue;
+    }
+    assert.ok(card && ballotSummary(card), label + ' missing comparison with #' + (i + 1));
+    assert.equal(card.you.points, awarded);
+    assert.equal(card.rival.points, nominee.points);
+    assert.equal(card.against, i + 1);
+    assert.equal(card.rank, night.playerRank);
+    const gap = scoringGap(card.you, nominee.points);
+    for (const stat of ['goals', 'assists']) {
+      const trial = extra => line({ ...night.vote, [stat]: own[stat] + extra }).raw;
+      assert(Number.isInteger(gap[stat]) && gap[stat] >= 0);
+      assert(trial(gap[stat]) > nominee.points, label + ' insufficient ' + stat);
+      if (gap[stat]) assert(trial(gap[stat] - 1) <= nominee.points, label + ' overstated ' + stat);
+    }
+    comparisons++;
+  }
   const ahead = rivals.filter(n => n.raw >= awarded).length;
   if (player) assert.equal(night.playerRank, ahead + 1, label + ' result disagrees with displayed scores or tie order');
   else assert.equal(ahead, 10, label + ' omitted despite beating the cutoff');
@@ -132,6 +162,11 @@ function sample(clubName, year) {
         assert.deepEqual(history.vote, recorded.vote, label);
         assert.equal(history.playerPoints, recorded.playerPoints, label);
         assert.equal(history.playerRank, recorded.playerRank, label);
+        const chase = ballotAmbition({ ...resumed, phase: 'playing' });
+        const goal = place && place <= 3 ? 1 : 3;
+        assert.equal(chase?.place, goal, label + ' wrong target rank');
+        assert.equal(chase.option.target, field[goal - 1].points + 0.5, label + ' wrong target score');
+        chases++;
         assert.deepEqual(history.nominees, recorded.nominees.map(
           ({ generatedId, generatedAge, generatedDefenderSeed, ...candidate }) => candidate
         ), label + ' nominee changed after ceremony');
@@ -161,6 +196,7 @@ try {
     ledAllThreeCountsAcrossFinalists: leaders.length, lostDespiteLeadingAllThreeCounts: leaders.filter(r => r.rank !== 1).length,
     moreGoalsAssistsAndTitlesThanWinner: countLosses.length, fourthWithMoreOfEachThanWinner: fourth.filter(r => r.beatsWinnerCounts).length,
     example: countLosses[0] ?? fourth.find(r => r.own.production > r.leader.production) }));
+  console.log('Verified', comparisons, 'finalist comparisons and', chases, 'archived score targets');
   console.log(JSON.stringify(samples));
 } finally {
   Math.random = savedRandom;

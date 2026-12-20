@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { ballonVotesFor } from '@/lib/soccerBallonHistory';
 import type { BallonDorResult, CareerState, SeasonRecord } from '@/lib/soccerCareerEngine';
 import { BALLOT_HONOURS, calcBdorPoints, honourPoints } from '@/lib/soccerBallonVote';
+import { BallotBreakdown } from './BallotBreakdown';
 
 function honours(trophies: string[]) {
   return Object.entries(BALLOT_HONOURS).filter(([name]) => trophies.includes(name))
@@ -115,6 +116,7 @@ export function BallonVoteReview({ night, season, expanded }: {
         <p>Each club goal earns 1 point and each assist earns 0.5. Midfielders, defenders and keepers can use a higher position score after 20 games. It weighs appearances, rating at your club level and assists or clean sheets, up to 58 points. Honours add to the better score.</p>
         {player?.protection === 'dominant' && <p>Standard voting put your standout season half a point above the leading rival.</p>}
         {player?.protection === 'podium' && <p>Standard voting guaranteed your scoring season a podium place, half a point above the third rival.</p>}
+        <BallotBreakdown key={night.year + '-' + rank} night={night} against={rank} />
       </div>
   );
 

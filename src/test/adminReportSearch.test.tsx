@@ -80,6 +80,36 @@ function openQueue(entry = '/admin/reports') {
 }
 
 describe('admin report queue', () => {
+  it('finds a specific award score and rank without mixing dates, other finalists or reports with details off', async () => {
+    const comparison = (rank: number) => ({
+      ...scoring, game_type: 'soccer-career', id: 'ballot-' + rank, description: 'Review request ' + rank,
+      game_context: {
+        path: '/soccer-career', submittedAt: '2027-05-01T12:34:00Z', soccerProgress: { phase: 'playing', year: 2027 },
+        ballot: {
+          year: 2027, competitive: true, rank: 4, against: rank,
+          you: { goals: 44, assists: 12, rolePoints: 0, trophies: [], points: 50 },
+          rival: rank === 1
+            ? { goals: 27, assists: 14, rolePoints: 0, trophies: ['UCL', 'League'], points: 61 }
+            : { goals: 22, assists: 10, rolePoints: 0, trophies: ['League'], points: 36 },
+        },
+      },
+    });
+    const gold = comparison(1), tenth = comparison(10);
+    serve([gold, tenth, { ...gold, id: 'no-ballot', description: 'Private feedback', game_context: { path: '/soccer-career' } }]);
+    openQueue();
+    await screen.findByText('Private feedback', {}, { timeout: 10000 });
+    const search = screen.getByRole('searchbox', { name: 'Search reports' });
+    for (const value of ['34 performance 27 honours', '"34 performance"', 'compared with #1', '“compared with #1”']) {
+      fireEvent.change(search, { target: { value } });
+      expect(screen.getByText(gold.description)).toBeVisible();
+      expect(!!screen.queryByText(tenth.description)).toBe(value === '34 performance 27 honours');
+      expect(screen.queryByText('Private feedback')).toBeNull();
+    }
+    fireEvent.change(search, { target: { value: '#10' } });
+    expect(screen.getByText(tenth.description)).toBeVisible();
+    expect(screen.queryByText(gold.description)).toBeNull();
+    expect(db.write).not.toHaveBeenCalled();
+  });
 
   it('finds stalled careers by readable symptoms and keeps unrelated, unknown or absent details out of the summary', async () => {
     const context = { path: '/soccer-career', soccerProgress: {

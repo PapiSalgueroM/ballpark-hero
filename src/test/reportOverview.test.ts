@@ -1,9 +1,24 @@
 import { expect, it } from 'vitest';
-import { groupFooterReports, reportOverview, reportRoute } from '@/lib/reportOverview';
+import { groupFooterReports, reportOverview, reportRoute, reportSearch } from '@/lib/reportOverview';
 import { NO_REASON, reportGroup, reportReason, reportSubtypes } from '@/lib/reportReasons';
 import { REPORT_KINDS_QUESTION } from '@/components/game/reportKinds';
 
 const today = Date.parse('2026-12-20T16:00:00Z');
+it('keeps a score phrase in one field and distinguishes numbers in saved ranks and references', () => {
+  const champion = ['Compared with #1 · 34 performance + 27 honours', 'Soccer Career', '#972'];
+  const tenth = ['Compared with #10 · 27 performance + 6 honours', '2027-05-01T12:34:00Z', '#9720'];
+  expect(reportSearch('    ')).toBeNull();
+  expect(reportSearch('34 honours 27 performance')!(tenth)).toBe(true);
+  for (const query of ['#1', ' "compared with #1" ', '“34  PERFORMANCE” "27 honours"', '#972']) {
+    expect(reportSearch(query)!(champion)).toBe(true);
+    expect(reportSearch(query)!(tenth)).toBe(false);
+  }
+  expect(reportSearch('#1')!(['#10, then #1.'])).toBe(true);
+  expect(reportSearch('“save failed”')!(['save', 'failed'])).toBe(false);
+  expect(reportSearch('"save failed" reset')!(['Save\n failed.', null, 'Reset'])).toBe(true);
+  expect(reportSearch('".*"')!(['Some text'])).toBe(false);
+});
+
 const row = {
   id: 'first', description: 'Wrong answer: test', game_type: 'club-manager',
   game_context: {}, created_at: '2026-12-13T16:00:00Z', resolved: false, resolved_at: null,

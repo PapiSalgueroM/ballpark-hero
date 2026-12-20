@@ -13,7 +13,7 @@ import { ReportDateFilter } from '@/components/admin/ReportDateFilter';
 import { allReportDates, hasReportDates, reportMinute, withinReportDates } from '@/lib/reportWindow';
 import { gameScreenSummary } from '@/lib/gameScreenSummary';
 import { reportedFailureCode } from '@/lib/reportFailure';
-import { groupFooterReports } from '@/lib/reportOverview';
+import { groupFooterReports, reportSearch } from '@/lib/reportOverview';
 import { hasReportSteps, reportReason } from '@/lib/reportReasons';
 import { cn } from '@/lib/utils';
 import { Helmet } from 'react-helmet-async';
@@ -306,7 +306,7 @@ const AdminReports = () => {
   const grouped = useMemo(() => includeFooter ? groupFooterReports(reports) : reports, [reports, includeFooter]);
   const dated = useMemo(() => hasReportDates(dates) ? grouped.filter(row => withinReportDates(row, dates)) : grouped, [dates, grouped]);
   const refined = useMemo(() => {
-    const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+    const matches = reportSearch(search);
     return dated.filter((report) => {
       if (withReopens && reviewFilter === 'reopened' && !report.reopen_count) return false;
       if (withReview && reviewFilter === 'unassigned' && report.assigned_to) return false;
@@ -319,13 +319,12 @@ const AdminReports = () => {
       if (reportType.startsWith('frame:') && reportedFailureCode(report.game_context) !== reportType.slice(6)) return false;
       if ((reportType === 'ideas' || reportType === 'other') && report.description.startsWith('Idea:') !== (reportType === 'ideas')) return false;
       if (emailStatusFilter !== 'all' && emailStatusOf(report.emailed) !== emailStatusFilter) return false;
-      if (words.length === 0) return true;
+      if (!matches) return true;
       const progress = gameScreenSummary(report.game_type, report.game_context);
-      const text = [
+      return matches([
         progress?.heading, progress?.details,
         report.description, report.game_type, report.id, report.assigned_to, report.admin_note, report.fix_ref, report.verified_build, report.duplicate_of, JSON.stringify(report.game_context),
-      ].join(' ').toLowerCase();
-      return words.every((word) => text.includes(word));
+      ]);
     });
   }, [dated, search, priorityFilter, reportType, emailStatusFilter, withReview, withReopens, reviewFilter]);
   const matchingReports = reason ? refined.filter(r => reportReason(r.description) === reason) : refined;
@@ -414,16 +413,19 @@ const AdminReports = () => {
 
         {!reportId && !accessFailed && <>
         <div className="mb-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
-          <label className="block text-xs font-medium text-muted-foreground">
-            Search reports
+          <div className="text-xs font-medium text-muted-foreground">
+            <label htmlFor="report-search">Search reports</label>
             <input
+              id="report-search"
+              aria-describedby="report-search-help"
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Description, game, note, fix, build or ID"
               className="mt-1 block min-h-11 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground"
             />
-          </label>
+            <p className="mt-1" id="report-search-help">Use quotes for a phrase like “save failed”. Use #1 for an exact rank or reference.</p>
+          </div>
           <label className="block text-xs font-medium text-muted-foreground">
             Filter by priority
             <select

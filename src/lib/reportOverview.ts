@@ -3,6 +3,26 @@ import { isClosed, statusOf, type TriageRow } from './reportTriage';
 
 export type OverviewRow = TriageRow & { description: string; game_context: unknown };
 
+/** A bare number can occur in a timestamp. Keep quoted words together in
+ * one field and match a numbered reference or finish as a whole number. */
+export function reportSearch(query: string) {
+  const words = query.toLowerCase().replace(/[“”]/g, '"').match(/"[^"]+"(?=\s|$)|\S+/g) ?? [];
+  const terms = words.map(word => word.startsWith('"') && word.endsWith('"') && word.length > 2
+    ? word.slice(1, -1).trim().replace(/\s+/g, ' ') : word).filter(Boolean);
+  if (!terms.length) return null;
+  return (fields: (string | undefined | null)[]) => {
+    const text = fields.filter(Boolean).map(field => String(field).toLowerCase()
+      .replace(/[“”]/g, '"').replace(/\s+/g, ' ')).join('\n');
+    return terms.every(term => {
+      if (!/#\d+$/.test(term)) return text.includes(term);
+      for (let i = text.indexOf(term); i >= 0; i = text.indexOf(term, i + 1)) {
+        if (!/\d/.test(text.charAt(i + term.length))) return true;
+      }
+      return false;
+    });
+  };
+}
+
 // Footer submissions use game_type "site". Only group those with a single
 // route slug. Never include query strings, fragments, people or nested paths.
 export function reportRoute(row: OverviewRow) {

@@ -1,4 +1,5 @@
 import { soccerCareerPhaseLabel } from './soccerCareerPhase';
+import { ballotSummary } from './soccerBallotComparison';
 
 // Only these codes can be shown. Never pass a button label, selection,
 // action arguments or an engine result through the report.
@@ -28,7 +29,8 @@ export function soccerProgressSummary(game: string, context: unknown) {
   if (!['soccer-career', 'Soccer Career', 'site'].includes(game) || !record(context)
     || (context.path !== '/soccer-career' && context.path !== '/soccer-career/')) return null;
   const p = context.soccerProgress;
-  if (!record(p)) return null;
+  const ballot = ballotSummary(context.ballot);
+  if (!record(p)) return ballot ? { heading: 'Award review', details: ballot } : null;
   if (p.phase === 'referee') {
     const labels = { briefing: 'Before kickoff', live: 'Incident', ruling: 'Ruling', season: 'Season review', unavailable: 'Save unavailable' };
     if (typeof p.screen !== 'string' || !Object.prototype.hasOwnProperty.call(labels, p.screen)) return null;
@@ -46,6 +48,7 @@ export function soccerProgressSummary(game: string, context: unknown) {
   if (!phase) return null;
   const heading = count(p.year) && p.year >= 1800 && p.year <= 9999 ? `${phase} · Season ${p.year}` : phase;
   const details: string[] = [];
+  if (ballot) details.push(ballot);
   if (p.save === 'moved') details.push('Save changed in another tab');
   if (p.save === 'write failed') details.push('Save write failed');
   if (p.save === 'backup failed') details.push('Backup could not be verified');
