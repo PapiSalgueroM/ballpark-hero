@@ -19,6 +19,11 @@ class RoadmapChecks(unittest.TestCase):
         keys = {row['code'] for row in data['rows']}
         for item in data['links']:
             self.assertTrue(set(item['related']) <= keys)
+        independent = [entry for entry in data['links'] if not entry['related']]
+        self.assertTrue(independent)
+        self.assertEqual(body.count('· August requirement — '), len(independent))
+        for entry in independent:
+            self.assertIn('  - [ ] [L' + entry['lines'] + '](' + entry['source'] + ') · August requirement — ' + entry['check'], body)
         lengths = {}
         for link in re.findall(r'\]\((.*?)\)', body):
             path, _, fragment = link.partition('#')

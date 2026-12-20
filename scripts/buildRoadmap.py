@@ -119,7 +119,7 @@ def build():
         last = right[0] if right else left
         if k not in old or not old[k][0] <= left <= last <= ends[k] or len(right)>1:
             raise ValueError('August cross-reference out of range ' + str(link))
-        if not set(link['related']) <= actions.keys() or not link['check']:
+        if not isinstance(link['related'], list) or not set(link['related']) <= actions.keys() or not link['check']:
             raise ValueError('Missing cross-reference or check ' + str(link))
         span = set(range(left,last+1))
         if span & used:
@@ -183,13 +183,13 @@ def build():
                 md.extend(['', 'Shared decisions · ' + ' · '.join(linked)])
             md.append('')
     assert seen == set(actions)
-    md.extend(['## August checks', '', 'Keep older criteria open until their behavior has been verified. Historical assessments are available from the August index. Each referenced range includes the original wording.', ''])
+    md.extend(['## August checks', '', 'Keep older criteria open until their behavior has been verified. An August requirement without a December action ID has its own check. Historical assessments are available from the August index. Each referenced range includes the original wording.', ''])
     for n, k in points:
         md.append(f'- [ ] [{k} · {old[k][1]}]({aug}#L{n}-L{ends[k]})')
         for link in anchors:
             if k == link['section']:
-                md.append('  - [L' + link['lines'] + '](' + link['source'] + ') · ' +
-                          ' / '.join(link['related']) + ' — ' + link['check'])
+                targets = ' / '.join(link['related']) or 'August requirement'
+                md.append('  - [ ] [L' + link['lines'] + '](' + link['source'] + ') · ' + targets + ' — ' + link['check'])
     return '\n'.join(md)+'\n', dict(areas=areas, chapters=chapters, august=old, rows=rows, links=anchors)
 
 if __name__ == '__main__':

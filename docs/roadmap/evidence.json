@@ -78,8 +78,8 @@
       "X116.4"
     ],
     "state": "Partial",
-    "evidence": "src/test/adminReportSearch.test.tsx",
-    "detail": "With optional details enabled, a Soccer Career submission can show the active screen, season, pending counts and save warnings. Reviewers can search descriptions such as missing ruling. The summary cannot reproduce a lost save or provide a complete action history."
+    "evidence": "src/test/gameScreenReport.test.tsx",
+    "detail": "With details enabled, the admin queue can show Soccer Career decisions, Squad Deal position and case counts, and the current panel, last match action and storage warning for both Aussie Rules modes. Check remaining games and the published relay. These details cannot recover the original reports."
   },
   {
     "ids": [
@@ -107,7 +107,7 @@
     ],
     "state": "Partial",
     "evidence": "src/test/soccerCareerCopies.test.tsx",
-    "detail": "Soccer Career supports separate names for saves, independent copies and an empty destination before migration. Renaming preserves a backup. Verify the same protections in each remaining long-form game."
+    "detail": "Soccer Career supports separate names for saves, independent copies and an empty destination before migration. Renaming preserves a backup. Aussie Rules Manager reads back a backup before replacing an unrecognized full season. Check the remaining games."
   },
   {
     "ids": [
@@ -211,5 +211,47 @@
     "state": "Partial",
     "evidence": "scripts/simSquadDealTopic.mjs",
     "detail": "Squad Deal reserves an eligible player for every open slot before dealing cases and offers. All 73 playable offline combinations finished in both orders. Validate restrictions separately for the shared card collection."
+  },
+  {
+    "ids": [
+      "X012.1",
+      "X012.2"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/aussieRulesSaveRecovery.test.tsx",
+    "detail": "Aussie Rules keeps the current browser session playable when backup fails, shows a warning and retries on the next action. Both game modes protect another tab’s progress. Verify recovery and explicit retry controls across other games."
+  },
+  {
+    "ids": [
+      "D01.2",
+      "X003.1"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/soccerCareerSlotPreview.test.tsx",
+    "detail": "View a saved league opponent, venue, round and recorded date where available. Finished rounds show the score. An unfinished fixture keeps its score hidden. Check additional competitions, careers and modes."
+  },
+  {
+    "ids": [
+      "X003.2"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/soccerCareerSlotPreview.test.tsx",
+    "detail": "Inspect pending first contracts, transfer offers and loans from a Soccer Career slot without accepting a deal. Keep readable offers and flag damaged data. Review other sports and modes."
+  },
+  {
+    "ids": [
+      "X003.6"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/soccerCareerSlotPreview.test.tsx",
+    "detail": "Sort browser slots by verified save time without moving their contents. A separate last-played time is still needed. Check account and cross-game sorting."
+  },
+  {
+    "ids": [
+      "X003.8"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/soccerCareerSlotPreview.test.tsx",
+    "detail": "Soccer Career reports the UTF-8 size of the saved payload. Browser quota, checkpoints, additional backups and account copies are separate."
   }
 ]
