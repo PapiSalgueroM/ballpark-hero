@@ -55,8 +55,9 @@ describe('Club Manager same-club summer bank', () => {
     expect(rich.budget).toBe(1000);
     expect(rich.summerBudget).toEqual({
       club: 'Arsenal', unspent: 1000, usualAllocation: usual, allocation: 0,
-      carried: 1000, adjustments: 0, opening: 1000,
+      carried: 1000, adjustments: 0, opening: 1000, squadRank: 3,
     });
+    expect(empty.summerBudget?.squadRank).toBe(3);
     expect(rich.wageCap).toBe(empty.wageCap);
     expect(saveCareer(rich)).toBe(true);
     expect(loadCareer()?.summerBudget).toEqual(rich.summerBudget);

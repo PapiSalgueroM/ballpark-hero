@@ -1407,6 +1407,8 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
             theirOpponent={g.facts?.opponent ?? null}
             onSlot={g.setXiSlot}
             onSwap={g.swapXiSlots}
+            onRestoreLineup={(expected, xiIds) => g.commitClubAction(current =>
+              current === expected && !current.live ? { ...current, xiIds } : null)}
             onAutoPick={g.autoPick}
             onDuty={g.setSlotDuty}
             onSetPiece={g.assignSetPiece}

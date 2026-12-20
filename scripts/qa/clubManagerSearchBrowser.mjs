@@ -105,6 +105,8 @@ try {
       assert.ok(before && (await read()) === before, 'Browsing preserved the complete save');
       assert.deepEqual(errors, []);
       console.log(width, 'Free agent retained source index, search left the save alone');
+      await checkTactics(page, context, width, key, read, checkLayout);
+      assert.deepEqual(errors, []);
     } catch (err) {
       console.error(width, (await page.locator('body').innerText()).slice(-1000), errors);
       if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'market-trouble-' + width + '.png') });
@@ -115,4 +117,76 @@ try {
   }
 } finally {
   await browser.close();
+}
+
+// The small viewport uses Chromium's touch input. The large viewport uses
+// the mouse and Escape. Both must update real XI IDs on disk exactly once.
+async function checkTactics(page, context, width, key, read, checkLayout) {
+  const pitch = page.locator('[data-cm-pitch]');
+  await page.getByRole('tab', { name: 'Tactics', exact: true }).click();
+  await pitch.waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  await pitch.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  const original = JSON.parse(await read());
+  const ids = original.xiIds;
+  assert.equal(ids.length, 11);
+  const slot = i => page.locator('[data-cm-slot="' + i + '"]');
+  const centre = async i => {
+    const box = await slot(i).boundingBox();
+    assert.ok(box);
+    const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    assert.equal(await page.evaluate(({ x, y }) =>
+      document.elementFromPoint(x, y)?.closest('[data-cm-slot]')?.dataset.cmSlot, point), String(i));
+    return point;
+  };
+  const session = width === 360 ? await context.newCDPSession(page) : null;
+  async function drag(cancel) {
+    await pitch.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    const from = await centre(1), to = await centre(2);
+    if (session) {
+      await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+      await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [to] });
+    } else {
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      await page.mouse.move(to.x, to.y, { steps: 5 });
+    }
+    const preview = page.locator('[data-cm-preview]');
+    await preview.waitFor();
+    const expected = await preview.getAttribute('data-cm-preview');
+    assert.deepEqual(JSON.parse(await read()).xiIds, ids);
+    if (session) {
+      await session.send('Input.dispatchTouchEvent', { type: cancel ? 'touchCancel' : 'touchEnd', touchPoints: [] });
+    } else {
+      if (cancel) await page.keyboard.press('Escape');
+      await page.mouse.up();
+    }
+    await preview.waitFor({ state: 'detached' });
+    return expected;
+  }
+  await drag(true);
+  assert.deepEqual(JSON.parse(await read()).xiIds, ids);
+  assert.equal(await page.getByRole('dialog').count(), 0);
+  const rating = await drag(false);
+  const undo = page.getByRole('button', { name: 'Undo lineup edit' });
+  await undo.waitFor();
+  const changed = ids.slice();
+  [changed[1], changed[2]] = [ids[2], ids[1]];
+  await page.waitForFunction(({ key, changed }) => JSON.stringify(JSON.parse(localStorage.getItem(key)).xiIds) === JSON.stringify(changed), { key, changed });
+  assert.equal(await page.locator('[data-cm-xi-avg]').getAttribute('data-cm-xi-avg'), rating);
+  await checkLayout();
+  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'tactics-' + width + '.png') });
+  await undo.click();
+  await page.getByText('Previous lineup restored.', { exact: true }).waitFor();
+  assert.deepEqual(JSON.parse(await read()).xiIds, ids);
+  await slot(1).press('Enter');
+  const picker = page.getByRole('dialog');
+  await picker.getByText(/XI rating .*→/).first().waitFor();
+  await checkLayout();
+  await page.keyboard.press('Escape');
+  await picker.waitFor({ state: 'hidden' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.getByTestId('cm-slot-1').waitFor();
+  assert.deepEqual(JSON.parse(await read()).xiIds, ids);
+  console.log(width, 'Cancelled drag, swapped two players, matched the preview, restored the XI, checked picker and reloaded');
 }
