@@ -12239,8 +12239,8 @@ function completeSigning(
       potential: mp.potential, generated: mp.generated } : {}),
     /* Round 1520: a made up man keeps his mark and his country whatever world he was bought in (before the round
        a career with no world seed bought him unmarked). */
-    ...(mp.generated ? { generated: true } : {}),
-    ...(mp.nation && (mp.generated || (career.historicalIntake && mp.worldRosterKey)) ? { nation: mp.nation } : {}),
+    ...(mp.generated ? { generated: true, ...(mp.nation ? { nation: mp.nation } : {}) } : {}),
+    ...(!mp.generated && mp.nation && career.historicalIntake && mp.worldRosterKey ? { nation: mp.nation } : {}),
     /* Round 1600: a man I buy keeps the level his row carried (critic correction 7: his ceiling reads it). */
     ...(mp.lv === undefined ? {} : { lv: mp.lv }),
     onLoan: loan || undefined,
