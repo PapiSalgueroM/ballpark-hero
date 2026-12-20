@@ -7,7 +7,7 @@ Updated 20 December 2026. Work is in progress on [player feedback and careers](h
 The [combined roadmap](docs/IMPLEMENTATION-ROADMAP.md) uses December as the primary specification. Preserve all additional requirements and examples in [August](docs/MASTER-BUILD-SPEC-2026-08.md). The [previous checklist](docs/MASTER-PROGRESS.md) retains earlier assessments. Verify each one against the running product and the current code before counting it as complete.
 
 - [x] Index all 35 December chapters, 1,447 action IDs and 118 group checks. Cross-reference all 361 August sections across 50 areas.
-- [x] Keep the original IDs on 1,436 action rows. Review 269 August source ranges in detail across 70 sections. Of these, 208 link to specific actions and 61 retain their own checks, including owner-only ad metrics and data import failures. Similar names in unrelated sports remain separate.
+- [x] Keep the original IDs on 1,436 action rows. Review 303 August source ranges in detail across 84 sections. Of these, 233 link to specific actions and 70 retain their own checks, including owner-only ad metrics and data import failures. Similar names in unrelated sports remain separate.
 - [x] Index 14 December scenarios and notes outside the numbered actions. Keep the full examples in the private tracker. Link the acceptance checks to their actions without counting them as extra features.
 - [ ] Finish the detailed overlap review. Area assignments preserve access to the complete source sections. They do not settle equivalence between individual requirements.
 - [x] Generate the [route inventory](docs/roadmap/routes.md) from the router and registry. This branch has 199 routes, 137 listed games and five more direct game routes. The combined tree adds Career Hub, bringing it to 200 routes and 138 listed games.
@@ -88,6 +88,45 @@ Run [the international simulation](scripts/simInternational.mjs) with `node scri
 **Aussie Rules saves** now protect an unreadable full season before choosing a replacement club. The game verifies a backup and checks the original again before writing. A failed copy keeps the new season in memory and retries on the next action. Both modes reject a stale action when another tab has already advanced or cleared the season. A full league start can retire an unchanged, readable ten-round season after the new career is saved. Unknown bytes are preserved. A backup cannot guarantee that a damaged career will run.
 
 **Soccer Career slots** now show a read-only league and contract preview on request. The last completed league score stays separate from the next fixture. Upcoming dates come from the match book when available. Offer terms use the signing calculation and the current currency. A partial transfer window shows the surviving terms with a warning. The picker can sort by a verified save receipt and display the UTF-8 size of the slot alone. Time last played, storage quota, season checkpoints and account storage remain separate.
+
+## Player Bingo and the 2005–06 archive
+
+In [Player Bingo](src/pages/PlayerBingo.tsx), pick **Retro football**. A club, league, position or country must match the archived card. A double clue needs both facts. Spend one of three scouting reports to see the club and league or the role and country. A skip discards a player. The first line opens a choice to bank or keep playing. The match log explains each call. Practice deals the same 60 players and 24 squares without crediting another completion.
+
+- [x] The [archive check](scripts/genRetroBingo.mjs) reconstructs 233 named footballers from 60 clubs, five leagues and 41 nationalities using the site's 2005–06 data. The [game tests](src/test/retroBingo.test.ts) independently matched and played 1,024 deals to a 1,700-point blackout. The [page tests](src/test/retroBingoPage.test.tsx) cover duplicate credit, stale tabs, damage and failed writes.
+- [x] All 131 tests across the three modes passed. The regular board considers another 41 clubs when eight current players have a qualifying senior spell. The [retained October pool](src/test/playerBingoClubRotation.test.ts) supported 52 named clubs in total. All 39 players qualifying for the 25-goal clue traced back to a matching season. Keep verified international dismissals separate from year-specific club records.
+- [x] The [combined production replay](scripts/qa/retroBingoBrowser.mjs) banked one line at 320 pixels and filled the board at 1,366. Both sessions saved all three recall answers, reloaded and restarted the deal in practice. Checked the compact labels again after reviewing the phone grid.
+- [ ] The first edition uses the club archive, including its listed positions. Check individual historical disputes before publishing. The archive does not establish retirement dates. Online shared packs, server validation and replaying ordinary football deals remain open.
+
+## Soccer Career match playback
+
+Select **Start paused** in the Season Centre. **Next event** groups actions in the same minute and stops before an unresolved playable moment. **Your stats** shows only the minutes and events that have happened so far. The score while on the pitch excludes goals before a substitute comes on or from the minute the player leaves. The grade at full time comes from the saved match.
+
+- [x] [Manual playback](src/test/soccerEventSteps.test.tsx) covers a changed decision, a scoreless match, a substitute, a sending-off, an injury and an inactive cup tab. The original fixture for the tab test had no early action. The test now uses a fixture with an intermediate event and separately checks a scoreless finish.
+- [x] The [browser replay](scripts/qa/soccerEventStepsBrowser.mjs) advanced to 11, 25, 72, 76 and 90 minutes, finishing 3–1 with an 8.6 rating. Both the 320 and 1,366 pixel sessions returned from the cup tab to the same event, and neither wrote over the career. The keyboard test initially timed out while the project was building. All seven focus tests passed on rerun.
+- [ ] Verify more competitions and sports. A league replay still uses the season already simulated. Free play through all 90 minutes and full shot, passing and possession statistics remain open.
+
+## Club Manager potential reviews
+
+The [summer review](src/lib/clubManagerPotential.ts) can revise future growth for owned players aged 15 to 24. The base rating and the temporary match adjustment stay separate. Strong or poor form needs 16 appearances, a season average of at least 7.1 or at most 6.2 and a last-five average of at least 7.3 or at most 6.0 respectively. A qualifying summer has a 12% chance of a one-point change. A verified ACL or Achilles absence of at least 196 days still active at season end has a 20% chance of a two-point setback. These are game balance settings. They are not medical predictions.
+
+- [x] The [sample](src/test/clubManagerPotential.test.tsx) produced 449 rises, 449 declines and 756 injury setbacks across 4,096 eligible worlds per scenario. Rerunning an identical review leaves the outcome and match randomness intact. A save and reload retained the revised ceiling and the reason in Squad. The staff note lasts one season. No review can reduce potential below current ability.
+- [x] The [phone and desktop check](scripts/qa/clubManagerPotentialBrowser.mjs) opened the summer report in Squad. The base stayed at 78, the new ceiling stayed hidden within the scout estimate and the review survived a reload.
+- [ ] Check wider career balance. Loan development, AI club projections and retirement after serious injury need separate work.
+
+## Club Manager veteran talks
+
+In **Squad → Contracts → Veteran talks**, offer four or twelve weeks of pay to an eligible player aged 32 to 40. More appearances and higher morale improve the chance of agreement. The player needs a contract through next season. A refusal costs nothing. A successful offer spends the bonus now and postpones retirement for one summer at this club. A transfer, contract expiry or the age limit still takes precedence.
+
+- [x] The [rollover check](src/test/clubManagerVeteran.test.tsx) followed a 40-year-old through the same summer with no offer, a refusal and an agreement. He retired in the first two cases. A saved agreement kept him at 41 and left his contract clock running. The same player retired at 42.
+- [x] The [production replay](scripts/qa/clubManagerVeteranBrowser.mjs) cancelled an offer, then confirmed a £600,000 acceptance on a 360 pixel phone and a refusal on a 1,366 pixel desktop. Each reload kept the answer and the correct budget. The latest source also keeps the retirement list available after the league starts. The search test distinguishes retirees from players who merely left the simulated leagues.
+- [x] All 112 tests in the combined 11-suite run passed, covering offers, previews, summer decisions and match playback. The kickoff reference came from a clean archive of main at `0800e9da0`. Moving the existing `rounded-lg` class within 18 fixture rows accounts for the whole difference. The other 20 screens still match their original recording.
+- [ ] Check balance over longer careers and job moves. The agreement concerns retirement only. Other clubs can still trigger an exit clause.
+
+## League loading
+
+- [x] Career boards now import the [current NBA and NFL team lists](src/data/usTeamDivisions.ts) without the full season schedule and scoring module. [Finalist checks](src/test/usCareerFinalists.test.ts) compared 17,316 team, era and year combinations with the full alignment rules. All eleven existing championship tests also passed.
+- [x] The [full simulation](scripts/simUsSeasonCentre.mjs) passed 160 checks. All 13,259 season hashes matched with the viewer opened and closed. The static import check inspected 187 files, rejected a deliberately eager viewer import and ignored a comment.
 
 ## Soccer Career quiz
 

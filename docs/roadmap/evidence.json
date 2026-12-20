@@ -13,7 +13,7 @@
     ],
     "state": "Partial",
     "evidence": "src/test/soccerLiveRating.test.tsx",
-    "detail": "Soccer Career league playback estimates the grade from visible events only. Saved ratings replace it at full time. Confirmed a 24 by 32 pixel player on both pitch sizes. Cup matches and additional live statistics remain open."
+    "detail": "Soccer Career estimates match grades from visible events until the final whistle. Your stats tracks minutes, goals, assists, cards, own goals and the score during the appearance. Shot and possession data, cup playback and other sports remain open."
   },
   {
     "ids": [
@@ -338,5 +338,64 @@
     "state": "Partial",
     "evidence": "src/test/soccerPhoneQuiz.test.tsx",
     "detail": "In Soccer Career, play three questions about your own save, switch languages after a choice and review the result. Check the reward and reopen the save. Shared scoring records cannot create another correct option. Other sports still need review."
+  },
+  {
+    "ids": [
+      "D40.1",
+      "D40.6"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/soccerEventSteps.test.tsx",
+    "detail": "Soccer Career league playback can start paused. Step to the next event minute, stopping before an unresolved decision. The same minute can contain several events. Check more competitions and sports."
+  },
+  {
+    "ids": [
+      "D73.5"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/playerBingoClubRotation.test.ts",
+    "detail": "Football placements can show the latest matching club season and its recorded totals. Check unknown years and dismissals credited outside club records separately. Dated evidence for other criteria remains open."
+  },
+  {
+    "ids": [
+      "D73.6"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/retroBingoPage.test.tsx",
+    "detail": "Replay the same 2005–06 deal for practice without another score credit. Check other boards and server-issued challenges separately."
+  },
+  {
+    "ids": [
+      "X106.4",
+      "X106.6"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/retroBingo.test.ts",
+    "detail": "The first retro edition uses one archived 2005–06 squad per player. Match log lists earlier placements, skips and misses with matching clues. Review other editions and shared games separately."
+  },
+  {
+    "ids": [
+      "X017.4",
+      "D14.4"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerPotential.test.tsx",
+    "detail": "Club Manager staff can revise the development outlook for young first-team players after a sustained run of form or a long injury. Scout notes keep the reason for one season. Full injury histories, other roles and sports remain open."
+  },
+  {
+    "ids": [
+      "X017.6"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerPlayerForm.test.tsx",
+    "detail": "Recent grades change match OVR and sale prices. Compare the expired grade, new score, underlying rating and match adjustment. Check other modifiers and sports separately."
+  },
+  {
+    "ids": [
+      "D46.3"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerVeteran.test.tsx",
+    "detail": "Club Manager keeps recent squad and free agent retirements available for inspection and searches older names. A paid agreement can delay retirement at the same club for one summer. Test other sports, AI contracts, health decisions and full historical records separately."
   }
 ]
