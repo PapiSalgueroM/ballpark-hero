@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { saveRetryCases } from '../lib/soccerCareerSaveRetryCases.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { OUT, BASE, sha } from './soccerInternationalReturnKit.mjs';
@@ -8,8 +9,28 @@ let result;
 if(mode==='units'){
  const v=read('units.json'),assertions=v.testResults.flatMap(t=>t.assertionResults);
  assert.equal(v.success,true);assert.equal(v.numFailedTests,0);assert.equal(v.numPendingTests,0);assert(assertions.length>0&&assertions.every(t=>t.status==='passed'));
- const files=['soccerInternationalReturn.test.ts','soccerInternationalReturnUi.test.tsx','soccerInternationalReturnPage.test.tsx','soccerCareerSaveRetry.test.tsx'],counts=[83,21,10,9];
- result={mode,total:assertions.length,files:files.map((file,index)=>{const rows=v.testResults.filter(t=>t.name.replaceAll('\\','/').endsWith('/'+file));assert.equal(rows.length,1);assert.equal(rows[0].assertionResults.length,counts[index]);assert(rows[0].assertionResults.every(t=>t.status==='passed'));return{file,passed:rows[0].assertionResults.length};})};
+ const retries = Object.values(saveRetryCases);
+ assert.equal(retries.length, 15);
+ assert.equal(new Set(retries).size, retries.length);
+ const files = {
+   'soccerInternationalReturn.test.ts': 83,
+   'soccerInternationalReturnUi.test.tsx': 21,
+   'soccerInternationalReturnPage.test.tsx': 10,
+   'soccerCareerSaveRetry.test.tsx': retries.length,
+ };
+ assert.equal(v.testResults.length, Object.keys(files).length);
+ assert.equal(v.numUnhandledErrors ?? 0, 0);
+ result = { mode, total: assertions.length, files: Object.entries(files).map(([file, count]) => {
+   const matches = v.testResults.filter(t => t.name.replaceAll('\\', '/').endsWith('/' + file));
+   assert.equal(matches.length, 1, file);
+   const rows = matches[0].assertionResults;
+   assert.equal(rows.length, count, file);
+   assert(rows.every(t => t.status === 'passed'), file);
+   if (file === 'soccerCareerSaveRetry.test.tsx') {
+     assert.deepEqual(rows.map(row => row.title).sort(), retries.sort(), 'Missing or repeated save retry case');
+   }
+   return { file, passed: rows.length };
+ }) };
 }else if(mode==='outcomes'){
  const v=read('outcomes.json');assert.equal(v.base,BASE);assert.deepEqual(v.sourceAfter,v.sourceBefore);assert.equal(v.groups.length,8);assert(v.groups.every(t=>t.ok));assert.equal(v.controls.length,6);assert.equal(v.neutral.length,90);
  for(const row of v.neutral){const pair=read(row.file);assert.deepEqual(pair.current,pair.original);assert.deepEqual(pair.read.draws,[]);assert(Array.isArray(pair.original.draws));}

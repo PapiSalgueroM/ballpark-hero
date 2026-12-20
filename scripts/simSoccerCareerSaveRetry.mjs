@@ -1,5 +1,6 @@
 /* Actual career writes, earned state, retries and independent restore with retained copied faults. */
 import assert from 'node:assert/strict';
+import { saveRetryCases as cases } from './lib/soccerCareerSaveRetryCases.mjs';
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, writeFile, rm, rmdir } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
@@ -8,23 +9,6 @@ import { fileURLToPath } from 'node:url';
 
 const self = fileURLToPath(import.meta.url), root = path.resolve(path.dirname(self), '..');
 const page = 'src/pages/SoccerCareer.tsx', testFile = 'src/test/soccerCareerSaveRetry.test.tsx';
-const cases = {
-  initial: 'keeps the restored career and old bytes while showing a persistent save warning and one toast',
-  repeat: 'keeps repeated refused retries visible without replaying progress or repeating the toast',
-  training: 'retries the actually earned training result exactly once and restores it on the next mount',
-  latest: 'retries the latest earned season after more than one failed career change without rerunning its engine',
-  refresh: 'blocks an app refresh until the latest unsaved career can be written',
-  automatic: 'clears a failed save on the next successful automatic save and alerts again on a later refusal',
-  reset: 'keeps unsaved progress open until it can start over with a checked copy',
-  retirement: 'persists the finished retirement on retry without recording its completion a second time',
-  imported: 'keeps a career marked importedFromFile playable without posting a public score',
-  checkpoint: 'keeps the last verified season only when a newer season save succeeds',
-  checkpointQuota: 'keeps the held checkpoint if the browser refuses its replacement after a later season',
-  restored: 'keeps a career marked restoredFromCheckpoint playable without posting a public score',
-  restoredAccount: 'keeps a career marked restoredFromAccount playable without posting a public score',
-  restoredRetirement: 'preserves the first earned finish when the player restores and retires again',
-  independent: 'retains an independent valid restore and earned engine baseline without mounting the page',
-};
 const controls = {
   /* Round 1330: the page writes through the save fence, so the failure branch is the fenced write's 'failed' answer. */
   warning: { from: "if (saved === 'failed') { setSaveFailed(true); setRecordOutcome(null); return null; }", to: "if (saved === 'failed') { setSaveFailed(false); setRecordOutcome(null); return null; }", test: cases.initial },
@@ -67,7 +51,7 @@ if (control === 'all') {
   process.exit(0);
 }
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
-const held = [page, 'src/lib/soccerCareerEngine.ts', 'src/lib/soccerCareerSave.ts', 'src/components/soccer-career/TrainingPanel.tsx', 'src/hooks/usePracticeClock.ts', 'src/lib/careerDrills.ts', 'src/hooks/useGameCompletion.ts', 'src/lib/completions.ts', 'src/test/soccerCareerSaveRecovery.test.tsx', 'scripts/simSoccerCareerSaveRecovery.mjs', testFile, 'scripts/simSoccerCareerSaveRetry.mjs'];
+const held = [page, 'src/lib/soccerCareerEngine.ts', 'src/lib/soccerCareerSave.ts', 'src/components/soccer-career/TrainingPanel.tsx', 'src/hooks/usePracticeClock.ts', 'src/lib/careerDrills.ts', 'src/hooks/useGameCompletion.ts', 'src/lib/completions.ts', 'src/test/soccerCareerSaveRecovery.test.tsx', 'scripts/simSoccerCareerSaveRecovery.mjs', testFile, 'scripts/simSoccerCareerSaveRetry.mjs', 'scripts/lib/soccerCareerSaveRetryCases.mjs'];
 const before = {};
 for (const file of held) { const bytes = await readFile(path.join(root, file)); before[file] = digest(bytes); }
 const env = { ...process.env, FORCE_COLOR: '0' }; delete env.NO_COLOR; delete env.NO_DOUBLE_SWAP;
@@ -91,7 +75,6 @@ try {
   assert(!run.error && !run.signal, 'Actual career save retry runner completed');
   assert.doesNotMatch(output, /Unhandled (?:Error|Rejection)|Test timed out|Failed to (?:resolve import|load)|Cannot find module|No test files found|SyntaxError|Transform failed/, 'Runtime failures earn no fault credit');
   const report = JSON.parse(await readFile(reportFile, 'utf8')), rows = report.testResults.flatMap(file => file.assertionResults);
-  assert.deepEqual(rows.map(row => row.title).sort(), Object.values(cases).sort());
   assert.equal(Number(report.numUnhandledErrors ?? 0), 0);
   assert.deepEqual(rows.map(row => row.title).sort(), Object.values(cases).sort(), 'The retry outcome manifest matches the actual component tests');
   if (control) {
