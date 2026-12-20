@@ -25,7 +25,7 @@ import { worldClubOf } from "@/lib/soccerPhone";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { focusDialogOnMount, escapeCloses } from '@/lib/dialogA11y';
 import type { CareerState, PhoneMessage } from "@/lib/soccerCareerEngine";
-import { karmaOf } from "@/lib/soccerCareerEngine";
+import { formatNetWorth, karmaOf } from "@/lib/soccerCareerEngine";
 import { karmaTier } from "@/lib/careerEras";
 import {
   CONTACTS, contactAvailable, contactName, contactEmoji,
@@ -62,18 +62,20 @@ import type { SpendingCategory } from "@/lib/soccerCareerEngine";
 import CareerProjectsPanel from "@/components/soccer-career/CareerProjectsPanel";
 import { chooseCareerProject } from "@/lib/soccerCareerProjects";
 
+import { usePhoneLanguage, type PhoneLanguage } from '@/components/soccer-career/usePhoneLanguage';
+
+const menu: Record<string, string> = {
+  messages: 'Mensagens', contacts: 'Contatos', news: 'Notícias', column: 'Coluna',
+  bank: 'Banco', market: 'Mercado', shop: 'Minha vida', arcade: 'Quiz', cards: 'Cartas',
+  social: 'SocialGram', player: 'Meu jogador', peaks: 'Conquistas', life: 'Vida', projects: 'Projetos',
+};
+
 type AppId =
   | "home" | "messages" | "thread" | "contacts" | "contact" | "news"
   | "bank" | "social" | "player" | "life" | "peaks" | "column"
   | "market" | "asset" | "shop" | "shopcat" | "arcade" | "cards" | "projects";
 
 const fmtFollowers = (m: number) => m >= 1 ? `${m.toFixed(1)}M` : `${Math.round(m * 1000)}K`;
-const fmtMoney = (m: number) => {
-  const neg = m < 0; const v = Math.abs(m);
-  const body = v >= 1000 ? `£${(v / 1000).toFixed(2)}bn` : v >= 1 ? `£${v.toFixed(1)}M` : `£${Math.round(v * 1000)}K`;
-  return neg ? `-${body}` : body;
-};
-
 function Meter({ value, color }: { value: number; color: string }) {
   return (
     <div className="h-2 rounded-full bg-white/10 overflow-hidden">
@@ -86,7 +88,7 @@ function AppHeader({ title, backLabel, onBack }: { title: string; backLabel: str
   return (
     <div className="flex items-center gap-1 px-2 py-2 border-b border-white/10 bg-zinc-950/95 backdrop-blur shrink-0">
       <button data-phone-back onClick={onBack} className="min-h-11 min-w-11 text-sky-400 text-[11px] font-bold px-1.5 py-1 rounded hover:bg-white/5 shrink-0">‹ {backLabel}</button>
-      <div className="flex-1 text-center text-[13px] font-black truncate pr-8">{title}</div>
+      <div className="flex-1 min-w-0 text-center text-[13px] font-black break-words pr-2">{title}</div>
     </div>
   );
 }
@@ -120,7 +122,10 @@ export default function PhonePanel({ career, onAnswer, onMoney, onBuyItem, onCar
   onCareerPatch?: (update: (previous: CareerState) => CareerState) => void;
   onClose: () => void;
 }) {
+  const language = usePhoneLanguage();
+  const { pt, translate, contact } = language;
   const [app, setApp] = useState<AppId>("home");
+  const localized = ['home', 'messages', 'thread', 'contacts', 'contact', 'bank'].includes(app);
   const [openThread, setOpenThread] = useState<string | null>(null);
   const [openContact, setOpenContact] = useState<string | null>(null);
   const [openAsset, setOpenAsset] = useState<string | null>(null);
@@ -252,7 +257,8 @@ export default function PhonePanel({ career, onAnswer, onMoney, onBuyItem, onCar
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Your phone"
+        aria-label={pt ? 'Seu celular' : 'Your phone'}
+        lang={pt && localized ? 'pt-BR' : 'en'}
         tabIndex={-1}
         ref={mountDialog}
         onKeyDown={phoneKeys}
@@ -263,7 +269,7 @@ export default function PhonePanel({ career, onAnswer, onMoney, onBuyItem, onCar
         <div className="absolute top-1.5 left-1/2 -translate-x-1/2 w-24 h-5 bg-zinc-900 rounded-full z-20" />
         {/* status bar */}
         <div className="flex items-center justify-between px-5 pt-8 pb-1 text-[10px] text-white/70 font-bold shrink-0">
-          <span>{career.retired && readSoccerHistoricalArrivals(career) ? <>Retired · player record {year}</> : <>{year} · age {career.age}</>}</span>
+          <span>{career.retired && readSoccerHistoricalArrivals(career) ? <>{pt ? 'Aposentado · histórico' : 'Retired · player record'} {year}</> : pt ? <>{year} · {career.age} anos</> : <>{year} · age {career.age}</>}</span>
           <span className={st.color}>{st.emoji} {standing}</span>
           <span>📶 🔋</span>
         </div>
@@ -271,15 +277,15 @@ export default function PhonePanel({ career, onAnswer, onMoney, onBuyItem, onCar
         {/* screen */}
         <div className="flex-1 min-h-0 flex flex-col">
           {app === "home" && (
-            <div className="flex-1 overflow-y-auto p-3.5 space-y-3" style={{ background: `linear-gradient(160deg, ${clubColor}33, transparent 55%)` }}>
+            <div className="flex-1 overflow-y-auto p-2 space-y-2" style={{ background: `linear-gradient(160deg, ${clubColor}33, transparent 55%)` }}>
               <div className="rounded-2xl bg-white/5 border border-white/10 p-2.5 text-center">
-                <div className="text-xl font-black leading-tight">{career.playerName}</div>
+                <div className="text-xl font-black leading-tight break-words">{career.playerName}</div>
                 <div className="text-[11px] text-white/60">{career.currentClub} · OVR {career.overall}</div>
                 <div className="text-[10px] text-emerald-300 font-bold pt-0.5">
-                  {fmtMoney(career.netWorth + moneyWealth(career))} to your name
+                  {pt ? 'Patrimônio ' : ''}{formatNetWorth(career.netWorth + moneyWealth(career))}{!pt && ' to your name'}
                 </div>
               </div>
-              <div className="grid grid-cols-4 gap-2">
+              <div className="grid grid-cols-4 gap-x-2 gap-y-1.5">
                 {APPS.map(a => (
                   <button key={a.id} data-phone-app={a.id} onClick={() => setApp(a.id)} className="relative flex flex-col items-center gap-0.5 group">
                     <div className="w-[52px] h-[52px] rounded-2xl bg-white/10 border border-white/10 flex items-center justify-center text-2xl group-hover:bg-white/20 transition-colors">
@@ -288,20 +294,22 @@ export default function PhonePanel({ career, onAnswer, onMoney, onBuyItem, onCar
                     {a.badge ? (
                       <span className="absolute -top-1 right-1 min-w-5 h-5 px-1 rounded-full bg-red-500 text-[11px] font-black flex items-center justify-center">{a.badge}</span>
                     ) : null}
-                    <span className="text-[8.5px] font-bold text-white/80 leading-tight text-center">{a.label}</span>
+                    <span className="text-[9px] font-bold text-white/80 leading-tight text-center break-words max-w-full">{pt ? menu[a.id] : a.label}</span>
                   </button>
                 ))}
               </div>
-              <p className="text-center text-[9.5px] text-white/40">Keep in touch and people look after you. Money you leave sitting still does nothing.</p>
+              <p className="text-center text-[10px] text-white/70">{pt
+                ? 'Menu, contatos, mensagens e banco em português. Outros apps em inglês.'
+                : 'Keep in touch and people look after you. Money you leave sitting still does nothing.'}</p>
             </div>
           )}
 
           {app === "messages" && (
             <>
-              <AppHeader title="💬 Messages" backLabel="Home" onBack={() => setApp("home")} />
+              <AppHeader title={pt ? '💬 Mensagens' : '💬 Messages'} backLabel={pt ? 'Início' : 'Home'} onBack={() => setApp("home")} />
               <div className="flex-1 overflow-y-auto p-2.5 space-y-2">
                 {threads.length === 0 && orphanTexts.length === 0 && (
-                  <p className="text-center text-xs text-white/50 py-8">Nothing yet. Open Contacts and message somebody first.</p>
+                  <p className="text-center text-xs text-white/70 py-8">{pt ? 'Nada por aqui. Abra Contatos e mande a primeira mensagem.' : 'Nothing yet. Open Contacts and message somebody first.'}</p>
                 )}
                 {threads.map(t => {
                   const last = t.lines[t.lines.length - 1];
@@ -314,11 +322,11 @@ export default function PhonePanel({ career, onAnswer, onMoney, onBuyItem, onCar
                       <span className="text-xl leading-none pt-0.5">{t.emoji}</span>
                       <span className="flex-1 min-w-0">
                         <span className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-black truncate">{t.name}</span>
+                          <span className="text-xs font-black truncate">{contact(t.c, t.name)}</span>
                           <span className="text-[9px] text-white/40 shrink-0">{last?.y ?? ""}</span>
                         </span>
                         <span className="block text-[11px] text-white/55 truncate">
-                          {last ? (last.w === 1 ? "You: " : "") + last.t : ""}
+                          {last ? (last.w === 1 ? (pt ? 'Você: ' : 'You: ') : '') + translate(last.t) : ""}
                         </span>
                       </span>
                       {t.pending && <span className="w-2.5 h-2.5 rounded-full bg-sky-400 mt-2 shrink-0" />}
@@ -327,13 +335,13 @@ export default function PhonePanel({ career, onAnswer, onMoney, onBuyItem, onCar
                 })}
                 {orphanTexts.map(m => (
                   <div key={m.id} className="rounded-xl bg-white/5 border border-white/10 p-3 space-y-2">
-                    <div className="text-xs font-black">{m.emoji} {m.from}</div>
-                    <div className="rounded-lg rounded-tl-none bg-zinc-800 px-2.5 py-1.5 text-[11px] leading-snug">{m.text}</div>
+                    <div className="text-xs font-black">{m.emoji} {translate(m.from)}</div>
+                    <div className="rounded-lg rounded-tl-none bg-zinc-800 px-2.5 py-1.5 text-[11px] leading-snug">{translate(m.text)}</div>
                     <div className="space-y-1.5">
                       {m.choices.map((c, i) => (
                         <button key={i} onClick={() => onAnswer(m.id, i)}
                           className="min-h-11 w-full text-left rounded-lg border border-sky-500/40 bg-sky-500/10 hover:bg-sky-500/25 px-2.5 py-1.5 text-[11px] font-bold transition-colors">
-                          {c.label}
+                          {translate(c.label)}
                         </button>
                       ))}
                     </div>
@@ -345,6 +353,7 @@ export default function PhonePanel({ career, onAnswer, onMoney, onBuyItem, onCar
 
           {app === "thread" && thread && (
             <ThreadScreen
+              language={language}
               career={career}
               thread={thread}
               onBack={() => { setOpenThread(null); setApp("messages"); }}
@@ -353,14 +362,14 @@ export default function PhonePanel({ career, onAnswer, onMoney, onBuyItem, onCar
           )}
           {app === "thread" && !thread && (
             <>
-              <AppHeader title="Messages" backLabel="Home" onBack={() => setApp("messages")} />
-              <div className="flex-1 flex items-center justify-center text-xs text-white/50 px-6 text-center">That chat is gone. The phone only keeps the recent ones.</div>
+              <AppHeader title={pt ? 'Mensagens' : 'Messages'} backLabel={pt ? 'Início' : 'Home'} onBack={() => setApp("messages")} />
+              <div className="flex-1 flex items-center justify-center text-xs text-white/50 px-6 text-center">{pt ? 'Essa conversa já saiu do histórico. O celular só guarda as mais recentes.' : 'That chat is gone. The phone only keeps the recent ones.'}</div>
             </>
           )}
 
           {app === "contacts" && (
             <>
-              <AppHeader title="👥 Contacts" backLabel="Home" onBack={() => setApp("home")} />
+              <AppHeader title={pt ? '👥 Contatos' : '👥 Contacts'} backLabel={pt ? 'Início' : 'Home'} onBack={() => setApp("home")} />
               <div className="flex-1 overflow-y-auto p-2.5 space-y-2">
                 {contacts.map(c => {
                   const t = threads.find(x => x.c === c.id);
@@ -372,10 +381,10 @@ export default function PhonePanel({ career, onAnswer, onMoney, onBuyItem, onCar
                     >
                       <span className="text-xl leading-none">{c.emoji}</span>
                       <span className="flex-1 min-w-0">
-                        <span className="block text-xs font-black truncate">{contactName(c.id, career)}</span>
-                        <span className="block text-[10px] text-white/50 truncate">{c.blurb}</span>
+                        <span className="block text-xs font-black truncate">{contact(c.id, contactName(c.id, career))}</span>
+                        <span className="block text-[10px] text-white/70 leading-snug">{translate(c.blurb)}</span>
                       </span>
-                      <span className="text-[9px] font-bold text-white/45 shrink-0">{t ? relLabel(t.rel) : "New"}</span>
+                      <span className="text-[10px] font-bold text-white/70 shrink-0">{t ? translate(relLabel(t.rel)) : pt ? 'Novo' : 'New'}</span>
                     </button>
                   );
                 })}
@@ -386,6 +395,7 @@ export default function PhonePanel({ career, onAnswer, onMoney, onBuyItem, onCar
           {app === "contact" && openContact && (
             <ContactScreen
               career={career}
+              language={language}
               contactId={openContact}
               phase={phase}
               thread={threads.find(t => t.c === openContact) ?? null}
@@ -434,7 +444,7 @@ export default function PhonePanel({ career, onAnswer, onMoney, onBuyItem, onCar
           )}
 
           {app === "bank" && (
-            <BankScreen career={career} onBack={() => setApp("home")} onMoney={onMoney} />
+            <BankScreen pt={pt} career={career} onBack={() => setApp("home")} onMoney={onMoney} />
           )}
 
           {app === "market" && (
@@ -617,7 +627,18 @@ export default function PhonePanel({ career, onAnswer, onMoney, onBuyItem, onCar
 
         {/* home indicator + close */}
         <div className="p-2 flex flex-col items-center gap-1.5 border-t border-white/5 shrink-0">
-          <button onClick={onClose} className="min-h-11 text-[10px] font-bold text-white/50 hover:text-white/90 px-3 py-1 rounded-full bg-white/5">Put phone away</button>
+          {localized && language.warning && <p role="status" className="text-center text-xs text-amber-200">{language.warning}</p>}
+          <div className="flex items-center justify-center gap-2">
+            {localized && (
+              <button type="button" onClick={language.toggle} aria-disabled={language.busy} aria-busy={language.busy}
+                lang={pt ? 'en' : 'pt-BR'} className="min-h-11 rounded-full px-3 text-xs font-bold text-sky-300 hover:bg-white/10">
+                {language.busy ? 'Carregando…' : pt ? 'English' : 'Português'}
+              </button>
+            )}
+            <button onClick={onClose} className="min-h-11 text-[11px] font-bold text-white/75 hover:text-white px-3 py-1 rounded-full bg-white/5">
+              {pt ? 'Guardar celular' : 'Put phone away'}
+            </button>
+          </div>
           <div className="w-24 h-1 rounded-full bg-white/25" />
         </div>
       </div>
@@ -627,12 +648,14 @@ export default function PhonePanel({ career, onAnswer, onMoney, onBuyItem, onCar
 
 /* ─── one conversation ───────────────────────────────────────────────────── */
 
-function ThreadScreen({ career, thread, onBack, onPick }: {
+function ThreadScreen({ language, career, thread, onBack, onPick }: {
+  language: PhoneLanguage;
   career: CareerState;
   thread: PhoneThread;
   onBack: () => void;
   onPick: (idx: number) => void;
 }) {
+  const { pt, translate, contact } = language;
   const replies = threadReplies(career, thread);
   const bodyRef = useRef<HTMLDivElement>(null);
   const count = thread.lines.length;
@@ -642,27 +665,27 @@ function ThreadScreen({ career, thread, onBack, onPick }: {
   useEffect(() => {
     const el = bodyRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [count, replies.length]);
+  }, [count, replies.length, pt]);
 
   return (
     <>
-      <AppHeader title={`${thread.emoji} ${thread.name}`} backLabel="Chats" onBack={onBack} />
-      <div className="px-3 py-1 text-[9px] text-white/40 flex items-center justify-between border-b border-white/5 shrink-0">
-        <span>Where you stand: {relLabel(thread.rel)}</span>
-        {thread.cold > 0 && <span className="text-amber-400 font-bold">left waiting {thread.cold} {thread.cold === 1 ? "season" : "seasons"}</span>}
+      <AppHeader title={`${thread.emoji} ${contact(thread.c, thread.name)}`} backLabel={pt ? 'Conversas' : 'Chats'} onBack={onBack} />
+      <div className="px-3 py-1 text-[10px] text-white/70 flex flex-wrap gap-1 items-center justify-between border-b border-white/5 shrink-0">
+        <span>{pt ? 'Relação · ' : 'Where you stand: '}{translate(relLabel(thread.rel))}</span>
+        {thread.cold > 0 && <span className="text-amber-400 font-bold">{pt ? `Sem resposta há ${thread.cold} ${thread.cold === 1 ? 'temporada' : 'temporadas'}` : <>left waiting {thread.cold} {thread.cold === 1 ? "season" : "seasons"}</>}</span>}
       </div>
-      <div ref={bodyRef} className="flex-1 overflow-y-auto p-3 flex flex-col">
+      <div ref={bodyRef} className="flex-1 min-h-0 overflow-y-auto break-words p-3 flex flex-col">
         {/* mt-auto keeps a short conversation sitting on the keyboard the way a
             real chat does, and still scrolls normally once it fills up. */}
         <div className="mt-auto space-y-2">
           {thread.lines.map((l, i) => (
             l.w === 1 ? (
               <div key={i} className="flex justify-end">
-                <div className="rounded-2xl rounded-br-sm bg-sky-600/80 px-3 py-1.5 text-[11.5px] leading-snug max-w-[82%]">{l.t}</div>
+                <div className="rounded-2xl rounded-br-sm bg-sky-800 px-3 py-1.5 text-xs leading-snug max-w-[82%]">{translate(l.t)}</div>
               </div>
             ) : (
               <div key={i} className="flex justify-start">
-                <div className="rounded-2xl rounded-bl-sm bg-zinc-800 px-3 py-1.5 text-[11.5px] leading-snug max-w-[82%]">{l.t}</div>
+                <div className="rounded-2xl rounded-bl-sm bg-zinc-800 px-3 py-1.5 text-xs leading-snug max-w-[82%]">{translate(l.t)}</div>
               </div>
             )
           ))}
@@ -670,12 +693,12 @@ function ThreadScreen({ career, thread, onBack, onPick }: {
       </div>
       <div className="border-t border-white/10 bg-zinc-950 p-2 space-y-1.5 shrink-0 max-h-[46%] overflow-y-auto">
         {replies.length === 0 ? (
-          <p className="text-center text-[10px] text-white/40 py-2">Nothing to answer right now. They will be back.</p>
+          <p className="text-center text-[11px] text-white/70 py-2">{pt ? 'Nada para responder agora. A conversa pode continuar mais tarde.' : 'Nothing to answer right now. They will be back.'}</p>
         ) : (
           replies.map((r, i) => (
             <button key={i} onClick={() => onPick(i)}
               className="min-h-11 w-full text-left rounded-xl border border-sky-500/40 bg-sky-500/10 hover:bg-sky-500/25 active:bg-sky-500/35 px-3 py-2 text-[11.5px] font-bold transition-colors">
-              {r.label}
+              {translate(r.label)}
             </button>
           ))
         )}
@@ -686,7 +709,8 @@ function ThreadScreen({ career, thread, onBack, onPick }: {
 
 /* ─── one contact, and the conversations you could start with them ───────── */
 
-function ContactScreen({ career, contactId, phase, thread, onBack, onOpenThread, onStart }: {
+function ContactScreen({ language, career, contactId, phase, thread, onBack, onOpenThread, onStart }: {
+  language: PhoneLanguage;
   career: CareerState;
   contactId: string;
   phase: "youth" | "pro";
@@ -695,41 +719,42 @@ function ContactScreen({ career, contactId, phase, thread, onBack, onOpenThread,
   onOpenThread: (id: string) => void;
   onStart: (idx: number) => void;
 }) {
+  const { pt, translate, contact } = language;
   const id = contactId as Parameters<typeof starterConvos>[1];
   const starters = starterConvos(career, id, phase);
-  const name = contactName(id, career);
+  const name = contact(id, contactName(id, career));
   const emoji = contactEmoji(id);
   const busy = !!thread?.pending;
 
   return (
     <>
-      <AppHeader title={`${emoji} ${name}`} backLabel="Contacts" onBack={onBack} />
+      <AppHeader title={`${emoji} ${name}`} backLabel={pt ? 'Contatos' : 'Contacts'} onBack={onBack} />
       <div className="flex-1 overflow-y-auto p-3 space-y-3">
         <div className="rounded-2xl bg-white/5 border border-white/10 p-3 text-center space-y-1.5">
           <div className="text-3xl">{emoji}</div>
-          <div className="text-sm font-black">{name}</div>
+          <div className="text-sm font-black break-words">{name}</div>
           <Meter value={thread ? thread.rel : 50} color={(thread?.rel ?? 50) >= 50 ? "bg-emerald-500" : "bg-red-500"} />
-          <div className="text-[10px] text-white/50">{thread ? relLabel(thread.rel) : "You have not spoken yet"}</div>
+          <div className="text-[10px] text-white/70">{thread ? translate(relLabel(thread.rel)) : pt ? 'Vocês ainda não conversaram' : 'You have not spoken yet'}</div>
         </div>
 
         {thread && thread.lines.length > 0 && (
           <button onClick={() => onOpenThread(thread.id)}
             className="min-h-11 w-full rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 px-3 py-2 text-[11px] font-bold transition-colors">
-            Open the chat{busy ? " (they are waiting on you)" : ""}
+            {pt ? 'Abrir conversa' : 'Open the chat'}{busy && (pt ? ' (aguardando sua resposta)' : ' (they are waiting on you)')}
           </button>
         )}
 
         {busy ? (
-          <p className="text-[10px] text-white/40 text-center">Finish what you are already talking about first.</p>
+          <p className="text-[11px] text-white/70 text-center">{pt ? 'Responda à conversa atual antes de começar outra.' : 'Finish what you are already talking about first.'}</p>
         ) : starters.length === 0 ? (
-          <p className="text-[10px] text-white/40 text-center">Nothing new to bring up with them right now.</p>
+          <p className="text-[11px] text-white/70 text-center">{pt ? 'Nenhum assunto novo por enquanto.' : 'Nothing new to bring up with them right now.'}</p>
         ) : (
           <div className="space-y-1.5">
-            <div className="text-[10px] uppercase tracking-widest text-white/45 font-bold px-0.5">Message them about</div>
+            <div className="text-[10px] uppercase tracking-widest text-white/70 font-bold px-0.5">{pt ? 'Escolha um assunto' : 'Message them about'}</div>
             {starters.map((c, i) => (
               <button key={c.id} onClick={() => onStart(i)}
                 className="min-h-11 w-full text-left rounded-xl border border-sky-500/40 bg-sky-500/10 hover:bg-sky-500/25 px-3 py-2 text-[11px] leading-snug font-semibold transition-colors">
-                {convoTopic(c)}
+                {translate(convoTopic(c))}
               </button>
             ))}
           </div>

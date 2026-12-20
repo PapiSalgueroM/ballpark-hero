@@ -313,5 +313,22 @@
     "state": "Partial",
     "evidence": "src/lib/clubManagerSpanishPlayoffs.ts",
     "detail": "The higher finisher hosts each second leg and advances on level aggregate after extra time. Earlier Spanish careers retain direct promotion. Check other competitions, historical tiebreaks and each era’s rules separately."
+  },
+  {
+    "ids": [
+      "X099.3"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/phoneLanguage.test.tsx",
+    "detail": "In Soccer Career, leave a message unanswered, reopen the saved conversation and continue in English or Brazilian Portuguese. The player can return to a pending choice. A scheduled reminder and other sports remain open."
+  },
+  {
+    "ids": [
+      "D66.5",
+      "X093.6"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/phoneLanguage.test.tsx",
+    "detail": "A professional with a partner can discuss changing clubs, affecting the relationship, morale and agent opportunities. Check longer-term commitments and shared household changes after signing."
   }
 ]

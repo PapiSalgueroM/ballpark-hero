@@ -814,7 +814,11 @@ export function getCreationSupport(): CareerCreationSupport {
 
 export function startSoccerCareer(draft: SoccerCareerDraft): CareerState {
   const { playerName, nationality, position, era, stats, overall, startYear, clubs, appearance, potential, physique, attrShape, academyPreview } = draft;
-  const career = initCareer(playerName, nationality, position, era, stats, overall, startYear, clubs, appearance, potential, physique, attrShape, academyPreview, draft.academyStartAge);
+  // Only the early academy opts in. Keep the original constructor call
+  // for the standard and historical entry paths.
+  const startAge: [13?] = draft.academyStartAge === 13 ? [13] : [];
+  const career = initCareer(playerName, nationality, position, era, stats, overall, startYear, clubs,
+    appearance, potential, physique, attrShape, academyPreview, ...startAge);
   career.growthCurveVersion = 1;
   if (draft.competitiveAwards) career.competitiveAwards = true;
   if (draft.preferPlayedLeague) career.preferPlayedLeague = true;
@@ -1538,7 +1542,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
         toast.error("That one will not go through", PAGE_TOAST);
         return prev;
       }
-      if (res.toast) toast.success(res.toast, PAGE_TOAST);
+      if (res.toast) toast.success(moneyLine(res.toast.replace(/(€[\d.]+)bn\b/g, '$1B')), PAGE_TOAST);
       return res.state;
     });
   }, []);

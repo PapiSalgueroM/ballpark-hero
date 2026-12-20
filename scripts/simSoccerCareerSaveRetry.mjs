@@ -17,7 +17,7 @@ const controls = {
   toast: { from: 'if (saveFailed) toast.error(', to: 'if (false) toast.error(', test: cases.initial },
   repeatedToast: { from: "if (saved === 'failed') { setSaveFailed(true); setRecordOutcome(null); return null; }", to: "if (saved === 'failed') { toast.error(\"Save refused\"); setSaveFailed(true); setRecordOutcome(null); return null; }", test: cases.repeat },
   stale: { from: "const raw = serializeSoccerCareerSave(career, SOCCER_CAREER_SAVE_VERSION);", to: "const raw = serializeSoccerCareerSave(restoredSave.career!, SOCCER_CAREER_SAVE_VERSION);", test: cases.latest },
-  staleCallback: { from: "  }, [career, saveKey, sourceIsCurrent, checkSaveMoved]);", to: "  }, []);", test: cases.training },
+  staleCallback: { from: "  }, [career, saveKey, sourceIsCurrent, checkSaveMoved, restoredSave]);", to: "  }, []);", test: cases.training },
   automatic: { from: 'useEffect(() => { setAdmittedSave(!!saveCurrentCareer()); }, [saveCurrentCareer]);', to: 'useEffect(() => {}, [saveCurrentCareer]);', test: cases.initial },
   retry: { from: "<Button variant=\"outline\" className=\"mt-2 min-h-11 shrink-0 sm:mt-0\" onClick={saveCurrentCareer}>Retry save</Button>", to: "<Button variant=\"outline\" className=\"mt-2 min-h-11 shrink-0 sm:mt-0\" onClick={() => {}}>Retry save</Button>", test: cases.training },
   retryRng: { from: "<Button variant=\"outline\" className=\"mt-2 min-h-11 shrink-0 sm:mt-0\" onClick={saveCurrentCareer}>Retry save</Button>", to: "<Button variant=\"outline\" className=\"mt-2 min-h-11 shrink-0 sm:mt-0\" onClick={() => { Math.random(); saveCurrentCareer(); }}>Retry save</Button>", test: cases.repeat },
