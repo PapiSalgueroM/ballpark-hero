@@ -28,6 +28,7 @@ import {
 } from "@/lib/soccerMoney";
 import type { MoneyAction } from "@/lib/soccerMoney";
 import { localizeMoneyGrouped, rateNote, RATES_AS_OF } from '@/lib/soccerCurrency';
+import { MarketOrders } from './MarketOrders';
 import { arcadeQuestions } from "@/lib/soccerArcade";
 
 /* ─── shared bits ────────────────────────────────────────────────────────── */
@@ -36,14 +37,14 @@ export function AppHeader({ title, backLabel, onBack }: { title: string; backLab
   return (
     <div className="flex items-center gap-1 px-2 py-2 border-b border-white/10 bg-zinc-950/95 backdrop-blur shrink-0">
       <button onClick={onBack} className="min-h-11 min-w-11 text-sky-400 text-[11px] font-bold px-1.5 py-1 rounded hover:bg-white/5 shrink-0">‹ {backLabel}</button>
-      <div className="flex-1 text-center text-[13px] font-black truncate pr-8">{title}</div>
+      <div className="flex-1 text-center min-w-0 break-words text-[13px] leading-tight font-black pr-3">{title}</div>
     </div>
   );
 }
 
 function Row({ label, value, tone }: { label: string; value: string; tone?: string }) {
   return (
-    <div className="flex items-center justify-between text-[11px] py-1">
+    <div className="flex flex-wrap items-center justify-between gap-x-1 break-words text-[11px] py-1">
       <span className="text-white/55">{label}</span>
       <span className={`font-black ${tone ?? ""}`}>{value}</span>
     </div>
@@ -69,9 +70,9 @@ function Chip({ label, onClick, disabled, tone }: { label: string; onClick: () =
 }
 
 /** Eight seasons of price, drawn small. */
-function Spark({ points, up }: { points: number[]; up: boolean }) {
+function Spark({ points, up, pt }: { points: number[]; up: boolean; pt: boolean }) {
   if (points.length < 2) {
-    return <div className="h-14 flex items-center justify-center text-[10px] text-white/35">No history yet. Come back after a season.</div>;
+    return <div className="h-14 flex items-center justify-center text-center text-[11px] text-white/70">{pt ? 'O gráfico aparece após uma temporada.' : 'No history yet. Come back after a season.'}</div>;
   }
   const lo = Math.min(...points), hi = Math.max(...points);
   const span = Math.max(hi - lo, 1);
@@ -80,7 +81,7 @@ function Spark({ points, up }: { points: number[]; up: boolean }) {
     .map((p, i) => `${(i / (points.length - 1)) * w},${h - ((p - lo) / span) * (h - 6) - 3}`)
     .join(" ");
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-14" preserveAspectRatio="none">
+    <svg role="img" aria-label={(pt ? 'Histórico de preços' : 'Price history') + ' · ' + points.join(' → ')} viewBox={`0 0 ${w} ${h}`} className="w-full h-14" preserveAspectRatio="none">
       <polyline points={d} fill="none" stroke={up ? "#34d399" : "#f87171"} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
     </svg>
   );
@@ -156,7 +157,7 @@ export function BankScreen({ career, onBack, onMoney, pt = false }: {
             <p className="text-[10px] text-white/70 py-3 text-center">{pt ? 'Ainda não há movimentações. Faça um depósito ou uma compra.' : 'Nothing yet. Save something or buy something.'}</p>
           ) : (
             bank.entries.map((e, i) => (
-              <div key={i} className="flex flex-wrap gap-1 items-center justify-between text-[11px] py-1 border-b border-white/5 last:border-0">
+              <div key={i} className="flex flex-wrap gap-1 items-center justify-between break-words text-[11px] py-1 border-b border-white/5 last:border-0">
                 <span className="min-w-0 break-words text-white/70">{statementLabel(e.t, pt)}</span>
                 <span className="flex items-center gap-2 shrink-0 pl-2">
                   <span className="text-[9px] text-white/70">{e.y}</span>
@@ -179,7 +180,28 @@ export function BankScreen({ career, onBack, onMoney, pt = false }: {
 
 /* ─── the market ─────────────────────────────────────────────────────────── */
 
-export function MarketScreen({ career, onBack, onOpen }: {
+const marketDescriptions: Record<string, string> = {
+  ladder: 'Um pouco de tudo. Um fundo diversificado, sem grandes emoções.',
+  bricks: 'Apartamentos em cima das lojas da sua cidade natal.',
+  cleats: 'Fabrica chuteiras para metade da liga.',
+  screens: 'Vende direitos de transmissão, publicidade e melhores momentos.',
+  spark: 'Uma moeda criada pelo primo de um amigo. Pode dobrar de valor ou cair pela metade.',
+};
+
+function priceLabel(label: string, pt: boolean) {
+  if (!pt) return label;
+  switch (label) {
+    case 'way under what it usually goes for': return 'Muito abaixo do preço habitual';
+    case 'cheaper than usual': return 'Abaixo do preço habitual';
+    case 'about what it usually goes for': return 'Perto do preço habitual';
+    case 'dearer than usual': return 'Acima do preço habitual';
+    case 'way over what it usually goes for': return 'Muito acima do preço habitual';
+    default: return label;
+  }
+}
+
+export function MarketScreen({ career, onBack, onOpen, pt = false }: {
+  pt?: boolean;
   career: CareerState;
   onBack: () => void;
   onOpen: (id: string) => void;
@@ -188,16 +210,17 @@ export function MarketScreen({ career, onBack, onOpen }: {
   const invested = ASSETS.reduce((s, a) => s + holdingValue(m, a.id), 0);
   return (
     <>
-      <AppHeader title="📈 Market" backLabel="Home" onBack={onBack} />
+      <AppHeader title={pt ? '📈 Mercado' : '📈 Market'} backLabel={pt ? 'Início' : 'Home'} onBack={onBack} />
       <div className="flex-1 overflow-y-auto p-2.5 space-y-2">
-        <div className="flex items-center justify-between px-1">
-          <span className="text-[10px] text-white/45">You have {formatNetWorth(spendable(career))} to put in</span>
-          <span className="text-[10px] text-white/45">holding {formatNetWorth(invested)}</span>
+        <div className="flex flex-wrap items-center justify-between gap-x-2 px-1 text-[11px] text-white/75">
+          <span>{pt ? 'Disponível ' + formatNetWorth(spendable(career)) : 'You have ' + formatNetWorth(spendable(career)) + ' to put in'}</span>
+          <span>{pt ? 'Investido' : 'holding'} {formatNetWorth(invested)}</span>
         </div>
         {ASSETS.map(a => {
           const read = priceRead(m, a.id);
           const move = lastMove(m, a.id);
           const held = holdingValue(m, a.id);
+          const gain = unrealised(m, a.id);
           return (
             <button
               key={a.id}
@@ -208,45 +231,50 @@ export function MarketScreen({ career, onBack, onOpen }: {
                 <span className="text-xl leading-none">{a.emoji}</span>
                 <span className="flex-1 min-w-0">
                   <span className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-black truncate">{a.name}</span>
+                    <span className="text-xs font-black break-words">{a.name}</span>
                     <span className="text-xs font-black shrink-0">{Math.round(m.price[a.id])}</span>
                   </span>
                   <span className="flex items-center justify-between gap-2">
-                    <span className={`text-[10px] truncate ${read.tone}`}>{read.label}</span>
-                    <span className={`text-[10px] font-bold shrink-0 ${move > 0 ? "text-emerald-400" : move < 0 ? "text-red-400" : "text-white/40"}`}>
+                    <span className={`text-[10px] leading-tight ${read.tone}`}>{priceLabel(read.label, pt)}</span>
+                    <span className={`text-[10px] font-bold shrink-0 ${move > 0 ? "text-emerald-400" : move < 0 ? "text-red-400" : "text-white/70"}`}>
                       {move > 0 ? "+" : ""}{move}%
                     </span>
                   </span>
                 </span>
               </div>
               {held > 0 && (
-                <div className="text-[10px] text-sky-300 pt-1 pl-8">you hold {formatNetWorth(held)}, {unrealised(m, a.id) >= 0 ? "up" : "down"} {formatNetWorth(Math.abs(unrealised(m, a.id)))}</div>
+                <div className="text-[11px] text-sky-300 pt-1 pl-8">
+                  {pt ? 'Posição' : 'You hold'} {formatNetWorth(held)} · {gain > 0 ? '+' : ''}{formatNetWorth(gain)}
+                </div>
               )}
             </button>
           );
         })}
-        <p className="text-[9px] text-white/35 text-center px-2 pt-1">
-          Prices move every season whether you look or not. Cheap can get cheaper. There is a 1% fee each way.
+        <p className="text-[11px] text-white/70 text-center px-2 pt-1">
+          {pt ? 'Os preços mudam a cada temporada e podem continuar caindo. A taxa é de 1% por operação.'
+            : 'Prices move every season whether you look or not. Cheap can get cheaper. There is a 1% fee each way.'}
         </p>
       </div>
     </>
   );
 }
 
-export function AssetScreen({ career, assetId, onBack, onMoney }: {
+export function AssetScreen({ career, assetId, onBack, onMoney, pt = false }: {
+  pt?: boolean;
   career: CareerState;
   assetId: string;
   onBack: () => void;
   onMoney: (a: MoneyAction) => void;
 }) {
   const m = ensureMoney(career);
+  const market = pt ? 'Mercado' : 'Market';
   const def = ASSETS.find(a => a.id === assetId);
   const free = spendable(career);
   if (!def) {
     return (
       <>
-        <AppHeader title="Market" backLabel="Market" onBack={onBack} />
-        <div className="flex-1 flex items-center justify-center text-xs text-white/50">That one is not listed.</div>
+        <AppHeader title={market} backLabel={market} onBack={onBack} />
+        <div className="flex-1 flex items-center justify-center text-xs text-white/75">{pt ? 'Ativo indisponível.' : 'That one is not listed.'}</div>
       </>
     );
   }
@@ -255,52 +283,39 @@ export function AssetScreen({ career, assetId, onBack, onMoney }: {
   const held = holdingValue(m, def.id);
   const pnl = unrealised(m, def.id);
   const hist = m.hist[def.id] ?? [];
-  const riskWord = def.risk === "steady" ? "Steady" : def.risk === "bumpy" ? "Bumpy" : "Wild";
+  const riskWord = pt ? ({ steady: 'Estável', bumpy: 'Oscilante', wild: 'Volátil' })[def.risk]
+    : def.risk === "steady" ? "Steady" : def.risk === "bumpy" ? "Bumpy" : "Wild";
   const riskTone = def.risk === "steady" ? "text-emerald-400" : def.risk === "bumpy" ? "text-amber-400" : "text-red-400";
   return (
     <>
-      <AppHeader title={`${def.emoji} ${def.name}`} backLabel="Market" onBack={onBack} />
+      <AppHeader title={`${def.emoji} ${def.name}`} backLabel={market} onBack={onBack} />
       <div className="flex-1 overflow-y-auto p-3 space-y-2.5">
         <div className="rounded-2xl border border-white/10 bg-white/5 p-3">
           <div className="flex items-end justify-between">
             <div>
               <div className="text-3xl font-black leading-none">{Math.round(m.price[def.id])}</div>
-              <div className={`text-[10px] font-bold ${move > 0 ? "text-emerald-400" : move < 0 ? "text-red-400" : "text-white/40"}`}>
-                {move > 0 ? "+" : ""}{move}% last season
+              <div className={`text-[10px] font-bold ${move > 0 ? "text-emerald-400" : move < 0 ? "text-red-400" : "text-white/70"}`}>
+                {move > 0 ? "+" : ""}{move}% {pt ? 'na última temporada' : 'last season'}
               </div>
             </div>
             <div className="text-right">
               <div className={`text-[11px] font-black ${riskTone}`}>{riskWord}</div>
-              <div className="text-[9px] text-white/40">started at {PAR}</div>
+              <div className="text-[9px] text-white/70">{pt ? 'Preço inicial' : 'started at'} {PAR}</div>
             </div>
           </div>
-          <Spark points={hist} up={move >= 0} />
-          <div className={`text-[11px] font-bold text-center ${read.tone}`}>{read.label}</div>
+          <Spark pt={pt} points={hist} up={move >= 0} />
+          <div className={`text-[11px] font-bold text-center ${read.tone}`}>{priceLabel(read.label, pt)}</div>
         </div>
 
-        <p className="text-[10px] text-white/50 leading-snug px-1">{def.blurb}</p>
+        <p className="text-[10px] text-white/75 leading-snug px-1">{pt ? marketDescriptions[def.id] ?? def.blurb : def.blurb}</p>
 
-        <div className="rounded-2xl border border-white/10 bg-white/5 p-3 space-y-0.5">
-          <Row label="You have to spend" value={formatNetWorth(free)} />
-          <Row label="You are holding" value={formatNetWorth(held)} tone={held > 0 ? "text-sky-300" : "text-white/40"} />
-          {held > 0 && <Row label="Against what you paid" value={`${pnl >= 0 ? "+" : ""}${formatNetWorth(pnl)}`} tone={pnl >= 0 ? "text-emerald-400" : "text-red-400"} />}
+        <div role="status" className="rounded-2xl border border-white/10 bg-white/5 p-3 space-y-0.5">
+          <Row label={pt ? 'Disponível' : 'You have to spend'} value={formatNetWorth(free)} />
+          <Row label={pt ? 'Posição' : 'You are holding'} value={formatNetWorth(held)} tone={held > 0 ? "text-sky-300" : "text-white/70"} />
+          {held > 0 && <Row label={pt ? 'Variação antes da venda' : 'Change before sale'} value={`${pnl >= 0 ? "+" : ""}${formatNetWorth(pnl)}`} tone={pnl >= 0 ? "text-emerald-400" : "text-red-400"} />}
         </div>
 
-        <div className="space-y-1.5">
-          <div className="text-[10px] uppercase tracking-widest text-white/40 font-bold px-0.5">Buy</div>
-          <div className="flex gap-1.5">
-            <Chip label="10%" disabled={free < 0.5} onClick={() => onMoney({ t: "buy", id: def.id, amount: free * 0.1 })} />
-            <Chip label="25%" disabled={free < 0.2} onClick={() => onMoney({ t: "buy", id: def.id, amount: free * 0.25 })} />
-            <Chip label="Half" disabled={free < 0.1} onClick={() => onMoney({ t: "buy", id: def.id, amount: free * 0.5 })} />
-            <Chip label="The lot" disabled={free < 0.05} onClick={() => onMoney({ t: "buy", id: def.id, amount: free })} />
-          </div>
-          <div className="text-[10px] uppercase tracking-widest text-white/40 font-bold px-0.5 pt-1">Sell</div>
-          <div className="flex gap-1.5">
-            <Chip tone="sell" label="A quarter" disabled={held <= 0.02} onClick={() => onMoney({ t: "sell", id: def.id, frac: 0.25 })} />
-            <Chip tone="sell" label="Half" disabled={held <= 0.02} onClick={() => onMoney({ t: "sell", id: def.id, frac: 0.5 })} />
-            <Chip tone="sell" label="All of it" disabled={held <= 0.01} onClick={() => onMoney({ t: "sell", id: def.id, frac: 1 })} />
-          </div>
-        </div>
+        <MarketOrders career={career} pt={pt} id={def.id} onMoney={onMoney} />
       </div>
     </>
   );

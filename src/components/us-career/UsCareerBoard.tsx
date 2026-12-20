@@ -42,7 +42,7 @@ import SaveMovedNotice from '@/components/SaveMovedNotice';
 import { CelebrationStyles, revealDelay } from '@/components/club-manager/Celebration';
 import PlayerAvatar from '@/components/soccer-career/PlayerAvatar';
 import UsCareerCreator, { emptyUsCareerDraft, type UsCareerDraft } from '@/components/us-career/UsCareerCreator';
-import { useCreatorSave } from './useCreatorSave';
+import { useCreatorSave } from '@/components/us-career/useCreatorSave';
 import { registerGameScreenReport } from '@/lib/reportContext';
 import { clearUsCareerCreatorDraft, keepReturningCreatorDraft, readUsCareerCreatorDraft } from '@/lib/usCareerCreatorDraft';
 import { Confetti } from '@/components/soccer-career/CareerFx';

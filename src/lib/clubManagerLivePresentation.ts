@@ -17,7 +17,9 @@ export function liveShapeAt(live: LiveMatch, minute: number): { formationIndex: 
  */
 export function squadNumbers(career: CareerState, live: LiveMatch): Map<string, number> {
   const map = new Map<string, number>();
-  const used = new Set<number>();
+  // The editor reserves a shirt during a loan. Automatic numbers must
+  // respect that reservation too, even before the player is recalled.
+  const used = new Set((career.loanedOut ?? []).map(loan => loan.player?.shirtNumber).filter(validShirtNumber));
   for (const p of career.squad) {
     const number = p.shirtNumber;
     if (!validShirtNumber(number) || used.has(number)) continue;
@@ -26,10 +28,13 @@ export function squadNumbers(career: CareerState, live: LiveMatch): Map<string, 
   }
   const fill = (id: string, preferred: number) => {
     if (map.has(id)) return;
-    let number = preferred;
-    while (used.has(number)) number++;
-    map.set(id, number);
-    used.add(number);
+    for (let offset = 0; offset < 99; offset++) {
+      const number = (preferred - 1 + offset) % 99 + 1;
+      if (used.has(number)) continue;
+      map.set(id, number);
+      used.add(number);
+      break;
+    }
   };
   live.startXi.forEach((id, i) => fill(id, i + 1));
   const starters = new Set(live.startXi);

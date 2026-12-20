@@ -117,7 +117,7 @@ export default function PhonePanel({ career, onAnswer, onMoney, onBuyItem, onCar
   onAnswer: (msgId: string, choiceIdx: number) => void;
   /** Round 134: every money tap, on one prop, the same way every message tap
    *  rides on onAnswer. */
-  onMoney: (action: MoneyAction) => void;
+  onMoney: (action: MoneyAction, language?: 'pt-BR') => void;
   onBuyItem: (itemId: string) => void;
   onCareerPatch?: (update: (previous: CareerState) => CareerState) => void;
   onClose: () => void;
@@ -125,7 +125,8 @@ export default function PhonePanel({ career, onAnswer, onMoney, onBuyItem, onCar
   const language = usePhoneLanguage();
   const { pt, translate, contact } = language;
   const [app, setApp] = useState<AppId>("home");
-  const localized = ['home', 'messages', 'thread', 'contacts', 'contact', 'bank'].includes(app);
+  const localizedMoney = pt ? (action: MoneyAction) => onMoney(action, 'pt-BR') : onMoney;
+  const localized = ['home', 'messages', 'thread', 'contacts', 'contact', 'bank', 'market', 'asset'].includes(app);
   const [openThread, setOpenThread] = useState<string | null>(null);
   const [openContact, setOpenContact] = useState<string | null>(null);
   const [openAsset, setOpenAsset] = useState<string | null>(null);
@@ -147,7 +148,10 @@ export default function PhonePanel({ career, onAnswer, onMoney, onBuyItem, onCar
   }, []);
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
-    if (!dialog || (previousApp.current === app && dialog.contains(document.activeElement))) return;
+    // Chromium can leave focus on a newly disabled button until after
+    // layout, then drop it on the document. Recover inside the dialog now.
+    const active = document.activeElement;
+    if (!dialog || (previousApp.current === app && dialog.contains(active) && !active?.matches(':disabled'))) return;
     if (previousApp.current === "home" && app !== "home") homeApp.current = app;
     previousApp.current = app;
     const target = app === "home"
@@ -299,7 +303,7 @@ export default function PhonePanel({ career, onAnswer, onMoney, onBuyItem, onCar
                 ))}
               </div>
               <p className="text-center text-[10px] text-white/70">{pt
-                ? 'Menu, contatos, mensagens e banco em português. Outros apps em inglês.'
+                ? 'Menu, contatos, mensagens, banco e mercado em português. Outros apps em inglês.'
                 : 'Keep in touch and people look after you. Money you leave sitting still does nothing.'}</p>
             </div>
           )}
@@ -444,18 +448,18 @@ export default function PhonePanel({ career, onAnswer, onMoney, onBuyItem, onCar
           )}
 
           {app === "bank" && (
-            <BankScreen pt={pt} career={career} onBack={() => setApp("home")} onMoney={onMoney} />
+            <BankScreen pt={pt} career={career} onBack={() => setApp("home")} onMoney={localizedMoney} />
           )}
 
           {app === "market" && (
-            <MarketScreen
+            <MarketScreen pt={pt}
               career={career}
               onBack={() => setApp("home")}
               onOpen={id => { setOpenAsset(id); setApp("asset"); }}
             />
           )}
           {app === "asset" && openAsset && (
-            <AssetScreen career={career} assetId={openAsset} onBack={() => setApp("market")} onMoney={onMoney} />
+            <AssetScreen pt={pt} career={career} assetId={openAsset} onBack={() => setApp("market")} onMoney={localizedMoney} />
           )}
 
           {app === "shop" && (

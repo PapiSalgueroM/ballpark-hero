@@ -1534,15 +1534,20 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
      the action once and hands back both the new state and the line to show,
      because asking twice would burn two draws of the money random stream and
      a hand of cards would be decided on a roll nobody ever saw. */
-  const handleMoney = useCallback((action: MoneyAction) => {
+  const handleMoney = useCallback((action: MoneyAction, language?: 'pt-BR') => {
     setCareer(prev => {
       if (!prev) return prev;
       const res = applyMoneyAction(prev, action);
       if (res.state === prev) {
-        toast.error("That one will not go through", PAGE_TOAST);
+        toast.error(language ? "Não foi possível concluir a operação." : "That one will not go through", PAGE_TOAST);
         return prev;
       }
-      if (res.toast) toast.success(moneyLine(res.toast.replace(/(€[\d.]+)bn\b/g, '$1B')), PAGE_TOAST);
+      if (language && (action.t === 'deposit' || action.t === 'withdraw' || action.t === 'buy' || action.t === 'sell')) {
+        // Use the signed amount the game recorded, including sale fees.
+        const entry = bankSummary(res.state).entries[0];
+        const label = { deposit: 'Depósito', withdraw: 'Saque', buy: 'Compra', sell: 'Venda' }[action.t];
+        toast.success(entry ? label + ' · ' + formatNetWorth(Math.abs(entry.a)) : label, PAGE_TOAST);
+      } else if (res.toast) toast.success(moneyLine(res.toast.replace(/(€[\d.]+)bn\b/g, '$1B')), PAGE_TOAST);
       return res.state;
     });
   }, []);

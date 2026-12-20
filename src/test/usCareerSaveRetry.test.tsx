@@ -416,7 +416,8 @@ describe.each(SPORTS)('$label save recovery on the actual board', row => {
     fireEvent.change(view.getByRole('textbox', { name: 'Your player name' }), { target: { value: nameInput } });
     const creatorKey = `dukb-${row.sport.slug}-career-creator-v1`;
     const creatorBytes = localStorage.getItem(creatorKey);
-    const savedCreator = row.sport.slug === 'nba' ? null : { ...emptyDraft, nameInput };
+    // All four boards retain creator settings until a career write succeeds.
+    const savedCreator = { ...emptyDraft, nameInput };
     expect(creatorBytes === null ? null : JSON.parse(creatorBytes)).toEqual(savedCreator);
     fireEvent.click(view.getByRole('button', { name: 'Play your road to the draft' }));
     latest(row, row.label + ': new prospect attempted'); assertNotice(view, 'write', row.label + ': new prospect refusal');
@@ -428,8 +429,9 @@ describe.each(SPORTS)('$label save recovery on the actual board', row => {
       create: !!view.queryByRole('button', { name: 'Enter the draft' }), last: attempts[attempts.length - 1],
     }, { values: durable, creator: savedCreator, create: true, last: { method: 'removeItem', key: row.sport.saveKey, value: null, refused: true } }, observe());
     refusing = false; retry(view, row, null, row.label + ': empty removal Retry');
+    expect(JSON.parse(localStorage.getItem(creatorKey)!)).toEqual(savedCreator);
     const reopened = reload(row, view, null, row.label + ': empty removal reload', 'create');
     expect(reopened.getByRole('textbox', { name: 'Your player name' }))
-      .toHaveValue(row.sport.slug === 'nba' ? emptyDraft.nameInput : nameInput);
+      .toHaveValue(nameInput);
   });
 });

@@ -132,12 +132,12 @@ Check — Cosmetic edits do not reroll ability.
 
 Check — Changing teams removes unavailable colors without losing saved choices.
 
-- [ ] [X014.1](roadmap/december-index.txt#L754) Choose boots or shoes
+- [ ] [X014.1](roadmap/december-index.txt#L754) Choose boots or shoes · [August D89 L6164-6165](MASTER-BUILD-SPEC-2026-08.md#L6164-L6165)
 - [ ] [X014.2](roadmap/december-index.txt#L755) Match team colors
 - [ ] [X014.3](roadmap/december-index.txt#L756) Set sleeve length
 - [ ] [X014.4](roadmap/december-index.txt#L757) Pick tape style
-- [ ] [X014.5](roadmap/december-index.txt#L758) Assign home gear
-- [ ] [X014.6](roadmap/december-index.txt#L759) Set away gear
+- [ ] [X014.5](roadmap/december-index.txt#L758) Assign home gear · [August D89 L6164-6165](MASTER-BUILD-SPEC-2026-08.md#L6164-L6165)
+- [ ] [X014.6](roadmap/december-index.txt#L759) Set away gear · [August D89 L6164-6165](MASTER-BUILD-SPEC-2026-08.md#L6164-L6165)
 - [ ] [X014.7](roadmap/december-index.txt#L760) Preview alternate kit
 - [ ] [X014.8](roadmap/december-index.txt#L761) Apply outfit preset
 
@@ -194,7 +194,7 @@ August [49 · Player development](MASTER-BUILD-SPEC-2026-08.md#L1679) · [106 ·
 ### D14 · Projection
 
 - [ ] [D14.1](roadmap/december-index.txt#L127) See floor and upside ranges · [August 48 L1667-1671](MASTER-BUILD-SPEC-2026-08.md#L1667-L1671) · [August 48 L1673-1675](MASTER-BUILD-SPEC-2026-08.md#L1673-L1675) · [August 49 L1694-1699](MASTER-BUILD-SPEC-2026-08.md#L1694-L1699)
-- [ ] [D14.2](roadmap/december-index.txt#L128) Compare two development plans · [August 49 L1694-1699](MASTER-BUILD-SPEC-2026-08.md#L1694-L1699) · [August 49 L1700-1702](MASTER-BUILD-SPEC-2026-08.md#L1700-L1702)
+- [ ] [D14.2](roadmap/december-index.txt#L128) Compare two development plans · [August 49 L1694-1699](MASTER-BUILD-SPEC-2026-08.md#L1694-L1699) · [August 49 L1700-1702](MASTER-BUILD-SPEC-2026-08.md#L1700-L1702) · [August 57 L1896-1897](MASTER-BUILD-SPEC-2026-08.md#L1896-L1897) · [August 60 L1967-1968](MASTER-BUILD-SPEC-2026-08.md#L1967-L1968)
 - [ ] [D14.3](roadmap/december-index.txt#L129) Review age curve · [August 49 L1694-1699](MASTER-BUILD-SPEC-2026-08.md#L1694-L1699)
 - [ ] [D14.4](roadmap/december-index.txt#L130) Track injury setbacks · [August 49 L1694-1699](MASTER-BUILD-SPEC-2026-08.md#L1694-L1699)
 - [ ] [D14.5](roadmap/december-index.txt#L131) See scout disagreements
@@ -304,10 +304,10 @@ August [49 · Player development](MASTER-BUILD-SPEC-2026-08.md#L1679) · [50 · 
 ### D19 · Playing time
 
 - [ ] [D19.1](roadmap/december-index.txt#L162) Ask for coach feedback · [August D37 L5329-5336](MASTER-BUILD-SPEC-2026-08.md#L5329-L5336) · [August D37 L5340-5346](MASTER-BUILD-SPEC-2026-08.md#L5340-L5346) · [August 54 L1819-1822](MASTER-BUILD-SPEC-2026-08.md#L1819-L1822)
-- [ ] [D19.2](roadmap/december-index.txt#L163) Challenge for a starting spot · [August 54 L1830-1831](MASTER-BUILD-SPEC-2026-08.md#L1830-L1831)
+- [ ] [D19.2](roadmap/december-index.txt#L163) Challenge for a starting spot · [August 54 L1830-1831](MASTER-BUILD-SPEC-2026-08.md#L1830-L1831) · [August 59 L1949-1951](MASTER-BUILD-SPEC-2026-08.md#L1949-L1951)
 - [ ] [D19.3](roadmap/december-index.txt#L164) Negotiate rotation role · [August D37 L5329-5336](MASTER-BUILD-SPEC-2026-08.md#L5329-L5336) · [August 54 L1830-1831](MASTER-BUILD-SPEC-2026-08.md#L1830-L1831)
 - [ ] [D19.4](roadmap/december-index.txt#L165) Request a loan · [August D37 L5340-5346](MASTER-BUILD-SPEC-2026-08.md#L5340-L5346)
-- [ ] [D19.5](roadmap/december-index.txt#L166) Contest omission privately · [August D37 L5340-5346](MASTER-BUILD-SPEC-2026-08.md#L5340-L5346) · [August 54 L1830-1831](MASTER-BUILD-SPEC-2026-08.md#L1830-L1831)
+- [ ] [D19.5](roadmap/december-index.txt#L166) Contest omission privately · [August D37 L5340-5346](MASTER-BUILD-SPEC-2026-08.md#L5340-L5346) · [August 54 L1830-1831](MASTER-BUILD-SPEC-2026-08.md#L1830-L1831) · [August 59 L1949-1951](MASTER-BUILD-SPEC-2026-08.md#L1949-L1951)
 - [ ] [D19.6](roadmap/december-index.txt#L167) Track trust by coach · [August D37 L5329-5336](MASTER-BUILD-SPEC-2026-08.md#L5329-L5336) · [August 54 L1819-1822](MASTER-BUILD-SPEC-2026-08.md#L1819-L1822) · [August 54 L1835-1838](MASTER-BUILD-SPEC-2026-08.md#L1835-L1838)
 
 ### X021 · Medical detail
@@ -410,17 +410,17 @@ August [48 · Soccer Career 2.0](MASTER-BUILD-SPEC-2026-08.md#L1662) · [137 · 
 ### D44 · History
 
 - [ ] [D44.1](roadmap/december-index.txt#L337) Review winners across leagues
-- [ ] [D44.2](roadmap/december-index.txt#L338) Trace a draft class
+- [ ] [D44.2](roadmap/december-index.txt#L338) Trace a draft class · [August 58 L1912-1918](MASTER-BUILD-SPEC-2026-08.md#L1912-L1918)
 - [ ] [D44.3](roadmap/december-index.txt#L339) Open trade transaction tree
 - [ ] [D44.4](roadmap/december-index.txt#L340) Compare franchise eras
-- [ ] [D44.5](roadmap/december-index.txt#L341) Inspect retired numbers
+- [ ] [D44.5](roadmap/december-index.txt#L341) Inspect retired numbers · [August 60 L1972-1973](MASTER-BUILD-SPEC-2026-08.md#L1972-L1973)
 - [ ] [D44.6](roadmap/december-index.txt#L342) Find previous head-to-head games
 
 ### D46 · Offseason
 
-- [ ] [D46.1](roadmap/december-index.txt#L351) Review awards before rollover
+- [ ] [D46.1](roadmap/december-index.txt#L351) Review awards before rollover · [August 60 L1972-1973](MASTER-BUILD-SPEC-2026-08.md#L1972-L1973)
 - [ ] [D46.2](roadmap/december-index.txt#L352) Vote on eligible rules
-- [ ] [D46.3](roadmap/december-index.txt#L353) Inspect retirements
+- [ ] [D46.3](roadmap/december-index.txt#L353) Inspect retirements · [August 60 L1972-1973](MASTER-BUILD-SPEC-2026-08.md#L1972-L1973)
 - [ ] [D46.4](roadmap/december-index.txt#L354) Follow coaching vacancies
 - [ ] [D46.5](roadmap/december-index.txt#L355) Review expiring deals / [X030.1](roadmap/december-index.txt#L914) Track expiring deals · [August D35 L5289-5293](MASTER-BUILD-SPEC-2026-08.md#L5289-L5293)
 - [ ] [D46.6](roadmap/december-index.txt#L356) Confirm next-season entry
@@ -459,7 +459,7 @@ August [43 · Match center](MASTER-BUILD-SPEC-2026-08.md#L1517) · [44 · Live m
 
 ### D39 · Pregame
 
-- [ ] [D39.1](roadmap/december-index.txt#L302) Preview rival history · [August 55 L1847-1850](MASTER-BUILD-SPEC-2026-08.md#L1847-L1850) · [August 55 L1852-1856](MASTER-BUILD-SPEC-2026-08.md#L1852-L1856)
+- [ ] [D39.1](roadmap/december-index.txt#L302) Preview rival history · [August 55 L1847-1850](MASTER-BUILD-SPEC-2026-08.md#L1847-L1850) · [August 55 L1852-1856](MASTER-BUILD-SPEC-2026-08.md#L1852-L1856) · [August 57 L1891-1892](MASTER-BUILD-SPEC-2026-08.md#L1891-L1892) · [August 57 L1899-1904](MASTER-BUILD-SPEC-2026-08.md#L1899-L1904)
 - [ ] [D39.2](roadmap/december-index.txt#L303) Check weather
 - [ ] [D39.3](roadmap/december-index.txt#L304) Compare projected starters
 - [ ] [D39.4](roadmap/december-index.txt#L305) Highlight key duel
@@ -523,7 +523,7 @@ August [25 · Club Manager 2.0 flagship pillars](MASTER-BUILD-SPEC-2026-08.md#L1
 
 ### D27 · Board
 
-- [ ] [D27.1](roadmap/december-index.txt#L218) Negotiate season objectives · [August D39 L5376-5380](MASTER-BUILD-SPEC-2026-08.md#L5376-L5380)
+- [ ] [D27.1](roadmap/december-index.txt#L218) Negotiate season objectives · [August D39 L5376-5380](MASTER-BUILD-SPEC-2026-08.md#L5376-L5380) · [August 59 L1945-1946](MASTER-BUILD-SPEC-2026-08.md#L1945-L1946)
 - [ ] [D27.2](roadmap/december-index.txt#L219) Explain a missed goal · [August D39 L5376-5380](MASTER-BUILD-SPEC-2026-08.md#L5376-L5380) · [August D40 L5393-5399](MASTER-BUILD-SPEC-2026-08.md#L5393-L5399)
 - [ ] [D27.3](roadmap/december-index.txt#L220) Request extra funding · [August D39 L5374-5375](MASTER-BUILD-SPEC-2026-08.md#L5374-L5375) · [August D39 L5383](MASTER-BUILD-SPEC-2026-08.md#L5383) · [Local tests](../src/test/clubManagerFunding.test.tsx) — One board request per club each season. Confidence, table and spending room affect approval. Checked a blocked signing, refusal and rollover. Preview, cancel, commit and reload passed at 360 and 1366 pixels.
 - [ ] [D27.4](roadmap/december-index.txt#L221) Review job security · [August D39 L5384-5387](MASTER-BUILD-SPEC-2026-08.md#L5384-L5387) · [August D40 L5393-5399](MASTER-BUILD-SPEC-2026-08.md#L5393-L5399) · [August D40 L5401-5405](MASTER-BUILD-SPEC-2026-08.md#L5401-L5405) · [August D41 L5417-5421](MASTER-BUILD-SPEC-2026-08.md#L5417-L5421)
@@ -542,8 +542,8 @@ August [32 · Finance system](MASTER-BUILD-SPEC-2026-08.md#L1231) · [33 · Tick
 - [ ] [D28.2](roadmap/december-index.txt#L226) Expand venue capacity
 - [ ] [D28.3](roadmap/december-index.txt#L227) Fund academy facilities
 - [ ] [D28.4](roadmap/december-index.txt#L228) Select sponsor terms
-- [ ] [D28.5](roadmap/december-index.txt#L229) Review operating cash
-- [ ] [D28.6](roadmap/december-index.txt#L230) Appoint a general manager
+- [ ] [D28.5](roadmap/december-index.txt#L229) Review operating cash · [August 59 L1949-1951](MASTER-BUILD-SPEC-2026-08.md#L1949-L1951)
+- [ ] [D28.6](roadmap/december-index.txt#L230) Appoint a general manager · [August 59 L1945-1946](MASTER-BUILD-SPEC-2026-08.md#L1945-L1946)
 
 ## Staff, coaching and youth development
 
@@ -554,9 +554,9 @@ August [29 · Club Manager staff](MASTER-BUILD-SPEC-2026-08.md#L1137) · [37 · 
 ### D25 · Coaching
 
 - [ ] [D25.1](roadmap/december-index.txt#L204) Scout opponent tendencies
-- [ ] [D25.2](roadmap/december-index.txt#L205) Allocate practice reps
+- [ ] [D25.2](roadmap/december-index.txt#L205) Allocate practice reps · [August 57 L1896-1897](MASTER-BUILD-SPEC-2026-08.md#L1896-L1897)
 - [ ] [D25.3](roadmap/december-index.txt#L206) Install situational plays
-- [ ] [D25.4](roadmap/december-index.txt#L207) Assign assistants
+- [ ] [D25.4](roadmap/december-index.txt#L207) Assign assistants · [August 59 L1945-1946](MASTER-BUILD-SPEC-2026-08.md#L1945-L1946)
 - [ ] [D25.5](roadmap/december-index.txt#L208) Unlock coaching specialties
 - [ ] [D25.6](roadmap/december-index.txt#L209) Review matchup results
 
@@ -564,10 +564,10 @@ August [29 · Club Manager staff](MASTER-BUILD-SPEC-2026-08.md#L1137) · [37 · 
 
 - [ ] [D26.1](roadmap/december-index.txt#L211) Interview candidates
 - [ ] [D26.2](roadmap/december-index.txt#L212) Compare tactical fit
-- [ ] [D26.3](roadmap/december-index.txt#L213) Negotiate staff budget
+- [ ] [D26.3](roadmap/december-index.txt#L213) Negotiate staff budget · [August 59 L1947-1948](MASTER-BUILD-SPEC-2026-08.md#L1947-L1948)
 - [ ] [D26.4](roadmap/december-index.txt#L214) Promote internally
-- [ ] [D26.5](roadmap/december-index.txt#L215) Replace poached assistants
-- [ ] [D26.6](roadmap/december-index.txt#L216) Track staff development
+- [ ] [D26.5](roadmap/december-index.txt#L215) Replace poached assistants · [August 59 L1947-1948](MASTER-BUILD-SPEC-2026-08.md#L1947-L1948)
+- [ ] [D26.6](roadmap/december-index.txt#L216) Track staff development · [August 57 L1896-1897](MASTER-BUILD-SPEC-2026-08.md#L1896-L1897)
 
 ### X029 · Academy
 
@@ -679,9 +679,9 @@ August [35 · Transfer engine](MASTER-BUILD-SPEC-2026-08.md#L1316) · [37 · Sco
 - [ ] [D29.1](roadmap/december-index.txt#L232) Assign regions
 - [ ] [D29.2](roadmap/december-index.txt#L233) Filter role requirements
 - [ ] [D29.3](roadmap/december-index.txt#L234) Set scouting hours
-- [ ] [D29.4](roadmap/december-index.txt#L235) Follow a prospect
+- [ ] [D29.4](roadmap/december-index.txt#L235) Follow a prospect · [August 58 L1924-1927](MASTER-BUILD-SPEC-2026-08.md#L1924-L1927) · [August 59 L1943-1944](MASTER-BUILD-SPEC-2026-08.md#L1943-L1944) · [August 60 L1965-1966](MASTER-BUILD-SPEC-2026-08.md#L1965-L1966)
 - [ ] [D29.5](roadmap/december-index.txt#L236) Watch recent performances · [August D35 L5295-5299](MASTER-BUILD-SPEC-2026-08.md#L5295-L5299)
-- [ ] [D29.6](roadmap/december-index.txt#L237) Track report age
+- [ ] [D29.6](roadmap/december-index.txt#L237) Track report age · [August 59 L1943-1944](MASTER-BUILD-SPEC-2026-08.md#L1943-L1944)
 
 ### D34 · Transfer desk
 
@@ -724,24 +724,24 @@ August [32 · Finance system](MASTER-BUILD-SPEC-2026-08.md#L1231) · [35 · Tran
 ### D36 · Free agency
 
 - [ ] [D36.1](roadmap/december-index.txt#L281) Invite a trialist
-- [ ] [D36.2](roadmap/december-index.txt#L282) Pitch roster role
+- [ ] [D36.2](roadmap/december-index.txt#L282) Pitch roster role · [August 59 L1943-1944](MASTER-BUILD-SPEC-2026-08.md#L1943-L1944)
 - [ ] [D36.3](roadmap/december-index.txt#L283) Schedule visits
-- [ ] [D36.4](roadmap/december-index.txt#L284) Bid against rivals
-- [ ] [D36.5](roadmap/december-index.txt#L285) Set walk-away price
+- [ ] [D36.4](roadmap/december-index.txt#L284) Bid against rivals · [August 59 L1943-1944](MASTER-BUILD-SPEC-2026-08.md#L1943-L1944) · [August 60 L1964-1964](MASTER-BUILD-SPEC-2026-08.md#L1964)
+- [ ] [D36.5](roadmap/december-index.txt#L285) Set walk-away price · [August 59 L1943-1944](MASTER-BUILD-SPEC-2026-08.md#L1943-L1944)
 - [ ] [D36.6](roadmap/december-index.txt#L286) Track unsigned veterans
 
 ### D37 · Contracts
 
-- [ ] [D37.1](roadmap/december-index.txt#L288) Offer option years
-- [ ] [D37.2](roadmap/december-index.txt#L289) Set guarantees
+- [ ] [D37.1](roadmap/december-index.txt#L288) Offer option years · [August 60 L1962-1962](MASTER-BUILD-SPEC-2026-08.md#L1962)
+- [ ] [D37.2](roadmap/december-index.txt#L289) Set guarantees · [August 59 L1939-1940](MASTER-BUILD-SPEC-2026-08.md#L1939-L1940) · [August 60 L1962-1962](MASTER-BUILD-SPEC-2026-08.md#L1962)
 - [ ] [D37.3](roadmap/december-index.txt#L290) Negotiate release clause · [August D36 L5316-5317](MASTER-BUILD-SPEC-2026-08.md#L5316-L5317)
 - [ ] [D37.4](roadmap/december-index.txt#L291) Request movement consent
-- [ ] [D37.5](roadmap/december-index.txt#L292) Review projected cap
-- [ ] [D37.6](roadmap/december-index.txt#L293) Extend before expiry · [August D36 L5308-5309](MASTER-BUILD-SPEC-2026-08.md#L5308-L5309) · [August D36 L5320-5323](MASTER-BUILD-SPEC-2026-08.md#L5320-L5323) · [Partial](../src/lib/clubManager.ts) — Earlier extensions and ten-year adult terms are in the club contract flow. Retain the youth limit and verify release behavior.
+- [ ] [D37.5](roadmap/december-index.txt#L292) Review projected cap · [August 59 L1939-1940](MASTER-BUILD-SPEC-2026-08.md#L1939-L1940) · [August 60 L1960-1961](MASTER-BUILD-SPEC-2026-08.md#L1960-L1961)
+- [ ] [D37.6](roadmap/december-index.txt#L293) Extend before expiry · [August D36 L5308-5309](MASTER-BUILD-SPEC-2026-08.md#L5308-L5309) · [August D36 L5320-5323](MASTER-BUILD-SPEC-2026-08.md#L5320-L5323) · [August 60 L1962-1962](MASTER-BUILD-SPEC-2026-08.md#L1962) · [Partial](../src/lib/clubManager.ts) — Earlier extensions and ten-year adult terms are in the club contract flow. Retain the youth limit and verify release behavior.
 
 ### D38 · Roster compliance
 
-- [ ] [D38.1](roadmap/december-index.txt#L295) Inspect illegal roster reason
+- [ ] [D38.1](roadmap/december-index.txt#L295) Inspect illegal roster reason · [August 59 L1939-1940](MASTER-BUILD-SPEC-2026-08.md#L1939-L1940)
 - [ ] [D38.2](roadmap/december-index.txt#L296) Compare cut consequences
 - [ ] [D38.3](roadmap/december-index.txt#L297) Process waivers
 - [ ] [D38.4](roadmap/december-index.txt#L298) Assign reserve status
@@ -817,10 +817,10 @@ August [31 · Fan / board / player sentiment](MASTER-BUILD-SPEC-2026-08.md#L1210
 
 - [ ] [D45.1](roadmap/december-index.txt#L344) Follow selected teams
 - [ ] [D45.2](roadmap/december-index.txt#L345) Mute rumor categories · [August D41 L5417-5421](MASTER-BUILD-SPEC-2026-08.md#L5417-L5421) · [August 53 L1796-1796](MASTER-BUILD-SPEC-2026-08.md#L1796) · [August 53 L1803-1803](MASTER-BUILD-SPEC-2026-08.md#L1803)
-- [ ] [D45.3](roadmap/december-index.txt#L346) Inspect original event · [August D41 L5411-5416](MASTER-BUILD-SPEC-2026-08.md#L5411-L5416) · [August D41 L5426](MASTER-BUILD-SPEC-2026-08.md#L5426) · [August 53 L1794-1795](MASTER-BUILD-SPEC-2026-08.md#L1794-L1795) · [August 53 L1800-1800](MASTER-BUILD-SPEC-2026-08.md#L1800) · [August 53 L1801-1802](MASTER-BUILD-SPEC-2026-08.md#L1801-L1802) · [August 53 L1805-1805](MASTER-BUILD-SPEC-2026-08.md#L1805) · [August 53 L1807-1813](MASTER-BUILD-SPEC-2026-08.md#L1807-L1813)
+- [ ] [D45.3](roadmap/december-index.txt#L346) Inspect original event · [August D41 L5411-5416](MASTER-BUILD-SPEC-2026-08.md#L5411-L5416) · [August D41 L5426](MASTER-BUILD-SPEC-2026-08.md#L5426) · [August 53 L1794-1795](MASTER-BUILD-SPEC-2026-08.md#L1794-L1795) · [August 53 L1800-1800](MASTER-BUILD-SPEC-2026-08.md#L1800) · [August 53 L1801-1802](MASTER-BUILD-SPEC-2026-08.md#L1801-L1802) · [August 53 L1805-1805](MASTER-BUILD-SPEC-2026-08.md#L1805) · [August 53 L1807-1813](MASTER-BUILD-SPEC-2026-08.md#L1807-L1813) · [August 59 L1947-1948](MASTER-BUILD-SPEC-2026-08.md#L1947-L1948)
 - [ ] [D45.4](roadmap/december-index.txt#L347) Read correction after deal collapses · [August D41 L5417-5421](MASTER-BUILD-SPEC-2026-08.md#L5417-L5421) · [August 53 L1796-1796](MASTER-BUILD-SPEC-2026-08.md#L1796)
 - [ ] [D45.5](roadmap/december-index.txt#L348) Track a rivalry · [August 55 L1847-1850](MASTER-BUILD-SPEC-2026-08.md#L1847-L1850) · [August 53 L1797-1799](MASTER-BUILD-SPEC-2026-08.md#L1797-L1799)
-- [ ] [D45.6](roadmap/december-index.txt#L349) Read local and national reactions · [August D41 L5422-5424](MASTER-BUILD-SPEC-2026-08.md#L5422-L5424) · [August 53 L1794-1795](MASTER-BUILD-SPEC-2026-08.md#L1794-L1795) · [August 53 L1797-1799](MASTER-BUILD-SPEC-2026-08.md#L1797-L1799)
+- [ ] [D45.6](roadmap/december-index.txt#L349) Read local and national reactions · [August D41 L5422-5424](MASTER-BUILD-SPEC-2026-08.md#L5422-L5424) · [August 53 L1794-1795](MASTER-BUILD-SPEC-2026-08.md#L1794-L1795) · [August 53 L1797-1799](MASTER-BUILD-SPEC-2026-08.md#L1797-L1799) · [August 57 L1894-1895](MASTER-BUILD-SPEC-2026-08.md#L1894-L1895) · [August 58 L1928-1930](MASTER-BUILD-SPEC-2026-08.md#L1928-L1930) · [August 59 L1947-1948](MASTER-BUILD-SPEC-2026-08.md#L1947-L1948) · [August 59 L1949-1951](MASTER-BUILD-SPEC-2026-08.md#L1949-L1951)
 
 ### X007 · Activity feed
 
@@ -1058,36 +1058,36 @@ August [58 · Draft night presentation](MASTER-BUILD-SPEC-2026-08.md#L1910) · [
 
 ### D30 · Draft board
 
-- [ ] [D30.1](roadmap/december-index.txt#L239) Rank by tier
+- [ ] [D30.1](roadmap/december-index.txt#L239) Rank by tier · [August 58 L1924-1927](MASTER-BUILD-SPEC-2026-08.md#L1924-L1927) · [August 60 L1965-1966](MASTER-BUILD-SPEC-2026-08.md#L1965-L1966)
 - [ ] [D30.2](roadmap/december-index.txt#L240) Flag medical uncertainty
-- [ ] [D30.3](roadmap/december-index.txt#L241) Compare combine with film
+- [ ] [D30.3](roadmap/december-index.txt#L241) Compare combine with film · [August 58 L1924-1927](MASTER-BUILD-SPEC-2026-08.md#L1924-L1927)
 - [ ] [D30.4](roadmap/december-index.txt#L242) Run mock draft
 - [ ] [D30.5](roadmap/december-index.txt#L243) Estimate availability
-- [ ] [D30.6](roadmap/december-index.txt#L244) Queue fallback picks
+- [ ] [D30.6](roadmap/december-index.txt#L244) Queue fallback picks · [August 59 L1941-1942](MASTER-BUILD-SPEC-2026-08.md#L1941-L1942)
 
 ### D31 · Draft night
 
-- [ ] [D31.1](roadmap/december-index.txt#L246) Trade up or down
+- [ ] [D31.1](roadmap/december-index.txt#L246) Trade up or down · [August 59 L1941-1942](MASTER-BUILD-SPEC-2026-08.md#L1941-L1942)
 - [ ] [D31.2](roadmap/december-index.txt#L247) Shop current pick
-- [ ] [D31.3](roadmap/december-index.txt#L248) Pause on target selection
-- [ ] [D31.4](roadmap/december-index.txt#L249) Select best fit
-- [ ] [D31.5](roadmap/december-index.txt#L250) Delegate later rounds
+- [ ] [D31.3](roadmap/december-index.txt#L248) Pause on target selection · [August 58 L1920-1923](MASTER-BUILD-SPEC-2026-08.md#L1920-L1923) · [August 58 L1932-1932](MASTER-BUILD-SPEC-2026-08.md#L1932)
+- [ ] [D31.4](roadmap/december-index.txt#L249) Select best fit · [August 58 L1920-1923](MASTER-BUILD-SPEC-2026-08.md#L1920-L1923) · [August 60 L1965-1966](MASTER-BUILD-SPEC-2026-08.md#L1965-L1966)
+- [ ] [D31.5](roadmap/december-index.txt#L250) Delegate later rounds · [August 58 L1928-1930](MASTER-BUILD-SPEC-2026-08.md#L1928-L1930)
 - [ ] [D31.6](roadmap/december-index.txt#L251) Review class after three seasons
 
 ### D32 · Trade finder
 
-- [ ] [D32.1](roadmap/december-index.txt#L253) Shop a player or package
+- [ ] [D32.1](roadmap/december-index.txt#L253) Shop a player or package · [August 59 L1941-1942](MASTER-BUILD-SPEC-2026-08.md#L1941-L1942)
 - [ ] [D32.2](roadmap/december-index.txt#L254) Ask what a target costs
 - [ ] [D32.3](roadmap/december-index.txt#L255) Lock protected assets
 - [ ] [D32.4](roadmap/december-index.txt#L256) Require a position back
-- [ ] [D32.5](roadmap/december-index.txt#L257) Compare legal packages
+- [ ] [D32.5](roadmap/december-index.txt#L257) Compare legal packages · [August 59 L1941-1942](MASTER-BUILD-SPEC-2026-08.md#L1941-L1942) · [August 60 L1963-1963](MASTER-BUILD-SPEC-2026-08.md#L1963)
 - [ ] [D32.6](roadmap/december-index.txt#L258) Save a search alert
 
 ### D33 · Trade desk
 
 - [ ] [D33.1](roadmap/december-index.txt#L260) Include eligible bench players
-- [ ] [D33.2](roadmap/december-index.txt#L261) Include picks where permitted
-- [ ] [D33.3](roadmap/december-index.txt#L262) Route a third team
+- [ ] [D33.2](roadmap/december-index.txt#L261) Include picks where permitted · [August 59 L1941-1942](MASTER-BUILD-SPEC-2026-08.md#L1941-L1942)
+- [ ] [D33.3](roadmap/december-index.txt#L262) Route a third team · [August 60 L1963-1963](MASTER-BUILD-SPEC-2026-08.md#L1963)
 - [ ] [D33.4](roadmap/december-index.txt#L263) Set protections
 - [ ] [D33.5](roadmap/december-index.txt#L264) Request a counter
 - [ ] [D33.6](roadmap/december-index.txt#L265) Withdraw before acceptance
@@ -1100,21 +1100,21 @@ August [60 · NBA Front Office](MASTER-BUILD-SPEC-2026-08.md#L1957) · [64 · WN
 
 ### D49 · Rotation
 
-- [ ] [D49.1](roadmap/december-index.txt#L372) Allocate minutes by quarter
-- [ ] [D49.2](roadmap/december-index.txt#L373) Stagger stars / [X038.6](roadmap/december-index.txt#L999) Stagger playmakers
-- [ ] [D49.3](roadmap/december-index.txt#L374) Choose closing five
+- [ ] [D49.1](roadmap/december-index.txt#L372) Allocate minutes by quarter · [August 60 L1967-1968](MASTER-BUILD-SPEC-2026-08.md#L1967-L1968)
+- [ ] [D49.2](roadmap/december-index.txt#L373) Stagger stars / [X038.6](roadmap/december-index.txt#L999) Stagger playmakers · [August 60 L1967-1968](MASTER-BUILD-SPEC-2026-08.md#L1967-L1968)
+- [ ] [D49.3](roadmap/december-index.txt#L374) Choose closing five · [August 60 L1967-1968](MASTER-BUILD-SPEC-2026-08.md#L1967-L1968)
 - [ ] [D49.4](roadmap/december-index.txt#L375) Set switch coverage
 - [ ] [D49.5](roadmap/december-index.txt#L376) Assign shot priorities
-- [ ] [D49.6](roadmap/december-index.txt#L377) Review five-player net ratings
+- [ ] [D49.6](roadmap/december-index.txt#L377) Review five-player net ratings · [August 60 L1971-1971](MASTER-BUILD-SPEC-2026-08.md#L1971)
 
 ### D50 · Front office
 
-- [ ] [D50.1](roadmap/december-index.txt#L379) Inspect salary matching
-- [ ] [D50.2](roadmap/december-index.txt#L380) Forecast tax cost
-- [ ] [D50.3](roadmap/december-index.txt#L381) Use permitted exceptions
-- [ ] [D50.4](roadmap/december-index.txt#L382) Protect a future pick
-- [ ] [D50.5](roadmap/december-index.txt#L383) Choose option decisions
-- [ ] [D50.6](roadmap/december-index.txt#L384) Track draft lottery odds
+- [ ] [D50.1](roadmap/december-index.txt#L379) Inspect salary matching · [August 60 L1960-1961](MASTER-BUILD-SPEC-2026-08.md#L1960-L1961) · [August 60 L1963-1963](MASTER-BUILD-SPEC-2026-08.md#L1963)
+- [ ] [D50.2](roadmap/december-index.txt#L380) Forecast tax cost · [August 60 L1960-1961](MASTER-BUILD-SPEC-2026-08.md#L1960-L1961)
+- [ ] [D50.3](roadmap/december-index.txt#L381) Use permitted exceptions · [August 60 L1960-1961](MASTER-BUILD-SPEC-2026-08.md#L1960-L1961)
+- [ ] [D50.4](roadmap/december-index.txt#L382) Protect a future pick · [August 60 L1963-1963](MASTER-BUILD-SPEC-2026-08.md#L1963)
+- [ ] [D50.5](roadmap/december-index.txt#L383) Choose option decisions · [August 60 L1962-1962](MASTER-BUILD-SPEC-2026-08.md#L1962)
+- [ ] [D50.6](roadmap/december-index.txt#L384) Track draft lottery odds · [August 60 L1965-1966](MASTER-BUILD-SPEC-2026-08.md#L1965-L1966)
 
 ### X035 · Shot profile
 
@@ -1126,7 +1126,7 @@ Check — Map totals reconcile with field-goal attempts.
 - [ ] [X035.4](roadmap/december-index.txt#L967) Separate pull-ups
 - [ ] [X035.5](roadmap/december-index.txt#L968) Separate catch-and-shoot
 - [ ] [X035.6](roadmap/december-index.txt#L969) Filter contested looks
-- [ ] [X035.7](roadmap/december-index.txt#L970) Track assisted makes
+- [ ] [X035.7](roadmap/december-index.txt#L970) Track assisted makes · [August 60 L1971-1971](MASTER-BUILD-SPEC-2026-08.md#L1971)
 - [ ] [X035.8](roadmap/december-index.txt#L971) Inspect late-clock misses
 
 ### X036 · Offense
@@ -1159,13 +1159,13 @@ Check — A defensive adjustment changes both coverage and available shots.
 
 Check — Team minutes equal five times elapsed game minutes including overtime.
 
-- [ ] [X038.1](roadmap/december-index.txt#L994) Set stint length
+- [ ] [X038.1](roadmap/december-index.txt#L994) Set stint length · [August 60 L1967-1968](MASTER-BUILD-SPEC-2026-08.md#L1967-L1968)
 - [ ] [X038.2](roadmap/december-index.txt#L995) Save small-ball unit
 - [ ] [X038.3](roadmap/december-index.txt#L996) Choose inbounder
 - [ ] [X038.4](roadmap/december-index.txt#L997) Select foul shooter when rules allow
 - [ ] [X038.5](roadmap/december-index.txt#L998) Set foul trouble threshold
-- [ ] [X038.7](roadmap/december-index.txt#L1000) Plan overtime group
-- [ ] [X038.8](roadmap/december-index.txt#L1001) Set reserve blowout minutes
+- [ ] [X038.7](roadmap/december-index.txt#L1000) Plan overtime group · [August 60 L1967-1968](MASTER-BUILD-SPEC-2026-08.md#L1967-L1968)
+- [ ] [X038.8](roadmap/december-index.txt#L1001) Set reserve blowout minutes · [August 60 L1967-1968](MASTER-BUILD-SPEC-2026-08.md#L1967-L1968)
 
 Shared decisions · X038.6 → D49.2
 
@@ -1173,13 +1173,13 @@ Shared decisions · X038.6 → D49.2
 
 Check — Releasing a hold updates spending room and lost rights together.
 
-- [ ] [X039.1](roadmap/december-index.txt#L1004) Inspect cap holds
-- [ ] [X039.2](roadmap/december-index.txt#L1005) Review restricted bids
-- [ ] [X039.3](roadmap/december-index.txt#L1006) Match offer sheet
-- [ ] [X039.4](roadmap/december-index.txt#L1007) Renounce eligible rights
-- [ ] [X039.5](roadmap/december-index.txt#L1008) Choose rookie option
-- [ ] [X039.6](roadmap/december-index.txt#L1009) Inspect pick swaps
-- [ ] [X039.7](roadmap/december-index.txt#L1010) Review trade restrictions
+- [ ] [X039.1](roadmap/december-index.txt#L1004) Inspect cap holds · [August 60 L1960-1961](MASTER-BUILD-SPEC-2026-08.md#L1960-L1961) · [August 60 L1964-1964](MASTER-BUILD-SPEC-2026-08.md#L1964)
+- [ ] [X039.2](roadmap/december-index.txt#L1005) Review restricted bids · [August 60 L1964-1964](MASTER-BUILD-SPEC-2026-08.md#L1964)
+- [ ] [X039.3](roadmap/december-index.txt#L1006) Match offer sheet · [August 60 L1964-1964](MASTER-BUILD-SPEC-2026-08.md#L1964)
+- [ ] [X039.4](roadmap/december-index.txt#L1007) Renounce eligible rights · [August 60 L1960-1961](MASTER-BUILD-SPEC-2026-08.md#L1960-L1961) · [August 60 L1964-1964](MASTER-BUILD-SPEC-2026-08.md#L1964)
+- [ ] [X039.5](roadmap/december-index.txt#L1008) Choose rookie option · [August 60 L1962-1962](MASTER-BUILD-SPEC-2026-08.md#L1962)
+- [ ] [X039.6](roadmap/december-index.txt#L1009) Inspect pick swaps · [August 60 L1963-1963](MASTER-BUILD-SPEC-2026-08.md#L1963)
+- [ ] [X039.7](roadmap/december-index.txt#L1010) Review trade restrictions · [August 60 L1963-1963](MASTER-BUILD-SPEC-2026-08.md#L1963)
 - [ ] [X039.8](roadmap/december-index.txt#L1011) Track two-way availability
 
 ### X040 · League customization
@@ -1187,7 +1187,7 @@ Check — Releasing a hold updates spending room and lost rights together.
 Check — Expansion preserves each protected player and future pick once.
 
 - [ ] [X040.1](roadmap/december-index.txt#L1014) Choose fantasy draft
-- [ ] [X040.2](roadmap/december-index.txt#L1015) Seed lottery
+- [ ] [X040.2](roadmap/december-index.txt#L1015) Seed lottery · [August 60 L1965-1966](MASTER-BUILD-SPEC-2026-08.md#L1965-L1966)
 - [ ] [X040.3](roadmap/december-index.txt#L1016) Rebrand club
 - [ ] [X040.4](roadmap/december-index.txt#L1017) Design arena floor
 - [ ] [X040.5](roadmap/december-index.txt#L1018) Retire jersey
@@ -1344,21 +1344,21 @@ August [57 · College Football Dynasty 2.0](MASTER-BUILD-SPEC-2026-08.md#L1877) 
 
 ### D53 · Recruiting
 
-- [ ] [D53.1](roadmap/december-index.txt#L400) Build regional pipelines
-- [ ] [D53.2](roadmap/december-index.txt#L401) Allocate contact hours
-- [ ] [D53.3](roadmap/december-index.txt#L402) Discover dealbreakers
-- [ ] [D53.4](roadmap/december-index.txt#L403) Pair complementary visits
-- [ ] [D53.5](roadmap/december-index.txt#L404) Offer scholarships
-- [ ] [D53.6](roadmap/december-index.txt#L405) Monitor a commitment flip
+- [ ] [D53.1](roadmap/december-index.txt#L400) Build regional pipelines · [August 57 L1882-1882](MASTER-BUILD-SPEC-2026-08.md#L1882)
+- [ ] [D53.2](roadmap/december-index.txt#L401) Allocate contact hours · [August 57 L1882-1882](MASTER-BUILD-SPEC-2026-08.md#L1882)
+- [ ] [D53.3](roadmap/december-index.txt#L402) Discover dealbreakers · [August 57 L1882-1882](MASTER-BUILD-SPEC-2026-08.md#L1882)
+- [ ] [D53.4](roadmap/december-index.txt#L403) Pair complementary visits · [August 57 L1882-1882](MASTER-BUILD-SPEC-2026-08.md#L1882)
+- [ ] [D53.5](roadmap/december-index.txt#L404) Offer scholarships · [August 57 L1887-1887](MASTER-BUILD-SPEC-2026-08.md#L1887)
+- [ ] [D53.6](roadmap/december-index.txt#L405) Monitor a commitment flip · [August 57 L1882-1882](MASTER-BUILD-SPEC-2026-08.md#L1882)
 
 ### D54 · Campus
 
-- [ ] [D54.1](roadmap/december-index.txt#L407) Balance study and training
-- [ ] [D54.2](roadmap/december-index.txt#L408) Check eligibility
-- [ ] [D54.3](roadmap/december-index.txt#L409) Track redshirt appearances
-- [ ] [D54.4](roadmap/december-index.txt#L410) Discuss transfer interest
-- [ ] [D54.5](roadmap/december-index.txt#L411) Recruit from the portal
-- [ ] [D54.6](roadmap/december-index.txt#L412) Follow graduates into a draft world
+- [ ] [D54.1](roadmap/december-index.txt#L407) Balance study and training · [August 57 L1885-1886](MASTER-BUILD-SPEC-2026-08.md#L1885-L1886)
+- [ ] [D54.2](roadmap/december-index.txt#L408) Check eligibility · [August 57 L1885-1886](MASTER-BUILD-SPEC-2026-08.md#L1885-L1886)
+- [ ] [D54.3](roadmap/december-index.txt#L409) Track redshirt appearances · [August 57 L1885-1886](MASTER-BUILD-SPEC-2026-08.md#L1885-L1886)
+- [ ] [D54.4](roadmap/december-index.txt#L410) Discuss transfer interest · [August 57 L1884-1884](MASTER-BUILD-SPEC-2026-08.md#L1884)
+- [ ] [D54.5](roadmap/december-index.txt#L411) Recruit from the portal · [August 57 L1884-1884](MASTER-BUILD-SPEC-2026-08.md#L1884)
+- [ ] [D54.6](roadmap/december-index.txt#L412) Follow graduates into a draft world · [August 58 L1912-1918](MASTER-BUILD-SPEC-2026-08.md#L1912-L1918)
 
 ### X050 · High school pathway
 
@@ -1377,40 +1377,40 @@ Check — A low-ranked start has a path through playing time.
 
 Check — A missed threshold shows the actual rule and next opportunity.
 
-- [ ] [X051.1](roadmap/december-index.txt#L1124) Study for exams
-- [ ] [X051.2](roadmap/december-index.txt#L1125) Meet tutor
+- [ ] [X051.1](roadmap/december-index.txt#L1124) Study for exams · [August 57 L1885-1886](MASTER-BUILD-SPEC-2026-08.md#L1885-L1886)
+- [ ] [X051.2](roadmap/december-index.txt#L1125) Meet tutor · [August 57 L1885-1886](MASTER-BUILD-SPEC-2026-08.md#L1885-L1886)
 - [ ] [X051.3](roadmap/december-index.txt#L1126) Attend film room
 - [ ] [X051.4](roadmap/december-index.txt#L1127) Build campus profile
 - [ ] [X051.5](roadmap/december-index.txt#L1128) Join community appearance
 - [ ] [X051.6](roadmap/december-index.txt#L1129) Reserve recovery
-- [ ] [X051.7](roadmap/december-index.txt#L1130) Review eligibility warning
+- [ ] [X051.7](roadmap/december-index.txt#L1130) Review eligibility warning · [August 57 L1885-1886](MASTER-BUILD-SPEC-2026-08.md#L1885-L1886)
 - [ ] [X051.8](roadmap/december-index.txt#L1131) Apply for early graduation
 
 ### X052 · Recruiting board
 
 Check — A withdrawn offer correctly releases only its own allocation.
 
-- [ ] [X052.1](roadmap/december-index.txt#L1134) Filter uncommitted athletes
+- [ ] [X052.1](roadmap/december-index.txt#L1134) Filter uncommitted athletes · [August 57 L1882-1882](MASTER-BUILD-SPEC-2026-08.md#L1882)
 - [ ] [X052.2](roadmap/december-index.txt#L1135) Compare family priorities
-- [ ] [X052.3](roadmap/december-index.txt#L1136) Send staff visit
-- [ ] [X052.4](roadmap/december-index.txt#L1137) Pitch playing time
+- [ ] [X052.3](roadmap/december-index.txt#L1136) Send staff visit · [August 57 L1882-1882](MASTER-BUILD-SPEC-2026-08.md#L1882)
+- [ ] [X052.4](roadmap/december-index.txt#L1137) Pitch playing time · [August 57 L1882-1882](MASTER-BUILD-SPEC-2026-08.md#L1882)
 - [ ] [X052.5](roadmap/december-index.txt#L1138) Withdraw pitch
-- [ ] [X052.6](roadmap/december-index.txt#L1139) Schedule rivalry weekend
-- [ ] [X052.7](roadmap/december-index.txt#L1140) Track scholarship count
+- [ ] [X052.6](roadmap/december-index.txt#L1139) Schedule rivalry weekend · [August 57 L1891-1892](MASTER-BUILD-SPEC-2026-08.md#L1891-L1892)
+- [ ] [X052.7](roadmap/december-index.txt#L1140) Track scholarship count · [August 57 L1887-1887](MASTER-BUILD-SPEC-2026-08.md#L1887)
 - [ ] [X052.8](roadmap/december-index.txt#L1141) Read commitment risk
 
 ### X053 · Dynasty
 
 Check — Generated schedules avoid duplicate and impossible fixtures.
 
-- [ ] [X053.1](roadmap/december-index.txt#L1144) Choose coordinator start
-- [ ] [X053.2](roadmap/december-index.txt#L1145) Track coaching tree
-- [ ] [X053.3](roadmap/december-index.txt#L1146) Protect rivalry week
-- [ ] [X053.4](roadmap/december-index.txt#L1147) Realign conferences
-- [ ] [X053.5](roadmap/december-index.txt#L1148) Edit nonconference slate
-- [ ] [X053.6](roadmap/december-index.txt#L1149) Inspect playoff seeding
-- [ ] [X053.7](roadmap/december-index.txt#L1150) Manage signing periods
-- [ ] [X053.8](roadmap/december-index.txt#L1151) Handle players leaving early
+- [ ] [X053.1](roadmap/december-index.txt#L1144) Choose coordinator start · [August 57 L1896-1897](MASTER-BUILD-SPEC-2026-08.md#L1896-L1897)
+- [ ] [X053.2](roadmap/december-index.txt#L1145) Track coaching tree · [August 57 L1896-1897](MASTER-BUILD-SPEC-2026-08.md#L1896-L1897)
+- [ ] [X053.3](roadmap/december-index.txt#L1146) Protect rivalry week · [August 57 L1888-1890](MASTER-BUILD-SPEC-2026-08.md#L1888-L1890) · [August 57 L1891-1892](MASTER-BUILD-SPEC-2026-08.md#L1891-L1892) · [August 57 L1899-1904](MASTER-BUILD-SPEC-2026-08.md#L1899-L1904)
+- [ ] [X053.4](roadmap/december-index.txt#L1147) Realign conferences · [August 57 L1888-1890](MASTER-BUILD-SPEC-2026-08.md#L1888-L1890)
+- [ ] [X053.5](roadmap/december-index.txt#L1148) Edit nonconference slate · [August 57 L1888-1890](MASTER-BUILD-SPEC-2026-08.md#L1888-L1890)
+- [ ] [X053.6](roadmap/december-index.txt#L1149) Inspect playoff seeding · [August 57 L1888-1890](MASTER-BUILD-SPEC-2026-08.md#L1888-L1890)
+- [ ] [X053.7](roadmap/december-index.txt#L1150) Manage signing periods · [August 57 L1882-1882](MASTER-BUILD-SPEC-2026-08.md#L1882)
+- [ ] [X053.8](roadmap/december-index.txt#L1151) Handle players leaving early · [August 57 L1884-1884](MASTER-BUILD-SPEC-2026-08.md#L1884)
 
 ## Baseball careers and front offices
 
@@ -1887,7 +1887,7 @@ August [51 · Player life](MASTER-BUILD-SPEC-2026-08.md#L1752) · [53 · Media /
 - [ ] [D65.1](roadmap/december-index.txt#L484) Visit family · [August 51 L1754-1755](MASTER-BUILD-SPEC-2026-08.md#L1754-L1755)
 - [ ] [D65.2](roadmap/december-index.txt#L485) Make time for a teammate
 - [ ] [D65.3](roadmap/december-index.txt#L486) Study for qualifications · [August 51 L1762-1762](MASTER-BUILD-SPEC-2026-08.md#L1762)
-- [ ] [D65.4](roadmap/december-index.txt#L487) Attend sponsor shoot · [August 51 L1765-1766](MASTER-BUILD-SPEC-2026-08.md#L1765-L1766) · [August 52 L1777-1779](MASTER-BUILD-SPEC-2026-08.md#L1777-L1779)
+- [ ] [D65.4](roadmap/december-index.txt#L487) Attend sponsor shoot · [August 51 L1765-1766](MASTER-BUILD-SPEC-2026-08.md#L1765-L1766) · [August 52 L1777-1779](MASTER-BUILD-SPEC-2026-08.md#L1777-L1779) · [August D89 L6163-6163](MASTER-BUILD-SPEC-2026-08.md#L6163)
 - [ ] [D65.5](roadmap/december-index.txt#L488) Rest at home · [August 51 L1767-1769](MASTER-BUILD-SPEC-2026-08.md#L1767-L1769)
 - [ ] [D65.6](roadmap/december-index.txt#L489) Decline an invitation · [August 51 L1767-1769](MASTER-BUILD-SPEC-2026-08.md#L1767-L1769)
 
@@ -1980,12 +1980,12 @@ Check — News distinguishes verified outcomes from fictional speculation.
 
 - [ ] [X100.1](roadmap/december-index.txt#L1614) Set public bio · [August 51 L1763-1764](MASTER-BUILD-SPEC-2026-08.md#L1763-L1764) · [August 52 L1780-1780](MASTER-BUILD-SPEC-2026-08.md#L1780)
 - [ ] [X100.2](roadmap/december-index.txt#L1615) Choose interview posture · [August 54 L1823-1825](MASTER-BUILD-SPEC-2026-08.md#L1823-L1825)
-- [ ] [X100.3](roadmap/december-index.txt#L1616) Approve sponsor content · [August 51 L1765-1766](MASTER-BUILD-SPEC-2026-08.md#L1765-L1766) · [August 52 L1780-1780](MASTER-BUILD-SPEC-2026-08.md#L1780) · [August 52 L1781-1781](MASTER-BUILD-SPEC-2026-08.md#L1781)
+- [ ] [X100.3](roadmap/december-index.txt#L1616) Approve sponsor content · [August 51 L1765-1766](MASTER-BUILD-SPEC-2026-08.md#L1765-L1766) · [August 52 L1780-1780](MASTER-BUILD-SPEC-2026-08.md#L1780) · [August 52 L1781-1781](MASTER-BUILD-SPEC-2026-08.md#L1781) · [August D89 L6163-6163](MASTER-BUILD-SPEC-2026-08.md#L6163) · [August D89 L6166-6166](MASTER-BUILD-SPEC-2026-08.md#L6166)
 - [ ] [X100.4](roadmap/december-index.txt#L1617) Attend fan signing · [August 54 L1823-1825](MASTER-BUILD-SPEC-2026-08.md#L1823-L1825)
 - [ ] [X100.5](roadmap/december-index.txt#L1618) Run charity event
 - [ ] [X100.6](roadmap/december-index.txt#L1619) Decline rivalry bait · [August 55 L1847-1850](MASTER-BUILD-SPEC-2026-08.md#L1847-L1850) · [August 55 L1852-1856](MASTER-BUILD-SPEC-2026-08.md#L1852-L1856) · [August 55 L1857-1858](MASTER-BUILD-SPEC-2026-08.md#L1857-L1858)
 - [ ] [X100.7](roadmap/december-index.txt#L1620) Respond to criticism · [August 51 L1763-1764](MASTER-BUILD-SPEC-2026-08.md#L1763-L1764) · [August 52 L1784-1786](MASTER-BUILD-SPEC-2026-08.md#L1784-L1786)
-- [ ] [X100.8](roadmap/december-index.txt#L1621) View regional following · [August 51 L1763-1764](MASTER-BUILD-SPEC-2026-08.md#L1763-L1764) · [August 52 L1784-1786](MASTER-BUILD-SPEC-2026-08.md#L1784-L1786)
+- [ ] [X100.8](roadmap/december-index.txt#L1621) View regional following · [August 51 L1763-1764](MASTER-BUILD-SPEC-2026-08.md#L1763-L1764) · [August 52 L1784-1786](MASTER-BUILD-SPEC-2026-08.md#L1784-L1786) · [August D89 L6166-6166](MASTER-BUILD-SPEC-2026-08.md#L6166)
 
 ### X104 · Generations
 
@@ -2793,9 +2793,43 @@ Keep older criteria open until their behavior has been verified. An August requi
   - [ ] [L1870](MASTER-BUILD-SPEC-2026-08.md#L1870) · X033.8 / D21.6 — Keep national goals and caps out of club totals and stop new caps during international retirement.
   - [ ] [L1872-1873](MASTER-BUILD-SPEC-2026-08.md#L1872-L1873) · D03.2 — Offer a national team job in Club Manager only when international management is enabled.
 - [ ] [57 · College Football Dynasty 2.0](MASTER-BUILD-SPEC-2026-08.md#L1877-L1909)
+  - [ ] [L1879-1879](MASTER-BUILD-SPEC-2026-08.md#L1879) · August requirement — Run college football on a campus calendar with its own eligibility rules and institutions. Check that professional employment rules cannot leak into the college simulation.
+  - [ ] [L1882-1882](MASTER-BUILD-SPEC-2026-08.md#L1882) · D53.1 / D53.2 / D53.3 / D53.4 / D53.6 / X052.1 / X052.3 / X052.4 / X053.7 — Track regional recruiting, contact budgets, visits, promises and signing periods from initial interest through a possible change of commitment.
+  - [ ] [L1883-1883](MASTER-BUILD-SPEC-2026-08.md#L1883) · August requirement — Keep name, image and likeness agreements distinct from scholarships. Check their terms, eligibility and the rules for the chosen season.
+  - [ ] [L1884-1884](MASTER-BUILD-SPEC-2026-08.md#L1884) · D54.4 / D54.5 / X053.8 — Follow transfers in both directions through the portal and release the original roster place only after a move is confirmed.
+  - [ ] [L1885-1886](MASTER-BUILD-SPEC-2026-08.md#L1885-L1886) · D54.1 / D54.2 / D54.3 / X051.1 / X051.2 / X051.7 — A student who misses an academic or appearance threshold needs a reason and a route back to eligibility. Check redshirt appearances separately.
+  - [ ] [L1887-1887](MASTER-BUILD-SPEC-2026-08.md#L1887) · D53.5 / X052.7 — Check the scholarship balance before and after a withdrawal. Release only the place held by that offer.
+  - [ ] [L1888-1890](MASTER-BUILD-SPEC-2026-08.md#L1888-L1890) · X053.3 / X053.4 / X053.5 / X053.6 — After realignment, rebuild conference dates, retain protected games and calculate schedule strength from actual opponents. Check the effect on playoff seeding.
+  - [ ] [L1891-1892](MASTER-BUILD-SPEC-2026-08.md#L1891-L1892) · D39.1 / X052.6 / X053.3 — Give individual schools their own traditions for rival fixtures and campus visits. Check the festivities and the next recruiting decision.
+  - [ ] [L1893-1893](MASTER-BUILD-SPEC-2026-08.md#L1893) · August requirement — Keep donors distinct from the student section and the athletic department. Test the effect of losing donor support.
+  - [ ] [L1894-1895](MASTER-BUILD-SPEC-2026-08.md#L1894-L1895) · D45.6 — Track local and national coverage and distinguish TV appearances from other media attention.
+  - [ ] [L1896-1897](MASTER-BUILD-SPEC-2026-08.md#L1896-L1897) · X053.1 / X053.2 / D25.2 / D26.6 / D14.2 — A coaching change should affect staff roles, practice allocation and player development. Preserve the coaching tree when a coordinator leaves.
+  - [ ] [L1899-1904](MASTER-BUILD-SPEC-2026-08.md#L1899-L1904) · X053.3 / D39.1 — Check blackout and whiteout games, rivalry week and the student section. Compare home games with neutral fixtures for a measurable home advantage.
+  - [ ] [L1906-1906](MASTER-BUILD-SPEC-2026-08.md#L1906) · August requirement — Label generated athletes as fictional. Never attribute their biographies or results to real students.
 - [ ] [58 · Draft night presentation](MASTER-BUILD-SPEC-2026-08.md#L1910-L1935)
+  - [ ] [L1912-1918](MASTER-BUILD-SPEC-2026-08.md#L1912-L1918) · D54.6 / D44.2 — Check draft night in the NFL, NBA, MLB, NHL and WNBA and follow a college graduate into the same draft class.
+  - [ ] [L1920-1923](MASTER-BUILD-SPEC-2026-08.md#L1920-L1923) · D31.3 / D31.4 — Announce the selection, introduce the broadcast or commissioner and show the team identity. After a trade, show the franchise that owns the pick.
+  - [ ] [L1924-1927](MASTER-BUILD-SPEC-2026-08.md#L1924-L1927) · D29.4 / D30.1 / D30.3 — The prospect card must identify the selected athlete by image or avatar, position and scouting summary. Retain uncertainty from the actual scouting report.
+  - [ ] [L1928-1930](MASTER-BUILD-SPEC-2026-08.md#L1928-L1930) · D45.6 / D31.5 — Present analyst and supporter reactions before advancing to the next pick. Keep automated later rounds in the correct order.
+  - [ ] [L1932-1932](MASTER-BUILD-SPEC-2026-08.md#L1932) · D31.3 — Give the selection a deliberate pause. Verify that skipping an animation, reducing motion and resuming do not duplicate a pick.
 - [ ] [59 · Front office engine, universal](MASTER-BUILD-SPEC-2026-08.md#L1936-L1956)
+  - [ ] [L1939-1940](MASTER-BUILD-SPEC-2026-08.md#L1939-L1940) · D38.1 / D37.2 / D37.5 — Maintain a common roster and salary ledger with competition-specific legality checks.
+  - [ ] [L1941-1942](MASTER-BUILD-SPEC-2026-08.md#L1941-L1942) · D32.1 / D32.5 / D33.2 / D30.6 / D31.1 — Share the trade and draft records so the same player or eligible future pick cannot be dealt twice.
+  - [ ] [L1943-1944](MASTER-BUILD-SPEC-2026-08.md#L1943-L1944) · D36.2 / D36.4 / D36.5 / D29.4 / D29.6 — Use scouting evidence and report dates when negotiating for an unsigned player. Verify an unsuccessful bid leaves the player available.
+  - [ ] [L1945-1946](MASTER-BUILD-SPEC-2026-08.md#L1945-L1946) · D25.4 / D27.1 / D28.6 — Keep coaching duties, owner expectations and executive appointments distinct.
+  - [ ] [L1947-1948](MASTER-BUILD-SPEC-2026-08.md#L1947-L1948) · D45.3 / D45.6 / D26.3 / D26.5 — Retain the source of a staff change and the resulting media reaction, staffing cost and vacancy.
+  - [ ] [L1949-1951](MASTER-BUILD-SPEC-2026-08.md#L1949-L1951) · D19.2 / D19.5 / D45.6 / D28.5 — Track player relationships, supporter sentiment and finances separately. Check each against an actual front office decision.
+  - [ ] [L1953-1953](MASTER-BUILD-SPEC-2026-08.md#L1953) · August requirement — Configure roster, trade, contract and draft rules by sport and season. Disable rules that do not apply in that competition.
 - [ ] [60 · NBA Front Office](MASTER-BUILD-SPEC-2026-08.md#L1957-L1976)
+  - [ ] [L1960-1961](MASTER-BUILD-SPEC-2026-08.md#L1960-L1961) · D37.5 / D50.1 / D50.2 / D50.3 / X039.1 / X039.4 — Reconcile NBA cap holds, exceptions, room and luxury tax after a change. Explain why tax cost and available cap space can differ.
+  - [ ] [L1962-1962](MASTER-BUILD-SPEC-2026-08.md#L1962) · D37.1 / D37.2 / D37.6 / D50.5 / X039.5 — Test guarantees, extensions and option decisions, including the rookie timeline.
+  - [ ] [L1963-1963](MASTER-BUILD-SPEC-2026-08.md#L1963) · D32.5 / D33.3 / D50.1 / D50.4 / X039.6 / X039.7 — Check salary matching, restrictions, pick protection and swaps for all participating teams before committing an NBA trade.
+  - [ ] [L1964-1964](MASTER-BUILD-SPEC-2026-08.md#L1964) · D36.4 / X039.1 / X039.2 / X039.3 / X039.4 — Test restricted free agency, competing offers, matching rights and the cap charge after the final decision.
+  - [ ] [L1965-1966](MASTER-BUILD-SPEC-2026-08.md#L1965-L1966) · D50.6 / X040.2 / D29.4 / D30.1 / D31.4 — Use the recorded lottery order and scouting work when selecting prospects. Track which team controls each selection.
+  - [ ] [L1967-1968](MASTER-BUILD-SPEC-2026-08.md#L1967-L1968) · D14.2 / D49.1 / D49.2 / D49.3 / X038.1 / X038.7 / X038.8 — Check development opportunities and rotation minutes, including staggered starters, overtime and reserve minutes in a blowout.
+  - [ ] [L1969-1970](MASTER-BUILD-SPEC-2026-08.md#L1969-L1970) · August requirement — Apply the season’s play-in rules before seeding the NBA playoffs. Keep the two sets of results and qualification paths distinct.
+  - [ ] [L1971-1971](MASTER-BUILD-SPEC-2026-08.md#L1971) · D49.6 / X035.7 — Reconcile season and lineup statistics with the team schedule, including shot attempts and assisted makes.
+  - [ ] [L1972-1973](MASTER-BUILD-SPEC-2026-08.md#L1972-L1973) · D46.1 / D46.3 / D44.5 — Review awards and retirements before rollover. Keep player retirement and jersey retirement separate.
 - [ ] [61 · NFL Front Office](MASTER-BUILD-SPEC-2026-08.md#L1977-L1995)
 - [ ] [62 · MLB Front Office](MASTER-BUILD-SPEC-2026-08.md#L1996-L2013)
 - [ ] [63 · NHL Front Office](MASTER-BUILD-SPEC-2026-08.md#L2014-L2030)
@@ -3092,6 +3126,11 @@ Keep older criteria open until their behavior has been verified. An August requi
 - [ ] [D87 · Career fame](MASTER-BUILD-SPEC-2026-08.md#L6134-L6146)
 - [ ] [D88 · Career social media](MASTER-BUILD-SPEC-2026-08.md#L6147-L6159)
 - [ ] [D89 · Career brand](MASTER-BUILD-SPEC-2026-08.md#L6160-L6172)
+  - [ ] [L6163-6163](MASTER-BUILD-SPEC-2026-08.md#L6163) · D65.4 / X100.3 — Distinguish agreeing to a sponsorship from fulfilling its commitments and receiving payment.
+  - [ ] [L6164-6165](MASTER-BUILD-SPEC-2026-08.md#L6164-L6165) · X014.1 / X014.5 / X014.6 — Keep boot and apparel deals distinct from visual equipment choices. A change of outfit alone does not establish a commercial agreement.
+  - [ ] [L6166-6166](MASTER-BUILD-SPEC-2026-08.md#L6166) · X100.3 / X100.8 — Track approval, publication and audience response for commercial social posts.
+  - [ ] [L6167-6167](MASTER-BUILD-SPEC-2026-08.md#L6167) · August requirement — Test business investments separately from endorsements. In Soccer Career, compare the displayed trade, both fees, the remaining cash and the statement after a purchase and sale. Retain other business opportunities for review.
+  - [ ] [L6169-6169](MASTER-BUILD-SPEC-2026-08.md#L6169) · August requirement — Use fictional sponsors where licensing has not been established. Preserve this distinction in the offer, news and career history.
 - [ ] [D90 · Player career legacy](MASTER-BUILD-SPEC-2026-08.md#L6173-L6190)
   - [ ] [L6175-6182](MASTER-BUILD-SPEC-2026-08.md#L6175-L6182) · X024.8 / X034.6 / X033.8 — Reconcile games, goals, assists, trophies, awards, clubs and national records with the retirement summary.
   - [ ] [L6183-6187](MASTER-BUILD-SPEC-2026-08.md#L6183-L6187) · X024.8 / D22.4 — Keep wealth, fan reputation and rivalries in the career summary alongside sporting highlights.
