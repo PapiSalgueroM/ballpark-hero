@@ -14,6 +14,7 @@ const db = vi.hoisted(() => ({
   signIn: vi.fn(),
   signOut: vi.fn(),
   write: vi.fn(),
+  where: vi.fn(),
   rpc: vi.fn(),
 }));
 
@@ -33,7 +34,12 @@ vi.mock('@/integrations/supabase/client', () => ({
       return {
         select: () => query,
         update: (patch: Record<string, unknown>) => ({
-          eq: (_column: string, id: string) => ({ select: () => db.write(id, patch) }),
+          eq: (_column: string, id: string) => ({
+            select: () => Object.assign(db.write(id, patch), {
+              eq(column: string, value: unknown) { db.where(id, 'eq', column, value); return this; },
+              is(column: string, value: unknown) { db.where(id, 'is', column, value); return this; },
+            }),
+          }),
         }),
       };
     },
@@ -129,6 +135,50 @@ describe('admin report queue', () => {
     db.signOut.mockResolvedValue({});
     db.write.mockImplementation((id: string) => Promise.resolve({ data: [{ id }], error: null }));
     serve([contract, fixture, scoring, archive]);
+  });
+
+  it('shows severity guidance without writing or changing the stored priority labels', async () => {
+    openQueue();
+    const summary = await screen.findByText('Bug priority guide');
+    const details = summary.closest('details')!;
+    fireEvent.click(summary);
+    expect(details.open).toBe(true);
+    for (const tier of ['P0 · Critical', 'P1 · High', 'P2 · Medium', 'P3 · Low']) {
+      expect(within(details).getByText(tier)).toBeVisible();
+    }
+    expect(details).toHaveTextContent('Lost or corrupted saves');
+    expect(details).toHaveTextContent('minor scoring edge case');
+    expect(db.write).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { record: contract, old: 'high', comparison: 'eq' },
+    { record: scoring, old: null, comparison: 'is' },
+  ])('protects another reviewer’s change from the previously displayed $old priority', async ({ record, old, comparison }) => {
+    serve([record]);
+    db.write.mockResolvedValueOnce({ data: [], error: null });
+    openQueue();
+    const card = within((await screen.findByText(record.description)).closest('[data-report]') as HTMLElement);
+    const priority = card.getByRole('combobox', { name: 'Priority' });
+    fireEvent.change(priority, { target: { value: 'low' } });
+    await waitFor(() => expect(card.getByRole('status')).toHaveTextContent('Reload this report'));
+    expect(db.where.mock.calls).toEqual([[record.id, comparison, 'priority', old]]);
+    expect(priority).toHaveValue(old ?? '');
+    expect(priority).not.toHaveAttribute('aria-disabled', 'true');
+    expect(db.write).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses the newly saved priority as the next condition when clearing a rank', async () => {
+    serve([scoring]);
+    openQueue();
+    const card = within((await screen.findByText(scoring.description)).closest('[data-report]') as HTMLElement);
+    const priority = card.getByRole('combobox', { name: 'Priority' });
+    fireEvent.change(priority, { target: { value: 'critical' } });
+    await waitFor(() => expect(priority).toHaveValue('critical'));
+    fireEvent.change(priority, { target: { value: '' } });
+    await waitFor(() => expect(priority).toHaveValue(''));
+    expect(db.where.mock.calls).toEqual([[scoring.id, 'is', 'priority', null], [scoring.id, 'eq', 'priority', 'critical']]);
+    expect(db.write.mock.calls).toEqual([[scoring.id, { priority: 'critical' }], [scoring.id, { priority: null }]]);
   });
 
   it('applies a fixed submission window to all pages, closed cases, linked counts and the prior reopening cohort', async () => {

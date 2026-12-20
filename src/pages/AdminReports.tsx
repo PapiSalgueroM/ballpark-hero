@@ -188,6 +188,12 @@ const AdminReports = () => {
   const save = async (report: Report, field: SaveField, patch: Record<string, unknown>, onSaved?: () => void): Promise<boolean> => {
     say(report.id, field, 'Saving...');
     const update = supabase.from('question_reports').update(patch).eq('id', report.id).select('id');
+    // Match only the field being edited. An assignment or note in another
+    // tab must not block a priority change. Null means the queue was unranked.
+    if (field === 'priority') {
+      if (report.priority == null) update.is('priority', null);
+      else update.eq('priority', report.priority);
+    }
     if (field === 'status' && 'duplicate_of' in report) {
       update.eq('status', report.status).eq('reopen_count', report.reopen_count);
       if (report.duplicate_of) update.eq('duplicate_of', report.duplicate_of);
@@ -199,7 +205,7 @@ const AdminReports = () => {
       return false;
     }
     if (!data?.length) {
-      say(report.id, field, field === 'status' && 'duplicate_of' in report
+      say(report.id, field, field === 'priority' || (field === 'status' && 'duplicate_of' in report)
         ? 'Not saved. Reload this report to check for another reviewer’s changes.'
         : 'Not saved: the database took nothing. Are you still signed in as admin?');
       return false;
@@ -366,6 +372,19 @@ const AdminReports = () => {
           </p>
         )}
 
+        {!loading && withColumns && !accessFailed && (
+          <details className="mb-4 rounded-lg border border-border bg-card px-3 text-sm">
+            <summary className="min-h-11 cursor-pointer py-3 font-medium text-foreground">Bug priority guide</summary>
+            <dl className="divide-y divide-border pb-2">
+              {REPORT_PRIORITIES.map(p => (
+                <div key={p.key} className="grid gap-1 py-2 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-3">
+                  <dt className="font-medium text-foreground">{p.severity} · {p.label}</dt>
+                  <dd className="text-muted-foreground">{p.examples}</dd>
+                </div>
+              ))}
+            </dl>
+          </details>
+        )}
         {!loading && !withColumns && !accessFailed && (
           <div className="mb-5 rounded-lg border border-border bg-secondary/60 p-3 text-sm text-foreground" data-testid="triage-pending">
             The status, priority and note columns are not in the database yet (migration
