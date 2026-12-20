@@ -463,5 +463,13 @@
     "state": "Partial",
     "evidence": "src/test/clubManagerWorldCoach.test.tsx",
     "detail": "Review the world coaching honour, standings and points before rollover. Check the personal XP award, saved standings and archive after the summer. Other sports and complete appointment histories remain."
+  },
+  {
+    "ids": [
+      "D36.6"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerRivalReleases.test.tsx",
+    "detail": "Opt into other clubs releasing surplus veterans after a depth review. Keep the former team, release season, wage ask and player identity when unsigned. Other sports, alerts and negotiations with multiple clubs remain open."
   }
 ]
