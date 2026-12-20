@@ -1,4 +1,4 @@
-import { closeGlobalCups, type CupSeries } from './clubManagerCupSeries';
+import { closeGlobalCups, type CupSeries } from '@/lib/clubManagerCupSeries';
 import { canRegisterUcl, lockUclList, uclMatchIds, uclMatchSelection, uclNeedsCover, type UclRegistration } from '@/lib/clubManagerUclRegistration';
 import { playYouthFixture, restoreYouthTeam } from '@/lib/clubManagerYouthTeam';
 import { recordMentoringMatch, restoreMentoring, type AcademyMentoring } from '@/lib/clubManagerMentoring';
@@ -180,6 +180,7 @@ import { addXp, askEdge, dutyEdge, ensureXp, gateEdge, levelFor, pressCushion, p
 import { NO_SACK_LINE, PATIENCE_FLOOR, askPremiumScale, boardMaySack, currencySymbol, ensureStartOptions, nationJobsOn, patienceDelta, startOptionsOf } from '@/lib/clubManagerStart';
 /* Round 1501: the difficulty dials. Every function there is the identity on Normal, and the file imports
    this one as a type only, so there is no cycle. */
+import { fundingReceipt } from '@/lib/clubManagerFundingReceipt';
 import { boardCheque, boardOpening, boardSwing, oppEdge, wageRoomFor } from '@/lib/clubManagerDifficulty';
 /* Round 1331: the substitution rule by league and season, a pure table. */
 import { subsLeagueBase, subsRuleFor, type SubsRule } from '@/lib/clubManagerSubsRule';
@@ -2306,6 +2307,7 @@ export type ObjectiveStatus = 'onTrack' | 'behind' | 'done' | 'failed';
 
 export interface TableRow {
   /** A voluntary scenario follows this club's row until the next season's table. */
+  funding?: import('./clubManagerFundingReceipt').FundingReceipt;
   financialRuling?: import('./clubManagerHearing').FinancialRuling;
   club: string;
   w: number;
@@ -9911,7 +9913,9 @@ export function boughtWageRoomOf(career: Pick<CareerState, 'purchasedWageRoom'>)
 }
 
 export function wageCapOf(career: CareerState, bill = wageBill(career)): number {
-  return (career.wageCap ?? wageCapFrom(bill)) + boughtWageRoomOf(career);
+  const support = fundingReceipt(career);
+  const extra = support?.approved && support.use === 'wages' ? support.amount : 0;
+  return (career.wageCap ?? wageCapFrom(bill)) + boughtWageRoomOf(career) + extra;
 }
 
 export function canBuyWageRoom(career: CareerState): boolean {
@@ -28033,7 +28037,7 @@ function openingSquadRank(state: CareerState) {
 
 /** The same opening rank governs board pressure, the review and the manager's XP.
  * Keep a frozen target even if the manager sells starters during the season. */
-function seasonExpectation(state: CareerState, club: ClubDef): number {
+export function seasonExpectation(state: CareerState, club: ClubDef): number {
   const rank = state.summerBudget?.club === state.clubName ? state.summerBudget.squadRank : undefined;
   return rank && Number.isSafeInteger(rank) && rank >= 1 && rank <= state.leagueClubs.length ? rank : club.expectation;
 }

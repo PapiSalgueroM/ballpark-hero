@@ -17,6 +17,7 @@ import { formatNumber } from '@/lib/formatNumber';
 import { AppearanceFeeLedger } from './AppearanceFeeCard';
 import { TransferInstalmentLedger } from './TransferInstalmentLedger';
 import { FinancialHearing } from './FinancialHearing';
+import { BoardFunding } from './BoardFunding';
 import { SummerBudgetForecast } from './SummerBudgetForecast';
 
 /* ─── Round 467: the finances desk. ───
@@ -162,6 +163,7 @@ export function FinancesScreen({ career: c, onCommit, onTickets, onConcessions, 
 
       <AppearanceFeeLedger career={c} />
       <TransferInstalmentLedger career={c} />
+      {onCommit && <BoardFunding career={c} commit={onCommit} />}
       <SummerBudgetForecast career={c} />
       {onCommit && <FinancialHearing career={c} commit={onCommit} />}
       <section aria-labelledby="transfer-wage-room" className="bg-card border border-border rounded-xl p-3 space-y-2">
