@@ -48,3 +48,35 @@ export function soccerLiveRating(game: DerivedGame, minute: number, role: Role) 
   if (game.offAt && minute >= game.offAt && !left) reason = 'Off the pitch';
   return { rating: Math.max(30, Math.min(100, score)) / 10, reason, final: false };
 }
+
+/** Count displayed events inside the same pitch window as the live grade.
+ * Count a sending-off or injury at the exit minute, but no subsequent goals. */
+export function soccerVisibleStats(game: DerivedGame, minute: number) {
+  const shown = Math.min(SOCCER_FULL_TIME, Math.floor(minute));
+  const start = game.onAt ?? 1;
+  if (!game.played || !Number.isFinite(shown) || shown < start) return null;
+  const last = Math.min(shown, (game.offAt ?? SOCCER_FULL_TIME + 1) - 1);
+  const stats = {
+    minutes: Math.max(0, last - start + 1), goals: 0, assists: 0, ownGoals: 0, scored: 0, conceded: 0,
+    yellows: 0, reds: 0, injured: false, off: game.offAt != null && shown >= game.offAt,
+  };
+  for (const e of game.events) {
+    if (e.min < start || e.min > shown) continue;
+    if (e.mine && e.min <= last + 1) {
+      if (e.kind === 'injury') stats.injured = true;
+      if (e.kind === 'red') stats.reds++;
+    }
+    if (e.min > last) continue;
+    if (e.kind === 'goal') {
+      if (e.side === 'us') {
+        stats.scored++;
+        if (e.mine && !e.ownGoalBy) stats.goals++;
+      } else {
+        stats.conceded++;
+        if (e.ownGoalBy === 'you') stats.ownGoals++;
+      }
+    } else if (e.mine && e.kind === 'assist') stats.assists++;
+    else if (e.mine && e.kind === 'yellow') stats.yellows++;
+  }
+  return stats;
+}
