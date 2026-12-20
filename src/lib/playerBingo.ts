@@ -152,6 +152,7 @@ export interface BingoData {
   clubHistory: Map<string, Set<string>>; // player name -> normalized club keys, all years
   clubYears: Map<string, ClubYear[]>; // player name -> (club key, season-end year) pairs, all years
   seasonStats: Map<string, SeasonStat[]>; // player name -> every season row's stat line
+  seasonEvidence?: Map<SeasonStat, number>; // exact stat row -> season-end year
   worldCupAll: Set<string>; // normalized names of 2010+ World Cup squad players
   worldCup2022: Set<string>; // normalized names of 2022 World Cup squad players
   wcWinners: Set<string>; // normalized names of players in a winning squad (2010-2026)
@@ -312,6 +313,7 @@ async function fetchClubHistoryAndStats(
   clubHistory: Map<string, Set<string>>;
   clubYears: Map<string, ClubYear[]>;
   seasonStats: Map<string, SeasonStat[]>;
+  seasonEvidence: Map<SeasonStat, number>;
 }> {
   const names = pool.map(p => p.name);
   // ROUND 385: the pool row is the reference a history row must walk with.
@@ -319,6 +321,7 @@ async function fetchClubHistoryAndStats(
   const clubHistory = new Map<string, Set<string>>();
   const clubYears = new Map<string, ClubYear[]>();
   const seasonStats = new Map<string, SeasonStat[]>();
+  const seasonEvidence = new Map<SeasonStat, number>();
   const chunks: string[][] = [];
   for (let i = 0; i < names.length; i += HISTORY_CHUNK) {
     chunks.push(names.slice(i, i + HISTORY_CHUNK));
@@ -374,20 +377,22 @@ async function fetchClubHistoryAndStats(
             stats = [];
             seasonStats.set(name, stats);
           }
-          stats.push({
+          const stat = {
             goals: r.goals,
             assists: r.assists,
             matches: r.matches,
             yellowCards: r.yellow_cards,
             redCards: r.red_cards,
-          });
+          };
+          stats.push(stat);
+          if (ref && !academy && Number.isInteger(year) && year >= 1900 && year <= ref.year) seasonEvidence.set(stat, year);
         }
         if (!data || data.length < HISTORY_PAGE) break;
         from += HISTORY_PAGE;
       }
     }, controller,
   );
-  return { clubHistory, clubYears, seasonStats };
+  return { clubHistory, clubYears, seasonStats, seasonEvidence };
 }
 
 /**
@@ -600,7 +605,7 @@ export async function fetchBingoData(signal?: AbortSignal): Promise<BingoData | 
       fetchBallonDorWinners(controller.signal),
     ]);
     checkBingoLoad(controller.signal);
-    const { clubHistory, clubYears, seasonStats } = await fetchClubHistoryAndStats(pool, controller);
+    const { clubHistory, clubYears, seasonStats, seasonEvidence } = await fetchClubHistoryAndStats(pool, controller);
     checkBingoLoad(controller.signal);
     applyBingoBirthYears(pool, wc.birthDates);
     // Every player at least carries their current club, even if a history page fell short.
@@ -628,6 +633,7 @@ export async function fetchBingoData(signal?: AbortSignal): Promise<BingoData | 
       clubHistory,
       clubYears,
       seasonStats,
+      seasonEvidence,
       worldCupAll: wc.all,
       worldCup2022: wc.y2022,
       wcWinners: wc.winners,
@@ -661,6 +667,23 @@ const CLUB_TILES: { label: string; keys: string[] }[] = [
   { label: 'Inter Milan', keys: ['inter milan'] },
   { label: 'Atletico Madrid', keys: ['atletico de madrid'] },
 ];
+
+// Exact senior-team spellings in the market history. A club enters the
+// rotation only when the current, identity-checked pool supports it.
+const ROTATING_CLUBS = [
+  ['Aston Villa'], ['Bayer 04 Leverkusen', 'Leverkusen'], ['RB Leipzig'], ['Ajax Amsterdam', 'Ajax'],
+  ['Brighton & Hove Albion', 'Brighton'], ['Newcastle United', 'Newcastle'], ['Crystal Palace'],
+  ['SL Benfica', 'Benfica'], ['AFC Bournemouth', 'Bournemouth'], ['AS Roma', 'Roma'], ['Everton FC', 'Everton'],
+  ['Brentford FC', 'Brentford'], ['Atalanta BC', 'Atalanta'], ['Olympique Marseille', 'Marseille'],
+  ['FC Porto', 'Porto'], ['SSC Napoli', 'Napoli'], ['LOSC Lille', 'Lille'], ['Olympique Lyon', 'Lyon'],
+  ['Stade Rennais FC', 'Rennes'], ['Nottingham Forest'], ['PSV Eindhoven', 'PSV'], ['AS Monaco', 'Monaco'],
+  ['Sporting CP'], ['VfB Stuttgart', 'Stuttgart'], ['Wolverhampton Wanderers', 'Wolves'],
+  ['ACF Fiorentina', 'Fiorentina'], ['Villarreal CF', 'Villarreal'], ['Fenerbahce', 'Fenerbahçe'],
+  ['Fulham FC', 'Fulham'], ['Real Sociedad'], ['OGC Nice', 'Nice'], ['TSG 1899 Hoffenheim', 'Hoffenheim'],
+  ['West Ham United', 'West Ham'], ['Sociedade Esportiva Palmeiras', 'Palmeiras'], ['Genoa CFC', 'Genoa'],
+  ['Eintracht Frankfurt'], ['Valencia CF', 'Valencia'], ['CR Flamengo', 'Flamengo'], ['Leeds United'],
+  ['Al-Hilal SFC', 'Al-Hilal'], ['Feyenoord Rotterdam', 'Feyenoord'],
+].map(([club, label = club]) => ({ label, keys: [clubKey(club)] }));
 
 /**
  * Messi's clubs mapped onto this table's year convention (a year-N row holds
@@ -822,6 +845,29 @@ export function bingoPriceFeedback(p: BingoPlayer, label: string, matched: boole
   return (matched ? 'Match' : 'Miss') + ' · ' + p.name + ' · ' + label + '. ' + value + '. Transfer fees are excluded.';
 }
 
+/** Recheck the actual criterion against one row at a time. A player-level
+ * dismissal override cannot certify the red-card total in any particular year. */
+export function bingoSeasonFeedback(p: BingoPlayer, cell: BingoCriterion, data: BingoData): string {
+  if (cell.kind !== 'season-stat') return '';
+  let latest = 0;
+  let match: SeasonStat | undefined;
+  for (const row of data.seasonStats.get(p.name) ?? []) {
+    const year = data.seasonEvidence?.get(row);
+    if (!year || year <= latest) continue;
+    if (cell.id === 'season-red-card' && !(row.redCards && row.redCards >= 1)) continue;
+    if (!cell.test(p, { ...data, seasonStats: new Map([[p.name, [row]]]) })) continue;
+    latest = year;
+    match = row;
+  }
+  if (!match) return cell.id === 'season-red-card' && hasVerifiedDismissal(p)
+    ? p.name + ' · Verified senior dismissal. No matching season in this archive.' : '';
+  const stats = [
+    [match.matches, 'match', 'matches'], [match.goals, 'goal', 'goals'], [match.assists, 'assist', 'assists'],
+    [match.yellowCards, 'yellow', 'yellows'], [match.redCards, 'red', 'reds'],
+  ].filter(([value]) => typeof value === 'number').map(([value, single, plural]) => value + ' ' + (value === 1 ? single : plural));
+  return [p.name, 'Season ending ' + latest, ...stats].join(' · ');
+}
+
 function withSupport(data: BingoData, raw: RawCriterion): BingoCriterion {
   const test: BingoCriterion['test'] = raw.kind === 'value'
     ? (player, d) => raw.test(pricedForBingo(player), d)
@@ -876,20 +922,18 @@ export function buildCriteria(data: BingoData): BingoCriterion[] {
   }
 
   // Career clubs (any season in the player's history counts).
-  for (const c of CLUB_TILES) {
-    out.push(
-      withSupport(data, {
-        id: 'club-' + c.keys[0].replace(/\s+/g, '-'),
-        kind: 'club',
-        label: 'Played for ' + c.label,
-        icon: '👕',
-        test: (p, d) => {
-          const hist = d.clubHistory.get(p.name);
-          if (!hist) return false;
-          return c.keys.some(k => hist.has(k));
-        },
-      }),
-    );
+  for (const c of [...CLUB_TILES, ...ROTATING_CLUBS]) {
+    const criterion = withSupport(data, {
+      id: 'club-' + c.keys[0].replace(/[^a-z0-9-]+/g, '-'),
+      kind: 'club',
+      label: 'Played for ' + c.label,
+      icon: '👕',
+      test: (p, d) => {
+        const hist = d.clubHistory.get(p.name);
+        return !!hist && c.keys.some(k => hist.has(k));
+      },
+    });
+    if (CLUB_TILES.includes(c) || criterion.support.length >= MIN_TILE_SUPPORT) out.push(criterion);
   }
 
   // Position groups. No `group` tag: a board can mix a group tile (e.g.
