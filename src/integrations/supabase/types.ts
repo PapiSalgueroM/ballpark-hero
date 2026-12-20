@@ -7435,6 +7435,8 @@ export type Database = {
           game_context: Json | null
           game_type: string
           id: string
+          reopened_at: string | null
+          reopen_count: number
           resolved: boolean
           resolved_at: string | null
         }
@@ -7452,6 +7454,8 @@ export type Database = {
           game_context?: Json | null
           game_type: string
           id?: string
+          reopened_at?: string | null
+          reopen_count?: number
           resolved?: boolean
           resolved_at?: string | null
         }
@@ -7469,6 +7473,8 @@ export type Database = {
           game_context?: Json | null
           game_type?: string
           id?: string
+          reopened_at?: string | null
+          reopen_count?: number
           resolved?: boolean
           resolved_at?: string | null
         }
@@ -9608,6 +9614,17 @@ export type Database = {
       }
     }
     Functions: {
+      reopen_report: {
+        Args: {
+          report_key: string
+          previous_status: string
+          previous_count: number
+          previous_fix: string | null
+          next_status: string
+          evidence: string
+        }
+        Returns: { reopened_at: string; reopen_count: number }[]
+      }
       assign_rarity_tier: { Args: { percentile_rank: number }; Returns: string }
       audit_name_columns: {
         Args: never

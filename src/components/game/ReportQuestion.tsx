@@ -1,4 +1,4 @@
-import { ReportDetail } from '@/components/game/ReportDetail';
+import { ReportDetail, ReportAttachments } from '@/components/game/ReportDetail';
 import { reportGroup } from '@/lib/reportReasons';
 import { useRef, useState } from 'react';
 import { Flag, Loader2, CheckCircle } from 'lucide-react';
@@ -31,6 +31,7 @@ const ReportQuestion = ({ gameType, gameContext = {}, kinds = REPORT_REASONS }: 
   // Radix has no trigger to give focus back to on close. Hand it back here.
   const trigger = useRef<HTMLButtonElement>(null);
   const [reason, setReason] = useState('');
+  const [includeDetails, setIncludeDetails] = useState(true);
   const [details, setDetails] = useState('');
   const { open, status, changeOpen, markDraftChanged, beginSubmission, completeSubmission, failSubmission } = useReportDraftLifecycle();
 
@@ -42,7 +43,7 @@ const ReportQuestion = ({ gameType, gameContext = {}, kinds = REPORT_REASONS }: 
     try {
       const supabase = await loadSupabase();
       const description = [reason, text].filter(Boolean).join(': ');
-      const context = buildReportContext(gameContext);
+      const context = buildReportContext(gameContext, 'game-report-button', includeDetails);
       // Preferred path: the report-relay edge function stores the report AND
       // emails it to the owner's inbox. If the function is unreachable, fall
       // back to the direct table insert so no report is ever lost.
@@ -97,7 +98,7 @@ const ReportQuestion = ({ gameType, gameContext = {}, kinds = REPORT_REASONS }: 
               Report a problem
             </DialogTitle>
             <DialogDescription>
-              We attach limited game and browser details. Leave out passwords and personal information.
+              Choose what to include. Leave out passwords and personal information.
             </DialogDescription>
           </DialogHeader>
 
@@ -147,6 +148,7 @@ const ReportQuestion = ({ gameType, gameContext = {}, kinds = REPORT_REASONS }: 
                 className="w-full rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary resize-none"
               />
 
+              <ReportAttachments checked={includeDetails} pending={status === 'loading'} onChange={value => { markDraftChanged(); setIncludeDetails(value); }} />
               {status === 'error' && (
                 <p role="alert" className="text-xs text-destructive">Something went wrong. Try again.</p>
               )}

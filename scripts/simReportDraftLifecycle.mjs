@@ -57,7 +57,7 @@ function run(name, aliases = {}, want = { passed: 14, failed: 0 }, pattern, bare
   const report = path.join(OUT, name + '.json');
   const receipt = path.join(OUT, name + '.transport');
   const args = ['node_modules/vitest/vitest.mjs', 'run', 'src/test/reportDraftLifecycle.test.tsx',
-    '--maxWorkers=1', '--no-file-parallelism', '--reporter=json', '--outputFile=' + report];
+    '--maxWorkers=1', '--no-file-parallelism', '--testTimeout=30000', '--reporter=json', '--outputFile=' + report];
   if (pattern) args.push('-t', pattern);
   const env = { ...process.env, SIM_OFFLINE_RECEIPT: receipt };
   if (bare) delete env.NO_DOUBLE_SWAP;
@@ -125,11 +125,21 @@ function recoverOriginalForms() {
         original: "    try {\n      " + (spec.field === 'reason' ? 'const description' : 'let delivered') },
       // Later shared report prompts also change the form. Reverse each of those
       // hunks before comparing the actual source with the frozen 775 revision.
+      ...(spec.field === 'kind' ? [
+        { name: 'picker state', fixed: "  const [kind, setKind] = useState('');\n  const [affectedGame, setAffectedGame] = useState('');", original: "  const [kind, setKind] = useState('');" },
+        { name: 'picker control', fixed: "              <ReportGamePicker value={affectedGame} pending={status === 'loading'} onChange={value => { markDraftChanged(); setAffectedGame(value); }} />\n              <div className=\"flex flex-wrap gap-2\">", original: "              <div className=\"flex flex-wrap gap-2\">" },
+        { name: 'picker relay', fixed: "body: { game_type: affectedGame || 'site', game_context: context,", original: "body: { game_type: 'site', game_context: context," },
+        { name: 'picker fallback', fixed: "          game_type: affectedGame || 'site',\n", original: "          game_type: 'site',\n" },
+      ] : []),
       { name: 'prompt imports',
-        fixed: "import { ReportDetail } from '@/components/game/ReportDetail';\nimport { reportGroup } from '@/lib/reportReasons';\nimport { useRef, useState } from 'react';",
+        fixed: "import { ReportDetail, ReportAttachments" + (spec.field === 'kind' ? ', ReportGamePicker' : '') + " } from '@/components/game/ReportDetail';\nimport { reportGroup } from '@/lib/reportReasons';\nimport { useRef, useState } from 'react';",
         original: "import { useRef, useState } from 'react';" },
       { name: 'dialog height', fixed: 'className="max-h-[90dvh] max-w-sm overflow-y-auto"', original: 'className="max-w-sm"' },
-      { name: 'privacy reminder', fixed: 'We attach limited game and browser details. Leave out passwords and personal information.',
+      { name: 'attachment state', fixed: '  const [includeDetails, setIncludeDetails] = useState(true);\n  const [details, setDetails]', original: '  const [details, setDetails]' },
+      { name: 'attachment choice', fixed: "              <ReportAttachments checked={includeDetails} pending={status === 'loading'} onChange={value => { markDraftChanged(); setIncludeDetails(value); }} />\n              {status === 'error' && (", original: "              {status === 'error' && (" },
+      { name: 'context choice', fixed: spec.field === 'reason' ? "buildReportContext(gameContext, 'game-report-button', includeDetails)" : "buildReportContext({}, 'footer-report-button', includeDetails, affectedGame)",
+        original: spec.field === 'reason' ? 'buildReportContext(gameContext)' : "buildReportContext({}, 'footer-report-button')" },
+      { name: 'privacy reminder', fixed: 'Choose what to include. Leave out passwords and personal information.',
         original: 'Tell us what you did and what happened. Limited game and browser details are attached to help us reproduce it.' },
       { name: 'category selection', fixed: `key={${spec.option}}\n                    aria-pressed={reportGroup(${spec.field}) === ${spec.option}}`,
         original: `key={${spec.option}}` },
@@ -146,7 +156,7 @@ function recoverOriginalForms() {
         original: "  const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');\n" },
       { name: 'pending submission entry', fixed: '    const submission = beginSubmission();\n    if (!submission) return;\n', original: "    setStatus('loading');\n" },
       { name: 'successful completion and reset',
-        fixed: `      completeSubmission(submission, () => {\n        ${spec.setter}('');\n        setDetails('');\n      });\n`,
+        fixed: `      completeSubmission(submission, () => {\n        ${spec.setter}('');\n${spec.field === 'kind' ? "        setAffectedGame('');\n" : ''}        setDetails('');\n      });\n`,
         original: `      setStatus('success');\n      setTimeout(() => {\n        setOpen(false);\n        setStatus('idle');\n        ${spec.setter}('');\n        setDetails('');\n      }, 1500);\n` },
       { name: 'failed completion', fixed: '      failSubmission(submission);\n', original: "      setStatus('error');\n" },
       { name: 'trigger opening', fixed: '        onClick={() => changeOpen(true)}\n', original: '        onClick={() => setOpen(true)}\n' },

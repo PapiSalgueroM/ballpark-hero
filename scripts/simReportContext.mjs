@@ -76,8 +76,8 @@ console.log('1) Both report forms use the bounded shared context on both deliver
   if (!/Object\.entries\(gameContext\)/.test(helper)) fail('the shared context does not read the explicit game fields');
   if (!/JSON\.stringify\(value\)\.length\s*<\s*CONTEXT_LIMIT/.test(helper) || !/const CONTEXT_LIMIT\s*=\s*1500/.test(helper)) fail('the context no longer fits the existing relay email budget');
   const surfaces = [
-    ['src/components/game/ReportQuestion.tsx', /buildReportContext\(gameContext\)/],
-    ['src/components/game/ReportSiteIssue.tsx', /buildReportContext\(\{\},\s*""\)/],
+    ['src/components/game/ReportQuestion.tsx', /buildReportContext\(gameContext,\s*"",\s*includeDetails\)/],
+    ['src/components/game/ReportSiteIssue.tsx', /buildReportContext\(\{\},\s*"",\s*includeDetails,\s*affectedGame\)/],
   ];
   for (const [file, call] of surfaces) {
     const source = read(file);
@@ -137,7 +137,7 @@ section = 4;
 console.log('4) The privacy page says what the report flow already sends');
 {
   let source = fs.readFileSync(path.join(ROOT, 'src/pages/PrivacyPolicy.tsx'), 'utf8');
-  const contextPhrase = 'the page, the date in Eastern Time, and limited in-game details';
+  const contextPhrase = 'When checked, reports can include limited in-game details';
   if (CONTROL === 'privacy') {
     if (!source.includes(contextPhrase)) abort('control cannot run: the context disclosure it is meant to remove is not there');
     const changed = source.replace(contextPhrase, 'the page');
@@ -147,7 +147,7 @@ console.log('4) The privacy page says what the report flow already sends');
   if (CONTROL === 'diagnostics') {
     const cuts = [
       /We record the report time in UTC\.[\s\S]*?These small diagnostics help us reproduce the issue\./,
-      /The relay also receives the time in UTC and the other report details and limited browser diagnostics described in Section 1\./,
+      /The relay also receives the time in UTC and any optional browser diagnostics described in Section 1\./,
     ];
     for (const cut of cuts) {
       if (!cut.test(source)) abort('control cannot run: a diagnostics disclosure it is meant to remove is not there');
@@ -165,6 +165,9 @@ console.log('4) The privacy page says what the report flow already sends');
     if (!/page/i.test(text)) fail(`${label} does not disclose the page path`);
     if (!/date/i.test(text)) fail(`${label} does not disclose the Eastern date`);
     if (!/limited in-game details/i.test(text)) fail(`${label} does not disclose the limited game context`);
+  }
+  if (!reported.includes('uncheck “Include game and browser details”') || !formSubmit.includes('only when included')) {
+    fail('the diagnostic choice must be disclosed on both lines');
   }
   if (/Only the report text you typed and the page you were on are sent/i.test(formSubmit)) {
     fail('FormSubmit still claims only text and page are sent');

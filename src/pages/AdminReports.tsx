@@ -5,6 +5,7 @@ import { supabase } from '@/integrations/supabase/client';
 import type { Tables } from '@/integrations/supabase/types';
 import { LogOut, Loader2, Flag } from 'lucide-react';
 import { fetchAllRows } from '@/lib/fetchAllRows';
+import { ReopenReport } from '@/components/admin/ReopenReport';
 import { ReportReview } from '@/components/admin/ReportReview';
 import { ReportOverview } from '@/components/admin/ReportOverview';
 import { groupFooterReports } from '@/lib/reportOverview';
@@ -170,6 +171,7 @@ const AdminReports = () => {
 
   const withColumns = hasTriageColumns(reports);
   const withReview = reports.some(row => 'assigned_to' in row);
+  const withReopens = reports.some(row => 'reopen_count' in row);
   const accessFailed = loadError?.source === 'access';
 
   const say = (id: string, field: SaveField, text: string) =>
@@ -279,6 +281,7 @@ const AdminReports = () => {
   const refined = useMemo(() => {
     const words = search.toLowerCase().split(/\s+/).filter(Boolean);
     return grouped.filter((report) => {
+      if (withReopens && reviewFilter === 'reopened' && !report.reopen_count) return false;
       if (withReview && reviewFilter === 'unassigned' && report.assigned_to) return false;
       if (withReview && reviewFilter === 'assigned' && !report.assigned_to) return false;
       if (withReview && reviewFilter === 'verified' && !report.verified_at) return false;
@@ -292,7 +295,7 @@ const AdminReports = () => {
       ].join(' ').toLowerCase();
       return words.every((word) => text.includes(word));
     });
-  }, [grouped, search, priorityFilter, reportType, emailStatusFilter, withReview, reviewFilter]);
+  }, [grouped, search, priorityFilter, reportType, emailStatusFilter, withReview, withReopens, reviewFilter]);
   const matchingReports = reason ? refined.filter(r => reportReason(r.description) === reason) : refined;
   const overviewRows = refined.filter(r => matchesGame(r, game) && matchesStatus(r, filter));
   const counts = statusCounts(matchingReports, game);
@@ -440,6 +443,7 @@ const AdminReports = () => {
             Review
             <select value={reviewFilter} onChange={e => {
               setReviewFilter(e.target.value);
+              if (e.target.value === 'reopened') setFilter('all');
               if (['verified', 'pending'].includes(e.target.value)) setFilter('fixed');
             }} className="mt-1 block min-h-11 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground">
               <option value="all">All reviews</option>
@@ -447,6 +451,7 @@ const AdminReports = () => {
               <option value="assigned">Assigned</option>
               <option value="pending">Fixed, awaiting verification</option>
               <option value="verified">Verified fixes</option>
+              {withReopens && <option value="reopened">Reopened at least once</option>}
             </select>
           </label>
         )}
@@ -582,6 +587,11 @@ const AdminReports = () => {
                     {statusLabel(status, withColumns)}
                   </span>
                   {report.assigned_to && <span className="break-all text-xs">Assigned to {report.assigned_to}</span>}
+                  {report.reopened_at && (
+                    <span className="text-xs text-primary">
+                      Reopened {report.reopen_count}× · Last on {new Date(report.reopened_at).toLocaleString()}
+                    </span>
+                  )}
                   {report.verified_at && <span className="text-xs text-correct">Fix verified</span>}
                   {priority && (
                     <span className={cn('text-xs px-2 py-0.5 rounded capitalize', PRIORITY_STYLE[priority])}>
@@ -627,7 +637,7 @@ const AdminReports = () => {
                     >
                       {/* Round 713 fix: before the migration only Open and
                           Closed can be kept, so only those are offered. */}
-                      {statusChoices(withColumns).map((s) => (
+                      {statusChoices(withColumns).filter(s => !closed || !withReopens || s.closed).map((s) => (
                         <option key={s.key} value={s.key}>{s.label}</option>
                       ))}
                     </select>
@@ -649,6 +659,15 @@ const AdminReports = () => {
                     </select>
                   </label>
                 </div>
+                {closed && withReopens && (
+                  <ReopenReport report={report} busy={noteSaving || statusSaving || unsavedNote}
+                    onSaved={patch => {
+                      setReports(prev => prev.map(row => row.id === report.id ? { ...row, ...patch } : row));
+                      toast.success('Report reopened. Evidence saved in private review.');
+                      if (!reportId) activeFilterRef.current?.focus({ preventScroll: true });
+                      else backToQueueRef.current?.focus({ preventScroll: true });
+                    }} />
+                )}
                 <label className="mt-2 block text-xs font-medium text-muted-foreground">
                   Note
                   <textarea

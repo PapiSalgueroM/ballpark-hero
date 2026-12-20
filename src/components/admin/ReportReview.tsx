@@ -4,7 +4,7 @@ import type { Tables } from '@/integrations/supabase/types';
 import { fetchAllRows } from '@/lib/fetchAllRows';
 
 type Comment = Tables<'question_report_comments'>;
-type Review = Pick<Tables<'question_reports'>, 'id' | 'assigned_to' | 'verified_at' | 'verified_by' | 'status' | 'fix_ref'>;
+type Review = Pick<Tables<'question_reports'>, 'id' | 'assigned_to' | 'verified_at' | 'verified_by' | 'status' | 'fix_ref'> & { reopen_count?: number };
 type Props = {
   report: Review;
   onSaved: (update: Pick<Review, 'assigned_to' | 'verified_at' | 'verified_by'>) => void;
@@ -37,7 +37,7 @@ export function ReportReview({ report, onSaved, busy }: Props) {
         setReading(error ? 'failed' : 'ready');
       }).catch(() => { if (active) setReading('failed'); });
     return () => { active = false; };
-  }, [report.id, retry]);
+  }, [report.id, report.reopen_count, retry]);
 
   const save = async (action: 'assign' | 'verify' | 'comment') => {
     if (inFlight.current || disabled) return;

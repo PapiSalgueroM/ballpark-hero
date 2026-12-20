@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { nflCareerPlayers } from '@/data/nflCareerPlayers';
-import { recordNames } from '@/lib/nflConnect4Records';
+import { localNflNames as localNames } from '@/lib/nflConnect4Records';
 import { useNflConnect4 } from '@/hooks/useNflConnect4';
 import { GameNav } from '@/components/game/GameNav';
 import { GameShell } from '@/components/game/GameShell';
@@ -33,7 +32,6 @@ const NFL_STINTS_PLAYER_SOURCE: PlayerSourceConfig = {
   prominenceLimit: 1000,
 };
 
-const localNames = Array.from(new Set<string>([...recordNames, ...nflCareerPlayers.map(player => player.name)]));
 const ROWS = 6;
 const COLS = 7;
 
@@ -46,6 +44,7 @@ const NflConnect4 = () => {
     winInfo,
     isValidating,
     validationError,
+    refusedMove,
     selectedCol,
     usedPlayers,
     getTargetRow,
@@ -283,7 +282,7 @@ const NflConnect4 = () => {
         />
 
         <GameSeoContent
-          reportControl={<ReportQuestion gameType="nfl-connect-4" gameContext={{ board: board?.id }} />}
+          reportControl={<ReportQuestion gameType="nfl-connect-4" gameContext={{ board: board?.id, ...(refusedMove && { refusedMove }) }} />}
           pageHasOwnH1
           title="NFL Connect 4 | DoUKnowBall"
           description="Connect four football answers in a row: every cell needs a player matching both the franchise column and the achievement row."

@@ -1,3 +1,4 @@
+import { nflCareerPlayers } from '@/data/nflCareerPlayers';
 import { normalizeName } from '@/lib/playerSearch';
 
 // Positive evidence only. Each row names the franchise where the player
@@ -31,3 +32,7 @@ export function nflRecordMatch(key: string, column: string, row: string): string
 }
 
 export const recordNames = rows.map(([name]) => name);
+
+export const localNflNames = Array.from(new Set([...recordNames, ...nflCareerPlayers.map(player => player.name)]));
+const reportNames = new Map(localNflNames.map(name => [normalizeName(name), name]));
+export const knownNflReportName = (key: string) => reportNames.get(key);

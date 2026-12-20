@@ -16,8 +16,22 @@ export function registerClubManagerReport(reader: () => Record<string, unknown>)
 export function buildReportContext(
   gameContext: Record<string, unknown> = {},
   source: 'game-report-button' | 'footer-report-button' = 'game-report-button',
+  includeDetails = true,
+  affectedGame = '',
 ): Record<string, unknown> {
-  if (/^\/club-manager\/?$/.test(window.location.pathname) && readClubManagerReport) {
+  const context: Record<string, unknown> = {
+    path: window.location.pathname.replace(/^\/profile\/[^/]+\/?$/i, '/profile').slice(0, 200),
+    date: getTodayET(),
+    submittedAt: new Date().toISOString(),
+    source,
+    contextTruncated: false,
+  };
+  // A report for a different game should never include this page's save,
+  // rejected answer or render failure, even if the details box is checked.
+  if (!includeDetails) return context;
+  const otherGame = affectedGame && window.location.pathname.replace(/\/$/, '') !== '/' + affectedGame;
+  if (otherGame) gameContext = {};
+  if (!otherGame && /^\/club-manager\/?$/.test(window.location.pathname) && readClubManagerReport) {
     try { gameContext = { ...gameContext, clubManagerSeason: readClubManagerReport() }; } catch { /* An unreadable career can still be reported. */ }
   }
   let shortened = false;
@@ -43,13 +57,6 @@ export function buildReportContext(
     shortened = true;
     return undefined;
   };
-  const context: Record<string, unknown> = {
-    path: window.location.pathname.slice(0, 200),
-    date: getTodayET(),
-    submittedAt: new Date().toISOString(),
-    source,
-    contextTruncated: false,
-  };
   const fits = (value: Record<string, unknown>) => JSON.stringify(value).length < CONTEXT_LIMIT;
 
   for (const [key, value] of Object.entries(gameContext).slice(0, 16)) {
@@ -66,7 +73,7 @@ export function buildReportContext(
   const build = entryUrl?.origin === window.location.origin && /^\/assets\/index-[\w-]+\.js$/.test(entryUrl.pathname)
     ? entryUrl.pathname.split('/').pop() ?? null : null;
   const diagnostics: Record<string, unknown> = {};
-  const failure = currentFailureCode();
+  const failure = otherGame ? null : currentFailureCode();
   const available = {
     build,
     ...(failure && { renderFailure: failure }),

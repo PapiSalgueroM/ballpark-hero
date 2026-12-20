@@ -14,10 +14,12 @@ const db = vi.hoisted(() => ({
   signIn: vi.fn(),
   signOut: vi.fn(),
   write: vi.fn(),
+  rpc: vi.fn(),
 }));
 
 vi.mock('@/integrations/supabase/client', () => ({
   supabase: {
+    rpc: db.rpc,
     auth: { getUser: db.getUser, signInWithPassword: db.signIn, signOut: db.signOut },
     from: (table: string) => {
       if (table === 'user_roles') {
@@ -105,6 +107,51 @@ describe('admin report queue', () => {
     db.signOut.mockResolvedValue({});
     db.write.mockImplementation((id: string) => Promise.resolve({ data: [{ id }], error: null }));
     serve([contract, fixture, scoring, archive]);
+  });
+
+  it('reopens a fixed report with private evidence and includes reclosed rows in the history filter', async () => {
+    const fields = { assigned_to: null, verified_at: null, reopened_at: null, reopen_count: 0 };
+    const timestamp = '2026-12-18T05:00:00Z';
+    const modern = { ...archive, ...fields, verified_at: timestamp, fix_ref: 'release-2' };
+    const reclosed = { ...fixture, ...fields, status: 'duplicate', resolved: true, reopened_at: timestamp, reopen_count: 1 };
+    serve([modern, reclosed, { ...contract, ...fields }]);
+    const single = vi.fn().mockResolvedValueOnce({ error: { message: 'stale' }, data: null })
+      .mockResolvedValueOnce({ error: null, data: { reopened_at: timestamp, reopen_count: 1 } });
+    db.rpc.mockReturnValue({ single });
+    openQueue();
+    await screen.findByText(contract.description);
+    const review = screen.getByRole('combobox', { name: 'Review' });
+    fireEvent.change(review, { target: { value: 'reopened' } });
+    expect(screen.getByText(reclosed.description)).toBeVisible();
+    expect(screen.queryByText(contract.description)).toBeNull();
+    expect(screen.getByRole('button', { name: 'All (1)' })).toBeVisible();
+    fireEvent.change(review, { target: { value: 'verified' } });
+    const card = within(screen.getByText(modern.description).closest('[data-report]') as HTMLElement);
+    expect(card.getByText('Fix verified')).toBeVisible();
+    expect(within(card.getByLabelText('Status')).queryByText('New')).toBeNull();
+    fireEvent.click(card.getByText('Reopen with evidence'));
+    const field = card.getByLabelText('What happened when you retested?');
+    const button = card.getByText('Reopen report');
+    expect(button).toBeDisabled();
+    fireEvent.change(field, { target: { value: '  Lost after reload  ' } });
+    fireEvent.change(card.getByLabelText('Reopen as'), { target: { value: 'confirmed' } });
+    fireEvent.click(button);
+    await card.findByText(/Could not confirm/);
+    expect(field).toHaveValue('  Lost after reload  ');
+    expect(card.getByText('Fix verified')).toBeVisible();
+    fireEvent.click(button);
+    await waitFor(() => expect(screen.queryByText(modern.description)).toBeNull());
+    expect(db.rpc).toHaveBeenCalledWith('reopen_report', {
+      report_key: modern.id, previous_status: 'fixed', previous_count: 0, previous_fix: 'release-2',
+      next_status: 'confirmed', evidence: 'Lost after reload',
+    });
+    expect(db.write).not.toHaveBeenCalled();
+    fireEvent.change(review, { target: { value: 'reopened' } });
+    expect(screen.getByRole('button', { name: 'All (2)' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Open (1)' })).toBeVisible();
+    expect(screen.getAllByText(/Reopened 1×/)).toHaveLength(2);
+    expect(screen.queryByText('Fix verified')).toBeNull();
+    expect(screen.getByText(modern.description)).toBeVisible();
   });
 
   it('combines saved report search, priority, game and status and counts the same queue', async () => {

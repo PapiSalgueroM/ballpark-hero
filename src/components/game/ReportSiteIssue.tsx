@@ -1,4 +1,4 @@
-import { ReportDetail } from '@/components/game/ReportDetail';
+import { ReportDetail, ReportAttachments, ReportGamePicker } from '@/components/game/ReportDetail';
 import { reportGroup } from '@/lib/reportReasons';
 import { useRef, useState } from 'react';
 import { Bug, Loader2, CheckCircle } from 'lucide-react';
@@ -38,6 +38,8 @@ export function ReportSiteIssue() {
   // focus back to on close. Hand it back here.
   const trigger = useRef<HTMLButtonElement>(null);
   const [kind, setKind] = useState('');
+  const [affectedGame, setAffectedGame] = useState('');
+  const [includeDetails, setIncludeDetails] = useState(true);
   const [details, setDetails] = useState('');
   const { open, status, changeOpen, markDraftChanged, beginSubmission, completeSubmission, failSubmission } = useReportDraftLifecycle();
 
@@ -47,13 +49,13 @@ export function ReportSiteIssue() {
     const submission = beginSubmission();
     if (!submission) return;
     const description = [kind, text].filter(Boolean).join(': ');
-    const context = buildReportContext({}, 'footer-report-button');
+    const context = buildReportContext({}, 'footer-report-button', includeDetails, affectedGame);
     try {
       const supabase = await loadSupabase();
       let delivered = false;
       try {
         const { data, error: fnError } = await supabase.functions.invoke('report-relay', {
-          body: { game_type: 'site', game_context: context, description },
+          body: { game_type: affectedGame || 'site', game_context: context, description },
         });
         delivered = !fnError && (data as { ok?: boolean } | null)?.ok !== false;
       } catch {
@@ -61,7 +63,7 @@ export function ReportSiteIssue() {
       }
       if (!delivered) {
         const { error } = await supabase.from('question_reports' as any).insert({
-          game_type: 'site',
+          game_type: affectedGame || 'site',
           game_context: context,
           description,
         } as any);
@@ -69,6 +71,7 @@ export function ReportSiteIssue() {
       }
       completeSubmission(submission, () => {
         setKind('');
+        setAffectedGame('');
         setDetails('');
       });
     } catch {
@@ -100,7 +103,7 @@ export function ReportSiteIssue() {
               Report a problem
             </DialogTitle>
             <DialogDescription>
-              We attach limited game and browser details. Leave out passwords and personal information.
+              Choose what to include. Leave out passwords and personal information.
             </DialogDescription>
           </DialogHeader>
 
@@ -111,6 +114,7 @@ export function ReportSiteIssue() {
             </div>
           ) : (
             <div className="space-y-4">
+              <ReportGamePicker value={affectedGame} pending={status === 'loading'} onChange={value => { markDraftChanged(); setAffectedGame(value); }} />
               <div className="flex flex-wrap gap-2">
                 {REPORT_KINDS.map((k) => (
                   <button
@@ -148,6 +152,7 @@ export function ReportSiteIssue() {
                 className="w-full rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary resize-none"
               />
 
+              <ReportAttachments checked={includeDetails} pending={status === 'loading'} onChange={value => { markDraftChanged(); setIncludeDetails(value); }} />
               {status === 'error' && (
                 <p role="alert" className="text-xs text-destructive">Something went wrong. Try again.</p>
               )}
