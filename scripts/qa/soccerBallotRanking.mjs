@@ -80,6 +80,20 @@ function sample(clubName, year) {
           const tied = rivals.filter(n => n.points === night.playerPoints).length;
           assert.ok(place >= above + 1 && place <= above + tied + 1, label);
         }
+        // Both the user's vote and every finalist must still be available
+        // after Continue, even if the player missed the shortlist.
+        const closed = engine.dismissBallonDor({ ...saved, phase: 'ballon_dor' }, engine.FALLBACK_CLUBS);
+        const resumed = engine.repairCareer(saves.parseSoccerCareerSave(saves.serializeSoccerCareerSave(closed)));
+        assert.equal(resumed.pendingBallonDor, null, label);
+        const history = resumed.seasons.at(-1).ballonVote;
+        assert.ok(history, label + ' missing saved ballot');
+        assert.deepEqual(history.vote, recorded.vote, label);
+        assert.equal(history.playerPoints, recorded.playerPoints, label);
+        assert.equal(history.playerRank, recorded.playerRank, label);
+        assert.deepEqual(history.nominees, recorded.nominees.map(
+          ({ generatedId, generatedAge, generatedDefenderSeed, ...candidate }) => candidate
+        ), label + ' nominee changed after ceremony');
+        assert.deepEqual(saved.pendingBallonDor, recorded, label + ' altered before dismissal');
         ballots++;
       }
     }

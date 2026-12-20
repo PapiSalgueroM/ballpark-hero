@@ -2,7 +2,7 @@ import { useState, useCallback, useEffect, useRef } from 'react';
 import { Player } from '@/types/game';
 import {
   Formation, FORMATIONS, Era, MEMES, EXTRA_DEALS, ExtraOption,
-  fetchSquadPool, buildCandidates, bankerOffer, bankerChemistryCounter, squadDealScore, simulateSquad, SquadResult,
+  fetchSquadPool, availableDealPlayers, buildCandidates, bankerOffer, bankerChemistryCounter, squadDealScore, simulateSquad, SquadResult,
   loadLeaderboard, saveScore, LeaderEntry, Topic, TOPICS, filterByTopic, topicCanFill, ratingFor,
 } from '@/lib/squadDeal';
 import { useGameCompletion } from '@/hooks/useGameCompletion';
@@ -29,6 +29,7 @@ export function useSquadDeal() {
   const [squad, setSquad] = useState<(Player | null)[]>([]);
   const [activeSlot, setActiveSlot] = useState<number | null>(null);
 
+  const [slotPool, setSlotPool] = useState<Player[]>([]);
   const [candidates, setCandidates] = useState<Player[]>([]);
   const [keptIdx, setKeptIdx] = useState<number | null>(null);
   const [eliminated, setEliminated] = useState<number[]>([]);
@@ -46,25 +47,40 @@ export function useSquadDeal() {
   // Names the banker has already offered for the active slot, so it never re-offers the same player.
   const offeredRef = useRef<Set<string>>(new Set());
   const counterUsed = useRef(false);
+  const request = useRef(0);
+  const [draftError, setDraftError] = useState<string | null>(null);
 
   useEffect(() => {
     setLeaderboard(loadLeaderboard());
-    return () => { if (timer.current) clearTimeout(timer.current); };
+    return () => { request.current++; if (timer.current) clearTimeout(timer.current); };
   }, []);
 
   const startDraft = useCallback(async () => {
+    const attempt = ++request.current;
     setPhase('loading');
+    setDraftError(null);
     const f = FORMATIONS[formationIndex];
-    const raw = await fetchSquadPool(era);
-    /* Round 440: the topic the player picked is the topic they get, in BOTH
-       eras. This used to skip the filter entirely for legends and, for the
-       current era, fall back to the unfiltered pool whenever the filter came
-       back under sixty, without saying so. The page now only offers a topic
-       that can fill the chosen formation (topicCanFill), so there is nothing
-       left to fall back from: if the filter holds here it deals, and if it
-       does not the option was never selectable. */
-    const p = topicCanFill(raw, topic, f.slots) ? filterByTopic(raw, topic) : raw;
-    setPool(p);
+    let raw: Player[];
+    try {
+      raw = await fetchSquadPool(era);
+    } catch {
+      if (attempt !== request.current) return;
+      setDraftError('Players could not load. Try again or change era.');
+      setPhase('config');
+      return;
+    }
+    if (attempt !== request.current) return;
+    // The market response can change between the picker and kickoff.
+    // Preserve the chosen theme and let the player decide how to recover.
+    const unique = [...new Map(filterByTopic(raw, topic).map(p => [p.name, p])).values()];
+    if (!topicCanFill(unique, 'all', f.slots)) {
+      const label = TOPICS.find(t => t.id === topic)?.label;
+      setDraftError(`There are too few ${label} players for a ${f.name} right now. Retry or choose another topic or formation.`);
+      setPlayableTopics(TOPICS.filter(t => topicCanFill(raw, t.id, f.slots)).map(t => t.id));
+      setPhase('config');
+      return;
+    }
+    setPool(unique);
     setSquad(f.slots.map(() => null));
     setActiveSlot(null);
     counterUsed.current = false;
@@ -74,29 +90,21 @@ export function useSquadDeal() {
     setPhase('draft');
   }, [era, topic, formationIndex]);
 
-  /* Round 440: which topics can actually deal, for the era and formation on
-     screen right now. The page greys the rest instead of the game quietly
-     dealing something else. Loaded once per era, cached, and never blocking:
-     until it resolves every topic stays selectable, which is the old
-     behaviour and not a regression. */
+  // A late availability check must never change the selected draft.
   const [playableTopics, setPlayableTopics] = useState<Topic[] | null>(null);
   useEffect(() => {
     let cancelled = false;
     setPlayableTopics(null);
+    setDraftError(null);
+    const prior = request.current;
     fetchSquadPool(era)
       .then(raw => {
-        if (cancelled) return;
+        if (cancelled || prior !== request.current) return;
         const slots = FORMATIONS[formationIndex].slots;
         const ok = TOPICS.filter(t => topicCanFill(raw, t.id, slots)).map(t => t.id);
         setPlayableTopics(ok);
-        /* If the topic already chosen cannot fill the era or formation the
-           player has just switched to, move the selection back to All World
-           rather than leaving a greyed out topic selected and dealing
-           something else from under it. This is the last door the silent
-           fallback could have come back through. */
-        setTopic(cur => (ok.includes(cur) ? cur : 'all'));
       })
-      .catch(() => { if (!cancelled) setPlayableTopics(null); });
+      .catch(() => { if (!cancelled && prior === request.current) setPlayableTopics(null); });
     return () => { cancelled = true; };
   }, [era, formationIndex]);
 
@@ -105,7 +113,10 @@ export function useSquadDeal() {
   const selectSlot = (idx: number) => {
     if (phase !== 'draft' || activeSlot !== null || squad[idx]) return;
     const used = new Set(squad.filter((p): p is Player => !!p).map(p => p.name));
-    setCandidates(buildCandidates(pool, formation.slots[idx], used, memesPool));
+    const eligible = availableDealPlayers(pool, formation.slots, squad, idx);
+    if (!eligible.length) return;
+    setSlotPool(eligible);
+    setCandidates(buildCandidates(eligible, formation.slots[idx], used, memesPool));
     setKeptIdx(null); setEliminated([]); setSelected([]); setRoundIdx(0); setOffer(null); setWithdrawnOffer(null);
     offeredRef.current = new Set();
     setSlotPhase('pickBox');
@@ -142,7 +153,7 @@ export function useSquadDeal() {
     const unopened = candidates.filter((_, i) => !elim.has(i));
     const used = new Set(squad.filter((p): p is Player => !!p).map(p => p.name));
     const factor = ROUND_FACTORS[Math.min(roundIdx, ROUND_FACTORS.length - 1)];
-    const o = bankerOffer(pool, formation.slots[activeSlot], unopened, used, factor, offeredRef.current, era);
+    const o = bankerOffer(slotPool, formation.slots[activeSlot], unopened, used, factor, offeredRef.current, era);
     if (!o) {
       const nr = roundIdx + 1;
       if (nr < scheduleFor(candidates.length).length) { setRoundIdx(nr); setSelected([]); setSlotPhase('selecting'); }
@@ -157,7 +168,7 @@ export function useSquadDeal() {
   const acceptDeal = () => { if (slotPhase === 'offer' && offer) assignPlayer(offer); };
   const picked = squad.filter((p): p is Player => !!p);
   const counter = activeSlot !== null && slotPhase === 'offer' && offer && !counterUsed.current ? bankerChemistryCounter(
-    pool, formation.slots[activeSlot], picked, offer,
+    slotPool, formation.slots[activeSlot], picked, offer,
     new Set([...candidates.map(p => p.name), ...offeredRef.current]), era,
   ) : null;
   const counterForChemistry = () => {
@@ -234,6 +245,9 @@ export function useSquadDeal() {
   };
 
   const restart = () => {
+    request.current++;
+    setBankerCalling(false);
+    setDraftError(null);
     if (timer.current) clearTimeout(timer.current);
     setPhase('config'); setSquad([]); setActiveSlot(null); setResult(null); setExtrasChosen({});
   };
@@ -245,7 +259,7 @@ export function useSquadDeal() {
 
   return {
     phase, era, setEra, memesOn, setMemesOn, formationIndex, setFormationIndex, formation, playableTopics,
-    startDraft, pool, squad, activeSlot, selectSlot,
+    startDraft, draftError, pool, squad, activeSlot, selectSlot,
     currentSlot: activeSlot !== null ? formation.slots[activeSlot] : null,
     candidates, keptIdx, eliminated, selected, slotPhase, opensThisRound, offer, bankerCalling, finalIndices,
     pickBox, toggleSelect, reveal, requestOffer, acceptDeal, rejectDeal, pickFinal, counterForChemistry,
@@ -256,7 +270,7 @@ export function useSquadDeal() {
       after: squadDealScore([...picked, offer], [], era).chemistry,
     } : null,
     allFilled, goToExtras, extrasChosen, allExtrasChosen, simulate,
-    topic, setTopic, era2Rating: (p: Player) => ratingFor(p, era),
+    topic, setTopic: (next: Topic) => { setDraftError(null); setTopic(next); }, era2Rating: (p: Player) => ratingFor(p, era),
     extraCat, extraStage, extraKept, extraElim, extraOffer, currentExtraCat,
     pickExtraCase, extraBankerCall, acceptExtraDeal, rejectExtraDeal, extraStay, extraSwap,
     result, leaderboard, restart,

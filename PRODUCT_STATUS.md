@@ -7,7 +7,7 @@ Updated 20 December 2026. Work is in progress on [player feedback and careers](h
 The [combined roadmap](docs/IMPLEMENTATION-ROADMAP.md) uses December as the primary specification. Preserve all additional requirements and examples in [August](docs/MASTER-BUILD-SPEC-2026-08.md). The [previous checklist](docs/MASTER-PROGRESS.md) retains earlier assessments. Verify each one against the running product and the current code before counting it as complete.
 
 - [x] Index all 35 December chapters, 1,447 action IDs and 118 group checks. Cross-reference all 361 August sections across 50 areas.
-- [x] Keep the original IDs on 1,436 action rows. Link 68 reviewed August ranges to specific actions. Similar names in unrelated sports remain separate.
+- [x] Keep the original IDs on 1,436 action rows. Link 74 reviewed August ranges to specific actions. Similar names in unrelated sports remain separate.
 - [ ] Finish the detailed overlap review. Area assignments preserve access to the complete source sections. They do not settle equivalence between individual requirements.
 - [x] Generate the [route inventory](docs/roadmap/routes.md) from the router and registry. This branch has 199 routes, 137 listed games and five more direct game routes. The combined tree adds Career Hub, bringing it to 200 routes and 138 listed games.
 - [ ] Check every route and mode for entry, active play, decisions, results, replay, recovery, data ownership, analytics, consent and ads. Test phone and desktop layouts.
@@ -38,14 +38,18 @@ Of the 45 submissions in that interval, six have proposed changes, 29 have relat
 
 **Ballon d’Or** scoring now includes players and career rivals who made an appearance at any club. A club’s internal strength rating previously blocked even major individual performances. In a regression case a 51-goal, 22-assist cup winner was excluded. The player now wins on 65 points against 42.5 without a bonus. A less developed player on the same draw scores 9.5 and finishes outside the top 30. Old ballots keep their recorded result and explanation.
 
-Run [the paired simulations](scripts/qa/soccerBallotRanking.mjs) with `node scripts/qa/soccerBallotRanking.mjs --extended`. Six seeds, ten positions and both voting modes at each club produced 720 seasons. Every ballot survived reload. All 194 outright points leaders won, 40 races were within two raw points of the best rival and there were 209 wins in total. Standard voting can reward exceptional seasons. Competitive voting uses raw scores. The same 120 Everton runs previously had 98 automatic exclusions and 14 wins. The updated rules scored all 120 and produced 19 wins.
+**Ballot history** now lives in the Trophy Cabinet. Continue records the ten finalists and the player’s vote, including an unranked finish. The two speech paths share the same record. An older career with only a finishing place keeps that place. In the fourth-place example the player scored 50 performance points against 34, with 27 extra points for the winner’s league and European titles. The comparison shows where the 11-point gap came from.
+
+[The honours check](scripts/qa/soccerBallotHonours.mjs) covers concurrent international titles, the two domestic super cups, Club World Cup winners and unused players. Previously, an England player collected both World Cup and Nations League points while an England opponent received only the World Cup credit. With the same draw, the opponent now wins 55.5 to 52. No pending or archived vote is rerolled.
+
+Run [the paired simulations](scripts/qa/soccerBallotRanking.mjs) with `node scripts/qa/soccerBallotRanking.mjs --extended`. Six seeds, ten positions and both voting modes at each club produced 720 seasons. Every ballot survived reload. All 190 outright points leaders won, 36 races were within two raw points of the best rival and there were 203 wins in total. Standard voting can reward exceptional seasons. Competitive voting uses raw scores. The same 120 Everton runs previously had 98 automatic exclusions and 14 wins. The updated rules scored all 120 and produced 19 wins.
 
 | Club | Start year | Top ten | Outright lead | Wins |
 | --- | ---: | ---: | ---: | ---: |
 | Real Madrid | 2023 | 110 | 56 | 57 |
 | Liverpool | 2003 | 98 | 54 | 54 |
 | Ajax | 2013 | 82 | 26 | 29 |
-| Flamengo | 2023 | 88 | 26 | 31 |
+| Flamengo | 2023 | 86 | 22 | 25 |
 | Celtic | 2023 | 60 | 16 | 19 |
 | Everton | 2023 | 46 | 16 | 19 |
 
@@ -57,7 +61,15 @@ Run [the international simulation](scripts/simInternational.mjs) with `node scri
 
 **Club Manager** offers one board request per club each season. Choose extra transfer funds or short-term weekly wage room. Approval uses financial need, confidence and league performance against the opening target after five games. Larger requests cost five confidence points and smaller ones cost two, even on refusal. Preview and cancel for free. The saved receipt prevents a second payment. Wage support expires in summer while signed wages continue. The existing form adjustment uses up to five rated appearances and affects selection, match calculations and price without permanently inflating base ratings.
 
+**Match form** now has a before-and-after breakdown in Club Manager’s player ratings after a match. The base rating, form adjustment, sale estimate and grade leaving the five-game window appear separately. Players on loan have no sale estimate. The squad can sort season averages or recent form, including the number of rated appearances. Earlier reports do not get invented changes.
+
+**Squad Deal** now validates that a different player remains available for every open position. All cases, offers and chemistry counters use that restriction. A changed market gives a choice to retry or adjust the setup. Cancelling a load prevents late results from starting a different draft. The original report lacks enough detail to identify its exact symptom.
+
 ## Save recovery and mobile checks
+
+- [x] The combined tree passed 37 tests across four files covering saved ballots, award reveals, point calculations, form, match reports and both squad form views. Two save formats survived a compressed 31-season history. The [browser check](scripts/qa/soccerBallotBrowser.mjs) exercises the fourth-place finish, comparison table and reload.
+- [x] Six Squad Deal tests passed. [The offline simulation](scripts/simSquadDealTopic.mjs) finished all 146 lineups across 73 playable combinations of topic, era and formation. It used 557 current players and 94 legends. Recheck the live player feed independently.
+- [x] A hosted training retry exposed a backup offer covering Sprint Burst. The offer now has an in-page location throughout active Soccer Career. The extended local copy and recovery replay opened the drill at 360 and 1366 pixels, with the backup offer present and its contents unchanged. Both widths continued through the appeal and transfer checks.
 
 - [x] All 23 international panel and tournament scoring tests passed. A browser replay of an eight-goal tie showed the Golden Boot margin, Best Player award and unchanged career history at 360 and 1366 pixels. The player also won the league scoring award, shown separately. The domestic and World Cup award keys stayed distinct after reload.
 
@@ -82,7 +94,8 @@ Run [the international simulation](scripts/simInternational.mjs) with `node scri
 - [x] The save recovery runner now counts the 14 required additions on this branch and checks the name of each. It also requires each of the three companion journeys when present. The local runner used longer time limits after a two-minute timeout. All 73 checks on this branch passed. The companion branch passed 62 and the combined checkout passed 76, with overlapping coverage. Two modified copies admitted null seasons and delayed retirement restoration respectively. Each failed exactly the two intended checks and passed all 71 others. The original page and reader remained byte-identical.
 - [x] The training browser fixture now compares the whole repaired career in the current save format. An independent local check migrated an unversioned career, awarded two pace points for an 80-point session and confirmed one reward after reload and a second attempt. Check the complete native training flow on the hosted runner.
 - [x] The [loan simulation](scripts/simLoanSpell.mjs) checked all seven routes into a new transfer window. An answered event, an unavailable card and an appeal each preserved the existing club decision and loan offers. Both branches and the combined checkout each recorded 780 loans across the same 900 careers. After three seasons the loan group averaged nine more appearances and a 0.5-point overall advantage. Disabling ordinary loans in a test copy triggered four failures.
-- [ ] Review the position balance run from commit `1284713e3`. Defenders won 1.25 Ballons d'Or per 100 careers in the hosted sample against a ceiling of one. Check the individual seasons and a wider range of seeds. The threshold and existing save results remain unchanged.
+- [x] The original hosted defender sample had six wins in 480 careers. The corrected rules produced five, two and one across three groups of 480 careers, or 0.56 wins per 100 overall. The original group alone still measures 1.04 per 100. [The position simulation](scripts/simCareerPositionRatings.mjs) now always prints all three consecutive groups and applies the same ceiling of one per 100 to their combined rate. The paired career comparison and individual rating formulas are unchanged. Verify the full run separately.
+- [x] First-visit rules can delay ads until the game is visible. The automatic browser check now confirms covered slots stay empty, closes the dialog and verifies normal placement. Eleven routes passed in a local replay with mocked ads and longer timeouts. Check the full hosted catalog separately.
 - [ ] Recheck the latest hosted workflows. The prior Home launch deck passed. Remaining issues include exact source comparisons, the browser contract flow and checks on other games. The branch has no production sign-off.
 
 ## Earlier local checks

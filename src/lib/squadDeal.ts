@@ -233,9 +233,45 @@ const CONMEBOL = new Set(['Argentina','Brazil','Uruguay','Colombia','Chile','Ecu
  */
 export const MIN_PER_SLOT = 3;
 
+/** Reserve a different player for every open slot. Fullbacks, centre
+ * backs and wingbacks can share a pool, so counting each slot alone fails. */
+function canComplete(players: Player[], slots: FormationSlot[]): boolean {
+  const assigned = new Map<string, FormationSlot>();
+  function place(slot: FormationSlot, seen: Set<string>): boolean {
+    for (const p of players) {
+      if (!slot.allowed.includes(p.position) || seen.has(p.name)) continue;
+      seen.add(p.name);
+      const previous = assigned.get(p.name);
+      if (!previous || place(previous, seen)) {
+        assigned.set(p.name, slot);
+        return true;
+      }
+    }
+    return false;
+  }
+  return slots.every(slot => place(slot, new Set()));
+}
+
 export function topicCanFill(pool: Player[], topic: Topic, slots: FormationSlot[]): boolean {
   const filtered = filterByTopic(pool, topic);
-  return slots.every(slot => filtered.filter(p => slot.allowed.includes(p.position)).length >= MIN_PER_SLOT);
+  return slots.every(slot => new Set(filtered.filter(p => slot.allowed.includes(p.position)).map(p => p.name)).size >= MIN_PER_SLOT)
+    && canComplete(filtered, slots);
+}
+
+/** Every case, offer and chemistry counter must leave a legal XI. Players
+ * in the same position are interchangeable for the remaining slots. */
+export function availableDealPlayers(pool: Player[], slots: FormationSlot[], squad: (Player | null)[], index: number) {
+  const slot = slots[index];
+  if (!slot || squad[index]) return [];
+  const used = new Set(squad.map(p => p?.name));
+  const open = slots.filter((_, i) => i !== index && !squad[i]);
+  const available = pool.filter(p => !used.has(p.name));
+  const fits = new Map<Player['position'], boolean>();
+  return available.filter(p => {
+    if (!slot.allowed.includes(p.position)) return false;
+    if (!fits.has(p.position)) fits.set(p.position, canComplete(available.filter(q => q.name !== p.name), open));
+    return fits.get(p.position);
+  });
 }
 
 export function filterByTopic(pool: Player[], topic: Topic): Player[] {

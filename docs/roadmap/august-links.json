@@ -28,7 +28,7 @@
   {"section":"D57","lines":"5685-5688","related":["D01.3"],"check":"Keep archive and deletion separate. Confirm deletion and verify that cancelling leaves every slot untouched."},
   {"section":"D35","lines":"5289-5293","related":["D34.1","D12.1","X030.1"],"check":"Check that ability, potential, age, contract term and positional scarcity each affect the simulated asking price."},
   {"section":"D35","lines":"5295-5299","related":["D34.1","D29.5"],"check":"Review reputation, league level, market trend, demand and injuries independently of recent form."},
-  {"section":"D35","lines":"5301","related":["D34.1"],"check":"Label market value as an estimate in the simulation and distinguish it from the negotiated fee."},
+  {"section":"D35","lines":"5301","related":["D34.1","D12.4"],"check":"Label market value as an estimate in the simulation and distinguish it from the negotiated fee."},
   {"section":"D36","lines":"5310-5314","related":["D34.5","X023.5"],"check":"Separate signing, appearance, goal, assist, clean sheet and trophy bonuses. Show the cost when each is earned."},
   {"section":"D36","lines":"5315","related":["D34.6","X023.1"],"check":"Keep the negotiated role on the agreement and compare it with actual minutes."},
   {"section":"D36","lines":"5316-5317","related":["D37.3","X023.3"],"check":"Retain buyout terms separately from release clauses. Test triggers from the club and player sides."},
@@ -66,5 +66,11 @@
   {"section":"96","lines":"2763","related":["D83.3"],"check":"When motion is reduced, leave the result, next action and all timing choices available."},
   {"section":"D51","lines":"5576-5580","related":["D83.3","X011.8"],"check":"Apply keyboard, accessible name, focus and motion checks in each game."},
   {"section":"D51","lines":"5581-5583","related":["D83.5","X012.2","X012.5"],"check":"Read errors at increased text size, announce the affected action and keep touch recovery controls reachable."},
-  {"section":"D51","lines":"5585","related":["X011.4"],"check":"For reflex games, review a non-reflex option where feasible and document which decisions can be preserved."}
+  {"section":"D51","lines":"5585","related":["X011.4"],"check":"For reflex games, review a non-reflex option where feasible and document which decisions can be preserved."},
+  {"section":"39","lines":"1424-1425","related":["D12.1","D12.4","D12.6"],"check":"Show match OVR next to its base and mark potential as the scouting estimate. Verify the player row and expanded view."},
+  {"section":"39","lines":"1430","related":["D12.5"],"check":"Keep fitness separate from the rolling grade and permanent skill development."},
+  {"section":"39","lines":"1431","related":["X006.4","X006.6"],"check":"Compare season average and up to five rated appearances. Show the sample size when a player has fewer than five."},
+  {"section":"39","lines":"1436","related":["D12.4","X006.4"],"check":"Open a player to see the grades behind the recent average, the match adjustment and the effect on value."},
+  {"section":"D23","lines":"5000-5001","related":["D12.2","D12.4","D23.3"],"check":"Compare the raw XI and match strength with a form change. Track the position cost separately."},
+  {"section":"D23","lines":"5006","related":["X006.4","D12.4"],"check":"Use the same form adjustment in the lineup and simulation. Only rated appearances move the window."}
 ]

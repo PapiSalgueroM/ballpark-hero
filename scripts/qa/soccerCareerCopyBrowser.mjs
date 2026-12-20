@@ -105,6 +105,20 @@ try {
       await fit();
       console.log(width, 'Rename, reload and independent signing passed');
 
+      // Keep the offer open while training. A fixed notice used to intercept
+      // the tap on Sprint Burst on a small screen.
+      const backup = two + '.broken-2026-12-12T11-00-00';
+      await page.evaluate(([key, value]) => localStorage.setItem(key, value), [backup, earlier]);
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await notice.waitFor();
+      assert.equal(await notice.evaluate(node => getComputedStyle(node).position), 'static');
+      await click(button('Open the training ground'));
+      await click(page.getByRole('button', { name: /Sprint Burst/ }));
+      await page.getByRole('button', { name: /Tap to start the 5 second sprint/ }).waitFor();
+      assert.equal(await slot(backup), earlier);
+      await fit();
+      console.log(width, 'The offered backup stays in the page while opening Sprint Burst');
+
       await chooser();
       await click(button('Preview recovery copy 1'));
       await page.getByLabel('Copy name').fill('Review appeal');

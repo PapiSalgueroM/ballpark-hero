@@ -175,12 +175,12 @@ August [49 · Player development](MASTER-BUILD-SPEC-2026-08.md#L1679) · [106 ·
 
 ### D12 · Profile
 
-- [ ] [D12.1](roadmap/december-index.txt#L113) Inspect base skills · [August D35 L5289-5293](MASTER-BUILD-SPEC-2026-08.md#L5289-L5293)
-- [ ] [D12.2](roadmap/december-index.txt#L114) Open role-specific overall
+- [ ] [D12.1](roadmap/december-index.txt#L113) Inspect base skills · [August D35 L5289-5293](MASTER-BUILD-SPEC-2026-08.md#L5289-L5293) · [August 39 L1424-1425](MASTER-BUILD-SPEC-2026-08.md#L1424-L1425)
+- [ ] [D12.2](roadmap/december-index.txt#L114) Open role-specific overall · [August D23 L5000-5001](MASTER-BUILD-SPEC-2026-08.md#L5000-L5001)
 - [ ] [D12.3](roadmap/december-index.txt#L115) Compare percentile by league
-- [ ] [D12.4](roadmap/december-index.txt#L116) Trace weekly changes · [August D35 L5294](MASTER-BUILD-SPEC-2026-08.md#L5294) · [Partial](../src/test/clubManagerPlayerForm.test.tsx) — Five recent match grades affect Club Manager match OVR and sale estimates from the third appearance. Weekly history still needs review.
-- [ ] [D12.5](roadmap/december-index.txt#L117) Separate current fitness
-- [ ] [D12.6](roadmap/december-index.txt#L118) View scouting confidence
+- [ ] [D12.4](roadmap/december-index.txt#L116) Trace weekly changes · [August D35 L5294](MASTER-BUILD-SPEC-2026-08.md#L5294) · [August D35 L5301](MASTER-BUILD-SPEC-2026-08.md#L5301) · [August 39 L1424-1425](MASTER-BUILD-SPEC-2026-08.md#L1424-L1425) · [August 39 L1436](MASTER-BUILD-SPEC-2026-08.md#L1436) · [August D23 L5000-5001](MASTER-BUILD-SPEC-2026-08.md#L5000-L5001) · [August D23 L5006](MASTER-BUILD-SPEC-2026-08.md#L5006) · [Partial](../src/test/clubManagerPlayerForm.test.tsx) — A Club Manager match report keeps the grade that left the window, temporary form, base and match OVR and before-and-after sale estimates. The squad and match strength use the rolling grades from the third appearance. Review the complete weekly timeline across clubs and other sports.
+- [ ] [D12.5](roadmap/december-index.txt#L117) Separate current fitness · [August 39 L1430](MASTER-BUILD-SPEC-2026-08.md#L1430)
+- [ ] [D12.6](roadmap/december-index.txt#L118) View scouting confidence · [August 39 L1424-1425](MASTER-BUILD-SPEC-2026-08.md#L1424-L1425)
 
 ### D13 · Behavior
 
@@ -401,7 +401,7 @@ August [48 · Soccer Career 2.0](MASTER-BUILD-SPEC-2026-08.md#L1662) · [137 · 
 ### D22 · Legacy
 
 - [ ] [D22.1](roadmap/december-index.txt#L183) Compare award races · [August D41 L5422-5424](MASTER-BUILD-SPEC-2026-08.md#L5422-L5424) · [Partial](../src/test/internationalPanelTruth.test.tsx) — Soccer Career shows the rival tally and ties on international result cards. New tournament history records ties, winning margins and the recorded awards. No missing scores are inferred. Other scoring races remain open.
-- [ ] [D22.2](roadmap/december-index.txt#L184) Inspect voting rationale · [Partial](../scripts/qa/soccerBallotRanking.mjs) — All 194 outright points leaders won in 720 simulated seasons across six clubs. All ballots survived reload. A first-team appearance now earns a score at any club. The old club rating rule excluded 98 of the 120 Everton seasons. Check broader ability ranges and league strength before drawing balance conclusions.
+- [ ] [D22.2](roadmap/december-index.txt#L184) Inspect voting rationale · [Partial](../scripts/qa/soccerBallotRanking.mjs) — The live ceremony and saved votes compare each finalist by points for performance, titles and any Standard adjustment. A six-club simulation tests 720 votes before and after dismissal. A separate tournament check covers concurrent international titles and other clubs winning extra cups. Review balance across club levels and ability ranges.
 - [ ] [D22.3](roadmap/december-index.txt#L185) Track records within reach
 - [ ] [D22.4](roadmap/december-index.txt#L186) Save career highlights · [August D90 L6183-6187](MASTER-BUILD-SPEC-2026-08.md#L6183-L6187)
 - [ ] [D22.5](roadmap/december-index.txt#L187) Retire into coaching
@@ -442,12 +442,12 @@ Check — The player can retire injured without blocking the world.
 
 Check — Changing controlled league alone does not change the winner.
 
-- [ ] [X034.1](roadmap/december-index.txt#L954) Inspect shortlist · [Partial](../scripts/qa/soccerBallotRanking.mjs) — All 194 outright points leaders won in 720 simulated seasons across six clubs. All ballots survived reload. A first-team appearance now earns a score at any club. The old club rating rule excluded 98 of the 120 Everton seasons. Check broader ability ranges and league strength before drawing balance conclusions.
+- [ ] [X034.1](roadmap/december-index.txt#L954) Inspect shortlist · [Partial](../scripts/qa/soccerBallotRanking.mjs) — The live ceremony and saved votes compare each finalist by points for performance, titles and any Standard adjustment. A six-club simulation tests 720 votes before and after dismissal. A separate tournament check covers concurrent international titles and other clubs winning extra cups. Review balance across club levels and ability ranges.
 - [ ] [X034.2](roadmap/december-index.txt#L955) Check qualifying dates
 - [ ] [X034.3](roadmap/december-index.txt#L956) Compare league strength
 - [ ] [X034.4](roadmap/december-index.txt#L957) Review keeper candidates
 - [ ] [X034.5](roadmap/december-index.txt#L958) See teammate vote split
-- [ ] [X034.6](roadmap/december-index.txt#L959) Inspect award history · [August D90 L6175-6182](MASTER-BUILD-SPEC-2026-08.md#L6175-L6182) · [Partial](../src/components/soccer-career/InternationalPanel.tsx) — Tournament history retains appearances, goals, available assists and individual honors for each edition. Check all national records and the retirement summary across long careers and transfers.
+- [ ] [X034.6](roadmap/december-index.txt#L959) Inspect award history · [August D90 L6175-6182](MASTER-BUILD-SPEC-2026-08.md#L6175-L6182) · [Partial](../src/test/soccerBallonHistory.test.tsx) — The Soccer Career Trophy Cabinet preserves completed votes for winners, other finalists and missed shortlists. Old results stay intact without inventing missing nominees. Tests include 31 seasons and both save formats. Reconcile the other awards and retirement totals.
 - [ ] [X034.7](roadmap/december-index.txt#L960) Track golden boot ties · [August 56 L1867](MASTER-BUILD-SPEC-2026-08.md#L1867) · [Partial](../src/test/internationalPanelTruth.test.tsx) — Soccer Career shows the rival tally and ties on international result cards. New tournament history records ties, winning margins and the recorded awards. No missing scores are inferred. Other scoring races remain open.
 - [ ] [X034.8](roadmap/december-index.txt#L961) Review club world tournament scorers
 
@@ -592,7 +592,7 @@ August [39 · Squad page](MASTER-BUILD-SPEC-2026-08.md#L1419) · [40 · Tactics]
 
 - [ ] [D23.1](roadmap/december-index.txt#L190) Drag any athlete into a tactical slot / [X025.2](roadmap/december-index.txt#L865) Move a player freely
 - [ ] [D23.2](roadmap/december-index.txt#L191) Use tap-to-swap
-- [ ] [D23.3](roadmap/december-index.txt#L192) Preview out-of-position cost
+- [ ] [D23.3](roadmap/december-index.txt#L192) Preview out-of-position cost · [August D23 L5000-5001](MASTER-BUILD-SPEC-2026-08.md#L5000-L5001)
 - [ ] [D23.4](roadmap/december-index.txt#L193) Save alternate lineups
 - [ ] [D23.5](roadmap/december-index.txt#L194) Auto-fill unlocked slots
 - [ ] [D23.6](roadmap/december-index.txt#L195) Assign captain hierarchy · [August 56 L1869](MASTER-BUILD-SPEC-2026-08.md#L1869)
@@ -987,9 +987,9 @@ Check — A zero denominator renders unavailable, distinct from a real zero.
 - [ ] [X006.1](roadmap/december-index.txt#L674) Choose per-90 or per-game
 - [ ] [X006.2](roadmap/december-index.txt#L675) Toggle playoffs
 - [ ] [X006.3](roadmap/december-index.txt#L676) Split home and away
-- [ ] [X006.4](roadmap/december-index.txt#L677) View rolling form
+- [ ] [X006.4](roadmap/december-index.txt#L677) View rolling form · [August 39 L1431](MASTER-BUILD-SPEC-2026-08.md#L1431) · [August 39 L1436](MASTER-BUILD-SPEC-2026-08.md#L1436) · [August D23 L5006](MASTER-BUILD-SPEC-2026-08.md#L5006) · [Partial](../src/components/club-manager/SquadScreen.tsx) — Club Manager can compare season averages and the most recent five rated appearances. The list reports sample sizes, keeps missing grades last and shows the form adjustment behind the match rating. Check equivalent filters in other sports.
 - [ ] [X006.5](roadmap/december-index.txt#L678) Remove garbage time where defined
-- [ ] [X006.6](roadmap/december-index.txt#L679) Inspect denominator
+- [ ] [X006.6](roadmap/december-index.txt#L679) Inspect denominator · [August 39 L1431](MASTER-BUILD-SPEC-2026-08.md#L1431)
 - [ ] [X006.7](roadmap/december-index.txt#L680) Explain rounding
 - [ ] [X006.8](roadmap/december-index.txt#L681) Export selected rows
 
@@ -2275,7 +2275,7 @@ Check — A shared item can belong to saved squads without being duplicated.
 - [ ] [X081.2](roadmap/december-index.txt#L1425) Preview chemistry links
 - [ ] [X081.3](roadmap/december-index.txt#L1426) Choose active coach
 - [ ] [X081.4](roadmap/december-index.txt#L1427) Fill cheapest eligible bench
-- [ ] [X081.5](roadmap/december-index.txt#L1428) Validate restrictions
+- [ ] [X081.5](roadmap/december-index.txt#L1428) Validate restrictions · [Partial](../scripts/simSquadDealTopic.mjs) — Squad Deal reserves an eligible player for every open slot before dealing cases and offers. All 73 playable offline combinations finished in both orders. Validate restrictions separately for the shared card collection.
 - [ ] [X081.6](roadmap/december-index.txt#L1429) Save themed lineup
 - [ ] [X081.7](roadmap/december-index.txt#L1430) Duplicate squad
 - [ ] [X081.8](roadmap/december-index.txt#L1431) Restore prior version
@@ -2660,6 +2660,10 @@ Keep older criteria open until their behavior has been verified. Historical asse
 - [ ] [37 · Scouting](MASTER-BUILD-SPEC-2026-08.md#L1381-L1397)
 - [ ] [38 · Academy](MASTER-BUILD-SPEC-2026-08.md#L1398-L1418)
 - [ ] [39 · Squad page](MASTER-BUILD-SPEC-2026-08.md#L1419-L1446)
+  - [L1424-1425](MASTER-BUILD-SPEC-2026-08.md#L1424-L1425) · D12.1 / D12.4 / D12.6 — Show match OVR next to its base and mark potential as the scouting estimate. Verify the player row and expanded view.
+  - [L1430](MASTER-BUILD-SPEC-2026-08.md#L1430) · D12.5 — Keep fitness separate from the rolling grade and permanent skill development.
+  - [L1431](MASTER-BUILD-SPEC-2026-08.md#L1431) · X006.4 / X006.6 — Compare season average and up to five rated appearances. Show the sample size when a player has fewer than five.
+  - [L1436](MASTER-BUILD-SPEC-2026-08.md#L1436) · D12.4 / X006.4 — Open a player to see the grades behind the recent average, the match adjustment and the effect on value.
 - [ ] [40 · Tactics](MASTER-BUILD-SPEC-2026-08.md#L1447-L1473)
 - [ ] [41 · Substitutions](MASTER-BUILD-SPEC-2026-08.md#L1474-L1496)
 - [ ] [42 · Position change / training](MASTER-BUILD-SPEC-2026-08.md#L1497-L1516)
@@ -2850,6 +2854,8 @@ Keep older criteria open until their behavior has been verified. Historical asse
 - [ ] [D21 · World Simulation](MASTER-BUILD-SPEC-2026-08.md#L4959-L4979)
 - [ ] [D22 · Simulation Determinism](MASTER-BUILD-SPEC-2026-08.md#L4980-L4996)
 - [ ] [D23 · Match Simulation Model](MASTER-BUILD-SPEC-2026-08.md#L4997-L5026)
+  - [L5000-5001](MASTER-BUILD-SPEC-2026-08.md#L5000-L5001) · D12.2 / D12.4 / D23.3 — Compare the raw XI and match strength with a form change. Track the position cost separately.
+  - [L5006](MASTER-BUILD-SPEC-2026-08.md#L5006) · X006.4 / D12.4 — Use the same form adjustment in the lineup and simulation. Only rated appearances move the window.
 - [ ] [D24 · Event Probability Model](MASTER-BUILD-SPEC-2026-08.md#L5027-L5042)
 - [ ] [D25 · Match Presentation Engine](MASTER-BUILD-SPEC-2026-08.md#L5043-L5059)
 - [ ] [D26 · Match Event Types](MASTER-BUILD-SPEC-2026-08.md#L5060-L5143)
@@ -2865,7 +2871,7 @@ Keep older criteria open until their behavior has been verified. Historical asse
   - [L5294](MASTER-BUILD-SPEC-2026-08.md#L5294) · D12.4 — Check changes to performance and price after the third appearance and once older performances leave the window.
   - [L5289-5293](MASTER-BUILD-SPEC-2026-08.md#L5289-L5293) · D34.1 / D12.1 / D46.5 — Check that ability, potential, age, contract term and positional scarcity each affect the simulated asking price.
   - [L5295-5299](MASTER-BUILD-SPEC-2026-08.md#L5295-L5299) · D34.1 / D29.5 — Review reputation, league level, market trend, demand and injuries independently of recent form.
-  - [L5301](MASTER-BUILD-SPEC-2026-08.md#L5301) · D34.1 — Label market value as an estimate in the simulation and distinguish it from the negotiated fee.
+  - [L5301](MASTER-BUILD-SPEC-2026-08.md#L5301) · D34.1 / D12.4 — Label market value as an estimate in the simulation and distinguish it from the negotiated fee.
 - [ ] [D36 · Player contract system](MASTER-BUILD-SPEC-2026-08.md#L5305-L5326)
   - [L5308-5309](MASTER-BUILD-SPEC-2026-08.md#L5308-L5309) · D37.6 — Check length, wages and seasonal costs, including the youth limit. Keep bonus and clause requirements separate.
   - [L5310-5314](MASTER-BUILD-SPEC-2026-08.md#L5310-L5314) · D34.5 / X023.5 — Separate signing, appearance, goal, assist, clean sheet and trophy bonuses. Show the cost when each is earned.

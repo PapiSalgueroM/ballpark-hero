@@ -2683,7 +2683,16 @@ export interface TimelineEvent {
   plus?: number;
 }
 
+export interface MatchFormSnapshot {
+  base: number;
+  matchOvr: number;
+  valuePercent: number;
+  sale: number | null;
+}
+
 export interface PlayerRatingLine {
+  /** The two sides of this result, before another fixture can change the squad. */
+  formReview?: { before: MatchFormSnapshot; after: MatchFormSnapshot; grades: number[]; expired?: number };
   name: string;
   pos: Position;
   /** Match rating out of 10, 1dp, the same number that feeds his season average. */
@@ -11762,6 +11771,11 @@ export function playerFormImpact(p: CMPlayer) {
   const shift = Math.sign(trend) * Math.min(2, Math.round(Math.abs(trend) / 6));
   const matchOvr = clamp(p.rating + shift, 40, 99);
   return { grades, matchOvr, valuePercent: clamp(Math.round(trend * 2), -25, 30) };
+}
+
+function matchFormSnapshot(p: CMPlayer): MatchFormSnapshot {
+  const { matchOvr, valuePercent } = playerFormImpact(p);
+  return { base: p.rating, matchOvr, valuePercent, sale: p.onLoan ? null : sellValue(p) };
 }
 
 export function matchOvr(p: CMPlayer): number {
@@ -23453,6 +23467,7 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
      for the report, so the ratings screen and the season stats can never
      disagree about the same afternoon. */
   const ratingLines: PlayerRatingLine[] = [];
+  const formBefore = new Map<string, { line: PlayerRatingLine; before: MatchFormSnapshot; expired?: number }>();
   state.squad = state.squad.map(p => {
     if (!xiIdSet.has(p.id)) return p;
     const g = goalCounts.get(p.id) ?? 0;
@@ -23470,6 +23485,11 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
       goals: g,
       assists: a,
     });
+    if (state.inSeasonRatings) {
+      const recent = recentGrades(p);
+      formBefore.set(p.id, { line: ratingLines[ratingLines.length - 1], before: matchFormSnapshot(p),
+        ...(recent.length === 5 ? { expired: recent[0] } : {}) });
+    }
     const prior = p.comp?.[statBucket] ?? { apps: 0, goals: 0, assists: 0, yellows: 0, reds: 0, ratingSum: 0 };
     return {
       ...p,
@@ -24081,6 +24101,17 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
   } else if (crowd.venue === 'away') {
     // Round 467: an away day goes in the books as travel. Nothing leaves the kitty.
     noteAwayTrip(state, fx.competition);
+  }
+  // A league review can also move base OVR. Capture both effects at the
+  // end of the match and join on player ID, including for namesakes.
+  if (formBefore.size) {
+    for (const p of state.squad) {
+      const entry = formBefore.get(p.id);
+      if (!entry) continue;
+      const { line, before, expired } = entry;
+      line.formReview = { before, after: matchFormSnapshot(p), grades: [...recentGrades(p)],
+        ...(expired !== undefined ? { expired } : {}) };
+    }
   }
   const detail = buildMatchDetail({
     halftimePlanCall: live.halftimePlanCall,

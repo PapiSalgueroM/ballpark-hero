@@ -1,8 +1,10 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import { MatchReportCard } from '@/components/club-manager/MatchReportCard';
+import { MatchFormReview } from '@/components/club-manager/MatchFormReview';
 import { SquadScreen } from '@/components/club-manager/SquadScreen';
 import {
-  SAVE_KEY, clubDefFor, loadCareer, matchStrengthNow, playNextEntry, playerFormImpact, registerLeagueOverrides, saveCareer,
+  SAVE_KEY, type PlayerRatingLine, clubDefFor, loadCareer, matchStrengthNow, playNextEntry, playerFormImpact, registerLeagueOverrides, saveCareer,
   sellValue, startCareer, startNextSeason, xiFitReport,
 } from '@/lib/clubManager';
 import { declineScale, retireChance } from '@/lib/clubManagerEras';
@@ -98,4 +100,97 @@ it('funds promotion to the Premier League and sets the new league target from sq
   const contender = startNextSeason(strong);
   expect(contender.summerBudget?.squadRank).toBe(1);
   expect(contender.boardObjectives?.find(o => o.id === 'league')?.target).toBe(1);
+});
+
+it('shows the saved grade that dropped out and prices after a match, including a league base review', () => {
+  vi.spyOn(Math, 'random').mockReturnValue(0.62);
+  const state = career();
+  for (const p of state.squad) p.recentGrades = [45, 73, 72, 71, 70];
+  const prior = JSON.parse(JSON.stringify(state.squad)) as typeof state.squad;
+  const { report, state: after } = playNextEntry(state, { skipHalftime: true, noCoach: true });
+  const lines = report!.detail!.myRatings;
+  expect(lines.length).toBeGreaterThanOrEqual(11);
+  for (const line of lines) {
+    const before = prior.find(p => p.name === line.name)!;
+    const next = after.squad.find(p => p.id === before.id)!;
+    expect(line.formReview).toEqual({
+      before: { base: before.rating, matchOvr: playerFormImpact(before).matchOvr,
+        valuePercent: playerFormImpact(before).valuePercent, sale: before.onLoan ? null : sellValue(before) },
+      after: { base: next.rating, matchOvr: playerFormImpact(next).matchOvr,
+        valuePercent: playerFormImpact(next).valuePercent, sale: next.onLoan ? null : sellValue(next) },
+      grades: [73, 72, 71, 70, Math.round(line.rating * 10)], expired: 45,
+    });
+    expect(line.formReview!.grades).not.toBe(next.recentGrades);
+    expect(line.formReview!.grades).toEqual(next.recentGrades);
+  }
+  expect(report!.detail!.oppRatings?.some(line => line.formReview)).toBeFalsy();
+  const saved = JSON.stringify(report);
+  render(<MatchReportCard report={JSON.parse(saved)} career={after} clubName={state.clubName} onContinue={() => {}} />);
+  fireEvent.click(screen.getByRole('button', { name: 'All player ratings' }));
+  expect(screen.getAllByLabelText(/^Form after this match/)).toHaveLength(lines.length);
+  fireEvent.click(screen.getAllByLabelText(/^Form after this match/)[0]);
+  expect(screen.getAllByText('The new rating replaces 4.5 in the last five.')[0]).toBeVisible();
+  expect(saveCareer(after)).toBe(true);
+  const resumed = loadCareer()!;
+  const current = resumed.squad.find(p => p.name === lines[0].name)!;
+  expect(playerFormImpact(current).matchOvr).toBe(lines[0].formReview!.after.matchOvr);
+  playNextEntry(resumed, { skipHalftime: true, noCoach: true });
+  expect(JSON.stringify(report)).toBe(saved);
+});
+
+it('keeps players on loan out of the sale estimate and distinguishes base improvement from form', () => {
+  const player: PlayerRatingLine = {
+    name: 'Taylor River', pos: 'CB', goals: 0, assists: 0, rating: 9.2,
+    formReview: { before: { base: 77, matchOvr: 77, valuePercent: 0, sale: null },
+      after: { base: 78, matchOvr: 80, valuePercent: 30, sale: null }, grades: [90, 90, 95, 92] },
+  };
+  const view = render(<MatchFormReview player={player} />);
+  fireEvent.click(screen.getByLabelText(/Taylor River, match OVR 77 to 80/));
+  expect(screen.getByText('77 → 78')).toBeVisible();
+  expect(screen.getByText('0 → +2')).toBeVisible();
+  expect(screen.queryByText('Sale estimate')).toBeNull();
+  expect(screen.queryByText(/Value from form/)).toBeNull();
+  view.rerender(<MatchFormReview player={{ ...player, formReview: undefined }} />);
+  expect(view.container).toBeEmptyDOMElement();
+  view.rerender(<MatchFormReview player={{ ...player, rating: 5.5 }} />);
+  expect(view.container).toBeEmptyDOMElement();
+});
+
+it('records a form sample only with a rated appearance and shows the remaining games', () => {
+  vi.spyOn(Math, 'random').mockReturnValue(0.62);
+  const state = career();
+  const { report, state: after } = playNextEntry(state, { skipHalftime: true, noCoach: true });
+  const rows = report!.detail!.myRatings;
+  expect(after.squad.filter(p => p.recentGrades)).toHaveLength(rows.length);
+  expect(rows.every(p => p.formReview?.grades.length === 1 && p.formReview.after.valuePercent === 0)).toBe(true);
+  render(<MatchFormReview player={rows[0]} />);
+  fireEvent.click(screen.getByLabelText(/^Form after this match/));
+  expect(screen.getByText('2 more rated appearances until form affects OVR.')).toBeVisible();
+});
+
+it('sorts last-five ratings separately from season averages on both layouts and keeps missing grades last', () => {
+  const state = career();
+  const squad = [
+    { ...state.squad[0], apps: 8, ratingSum: 64, recentGrades: [61, 62, 63] },
+    { ...state.squad[1], apps: 9, ratingSum: 54, recentGrades: [70, 75, 80, 85, 90] },
+    { ...state.squad[2], apps: 0, ratingSum: 0, recentGrades: [200] },
+  ];
+  const raw = JSON.stringify(squad);
+  const view = render(<SquadScreen squad={squad} xiIds={state.xiIds} career={state} />);
+  const rows = () => [...view.container.querySelectorAll('[data-cm-squad-row]')];
+  const order = () => rows().map(el => el.getAttribute('data-cm-squad-row'));
+  const [first, second, third] = squad.map(p => p.id);
+  fireEvent.click(screen.getByRole('button', { name: 'Last five' }));
+  expect(order()).toEqual([second, first, third]);
+  for (const cell of ['phone', 'form']) {
+    expect(rows()[0].querySelector(`[data-cm-cell="${cell}"]`)).toHaveTextContent('8.0 5 games');
+    expect(rows()[1].querySelector(`[data-cm-cell="${cell}"]`)).toHaveTextContent('6.2 3 games');
+    expect(rows()[2].querySelector(`[data-cm-cell="${cell}"]`)).toHaveTextContent('-');
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Sort by form' }));
+  expect(order()).toEqual([first, second, third]);
+  fireEvent.click(screen.getByRole('button', { name: 'Season average' }));
+  expect(order()).toEqual([first, second, third]);
+  expect(rows()[0].querySelector('[data-cm-cell="form"]')).toHaveTextContent(/^8.0$/);
+  expect(JSON.stringify(squad)).toBe(raw);
 });

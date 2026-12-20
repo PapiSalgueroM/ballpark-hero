@@ -204,7 +204,36 @@ console.log('3) a topic the game offers can fill every slot of every formation')
   console.log(`   ${offered} offered era and formation and topic combinations, ${thin} with a slot too thin to choose from`);
 }
 
-console.log('4) the picker is still worth showing');
+console.log('4) finish a distinct XI in both directions, including flexible slots');
+{
+  let completed = 0;
+  for (const [era, pool] of Object.entries(pools)) for (const topic of TOPICS) for (const form of FORMATIONS) {
+    const slots = form.slots;
+    if (!topicCanFill(pool, topic.id, slots)) continue;
+    const squadPool = filterByTopic(pool, topic.id);
+    const order = slots.map((_, i) => i);
+    for (const indices of [order, [...order].reverse()]) {
+      const squad = slots.map(() => null);
+      const used = new Set();
+      for (const i of indices) {
+        const available = sd.availableDealPlayers(squadPool, slots, squad, i);
+        const cases = buildCandidates(available, slots[i], used);
+        const offer = sd.bankerOffer(available, slots[i], cases.slice(0, 2), used, 0.95, new Set(), era);
+        const chosen = indices === order ? cases[0] : offer ?? cases.at(-1);
+        if (!chosen || !slots[i].allowed.includes(chosen.position) || !PROMISE[topic.id](chosen) || used.has(chosen.name)) {
+          fail(`${era} ${topic.label} ${form.name} could not fill ${slots[i].label} with a distinct eligible player`);
+          break;
+        }
+        squad[i] = chosen;
+        used.add(chosen.name);
+      }
+      if (used.size === slots.length) completed += 1;
+    }
+  }
+  console.log(`   ${completed} complete squads`);
+}
+
+console.log('5) the picker is still worth showing');
 {
   for (const era of ['current', 'legends']) {
     const slots = FORMATIONS[0].slots;

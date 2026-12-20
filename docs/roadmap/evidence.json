@@ -22,7 +22,7 @@
     ],
     "state": "Partial",
     "evidence": "scripts/qa/soccerBallotRanking.mjs",
-    "detail": "All 194 outright points leaders won in 720 simulated seasons across six clubs. All ballots survived reload. A first-team appearance now earns a score at any club. The old club rating rule excluded 98 of the 120 Everton seasons. Check broader ability ranges and league strength before drawing balance conclusions."
+    "detail": "The live ceremony and saved votes compare each finalist by points for performance, titles and any Standard adjustment. A six-club simulation tests 720 votes before and after dismissal. A separate tournament check covers concurrent international titles and other clubs winning extra cups. Review balance across club levels and ability ranges."
   },
   {
     "ids": [
@@ -35,7 +35,6 @@
   },
   {
     "ids": [
-      "X034.6",
       "X033.8"
     ],
     "state": "Partial",
@@ -64,7 +63,7 @@
     ],
     "state": "Partial",
     "evidence": "src/test/clubManagerPlayerForm.test.tsx",
-    "detail": "Five recent match grades affect Club Manager match OVR and sale estimates from the third appearance. Weekly history still needs review."
+    "detail": "A Club Manager match report keeps the grade that left the window, temporary form, base and match OVR and before-and-after sale estimates. The squad and match strength use the rolling grades from the third appearance. Review the complete weekly timeline across clubs and other sports."
   },
   {
     "ids": [
@@ -188,5 +187,29 @@
     "state": "Partial",
     "evidence": "src/test/rulesKeyboard.test.tsx",
     "detail": "Wonderkid Factory and Idle Arena keep keyboard focus inside the first-visit rules. Escape, the close button and the play button return focus to How it works. The Soccer Career copy dialog restores focus on cancel. Continue the check across other games."
+  },
+  {
+    "ids": [
+      "X034.6"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/soccerBallonHistory.test.tsx",
+    "detail": "The Soccer Career Trophy Cabinet preserves completed votes for winners, other finalists and missed shortlists. Old results stay intact without inventing missing nominees. Tests include 31 seasons and both save formats. Reconcile the other awards and retirement totals."
+  },
+  {
+    "ids": [
+      "X006.4"
+    ],
+    "state": "Partial",
+    "evidence": "src/components/club-manager/SquadScreen.tsx",
+    "detail": "Club Manager can compare season averages and the most recent five rated appearances. The list reports sample sizes, keeps missing grades last and shows the form adjustment behind the match rating. Check equivalent filters in other sports."
+  },
+  {
+    "ids": [
+      "X081.5"
+    ],
+    "state": "Partial",
+    "evidence": "scripts/simSquadDealTopic.mjs",
+    "detail": "Squad Deal reserves an eligible player for every open slot before dealing cases and offers. All 73 playable offline combinations finished in both orders. Validate restrictions separately for the shared card collection."
   }
 ]

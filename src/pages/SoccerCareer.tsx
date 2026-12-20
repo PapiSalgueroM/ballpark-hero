@@ -138,7 +138,7 @@ import {
 import { seasonFamilySummary, type SeasonFamilyContext } from "@/lib/seasonFamilySummary";
 import PlayerAvatar from "@/components/soccer-career/PlayerAvatar";
 import { Confetti } from "@/components/soccer-career/CareerFx";
-import { BallonVoteReview } from "@/components/soccer-career/BallonVoteReview";
+import { BallonVoteHistory, BallonVoteReview } from "@/components/soccer-career/BallonVoteReview";
 import { AwardsNightCard, SpeechChoices, SpokenSpeech } from "@/components/career/AwardsNightCard";
 import { availableSpeeches, givenSpeechOf } from "@/lib/careerAwardsNight";
 import { CelebrationStyles, revealDelay } from "@/components/club-manager/Celebration";
@@ -2906,7 +2906,7 @@ function BallonDorCeremonyCard({ bdor, career, onDismiss, onSpeech, onReveal }: 
     <AwardsNightCard
       key={bdor.year}
       night={bdor}
-      resultDetail={<BallonVoteReview night={bdor} />}
+      resultDetail={<BallonVoteReview night={bdor} season={career.seasons.find(row => row.year === bdor.year)} />}
       reveal={{ complete: !!bdor.revealed || !!bdor.speech, onComplete: () => onReveal?.() }}
       confetti={false}
       award={SOCCER_BALLON_DOR.award}
@@ -4313,9 +4313,10 @@ function GameScreen({ career, clubs, resumeGame, onRecoverDecision, onNextSeason
               </Button>
             </div>
           )}
-          {career.phase === "transfer_window" && <div ref={setTransferNoticeTarget} data-transfer-save-notice="" className="empty:hidden" />}
-          {(missingDecision || ["contract_offer", "random_events", "red_card_appeal_result"].includes(career.phase)) &&
-            <div ref={setTransferNoticeTarget} data-career-save-notice="" className="empty:hidden" />}
+          {/* A fixed backup banner can cover a drill, a speech or the next decision. */}
+          {career.phase === "transfer_window"
+            ? <div ref={setTransferNoticeTarget} data-transfer-save-notice="" className="empty:hidden" />
+            : <div ref={setTransferNoticeTarget} data-career-save-notice="" className="empty:hidden" />}
 
           {/* Club card */}
           {(career.phase === "youth" || career.phase === "playing" || career.phase === "retired") && (
@@ -4431,6 +4432,7 @@ function GameScreen({ career, clubs, resumeGame, onRecoverDecision, onNextSeason
                 </div>
               );
             })()}
+            <BallonVoteHistory career={visibleCareer} />
           </div>
 
           {classic && <>

@@ -172,7 +172,7 @@ export const SQUAD_SORTS: SquadSortDef[] = [
 const SORT_BY_KEY = new Map(SQUAD_SORTS.map(s => [s.key, s]));
 
 /** The number a sort reads for one player, or null when he has none (a loan man's deal, no games yet). */
-export function squadSortValue(p: CMPlayer, key: SquadSortKey, scoutLevel: number): number | string | null {
+export function squadSortValue(p: CMPlayer, key: SquadSortKey, scoutLevel: number, recent = false): number | string | null {
   switch (key) {
     case 'pos': return ALL_POSITIONS.indexOf(p.position);
     case 'name': return p.name;
@@ -182,7 +182,7 @@ export function squadSortValue(p: CMPlayer, key: SquadSortKey, scoutLevel: numbe
       const b = scoutBand(p, scoutLevel);
       return b ? (b.low + b.high) / 2 + b.high / 1000 : null;
     }
-    case 'form': return (p.apps ?? 0) > 0 ? (p.ratingSum ?? 0) / (p.apps as number) : null;
+    case 'form': return formOf(p, recent);
     case 'wage': return typeof p.wage === 'number' ? p.wage : null;
     case 'deal': return p.onLoan || p.openingContract?.status === 'undisclosed' || typeof p.contractYears !== 'number' ? null : p.contractYears;
     case 'worth': return p.onLoan ? null : sellValue(p);
@@ -192,10 +192,10 @@ export function squadSortValue(p: CMPlayer, key: SquadSortKey, scoutLevel: numbe
 }
 
 /** The squad in the order asked for. Blanks go last either way, ties go to the better player. */
-export function sortSquad(squad: CMPlayer[], key: SquadSortKey, dir: SortDir, scoutLevel: number): CMPlayer[] {
+export function sortSquad(squad: CMPlayer[], key: SquadSortKey, dir: SortDir, scoutLevel: number, recent = false): CMPlayer[] {
   const sign = dir === 'asc' ? 1 : -1;
   return squad
-    .map(p => ({ p, v: squadSortValue(p, key, scoutLevel) }))
+    .map(p => ({ p, v: squadSortValue(p, key, scoutLevel, recent) }))
     .sort((a, b) => {
       const an = a.v === null;
       const bn = b.v === null;
@@ -217,7 +217,7 @@ type Money = (n: number) => string;
 /* Round 1601: a player card opened from a row leaves the list as it stood (sort and open rows), and the list takes
    it back on its next mount, once, for the same save at the same week. A row that comes back open mounts with its
    reveal off, so Back lands where the thumb was instead of being pulled to that row. */
-let resume: { key: string; sort: { key: SquadSortKey; dir: SortDir }; openIds: string[] } | null = null;
+let resume: { key: string; recent: boolean; sort: { key: SquadSortKey; dir: SortDir }; openIds: string[] } | null = null;
 const resumeFor = (c: CareerState) => (resume && resume.key === `${c.clubName}|${c.season}|${c.week}` ? resume : null);
 const RestoredOpen = createContext<ReadonlySet<string>>(new Set());
 
@@ -225,7 +225,11 @@ function bandText(b: ScoutBand | null): string {
   return b ? `${b.low}-${b.high}` : '?';
 }
 
-function formOf(p: CMPlayer): number | null {
+function formOf(p: CMPlayer, recent = false): number | null {
+  if (recent) {
+    const { grades } = playerFormImpact(p);
+    return grades.length ? grades.reduce((a, b) => a + b, 0) / (10 * grades.length) : null;
+  }
   return (p.apps ?? 0) > 0 ? (p.ratingSum ?? 0) / (p.apps as number) : null;
 }
 
@@ -242,9 +246,9 @@ function worthText(p: CMPlayer, money: Money): string {
 /** The phone row has room for one number past the rating: the sorted one, or the ceiling. */
 const PHONE_EXTRA = new Set<SquadSortKey>(['pot', 'form', 'wage', 'deal', 'worth']);
 
-function phoneCell(p: CMPlayer, key: SquadSortKey, band: ScoutBand | null, money: Money): string {
+function phoneCell(p: CMPlayer, key: SquadSortKey, band: ScoutBand | null, money: Money, recent: boolean): string {
   switch (key) {
-    case 'form': { const f = formOf(p); return f === null ? '-' : f.toFixed(1); }
+    case 'form': { const f = formOf(p, recent); return f === null ? '-' : f.toFixed(1); }
     case 'wage': return typeof p.wage === 'number' ? `${p.wage}k` : '-';
     case 'deal': return dealText(p);
     case 'worth': return worthText(p, money);
@@ -431,6 +435,7 @@ interface SquadRowProps {
   isOpen: boolean;
   onToggle: (id: string) => void;
   sortKey: SquadSortKey;
+  recent: boolean;
   scoutLevel: number;
   money: Money;
   onShirtNumber: SquadScreenProps['onShirtNumber'];
@@ -487,7 +492,7 @@ function ShirtNumberEditor({ player, career, onChange }: { player: CMPlayer; car
   );
 }
 
-function SquadRow({ p, career, eraId, inXI, isCaptain, isOpen, onToggle, sortKey, scoutLevel, money, onShirtNumber, duty = null }: SquadRowProps) {
+function SquadRow({ p, career, eraId, inXI, isCaptain, isOpen, onToggle, sortKey, recent, scoutLevel, money, onShirtNumber, duty = null }: SquadRowProps) {
   /* The no scroll rule: rows open independently, so opening one never closes
      another above it and pulls the one you tapped out from under your thumb.
      If the row sits so low that its detail would open below the fold, the
@@ -496,8 +501,10 @@ function SquadRow({ p, career, eraId, inXI, isCaptain, isOpen, onToggle, sortKey
   const ref = useRevealScroll<HTMLDivElement>(isOpen ? `open:${p.id}` : 'shut', { enabled: isOpen && !restored, skipFirst: false });
   const band = scoutBand(p, scoutLevel);
   const nat = shownNation(eraId, p);
-  const form = formOf(p);
-  const { matchOvr } = playerFormImpact(p);
+  const form = formOf(p, recent);
+  const { matchOvr, grades } = playerFormImpact(p);
+  const sample = recent && grades.length > 0
+    ? <small className="block text-[10px] text-muted-foreground"> {grades.length} {grades.length === 1 ? 'game' : 'games'}</small> : null;
   const phoneKey: SquadSortKey = PHONE_EXTRA.has(sortKey) ? sortKey : 'pot';
   const mood = promiseMood(p);
   const badge = 'text-[9px] font-bold rounded px-1 shrink-0 border';
@@ -572,7 +579,7 @@ function SquadRow({ p, career, eraId, inXI, isCaptain, isOpen, onToggle, sortKey
         </span>
         <span data-cm-cell="age" className="hidden md:block text-[11px] text-muted-foreground text-center tabular-nums">{p.age}</span>
         <span data-cm-cell="phone" data-cm-phone-key={phoneKey} className="md:hidden w-12 shrink-0 text-right text-[10px] font-semibold text-foreground/80 tabular-nums">
-          {phoneCell(p, phoneKey, band, money)}
+          {phoneCell(p, phoneKey, band, money, recent)}{phoneKey === 'form' && sample}
         </span>
         <span data-cm-cell="ovr" title={`Match OVR ${matchOvr}, base ${p.rating}`}
           className={cn('text-sm font-bold font-display w-7 shrink-0 text-right md:w-auto md:text-center', ratingTint(matchOvr))}>
@@ -582,7 +589,7 @@ function SquadRow({ p, career, eraId, inXI, isCaptain, isOpen, onToggle, sortKey
           </small>}
         </span>
         <span data-cm-cell="pot" title="Where the scouts reckon he tops out" className="hidden md:block text-[11px] font-semibold text-foreground/80 text-center tabular-nums">{bandText(band)}</span>
-        <span data-cm-cell="form" className="hidden md:block text-[11px] text-foreground/80 text-center tabular-nums">{form === null ? '-' : form.toFixed(1)}</span>
+        <span data-cm-cell="form" className="hidden md:block text-[11px] text-foreground/80 text-center tabular-nums">{form === null ? '-' : form.toFixed(1)}{sample}</span>
         <span data-cm-cell="wage" className="hidden md:block text-[11px] text-foreground/80 text-right tabular-nums">{typeof p.wage === 'number' ? `${p.wage}k` : '-'}</span>
         <span data-cm-cell="deal" className={cn('hidden md:block text-[11px] text-center tabular-nums', !p.onLoan && p.openingContract?.status !== 'undisclosed' && p.contractYears !== undefined && p.contractYears <= 1 ? 'text-gold font-bold' : 'text-foreground/80')}>{dealText(p)}</span>
         <span data-cm-cell="worth" className="hidden md:block text-[11px] text-gold text-right tabular-nums">{worthText(p, money)}</span>
@@ -627,14 +634,15 @@ interface SquadScreenProps {
 export function SquadScreen({ squad, xiIds, eraId, captainId = null, career, onShirtNumber }: SquadScreenProps) {
   const inXI = new Set(xiIds.filter((id): id is string => !!id));
   const [sort, setSort] = useState<{ key: SquadSortKey; dir: SortDir }>(() => resumeFor(career)?.sort ?? { key: 'ovr', dir: 'desc' });
+  const [recent, setRecent] = useState(() => resumeFor(career)?.recent ?? false);
   const [openIds, setOpenIds] = useState<ReadonlySet<string>>(() => new Set(resumeFor(career)?.openIds ?? []));
   const [restored, setRestored] = useState<ReadonlySet<string>>(() => new Set(resumeFor(career)?.openIds ?? []));
   useLayoutEffect(() => { resume = null; }, []);
-  const hold = () => { resume = { key: `${career.clubName}|${career.season}|${career.week}`, sort, openIds: [...openIds] }; };
+  const hold = () => { resume = { key: `${career.clubName}|${career.season}|${career.week}`, sort, recent, openIds: [...openIds] }; };
   const scoutLevel = staffLevel(career, 'scout');
   const money = moneyIn(career);
   const [query, setQuery] = useState('');
-  const sorted = useMemo(() => sortSquad(squad, sort.key, sort.dir, scoutLevel), [squad, sort, scoutLevel]);
+  const sorted = useMemo(() => sortSquad(squad, sort.key, sort.dir, scoutLevel, recent), [squad, sort, scoutLevel, recent]);
   const search = normalizeName(query);
   const matches = (p: CMPlayer) => !search || normalizeName(p.name).includes(search);
   const shown = sorted.filter(matches);
@@ -669,6 +677,20 @@ export function SquadScreen({ squad, xiIds, eraId, captainId = null, career, onS
     <div data-cm-squad-list data-cm-sort-key={sort.key} data-cm-sort-dir={sort.dir} className="bg-card border border-border rounded-2xl p-3 md:p-4">
       <p className="mb-2 text-xs text-muted-foreground">Open <strong>Tactics</strong> to put a player in your starting XI.</p>
       <div className="mb-2 space-y-2">
+        {career.inSeasonRatings && squad.some(p => playerFormImpact(p).grades.length > 0) && (
+          <div className="space-y-1">
+            <div role="group" aria-label="Sort by average rating" className="grid grid-cols-2 gap-1 rounded-xl bg-muted/40 p-1">
+              {[false, true].map(useRecent => (
+                <button type="button" key={String(useRecent)} aria-pressed={sort.key === 'form' && recent === useRecent}
+                  className="min-h-11 rounded-lg px-2 text-xs font-semibold aria-pressed:bg-primary aria-pressed:text-primary-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+                  onClick={() => { setRecent(useRecent); setSort({ key: 'form', dir: 'desc' }); }}>
+                  {useRecent ? 'Last five' : 'Season average'}
+                </button>
+              ))}
+            </div>
+            {recent && <p className="text-xs text-muted-foreground">Form shows up to five rated appearances, even across seasons. Three are needed to affect match OVR.</p>}
+          </div>
+        )}
         <input type="search" aria-label="Find a squad player" placeholder="Find a player, including loans out"
           className="min-h-11 w-full rounded-lg border border-border bg-background px-3 text-base"
           value={query} onChange={event => setQuery(event.target.value)} />
@@ -735,7 +757,7 @@ export function SquadScreen({ squad, xiIds, eraId, captainId = null, career, onS
               type="button"
               data-cm-sort={key}
               onClick={() => pick(key)}
-              title={def.title}
+              title={key === 'form' && recent ? 'Average of the last five rated appearances' : def.title}
               aria-label={`Sort by ${def.label.toLowerCase()}`}
               className={cn(
                 'h-8 min-w-0 flex items-center gap-0.5 text-[10px] uppercase tracking-wide rounded transition-colors hover:text-foreground',
@@ -760,6 +782,7 @@ export function SquadScreen({ squad, xiIds, eraId, captainId = null, career, onS
           isOpen={openIds.has(p.id)}
           onToggle={toggle}
           sortKey={sort.key}
+          recent={recent}
           scoutLevel={scoutLevel}
           money={money}
           onShirtNumber={onShirtNumber}

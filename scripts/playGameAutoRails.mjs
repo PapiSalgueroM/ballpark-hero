@@ -51,6 +51,17 @@ async function check(path, { width = 1280, advertising = true, expected = 1, gpc
       await choices.getByRole('button', { name: 'Accept all', exact: true }).click();
     }
     if (expected) {
+      // Several games open the rules on a first visit. A blocking dialog
+      // can defer even the publisher until the game is visible.
+      await page.locator('[data-game-help-pending]').first().waitFor({ state: 'detached' });
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      const dialog = page.getByRole('dialog').first();
+      if (await dialog.isVisible()) {
+        assert.equal(await page.locator('[data-dukb-manual-ad] ins.adsbygoogle').count(), 0, path + ': ad behind rules');
+        await page.keyboard.press('Escape');
+        await dialog.waitFor({ state: 'hidden' });
+        await page.locator('[data-ad-blocking-backdrop]').first().waitFor({ state: 'hidden' });
+      }
       await page.waitForFunction(() => window.__loadedGameAdFixture, null, { timeout: 6000 })
         .catch(error => { throw new Error(path + ': publisher tag did not start', { cause: error }); });
       assert.equal(await page.evaluate(() => window.adsbygoogle?.requestNonPersonalizedAds), 1, path);
@@ -86,6 +97,8 @@ async function check(path, { width = 1280, advertising = true, expected = 1, gpc
       assert(box && await footerClearance(page) >= 149, path + ': footer safety gap');
       assert(box.x >= 0 && box.x + box.width <= width, path + ': footer slot is within viewport');
     }
+  } catch (error) {
+    throw new Error(path + ' at ' + width + 'px: ' + error.message, { cause: error });
   } finally {
     await context.close();
   }
