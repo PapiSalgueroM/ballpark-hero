@@ -514,7 +514,7 @@ August [25 · Club Manager 2.0 flagship pillars](MASTER-BUILD-SPEC-2026-08.md#L1
 
 ### D03 · New world
 
-- [ ] [D03.1](roadmap/december-index.txt#L50) Pick era and rules edition
+- [ ] [D03.1](roadmap/december-index.txt#L50) Pick era and rules edition · [August 117 L3140-3145](MASTER-BUILD-SPEC-2026-08.md#L3140-L3145) · [August 117 L3146-3149](MASTER-BUILD-SPEC-2026-08.md#L3146-L3149) · [August 117 L3151](MASTER-BUILD-SPEC-2026-08.md#L3151) · [August 155 L3758-3763](MASTER-BUILD-SPEC-2026-08.md#L3758-L3763) · [August D20 L4947-4950](MASTER-BUILD-SPEC-2026-08.md#L4947-L4950) · [August D20 L4952-4955](MASTER-BUILD-SPEC-2026-08.md#L4952-L4955) · [August D74 L5948](MASTER-BUILD-SPEC-2026-08.md#L5948) · [August D76 L5973](MASTER-BUILD-SPEC-2026-08.md#L5973) · [August D136 L6914-6918](MASTER-BUILD-SPEC-2026-08.md#L6914-L6918) · [August D136 L6920-6927](MASTER-BUILD-SPEC-2026-08.md#L6920-L6927) · [Partial](../src/test/clubManagerArrivalSummers.test.ts) — Rollover tests from all four historical starting editions retain distinct arrival classes through 2024. The current edition stays outside this option. Verify historical rules independently, including qualification, competition formats and club moves.
 - [ ] [D03.2](roadmap/december-index.txt#L51) Choose club or accept a job offer · [August 56 L1872-1873](MASTER-BUILD-SPEC-2026-08.md#L1872-L1873)
 - [ ] [D03.3](roadmap/december-index.txt#L52) Preview difficulty and board demands
 - [ ] [D03.4](roadmap/december-index.txt#L53) Select simulated leagues · [August D21 L4973-4976](MASTER-BUILD-SPEC-2026-08.md#L4973-L4976)
@@ -770,16 +770,16 @@ August [46 · Competitions engine](MASTER-BUILD-SPEC-2026-08.md#L1598) · [47 ·
 ### D43 · League center
 
 - [ ] [D43.1](roadmap/december-index.txt#L330) Sort standings · [August 47 L1632-1638](MASTER-BUILD-SPEC-2026-08.md#L1632-L1638) · [August 47 L1639-1643](MASTER-BUILD-SPEC-2026-08.md#L1639-L1643) · [August 47 L1645-1646](MASTER-BUILD-SPEC-2026-08.md#L1645-L1646)
-- [ ] [D43.2](roadmap/december-index.txt#L331) Explain tiebreakers · [August 6 L320-324](MASTER-BUILD-SPEC-2026-08.md#L320-L324) · [Partial](../src/lib/clubManagerSpanishPlayoffs.ts) — The higher finisher hosts each second leg and advances on level aggregate after extra time. Earlier Spanish careers retain direct promotion. Check other competitions, historical tiebreaks and each era’s rules separately.
+- [ ] [D43.2](roadmap/december-index.txt#L331) Explain tiebreakers · [August 6 L320-324](MASTER-BUILD-SPEC-2026-08.md#L320-L324) · [August D76 L5963-5971](MASTER-BUILD-SPEC-2026-08.md#L5963-L5971) · [Partial](../src/lib/clubManagerSpanishPlayoffs.ts) — The higher finisher hosts each second leg and advances on level aggregate after extra time. Earlier Spanish careers retain direct promotion. Check other competitions, historical tiebreaks and each era’s rules separately.
 - [ ] [D43.3](roadmap/december-index.txt#L332) Follow playoff picture · [August 6 L320-324](MASTER-BUILD-SPEC-2026-08.md#L320-L324) · [August 46 L1612-1614](MASTER-BUILD-SPEC-2026-08.md#L1612-L1614) · [August 47 L1648-1654](MASTER-BUILD-SPEC-2026-08.md#L1648-L1654) · [August D77 L5984-5987](MASTER-BUILD-SPEC-2026-08.md#L5984-L5987) · [Partial](../src/test/clubManagerSpanishPlayoffs.test.ts) — In new Spanish Club Manager starts the top two in Segunda go up directly. Two semifinals and a final settle the third place. The draw, scores and aggregate survive reload. The review and next league use the actual winner. Other playoff formats remain open.
 - [ ] [D43.4](roadmap/december-index.txt#L333) Inspect relegation risk · [August 6 L320-324](MASTER-BUILD-SPEC-2026-08.md#L320-L324) · [August 46 L1612-1614](MASTER-BUILD-SPEC-2026-08.md#L1612-L1614) · [August D77 L5984-5987](MASTER-BUILD-SPEC-2026-08.md#L5984-L5987)
-- [ ] [D43.5](roadmap/december-index.txt#L334) Preview qualification paths · [August 46 L1619-1620](MASTER-BUILD-SPEC-2026-08.md#L1619-L1620) · [August 47 L1639-1643](MASTER-BUILD-SPEC-2026-08.md#L1639-L1643) · [August 47 L1648-1654](MASTER-BUILD-SPEC-2026-08.md#L1648-L1654) · [August 47 L1658-1658](MASTER-BUILD-SPEC-2026-08.md#L1658)
+- [ ] [D43.5](roadmap/december-index.txt#L334) Preview qualification paths · [August 46 L1619-1620](MASTER-BUILD-SPEC-2026-08.md#L1619-L1620) · [August 47 L1639-1643](MASTER-BUILD-SPEC-2026-08.md#L1639-L1643) · [August 47 L1648-1654](MASTER-BUILD-SPEC-2026-08.md#L1648-L1654) · [August 47 L1658-1658](MASTER-BUILD-SPEC-2026-08.md#L1658) · [August 155 L3758-3763](MASTER-BUILD-SPEC-2026-08.md#L3758-L3763) · [August D76 L5963-5971](MASTER-BUILD-SPEC-2026-08.md#L5963-L5971)
 - [ ] [D43.6](roadmap/december-index.txt#L335) Watch out-of-town scores
 
 ### D47 · Club pyramid
 
-- [ ] [D47.1](roadmap/december-index.txt#L358) Run youth intake · [August D21 L4966-4967](MASTER-BUILD-SPEC-2026-08.md#L4966-L4967)
-- [ ] [D47.2](roadmap/december-index.txt#L359) Promote an academy player
+- [ ] [D47.1](roadmap/december-index.txt#L358) Run youth intake · [August D21 L4966-4967](MASTER-BUILD-SPEC-2026-08.md#L4966-L4967) · [Partial](../src/test/historicalIntakes.test.tsx) — The optional historical intake adds selected players in their recorded seasons. Compare an owner promotion under the squad and wage limits to an AI signing, transfer and reload. The broader generated academy and other sports still need separate review.
+- [ ] [D47.2](roadmap/december-index.txt#L359) Promote an academy player · [Partial](../src/test/historicalIntakes.test.tsx) — The optional historical intake adds selected players in their recorded seasons. Compare an owner promotion under the squad and wage limits to an AI signing, transfer and reload. The broader generated academy and other sports still need separate review.
 - [ ] [D47.3](roadmap/december-index.txt#L360) Register competition squads
 - [ ] [D47.4](roadmap/december-index.txt#L361) Manage fixture congestion
 - [ ] [D47.5](roadmap/december-index.txt#L362) Qualify through cup routes
@@ -790,7 +790,7 @@ August [46 · Competitions engine](MASTER-BUILD-SPEC-2026-08.md#L1598) · [47 ·
 Check — Shootout kicks do not inflate career goal totals.
 
 - [ ] [X032.1](roadmap/december-index.txt#L934) Inspect aggregate result · [August 46 L1608-1611](MASTER-BUILD-SPEC-2026-08.md#L1608-L1611) · [August 46 L1615-1616](MASTER-BUILD-SPEC-2026-08.md#L1615-L1616) · [August D77 L5984-5987](MASTER-BUILD-SPEC-2026-08.md#L5984-L5987) · [Partial](../src/test/clubManagerSpanishPlayoffs.test.ts) — In new Spanish Club Manager starts the top two in Segunda go up directly. Two semifinals and a final settle the third place. The draw, scores and aggregate survive reload. The review and next league use the actual winner. Other playoff formats remain open.
-- [ ] [X032.2](roadmap/december-index.txt#L935) Check era-specific tiebreak · [August 6 L320-324](MASTER-BUILD-SPEC-2026-08.md#L320-L324) · [August 46 L1600-1602](MASTER-BUILD-SPEC-2026-08.md#L1600-L1602) · [August 46 L1615-1616](MASTER-BUILD-SPEC-2026-08.md#L1615-L1616) · [August 46 L1622-1626](MASTER-BUILD-SPEC-2026-08.md#L1622-L1626) · [August D77 L5979-5983](MASTER-BUILD-SPEC-2026-08.md#L5979-L5983) · [Partial](../src/lib/clubManagerSpanishPlayoffs.ts) — The higher finisher hosts each second leg and advances on level aggregate after extra time. Earlier Spanish careers retain direct promotion. Check other competitions, historical tiebreaks and each era’s rules separately.
+- [ ] [X032.2](roadmap/december-index.txt#L935) Check era-specific tiebreak · [August 6 L320-324](MASTER-BUILD-SPEC-2026-08.md#L320-L324) · [August 46 L1600-1602](MASTER-BUILD-SPEC-2026-08.md#L1600-L1602) · [August 46 L1615-1616](MASTER-BUILD-SPEC-2026-08.md#L1615-L1616) · [August 46 L1622-1626](MASTER-BUILD-SPEC-2026-08.md#L1622-L1626) · [August D77 L5979-5983](MASTER-BUILD-SPEC-2026-08.md#L5979-L5983) · [August D76 L5963-5971](MASTER-BUILD-SPEC-2026-08.md#L5963-L5971) · [August D76 L5973](MASTER-BUILD-SPEC-2026-08.md#L5973) · [Partial](../src/lib/clubManagerSpanishPlayoffs.ts) — The higher finisher hosts each second leg and advances on level aggregate after extra time. Earlier Spanish careers retain direct promotion. Check other competitions, historical tiebreaks and each era’s rules separately.
 - [ ] [X032.3](roadmap/december-index.txt#L936) View group permutations · [August 46 L1604-1607](MASTER-BUILD-SPEC-2026-08.md#L1604-L1607) · [August 46 L1622-1626](MASTER-BUILD-SPEC-2026-08.md#L1622-L1626) · [August D77 L5979-5983](MASTER-BUILD-SPEC-2026-08.md#L5979-L5983)
 - [ ] [X032.4](roadmap/december-index.txt#L937) Follow coefficient changes where supported · [August 46 L1617-1618](MASTER-BUILD-SPEC-2026-08.md#L1617-L1618)
 - [ ] [X032.5](roadmap/december-index.txt#L938) Review fixture rearrangement
@@ -857,7 +857,7 @@ August [8 · Country and region display](MASTER-BUILD-SPEC-2026-08.md#L405) · [
 - [ ] [D05.3](roadmap/december-index.txt#L66) Switch competition
 - [ ] [D05.4](roadmap/december-index.txt#L67) Open recent players
 - [ ] [D05.5](roadmap/december-index.txt#L68) Return to prior filter and scroll
-- [ ] [D05.6](roadmap/december-index.txt#L69) Search historical records
+- [ ] [D05.6](roadmap/december-index.txt#L69) Search historical records · [August 155 L3751-3757](MASTER-BUILD-SPEC-2026-08.md#L3751-L3757)
 
 ### X001 · First visit
 
@@ -2495,7 +2495,7 @@ Check — Invalid rows are reported with recoverable line references.
 - [ ] [X113.4](roadmap/december-index.txt#L1747) Map duplicate identities
 - [ ] [X113.5](roadmap/december-index.txt#L1748) Design original uniform
 - [ ] [X113.6](roadmap/december-index.txt#L1749) Set contrast fallback
-- [ ] [X113.7](roadmap/december-index.txt#L1750) Manage roster versions
+- [ ] [X113.7](roadmap/december-index.txt#L1750) Manage roster versions · [August 117 L3140-3145](MASTER-BUILD-SPEC-2026-08.md#L3140-L3145) · [August 155 L3751-3757](MASTER-BUILD-SPEC-2026-08.md#L3751-L3757) · [August D20 L4952-4955](MASTER-BUILD-SPEC-2026-08.md#L4952-L4955) · [August D136 L6920-6927](MASTER-BUILD-SPEC-2026-08.md#L6920-L6927)
 - [ ] [X113.8](roadmap/december-index.txt#L1751) Export private pack
 
 ### X114 · Challenge creator
@@ -2928,7 +2928,11 @@ Keep older criteria open until their behavior has been verified. An August requi
 - [ ] [115 · Sports ticker + game pages](MASTER-BUILD-SPEC-2026-08.md#L3109-L3121)
 - [ ] [116 · Football/soccer terminology](MASTER-BUILD-SPEC-2026-08.md#L3122-L3137)
 - [ ] [117 · Historical era architecture](MASTER-BUILD-SPEC-2026-08.md#L3138-L3154)
+  - [ ] [L3140-3145](MASTER-BUILD-SPEC-2026-08.md#L3140-L3145) · D03.1 / X113.7 — Verify that a saved era retains its data, rules, squads and league membership together.
+  - [ ] [L3146-3149](MASTER-BUILD-SPEC-2026-08.md#L3146-L3149) · D03.1 — Check historical competitions, available transfers, managers and ratings against the selected season.
+  - [ ] [L3151](MASTER-BUILD-SPEC-2026-08.md#L3151) · D03.1 — Load a 2005 save after refreshing the live 2026 database. Its squads, competitions and rules must stay in 2005.
 - [ ] [118 · Real-time data vs simulation data](MASTER-BUILD-SPEC-2026-08.md#L3155-L3170)
+  - [ ] [L3157-3167](MASTER-BUILD-SPEC-2026-08.md#L3157-L3167) · August requirement — Keep live events, the fictional simulated world and archived history distinct. Check the source shown for each fact.
 - [ ] [119 · Legal / rights safeguards](MASTER-BUILD-SPEC-2026-08.md#L3171-L3190)
 - [ ] [120 · Player likeness / avatar strategy](MASTER-BUILD-SPEC-2026-08.md#L3191-L3202)
 - [ ] [121 · AI usage policy](MASTER-BUILD-SPEC-2026-08.md#L3203-L3225)
@@ -2985,6 +2989,8 @@ Keep older criteria open until their behavior has been verified. An August requi
 - [ ] [153 · Homepage personalization](MASTER-BUILD-SPEC-2026-08.md#L3715-L3729)
 - [ ] [154 · Data refresh pipeline](MASTER-BUILD-SPEC-2026-08.md#L3730-L3748)
 - [ ] [155 · Historical football database](MASTER-BUILD-SPEC-2026-08.md#L3749-L3766)
+  - [ ] [L3751-3757](MASTER-BUILD-SPEC-2026-08.md#L3751-L3757) · D05.6 / X113.7 — For each football season, cross-check clubs, leagues, competitions, managers, rosters and player histories.
+  - [ ] [L3758-3763](MASTER-BUILD-SPEC-2026-08.md#L3758-L3763) · D03.1 / D43.5 — Check competition format, qualification, transfers and ratings against that season. Reject contradictory historical entries.
 - [ ] [156 · Current sports database](MASTER-BUILD-SPEC-2026-08.md#L3767-L3779)
 - [ ] [157 · Scheduling](MASTER-BUILD-SPEC-2026-08.md#L3780-L3792)
 - [ ] [158 · Observability](MASTER-BUILD-SPEC-2026-08.md#L3793-L3812)
@@ -3034,6 +3040,8 @@ Keep older criteria open until their behavior has been verified. An August requi
 - [ ] [D18 · Sports Data Import Pipeline](MASTER-BUILD-SPEC-2026-08.md#L4911-L4933)
 - [ ] [D19 · Data Diff View](MASTER-BUILD-SPEC-2026-08.md#L4934-L4944)
 - [ ] [D20 · Historical Snapshot Rule](MASTER-BUILD-SPEC-2026-08.md#L4945-L4958)
+  - [ ] [L4947-4950](MASTER-BUILD-SPEC-2026-08.md#L4947-L4950) · D03.1 — After a live player edit, compare the saved 2005–06 Barcelona squad to its original record.
+  - [ ] [L4952-4955](MASTER-BUILD-SPEC-2026-08.md#L4952-L4955) · D03.1 / X113.7 — Resolve season, roster and rules versions from a historical save.
 - [ ] [D21 · World Simulation](MASTER-BUILD-SPEC-2026-08.md#L4959-L4979)
   - [ ] [L4961-4965](MASTER-BUILD-SPEC-2026-08.md#L4961-L4965) · D08.5 / D14.4 — Check every fixture, transfer, injury and development change when advancing the management world to another event.
   - [ ] [L4966-4967](MASTER-BUILD-SPEC-2026-08.md#L4966-L4967) · D46.3 / D47.1 — Review retirements and new players after a rollover. Check for duplicate identities, return from a loan and any agreed postponement.
@@ -3157,8 +3165,13 @@ Keep older criteria open until their behavior has been verified. An August requi
 - [ ] [D72 · Player position compatibility](MASTER-BUILD-SPEC-2026-08.md#L5914-L5926)
 - [ ] [D73 · Player eligibility](MASTER-BUILD-SPEC-2026-08.md#L5927-L5940)
 - [ ] [D74 · Current era roster policy](MASTER-BUILD-SPEC-2026-08.md#L5941-L5951)
+  - [ ] [L5943-5946](MASTER-BUILD-SPEC-2026-08.md#L5943-L5946) · August requirement — For current rosters, keep the refresh date, source version and effective date together.
+  - [ ] [L5948](MASTER-BUILD-SPEC-2026-08.md#L5948) · D03.1 — Check that a failed historical roster load cannot fall back to a modern squad.
 - [ ] [D75 · Sports data fallbacks](MASTER-BUILD-SPEC-2026-08.md#L5952-L5960)
+  - [ ] [L5954-5957](MASTER-BUILD-SPEC-2026-08.md#L5954-L5957) · August requirement — Use a verified cache when a data source goes offline. Flag stale records where appropriate and never fabricate missing facts.
 - [ ] [D76 · Competition rule test suite](MASTER-BUILD-SPEC-2026-08.md#L5961-L5976)
+  - [ ] [L5963-5971](MASTER-BUILD-SPEC-2026-08.md#L5963-L5971) · X032.2 / D43.2 / D43.5 — Test team and round counts, home and away legs, qualifying, tie resolution, knockout progression and elimination.
+  - [ ] [L5973](MASTER-BUILD-SPEC-2026-08.md#L5973) · D03.1 / X032.2 — Store known historical season fixtures for repeatable rule tests.
 - [ ] [D77 · Football competition examples](MASTER-BUILD-SPEC-2026-08.md#L5977-L5990)
   - [ ] [L5979-5983](MASTER-BUILD-SPEC-2026-08.md#L5979-L5983) · X032.2 / X032.3 — Verify group and league phase editions in both the Champions League and the Europa League.
   - [ ] [L5984-5987](MASTER-BUILD-SPEC-2026-08.md#L5984-L5987) · D43.3 / D43.4 / X032.1 — Test a domestic league and cup, relegation and promotion, and a knockout tie played over two legs.
@@ -3244,6 +3257,8 @@ Keep older criteria open until their behavior has been verified. An August requi
 - [ ] [D134 · QA test matrix for games](MASTER-BUILD-SPEC-2026-08.md#L6866-L6887)
 - [ ] [D135 · QA test matrix for simulations](MASTER-BUILD-SPEC-2026-08.md#L6888-L6911)
 - [ ] [D136 · QA test matrix for historical modes](MASTER-BUILD-SPEC-2026-08.md#L6912-L6930)
+  - [ ] [L6914-6918](MASTER-BUILD-SPEC-2026-08.md#L6914-L6918) · D03.1 — Sample the 2000s, 2010s, 2020s and current starts separately.
+  - [ ] [L6920-6927](MASTER-BUILD-SPEC-2026-08.md#L6920-L6927) · D03.1 / X113.7 — Verify clubs, rosters, rules, competition, managers, transfer context and schedule in each tested edition.
 - [ ] [D137 · QA test matrix for leaderboards](MASTER-BUILD-SPEC-2026-08.md#L6931-L6946)
 - [ ] [D138 · QA test matrix for ticker](MASTER-BUILD-SPEC-2026-08.md#L6947-L6962)
 - [ ] [D139 · QA test matrix for ads](MASTER-BUILD-SPEC-2026-08.md#L6963-L6980)

@@ -301,5 +301,20 @@
   {"section":"D22","lines":"4982-4988","related":["D03.6","D42.1"],"check":"Use seeded decisions to reproduce reports, season playback, checks and failures in the same world."},
   {"section":"D22","lines":"4990-4993","related":[],"check":"Keep world, match and event seeds. Verify that inspecting one decision never advances a separate random stream."},
   {"section":"D84","lines":"6088-6094","related":["D46.3","X024.1"],"check":"Test voluntary exits, aging, repeated injuries, low ability, reputation and new offers as separate influences on a retirement decision."},
-  {"section":"D84","lines":"6096-6100","related":["X024.4","X024.8","X034.6"],"check":"Generate a retirement article and reconcile legacy, career statistics and honors against the saved playing record."}
+  {"section":"D84","lines":"6096-6100","related":["X024.4","X024.8","X034.6"],"check":"Generate a retirement article and reconcile legacy, career statistics and honors against the saved playing record."},
+  {"section":"117","lines":"3140-3145","related":["D03.1","X113.7"],"check":"Verify that a saved era retains its data, rules, squads and league membership together."},
+  {"section":"117","lines":"3146-3149","related":["D03.1"],"check":"Check historical competitions, available transfers, managers and ratings against the selected season."},
+  {"section":"117","lines":"3151","related":["D03.1"],"check":"Load a 2005 save after refreshing the live 2026 database. Its squads, competitions and rules must stay in 2005."},
+  {"section":"118","lines":"3157-3167","related":[],"check":"Keep live events, the fictional simulated world and archived history distinct. Check the source shown for each fact."},
+  {"section":"155","lines":"3751-3757","related":["D05.6","X113.7"],"check":"For each football season, cross-check clubs, leagues, competitions, managers, rosters and player histories."},
+  {"section":"155","lines":"3758-3763","related":["D03.1","D43.5"],"check":"Check competition format, qualification, transfers and ratings against that season. Reject contradictory historical entries."},
+  {"section":"D20","lines":"4947-4950","related":["D03.1"],"check":"After a live player edit, compare the saved 2005–06 Barcelona squad to its original record."},
+  {"section":"D20","lines":"4952-4955","related":["D03.1","X113.7"],"check":"Resolve season, roster and rules versions from a historical save."},
+  {"section":"D74","lines":"5943-5946","related":[],"check":"For current rosters, keep the refresh date, source version and effective date together."},
+  {"section":"D74","lines":"5948","related":["D03.1"],"check":"Check that a failed historical roster load cannot fall back to a modern squad."},
+  {"section":"D75","lines":"5954-5957","related":[],"check":"Use a verified cache when a data source goes offline. Flag stale records where appropriate and never fabricate missing facts."},
+  {"section":"D76","lines":"5963-5971","related":["X032.2","D43.2","D43.5"],"check":"Test team and round counts, home and away legs, qualifying, tie resolution, knockout progression and elimination."},
+  {"section":"D76","lines":"5973","related":["D03.1","X032.2"],"check":"Store known historical season fixtures for repeatable rule tests."},
+  {"section":"D136","lines":"6914-6918","related":["D03.1"],"check":"Sample the 2000s, 2010s, 2020s and current starts separately."},
+  {"section":"D136","lines":"6920-6927","related":["D03.1","X113.7"],"check":"Verify clubs, rosters, rules, competition, managers, transfer context and schedule in each tested edition."}
 ]

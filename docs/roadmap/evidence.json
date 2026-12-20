@@ -397,5 +397,22 @@
     "state": "Partial",
     "evidence": "src/test/clubManagerVeteran.test.tsx",
     "detail": "Club Manager keeps recent squad and free agent retirements available for inspection and searches older names. A paid agreement can delay retirement at the same club for one summer. Test other sports, AI contracts, health decisions and full historical records separately."
+  },
+  {
+    "ids": [
+      "D47.1",
+      "D47.2"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/historicalIntakes.test.tsx",
+    "detail": "The optional historical intake adds selected players in their recorded seasons. Compare an owner promotion under the squad and wage limits to an AI signing, transfer and reload. The broader generated academy and other sports still need separate review."
+  },
+  {
+    "ids": [
+      "D03.1"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerArrivalSummers.test.ts",
+    "detail": "Rollover tests from all four historical starting editions retain distinct arrival classes through 2024. The current edition stays outside this option. Verify historical rules independently, including qualification, competition formats and club moves."
   }
 ]

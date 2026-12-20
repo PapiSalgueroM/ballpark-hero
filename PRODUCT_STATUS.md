@@ -7,7 +7,7 @@ Updated 20 December 2026. Work is in progress on [player feedback and careers](h
 The [combined roadmap](docs/IMPLEMENTATION-ROADMAP.md) uses December as the primary specification. Preserve all additional requirements and examples in [August](docs/MASTER-BUILD-SPEC-2026-08.md). The [previous checklist](docs/MASTER-PROGRESS.md) retains earlier assessments. Verify each one against the running product and the current code before counting it as complete.
 
 - [x] Index all 35 December chapters, 1,447 action IDs and 118 group checks. Cross-reference all 361 August sections across 50 areas.
-- [x] Keep the original IDs on 1,436 action rows. Review 303 August source ranges in detail across 84 sections. Of these, 233 link to specific actions and 70 retain their own checks, including owner-only ad metrics and data import failures. Similar names in unrelated sports remain separate.
+- [x] Keep the original IDs on 1,436 action rows. Review 318 August source ranges in detail across 92 sections. Of these, 245 link to specific actions and 73 retain their own checks, including owner-only ad metrics and data import failures. Similar names in unrelated sports remain separate.
 - [x] Index 14 December scenarios and notes outside the numbered actions. Keep the full examples in the private tracker. Link the acceptance checks to their actions without counting them as extra features.
 - [ ] Finish the detailed overlap review. Area assignments preserve access to the complete source sections. They do not settle equivalence between individual requirements.
 - [x] Generate the [route inventory](docs/roadmap/routes.md) from the router and registry. This branch has 199 routes, 137 listed games and five more direct game routes. The combined tree adds Career Hub, bringing it to 200 routes and 138 listed games.
@@ -113,6 +113,17 @@ The [summer review](src/lib/clubManagerPotential.ts) can revise future growth fo
 - [x] The [sample](src/test/clubManagerPotential.test.tsx) produced 449 rises, 449 declines and 756 injury setbacks across 4,096 eligible worlds per scenario. Rerunning an identical review leaves the outcome and match randomness intact. A save and reload retained the revised ceiling and the reason in Squad. The staff note lasts one season. No review can reduce potential below current ability.
 - [x] The [phone and desktop check](scripts/qa/clubManagerPotentialBrowser.mjs) opened the summer report in Squad. The base stayed at 78, the new ceiling stayed hidden within the scout estimate and the review survived a reload.
 - [ ] Check wider career balance. Loan development, AI club projections and retirement after serious injury need separate work.
+
+## Club Manager historical arrivals
+
+In a 2005, 2010, 2015 or 2020 career with a real club, open **Squad → Historical arrivals**. Confirm to start with the current season. AI clubs promote their players, and you choose whether to offer your own player a three-year contract. He needs a squad place and room under the wage cap. Pause to stop further arrivals while keeping all completed signings. Earlier seasons stay as played.
+
+- [x] The [selected class](src/data/historicalIntakes.ts) covers 31 players and 81 eligible combinations across four starting editions. The [archive check](src/test/historicalIntakes.test.tsx) compares each first listed senior season, club and appearance record to the local Career Ladder archive. Ages are set for the player's introduction. Ratings, salaries, values and ceilings are game estimates.
+- [x] In 2015 Monaco could register a 16-year-old forward or another club could buy him. In a 2020 Barcelona save, the 2022–23 arrival was available only after two summers. A signing, transfer and reload preserved identity and nationality.
+- [x] The [summer simulation](src/test/clubManagerArrivalSummers.test.ts) ran 46 season transitions with neutral season summaries and 50 save and reload cycles through 2024. It checked 679 player and club records, including ages, owners and unique listings. This isolates summer changes from match balance.
+- [x] An additional regression preserves Hamburg’s original 2010 player when the two archives list his name in different orders. A separate Barcelona check changed the modern roster while a 2005 career was saved and confirmed the historical squad and projection were unchanged on reload.
+- [x] The [browser check](scripts/qa/clubManagerHistoricalBrowser.mjs) cancelled activation, signed a Monaco prospect, reloaded and located a rival graduate in Transfers at 360 and 1,366 pixels. The phone review prompted a follow-up change to position confirmation next to the contract.
+- [ ] Extend coverage beyond selected players and the 2023–24 class, cross-check individual data disputes with original records and review promotion balance in full match simulations. Custom clubs, historical league editing and a full historical transfer calendar remain separate.
 
 ## Club Manager veteran talks
 
