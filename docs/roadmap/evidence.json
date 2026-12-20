@@ -194,7 +194,7 @@
     ],
     "state": "Partial",
     "evidence": "src/test/soccerBallonHistory.test.tsx",
-    "detail": "The Soccer Career Trophy Cabinet preserves completed votes for winners, other finalists and missed shortlists. Old results stay intact without inventing missing nominees. Tests include 31 seasons and both save formats. Reconcile the other awards and retirement totals."
+    "detail": "The Soccer Career Trophy Cabinet preserves completed votes for winners, other finalists and missed shortlists. Old results stay intact without inventing missing nominees. Tests include 31 seasons and both save formats. In 96 careers all 1,825 ballots and ten finalists per ballot matched after a compact save and reload. Reconcile the other awards and retirement totals."
   },
   {
     "ids": [
@@ -210,7 +210,7 @@
     ],
     "state": "Partial",
     "evidence": "scripts/simSquadDealTopic.mjs",
-    "detail": "Squad Deal reserves an eligible player for every open slot before dealing cases and offers. All 73 playable offline combinations finished in both orders. Validate restrictions separately for the shared card collection."
+    "detail": "Squad Deal reserves an eligible player for every open slot before dealing cases and offers. All 73 playable offline combinations finished in both orders. World XI separates wide midfielders from wing-backs, checks verified roles and gives archive draws players from one market year. Validate restrictions separately for the shared card collection."
   },
   {
     "ids": [
@@ -471,5 +471,13 @@
     "state": "Partial",
     "evidence": "src/test/clubManagerRivalReleases.test.tsx",
     "detail": "Opt into other clubs releasing surplus veterans after a depth review. Keep the former team, release season, wage ask and player identity when unsigned. Other sports, alerts and negotiations with multiple clubs remain open."
+  },
+  {
+    "ids": [
+      "D22.5"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/usCareerReports1569.test.tsx",
+    "detail": "After a completed season, MLB players can retire from the hub, an extension offer or free agency. Cancelling preserves the offer. Confirming records the last year, keeps the season and opens coaching after reload. Check more sports and the subsequent coaching career separately."
   }
 ]
