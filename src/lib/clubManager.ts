@@ -27494,7 +27494,10 @@ function rankClubsOfSeason(state: CareerState, limit = 5, coachTables?: CoachLea
     && validClub(tie.home) && validClub(tie.away) && eraEuroName(era, tie.home) !== eraEuroName(era, tie.away));
   const final = settled?.find(tie => tie.round === 'F');
   if (final?.winner) {
-    const kind = playedFinal || playedModernUclFinal(state, watched) ? 'played-ucl' : 'watched-ucl';
+    // The old bracket records every final, even if our club went out.
+    const playedByUs = playedFinal ? playedFinal.mine && [playedFinal.home, playedFinal.away].includes(state.clubName)
+      : playedModernUclFinal(state, watched);
+    const kind = playedByUs ? 'played-ucl' : 'watched-ucl';
     const winner = eraEuroName(era, final.winner);
     const runner = eraEuroName(era, final.home === final.winner ? final.away : final.home);
     add(winner, { kind, stage: 'winner', points: 8 });
@@ -27730,9 +27733,10 @@ export function finishSeason(career: CareerState): { state: CareerState; summary
     ? { name: potyTop.name, club: potyTop.club }
     : null;
   const coachTables: CoachLeague[] = [];
-  const clubResults = rankClubsOfSeason(state, Infinity, coachTables);
-  const clubSeasonAward = clubResults?.runnersUp ? { ...clubResults, runnersUp: clubResults.runnersUp.slice(0, 4) } : clubResults;
   const priorAward = previousSummary ?? reviewedLeague;
+  const clubResults = priorAward ? undefined : rankClubsOfSeason(state, Infinity, coachTables);
+  const clubSeasonAward = priorAward ? priorAward.clubSeasonAward
+    : clubResults?.runnersUp ? { ...clubResults, runnersUp: clubResults.runnersUp.slice(0, 4) } : clubResults;
   const shortlist = priorAward ? priorAward.ballonDorShortlist ?? []
     : state.week >= state.calendar.length ? rankBallonDor(state, bookBoards, clubResults) : [];
   const best = shortlist[0];
