@@ -421,13 +421,47 @@ console.log("5) a save from before this round runs exactly as before");
 console.log("6) the wiring and the words");
 {
   const eng = fs.readFileSync(path.join(ROOT, "src/lib/soccerCareerEngine.ts"), "utf8").split('\r\n').join('\n');
-  const entries = [...eng.matchAll(/enterTransferWindow\((\w+), clubs\);/g)].map(match => {
+  const calls = pattern => [...eng.matchAll(pattern)].map(match => {
     const caller = [...eng.slice(0, match.index).matchAll(/^(?:export )?function (\w+)\(/gm)].at(-1)?.[1];
     return caller + '/' + match[1];
   });
+  // The three event exits now meet before the market is opened. Require
+  // every original caller AND the single call from their common helper.
+  const direct = calls(/enterTransferWindow\((\w+), clubs\);/g);
+  const events = calls(/finishEventQueue\((\w+), clubs\);/g);
+  const recovery = fs.existsSync(path.join(ROOT, 'src/lib/soccerDecisionRecovery.ts'));
   const expected = ['applyRehabChoice/s', 'dismissMoralDilemma/s', 'advanceToNextPhase/s',
-    'dismissSocialMediaPhase/s', 'applyEventChoice/skipped', 'applyEventChoice/s', 'dismissAppealResult/s'];
-  if (entries.sort().join() !== expected.sort().join()) fail(`unexpected loan window entries: ${entries.join(', ')}`);
+    'dismissSocialMediaPhase/s'];
+  const eventExits = ['applyEventChoice/skipped', 'applyEventChoice/s', 'dismissAppealResult/s'];
+  // Without decision recovery all three are direct callers.
+  if (recovery) expected.push('finishEventQueue/s');
+  else expected.push(...eventExits);
+  const expectedEvents = recovery ? eventExits : [];
+  if (direct.sort().join() !== expected.sort().join()) fail(`unexpected loan window entries: ${direct.join(', ')}`);
+  if (events.sort().join() !== expectedEvents.sort().join()) fail(`unexpected event exits: ${events.join(', ')}`);
+
+  // A saved club decision must survive a skipped card, an answered card
+  // and an appeal. With no saved decision, each must still open the market.
+  const young = proState(66, 18, elite, 4);
+  const offers = determineLoanOffers(young, clubs);
+  const event = id => state => applyEventChoice({ ...state, phase: 'random_events',
+    pendingEvents: [{ id, choices: [{}] }] }, 0, clubs);
+  for (const [name, exit] of [
+    ['removed event', event(-1)], ['shirt offer', event(8)],
+    ['appeal', state => dismissAppealResult({ ...state, phase: 'red_card_appeal_result',
+      pendingEvents: [], pendingAppealResult: { success: true, banLength: 0 } }, clubs)],
+  ]) {
+    const open = exit({ ...young, transferSituation: null, pendingLoanOffers: null });
+    if (open.phase !== 'transfer_window' || !open.transferSituation) fail(name + ' skipped a new market');
+    if (!recovery) continue;
+    const saved = JSON.parse(JSON.stringify({ ...young, transferSituation: { type: 'no_interest' }, pendingLoanOffers: offers }));
+    const before = JSON.stringify([saved.transferSituation, saved.pendingLoanOffers]);
+    const restored = exit(saved);
+    if (restored.phase !== 'transfer_window' || JSON.stringify([restored.transferSituation, restored.pendingLoanOffers]) !== before
+      || restored.transferSituation !== saved.transferSituation || restored.pendingLoanOffers !== saved.pendingLoanOffers) {
+      fail(name + ' replaced an existing club decision or loan list');
+    }
+  }
   const page = fs.readFileSync(path.join(ROOT, "src/pages/SoccerCareer.tsx"), "utf8").split('\r\n').join('\n');
   if (!page.includes("The loan window is open")) fail("the loan window copy is missing from the screen");
   if (!page.includes("Go on loan")) fail("no loan button on the screen");

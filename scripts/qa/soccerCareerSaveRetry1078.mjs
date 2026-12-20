@@ -40,7 +40,7 @@ fs.mkdirSync(OUT, { recursive: true });
 const save = () => fs.writeFileSync(path.join(OUT, 'report.json'), JSON.stringify(report, null, 2));
 const { chromium } = await import('../lib/playwrightLoader.mjs');
 const { build } = await import('esbuild');
-const baseline = await build({ absWorkingDir: ROOT, stdin: { contents: "export { initCareer, FALLBACK_CLUBS, repairCareer, applyTrainingResult, trainingAvailable } from './src/lib/soccerCareerEngine'; export { isSoccerCareerSave } from './src/lib/soccerCareerSave';", resolveDir: ROOT }, bundle: true, write: false, format: 'esm', platform: 'node', alias: { '@': path.join(ROOT, 'src') }, logLevel: 'silent' });
+const baseline = await build({ absWorkingDir: ROOT, stdin: { contents: "export { initCareer, FALLBACK_CLUBS, repairCareer, applyTrainingResult, trainingAvailable } from './src/lib/soccerCareerEngine'; export { isSoccerCareerSave, SOCCER_CAREER_SAVE_VERSION, serializeSoccerCareerSave } from './src/lib/soccerCareerSave';", resolveDir: ROOT }, bundle: true, write: false, format: 'esm', platform: 'node', alias: { '@': path.join(ROOT, 'src') }, logLevel: 'silent' });
 const engine = await import('data:text/javascript;base64,' + Buffer.from(baseline.outputFiles[0].text).toString('base64'));
 report.baseline = { sha256: digest(baseline.outputFiles[0].text), mode: 'Unmodified actual engine initialization, repair and training reward reducer; actual built app in browser' };
 const initial = engine.initCareer('Native Save Retry', 'England', 'ST', '2020-24', { pace: 70, shooting: 70, passing: 70, dribbling: 70, defending: 70, physical: 70, reflexes: 70 }, 70, 2020, engine.FALLBACK_CLUBS, undefined, 90);
@@ -182,7 +182,9 @@ try {
       await page.bringToFront(); assert(await page.evaluate(() => document.hasFocus()), 'Actual page has browser focus before practice');
       const loaded = await state(); assert(engine.isSoccerCareerSave(JSON.parse(loaded.bytes)));
       const repaired = engine.repairCareer(JSON.parse(initialBytes));
-      assert.deepEqual(JSON.parse(loaded.bytes), JSON.parse(JSON.stringify(repaired)), 'Actual page restores and repairs the actual engine fixture');
+      const persisted = value => JSON.parse(engine.serializeSoccerCareerSave(value, engine.SOCCER_CAREER_SAVE_VERSION));
+      assert.equal(JSON.parse(loaded.bytes).saveVersion, engine.SOCCER_CAREER_SAVE_VERSION, 'Legacy save upgraded to the current format');
+      assert.deepEqual(JSON.parse(loaded.bytes), persisted(repaired), 'Actual page restores and repairs the actual engine fixture');
       assert.equal(await warning().count(), 0); await inspectProtectedStorage();
       row.initialSavedSha256 = digest(loaded.bytes);
       await activate(button('Open the training ground'));
@@ -192,7 +194,7 @@ try {
       for (let tap = 0; tap < 25; tap++) await activate(track, false);
       await tick(5000); await page.locator('[data-training-result="pace"]').waitFor(); await tick(500);
       assert.equal(await page.locator('[data-training-score]').innerText(), '80', 'Actual 25 trusted taps earn 80');
-      const expected = JSON.parse(JSON.stringify(engine.applyTrainingResult(JSON.parse(loaded.bytes), 'pace', 80)));
+      const expected = persisted(engine.applyTrainingResult(repaired, 'pace', 80));
       assert.equal(engine.trainingAvailable(expected), false);
       assert.equal(expected.statBoostNextSeason.pace, (repaired.statBoostNextSeason?.pace || 0) + 2);
       assert.equal(expected.events.length, repaired.events.length + 1);

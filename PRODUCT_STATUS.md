@@ -77,6 +77,14 @@ Run [the international simulation](scripts/simInternational.mjs) with `node scri
 - [x] A focused Chromium replay passed the three pages at 320, 390, 1280, 1366 and 1920 pixels. It used the catalog checks for ad requests, allocation, clearance and scrolling with a simulated publisher. Retested reopening both dialogs, tabbing in both directions, Escape and focus restoration. No ad code, placement IDs or consent settings changed.
 - [ ] Repeat the entire hosted catalog sweep and check the affected paths under more network conditions. A local replay cannot measure live inventory or guarantee behavior in every layout.
 
+## Save and loan verification
+
+- [x] The save recovery runner now counts the 14 required additions on this branch and checks the name of each. It also requires each of the three companion journeys when present. The local runner used longer time limits after a two-minute timeout. All 73 checks on this branch passed. The companion branch passed 62 and the combined checkout passed 76, with overlapping coverage. Two modified copies admitted null seasons and delayed retirement restoration respectively. Each failed exactly the two intended checks and passed all 71 others. The original page and reader remained byte-identical.
+- [x] The training browser fixture now compares the whole repaired career in the current save format. An independent local check migrated an unversioned career, awarded two pace points for an 80-point session and confirmed one reward after reload and a second attempt. Check the complete native training flow on the hosted runner.
+- [x] The [loan simulation](scripts/simLoanSpell.mjs) checked all seven routes into a new transfer window. An answered event, an unavailable card and an appeal each preserved the existing club decision and loan offers. Both branches and the combined checkout each recorded 780 loans across the same 900 careers. After three seasons the loan group averaged nine more appearances and a 0.5-point overall advantage. Disabling ordinary loans in a test copy triggered four failures.
+- [ ] Review the position balance run from commit `1284713e3`. Defenders won 1.25 Ballons d'Or per 100 careers in the hosted sample against a ceiling of one. Check the individual seasons and a wider range of seeds. The threshold and existing save results remain unchanged.
+- [ ] Recheck the latest hosted workflows. The prior Home launch deck passed. Remaining issues include exact source comparisons, the browser contract flow and checks on other games. The branch has no production sign-off.
+
 ## Earlier local checks
 
 The following suites cover 315 distinct Vitest cases in 30 files across the two branch fixtures. This excludes the statistical ballot check, database assertions, browser work, NHL and copied-fault tests.
