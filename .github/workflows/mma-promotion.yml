@@ -58,6 +58,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Protect shared save keys
+        env:
+          MMA_PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          [[ "$MMA_PR_BASE" =~ ^[0-9a-f]{40}$ ]]
+          git diff --exit-code "$MMA_PR_BASE" HEAD -- src/lib/fightPromoterRoutes.ts
       - name: Install verification dependencies
         run: |
           mkdir -p mma-promotion-artifacts
@@ -66,26 +72,25 @@ jobs:
           npx playwright install --with-deps chromium
           python -m pip install fonttools pillow
       - name: Preserve accepted MMA and boxing engines and saves
+        env:
+          MMA_PR_BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          # Keep the four-file historical comparison. Only the exact changes
-          # already on main for shared save keys and persistent fighter IDs
-          # may differ from the recap release. Never derive this from PR HEAD.
-          recap=1c10e7e5c11a3d502afb16070af462086874014d
-          released=0800e9da0bcbbb5983c252f99ca4192f734cb72c
-          files=(src/lib/mmaPromotion.ts src/hooks/useMmaPromotion.ts src/lib/fightPromoter.ts src/hooks/useFightPromoter.ts)
-          git diff --binary --no-renames "$recap" "$released" -- "${files[@]}" > mma-promotion-artifacts/released.diff
-          git diff --binary --no-renames "$recap" HEAD -- "${files[@]}" > mma-promotion-artifacts/candidate.diff
-          diff -u mma-promotion-artifacts/{released,candidate}.diff
-          git diff --exit-code "$released" HEAD -- src/lib/fightPromoterRoutes.ts
-      - name: Preserve old fight saves and route each mode to its existing storage
-        run: |
-          node scripts/simFightIds.mjs 2>&1 | tee mma-promotion-artifacts/fighter-ids.log
-          node_modules/.bin/vitest run src/test/fightPromoterHomeResume.test.tsx --maxWorkers=1 2>&1 | tee mma-promotion-artifacts/resume.log
+          # The checked-out PR merge must preserve all four files as accepted
+          # on the target branch when this run was created.
+          [[ "$MMA_PR_BASE" =~ ^[0-9a-f]{40}$ ]]
+          git cat-file -e "${MMA_PR_BASE}^{commit}"
+          git merge-base --is-ancestor "$MMA_PR_BASE" HEAD
+          printf '%s\n' "$MMA_PR_BASE" > mma-promotion-artifacts/protected-baseline.txt
+          git diff --exit-code "$MMA_PR_BASE" HEAD -- src/lib/mmaPromotion.ts src/hooks/useMmaPromotion.ts src/lib/fightPromoter.ts src/hooks/useFightPromoter.ts
       - name: Type check and build
         id: build
         run: |
           node_modules/.bin/tsc --noEmit -p tsconfig.app.json 2>&1 | tee mma-promotion-artifacts/types.log
           npm run build 2>&1 | tee mma-promotion-artifacts/build.log
+      - name: Preserve old fight saves and route each mode to its existing storage
+        run: |
+          node scripts/simFightIds.mjs 2>&1 | tee mma-promotion-artifacts/fighter-ids.log
+          node_modules/.bin/vitest run src/test/fightPromoterHomeResume.test.tsx --maxWorkers=1 2>&1 | tee mma-promotion-artifacts/resume.log
       - name: MMA mounted outcomes distributions and effective controls
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: MMA_PROMOTION_CONTROL=all ONLY=simMmaPromotion node scripts/runAllSims.mjs 2>&1 | tee mma-promotion-artifacts/mma.log
