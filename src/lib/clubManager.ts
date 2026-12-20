@@ -64,6 +64,7 @@ import { bindReturn, departReturn, finishReturn, noteReturnTraining, returnAfter
 /* Round 1510: the shared night of a participant and the one match cups. Pure modules: no cycle. */
 import { nightsDoneAt, placeNights, tickingWeeksDone, tickingWeeksIn } from '@/lib/worldNights';
 import { addDays, dateKey, daysBetween, isoDate, parseIsoDate, type CalDate } from '@/lib/calDate';
+import { HISTORICAL_INTAKES } from '@/data/historicalIntakes';
 import { staysThisSummer, type VeteranTalk } from './clubManagerVeteran';
 import { reviewPotential, potentialReport, type PotentialReview } from './clubManagerPotential';
 import { majorInjuryLabel, matchInjuryLabel, modelMatchInjury, readMajorInjury, readMatchInjury, type MajorInjury, type MatchInjury } from '@/lib/clubManagerInjuries';
@@ -3895,6 +3896,7 @@ export interface CareerState {
   /** Round 95: live standings for every league that is not mine, by league id. */
   world?: Record<string, WorldLeague>;
   worldRoster?: WorldRosterState;
+  historicalIntake?: { edition: 1; active: boolean; joined: string[] };
   worldSeed?: number;
   /** Round 95: the full Champions League knockout bracket. */
   uclBracket?: UclTie[];
@@ -5990,7 +5992,9 @@ export function madeUpNationAt(name: string, place: NationPlace | null, eraId: s
 
 /** The country a market listing carries off a made up projected or ledger man at `club`; nothing for a real man. */
 function listedNation(p: ProjectedPlayer, club: string, eraId: string | undefined): Pick<MarketPlayer, 'nation'> {
-  const nation = p.g ? p.nation ?? madeUpNationAt(p.n, clubPlace(club, eraId), eraId) : undefined;
+  // Archive graduates have no entry in the opening nationality table.
+  const nation = p.g ? p.nation ?? madeUpNationAt(p.n, clubPlace(club, eraId), eraId)
+    : isHistoricEra(eraId) && p.worldRosterKey ? p.nation : undefined;
   return nation ? { nation } : {};
 }
 
@@ -10045,6 +10049,118 @@ export function yearsOn(career: CareerState): number {
   return Math.max(0, worldYear(career) - base);
 }
 
+/** Historical careers opt into an additional class of academy graduates.
+ * The season and club come from the archive. Future results, development and
+ * transfers still belong to this save. No historical move is replayed. */
+export function supportsHistoricalIntake(career: CareerState): boolean {
+  const held = career.historicalIntake;
+  return isHistoricEra(career.eraId) && eraRostersLoaded(career.eraId)
+    && career.startYear === eraById(career.eraId).startYear && !career.customClub
+    && (!career.worldRoster || !!worldRosterView(career))
+    && (held === undefined || (held?.edition === 1 && Array.isArray(held.joined) && typeof held.active === 'boolean'));
+}
+
+function intakeName(name: string) {
+  const folded = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  if (folded === 'son heung-min') return 'heung-min son';
+  if (folded === 'cristian pulisic') return 'christian pulisic';
+  return folded;
+}
+
+export function historicalClass(career: CareerState) {
+  if (!supportsHistoricalIntake(career)) return [];
+  const year = worldYear(career);
+  const entries = HISTORICAL_INTAKES.filter(row => row[0] === year);
+  if (!entries.length) return [];
+  const rosters = eraRostersRaw(career.eraId!);
+  const records = worldRosterView(career)?.records ?? [];
+  // Check the full opening world as well as moves made since. An earlier
+  // departure, a loan or retirement must never produce a second copy.
+  const blocked = new Set([
+    ...Object.values(rosters).flatMap(rows => rows.map(p => p.n)),
+    ...records.map(row => row.origin.name), ...career.squad.map(p => p.name),
+    ...(career.loanedOut ?? []).map(l => l.player.name), ...(career.freeAgents ?? []).map(p => p.name),
+    ...(career.retiredNames ?? []), ...(career.releasedNames ?? []), ...(career.goneNames ?? []),
+    ...(career.academy?.prospects ?? []).map(p => p.name),
+  ].map(intakeName));
+  return entries.flatMap(([season, club, name, age, position, nation, rating, ceiling]) => {
+    const joined = career.historicalIntake?.joined.includes(name) === true;
+    if (!rosters[club] || (!joined && blocked.has(intakeName(name)))) return [];
+    const owned = club === career.clubName;
+    const record = records.find(row => row.origin.name === name);
+    const value = customFounderValue(rating, career.eraId, age);
+    const player: CMPlayer = {
+      ...bakedToCMPlayer({ n: name, a: age, p: position, r: rating, v: value }),
+      nation, potential: ceiling, contractYears: 3, worldRosterSince: season - career.startYear!,
+      apps: 0, ratingSum: 0, cleanSheets: 0, seasonYellows: 0, seasonReds: 0,
+    };
+    const wage = wageFor(player);
+    player.wage = wage;
+    const reason = owned && !joined ? (career.squad.length >= 30 ? 'Make room in your 30-player squad.'
+      : wageBill(career) + wage > wageCapOf(career) ? 'Free up space in your wage budget.'
+      : foreignRegistrationRefusal(career, player)) : null;
+    return [{ season, club, name, owned, player, wage, joined, reason, owner: record?.owner }];
+  });
+}
+
+function registerHistoricalPlayer(career: CareerState, entry: ReturnType<typeof historicalClass>[number]): CareerState | null {
+  const held = career.historicalIntake;
+  if (!held?.active || entry.reason || entry.joined || held.joined.includes(entry.name)) return null;
+  const player = { ...entry.player, id: freeSquadId([...career.squad, ...(career.loanedOut ?? []).map(l => l.player)], entry.player.id) };
+  const { club, name } = entry;
+  // Use the same owner snapshot as the reserve intake. The ledger key follows
+  // sales, loans, changes of job, releases and retirement.
+  const result = recordWorldRosterTransfer({ ...career, clubName: club, squad: [player] }, {
+    from: club, to: club, player, kind: 'snapshot', since: player.worldRosterSince,
+  });
+  const signed = result.squad[0];
+  if (!signed.worldRosterKey || worldRosterOwner(result, signed.worldRosterKey) !== club) return null;
+  return {
+    ...career, worldRoster: result.worldRoster,
+    historicalIntake: { ...held, joined: [...held.joined, name] },
+    squad: entry.owned ? [...career.squad, signed] : career.squad,
+  };
+}
+
+function welcomeHistoricalClass(career: CareerState): CareerState {
+  if (!career.historicalIntake?.active || !supportsHistoricalIntake(career)) return career;
+  const entries = historicalClass(career).filter(p => !p.joined);
+  if (!entries.length) return career;
+  let next = career;
+  const news: string[] = [];
+  for (const entry of entries) {
+    if (entry.owned) {
+      news.unshift(`${entry.name} is ready for a contract. Open Historical arrivals in Squad this season.`);
+    } else {
+      const signed = registerHistoricalPlayer(next, entry);
+      if (!signed) continue;
+      next = signed;
+      news.push(`${entry.club} promoted ${entry.name} to the first team.`);
+    }
+  }
+  return news.length ? { ...next, aiHeadlines: [news.join(' '), ...next.aiHeadlines].slice(0, 8) } : next;
+}
+
+function intakeDeskOpen(career: CareerState) {
+  return !career.live && !career.sacked && !career.retired && !career.pendingSummary && !career.wilderness
+    && supportsHistoricalIntake(career);
+}
+
+export function setHistoricalIntake(career: CareerState, active: boolean): CareerState | null {
+  if (!intakeDeskOpen(career) || (career.historicalIntake?.active ?? false) === active
+    || (active && !HISTORICAL_INTAKES.some(([year]) => year >= worldYear(career)))) return null;
+  const next: CareerState = { ...career, historicalIntake: { edition: 1, active, joined: career.historicalIntake?.joined ?? [] } };
+  return active ? welcomeHistoricalClass(next) : next;
+}
+
+export function signHistoricalGraduate(career: CareerState, name: string): CareerState | null {
+  if (!intakeDeskOpen(career) || !career.historicalIntake?.active) return null;
+  const entry = historicalClass(career).find(row => row.name === name && row.owned);
+  if (!entry) return null;
+  const signed = registerHistoricalPlayer(career, entry);
+  return signed && { ...signed, aiHeadlines: [`${name} has signed a three-year deal at ${career.clubName}.`, ...signed.aiHeadlines].slice(0, 8) };
+}
+
 /** "2031-32", for anywhere a season number is shown. */
 export function worldSeasonLabel(career: CareerState): string {
   return seasonLabel(worldYear(career));
@@ -12110,7 +12226,8 @@ function completeSigning(
       potential: mp.potential, generated: mp.generated } : {}),
     /* Round 1520: a made up man keeps his mark and his country whatever world he was bought in (before the round
        a career with no world seed bought him unmarked). */
-    ...(mp.generated ? { generated: true, ...(mp.nation ? { nation: mp.nation } : {}) } : {}),
+    ...(mp.generated ? { generated: true } : {}),
+    ...(mp.nation && (mp.generated || (career.historicalIntake && mp.worldRosterKey)) ? { nation: mp.nation } : {}),
     /* Round 1600: a man I buy keeps the level his row carried (critic correction 7: his ceiling reads it). */
     ...(mp.lv === undefined ? {} : { lv: mp.lv }),
     onLoan: loan || undefined,
@@ -25258,6 +25375,7 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
   if (world?.rosterCareer && (worldRosterView(world.rosterCareer) || worldSeedOf(world.rosterCareer) !== undefined)) {
     state.season = world.rosterCareer.season;
     state.startYear = world.rosterCareer.startYear;
+    if (world.rosterCareer.historicalIntake) state.historicalIntake = plainCopy(world.rosterCareer.historicalIntake);
     if (world.rosterCareer.worldRoster !== undefined) state.worldRoster = plainCopy(world.rosterCareer.worldRoster);
     if (world.rosterCareer.worldSeed !== undefined) state.worldSeed = world.rosterCareer.worldSeed;
   }
@@ -29182,7 +29300,7 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
     adjustments: Math.round((state.budget - openingBeforeAdjustments) * 100) / 100,
     opening: state.budget,
   };
-  return snapshotWorldRosterClub(state, state.clubName);
+  return welcomeHistoricalClass(snapshotWorldRosterClub(state, state.clubName));
 }
 
 /* ================================================================== */

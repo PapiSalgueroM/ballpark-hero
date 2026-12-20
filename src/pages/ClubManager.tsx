@@ -107,6 +107,7 @@ const PlayerCardScreen = lazy(() => import('@/components/club-manager/PlayerCard
 import { CmCardsProvider, useCmCards } from '@/components/club-manager/CmCards';
 const SquadScreen = lazy(() => import('@/components/club-manager/SquadScreen').then(m => ({ default: m.SquadScreen })));
 const ContractsCard = lazy(() => import('@/components/club-manager/ContractsCard').then(m => ({ default: m.ContractsCard })));
+const HistoricalArrivals = lazy(() => import('@/components/club-manager/HistoricalArrivals').then(m => ({ default: m.HistoricalArrivals })));
 const PremierLeagueReserves = lazy(() => import('@/components/club-manager/PremierLeagueReserves').then(m => ({ default: m.PremierLeagueReserves })));
 const TacticsScreen = lazy(() => import('@/components/club-manager/TacticsScreen').then(m => ({ default: m.TacticsScreen })));
 const TransferScreen = lazy(() => import('@/components/club-manager/TransferScreen').then(m => ({ default: m.TransferScreen })));
@@ -1384,6 +1385,8 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
           <div className="space-y-3">
             <button type="button" className="min-h-11 w-full rounded-xl border border-border bg-card px-3 text-sm font-semibold hover:border-primary"
               onClick={() => setDeskJump(n => n + 1)}>Contracts · Renew or extend a deal</button>
+            {isHistoricEra(c.eraId) && <ScreenLoading><HistoricalArrivals career={c} onCommit={g.commitClubAction}
+              onSearch={query => { setTransferSearch({ mode: 'buy', query }); g.setActiveTab('transfers'); }} /></ScreenLoading>}
             {c.premierLeagueReserves && <ScreenLoading><PremierLeagueReserves career={c} onCommit={g.commitClubAction} /></ScreenLoading>}
             <ScreenLoading><SquadScreen market={g.market}
               onSearchTransfers={target => { setTransferSearch(target); g.setActiveTab('transfers'); }}
