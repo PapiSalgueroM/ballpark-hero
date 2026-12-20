@@ -26,7 +26,7 @@ const heldFiles = [...Object.values(forms), 'src/test/reportDraftLifecycle.test.
   'src/test/reportDetails.test.tsx', 'src/test/reportContext.test.ts',
   'src/lib/reportContext.ts', 'src/components/game/reportKinds.ts', 'vitest.config.ts'];
 const hookFile = 'src/hooks/useReportDraftLifecycle.ts';
-if (MODE === 'fixed') heldFiles.push(hookFile);
+if (MODE === 'fixed') heldFiles.push(hookFile, 'src/components/game/ReportDetail.tsx', 'src/lib/reportReasons.ts');
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const sourceBefore = Object.fromEntries(heldFiles.map(file => [file, Buffer.from(fs.readFileSync(path.join(ROOT, file), 'utf8').replace(/\r\n/g, '\n'))]));
 assert.equal(hash(sourceBefore['src/test/reportDraftLifecycle.test.tsx']), 'ca6774ec49cdf7fe4d64aff59deebab94bc43f9925833c4f7a9d8a631dca3255', 'The admitted fourteen-case test body is frozen');
@@ -132,8 +132,11 @@ function recoverOriginalForms() {
         { name: 'picker fallback', fixed: "          game_type: affectedGame || 'site',\n", original: "          game_type: 'site',\n" },
       ] : []),
       { name: 'prompt imports',
-        fixed: "import { ReportDetail, ReportAttachments" + (spec.field === 'kind' ? ', ReportGamePicker' : '') + " } from '@/components/game/ReportDetail';\nimport { reportGroup } from '@/lib/reportReasons';\nimport { useRef, useState } from 'react';",
+        fixed: "import { ReportDetail, ReportAttachments" + (spec.field === 'kind' ? ', ReportGamePicker' : '') + ", ReportSteps } from '@/components/game/ReportDetail';\nimport { emptyReportSteps, reportDescription, reportGroup } from '@/lib/reportReasons';\nimport { useRef, useState } from 'react';",
         original: "import { useRef, useState } from 'react';" },
+      { name: 'steps draft', fixed: "  const [details, setDetails] = useState('');\n  const [steps, setSteps] = useState(emptyReportSteps);", original: "  const [details, setDetails] = useState('');" },
+      { name: 'steps message', fixed: `const description = reportDescription(${spec.field}, text, steps);`, original: `const description = [${spec.field}, text].filter(Boolean).join(': ');` },
+      { name: 'steps editor', fixed: `<ReportSteps reason={${spec.field}} value={steps} onChange={value => { markDraftChanged(); setSteps(value); }} />\n              <ReportAttachments`, original: '<ReportAttachments' },
       { name: 'dialog height', fixed: 'className="max-h-[90dvh] max-w-sm overflow-y-auto"', original: 'className="max-w-sm"' },
       { name: 'attachment state', fixed: '  const [includeDetails, setIncludeDetails] = useState(true);\n  const [details, setDetails]', original: '  const [details, setDetails]' },
       { name: 'attachment choice', fixed: "              <ReportAttachments checked={includeDetails} pending={status === 'loading'} onChange={value => { markDraftChanged(); setIncludeDetails(value); }} />\n              {status === 'error' && (", original: "              {status === 'error' && (" },
@@ -156,7 +159,7 @@ function recoverOriginalForms() {
         original: "  const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');\n" },
       { name: 'pending submission entry', fixed: '    const submission = beginSubmission();\n    if (!submission) return;\n', original: "    setStatus('loading');\n" },
       { name: 'successful completion and reset',
-        fixed: `      completeSubmission(submission, () => {\n        ${spec.setter}('');\n${spec.field === 'kind' ? "        setAffectedGame('');\n" : ''}        setDetails('');\n      });\n`,
+        fixed: `      completeSubmission(submission, () => {\n        ${spec.setter}('');\n${spec.field === 'kind' ? "        setAffectedGame('');\n" : ''}        setDetails('');\n        setSteps(emptyReportSteps);\n      });\n`,
         original: `      setStatus('success');\n      setTimeout(() => {\n        setOpen(false);\n        setStatus('idle');\n        ${spec.setter}('');\n        setDetails('');\n      }, 1500);\n` },
       { name: 'failed completion', fixed: '      failSubmission(submission);\n', original: "      setStatus('error');\n" },
       { name: 'trigger opening', fixed: '        onClick={() => changeOpen(true)}\n', original: '        onClick={() => setOpen(true)}\n' },

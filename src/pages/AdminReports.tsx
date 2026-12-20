@@ -13,7 +13,7 @@ import { ReportDateFilter } from '@/components/admin/ReportDateFilter';
 import { allReportDates, hasReportDates, reportMinute, withinReportDates } from '@/lib/reportWindow';
 import { gameScreenSummary } from '@/lib/gameScreenSummary';
 import { groupFooterReports } from '@/lib/reportOverview';
-import { reportReason } from '@/lib/reportReasons';
+import { hasReportSteps, reportReason } from '@/lib/reportReasons';
 import { cn } from '@/lib/utils';
 import { Helmet } from 'react-helmet-async';
 import { toast } from 'sonner';
@@ -194,10 +194,16 @@ const AdminReports = () => {
       if (report.priority == null) update.is('priority', null);
       else update.eq('priority', report.priority);
     }
-    if (field === 'status' && 'duplicate_of' in report) {
-      update.eq('status', report.status).eq('reopen_count', report.reopen_count);
-      if (report.duplicate_of) update.eq('duplicate_of', report.duplicate_of);
-      else update.is('duplicate_of', null);
+    if (field === 'status') {
+      // Respect the state the reviewer saw at each schema version. An old
+      // open tab must not close a report someone else just investigated.
+      if (report.status != null) update.eq('status', report.status);
+      else update.eq('resolved', report.resolved);
+      if ('reopen_count' in report) update.eq('reopen_count', report.reopen_count);
+      if ('duplicate_of' in report) {
+        if (report.duplicate_of) update.eq('duplicate_of', report.duplicate_of);
+        else update.is('duplicate_of', null);
+      }
     }
     const { data, error } = await update;
     if (error) {
@@ -205,7 +211,7 @@ const AdminReports = () => {
       return false;
     }
     if (!data?.length) {
-      say(report.id, field, field === 'priority' || (field === 'status' && 'duplicate_of' in report)
+      say(report.id, field, field === 'priority' || field === 'status'
         ? 'Not saved. Reload this report to check for another reviewer’s changes.'
         : 'Not saved: the database took nothing. Are you still signed in as admin?');
       return false;
@@ -307,7 +313,8 @@ const AdminReports = () => {
       if (withReview && reviewFilter === 'verified' && !report.verified_at) return false;
       if (withReview && reviewFilter === 'pending' && (statusOf(report) !== 'fixed' || report.verified_at)) return false;
       if (priorityFilter !== 'all' && (priorityOf(report) ?? 'unranked') !== priorityFilter) return false;
-      if (reportType !== 'all' && report.description.startsWith('Idea:') !== (reportType === 'ideas')) return false;
+      if (reportType === 'steps' && !hasReportSteps(report.description)) return false;
+      if ((reportType === 'ideas' || reportType === 'other') && report.description.startsWith('Idea:') !== (reportType === 'ideas')) return false;
       if (emailStatusFilter !== 'all' && emailStatusOf(report.emailed) !== emailStatusFilter) return false;
       if (words.length === 0) return true;
       const progress = gameScreenSummary(report.game_type, report.game_context);
@@ -457,6 +464,7 @@ const AdminReports = () => {
               className="mt-1 block min-h-11 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground"
             >
               <option value="all">All report types</option>
+              <option value="steps">With steps to reproduce</option>
               <option value="ideas">Ideas</option>
               <option value="other">Other reports</option>
             </select>
@@ -666,7 +674,7 @@ const AdminReports = () => {
                     </Link>
                   )}
                 </div>
-                <p className="text-sm text-foreground break-words">{report.description}</p>
+                <p className="whitespace-pre-wrap break-words text-sm text-foreground">{report.description}</p>
                 {progress && <section aria-label={progress.title} className="mt-2 rounded-lg border border-border bg-background px-3 py-2 text-xs">
                   <p className="font-semibold">{progress.heading}</p>
                   {progress.details && <p className="mt-1 leading-relaxed text-muted-foreground">{progress.details}</p>}

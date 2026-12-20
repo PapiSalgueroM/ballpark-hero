@@ -168,6 +168,28 @@ describe('admin report queue', () => {
     expect(db.write).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    { schema: 'open and closed', row: { id: 'old', description: 'Stalled after signing', created_at: defaults.created_at, game_type: 'site', resolved: false },
+      checks: [['eq', 'resolved', false]] },
+    { schema: 'triage', row: contract, checks: [['eq', 'status', 'new']] },
+    { schema: 'reopening', row: { ...contract, reopen_count: 2, reopened_at: defaults.created_at },
+      checks: [['eq', 'status', 'new'], ['eq', 'reopen_count', 2]] },
+    { schema: 'duplicate links', row: { ...contract, reopen_count: 0, duplicate_of: null },
+      checks: [['eq', 'status', 'new'], ['eq', 'reopen_count', 0], ['is', 'duplicate_of', null]] },
+  ])('refuses a stale status change with the $schema schema', async ({ row, checks }) => {
+    serve([row]);
+    db.write.mockResolvedValueOnce({ data: [], error: null });
+    openQueue();
+    const card = within((await screen.findByText(row.description)).closest('[data-report]') as HTMLElement);
+    const status = card.getByRole('combobox', { name: 'Status' });
+    fireEvent.change(status, { target: { value: 'fixed' } });
+    await waitFor(() => expect(card.getByRole('status')).toHaveTextContent('Reload this report'));
+    expect(db.where.mock.calls).toEqual(checks.map(check => [row.id, ...check]));
+    expect(status).toHaveValue('new');
+    expect(status).not.toHaveAttribute('aria-disabled', 'true');
+    expect(db.write).toHaveBeenCalledOnce();
+  });
+
   it('uses the newly saved priority as the next condition when clearing a rank', async () => {
     serve([scoring]);
     openQueue();
@@ -281,6 +303,27 @@ describe('admin report queue', () => {
     expect(db.write).toHaveBeenCalledWith('club-1', expect.objectContaining({ status: 'fixed', resolved: true }));
     fireEvent.click(status.getByRole('button', { name: 'Fixed (1)' }));
     expect(screen.getByText('Players left for free')).toBeVisible();
+  });
+
+  it('finds submitted steps in older pages and reconciles filtered counts with search and status', async () => {
+    const full = 'Gameplay: Frozen screen\n\nSteps to reproduce\n1. Finish a shootout\n2. Continue\n\nExpected result\nNew season\n\nHow often\nEvery time';
+    const old = Array.from({ length: 1010 }, (_, i) => ({ ...contract, id: 'older-' + i, description: 'Bug: No steps to reproduce ' + i }));
+    serve([...old, { ...contract, description: full }, { ...archive, description: full.replace('shootout', 'match') },
+      { ...scoring, description: 'Bug: A second issue\n\nExpected result\nNew season' }]);
+    openQueue();
+    await screen.findByText('Bug: No steps to reproduce 0', {}, { timeout: 10000 });
+    const type = screen.getByRole('combobox', { name: 'Report type' });
+    fireEvent.change(type, { target: { value: 'steps' } });
+    const status = within(screen.getByRole('group', { name: 'Filter by status' }));
+    expect(status.getByRole('button', { name: 'All (2)' })).toBeVisible();
+    expect(status.getByRole('button', { name: 'Open (1)' })).toBeVisible();
+    expect(screen.getByText(/Frozen screen/)).toHaveClass('whitespace-pre-wrap');
+    expect(screen.getByText(/Frozen screen/).textContent).toBe(full);
+    expect(screen.queryByText(/A second issue/)).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search reports' }), { target: { value: 'shootout every time' } });
+    expect(status.getByRole('button', { name: 'All (1)' })).toBeVisible();
+    expect(status.getByRole('button', { name: 'Fixed (0)' })).toBeVisible();
+    expect(db.write).not.toHaveBeenCalled();
   });
 
   it('combines report type and email status with search and the active queue', async () => {

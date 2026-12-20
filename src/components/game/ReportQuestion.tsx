@@ -1,5 +1,5 @@
-import { ReportDetail, ReportAttachments } from '@/components/game/ReportDetail';
-import { reportGroup } from '@/lib/reportReasons';
+import { ReportDetail, ReportAttachments, ReportSteps } from '@/components/game/ReportDetail';
+import { emptyReportSteps, reportDescription, reportGroup } from '@/lib/reportReasons';
 import { useRef, useState } from 'react';
 import { Flag, Loader2, CheckCircle } from 'lucide-react';
 import {
@@ -33,6 +33,7 @@ const ReportQuestion = ({ gameType, gameContext = {}, kinds = REPORT_REASONS }: 
   const [reason, setReason] = useState('');
   const [includeDetails, setIncludeDetails] = useState(true);
   const [details, setDetails] = useState('');
+  const [steps, setSteps] = useState(emptyReportSteps);
   const { open, status, changeOpen, markDraftChanged, beginSubmission, completeSubmission, failSubmission } = useReportDraftLifecycle();
 
   const handleSubmit = async () => {
@@ -42,7 +43,7 @@ const ReportQuestion = ({ gameType, gameContext = {}, kinds = REPORT_REASONS }: 
     if (!submission) return;
     try {
       const supabase = await loadSupabase();
-      const description = [reason, text].filter(Boolean).join(': ');
+      const description = reportDescription(reason, text, steps);
       const context = buildReportContext(gameContext, 'game-report-button', includeDetails);
       // Preferred path: the report-relay edge function stores the report AND
       // emails it to the owner's inbox. If the function is unreachable, fall
@@ -67,6 +68,7 @@ const ReportQuestion = ({ gameType, gameContext = {}, kinds = REPORT_REASONS }: 
       completeSubmission(submission, () => {
         setReason('');
         setDetails('');
+        setSteps(emptyReportSteps);
       });
     } catch {
       failSubmission(submission);
@@ -148,6 +150,7 @@ const ReportQuestion = ({ gameType, gameContext = {}, kinds = REPORT_REASONS }: 
                 className="w-full rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary resize-none"
               />
 
+              <ReportSteps reason={reason} value={steps} onChange={value => { markDraftChanged(); setSteps(value); }} />
               <ReportAttachments checked={includeDetails} pending={status === 'loading'} onChange={value => { markDraftChanged(); setIncludeDetails(value); }} />
               {status === 'error' && (
                 <p role="alert" className="text-xs text-destructive">Something went wrong. Try again.</p>

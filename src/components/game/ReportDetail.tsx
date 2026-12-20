@@ -1,5 +1,6 @@
 import { CATEGORIES } from '@/data/gameRegistry';
-import { reportGroup, reportPrompt, reportSubtypes } from '@/lib/reportReasons';
+import { reportFrequencies, reportGroup, reportPrompt, reportSubtypes, supportsReportSteps, type ReportStepsDraft } from '@/lib/reportReasons';
+import { ListOrdered, Minus, Plus } from 'lucide-react';
 
 export function ReportDetail({ value, onChange }: { value: string; onChange: (reason: string) => void }) {
   const group = reportGroup(value);
@@ -19,6 +20,42 @@ export function ReportDetail({ value, onChange }: { value: string; onChange: (re
       <p id="report-prompt" aria-live="polite">{reportPrompt(value)}</p>
     </div>
   );
+}
+
+export function ReportSteps({ reason, value, onChange }: {
+  reason: string; value: ReportStepsDraft; onChange: (next: ReportStepsDraft) => void;
+}) {
+  if (!supportsReportSteps(reason)) return null;
+  const field = 'mt-1 block w-full rounded-lg border border-border bg-background px-3 py-2 text-sm font-normal text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-primary';
+  return <div className="grid grid-cols-1 rounded-xl border border-border bg-card">
+    <button type="button" aria-expanded={value.include}
+      className="flex min-h-11 items-center gap-2 px-3 py-2 text-left text-sm font-medium text-foreground"
+      onClick={() => onChange({ ...value, include: !value.include })}>
+      <ListOrdered className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+      {value.include ? 'Exclude steps from report' : 'Add steps to reproduce'}
+      {value.include ? <Minus className="ml-auto h-4 w-4" aria-hidden /> : <Plus className="ml-auto h-4 w-4" aria-hidden />}
+    </button>
+    {value.include && <div className="space-y-3 px-3 pb-3 text-xs">
+      <p className="text-muted-foreground">Optional. These answers are part of your message, even with game and browser details off.</p>
+      <label className="block font-medium">Steps to reproduce
+        <textarea rows={3} maxLength={800} value={value.steps} className={field}
+          placeholder="Start with the screen you opened. List what you did in order."
+          onChange={e => onChange({ ...value, steps: e.target.value })} />
+      </label>
+      <label className="block font-medium">Expected result
+        <textarea rows={2} maxLength={400} value={value.expected} className={field}
+          placeholder="What should have happened?"
+          onChange={e => onChange({ ...value, expected: e.target.value })} />
+      </label>
+      <label className="block font-medium">How often does it happen?
+        <select value={value.frequency} className={field + ' min-h-11'}
+          onChange={e => onChange({ ...value, frequency: e.target.value })}>
+          <option value="">Not sure</option>
+          {reportFrequencies.map(option => <option key={option}>{option}</option>)}
+        </select>
+      </label>
+    </div>}
+  </div>;
 }
 
 export function ReportAttachments({ checked, onChange, pending }: {

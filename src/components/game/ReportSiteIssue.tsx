@@ -1,5 +1,5 @@
-import { ReportDetail, ReportAttachments, ReportGamePicker } from '@/components/game/ReportDetail';
-import { reportGroup } from '@/lib/reportReasons';
+import { ReportDetail, ReportAttachments, ReportGamePicker, ReportSteps } from '@/components/game/ReportDetail';
+import { emptyReportSteps, reportDescription, reportGroup } from '@/lib/reportReasons';
 import { useRef, useState } from 'react';
 import { Bug, Loader2, CheckCircle } from 'lucide-react';
 import { REPORT_KINDS_SITEWIDE } from '@/components/game/reportKinds';
@@ -41,6 +41,7 @@ export function ReportSiteIssue() {
   const [affectedGame, setAffectedGame] = useState('');
   const [includeDetails, setIncludeDetails] = useState(true);
   const [details, setDetails] = useState('');
+  const [steps, setSteps] = useState(emptyReportSteps);
   const { open, status, changeOpen, markDraftChanged, beginSubmission, completeSubmission, failSubmission } = useReportDraftLifecycle();
 
   const handleSubmit = async () => {
@@ -48,7 +49,7 @@ export function ReportSiteIssue() {
     if (!text || status === 'loading') return;
     const submission = beginSubmission();
     if (!submission) return;
-    const description = [kind, text].filter(Boolean).join(': ');
+    const description = reportDescription(kind, text, steps);
     const context = buildReportContext({}, 'footer-report-button', includeDetails, affectedGame);
     try {
       const supabase = await loadSupabase();
@@ -73,6 +74,7 @@ export function ReportSiteIssue() {
         setKind('');
         setAffectedGame('');
         setDetails('');
+        setSteps(emptyReportSteps);
       });
     } catch {
       failSubmission(submission);
@@ -152,6 +154,7 @@ export function ReportSiteIssue() {
                 className="w-full rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary resize-none"
               />
 
+              <ReportSteps reason={kind} value={steps} onChange={value => { markDraftChanged(); setSteps(value); }} />
               <ReportAttachments checked={includeDetails} pending={status === 'loading'} onChange={value => { markDraftChanged(); setIncludeDetails(value); }} />
               {status === 'error' && (
                 <p role="alert" className="text-xs text-destructive">Something went wrong. Try again.</p>

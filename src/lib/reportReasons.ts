@@ -35,3 +35,27 @@ export function reportReason(description: string): string {
   const prefix = split > 0 ? description.slice(0, split) : '';
   return known.has(prefix) ? prefix : NO_REASON;
 }
+
+export const emptyReportSteps = { include: false, steps: '', expected: '', frequency: '' };
+export type ReportStepsDraft = typeof emptyReportSteps;
+export const reportFrequencies = ['Once', 'Sometimes', 'Every time'] as const;
+export const supportsReportSteps = (reason: string) => reportGroup(reason) === 'Bug' || reason === 'Wrong answer';
+
+// These are the player's own words, kept in the plain text report on both
+// delivery paths. The 500 + 800 + 400 character fields leave room for labels
+// under the relay and database limit of 2,000. Never attach a hidden draft.
+const stepsHeader = '\n\nSteps to reproduce\n';
+export function reportDescription(reason: string, text: string, draft: ReportStepsDraft): string {
+  let message = [reason, text.trim()].filter(Boolean).join(': ');
+  if (!draft.include || !supportsReportSteps(reason)) return message;
+  if (draft.steps.trim()) message += stepsHeader + draft.steps.trim();
+  if (draft.expected.trim()) message += '\n\nExpected result\n' + draft.expected.trim();
+  if (draft.frequency) message += '\n\nHow often\n' + draft.frequency;
+  return message;
+}
+
+/** Plain-text hint for finding reports, never treated as verified evidence. */
+export function hasReportSteps(description: string): boolean {
+  return supportsReportSteps(reportReason(description)) && description.includes(stepsHeader)
+    && !!description.split(stepsHeader)[1].split('\n')[0].trim();
+}
