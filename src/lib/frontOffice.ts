@@ -277,12 +277,14 @@ export function initLeague(rng: () => number = Math.random, opts: InitLeagueOpti
        cut draws no random numbers, so the deal above is the same either way */
     const gm = opts.userTeam;
     if (gm) for (const t of Object.values(teams)) if (t.abbr !== gm) cutDownToMax(t, league.freeAgents);
-    if (opts.includeVerifiedRosterUpdates) applyVerifiedOpeningRosterUpdates(league);
+    if (opts.includeVerifiedRosterUpdates) applyOpeningTradeRules(league);
   }
   return league;
 }
 
-function applyVerifiedOpeningRosterUpdates(league: LeagueState): void {
+// Apply the receiving club's trade restrictions to a verified change of team.
+// No simulated trade price, cut, dead cap charge or free agency event is recorded.
+function applyOpeningTradeRules(league: LeagueState): void {
   if (league.season !== 2026) return;
   /* The roster release tracks GSIS 00-0034675 from ATL (Week 4) to JAX (Week 15).
      https://github.com/nflverse/nflverse-data/releases/download/rosters/roster_2026.csv
@@ -292,12 +294,12 @@ function applyVerifiedOpeningRosterUpdates(league: LeagueState): void {
   const jaguars = league.teams.JAX;
   const player = falcons.players.find(p => p.openingRatingEvidence?.originKey === 'ATL|Jessie Bates|DB');
   const name = 'Jessie Bates III';
-  if (!player || nflActiveRoster(jaguars).length >= DEEP_ROSTER_MAX
+  if (!player || tradeRefusal(jaguars, player.id) || nflActiveRoster(jaguars).length >= DEEP_ROSTER_MAX
     || capRoom(jaguars, league.cap) < player.salary
     || nflActiveRoster(falcons).filter(p => p.pos === 'DB').length <= STARTER_SLOTS.DB
     || leagueNames(league).has(name)) return;
 
-  falcons.players = falcons.players.filter(p => p.id !== player.id);
+  falcons.players = falcons.players.filter(p => p !== player);
   player.name = name;
   jaguars.players.push(player);
 }
