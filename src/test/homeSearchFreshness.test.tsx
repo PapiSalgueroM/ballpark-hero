@@ -552,8 +552,16 @@ it.each([false, true])('restores the Soccer hub link with its catalogue expanded
     expect(screen.getByRole('heading', { name: 'Soccer Games' })).toBeVisible();
     expect(screen.getByLabelText('Current anchor')).toBeEmptyDOMElement();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Go back' }));
-    await waitFor(() => expect(screen.getByLabelText('Current anchor')).toHaveTextContent('#sport-soccer'));
+    // Browser history traversal completes asynchronously. Flush the router
+    // render triggered by the real popstate before asserting restored focus.
+    const back = screen.getByRole('button', { name: 'Go back' });
+    await act(async () => {
+      const traversal = new Promise<PopStateEvent>(resolve => window.addEventListener('popstate', resolve, { once: true }));
+      fireEvent.click(back);
+      await traversal;
+    });
+    expect(window.location.hash).toBe('#sport-soccer');
+    expect(screen.getByLabelText('Current anchor')).toHaveTextContent('#sport-soccer');
     expect(opener()).toHaveFocus();
     expect(opener()).toHaveAccessibleName('Soccer hub');
     expect(more()).toHaveAttribute('aria-expanded', String(expanded));
@@ -636,6 +644,45 @@ it('keeps the sport heading when native history reuses the initial key for a dif
     expect(scrollTo).not.toHaveBeenCalled();
   } finally {
     window.history.replaceState(originalState, '', originalUrl);
+  }
+});
+
+it.each([
+  { type: 'reload', hash: '#sport-rugby', wheel: false, target: true },
+  { type: 'reload', hash: '#home-dailies', wheel: false, target: true },
+  { type: 'reload', hash: '#sport-rugby', wheel: true, target: false },
+  { type: 'back_forward', hash: '#sport-rugby', wheel: false, target: false },
+  { type: 'reload', hash: '', wheel: false, target: false },
+])('restores a late home section on $type $hash without overriding manual scroll ($wheel)', async ({ type, hash, wheel, target }) => {
+  const url = location.href;
+  const initialState = window.history.state;
+  const original = Object.getOwnPropertyDescriptor(performance, 'getEntriesByType');
+  const scrollTo = vi.fn();
+  vi.stubGlobal('scrollTo', scrollTo);
+  vi.stubGlobal('requestAnimationFrame', vi.fn(() => 1));
+  sessionStorage.setItem('home-scroll-y', '860');
+  window.history.replaceState(null, '', '/' + hash);
+  Object.defineProperty(performance, 'getEntriesByType', { configurable: true, value: () => [{ type }] });
+  try {
+    const view = render(<MemoryRouter initialEntries={['/' + hash]}><div id="root"><ScrollToTop /></div></MemoryRouter>);
+    if (wheel) fireEvent.wheel(window);
+    const heading = document.createElement('h2');
+    heading.id = hash.slice(1) || 'sport-rugby';
+    heading.scrollIntoView = vi.fn();
+    const root = view.container.querySelector('#root')!;
+    root.append(heading);
+    await Promise.resolve();
+    root.append(document.createElement('div'));
+    await Promise.resolve();
+    expect(heading.scrollIntoView).toHaveBeenCalledTimes(target ? 1 : 0);
+    if (target) expect(heading.scrollIntoView).toHaveBeenCalledWith({ block: 'start', behavior: 'instant' });
+    if (type === 'back_forward' || !hash) expect(scrollTo).toHaveBeenCalledWith(0, 860);
+    else expect(scrollTo).not.toHaveBeenCalled();
+  } finally {
+    if (original) Object.defineProperty(performance, 'getEntriesByType', original);
+    else Reflect.deleteProperty(performance, 'getEntriesByType');
+    window.history.replaceState(initialState, '', url);
+    sessionStorage.removeItem('home-scroll-y');
   }
 });
 

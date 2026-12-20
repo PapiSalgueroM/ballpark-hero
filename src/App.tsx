@@ -282,7 +282,11 @@ export const ScrollToTop = () => {
       const knownAnchor = picksShelf || homeAnchor === "browse-sports" || /^home-(game-picks|dailies|career-sims)$/.test(homeAnchor) || /^sport-[a-z0-9]+$/.test(homeAnchor);
       if (openShelf || (initial && knownAnchor)) {
         const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
-        if (openShelf || navigation?.type === "navigate" || (y <= 0 && navigation?.type !== "back_forward")) {
+        // A lazy catalogue can mount after the timed pixel restore ends.
+        // On an explicit reload, follow the named section as on first visit.
+        // A history traversal still restores the position the player left.
+        if (openShelf || navigation?.type === "navigate" || navigation?.type === "reload"
+          || (y <= 0 && navigation?.type !== "back_forward")) {
           // Home may mount after this effect. Its heading carries the
           // sticky header scroll margin for each viewport.
           const root = document.getElementById("root")!;
