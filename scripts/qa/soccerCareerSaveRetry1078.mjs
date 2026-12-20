@@ -30,7 +30,7 @@ const sourceFiles = [
   'src/index.css', 'src/assets/fonts/fonts.css', 'scripts/lib/captureShippedFonts.mjs',
   ...fontSources.map(font => `src/assets/fonts/${font.name}.woff2`),
   'src/pages/SoccerCareer.tsx', 'src/components/soccer-career/TrainingPanel.tsx',
-  'src/lib/soccerCareerEngine.ts', 'src/lib/soccerCareerSave.ts', 'src/hooks/usePracticeClock.ts',
+  'src/lib/soccerCareerEngine.ts', 'src/lib/soccerCareerSave.ts', 'src/lib/soccerCareerSaveReceipt.ts', 'src/hooks/usePracticeClock.ts',
   'src/components/soccer-career/TrainingFeedback.module.css', 'src/components/ui/sonner.tsx',
   'src/App.tsx', 'index.html', 'scripts/qa/soccerCareerSaveRetry1078.mjs',
 ];
@@ -40,7 +40,7 @@ fs.mkdirSync(OUT, { recursive: true });
 const save = () => fs.writeFileSync(path.join(OUT, 'report.json'), JSON.stringify(report, null, 2));
 const { chromium } = await import('../lib/playwrightLoader.mjs');
 const { build } = await import('esbuild');
-const baseline = await build({ absWorkingDir: ROOT, stdin: { contents: "export { initCareer, FALLBACK_CLUBS, repairCareer, applyTrainingResult, trainingAvailable } from './src/lib/soccerCareerEngine'; export { isSoccerCareerSave, SOCCER_CAREER_SAVE_VERSION, serializeSoccerCareerSave } from './src/lib/soccerCareerSave';", resolveDir: ROOT }, bundle: true, write: false, format: 'esm', platform: 'node', alias: { '@': path.join(ROOT, 'src') }, logLevel: 'silent' });
+const baseline = await build({ absWorkingDir: ROOT, stdin: { contents: "export { initCareer, FALLBACK_CLUBS, repairCareer, applyTrainingResult, trainingAvailable } from './src/lib/soccerCareerEngine'; export { isSoccerCareerSave, SOCCER_CAREER_SAVE_VERSION, serializeSoccerCareerSave } from './src/lib/soccerCareerSave'; export { readSoccerCareerReceipt, soccerCareerReceiptKey, startCareerVisit } from './src/lib/soccerCareerSaveReceipt';", resolveDir: ROOT }, bundle: true, write: false, format: 'esm', platform: 'node', alias: { '@': path.join(ROOT, 'src') }, logLevel: 'silent' });
 const engine = await import('data:text/javascript;base64,' + Buffer.from(baseline.outputFiles[0].text).toString('base64'));
 report.baseline = { sha256: digest(baseline.outputFiles[0].text), mode: 'Unmodified actual engine initialization, repair and training reward reducer; actual built app in browser' };
 const initial = engine.initCareer('Native Save Retry', 'England', 'ST', '2020-24', { pace: 70, shooting: 70, passing: 70, dribbling: 70, defending: 70, physical: 70, reflexes: 70 }, 70, 2020, engine.FALLBACK_CLUBS, undefined, 90);
@@ -162,7 +162,10 @@ try {
     const button = name => page.getByRole('button', { name, exact: true });
     const warning = () => page.locator('[data-soccer-save-status="failed"]');
     const training = () => page.getByRole('dialog', { name: 'Training ground', exact: true });
-    const state = () => page.evaluate(key => ({ bytes: localStorage.getItem(key), ...window.__saveRetry }), SAVE_KEY);
+    const receiptKey = engine.soccerCareerReceiptKey(SAVE_KEY);
+    const state = () => page.evaluate(([key, receipt]) => ({
+      bytes: localStorage.getItem(key), receipt: localStorage.getItem(receipt), ...window.__saveRetry,
+    }), [SAVE_KEY, receiptKey]);
     const tick = ms => page.clock.runFor(ms);
     const screenshot = async stage => { const file = `${id}-${stage}.png`; await page.screenshot({ path: path.join(OUT, file), animations: 'disabled' }); row.screenshots.push(file); save(); };
     const activate = async (locator, navigate = true) => {
@@ -207,6 +210,7 @@ try {
       await activate(button('Bank the session'), false); await warning().waitFor(); await tick(500);
       const failed = await state(), attempts = failed.writes.filter(write => write.key === SAVE_KEY && write.refused);
       assert.equal(attempts.length, 1, 'Bank makes one refused autosave attempt');
+      assert.equal(failed.receipt, loaded.receipt, 'Failed autosave does not claim new progress');
       assert.deepEqual(JSON.parse(attempts[0].value), expected, 'Refused write contains the exact earned engine reward');
       assert.equal(failed.bytes, loaded.bytes, 'Failed save preserves old bytes');
       assert(await button('Back to your career').isVisible(), 'Earned practice remains banked in memory');
@@ -230,6 +234,7 @@ try {
       let geometry = await warningGeometry(page); checkWarning(geometry); row.geometry.push({ stage: 'player navigates to persistent retry', ...geometry });
       const beforeRetry = await state(); await activate(button('Retry save'), false); await tick(100);
       const refusedAgain = await state();
+      assert.equal(refusedAgain.receipt, loaded.receipt, 'Refused retry preserves the original receipt');
       assert.equal(refusedAgain.writes.length, beforeRetry.writes.length + 1, 'Retry performs exactly one write');
       assert.equal(refusedAgain.writes.at(-1).key, SAVE_KEY); assert.equal(refusedAgain.writes.at(-1).refused, true);
       assert.deepEqual(JSON.parse(refusedAgain.writes.at(-1).value), expected, 'Refused retry retains the current earned career');
@@ -262,10 +267,16 @@ try {
       await page.evaluate(() => { window.__saveRetry.refuse = false; });
       const beforeSuccess = await state(); await activate(button('Retry save'), false); await warning().waitFor({ state: 'detached' }); await tick(100);
       const success = await state();
-      assert.equal(success.writes.length, beforeSuccess.writes.length + 1, 'Successful Retry only writes once');
-      assert.equal(success.writes.at(-1).key, SAVE_KEY); assert.equal(success.writes.at(-1).refused, false);
+      // One career write followed by exactly one matching display receipt.
+      // This rejects any additional write, a repeated reward or a stale receipt.
+      const committed = success.writes.slice(beforeSuccess.writes.length);
+      assert.deepEqual(committed.map(({ key, refused }) => [key, refused]), [[SAVE_KEY, false], [receiptKey, false]]);
       assert.deepEqual(JSON.parse(success.bytes), expected, 'Successful Retry persists the current earned state without replay');
-      assert.equal(success.bytes, success.writes.at(-1).value);
+      assert.equal(success.bytes, committed[0].value);
+      assert.equal(success.receipt, committed[1].value);
+      const receipt = engine.readSoccerCareerReceipt({ getItem: key => key === receiptKey ? success.receipt : null }, SAVE_KEY, success.bytes);
+      assert.ok(receipt.playedAt && receipt.playedAt === receipt.at, 'Retry records the verified play time');
+      assert.deepEqual(receipt.visit, { ...engine.startCareerVisit(repaired).before, clubChanged: false });
       assert.equal(success.toasts.length, 1); await inspectProtectedStorage();
       const practiceClicks = success.events.filter(event => event.type === 'click' && event.target.includes('GO GO GO'));
       assert.equal(practiceClicks.length, 25); assert(practiceClicks.every(event => event.trusted), 'Actual native practice inputs are trusted');
@@ -282,6 +293,7 @@ try {
       save(); await page.reload({ waitUntil: 'domcontentloaded' }); await button('Open the training ground').waitFor();
       row.reloadFonts = await loadedFonts(page); await tick(1000);
       const reloaded = await state(); assert.deepEqual(JSON.parse(reloaded.bytes), expected, 'Reload restores the exact successfully retried career');
+      assert.equal(reloaded.receipt, success.receipt, 'Reload preserves the verified session');
       assert.equal(await warning().count(), 0); assert.equal(reloaded.toasts.length, 0); await inspectProtectedStorage();
       await activate(button('Open the training ground')); await training().getByText('Already trained this season', { exact: true }).waitFor();
       assert.equal(await button('Bank the session').count(), 0, 'Reload cannot bank the same earned session again');
