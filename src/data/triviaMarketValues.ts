@@ -4,7 +4,11 @@
 // https://github.com/CrispyChicken2/Champions-League-26-27-Predictions/tree/e4a2e9c0fc2793fcca74fe6ce878cf5cba13431d/matchday-02/source
 // Oct 14 England update (including Estêvão) and confirmation for Fernández:
 // https://github.com/oladeeayo/pl-catalogue/blob/7427e6b18b800db8bca75b1ba0e2c3d2241f357e/data/2026-27/market.csv
+export const TRIVIA_EUR_USD = 1.08;
 export const triviaMarketValues = [
+  // squad_fc-barcelona.txt, #6 born 2004-08-05, €25M. The older $32M
+  // record was already present in scripts/data/rebuildMarket.json on Sep 5.
+  { name: 'Gavi', nationality: 'Spain', age: 21, club: 'FC Barcelona', position: 'Central Midfield', previousUsd: 32_000_000, usd: 27_000_000 },
   { name: 'Pau Cubarsí', nationality: 'Spain', age: 18, club: 'FC Barcelona', position: 'Centre-Back', previousUsd: 86_000_000, usd: 108_000_000 },
   // His September valuation was higher, retained for peak-only questions.
   // https://github.com/pabloroman/virtua-fc/blob/2ba18ecbccdc74b63504820263e618fa6bad44fa/data/2026/ESP1/teams.json (576024)

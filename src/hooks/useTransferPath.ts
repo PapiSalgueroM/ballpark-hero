@@ -349,16 +349,17 @@ export function useTransferPath(): TransferPathState {
     setUnlimitedConnections(current => current.length > 1 ? current.slice(0, -1) : current);
   }, [canBacktrack]);
 
-  /* Active uses the loaded career graph when its opening route changes. The
-     stored minimum remains the fallback when the career read cannot supply a path. */
+  /* A fetched Active hint can predate a verified link. Local careers can
+     prove a shorter path but may lack the stints behind an archived route. */
   const inForce: TransferPathRuleHint = useMemo(() => {
     const stored = puzzleUnderRule(puzzle, activeRule) ?? { minSteps: puzzle.minSteps, hint: puzzle.hint };
-    if (activeRule !== 'active' || isLoadingPool || playerPool === fallbackPlayers) return stored;
+    if (activeRule !== 'active' || isLoadingPool) return stored;
     const path = findPath(puzzle.playerA, puzzle.playerB);
     const first = path?.[1]?.club;
     const last = path?.at(-1)?.club;
     if (!path || !first || !last || path.length - 1 === stored.minSteps) return stored;
     const minSteps = path.length - 1;
+    if (playerPool === fallbackPlayers && minSteps > stored.minSteps) return stored;
     return { minSteps, hint: hintText(puzzle.playerA, puzzle.playerB, minSteps, first, last) };
   }, [puzzle, activeRule, isLoadingPool, playerPool, findPath]);
   const optimal = inForce.minSteps;

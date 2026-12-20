@@ -382,7 +382,7 @@ const RarityRound = () => {
                   {modeEmoji} You're in {modeLabel}. {objectiveLine(rarityMode)}
                 </p>
                 <p className="text-muted-foreground">
-                  Pick an answer from the search results. Club and position rounds can include historic players alongside the market archive. Price rounds require a recorded value. The Ballon d'Or round uses the winners list.
+                  Pick an answer from the search results. Club, nationality and position rounds can include historic players alongside the market archive. Price rounds require a recorded value. The Ballon d'Or round uses the winners list.
                 </p>
                 <p className="text-muted-foreground">
                   In club rounds, the most common answers through December 19, 2026 rank first. Up to three places qualify, including ties, with at least ten picks across seven days. The usual value ranking breaks ties and orders the rest.
@@ -543,7 +543,7 @@ const RarityRound = () => {
                   onSelect={handleSelect}
                   searchOptions={{ source: currentCategory.sourceConfig, minChars: 2, limit: 8 }}
                   placeholder="Search for a player..."
-                  emptyText={usesMarketValues ? 'No matches in this market-value archive. Try a different name.' : undefined}
+                  emptyText={usesMarketValues ? 'No matches in this category. Try a different name.' : undefined}
                   validateOnly
                   autoFocus
                 />

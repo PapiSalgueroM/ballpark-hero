@@ -421,13 +421,27 @@ function withMarketRecord(
   return { id, fetchPool, sourceConfig };
 }
 
-// Dalglish played up front for Liverpool from 1977 to 1990, before the
-// valuation archive. Use the pool midpoint for scoring and never invent a
-// price, display a valuation, or include the row in a money challenge.
-function historicalForward(id: string, field: 'position' | 'club') {
-  const row = { player_name: 'Kenny Dalglish', club: 'Liverpool FC', position: 'Centre-Forward', nationality: 'Scotland' };
+// Dalglish played up front for Liverpool from 1977 to 1990, before the valuation archive.
+const dalglish = { player_name: 'Kenny Dalglish', club: 'Liverpool FC', position: 'Centre-Forward', nationality: 'Scotland' };
+
+// The verified Ballon d'Or ledger records Cruyff for the Netherlands in 1971, 1973 and 1974.
+// RSSSF uses Cruijff. The transposed spelling is a search correction only.
+// https://www.rsssf.org/miscellaneous/europa-poy.html
+// https://www.espn.com/soccer/story/_/id/42055052/ballon-dor-winners-list-messi-ronaldo-ronaldinho-more
+const cruyff = { player_name: 'Johan Cruyff', nationality: 'Netherlands' };
+const cruyffAliases = {
+  'johan cryuff': cruyff.player_name, cryuff: cruyff.player_name,
+  'johan cruijff': cruyff.player_name, cruijff: cruyff.player_name,
+};
+
+// Score players predating the archive at the midpoint. Never display a made-up price
+// or include their historical records in a money challenge.
+function historicalPlayer<Field extends 'position' | 'club' | 'nationality'>(
+  id: string, field: Field, row: { player_name: string } & Record<Field, string>,
+  queryAliases?: PlayerSourceConfig['queryAliases'],
+) {
   const value = row[field];
-  const query = field === 'club' ? fetchClubPool(value) : fetchPositionPool(value);
+  const query = { position: fetchPositionPool, nationality: fetchNationalityPool, club: fetchClubPool }[field](value);
   return {
     id,
     fetchPool: cachedPool(id, async () => {
@@ -435,7 +449,7 @@ function historicalForward(id: string, field: 'position' | 'club') {
       if (!pool.length || pool.some(entry => entry.key === normalizeName(row.player_name))) return pool;
       return rankPool([...pool, { name: row.player_name, prominence: pool[Math.floor(pool.length / 2)].prominence }]);
     }),
-    sourceConfig: { ...SOCCER_MARKET_VALUE_SOURCE, filters: [{ column: field, op: 'eq', value }], fallbackRows: [row] } satisfies PlayerSourceConfig,
+    sourceConfig: { ...SOCCER_MARKET_VALUE_SOURCE, filters: [{ column: field, op: 'eq', value }], fallbackRows: [row], queryAliases } satisfies PlayerSourceConfig,
     hint: 'Includes historic players. Players without recorded values start at the middle of the ranking.',
   };
 }
@@ -500,6 +514,7 @@ export const CATEGORIES: RarityCategory[] = [
     fetchPool: cachedPool('ballon-dor', fetchBallonDorWinners),
     sourceConfig: {
       table: 'ballon_dor',
+      queryAliases: cruyffAliases,
       nameColumn: 'player_name',
       filters: [
         { column: 'rank', op: 'eq', value: 1 },
@@ -562,7 +577,7 @@ export const CATEGORIES: RarityCategory[] = [
   },
   {
     prompt: 'Name a centre-forward',
-    ...historicalForward('position-forward', 'position'),
+    ...historicalPlayer('position-forward', 'position', dalglish),
   },
   {
     id: 'position-goalkeeper',
@@ -640,7 +655,7 @@ export const CATEGORIES: RarityCategory[] = [
   // of this file for the pool sizes measured on the day and what was rejected.
   {
     prompt: 'Name a player who has played for Liverpool',
-    ...historicalForward('club-liverpool', 'club'),
+    ...historicalPlayer('club-liverpool', 'club', dalglish),
   },
   {
     id: 'club-man-united',
@@ -734,14 +749,8 @@ export const CATEGORIES: RarityCategory[] = [
     },
   },
   {
-    id: 'nationality-netherlands',
     prompt: 'Name a Dutch footballer',
-    hint: 'Current or former, any club.',
-    fetchPool: cachedPool('nationality-netherlands', fetchNationalityPool('Netherlands')),
-    sourceConfig: {
-      ...SOCCER_MARKET_VALUE_SOURCE,
-      filters: [{ column: 'nationality', op: 'eq', value: 'Netherlands' }],
-    },
+    ...historicalPlayer('nationality-netherlands', 'nationality', cruyff, cruyffAliases),
   },
   {
     prompt: 'Name a Portuguese footballer',

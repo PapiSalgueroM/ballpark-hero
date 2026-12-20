@@ -5,7 +5,7 @@ import type { PositionGroup } from '@/lib/whoAmI';
 import { applyClubAdditions, careerClubs, type CareerClubRules, type ClubAddition } from '@/lib/clubCareerAdditions';
 import clubAdditions from '@/data/bingoClubAdditions.json';
 import { BINGO_REPORTED_CLUB_SPELLS } from '@/data/bingoReportedClubSpells';
-import { triviaMarketValues } from '@/data/triviaMarketValues';
+import { TRIVIA_EUR_USD, triviaMarketValues } from '@/data/triviaMarketValues';
 
 /* Round 668: isSameMan moved out of this file so Who Am I's club history (and,
    since the re-review, the search's namesake line) shares the one rule. It
@@ -546,8 +546,11 @@ async function fetchWorldCupSets(signal: AbortSignal): Promise<{ all: Set<string
       const keys = [key];
       if (key === 'andy robertson' && normalizeName(r.nationality ?? '') === 'scotland') {
         keys.push('andrew robertson');
-      } else if (key === 'son heung-min' && normalizeName(r.nationality ?? '') === 'south korea') {
-        keys.push('heung-min son');
+      } else if (normalizeName(r.nationality ?? '') === 'south korea') {
+        // Both started against Brazil in 2022. Only bridge the recorded squad and market spellings.
+        // https://site.api.espn.com/apis/site/v2/sports/soccer/fifa.world/summary?event=633840
+        if (key === 'son heung-min') keys.push('heung-min son');
+        if (key === 'kim min-jae') keys.push('min-jae kim');
       }
       const year = Number(r.world_cup_year);
       if (year === 2026 && key === 'gabriel magalhaes' && normalizeName(r.nationality ?? '') === 'brazil') {
@@ -806,6 +809,17 @@ function pricedForBingo(p: BingoPlayer): BingoPlayer {
     row.name === p.name && row.age === p.age && row.nationality === p.nationality &&
     row.position === p.position && row.club === p.club && row.previousUsd === p.value);
   return updated ? { ...p, value: updated.usd } : p;
+}
+
+/** Show the exact value used by the tile, only after the player commits. */
+export function bingoPriceFeedback(p: BingoPlayer, label: string, matched: boolean): string {
+  const priced = pricedForBingo(p);
+  const dollars = 'US$' + priced.value.toLocaleString('en-US');
+  const value = priced === p
+    ? p.year + ' market estimate · ' + dollars
+    : 'October 2026 market estimate · €' + Math.round(priced.value / TRIVIA_EUR_USD).toLocaleString('en-US')
+      + ' × ' + TRIVIA_EUR_USD + ' = ' + dollars;
+  return (matched ? 'Match' : 'Miss') + ' · ' + p.name + ' · ' + label + '. ' + value + '. Transfer fees are excluded.';
 }
 
 function withSupport(data: BingoData, raw: RawCriterion): BingoCriterion {

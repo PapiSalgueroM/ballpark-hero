@@ -2,9 +2,10 @@
 // Tyler Morton's two rows are the lead's read C of player_market_values
 // (2026-10-29, ids 167582 and 177631; stats left null, they are not under test).
 // His additions are read from the real derived file, so this proves the bind,
-// not the module. Every other man is a constructed fixture ("Qzx ...").
+// not the module. Reported spells use verified players, with fictional "Qzx ..." controls.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildCriteria, fetchBingoData, type BingoData } from '@/lib/playerBingo';
+import { clubKey } from '@/lib/whoAmI';
 import derived from '@/data/bingoClubAdditions.json';
 
 type Row = {
@@ -100,6 +101,7 @@ describe('Player Bingo club additions, through fetchBingoData', () => {
   });
 
   it.each([
+    [{ id: 16, player_name: 'Jonathan David', nationality: 'Canada', position: 'Centre-Forward', club: 'Atlético de Madrid', year: 2026, age: 25, market_value_usd: 38_000_000 }, 'club-juventus-fc'],
     [{ id: 1, player_name: 'Kevin De Bruyne', nationality: 'Belgium', position: 'Attacking Midfield', club: 'SSC Napoli', year: 2026, age: 34, market_value_usd: 11_000_000 }, 'club-chelsea-fc'],
     [{ id: 2, player_name: 'Andrey Santos', nationality: 'Brazil', position: 'Central Midfield', club: 'Manchester United', year: 2026, age: 21, market_value_usd: 49_000_000 }, 'club-chelsea-fc'],
     [{ id: 3, player_name: 'Mykhaylo Mudryk', nationality: 'Ukraine', position: 'Left Winger', club: 'Chelsea FC', year: 2025, age: 23, market_value_usd: 19_000_000 }, 'club-tottenham-hotspur'],
@@ -110,7 +112,7 @@ describe('Player Bingo club additions, through fetchBingoData', () => {
     expect(player.club).toBe(row.club);
     expect(buildCriteria(data).find(c => c.id === criterion)!.test(player, data)).toBe(true);
     expect(verdicts(data, player.name).oneClub).toBe(false);
-    expect(data.clubYears.get(player.name)).toEqual([{ key: row.club.toLowerCase(), year: row.year }]);
+    expect(data.clubYears.get(player.name)).toEqual([{ key: clubKey(row.club), year: row.year }]);
   });
 
   it('restricts the verified City spell to Trafford and his club squares', async () => {

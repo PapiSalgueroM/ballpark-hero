@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useFootballConnect4 } from '@/hooks/useFootballConnect4';
+import { footballClueLabel, footballPriceHint } from '@/types/footballConnect4';
 import { GameNav } from '@/components/game/GameNav';
 import { GameShell } from '@/components/game/GameShell';
 import { ResultScreen } from '@/components/game/ResultScreen';
@@ -71,6 +72,7 @@ const FootballConnect4 = () => {
 
   const colAttr = selectedColumn !== null ? boardConfig.columnAttributes[selectedColumn] : '';
   const rowAttr = targetRow !== null ? boardConfig.rowAttributes[targetRow] : '';
+  const priceHint = footballPriceHint(colAttr, rowAttr);
 
   return (
     <>
@@ -169,9 +171,10 @@ const FootballConnect4 = () => {
               <div className="mt-4 space-y-3 animate-fade-in max-w-lg mx-auto">
                 <p className="text-sm text-center text-muted-foreground">
                   Name a player who matches{' '}
-                  <span className="font-bold text-primary">"{colAttr}"</span> and{' '}
-                  <span className="font-bold text-primary">"{rowAttr}"</span>
+                  <span className="font-bold text-primary">"{footballClueLabel(colAttr)}"</span> and{' '}
+                  <span className="font-bold text-primary">"{footballClueLabel(rowAttr)}"</span>
                 </p>
+                {priceHint && <p role="status" className="text-sm text-center text-muted-foreground">{priceHint}</p>}
                 <div className="flex items-start gap-2">
                   <div className="flex-1">
                     <PlayerAutocomplete

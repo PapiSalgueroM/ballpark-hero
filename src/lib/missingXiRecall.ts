@@ -55,8 +55,11 @@ export function recallStarter(sheet: RecallSheet, input: string): { sheet: Recal
   if (sheet.finished) return { sheet, message: '' };
   const key = normalizeName(input);
   const matches = sheet.starters.filter(p => [p.name, ...p.aliases].some(a => normalizeName(a) === key));
+  // Recognise surname particles from the full name, even on sheets saved with just "Stegen".
+  const compound = /^(?:(?:ter|van|von|de|den|der|del|da|dos|di) )+[^ ]+$/.test(key);
   const candidates = matches.length ? matches : sheet.starters.filter(p => normalizeName(p.surname) === key
-    || p.aliases.some(alias => normalizeName(alias).split(' ').at(-1) === key));
+    || p.aliases.some(alias => normalizeName(alias).split(' ').at(-1) === key)
+    || (compound && [p.name, ...p.aliases].some(name => normalizeName(name).endsWith(' ' + key))));
   if (candidates.length > 1) return { sheet, message: 'More than one starter fits. Try the full name.' };
   if (!candidates.length) return { sheet, message: 'No match in this starting XI. Try another name.' };
   const player = candidates[0], index = sheet.starters.indexOf(player);

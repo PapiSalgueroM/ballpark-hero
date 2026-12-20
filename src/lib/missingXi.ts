@@ -746,7 +746,7 @@ export const LINEUPS: Lineup[] = [
       { name: 'Bastian Schweinsteiger', slotIndex: 5, nationality: 'Germany', clubAtTime: 'Bayern Munich' },
       { name: 'Miroslav Klose', slotIndex: 10, nationality: 'Germany', clubAtTime: 'Lazio' },
     ],
-    source: 'FIFA match 300186501 and ESPN game 383239. Kramer started against Argentina. See missingXiVerified2026-10/shard-1.json.',
+    source: 'FIFA World Cup match 300186501 and ESPN game 383239. Kramer started against Argentina. See missingXiVerified2026-10/shard-1.json.',
   },
 
   // 19. 2014 World Cup Semifinal - Brazil 1-7 Germany
@@ -779,7 +779,7 @@ export const LINEUPS: Lineup[] = [
       { name: 'Mats Hummels', slotIndex: 3, nationality: 'Germany', clubAtTime: 'Borussia Dortmund' },
       { name: 'Toni Kroos', slotIndex: 7, nationality: 'Germany', clubAtTime: 'Bayern Munich' },
     ],
-    source: 'FIFA match 300186474 and ESPN game 383242. Khedira started against Brazil. See missingXiVerified2026-10/shard-1.json.',
+    source: 'FIFA World Cup match 300186474 and ESPN game 383242. Khedira started against Brazil. See missingXiVerified2026-10/shard-1.json.',
   },
 
   // 20. 2018 World Cup Final - France 4-2 Croatia

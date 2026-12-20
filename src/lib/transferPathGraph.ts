@@ -1,5 +1,5 @@
 import type { CareerPlayer } from '@/types/career';
-import { isActivePlayer, seasonSpan, type TransferPathRule } from '@/lib/transferPathModes';
+import { isActivePlayer, isEuropeanClub, seasonSpan, type TransferPathRule } from '@/lib/transferPathModes';
 import { hasKnownTransferPathNonOverlap } from '@/lib/transferPathStintEvidence.mjs';
 
 /* Round 475: the link rule, in one place the page can be read from.
@@ -82,6 +82,8 @@ function playerWithAnchor<T extends StintPlayer>(players: readonly T[], name: st
 // https://www.realmadrid.com/en-US/news/football/first-team/reports/athletic-club-real-madrid-03-12-2025
 // https://www.laliga.com/en-GB/match/temporada-2025-2026-laliga-ea-sports-rc-celta-fc-barcelona-12
 // https://www.fcbarcelona.com/en/football/first-team/news/4399570/lewandowski-a-killer-inside-the-box
+// ESPN's 2025-26 Al Nassr appearances and FotMob's league goalscorers both
+// include Ronaldo and Félix (scripts/data/connectionsVerified2026-10/squads.json).
 const verifiedSpells = [
   { name: 'Frank Lampard', nationality: 'England', position: 'CM', anchor: ['Chelsea', '2013-2014'], club: 'New York City FC', season: '2015' },
   { name: 'Alexander Isak', nationality: 'Sweden', position: 'ST', anchor: ['Newcastle', '2024-2025'], club: 'Liverpool', season: '2025-2026' },
@@ -90,6 +92,8 @@ const verifiedSpells = [
   { name: 'Kylian Mbappé', nationality: 'France', position: 'ST', anchor: ['Real Madrid', '2024-2025'], club: 'Real Madrid', season: '2025-2026' },
   { name: 'Marcus Rashford', nationality: 'England', position: 'LW', anchor: ['Aston Villa', '2024-2025'], club: 'Barcelona', season: '2025-2026', active: true },
   { name: 'Robert Lewandowski', nationality: 'Poland', position: 'ST', anchor: ['Barcelona', '2024-2025'], club: 'Barcelona', season: '2025-2026', active: true },
+  { name: 'Cristiano Ronaldo', nationality: 'Portugal', position: 'ST', anchor: ['Al-Nassr', '2024-2025'], club: 'Al-Nassr', season: '2025-2026', active: true },
+  { name: 'João Félix', nationality: 'Portugal', position: 'CF', anchor: ['Chelsea', '2024-2025'], club: 'Al-Nassr', season: '2025-2026', active: true },
 ] as const;
 
 export function verifiedTransferPathStints(
@@ -99,7 +103,7 @@ export function verifiedTransferPathStints(
     const { name, nationality, position, anchor, club, season } = spell;
     // Active opt-ins also need to be present in the verified Active player pool.
     if (rule === 'active' && !('active' in spell && spell.active)) return [];
-    if (rule === 'europe' && club === 'New York City FC') return [];
+    if (rule === 'europe' && !isEuropeanClub(club)) return [];
     const [priorClub, priorSeason] = anchor;
     const identity = playerWithAnchor(identities, name, priorClub, priorSeason);
     if (identity?.nationality !== nationality || identity.position !== position) return [];

@@ -155,7 +155,7 @@ describe('Rarity Round pool coverage', () => {
     expect(lock()).toBeDisabled();
     for (const id of ['elite-100m', 'elite-50m']) {
       const pool = await CATEGORIES.find(c => c.id === id)!.fetchPool();
-      expect(pool.filter(row => row.key === 'enzo fernandez')).toHaveLength(1);
+      expect(pool.filter(row => row.key === 'enzo fernandez').map(row => row.prominence)).toEqual([129_600_000]);
       expect(pool.filter(row => row.key === 'julian alvarez').map(row => row.prominence)).toEqual([129_600_000]);
       expect(pool.filter(row => row.key === 'jamal musiala').map(row => row.prominence)).toEqual([151_000_000]);
       expect(pool[0].key).toBe('top fixture');
@@ -163,34 +163,34 @@ describe('Rarity Round pool coverage', () => {
     }
   });
 
-  it('explains the Dutch market-value pool and accepts its verified Van Dijk control', async () => {
+  it.each(['Johan Cryuff', 'Cryuff', 'Johan Cruijff', 'Johan Cruyff'])('finds %s as a single Dutch Johan Cruyff record', async query => {
     const input = await start('nationality-netherlands');
     expect(screen.getByText('Name a Dutch footballer')).toBeVisible();
-    expect(screen.getByText('Current or former, any club. Choose a player with a recorded market value.')).toBeVisible();
-    expect(screen.getByText(/The Ballon d'Or round uses the winners list/)).toBeVisible();
-    type(input, 'Johan Cryuff');
-    await waitFor(() => expect(daily.searches).toContain('%johan cryuff%'));
-    expect(await screen.findByText('No matches in this market-value archive. Try a different name.')).toBeVisible();
-    expect(lock()).toBeDisabled();
-    type(input, 'Johan Cruyff');
-    await waitFor(() => expect(daily.searches).toContain('%johan cruyff%'));
-    expect(await screen.findByText('No matches in this market-value archive. Try a different name.')).toBeVisible();
-    expect(lock()).toBeDisabled();
+    expect(screen.getByText(/Includes historic players/)).toBeVisible();
+    type(input, query);
+    fireEvent.click(await screen.findByRole('option', { name: /Johan Cruyff/ }));
+    fireEvent.click(lock());
+    expect(await screen.findByText('Ranked 2 of 2 by fame in this category')).toBeVisible();
+    expect((await CATEGORIES.find(c => c.id === 'elite-50m')!.fetchPool()).some(row => row.key === 'johan cruyff')).toBe(false);
+  });
 
+  it('keeps Dutch market entries searchable and rejects unrelated spellings', async () => {
+    const input = await start('nationality-netherlands');
+    type(input, 'Johan Cruxx');
+    await waitFor(() => expect(daily.searches).toContain('%johan cruxx%'));
+    expect(await screen.findByText('No matches in this category. Try a different name.')).toBeVisible();
+    expect(lock()).toBeDisabled();
     type(input, 'Virgil van Dijk');
     fireEvent.click(await screen.findByRole('option', { name: /Virgil Van Dijk/i }));
     expect(lock()).toBeEnabled();
     fireEvent.click(lock());
-    expect(await screen.findByText('Ranked 1 of 1 by fame in this category')).toBeVisible();
+    expect(await screen.findByText('Ranked 1 of 2 by fame in this category')).toBeVisible();
   });
 
   it('keeps the Ballon d’Or winners searchable without requiring a valuation', async () => {
     const input = await start('ballon-dor');
     expect(screen.queryByText(/Choose a player with a recorded market value/)).not.toBeInTheDocument();
     type(input, 'Johan Cryuff');
-    expect(await screen.findByText('No players found')).toBeVisible();
-    expect(lock()).toBeDisabled();
-    type(input, 'Johan Cruyff');
     fireEvent.click(await screen.findByRole('option', { name: /Johan Cruyff/ }));
     expect(lock()).toBeEnabled();
     fireEvent.click(lock());

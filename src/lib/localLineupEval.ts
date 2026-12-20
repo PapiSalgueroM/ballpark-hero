@@ -1,18 +1,5 @@
-import { supabase } from '@/integrations/supabase/client';
 import { buildXiNamesake } from '@/lib/buildXiPlayers';
 import type { FilledSlot } from '@/types/lineupBuilder';
-
-/**
- * Offline judge (2026-07-10). The AI referee (Gemini free tier) has a daily
- * quota; when it's out, Build-Your-XI and NBA Starting 5 used to dead-end
- * with "could not evaluate". These local evaluators rate squads directly
- * from the project's own data so the games ALWAYS finish with a verdict.
- *
- * Round 1555 retired the NBA half: it summed season totals as if they were
- * per game, so nearly every five clamped to 99. NBA Starting 5 is scored
- * from the record in src/lib/nbaStartingFiveScore.ts now. The soccer judge
- * below is unchanged.
- */
 
 export interface LocalVerdict {
   rating: string;
@@ -28,38 +15,16 @@ function soccerRating(mvUsd: number): number {
   return Math.max(35, Math.min(99, Math.round(r)));
 }
 
-async function lookupMarketValue(name: string): Promise<{ name: string; mv: number } | null> {
-  try {
-    const { data } = await supabase
-      .from('player_market_values')
-      .select('player_name, market_value_usd')
-      .eq('year', 2026)
-      .ilike('player_name', `%${name.trim()}%`)
-      .order('market_value_usd', { ascending: false })
-      .limit(1);
-    if (data && data.length > 0) return { name: data[0].player_name, mv: data[0].market_value_usd };
-    return null;
-  } catch {
-    return null;
-  }
-}
-
+// The selected row is the same one the season uses. A fresh search by name
+// can hang on the same connection or return another person or season.
 export async function localEvaluateSoccerXI(slots: FilledSlot[]): Promise<LocalVerdict> {
-  const rated = await Promise.all(slots.map(async slot => {
+  const rated = slots.flatMap(slot => {
     const scope = buildXiNamesake(slot.playerName, slot.pick);
     const value = slot.pick?.value;
-    const picked = Boolean(scope?.person && typeof value === 'number' && Number.isFinite(value) && value > 0);
-    const current = scope ? null : await lookupMarketValue(slot.playerName);
-    const marketValue = picked ? value : current?.mv;
-    return {
-      name: scope?.person ?? current?.name ?? slot.playerName,
-      rating: marketValue === undefined ? 64 : soccerRating(marketValue),
-      known: marketValue !== undefined,
-      picked,
-      reviewed: Boolean(scope),
-    };
-  }));
-  if (rated.some(row => row.reviewed && !row.known)) {
+    if ((scope && !scope.person) || typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return [];
+    return [{ name: scope?.person ?? slot.playerName, rating: soccerRating(value) }];
+  });
+  if (!rated.length || rated.length !== slots.length) {
     return {
       rating: 'Unrated XI',
       headline: 'Missing player values',
@@ -70,7 +35,6 @@ export async function localEvaluateSoccerXI(slots: FilledSlot[]): Promise<LocalV
   const sorted = [...rated].sort((a, b) => b.rating - a.rating);
   const star = sorted[0];
   const weakest = sorted[sorted.length - 1];
-  const unknowns = rated.filter(r => !r.known).length;
 
   const band =
     avg >= 78 ? { rating: 'World Class 🏆', headline: 'A genuinely elite XI' } :
@@ -80,13 +44,11 @@ export async function localEvaluateSoccerXI(slots: FilledSlot[]): Promise<LocalV
                 { rating: 'Relegation Scrap 😬', headline: 'This squad needs January signings' };
 
   const lines = [
-    rated.some(row => row.picked) ? `Squad average ${avg} using available market values for your picks.`
-      : `Squad average ${avg} on current 2026 market values.`,
+    slots.every(slot => slot.pick?.year === 2026) ? `Squad average ${avg} on current 2026 market values.`
+      : `Squad average ${avg} using available market values for your picks.`,
     star ? `Star man: ${star.name} (${star.rating}).` : '',
     weakest && weakest !== star ? `Weak link: ${weakest.name} (${weakest.rating}).` : '',
-    unknowns === 1 ? "1 pick wasn't in the value database, rated on trust."
-      : unknowns > 1 ? `${unknowns} picks weren't in the value database, rated on trust.` : '',
-    'Verdict by the offline judge (AI referee back soon).',
+    'Scored offline from your selected records.',
   ].filter(Boolean);
 
   return { rating: band.rating, headline: band.headline, analysis: lines.join(' ') };

@@ -297,6 +297,14 @@ async function walk(route, width) {
   const tile = page.locator('div.grid > button').first();
   await tile.waitFor({ timeout: 6000 }).catch(() => {});
   await tile.click({ timeout: 4000 }).catch(() => {});
+  if (route === '/soccer-conquest') {
+    const picked = await tile.locator('span').nth(1).textContent();
+    const confirm = page.locator('[data-confirm-club]');
+    check(`1. the confirmation names the selected club (${tag})`, await confirm.textContent() === 'Confirm ' + picked);
+    await confirm.click({ timeout: 4000 });
+    check(`1. the confirmed club stays on the call card (${tag})`,
+      await page.locator('[data-conquest-call]').getByText('Your club · ' + picked, { exact: true }).isVisible());
+  }
   const stage = page.locator('[data-conquest-stage]').first();
   const staged = await stage.waitFor({ timeout: 8000 }).then(() => true).catch(() => false);
   check(`1. a team tile reaches the stage (${tag})`, staged);

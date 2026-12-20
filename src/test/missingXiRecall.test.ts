@@ -19,6 +19,20 @@ describe('Full XI match archive', () => {
     expect(visibleStarterNotice(semi, 'Sami Khedira', semi.blankCandidates.slice(1))).toContain('already shown');
   });
 
+  it('accepts ter Stegen, Stegen and his full name on every applicable sheet, including restored saves', () => {
+    const lineups = LINEUPS.filter(l => l.slots.some(s => s.name === 'Marc-Andre ter Stegen'));
+    expect(lineups.length).toBeGreaterThan(0);
+    for (const lineup of lineups) {
+      const restored = readRecallSheet(JSON.stringify(newRecallSheet(lineup)))!;
+      for (const input of ['Ter Stegen', 'Stegen', 'Marc-André ter Stegen']) {
+        const { sheet } = recallStarter(restored, input);
+        expect(sheet.found, lineup.id).toEqual([0]);
+        expect(recallStarter(sheet, 'ter Stegen').sheet).toBe(sheet);
+      }
+      expect(recallStarter(restored, 'ter').sheet).toBe(restored);
+    }
+  });
+
   it('allows every rostered starter to complete their own archived team with no hints', () => {
     const archive = LINEUPS.filter(lineup => !HELD_LINEUP_IDS.has(lineup.id));
     expect(archive.length).toBeGreaterThan(100);

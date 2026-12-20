@@ -1,10 +1,11 @@
 /* Fictional boundary rows feed the original board generator and judge.
-   The hook, completion handshake and storage stay real. No historical claims. */
+   The hook, completion handshake and storage stay real. Only the name-history test uses actual premierships. */
 import './dailyReload/mocks';
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
+import { aggregateCounts, premiershipNote } from '@/lib/silverwareSort';
 import { useSilverwareSort } from '@/hooks/useSilverwareSort';
 import SilverwareSort from '@/pages/SilverwareSort';
 import { recordCompletion, resetMocks } from './dailyReload/mocks';
@@ -41,6 +42,18 @@ function finishBoard(view: View) { fill(view); submit(view); }
 const saved = (day: string) => JSON.parse(localStorage.getItem(`silverware-sort-daily-${day}`)!);
 
 describe('Silverware deliberate reveal', () => {
+  it('explains the Bulldogs’ two flags under separate names only after the player answers', () => {
+    const counts = aggregateCounts([{ year: 1954, team: 'Footscray' }, { year: 2016, team: 'Western Bulldogs' }]);
+    expect(counts).toEqual([{ team: 'Footscray', count: 1 }, { team: 'Western Bulldogs', count: 1 }]);
+    for (const team of counts) {
+      const board = { compKey: 'afl', teams: [team] };
+      expect(premiershipNote(board, false)).toContain('club name used that season');
+      expect(premiershipNote(board, false)).not.toMatch(/1954|2016|two flags/i);
+      expect(premiershipNote(board, true)).toContain('two flags, in 1954 as Footscray and in 2016 as the Western Bulldogs');
+      expect(premiershipNote({ ...board, compKey: 'nrl' }, true)).toBeNull();
+    }
+  });
+
   it.each(['daily', 'unlimited'] as const)('keeps the %s result readable beyond ten seconds until a deliberate advance', async mode => {
     const view = await start(mode), board = view.result.current.board;
     finishBoard(view);
