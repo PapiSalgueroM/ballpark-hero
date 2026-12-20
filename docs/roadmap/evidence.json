@@ -22,7 +22,7 @@
     ],
     "state": "Partial",
     "evidence": "scripts/qa/soccerBallotRanking.mjs",
-    "detail": "All 56 outright leaders in 120 simulated seasons won. All 120 ballots survived reload. The sample covers 10 positions and both voting modes at one club. Review league neutrality and positional balance across clubs and eras."
+    "detail": "All 194 outright points leaders won in 720 simulated seasons across six clubs. All ballots survived reload. A first-team appearance now earns a score at any club. The old club rating rule excluded 98 of the 120 Everton seasons. Check broader ability ranges and league strength before drawing balance conclusions."
   },
   {
     "ids": [
@@ -53,9 +53,9 @@
     "ids": [
       "X116.7"
     ],
-    "state": "Partial",
+    "state": "Local tests",
     "evidence": "src/test/reportReview.test.tsx",
-    "detail": "Private admin verification references a saved fix. Verify build identity separately after database rollout."
+    "detail": "Private reviews require the tested release or commit on upgraded databases. Search finds the recorded build. Removing verification preserves the original review in history. This is a reviewer-entered reference. The site does not infer which release was tested."
   },
   {
     "ids": [
@@ -106,5 +106,13 @@
     "state": "Partial",
     "evidence": "src/test/soccerCareerCreationRoll.test.tsx",
     "detail": "Checked academy placement, scout retries, reduced motion and delayed timers. The original device-specific freeze still needs reproduction."
+  },
+  {
+    "ids": [
+      "X116.6"
+    ],
+    "state": "Local tests",
+    "evidence": "src/test/reportDuplicates.test.tsx",
+    "detail": "A reviewer can search across games, link a duplicate to an original and follow both directions without losing notes or submissions. Reopening detaches the link and retains its history. Reject stale updates, chains and self-links. Requires the references migration."
   }
 ]
