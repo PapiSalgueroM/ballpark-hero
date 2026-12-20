@@ -213,7 +213,15 @@ if (CONTROL && !CONTROLS[CONTROL]) { console.error(`unknown control ${CONTROL} (
 /* The OLD engine is the tree with the rule's line taken out, so the two arms
    differ in that line and nothing else, whatever else lands on main later. */
 const EXPOSE = '\nexport { calcSeasonRating as __calcSeasonRating };\n';
-const OLD_SRC = swap(ENGINE_SRC, CREDIT_LINE, '', 'the rule line') + EXPOSE;
+// Ballon d'Or opponents now call the same rating function as the player.
+// Keep their field identical in both arms. Removing the credit for opponents
+// would change an attacker's final standing even with an identical season.
+const ballotCall = 'calcSeasonRating(position, apps, goals, assists, cleanSheets ?? 0, overall, tier, 0, roll())';
+const ratingSource = ENGINE_SRC.match(/^function calcSeasonRating\([^]*?^\}/m)?.[0] ?? '';
+const ballotRating = swap(ratingSource, 'function calcSeasonRating(', 'function ballotRating(', 'copied ballot calculation');
+const OLD_SRC = swap(swap(ENGINE_SRC, CREDIT_LINE, '', 'the rule line'),
+  ballotCall, ballotCall.replace('calcSeasonRating', 'ballotRating'), 'opponent rating call')
+  + '\n' + ballotRating + EXPOSE;
 swap(ENGINE_SRC, CREDIT_CONST, CREDIT_CONST, 'the credit constant');
 let CUR_SRC = ENGINE_SRC;
 if (CONTROL) {

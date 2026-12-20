@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import RarityRound from '@/pages/RarityRound';
-import { CATEGORIES } from '@/lib/rarityRound';
+import { CATEGORIES, scoreRound } from '@/lib/rarityRound';
 
 const daily = vi.hoisted(() => ({ id: 'nationality-netherlands', searches: [] as string[] }));
 
@@ -24,6 +24,8 @@ vi.mock('@/integrations/supabase/client', () => {
     ],
     player_market_values: [
       { player_name: 'Virgil van Dijk', name_folded: 'virgil van dijk', nationality: 'Netherlands', market_value_usd: 108_000_000, club: 'Liverpool FC' },
+      { player_name: 'Paolo Maldini', name_folded: 'paolo maldini', market_value_usd: 3_000_000, club: 'AC Milan' },
+      { player_name: 'Kaká', name_folded: 'kaka', market_value_usd: 76_000_000, club: 'AC Milan' },
       { player_name: 'Milan Fixture', name_folded: 'milan fixture', market_value_usd: 20_000_000, club: 'AC Milan' },
       { player_name: 'Oleksandr Pikhalyonok', name_folded: 'oleksandr pikhalyonok', position: 'Central Midfield', market_value_usd: 5_000_000 },
       { player_name: 'Enzo Fernández', name_folded: 'enzo fernandez', market_value_usd: 97_000_000 },
@@ -121,6 +123,25 @@ describe('Rarity Round pool coverage', () => {
     fireEvent.click(await screen.findByRole('option', { name: new RegExp(name) }));
     fireEvent.click(lock());
     expect(await screen.findByText(/Ranked \d+ of \d+ by fame/)).toBeVisible();
+  });
+
+  it('ranks frequent club answers above a late-career price without admitting absent players', async () => {
+    const pool = await CATEGORIES.find(c => c.id === 'club-ac-milan')!.fetchPool();
+    expect(pool.map(p => [p.key, p.rank, p.prominence])).toEqual([
+      ['paolo maldini', 1, 3_000_000],
+      ['kaka', 2, 76_000_000],
+      ['milan fixture', 3, 20_000_000],
+      ['christian vieri', 4, 10_800_000],
+    ]);
+    expect(scoreRound(pool[0].rank, pool.length, 'rarity')).toBe(100);
+    expect(scoreRound(pool[0].rank, pool.length, 'crowd')).toBe(100);
+    const input = await start('club-ac-milan');
+    type(input, 'maldini');
+    fireEvent.click(await screen.findByRole('option', { name: /Paolo Maldini/ }));
+    fireEvent.click(lock());
+    expect(await screen.findByText('Ranked 1 of 4 by fame in this category')).toBeVisible();
+    expect(screen.getByText(/Frequent club picks/)).toBeVisible();
+    expect(screen.getByText(/Top fame scores/)).toBeVisible();
   });
 
   it('keeps each market value suggestion inside the actual ranked tier', async () => {

@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ContractsCard } from '@/components/club-manager/ContractsCard';
 import {
-  startCareer, moneyIn, wageBill, wageCapFrom, renewalTerms, renewalTermsWithClause,
+  answerMessage, startCareer, moneyIn, wageBill, wageCapFrom, renewalTerms, renewalTermsWithClause,
   renewContract, renewContractWithClause, saveCareer, loadCareer, type CareerState,
 } from '@/lib/clubManager';
 
@@ -68,6 +68,57 @@ beforeEach(() => localStorage.clear());
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe('Club Manager contract preview', () => {
+  it('extends a running eight-year deal to ten outside the transfer window, charges once and keeps the clause on reload', () => {
+    const { id, career } = fixture();
+    const p = career.squad.find(man => man.id === id)!;
+    career.season = 6;
+    career.budget = 500;
+    career.transferWindow = null;
+    p.age = 26;
+    p.contractYears = 8;
+    let observed = career;
+    const onClause = vi.fn();
+    const view = render(<CommittingContracts initial={career} onRenew={vi.fn()} onClause={onClause} observe={s => { observed = s; }} />);
+    fireEvent.change(view.getByLabelText('Extend a contract early'), { target: { value: id } });
+    const picker = view.getByLabelText(`Contract length for ${p.name}`);
+    expect(within(picker).getAllByRole('option').map(o => o.textContent)).toEqual(['9 years', '10 years']);
+    fireEvent.change(picker, { target: { value: '10' } });
+    expect(view.getByText(/Signing for 10 years adds 2 years/)).toBeVisible();
+    expect(preview(view.container, id, 'clause')).toHaveTextContent('Age 36 at expiry.');
+    const quote = renewalTermsWithClause(p, 10);
+    fireEvent.click(view.getByRole('button', { name: /^\+Clause ·/ }));
+    expect(onClause).toHaveBeenCalledExactlyOnceWith(id, 10);
+    expect(observed.budget).toBeCloseTo(career.budget - quote.fee);
+    expect(view.getByText(/Already at the ten-year limit/)).toBeVisible();
+    expect(saveCareer(observed)).toBe(true);
+    const restored = loadCareer()!;
+    expect(restored.squad.find(man => man.id === id)).toMatchObject({ contractYears: 10, releaseClause: quote.clause });
+    expect(renewContract(restored, id, 10)).toBeNull();
+    expect(renewContract(restored, id, 11)).toBeNull();
+    expect(renewContractWithClause(restored, id, 10)).toBeNull();
+    const removed = renewContract(restored, id)!;
+    expect(removed.squad.find(man => man.id === id)?.releaseClause).toBeUndefined();
+    expect(removed.squad.find(man => man.id === id)?.contractYears).toBe(10);
+    expect(renewContract(removed, id)).toBeNull();
+    expect(renewContractWithClause(removed, id)).toBeNull();
+  });
+
+  it('keeps a signed renewal when the manager answers an old final-year reminder', () => {
+    const { id, career } = fixture();
+    const p = career.squad.find(player => player.id === id)!;
+    career.budget = 500;
+    career.inbox = [{
+      id: 'old', week: career.week, kind: 'agent', playerId: id, playerName: p.name,
+      text: 'Final year', options: [{ label: 'Renew', effect: 'renewDeal' }, { label: 'Decline', effect: 'letItRun' }],
+    }];
+    const signed = renewContract(career, id, 10)!;
+    for (const option of [0, 1]) {
+      const result = answerMessage(signed, 'old', option);
+      expect(result.squad).toEqual(signed.squad);
+      expect(result.budget).toBe(signed.budget);
+      expect(result.inbox![0].resolved).toContain('expired');
+    }
+  });
   it('quotes a selected early extension, pays it once and keeps it when the save is reopened', () => {
     const { career, id } = fixture();
     career.budget = 150;

@@ -97,7 +97,7 @@ if (CONTROL === 'exactonly' || CONTROL === 'overlap') {
     : '   NEGATIVE CONTROL ON: the generator lets two split seasons that share a year link, the fix that invents teammates');
 }
 const lib = await import(libHref);
-const { buildGraph, distances, expandCompactCareers, hintProblems, neighbours, parseTransferPathCompanionMigration, sharedClub } = lib;
+const { MADRID_BARCELONA_MIGRATION, buildGraph, distances, expandCompactCareers, hintProblems, neighbours, parseRuleEntryRefresh, parseTransferPathCompanionMigration, sharedClub } = lib;
 
 /* ── the page's module, patched for its two controls ─────────────────────── */
 const GRAPH_TS = path.join(ROOT, 'src/lib/transferPathGraph.ts');
@@ -354,10 +354,10 @@ console.log('5) the chain from the report: Julián Álvarez, Enzo Fernández, Mo
 if (!CONTROL) {
   console.log('6) the verified 2015 New York City FC graph stint and retained puzzle minimums');
   const pool = page.fallbackPlayers;
-  const beforeKeys = page.clubSeasonsOf(pool);
   const afterKeys = page.clubSeasonsOf(pool, 'classic');
-  // Compare the original Lampard control with the Liverpool additions held fixed.
-  for (const name of ['Alexander Isak', 'Virgil van Dijk']) beforeKeys.set(name, afterKeys.get(name));
+  // Change only Lampard. Later verified spells must be present on both sides.
+  const beforeKeys = new Map(afterKeys);
+  beforeKeys.set('Frank Lampard', page.clubSeasonsOf(pool).get('Frank Lampard'));
   const beforeIndex = page.buildSeasonIndex(beforeKeys);
   const afterIndex = page.buildSeasonIndex(afterKeys);
   const lampard = 'Frank Lampard';
@@ -375,12 +375,20 @@ if (!CONTROL) {
     if (page.shareClub(keys, lampard, villa) !== null) fail(`the added link must stay outside ${rule}`);
   }
 
+  // A fixed index has fixed neighbours. Read every player's actual page
+  // links once per graph, then traverse them from every starting player.
+  const linksByIndex = new WeakMap();
   const shortest = (keys, index, start) => {
+    if (!linksByIndex.has(index)) {
+      linksByIndex.set(index, new Map([...keys].map(([name, spells]) =>
+        [name, new Set([...page.linkedFrom(index, spells, name)].map(step => step.name))])));
+    }
+    const links = linksByIndex.get(index);
     const result = new Map([[start, 0]]);
     const queue = [start];
     for (let i = 0; i < queue.length; i++) {
       const current = queue[i];
-      for (const { name } of page.linkedFrom(index, keys.get(current), current)) {
+      for (const name of links.get(current)) {
         if (result.has(name)) continue;
         result.set(name, result.get(current) + 1);
         queue.push(name);
@@ -409,8 +417,26 @@ if (!CONTROL) {
     'David Villa to Frank Lampard', 'David Villa to Michael Ballack',
   ];
   if (changed.join('|') !== expected.join('|')) fail(`the verified stint changes unexpected shortest pairs: ${changed.join('; ')}`);
+  // The September companion predates the Madrid and Barcelona moves.
+  // First verify its rows on the period graph, then apply the November
+  // corrections only to the exact tuples they replace and check again.
+  const original = buildGraph(players);
+  const current = new Map(companion.desired.map(row => [row.id, row]));
+  const updates = parseRuleEntryRefresh(read(path.join(ROOT, MADRID_BARCELONA_MIGRATION)))
+    .filter(row => row.rule === 'classic');
+  if (updates.length !== 4) fail('expected four classic Madrid and Barcelona corrections');
+  for (const update of updates) {
+    const row = current.get(update.id);
+    if (!row || row.playerA !== update.a || row.playerB !== update.b
+      || row.minSteps !== update.oldMinSteps || row.hint !== update.oldHint) {
+      fail(`${update.id} classic correction does not match the original tuple`);
+      continue;
+    }
+    current.set(update.id, { ...row, minSteps: update.minSteps, hint: update.hint });
+  }
   const checked = [
-    [generated, companion.desired],
+    [original, companion.desired],
+    [generated, current.values()],
     [fallback, page.fallbackPuzzles],
   ];
   for (const [graph, puzzles] of checked) for (const { id, playerA, playerB, minSteps, hint } of puzzles) {

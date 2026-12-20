@@ -140,6 +140,24 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); localStorage.clear(); });
 
 describe('Club Manager free-agent discovery on Transfers', () => {
+  it('signs an eligible free agent for ten years from a closed window and rejects invalid durations', () => {
+    const { career, agent } = fixture();
+    const closed = { ...career, transferWindow: null, budget: 500 };
+    const sign = vi.fn();
+    const view = render(<TransferScreen {...transferProps(closed, sign)} />);
+    const pool = region(view, 'CM_FA_TRANSFER_LONG_CONTRACT');
+    fireEvent.change(within(pool).getByLabelText(`Contract length for ${agent.name}`), { target: { value: '10' } });
+    const button = buttonFor(pool, closed, agent);
+    const quote = freeAgentTerms(agent, closed, 10);
+    expect(button).toHaveTextContent(`10y · ${moneyIn(career)(quote.fee)}`);
+    fireEvent.click(button);
+    expect(sign).toHaveBeenCalledExactlyOnceWith(agent.name, 10);
+    const signed = signFreeAgent(closed, agent.name, 10)!;
+    expect(signed.squad.find(p => p.name === agent.name)?.contractYears).toBe(10);
+    expect(signed.budget).toBeCloseTo(closed.budget - quote.fee);
+    expect(signFreeAgent({ ...closed, budget: quote.fee - 0.1 }, agent.name, 10)).toBeNull();
+    for (const illegal of [1, 3.5, 11, NaN]) expect(signFreeAgent(closed, agent.name, illegal)).toBeNull();
+  });
   it('keeps the contracts desk quotes and signing callback intact', () => {
     const { career, agent } = fixture();
     for (const current of [career, { ...career, transferWindow: null }]) {

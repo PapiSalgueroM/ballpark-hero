@@ -88,10 +88,18 @@ describe("Soccer Career rival Ballon d'Or", () => {
   it.each([
     { year: 2005, seed: 21, rank: 1, winner: 'player' },
     { year: 2005, seed: 6, rank: null, winner: 'other' },
-    { year: 2037, seed: 45, rank: 2, winner: 'rival' },
-    { year: 2035, seed: 968, rank: 11, winner: 'rival' },
-  ])('credits only the $winner win at player rank $rank', ({ year, seed, rank, winner }) => {
+    // Removing reputation bonuses changes two old seeds. Keep both as
+    // witnesses alongside a runner-up with a genuine rival win.
+    { year: 2037, seed: 45, rank: 2, winner: 'other' },
+    { year: 2037, seed: 209, rank: 2, winner: 'rival' },
+    { year: 2035, seed: 968, rank: 3, winner: 'rival' },
+    { year: 2035, seed: 968, rank: 17, winner: 'rival', ordinary: true },
+  ])('credits only the $winner win at player rank $rank', ({ year, seed, rank, winner, ordinary }) => {
     const signed = signedCareer(year);
+    // Reuse the same season with a less developed player to exercise the
+    // wider ranking and check the rival still receives exactly one win.
+    if (ordinary) Object.assign(signed, { pace: 85, shooting: 85, passing: 85, dribbling: 85,
+      defending: 85, physical: 85, reflexes: 85 });
     vi.mocked(Math.random).mockImplementation(seeded(seed));
     const settled = advanceProSeason({ ...signed, overall: 79, currentClubTier: 3 }, clubs, true);
     const night = settled.pendingBallonDor!;

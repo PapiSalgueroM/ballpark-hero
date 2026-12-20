@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { ArrowLeft, ChevronDown, Wand2, X } from 'lucide-react';
 import {
-  FORMATIONS, MENTALITIES, resolveXI, isAvailable, xiFitReport, fitGrade, FIT_PENALTY,
+  FORMATIONS, MENTALITIES, resolveXI, isAvailable, matchOvr, xiFitReport, fitGrade, FIT_PENALTY,
   slotPosition, defensiveLineY, lineLabel,
   benchFor, dutyOptions, slotDuty, outfieldChanceShares,
   SET_PIECE_KEYS, setPieceCandidates,
@@ -313,7 +313,7 @@ export function TacticsScreen({
   const shootoutPool = useMemo(() => {
     const xiIds = career.xiIds.filter((id): id is string => !!id);
     const xiMen = xiIds.map(id => career.squad.find(p => p.id === id)).filter((p): p is CMPlayer => !!p);
-    const rest = career.squad.filter(p => !xiIds.includes(p.id)).sort((a, b) => b.rating - a.rating || a.name.localeCompare(b.name));
+    const rest = career.squad.filter(p => !xiIds.includes(p.id)).sort((a, b) => matchOvr(b) - matchOvr(a) || a.name.localeCompare(b.name));
     return [...xiMen, ...rest];
   }, [career.squad, career.xiIds]);
   const toggleShootout = (id: string) => {
@@ -448,7 +448,7 @@ export function TacticsScreen({
         .filter(p => isAvailable(p))
         .sort((a, b) => {
           const tier = (p: CMPlayer) => { const g = fitGrade(p, slot); return g === 'natural' ? 0 : g === 'family' ? 1 : g === 'wrong' ? 2 : 3; };
-          return tier(a) - tier(b) || b.rating - a.rating;
+          return tier(a) - tier(b) || matchOvr(b) - matchOvr(a);
         })
     : [];
 
@@ -463,7 +463,7 @@ export function TacticsScreen({
        from the tab. */
     const list = benchFor({ ...career, live: undefined }, undefined, selSlot ?? undefined);
     if (selSlot !== null) return list;
-    return [...list].sort((a, b) => (isAvailable(a) ? 0 : 1) - (isAvailable(b) ? 0 : 1) || b.rating - a.rating);
+    return [...list].sort((a, b) => (isAvailable(a) ? 0 : 1) - (isAvailable(b) ? 0 : 1) || matchOvr(b) - matchOvr(a));
   }, [career, selSlot]);
   const benchSlot = selSlot !== null ? formation.slots[selSlot] : null;
 
@@ -673,7 +673,7 @@ export function TacticsScreen({
           </div>
         </div>
         <p className="text-[10px] text-muted-foreground mb-1.5">
-          Fresh XI prefers 80+ fitness in each position, then rating. Tired players fill gaps.
+          Fresh XI prefers 80+ fitness in each position, then match OVR. Tired players fill gaps.
         </p>
         {fit.penalty > 0 && (
           <p className="text-[9px] text-amber-400 mb-1" data-cm-fit-adjusted={fit.penalty}>
@@ -847,7 +847,7 @@ export function TacticsScreen({
                   calm && selSlot !== i && !benchMan && grade === 'family' && 'ring-2 ring-amber-400',
                   calm && selSlot !== i && !benchMan && (grade === 'wrong' || grade === 'keeper') && 'ring-2 ring-red-500',
                 )}>
-                  {p ? p.rating : sl.label}
+                  {p ? matchOvr(p) : sl.label}
                   {p && p.id === captainId && (
                     <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-yellow-400 text-black text-[7px] font-black flex items-center justify-center border border-black/30">C</span>
                   )}
@@ -1023,7 +1023,7 @@ export function TacticsScreen({
                       : <span className="text-red-400">{why}</span>}
                   </span>
                 </span>
-                <span className={cn('text-sm font-bold font-display', ratingTint(p.rating))}>{p.rating}</span>
+                <span className={cn('text-sm font-bold font-display', ratingTint(matchOvr(p)))}>{matchOvr(p)}</span>
               </button>
             );
           })}
@@ -1082,7 +1082,7 @@ export function TacticsScreen({
                   {man ? man.name : 'picked at kick off'}
                 </span>
                 {man && <span className="w-9 shrink-0 text-[10px] font-bold text-muted-foreground bg-secondary rounded px-1 py-0.5 text-center">{man.position}</span>}
-                {man && <span className={cn('text-sm font-bold font-display', ratingTint(man.rating))}>{man.rating}</span>}
+                {man && <span className={cn('text-sm font-bold font-display', ratingTint(matchOvr(man)))}>{matchOvr(man)}</span>}
               </button>
               {open && (
                 <div ref={spRef} className="mt-1 mb-2 rounded-lg border border-border/60 p-2" data-cm-sp-list={k}>
@@ -1104,7 +1104,7 @@ export function TacticsScreen({
                           {p.name}
                           {usedIds.has(p.id) && <span className="text-[8px] text-primary ml-1">XI</span>}
                         </span>
-                        <span className={cn('text-sm font-bold font-display', ratingTint(p.rating))}>{p.rating}</span>
+                        <span className={cn('text-sm font-bold font-display', ratingTint(matchOvr(p)))}>{matchOvr(p)}</span>
                       </button>
                     ))}
                   </div>
@@ -1212,7 +1212,7 @@ export function TacticsScreen({
                     {lastName(p.name)}
                     {usedIds.has(p.id) && <span className="text-[8px] text-primary ml-1">XI</span>}
                   </span>
-                  <span className={cn('text-xs font-bold font-display', ratingTint(p.rating))}>{p.rating}</span>
+                  <span className={cn('text-xs font-bold font-display', ratingTint(matchOvr(p)))}>{matchOvr(p)}</span>
                 </button>
               );
             })}
@@ -1252,7 +1252,7 @@ export function TacticsScreen({
                     )}
                   </span>
                   <span className="text-[9px] text-muted-foreground">fit {p.fitness}</span>
-                  <span className={cn('text-sm font-bold font-display', ratingTint(p.rating))}>{p.rating}</span>
+                  <span className={cn('text-sm font-bold font-display', ratingTint(matchOvr(p)))}>{matchOvr(p)}</span>
                 </button>
               );
             })}

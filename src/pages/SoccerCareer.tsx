@@ -137,6 +137,7 @@ import {
 import { seasonFamilySummary, type SeasonFamilyContext } from "@/lib/seasonFamilySummary";
 import PlayerAvatar from "@/components/soccer-career/PlayerAvatar";
 import { Confetti } from "@/components/soccer-career/CareerFx";
+import { BallonVoteReview } from "@/components/soccer-career/BallonVoteReview";
 import { AwardsNightCard, SpeechChoices, SpokenSpeech } from "@/components/career/AwardsNightCard";
 import { availableSpeeches, givenSpeechOf } from "@/lib/careerAwardsNight";
 import { CelebrationStyles, revealDelay } from "@/components/club-manager/Celebration";
@@ -151,7 +152,7 @@ import { internationalReturnEligibility, makeInternationallyAvailable } from "@/
 import { savedAcademyReport, academyFocusOf, academyPlacementOf, hasFirstTeamPlacement, PLACEMENT_SENIOR_GAMES, PLACEMENT_YOUTH_GAMES, withAcademyFocus, withFirstTeamTraining, type AcademyFocus } from "@/lib/soccerCareerAcademy";
 import { playYouthInternational } from "@/lib/soccerCareerYouth";
 import { YouthInternationals } from "@/components/soccer-career/YouthInternationals";
-import { heatLabel } from "@/lib/soccerCareerCorruption";
+import { declinesShadyOffers, discloseOffFieldIncome, disclosureQuote, heatLabel, setShadyOfferFilter } from "@/lib/soccerCareerCorruption";
 import ShareButtons from "@/components/game/ShareButtons";
 import { FlagImg, FlagFromEmoji, TextWithFlags } from "@/components/FlagImg";
 import { shareResult } from "@/lib/share";
@@ -2279,6 +2280,13 @@ function RandomEventCard({ career, event, remaining, onChoice }: { career: Caree
         <div className="text-4xl">{event.emoji}</div>
         <h3 className="text-lg font-black">{event.title}</h3>
         <p className="text-sm text-muted-foreground leading-relaxed">{money(event.description)}</p>
+        {event.id >= 300 && event.id < 340 && (
+          <p className="rounded-lg bg-amber-500/10 p-2 text-xs text-amber-600 dark:text-amber-300">
+            Heat {career.corruptionHeat ?? 0}/100. Hidden cash adds 6 heat each season it remains.
+            At 70 you risk a raid. At 90 a trial and prison can cost two seasons.
+            Declare hidden cash in Finances to keep 45% or block new offers there.
+          </p>
+        )}
       </div>
       <div className="space-y-2">
         {event.choices.map((choice, idx) => (
@@ -2631,7 +2639,8 @@ function ordinalPlace(n: number): string {
   return `${n}${suf}`;
 }
 
-function FinancialPanel({ career, onCurrencyChange, onAgentChange }: { career: CareerState; onCurrencyChange?: () => void; onAgentChange?: (agentId: string) => void }) {
+function FinancialPanel({ career, onCurrencyChange, onAgentChange, onCareerPatch }: { career: CareerState; onCareerPatch?: (fn: (prev: CareerState) => CareerState) => void; onCurrencyChange?: () => void; onAgentChange?: (agentId: string) => void }) {
+  const quote = disclosureQuote(career);
   const lifestyleEmoji: Record<string, string> = {
     "Humble": "🏚️", "Comfortable": "🏡", "Wealthy": "🏰", "Superstar": "✨", "Untouchable": "👑",
   };
@@ -2782,7 +2791,7 @@ function FinancialPanel({ career, onCurrencyChange, onAgentChange }: { career: C
         return (
           <div className="rounded-lg border border-red-500/25 bg-red-500/5 p-2.5 space-y-1.5 animate-fade-in">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] uppercase tracking-wider font-bold text-muted-foreground">🕶️ Heat</span>
+              <span className="text-[10px] uppercase tracking-wider font-bold text-muted-foreground">🕶️ Heat {h}/100</span>
               <span className={`text-[10px] font-black ${band.tone}`}>{band.label}</span>
             </div>
             <div className="h-1.5 rounded-full bg-muted/40 overflow-hidden">
@@ -2794,12 +2803,41 @@ function FinancialPanel({ career, onCurrencyChange, onAgentChange }: { career: C
             <p className="text-[10px] text-muted-foreground leading-snug">{band.blurb}</p>
             {(career.dirtyMoney ?? 0) > 0 && (
               <p className="text-[10px] text-red-400 font-bold">
-                💼 {formatNetWorth(career.dirtyMoney ?? 0)} unexplained. Wash it through the Shady aisle or it keeps burning.
+                💼 {formatNetWorth(career.dirtyMoney ?? 0)} hidden. Any balance left adds 6 heat each season.
               </p>
+            )}
+            <p className="text-xs">
+              At 70 heat a raid can take half your hidden cash and 20% of positive net worth.
+              At 90 a conviction can take all hidden cash, 30% of positive net worth and two seasons.
+            </p>
+            {quote && onCareerPatch && (
+              <div className="space-y-1">
+                <p className="text-xs">
+                  {(career.dirtyMoney ?? 0) > 0
+                    ? `Declare everything and keep ${formatNetWorth(quote.keep)} after 55% tax.`
+                    : `Settle the investigation for ${formatNetWorth(quote.fee)} (5% of positive net worth).`}
+                  {" "}Heat falls to {quote.heatAfter}.
+                </p>
+                <Button size="sm" variant="outline" onClick={() => onCareerPatch(prev => prev === career ? discloseOffFieldIncome(prev) : prev)}>
+                  {(career.dirtyMoney ?? 0) > 0 ? "Declare hidden cash" : "Settle investigation"}
+                </Button>
+              </div>
             )}
           </div>
         );
       })()}
+      {career.phase === "playing" && onCareerPatch && (
+        <label className="flex items-start gap-2 cursor-pointer text-xs">
+          <input type="checkbox" className="mt-0.5" checked={declinesShadyOffers(career)}
+            onChange={e => {
+              const decline = e.currentTarget.checked;
+              onCareerPatch(prev => prev === career ? setShadyOfferFilter(prev, decline) : prev);
+            }} />
+          <span>Have my agent decline new shady offers
+            <span className="block text-muted-foreground">Previous deals can still have consequences.</span>
+          </span>
+        </label>
+      )}
     </div>
   );
 }
@@ -2817,6 +2855,7 @@ function BallonDorCeremonyCard({ bdor, career, onDismiss, onSpeech, onReveal }: 
     <AwardsNightCard
       key={bdor.year}
       night={bdor}
+      resultDetail={<BallonVoteReview night={bdor} />}
       reveal={{ complete: !!bdor.revealed || !!bdor.speech, onComplete: () => onReveal?.() }}
       confetti={false}
       award={SOCCER_BALLON_DOR.award}
@@ -2827,12 +2866,12 @@ function BallonDorCeremonyCard({ bdor, career, onDismiss, onSpeech, onReveal }: 
       badge={n => <FlagImg name={n.nationality} size={14} />}
       detail={n => `${n.position} · ${n.club}`}
       score={n => `${n.points}pts`}
-      scoreDetail={n => <>
+      scoreDetail={n => <span className="block max-w-28">
         {`${n.goals}G${n.assists === undefined ? "" : ` · ${n.assists}A`}${n.trophies.length > 0 ? ` · ${n.trophies.join(", ")}` : ""}`}
         {n.performance && Number.isFinite(n.performance.rating) && Number.isInteger(n.performance.apps) && <span className="block">{n.performance.rating.toFixed(1)} avg · {n.performance.apps} apps
           {n.performance.cleanSheets !== undefined && <span className="block">{n.performance.cleanSheets} clean sheets</span>}
         </span>}
-      </>}
+      </span>}
       onDismiss={onDismiss}
       speech={{
         open: bdorSpeechOpen(career),
@@ -3729,7 +3768,7 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
 
           {/* Financial & Lifestyle Panel */}
           {(career.phase === "youth" && career.age >= 16 || career.phase === "playing" || career.phase === "retired") && (
-            <FinancialPanel career={career} onCurrencyChange={onCurrencyChange} onAgentChange={onAgentChange} />
+            <FinancialPanel career={career} onCareerPatch={onCareerPatch} onCurrencyChange={onCurrencyChange} onAgentChange={onAgentChange} />
           )}
 
           {/* Round 134: My Life used to be a wall of eight tabs and a hundred

@@ -26,11 +26,12 @@ import { transferApproach, transferOfferCloseness, transferOfferVerdict } from '
    meter the engine judges with, so what the bar says while you are typing and
    what happens when you press send can never disagree. */
 import {
-  eligibleAskingTerms, longDealBonusFloor, signingReleasePrice, signingWageTarget, termsCloseness,
+  eligibleAskingTerms, longDealBonusFloor, longDealWageFloor, signingReleasePrice, signingWageTarget, termsCloseness,
   termsVerdict, valuationLine, wageRoom, wageRoomLine, loanOutTermsFor,
 } from '@/lib/clubManagerDeals';
 import type { PersonalTerms } from '@/lib/clubManagerDeals';
-import { ROLE_INFO, ROLE_LADDER, wageBill, wageCapOf } from '@/lib/clubManager';
+import { ROLE_INFO, ROLE_LADDER, negotiableLengths, wageBill, wageCapOf } from '@/lib/clubManager';
+import { CommitmentEstimate } from '@/components/club-manager/ContractLengthPicker';
 import type { SquadRole } from '@/lib/clubManager';
 import type { Position } from '@/types/game';
 import { ratingTint, MadeUpTag } from '@/components/club-manager/SquadScreen';
@@ -93,7 +94,7 @@ interface TransferScreenProps {
   onEndLoanEarly: (playerId: string) => void;
   /* Round 508: bring one of MY loans back early. */
   onRecallLoanee: (playerId: string) => void;
-  onSignFreeAgent?: (name: string) => void;
+  onSignFreeAgent?: (name: string, years?: number) => void;
   /* Round 634 review: why the last press did nothing, and a way to clear it. */
   deskNote?: string | null;
   onClearNote?: () => void;
@@ -267,7 +268,8 @@ export function TransferScreen({
      the table, and that sheet is what the panel starts from. Keyed on the
      phase and on what he is currently asking for, so his counter moves the
      sliders under you the way a counter should. */
-  const termLengths = neg?.phase === 'terms' ? contractLengthOptions(career, neg.player.age) : [];
+  const termLengths = neg?.phase === 'terms' ? negotiableLengths(neg.player.age) : [];
+  const standardLengths = neg?.phase === 'terms' ? contractLengthOptions(career, neg.player.age) : [];
   const want = neg?.phase === 'terms' && neg.terms
     ? eligibleAskingTerms(neg.terms.want, termLengths[termLengths.length - 1])
     : null;
@@ -390,14 +392,16 @@ export function TransferScreen({
 
   /* Round 506: what his side would say to the sheet on the table right now. */
   const minimumLongBonus = want && terms ? longDealBonusFloor(want, terms.years) : 0;
-  const longBonusShortfall = !!terms && terms.bonus < minimumLongBonus;
-  const termsClose = want && terms && !longBonusShortfall ? termsCloseness(want, terms) : 0;
+  const minimumLongWage = want && terms ? longDealWageFloor(want, terms) : 0;
+  const shortfall = terms && terms.bonus < minimumLongBonus ? 'Raise the signing bonus'
+    : terms && terms.wage < minimumLongWage ? 'Raise the weekly wage' : null;
+  const termsClose = want && terms && !shortfall ? termsCloseness(want, terms) : 0;
   /* Round 506: the two tables must speak one language. The first draft of this
      panel only ever said "He will sign this" or a number, so a player who had
      learned the fee meter's five words got two on the second table and was
      never warned he was about to insult the agent, even though termsVerdict
      computes exactly that. The browser walk found it. */
-  const termsSay = want && terms && !longBonusShortfall ? termsVerdict(want, terms) : 'counter';
+  const termsSay = want && terms && !shortfall ? termsVerdict(want, terms) : 'counter';
   const signOnRoom = neg?.phase === 'terms'
     ? Math.round((career.budget - (neg.agreedFee ?? 0)) * 10) / 10
     : 0;
@@ -742,7 +746,7 @@ export function TransferScreen({
                         const bonus = minimumLongBonus > 0 && terms.bonus === minimumLongBonus ? want.bonus : terms.bonus;
                         setTerms({ ...terms, years: y, bonus: Math.max(bonus, longDealBonusFloor(want, y)) });
                       }}
-                      className={cn('px-2 py-0.5 rounded text-[9px] font-bold border transition-all',
+                      className={cn('min-h-10 min-w-10 px-2 py-0.5 rounded text-xs font-bold border transition-all',
                         terms.years === y ? 'bg-primary/15 border-primary text-primary' : 'border-border text-muted-foreground hover:border-primary/50')}
                     >
                       {y}y
@@ -799,9 +803,11 @@ export function TransferScreen({
                     </span>
                   </span>
                 </label>
-                {minimumLongBonus > 0 && <p className="text-[10px] text-muted-foreground">
-                  The agent wants at least {money(minimumLongBonus)} up front for {terms.years} years.
-                </p>}
+                {minimumLongBonus > 0 && <div className="rounded-md bg-secondary/50 p-2 text-xs">
+                  <p>{!standardLengths.includes(terms.years) && 'Extended offer. '}The agent wants at least {money(minimumLongBonus)} up front
+                    {' '}and {minimumLongWage}k a week for {terms.years} years.</p>
+                  <CommitmentEstimate career={career} age={neg.player.age} years={terms.years} wage={terms.wage} bonus={terms.bonus} />
+                </div>}
 
                 <div className="flex items-start gap-1.5 flex-wrap">
                   <span className="text-[9px] text-muted-foreground uppercase tracking-wider w-14 shrink-0 pt-0.5">Role</span>
@@ -834,14 +840,14 @@ export function TransferScreen({
               <div className="flex items-center justify-between gap-2 mb-1">
                 <span className="text-[9px] text-muted-foreground uppercase tracking-wider">How he reads it</span>
                 <span className={cn('text-[10px] font-bold',
-                  longBonusShortfall ? 'text-yellow-400' : termsSay === 'agreed' ? 'text-emerald-400'
+                  shortfall ? 'text-yellow-400' : termsSay === 'agreed' ? 'text-emerald-400'
                     : termsSay === 'walkout' ? 'text-red-400'
                     : termsSay === 'insulted' ? 'text-yellow-400' : 'text-foreground',
                 )}>
-                  {longBonusShortfall ? 'Raise the signing bonus' : termsSay === 'agreed' ? 'He will sign this'
+                  {shortfall ?? (termsSay === 'agreed' ? 'He will sign this'
                     : termsSay === 'walkout' ? 'His agent will end the meeting'
                     : termsSay === 'insulted' ? 'He will be insulted'
-                    : `${termsClose} of 100`}
+                    : `${termsClose} of 100`)}
                 </span>
               </div>
               <div className="h-1.5 rounded-full bg-secondary overflow-hidden mb-2" role="presentation">
@@ -858,7 +864,7 @@ export function TransferScreen({
               <div className="flex flex-wrap gap-1.5">
                 <button
                   onClick={() => onProposeTerms(terms)}
-                  disabled={longBonusShortfall || !termLengths.includes(terms.years)}
+                  disabled={!!shortfall || !termLengths.includes(terms.years)}
                   className="px-2.5 py-1.5 rounded-lg text-[10px] font-bold bg-primary text-primary-foreground border border-primary hover:opacity-90 transition-all disabled:opacity-40"
                 >
                   Put it to him

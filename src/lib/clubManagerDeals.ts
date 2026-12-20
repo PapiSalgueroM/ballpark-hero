@@ -310,6 +310,11 @@ export function signingWageTarget(want: PersonalTerms, withClause: boolean) {
   return Math.max(1, withClause ? Math.round(want.wage * 0.88) : want.wage);
 }
 
+/** A long commitment cannot buy down the wage by itself. The exit clause still can. */
+export function longDealWageFloor(want: PersonalTerms, offer: PersonalTerms): number {
+  return offer.years > MAX_TERMS_YEARS ? signingWageTarget(want, offer.grantReleaseClause === true) : 0;
+}
+
 /**
  * How your offer reads to him, where 1.0 is exactly what he asked for.
  *

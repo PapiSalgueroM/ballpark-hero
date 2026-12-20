@@ -82,6 +82,12 @@ export function OverviewIntro({ summerBudget, summerContracts, retired, freeReti
                   </div>
                 ))}
               </dl>
+              {summerBudget?.divisionSupport && <p className="mt-1 text-xs font-medium text-primary">
+                Your board top-up includes {summerBudget.format(summerBudget.divisionSupport)} in division support, based on top-flight budgets and your closing squad.
+              </p>}
+              {summerBudget?.squadRank && <p className="mt-1 text-xs text-muted-foreground">
+                Your best XI ranked #{summerBudget.squadRank} at the start of the summer. The board uses that strength when setting your league target.
+              </p>}
               <p className="mt-1 text-xs text-muted-foreground">
                 {summerBudget?.usualAllocation === undefined
                   ? 'This summer carried over up to the board allocation.'

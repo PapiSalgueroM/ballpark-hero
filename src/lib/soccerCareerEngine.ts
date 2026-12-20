@@ -51,7 +51,7 @@ import { CAREER_CLUB_POOL, CAREER_POOL_SINCE } from '@/data/soccerCareerClubPool
 import {
   getEraStars, getEraTopClubs, getEraLeagueClubs, getEraUclOpponents,
   getEraRivalName, adjustClubsForYear, getExtraEvents, rollSeasonInjury,
-  BDOR_WIN_MIN_GOALS, rollPotential, pickPhoneTexts, PHONE_POOL,
+  rollPotential, pickPhoneTexts, PHONE_POOL,
 } from "./careerEras";
 import type { PhoneChoiceDef } from "./careerEras";
 import type { SoccerInternationalReturn } from './soccerInternationalReturn';
@@ -85,6 +85,8 @@ import type { PhoneState, WorldSeason } from "./soccerPhone";
 /* Round 1523: morale that plays (src/lib/careerForm.ts). */
 import { dressingRoomApps, soccerMoraleRating } from "./careerForm";
 /* Round 1525: the season awards, won against a field, only in the seasons they were given for. */
+import { readCareerPlayedLeague, recordedClubGoals } from './soccerCareerClubGoals';
+import { calcBdorPoints } from './soccerBallonVote';
 import { soccerAwardWon, soccerField, type SoccerAwardSeason, type SoccerSeasonAward } from "./soccerSeasonAwards";
 /* Round 134: money stops being a number that only goes up. A savings account,
    a market of five things whose prices move every season whether you are
@@ -175,7 +177,7 @@ import {
   buildEffects, safePhysique, safeShape, defaultPhysique, NEUTRAL_EFFECTS,
 } from "./soccerCareerAttributes";
 import type { PlayerPhysique, AttrShape, BuildEffects } from "./soccerCareerAttributes";
-import { getCorruptionEvents } from "./soccerCareerCorruption";
+import { corruptionSeizure, getCorruptionEvents } from "./soccerCareerCorruption";
 import { getRealismEvents } from "./soccerCareerRealism";
 /* Round 473: the critic. soccerCareerCritic imports TYPES from here only, so
    this is a one way runtime edge and there is no cycle, the same contract
@@ -455,6 +457,9 @@ export interface BallonDorNominee extends AwardsCandidate {
   goals: number;
   assists?: number;
   performance?: BallotPerformance;
+  /** Absent for ballots from before performance voting. */
+  rolePoints?: number;
+  protection?: "dominant" | "podium";
   trophies: string[];
   generatedId?: number;
   generatedAge?: number;
@@ -463,7 +468,10 @@ export interface BallonDorNominee extends AwardsCandidate {
 }
 
 /** playerRank: 1-10 if nominated, 11-30 in the wider world ranking, else null. */
-export type BallonDorResult = AwardsNight<BallonDorNominee>;
+export type BallonDorResult = AwardsNight<BallonDorNominee> & {
+  /** Preserve the player's score even for a finish outside the ten. */
+  vote?: { goals: number; assists: number; rolePoints: number; trophies: string[]; competitive: boolean; eligible: boolean };
+};
 
 /* ─── UCL Knockout Result ─── */
 export interface UCLKnockoutMatch {
@@ -5751,9 +5759,9 @@ export function advanceProSeason(prev: CareerState, clubs: ClubData[], inSeasonR
   const heat = s.corruptionHeat ?? 0;
   if (heat >= 90 && Math.random() < 0.5) {
     // The trial. It was always going to end like this.
-    const confiscated = Math.round(((s.dirtyMoney ?? 0) + s.netWorth * 0.3) * 100) / 100;
-    s.dirtyMoney = 0;
-    s.netWorth = Math.round(s.netWorth * 0.7 * 100) / 100;
+    const { netWorth, dirtyMoney, confiscated } = corruptionSeizure(s, "conviction");
+    s.netWorth = netWorth;
+    s.dirtyMoney = dirtyMoney;
     s.prisonSeasons = 1;
     s.corruptionHeat = 20;
     s.popularity = clamp(s.popularity - 35, 0, 100);
@@ -5792,13 +5800,13 @@ export function advanceProSeason(prev: CareerState, clubs: ClubData[], inSeasonR
     return s;
   } else if (heat >= 70 && Math.random() < 0.35) {
     // The dawn raid: painful, survivable, very public
-    const fine = Math.round((s.netWorth * 0.2 + (s.dirtyMoney ?? 0) * 0.5) * 100) / 100;
-    s.netWorth = Math.round((s.netWorth - fine) * 100) / 100;
-    s.dirtyMoney = Math.round(((s.dirtyMoney ?? 0) * 0.5) * 100) / 100;
+    const { netWorth, dirtyMoney, confiscated } = corruptionSeizure(s, "raid");
+    s.netWorth = netWorth;
+    s.dirtyMoney = dirtyMoney;
     s.corruptionHeat = clamp(heat - 30, 0, 100);
     s.popularity = clamp(s.popularity - 15, 0, 100);
     s.integrityBonus -= 10;
-    s.events.push(`🚔 DAWN RAID. Financial crimes unit, seven vans, one very smug spokesperson. Settled for €${fine.toFixed(1)}M to avoid charges.`);
+    s.events.push(`🚔 DAWN RAID. Financial crimes unit, seven vans, one very smug spokesperson. €${confiscated.toFixed(2)}M seized across both balances.`);
   }
 
   // PED tracking, check for failed test
@@ -6174,16 +6182,7 @@ export function readPendingPlayedLeague(career: CareerState) {
   return held ? playedLeagueView(held.ledger) : null;
 }
 
-export function readCareerPlayedLeague(season: SeasonRecord): PlayedLeague | null {
-  const ledger = readPlayedLeague(season.playedLeague);
-  if (!ledger || ledger.year !== season.year || ledger.club !== season.club || season.type !== 'playing'
-    || season.playedLeagueStrengthSeal !== ledger.strengthSeal) return null;
-  const order = playedLeagueFinalOrder(ledger);
-  const place = playedLeagueStandings(ledger).find(row => row.club === season.club)?.place;
-  const world = readLeagueWorldSeason(season);
-  return order && place !== undefined && world?.league === ledger.league && world.champion === order[0] && season.leagueSize === order.length
-    && season.leagueFinish === place && season.leagueTitle === (place === 1) ? ledger : null;
-}
+export { readCareerPlayedLeague };
 
 export type PlayedCareerAction = { kind: 'round' } | { kind: 'next-decision' } | { kind: 'goal'; id: string; choice: PlayedLeagueGoalChoice }
   | { kind: 'prepare'; choice: PlayerPreparationChoice }
@@ -6935,7 +6934,20 @@ function settleProSeason(
   // Ballon d'Or calculation. Round 834: what the night writes on the save (the
   // staged ceremony, the place on the season, the cabinet, the winner's and the
   // podium's consequences) is the shared settle, bound by SOCCER_BALLON_DOR.
-  const ballot = calculateBallonDor(s, season, thisYear, world);
+  // The league, development and loan code still reads the annual line. The vote
+  // sees the final club totals, including recorded cup matches, just like the recap.
+  const complete = { ...season };
+  if (germanMatch) {
+    if (germanMatch.player.apps === 1) germanMatch.annualRating = season.apps > 0 ? season.rating : 0;
+    Object.assign(complete, germanSupercupSeasonStats(complete, germanMatch));
+  }
+  if (shieldMatch?.player.apps === 1) shieldMatch.annualRating = season.apps > 0 ? season.rating : 0;
+  Object.assign(complete, communityShieldSeasonStats(complete, shieldMatch));
+  if (clubWorldCup?.apps) {
+    clubWorldCup.annualRating = season.rating;
+    Object.assign(complete, clubWorldCupSeasonStats(complete, clubWorldCup));
+  }
+  const ballot = calculateBallonDor(s, { ...complete, goals: recordedClubGoals(s, complete) }, thisYear, world);
   settleAwardsNight(SOCCER_BALLON_DOR, s, season, ballot);
   if (s.rival && ballot.nominees[0]?.isCareerRival) {
     s.rival = { ...s.rival, ballonDors: s.rival.ballonDors + 1 };
@@ -6974,16 +6986,8 @@ function settleProSeason(
   if (programmeLoanClub) completeProgrammeLoanBuy(s, programmeLoanClub);
   returnFromLoan(s, clubs, season.year);
   prepareLeagueWorld(s, clubs, season.year + 1);
-  if (germanMatch) {
-    if (germanMatch.player.apps === 1) germanMatch.annualRating = season.apps > 0 ? season.rating : 0;
-    Object.assign(season, germanSupercupSeasonStats(season, germanMatch));
-  }
-  if (shieldMatch?.player.apps === 1) shieldMatch.annualRating = season.apps > 0 ? season.rating : 0;
-  Object.assign(season, communityShieldSeasonStats(season, shieldMatch));
-  if (clubWorldCup?.apps) {
-    clubWorldCup.annualRating = season.rating;
-    Object.assign(season, clubWorldCupSeasonStats(season, clubWorldCup));
-  }
+  const { apps, goals, assists, cleanSheets, rating } = complete;
+  Object.assign(season, { apps, goals, assists, cleanSheets, rating });
   return s;
 }
 
@@ -8486,29 +8490,6 @@ function ballotRolePoints(position: string, tier: number, assists: number, seaso
   return Math.min(58, Math.round(weight * (above * (role === "holding" ? 24 : 17) + evidence)));
 }
 
-function calcBdorPoints(goals: number, assists: number, overall: number, clubTier: number, trophies: string[], club: string, topClubs: string[], rolePoints = 0): number {
-  let pts = 0;
-  // Goals: 0.7pt each, max 28 (reduced from 1pt/max 40)
-  pts += Math.min(goals * 0.7, 28);
-  // Assists: 0.3 each, max 8 (reduced from 0.5/max 15)
-  pts += Math.min(assists * 0.3, 8);
-  pts = Math.max(pts, rolePoints);
-  // Trophies
-  if (trophies.includes("UCL")) pts += 25;
-  /* Round 972: a continental club cup outside UEFA, under its own name. Worth
-     a third of a Champions League here: it used to be counted as one. */
-  if (trophies.includes("ClubCup")) pts += 8;
-  if (trophies.includes("World Cup")) pts += 30;
-  if (trophies.includes("League")) pts += 12;
-  if (trophies.includes("Cup")) pts += 3;
-  // Overall 92+ bonus (raised from 90)
-  if (overall >= 92) pts += 8;
-  else if (overall >= 88) pts += 4;
-  // Top 6 club bonus (reduced from 10)
-  if (topClubs.includes(club)) pts += 5;
-  return Math.round(pts);
-}
-
 /* Round 1023 review: the rivals the last night judged dominance against, by
    name. Kept beside the engine, never on the save and never read by the game,
    so simBallonDorFairness can hold it against the rivals the card seats on
@@ -8545,44 +8526,50 @@ function calculateBallonDor(state: CareerState, season: SeasonRecord, year: numb
      honours here are exactly his own. A save from before this round has no
      cup record, and hands out no cup. */
   const cupWinners: Record<string, string> = world?.cups ?? {};
+  const extraClubTitles: string[] = [];
+  if (wonClubWorldCup(season)) extraClubTitles.push("Club World Cup");
+  if (countCommunityShields([season])) extraClubTitles.push("Shield");
+  if (countGermanSupercups([season])) extraClubTitles.push("Supercup");
   const clubHonours = (club: string): string[] => {
     const t: string[] = [];
     if (club === uclWinnerClub) t.push("UCL");
     const lg = getClubLeagueEra(club, eraLeagues);
     if (lg && leagueWinners[lg] === club) t.push("League");
     if (lg && cupWinners[lg] === club) t.push("Cup");
+    if (club === season.club) {
+      if (season.clubCupTitle) t.push("ClubCup");
+      t.push(...extraClubTitles);
+    }
     return t;
   };
   /* the summer's champions: a nominee of that nationality was in that squad */
+  const nationsWinner = wonNationsLeague(season) ? state.nationality : null;
   const intlHonour = (nationality: string): string | null => {
     const it = world?.intl;
-    if (!it || it.champion !== nationality) return null;
+    if (!it || it.champion !== nationality) return nationality === nationsWinner ? "Nations League" : null;
     return it.name === "World Cup" ? "World Cup" : "Continental";
   };
 
   // --- Player eligibility ---
   const isLowTierClub = state.currentClubTier >= 3;
-  const hasMajorTrophy = season.leagueTitle || season.championsLeague || season.worldCup;
+  const hasMajorTrophy = season.leagueTitle || season.championsLeague || season.worldCup || !!season.continentalCup || !!season.clubCupTitle || extraClubTitles.includes("Club World Cup");
   const playerRolePoints = ballotRolePoints(state.position, season.clubTier, season.assists, season);
   const eliteRole = playerRolePoints >= 34 && season.apps >= 30;
-  const playerCanContend = !isLowTierClub || (hasMajorTrophy && (season.goals >= 40 || eliteRole));
+  const playerCanContend = !isLowTierClub || (hasMajorTrophy && (season.goals >= 40 || season.goals + season.assists >= 45 || eliteRole));
 
-  // Calculate player points (reduced scaling)
+  // Score honours actually won by this player.
   const playerTrophies: string[] = [];
   if (season.leagueTitle) playerTrophies.push("League");
   if (season.championsLeague) playerTrophies.push("UCL");
   if (season.domesticCup) playerTrophies.push("Cup");
   if (season.worldCup) playerTrophies.push("World Cup");
-  // Round 124: winning the Euros or the Copa in the summer is a real Ballon
-  // d'Or argument, worth less than a World Cup but a long way above nothing.
   if (season.continentalCup) playerTrophies.push("Continental");
   if (season.clubCupTitle) playerTrophies.push("ClubCup");
 
-  let playerPoints = 0;
-  if (playerCanContend) {
-    playerPoints = calcBdorPoints(season.goals, season.assists, state.overall, state.currentClubTier, playerTrophies, state.currentClub, eraTopClubs, playerRolePoints);
-  }
-  const playerNominated = playerCanContend && playerPoints > 45;
+  if (nationsWinner) playerTrophies.push("Nations League");
+  playerTrophies.push(...extraClubTitles);
+  const playerPoints = playerCanContend
+    ? calcBdorPoints(season.goals, season.assists, playerTrophies, playerRolePoints) : 0;
 
   // --- Generate contender nominees ---
   // New careers blend the next generation into the last known era pool.
@@ -8633,6 +8620,8 @@ function calculateBallonDor(state: CareerState, season: SeasonRecord, year: numb
     return { ...entry, generatedId: entry.id, generatedAge: entry.entryAge + year - entry.firstYear };
   };
 
+  // Consume the former reputation draws so later players keep their stat lines.
+  let priorDraws = 0;
   const allNomineeData: BallonDorNominee[] = [];
   if (eraCount > 0) {
     for (const star of eraStars.slice(0, eraCount)) {
@@ -8657,10 +8646,12 @@ function calculateBallonDor(state: CareerState, season: SeasonRecord, year: numb
 
       const overall = clamp(82 + star.power + draw(-2, 2), 78, 96);
       const { assists, performance } = simulatedBallotLine(`${soccerDeckIdentity(state)}|${year}|${star.name}|ballot`, star.position, overall, 1, goals, assistRoll);
-      const pts = calcBdorPoints(goals, assists, overall, 1, trophies, starClub, eraTopClubs, ballotRolePoints(star.position, 1, assists, performance)) + (competitive ? 0 : star.power) * draw(1, 3);
+      priorDraws += draw(1, 3);
+      const rolePoints = ballotRolePoints(star.position, 1, assists, performance);
+      const pts = calcBdorPoints(goals, assists, trophies, rolePoints);
       allNomineeData.push({
         name: star.name, nationality: star.nationality, position: star.position,
-        club: starClub, points: pts, goals, assists, trophies, performance, isPlayer: false,
+        club: starClub, points: pts, goals, assists, trophies, performance, rolePoints, isPlayer: false,
       });
     }
   }
@@ -8677,10 +8668,11 @@ function calculateBallonDor(state: CareerState, season: SeasonRecord, year: numb
       if (genIntl) trophies.push(genIntl);
       const overall = clamp(rand(83, 93), 75, 95);
       const { assists, performance } = simulatedBallotLine(`${soccerDeckIdentity(state)}|${year}|${gen.name}|ballot`, gen.position, overall, 1, goals, assistRoll);
-      const pts = calcBdorPoints(goals, assists, overall, 1, trophies, gen.club, eraTopClubs, ballotRolePoints(gen.position, 1, assists, performance));
+      const rolePoints = ballotRolePoints(gen.position, 1, assists, performance);
+      const pts = calcBdorPoints(goals, assists, trophies, rolePoints);
       allNomineeData.push({
         name: gen.name, nationality: gen.nationality, position: gen.position,
-        club: gen.club, points: pts, goals, assists, trophies, performance, isPlayer: false,
+        club: gen.club, points: pts, goals, assists, trophies, performance, rolePoints, isPlayer: false,
         generatedId: gen.generatedId, generatedAge: gen.generatedAge,
       });
     }
@@ -8698,10 +8690,11 @@ function calculateBallonDor(state: CareerState, season: SeasonRecord, year: numb
       const trophies = clubHonours(player.club);
       const international = intlHonour(player.nationality);
       if (international) trophies.push(international);
-      const points = calcBdorPoints(goals, assists, overall, 1, trophies, player.club, eraTopClubs, ballotRolePoints(player.position, 1, assists, performance));
+      const rolePoints = ballotRolePoints(player.position, 1, assists, performance);
+      const points = calcBdorPoints(goals, assists, trophies, rolePoints);
       allNomineeData.push({
         name: player.name, nationality: player.nationality, club: player.club, position: player.position,
-        goals, assists, performance, trophies, points, isPlayer: false, generatedAge: player.age, generatedDefenderSeed: player.seed,
+        goals, assists, performance, trophies, points, rolePoints, isPlayer: false, generatedAge: player.age, generatedDefenderSeed: player.seed,
       });
     }
   }
@@ -8711,123 +8704,62 @@ function calculateBallonDor(state: CareerState, season: SeasonRecord, year: numb
     const { goals: rivalGoals, assists: rivalAssists } = state.rival.lastSeason;
     if (!state.rival.retired) {
       // Keep later season events on their original random stream.
-      Math.random();
-      Math.random();
+      priorDraws += Math.random() + Math.random();
     }
     // The rival holds whatever his club won this season, nothing rolled
     const rivalTrophies = clubHonours(state.rival.club);
     const rivalIntl = intlHonour(state.rival.nationality);
     if (rivalIntl) rivalTrophies.push(rivalIntl);
     const { performance } = state.rival.lastSeason;
-    const rivalPts = calcBdorPoints(rivalGoals, rivalAssists, state.rival.overall, state.rival.clubTier, rivalTrophies, state.rival.club, eraTopClubs, ballotRolePoints(state.rival.position, state.rival.clubTier, rivalAssists, performance));
+    const rolePoints = ballotRolePoints(state.rival.position, state.rival.clubTier, rivalAssists, performance);
+    const rivalPts = calcBdorPoints(rivalGoals, rivalAssists, rivalTrophies, rolePoints);
     allNomineeData.push({
       name: state.rival.name, nationality: state.rival.nationality, position: state.rival.position,
-      club: state.rival.club, points: rivalPts, goals: rivalGoals, assists: rivalAssists, trophies: rivalTrophies, performance, isPlayer: false, isCareerRival: true,
+      club: state.rival.club, points: rivalPts, goals: rivalGoals, assists: rivalAssists, trophies: rivalTrophies, performance, rolePoints, isPlayer: false, isCareerRival: true,
     });
   }
 
   // Sort all contenders by points descending
   allNomineeData.sort((a, b) => b.points - a.points);
 
-  // Round 54 FAIRNESS RULE (owner feedback: "you can have the best stats that
-  // season and they won't give you the award").
-  //
-  // ROOT CAUSE: calcBdorPoints caps goals at 28 points and assists at 8, while
-  // NPC stars get an uncapped `power * rand(1,3)` pedigree bonus on top of the
-  // same formula. A player could post 46 goals and 11 assists (59 pts) and lose
-  // to a nominee sitting on 119. No stat line could ever beat reputation, which
-  // is exactly what the owner hit.
-  //
-  // FIX: judge dominance on PRODUCTION, comparing like for like. Every nominee
-  // carries goals + trophies, so score the player and the field on the same
-  // scale and let the numbers speak. Reputation still decides close years, but
-  // it can no longer beat a season that objectively led the world.
-  const productionScore = (goals: number, assists: number, trophies: string[], rolePoints: number): number => {
-    let p = Math.max(goals + assists * 0.5, rolePoints * 0.85);
-    if (trophies.includes("World Cup")) p += 22;
-    if (trophies.includes("Continental")) p += 11;
-    if (trophies.includes("UCL")) p += 18;
-    if (trophies.includes("ClubCup")) p += 6;
-    if (trophies.includes("League")) p += 9;
-    if (trophies.includes("Cup")) p += 3;
-    return p;
-  };
-  const playerProduction = productionScore(season.goals, season.assists, playerTrophies, playerRolePoints);
-  /* Round 292: "the field" is the ten men the ceremony puts on screen, not
-     every name the era pool produced. A 44 goal forward at a mid table club
-     sits outside the shortlist on the points formula (goals are capped at 28
-     points there) and nobody ever sees him, yet he was quietly counted as
-     "the field" here, so a player who outscored every nominee on the stage
-     and won the league could still be told he had not outscored everyone.
-     Measured by simBallonDorFairness the round the honours were made
-     consistent: 43 goals, 14 assists and a title finished third behind a
-     treble, because of a forward who was not on the shortlist. The harness
-     and the engine now judge the same ten. */
-  /* Round 1023: nine, not ten. A season this rule calls dominant is always on
-     the ballot, and the shared night (careerAwardsNight.ts) then seats one
-     rival fewer, so only nine rivals ever stand beside him on the card. Judged
-     against ten, a tenth man nobody sees could still cost a must win season:
-     measured on main by simBallonDorFairness, 35 goals and a major against a
-     card whose best rival had 28, finished third. The field already holds no
-     repeated name and never the player, so these nine are exactly the nine the
-     card seats. A season that is not dominant against these nine is not
-     dominant against ten either, so a player left off the ballot loses
-     nothing by it. */
+  // Standard voting protects an exceptional season against the nine rivals
+  // seated alongside the player. Competitive voting uses raw scores throughout.
   const visibleField = allNomineeData.slice(0, SOCCER_BALLON_DOR.award.shortlistSize - 1);
   lastJudged = { year, names: visibleField.map(n => n.name) };
-  const fieldBest = visibleField.reduce((best, nominee) => {
-    const assists = nominee.assists ?? 0;
-    const tier = nominee.isCareerRival && state.rival ? state.rival.clubTier : 1;
-    const rolePoints = ballotRolePoints(nominee.position, tier, assists, nominee.performance);
-    return Math.max(best, productionScore(nominee.goals, assists, nominee.trophies, rolePoints));
-  }, 0);
+  const fieldBest = visibleField[0]?.points ?? 0;
   const gaTotal = season.goals + season.assists;
   const trebleSeason = season.leagueTitle && season.championsLeague && season.domesticCup;
   const statMonster = gaTotal >= 55 || season.goals >= 45 || (gaTotal >= 45 && (season.leagueTitle || season.championsLeague || season.worldCup));
   // Outscored every single nominee, the plainest version of "best stats".
   const fieldTopGoals = visibleField.reduce((mx, n) => Math.max(mx, n.goals), 0);
   const outscoredEveryone = season.goals > fieldTopGoals;
-  const wonMajor = season.leagueTitle || season.championsLeague || season.worldCup || !!season.continentalCup || !!season.clubCupTitle;
-  // Led the world on production, or outscored the entire field while winning a
-  // major, or posted a monster line and at least matched the best of the field,
-  // or won a domestic treble while staying in touch.
+
+  // Standard mode also rewards leading the shortlist in goals with a major,
+  // exceptional scoring within 5% of the leader, or a treble within 10%.
   const playerDominant = playerCanContend && (
-    playerProduction > fieldBest ||
-    (outscoredEveryone && wonMajor) ||
-    (statMonster && playerProduction >= fieldBest * 0.95) ||
-    (trebleSeason && playerProduction >= fieldBest * 0.9)
+    playerPoints > fieldBest ||
+    (outscoredEveryone && hasMajorTrophy) ||
+    (statMonster && playerPoints >= fieldBest * 0.95) ||
+    (trebleSeason && playerPoints >= fieldBest * 0.9)
   );
 
-  // DIFFICULTY: Boost top NPC so there's always a strong rival for the award,
-  // but never against a dominant player season (that was the snub machine).
-  if (!competitive && allNomineeData.length >= 2 && !playerDominant) {
-    // Give the top NPC a random bonus to make winning harder
-    allNomineeData[0].points += rand(5, 15);
-    if (allNomineeData[1]) allNomineeData[1].points += rand(2, 8);
-  }
+  // Keep the old difficulty draws off the score sheet. Consuming the values
+  // here keeps the production bundler from discarding the draws.
+  if (!competitive && allNomineeData.length >= 2 && !playerDominant) priorDraws += rand(5, 15) + rand(2, 8);
+  if (priorDraws < 0) throw new RangeError("Invalid ballot draw");
 
-  // A dominant season is always on the shortlist, even if the legacy points
-  // formula would have left it off. Same for any monster line: the old
-  // nomination gate (points > 45) could not be cleared by goals alone, because
-  // goals are capped at 28 points, so a 45-goal trophyless season was not even
-  // NOMINATED. That was the purest form of the snub the owner reported.
-  // The optional competitive ballot uses the same point formula for every
-  // candidate. Ties at the cutoff keep the incumbent, like the shared sort.
-  const playerInTop10 = competitive
-    ? playerCanContend && playerPoints > (allNomineeData[SOCCER_BALLON_DOR.award.shortlistSize - 1]?.points ?? 0)
-    : playerCanContend && (playerNominated || playerDominant || statMonster);
-
-  /* Round 834: the shortlist, the seating, the ranking after every rule and the
-     wider top 30 are the shared awards night's (careerAwardsNight.ts). What
-     stays here is everything soccer decides: who is scored and how, the filler
-     contenders, and the three Round 54 verdict rules, in the order they always
-     ran and drawing exactly what they always drew. */
-  return runAwardsNight<BallonDorNominee>(SOCCER_BALLON_DOR.award, year, {
+  const cutoff = allNomineeData[SOCCER_BALLON_DOR.award.shortlistSize - 1]?.points ?? 0;
+  const playerInTop10 = playerCanContend && (playerPoints > cutoff || (!competitive && (playerDominant || statMonster)));
+  // The shared ceremony keeps the points from the ballot. A player outside
+  // the ten also needs a breakdown when the podium is revealed.
+  const vote = { goals: season.goals, assists: season.assists, rolePoints: playerRolePoints,
+    trophies: playerTrophies, competitive, eligible: playerCanContend };
+  const night = runAwardsNight<BallonDorNominee>(SOCCER_BALLON_DOR.award, year, {
     field: allNomineeData,
     // Add player if nominated (or if the season was flat out dominant)
     player: playerInTop10 ? {
       name: state.playerName, nationality: state.nationality, position: state.position,
-      club: state.currentClub, points: playerPoints, goals: season.goals, assists: season.assists, trophies: playerTrophies, isPlayer: true,
+      club: state.currentClub, points: playerPoints, goals: season.goals, assists: season.assists, rolePoints: playerRolePoints, trophies: playerTrophies, isPlayer: true,
       performance: ballotRole(state.position) ? { apps: season.apps, rating: season.rating, ...(ballotRole(state.position) === "back" ? { cleanSheets: season.cleanSheets } : {}) } : undefined,
     } : null,
     playerPoints,
@@ -8839,9 +8771,14 @@ function calculateBallonDor(state: CareerState, season: SeasonRecord, year: numb
         const gen = generatedContender("filler", slot, year * 31 + slot);
         if (usedNames.has(gen.name)) continue;
         usedNames.add(gen.name);
+        const assists = rand(3, 12);
+        const goals = rand(5, 15);
+        const trophies = clubHonours(gen.club);
+        const international = intlHonour(gen.nationality);
+        if (international) trophies.push(international);
         shortlist.push({
           name: gen.name, nationality: gen.nationality, position: gen.position,
-          club: gen.club, points: rand(30, 50), goals: rand(5, 15), trophies: [], isPlayer: false,
+          club: gen.club, points: calcBdorPoints(goals, assists, trophies), goals, assists, rolePoints: 0, trophies, isPlayer: false,
           generatedId: gen.generatedId, generatedAge: gen.generatedAge,
         });
       }
@@ -8854,29 +8791,8 @@ function calculateBallonDor(state: CareerState, season: SeasonRecord, year: numb
         if (playerDominant && playerRank !== 1) {
           const playerEntry = top10.find(n => n.isPlayer);
           if (playerEntry) {
-            playerEntry.points = top10.reduce((mx, n) => Math.max(mx, n.points), 0) + rand(3, 9);
-          }
-        }
-      },
-      // STRICT WIN CONDITIONS: Player can only win (rank 1) if they meet elite criteria.
-      // Round 54 widened the paths so voters respect stats, not just trophies:
-      // 30+ goals, UCL+League double, World Cup, a domestic treble, or a 45+ goal
-      // involvement season alongside any major trophy all count as winning material.
-      (top10, playerRank) => {
-        if (playerRank === 1 && !playerDominant) {
-          const hasUCLAndLeague = season.championsLeague && season.leagueTitle;
-          const hasWorldCup = season.worldCup;
-          const has30PlusGoals = season.goals >= BDOR_WIN_MIN_GOALS;
-          const bigInvolvementPlusTrophy = gaTotal >= 45 && (season.leagueTitle || season.championsLeague);
-          const meetsWinCondition = has30PlusGoals || hasUCLAndLeague || hasWorldCup || trebleSeason || bigInvolvementPlusTrophy || eliteRole;
-          if (!meetsWinCondition) {
-            // Demote player to 2nd, they weren't dominant enough
-            const playerEntry = top10.find(n => n.isPlayer);
-            if (playerEntry && top10.length >= 2) {
-              // Swap with the top NPC
-              const topNPC = top10.find(n => !n.isPlayer);
-              if (topNPC) topNPC.points = Math.max(topNPC.points, playerEntry.points + rand(2, 6));
-            }
+            playerEntry.points = top10[0].points + 0.5;
+            playerEntry.protection = "dominant";
           }
         }
       },
@@ -8888,7 +8804,8 @@ function calculateBallonDor(state: CareerState, season: SeasonRecord, year: numb
           const playerEntry = top10.find(n => n.isPlayer);
           if (playerEntry) {
             const thirdBest = [...top10].sort((a, b) => b.points - a.points)[2];
-            playerEntry.points = (thirdBest ? thirdBest.points : playerEntry.points) + rand(1, 4);
+            playerEntry.points = thirdBest.points + 0.5;
+            playerEntry.protection = "podium";
           }
         }
       },
@@ -8896,6 +8813,7 @@ function calculateBallonDor(state: CareerState, season: SeasonRecord, year: numb
     // Extended top-30 ranking: strong-but-not-nominated seasons still place in the world top 30
     widerEligible: playerCanContend && playerPoints >= 12,
   });
+  return { ...night, vote };
 }
 
 /* ─── Flow helper: advance to next phase ─── */

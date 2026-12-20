@@ -16,6 +16,7 @@ import { currencySymbol } from '@/lib/clubManagerStart';
 import { formatNumber } from '@/lib/formatNumber';
 import { AppearanceFeeLedger } from './AppearanceFeeCard';
 import { TransferInstalmentLedger } from './TransferInstalmentLedger';
+import { FinancialHearing } from './FinancialHearing';
 import { SummerBudgetForecast } from './SummerBudgetForecast';
 
 /* ─── Round 467: the finances desk. ───
@@ -30,6 +31,7 @@ import { SummerBudgetForecast } from './SummerBudgetForecast';
    live outside those elements on purpose. */
 
 interface FinancesScreenProps {
+  onCommit?: (make: (current: CareerState) => CareerState | null) => boolean;
   career: CareerState;
   onTickets: (tier: 0 | 1 | 2) => void;
   onConcessions: (tier: ConcessionTier) => void;
@@ -77,7 +79,7 @@ function ShirtTotals({ ledger, period, fmt }: { ledger: ShirtSalesLedger; period
   );
 }
 
-export function FinancesScreen({ career: c, onTickets, onConcessions, onBuyWageRoom, onSponsor, onPush }: FinancesScreenProps) {
+export function FinancesScreen({ career: c, onCommit, onTickets, onConcessions, onBuyWageRoom, onSponsor, onPush }: FinancesScreenProps) {
   /* Round 514: the money symbol follows the start option. Shadowing the
      import here is one line instead of a career argument on every call. */
   const money = moneyIn(c);
@@ -161,6 +163,7 @@ export function FinancesScreen({ career: c, onTickets, onConcessions, onBuyWageR
       <AppearanceFeeLedger career={c} />
       <TransferInstalmentLedger career={c} />
       <SummerBudgetForecast career={c} />
+      {onCommit && <FinancialHearing career={c} commit={onCommit} />}
       <section aria-labelledby="transfer-wage-room" className="bg-card border border-border rounded-xl p-3 space-y-2">
         <h3 id="transfer-wage-room" className="text-sm font-bold text-foreground">Transfer budget to wages</h3>
         <p className="text-xs text-muted-foreground">The board offers {money(WAGE_ROOM_STEP.weekly / 1000)} more per week for every {money(WAGE_ROOM_STEP.cost)} you move from your transfer budget. The higher ceiling lasts until the season ends.</p>

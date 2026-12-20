@@ -84,6 +84,11 @@ export function LeagueTableCard({ rows, myClub, compact = false, title, preseaso
           </Row>
         );
       })}
+      {visible.map(({ r }) => r.financialRuling?.deduction > 0 && (
+        <p key={r.club} className="pt-1.5 text-xs text-amber-500">
+          {isUnnamed?.(r.club) ? 'Another club' : r.club} lost {r.financialRuling.deduction} points at a simulated financial hearing.
+        </p>
+      ))}
       {footnote && (
         <p className="text-[9px] text-muted-foreground pt-1.5">{footnote}</p>
       )}

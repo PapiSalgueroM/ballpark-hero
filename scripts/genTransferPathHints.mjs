@@ -354,8 +354,12 @@ console.log(`derived current special-rule truth for ${puzzles.length} puzzles: $
       process.exit(1);
     }
     console.log(`verified immutable ${path.relative(ROOT, ACTIVE_RESTORE_OUT)}: ${rows.length} exact verified-active refresh rows`);
+  } else if (CHECK_ONLY) {
+    console.error(`missing active refresh migration ${path.relative(ROOT, ACTIVE_RESTORE_OUT)}`);
+    process.exit(1);
   } else {
-    generatedFile(ACTIVE_RESTORE_OUT, restore);
+    // An intervening writer must never overwrite or be overwritten.
+    fs.writeFileSync(ACTIVE_RESTORE_OUT, restore, { flag: 'wx' });
     console.log(`wrote new ${path.relative(ROOT, ACTIVE_RESTORE_OUT)}: ${rows.length} exact verified-active refresh rows, ${unchanged} unchanged from the applied restore, ${applied.size} replaced, ${rows.length - applied.size} new`);
   }
 }

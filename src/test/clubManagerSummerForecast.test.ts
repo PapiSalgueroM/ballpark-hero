@@ -56,7 +56,8 @@ describe('next summer finance forecast', () => {
   beforeAll(() => {
     const outright = buyAndSell(32.8), deferred = buyAndSell(27.8, { addOn: 5, guaranteedNextSummer: true });
     expect(outright.terms).toEqual(deferred.terms);
-    expect(outright.terms).toEqual({ years: 4, wage: 46, bonus: 8.3, role: 'key' });
+    // A tier up earns the 5% concession. Round 35 * 1.3 * .95 once before pricing four years.
+    expect(outright.terms).toEqual({ years: 4, wage: 43, bonus: 7.7, role: 'key' });
     cash = seasonReview(outright.state);
     financed = seasonReview(deferred.state);
     expect(cash.pendingSummary?.position).toBe(financed.pendingSummary?.position);

@@ -18,6 +18,7 @@ export const CLUB_WORLD_CUP_2025_GROUPS = {
 } as const;
 
 type Group = keyof typeof CLUB_WORLD_CUP_2025_GROUPS;
+export type ClubWorldCupDraw = Record<Group, readonly [string, string, string, string]>;
 type Stage = 'Group' | 'Round of 16' | 'Quarterfinal' | 'Semifinal' | 'Final';
 type Score = { homeGoals: number; awayGoals: number };
 type GroupRow = { club: string; played: number; points: number; gf: number; ga: number };
@@ -88,9 +89,13 @@ function rankGroup(clubs: readonly string[], matches: readonly Match[], seed: st
 // Slots 49 to 63 follow the published 2025 bracket.
 // https://www.fifa.com/en/tournaments/mens/club-world-cup/usa-2025/articles/knockout-stage-bracket-play-offs-match-schedule
 export function simulateClubWorldCup2025(seed: string, tierOf: (club: string) => number) {
+  return simulateClubWorldCup(2025, CLUB_WORLD_CUP_2025_GROUPS, seed, tierOf);
+}
+
+export function simulateClubWorldCup(year: number, groups: ClubWorldCupDraw, seed: string, tierOf: (club: string) => number) {
   const matches: Match[] = [];
   const play = (home: string, away: string, stage: Stage, group?: Group) => {
-    const random = keyedRng(`club-world-cup|2025|${seed}|${stage}|${home}|${away}`);
+    const random = keyedRng(`club-world-cup|${year}|${seed}|${stage}|${home}|${away}`);
     const edge = (tierOf(away) - tierOf(home)) * 0.22;
     const score = (length: number) => ({
       homeGoals: poissonGoals(Math.max(0.2, 1.35 + edge) * length, random),
@@ -111,10 +116,10 @@ export function simulateClubWorldCup2025(seed: string, tierOf: (club: string) =>
     return match;
   };
   const tables = {} as Record<Group, GroupRow[]>;
-  for (const group of Object.keys(CLUB_WORLD_CUP_2025_GROUPS) as Group[]) {
-    const clubs: readonly string[] = CLUB_WORLD_CUP_2025_GROUPS[group];
+  for (const group of Object.keys(groups) as Group[]) {
+    const clubs: readonly string[] = groups[group];
     const fixtures = clubs.flatMap((home, i) => clubs.slice(i + 1).map(away => play(home, away, 'Group', group)));
-    tables[group] = rankGroup(clubs, fixtures, `club-world-cup|2025|${seed}|${group}|lots`);
+    tables[group] = rankGroup(clubs, fixtures, `club-world-cup|${year}|${seed}|${group}|lots`);
   }
   const draw: [Group, Group][] = [['A', 'B'], ['C', 'D'], ['B', 'A'], ['D', 'C'], ['E', 'F'], ['G', 'H'], ['H', 'G'], ['F', 'E']];
   const winners = (pairs: [number, number][], preceding: DecidedMatch[], stage: Stage) => pairs.map(([a, b]) => (

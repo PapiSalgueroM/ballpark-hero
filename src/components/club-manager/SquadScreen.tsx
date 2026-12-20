@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 import { FlagImg } from '@/components/FlagImg';
 import {
   ROLE_INFO, roleOf, promiseMood, playingShare, windowWords, deservedRole, standingGap,
-  sellValue, renewalTerms, moneyIn, shownNation, careerHasKLeagueWorld, heldPositions,
+  sellValue, renewalLengthOptions, renewalTerms, moneyIn, shownNation, careerHasKLeagueWorld, heldPositions, playerFormImpact,
 } from '@/lib/clubManager';
 import type { CMPlayer, CareerState, IncomingBid } from '@/lib/clubManager';
 import { kLeagueMember } from '@/data/kLeague2026';
@@ -157,7 +157,7 @@ interface SquadSortDef { key: SquadSortKey; label: string; head: string; first: 
 
 /** Every way the list sorts, in the order the phone's picker offers them. */
 export const SQUAD_SORTS: SquadSortDef[] = [
-  { key: 'ovr', label: 'Rating', head: 'OVR', first: 'desc', title: 'His rating right now' },
+  { key: 'ovr', label: 'Rating', head: 'OVR', first: 'desc', title: 'Match OVR including recent form' },
   { key: 'pot', label: 'Ceiling', head: 'Pot', first: 'desc', title: 'Where the scouts reckon he tops out' },
   { key: 'form', label: 'Form', head: 'Form', first: 'desc', title: 'Average match rating this season' },
   { key: 'age', label: 'Age', head: 'Age', first: 'asc', title: 'Age' },
@@ -177,7 +177,7 @@ export function squadSortValue(p: CMPlayer, key: SquadSortKey, scoutLevel: numbe
     case 'pos': return ALL_POSITIONS.indexOf(p.position);
     case 'name': return p.name;
     case 'age': return p.age;
-    case 'ovr': return p.rating;
+    case 'ovr': return playerFormImpact(p).matchOvr;
     case 'pot': {
       const b = scoutBand(p, scoutLevel);
       return b ? (b.low + b.high) / 2 + b.high / 1000 : null;
@@ -309,8 +309,10 @@ export function SquadRowDetail({ p, career, scoutLevel, money }: { p: CMPlayer; 
   const deserved = deservedRole(career, p);
   const interest = interestOf(p, career.incomingBids ?? [], money);
   const form = formOf(p);
+  const { grades, matchOvr, valuePercent } = playerFormImpact(p);
   const years = p.contractYears;
-  const next = p.onLoan ? null : renewalTerms(p);
+  const lengths = renewalLengthOptions(career, p);
+  const next = lengths.length ? renewalTerms(p, Math.max(lengths[0], renewalTerms(p).years)) : null;
   const openingTerms = !!(p.openingContract || p.openingLoan);
   const isBack = p.position === 'GK' || ['CB', 'LB', 'RB', 'LWB', 'RWB'].includes(p.position);
   const datedInjury = matchInjuryLabel(p.matchInjury, p.majorInjury);
@@ -322,6 +324,25 @@ export function SquadRowDetail({ p, career, scoutLevel, money }: { p: CMPlayer; 
 
   return (
     <div data-cm-squad-detail={p.id} className="grid grid-cols-2 md:grid-cols-4 gap-1.5 pt-1 pb-2">
+      {career.inSeasonRatings && (
+        <div className="col-span-full rounded-lg border border-border bg-secondary/30 p-2 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-1 font-semibold">
+            <span>Match OVR {matchOvr} · Base {p.rating}</span>
+            {!p.onLoan && <span>Value from form {valuePercent > 0 ? '+' : ''}{valuePercent}%</span>}
+          </div>
+          {grades.length > 0 && <div className="mt-1 flex flex-wrap items-center gap-1">
+            <span className="text-muted-foreground">Recent ratings</span>
+            {grades.map((grade, i) => <span key={i} className={cn('rounded px-1 py-0.5 font-semibold tabular-nums',
+              grade >= 70 ? 'bg-emerald-500/10 text-emerald-500' : grade < 60 ? 'bg-red-500/10 text-red-400' : 'bg-secondary')}>
+              {(grade / 10).toFixed(1)}
+            </span>)}
+          </div>}
+          <p className="mt-1 text-muted-foreground">
+            After three appearances, the last five ratings can shift match OVR by up to two points and change the sale estimate by -25% to +30%.
+            {p.age >= 29 && p.rating > 78 && ' High base OVR slows age decline.'}
+          </p>
+        </div>
+      )}
       <Tile
         cell="pot"
         label="Ceiling"
@@ -476,6 +497,7 @@ function SquadRow({ p, career, eraId, inXI, isCaptain, isOpen, onToggle, sortKey
   const band = scoutBand(p, scoutLevel);
   const nat = shownNation(eraId, p);
   const form = formOf(p);
+  const { matchOvr } = playerFormImpact(p);
   const phoneKey: SquadSortKey = PHONE_EXTRA.has(sortKey) ? sortKey : 'pot';
   const mood = promiseMood(p);
   const badge = 'text-[9px] font-bold rounded px-1 shrink-0 border';
@@ -484,7 +506,7 @@ function SquadRow({ p, career, eraId, inXI, isCaptain, isOpen, onToggle, sortKey
     <div
       ref={ref}
       data-cm-squad-row={p.id}
-      data-cm-rating={p.rating}
+      data-cm-rating={matchOvr}
       data-cm-pot-band={band ? `${band.low}-${band.high}` : ''}
       className="border-b border-border/30 last:border-0"
     >
@@ -529,6 +551,7 @@ function SquadRow({ p, career, eraId, inXI, isCaptain, isOpen, onToggle, sortKey
           </span>
           {/* Round 73: the stat line. Round 715: on a phone it is the short
               version, and the rest is one tap away in the detail. */}
+          {p.academyGrad && p.retiredParent && <span className="block text-[10px] text-primary break-words">Son of {p.retiredParent} in this save</span>}
           <span className="flex items-center gap-1.5 mt-0.5 min-w-0 flex-wrap">
             <span className="text-[9px] text-muted-foreground shrink-0 md:hidden">{p.age}y</span>
             {/* Round 127: the rung you put him on, and whether he is getting it. */}
@@ -551,7 +574,13 @@ function SquadRow({ p, career, eraId, inXI, isCaptain, isOpen, onToggle, sortKey
         <span data-cm-cell="phone" data-cm-phone-key={phoneKey} className="md:hidden w-12 shrink-0 text-right text-[10px] font-semibold text-foreground/80 tabular-nums">
           {phoneCell(p, phoneKey, band, money)}
         </span>
-        <span data-cm-cell="ovr" className={cn('text-sm font-bold font-display w-7 shrink-0 text-right md:w-auto md:text-center', ratingTint(p.rating))}>{p.rating}</span>
+        <span data-cm-cell="ovr" title={`Match OVR ${matchOvr}, base ${p.rating}`}
+          className={cn('text-sm font-bold font-display w-7 shrink-0 text-right md:w-auto md:text-center', ratingTint(matchOvr))}>
+          {matchOvr}
+          {matchOvr !== p.rating && <small className={cn('block text-[10px] leading-3', matchOvr > p.rating ? 'text-emerald-500' : 'text-red-400')}>
+            {matchOvr > p.rating ? '+' : ''}{matchOvr - p.rating}
+          </small>}
+        </span>
         <span data-cm-cell="pot" title="Where the scouts reckon he tops out" className="hidden md:block text-[11px] font-semibold text-foreground/80 text-center tabular-nums">{bandText(band)}</span>
         <span data-cm-cell="form" className="hidden md:block text-[11px] text-foreground/80 text-center tabular-nums">{form === null ? '-' : form.toFixed(1)}</span>
         <span data-cm-cell="wage" className="hidden md:block text-[11px] text-foreground/80 text-right tabular-nums">{typeof p.wage === 'number' ? `${p.wage}k` : '-'}</span>

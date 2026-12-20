@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import PlayerAutocomplete from '@/components/game/PlayerAutocomplete';
-import { hintForLevel, scoreForGuess, XI_ROSTER_NAMES, XI_SEARCH_OPTIONS, type HintLevel } from '@/lib/missingXi';
+import { hintForLevel, otherWorldCupStart, visibleStarterNotice, scoreForGuess, XI_ROSTER_NAMES, XI_SEARCH_OPTIONS, type HintLevel } from '@/lib/missingXi';
 import { drawDuel, duelPoints, duelProgress, readDuel, restoreDuel, saveDuel, type Duel, type DuelGuess } from '@/lib/missingXiDuel';
 
 const button = 'min-h-11 rounded-xl border border-border px-3 py-2 text-sm font-semibold';
@@ -35,6 +35,8 @@ function DuelBoard({ duel, deal }: { duel: Duel; deal: () => void }) {
   const link = window.location.origin + '/missing-xi#duel=' + duel.code + (blank ? '' : '~' + card);
   const hint = blank && hintForLevel(misses.length as HintLevel, blank, lineup);
   function play(guess: DuelGuess) {
+    const shown = guess && visibleStarterNotice(lineup, guess, blanks.slice(card.length));
+    if (shown) { setNotice(shown); return; }
     const next = [...guesses, guess];
     const progress = duelProgress(duel, next);
     if (!progress) { setNotice('You already tried that name for this blank.'); return; }
@@ -43,7 +45,9 @@ function DuelBoard({ duel, deal }: { duel: Duel; deal: () => void }) {
     setInput('');
     setSelected('');
     setCopy(null);
-    setNotice(progress.card === card ? 'Try another player.' : blank.name + ' was the missing ' + lineup.slots[blank.slotIndex].position + '.');
+    setNotice(progress.card === card
+      ? otherWorldCupStart(lineup, guess ?? '') ?? 'Try another player.'
+      : blank.name + ' was the missing ' + lineup.slots[blank.slotIndex].position + '.');
   }
   return <section aria-label="Lineup Duel" className="mx-auto max-w-md space-y-3">
     <header><h2 className="text-xl font-bold">Lineup Duel</h2>

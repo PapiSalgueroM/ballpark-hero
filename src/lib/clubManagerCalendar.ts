@@ -1234,6 +1234,7 @@ export function joinClubNow(career: CareerState): CareerState | null {
     nationJob: career.nationJob,
     ...(career.nationApplication ? { nationApplication: career.nationApplication } : {}),
     ...(career.nationCampaign ? { nationCampaign: career.nationCampaign } : {}),
+    ...(career.cupSeries ? { cupSeries: { ...plainCopy(career.cupSeries), plan: 'off' as const } } : {}),
     ...(career.clubWorldCup2025 ? { clubWorldCup2025: career.clubWorldCup2025 } : {}),
     ...(career.intercontinentalCup2025 ? { intercontinentalCup2025: career.intercontinentalCup2025 } : {}),
     startOptions: career.startOptions,

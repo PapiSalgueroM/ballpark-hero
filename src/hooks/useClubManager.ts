@@ -1580,8 +1580,8 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
 
   /* Round 619: sign a man with no club. The only signing that works with the
      transfer window shut. */
-  const signFree = useCallback((name: string) => {
-    setCareer(prev => (prev ? signFreeAgent(prev, name) ?? prev : prev));
+  const signFree = useCallback((name: string, years?: number) => {
+    setCareer(prev => (prev ? signFreeAgent(prev, name, years) ?? prev : prev));
   }, []);
 
   /* Round 193: the clause renewal, cheaper wage for an exit door. */

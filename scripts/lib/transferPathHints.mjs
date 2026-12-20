@@ -110,7 +110,9 @@ export function distances(graph, from) {
   for (let i = 0; i < queue.length; i++) {
     const cur = queue[i];
     const d = dist.get(cur);
-    for (const nx of neighbours(graph, cur)) if (!dist.has(nx)) { dist.set(nx, d + 1); queue.push(nx); }
+    // Only the distance matters here. Sorting each adjacency list on
+    // every visit costs millions of comparisons in the full puzzle sweep.
+    for (const nx of graph.adj.get(cur)?.keys() ?? []) if (!dist.has(nx)) { dist.set(nx, d + 1); queue.push(nx); }
   }
   return dist;
 }
@@ -210,8 +212,12 @@ export function hintProblems(graph, a, b, minSteps, hint) {
   let ok = false;
   for (const m1 of firsts) {
     if (fromA.get(m1) !== 1) continue;
+    if (inner === 0) {
+      if (lasts.includes(m1)) { ok = true; break; }
+      continue;
+    }
     const fromM1 = distances(graph, m1);
-    if (lasts.some(mk => (inner === 0 ? mk === m1 : fromM1.get(mk) === inner && mk !== a && m1 !== b))) { ok = true; break; }
+    if (lasts.some(mk => fromM1.get(mk) === inner && mk !== a && m1 !== b)) { ok = true; break; }
   }
   if (!ok) out.push(`no shortest path starts at ${claim.first} and ends at ${claim.last}`);
   return out;
@@ -347,8 +353,9 @@ export function parseActiveRefreshMigration(sql) {
   return rows;
 }
 
-const RULE_ENTRY_REFRESH_ROW_RE = /^\s*\('((?:[^']|'')*)', '((?:[^']|'')*)', '((?:[^']|'')*)', '(classic|europe)', (\d+), '((?:[^']|'')*)', (\d+), '((?:[^']|'')*)'\),?$/gm;
+const RULE_ENTRY_REFRESH_ROW_RE = /^\s*\('((?:[^']|'')*)', '((?:[^']|'')*)', '((?:[^']|'')*)', '(classic|europe|active)', (\d+), '((?:[^']|'')*)', (\d+), '((?:[^']|'')*)'\),?$/gm;
 export const ROUND_784_MIGRATION = 'supabase/migrations/20261001120000_career_first_clubs.sql';
+export const MADRID_BARCELONA_MIGRATION = 'supabase/migrations/20261113120000_transfer_path_madrid_barcelona_membership.sql';
 export const CARVAJAL_MIGRATION = 'supabase/migrations/20261110192036_career_carvajal_madrid_2024_2025.sql';
 
 /** Round 784: the rule entries a career migration rewrites in the same
@@ -358,9 +365,11 @@ export function parseRuleEntryRefresh(sql) {
   const normalized = String(sql).replaceAll('\r\n', '\n');
   const start = normalized.indexOf('  for desired in');
   const end = normalized.indexOf('\n    ) as rows(puzzle_id, player_a, player_b, rule, old_min_steps, old_hint, min_steps, hint)', start);
-  if (start < 0 || end < 0) return [];
+  const entriesEnd = normalized.indexOf('\n    ) as entries(puzzle_id, player_a, player_b, rule, old_steps, old_hint, new_steps, new_hint)', start);
+  const stop = end < 0 ? entriesEnd : end;
+  if (start < 0 || stop < 0) return [];
   const unquote = value => value.replace(/''/g, "'");
-  return [...normalized.slice(start, end).matchAll(RULE_ENTRY_REFRESH_ROW_RE)].map(m => ({
+  return [...normalized.slice(start, stop).matchAll(RULE_ENTRY_REFRESH_ROW_RE)].map(m => ({
     id: unquote(m[1]), a: unquote(m[2]), b: unquote(m[3]), rule: m[4],
     oldMinSteps: Number(m[5]), oldHint: unquote(m[6]), minSteps: Number(m[7]), hint: unquote(m[8]),
   }));

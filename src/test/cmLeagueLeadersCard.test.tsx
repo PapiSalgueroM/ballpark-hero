@@ -282,6 +282,9 @@ describe('the season review', () => {
     expect(shortlist.querySelectorAll('li')).toHaveLength(10);
     expect(shortlist.querySelector('li')?.textContent).toContain(summary.ballonDor!.name);
     expect(shortlist.textContent).toContain('Goals, assists and personal clean sheets earn points');
+    expect(shortlist.textContent).toContain('How the points add up');
+    expect(shortlist.textContent).toContain('up to 4 extra points');
+    expect(shortlist.querySelector('li')?.textContent).toContain('Winner');
     const past = draw(state, 'past');
     expect(past.q('[data-cm-ballon-dor-shortlist]')?.textContent).toBe(shortlist.textContent);
     const club = a.container.querySelector('[data-cm-club-season-award]')!;
@@ -393,7 +396,19 @@ describe('the season review', () => {
     expect(actual.textContent).toContain('90 points · 38 matches');
     expect(actual.textContent).toContain('complete season of recorded results');
     expect(draw(saved, 'past').q('[data-cm-league-coach-award]')?.textContent).toBe(actual.textContent);
+    expect(actual.querySelector('[data-cm-league-coach-standings]')).toBeNull();
     expect(draw(state, 'past').q('[data-cm-league-coach-award]')).toBeNull();
+    const ranked = { ...leagueCoachAward, standings: [
+      ['Fixture Coach', 'Everton', 1, 28, 6, 90, 42],
+      ['Your manager', 'Test Club', 3, 24, 9, 78, 30, 1],
+    ] as NonNullable<typeof summary.leagueCoachAward>['standings'] };
+    const rankedSave = { ...state, history: state.history.map(row => ({ ...row, leagueCoachAward: ranked })) };
+    const list = draw(rankedSave, 'past').q('[data-cm-league-coach-standings]')!;
+    expect(list.querySelectorAll('li')).toHaveLength(2);
+    expect(list.textContent).toContain('League champion');
+    expect(list.textContent).toContain('League #3');
+    expect(list.textContent).toContain('24W 9D 5L');
+    expect(list.textContent).toContain('3 points deducted');
     vi.restoreAllMocks();
   });
 

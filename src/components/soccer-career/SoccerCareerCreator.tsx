@@ -471,7 +471,7 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
             className="mt-1 h-4 w-4 shrink-0" />
           <span className="text-sm font-bold">
             Competitive Ballon d'Or voting
-            <span className="mt-1 block text-xs font-normal text-muted-foreground">Everyone competes on points for performance, position and trophies. Even 45 goals won't guarantee a podium place.</span>
+            <span className="mt-1 block text-xs font-normal text-muted-foreground">Both modes reward performance and trophies. Standard voting protects standout seasons. Competitive voting uses points alone, even after 45 goals.</span>
           </span>
         </label>
       </div>

@@ -110,11 +110,12 @@ const ANCHOR_POS = new Set<Position>(['CB', 'CDM']);
  * legs are the first thing to go. Growth is untouched by position: a nineteen
  * year old keeper improves like a nineteen year old anybody.
  */
-export function declineScale(position: Position): number {
-  if (position === 'GK') return 0.5;
-  if (ANCHOR_POS.has(position)) return 0.8;
-  if (PACE_POS.has(position)) return 1.15;
-  return 0.92;
+export function declineScale(position: Position, rating = 0): number {
+  const pace = position === 'GK' ? 0.5 : ANCHOR_POS.has(position) ? 0.8 : PACE_POS.has(position) ? 1.15 : 0.92;
+  // Elite players can compensate for lost pace. The cushion fades as their
+  // permanent rating falls. No extra random draw or change to retirement ages.
+  const retention = 1 - 0.64 * clamp((rating - 78) / 12, 0, 1);
+  return pace * retention;
 }
 
 /**
@@ -545,12 +546,12 @@ function ageOne(club: string, pl: ProjectedPlayer, year: number, scale: number, 
     && (pl.g || age >= minimumExitAge(eraId, pl.n))) return null;
   if (worldSeed !== undefined && pl.worldRosterKey) {
     const next = advanceClubManagerTrajectory(pl, { seed: worldSeed, identity: pl.worldRosterKey, year,
-      ageBand: ageDriftBand(age), declineScale: declineScale(pl.p) });
+      ageBand: ageDriftBand(age), declineScale: declineScale(pl.p, pl.r) });
     return { ...next, v: Math.max(0.2, Math.round(rawCurveValue(next.r, next.a) * scale * 10) / 10) };
   }
   const [lo, hi] = ageDriftBand(age);
   let drift = rndInt(`${key}|drift`, lo, hi);
-  if (drift < 0) drift = Math.round(drift * declineScale(pl.p));
+  if (drift < 0) drift = Math.round(drift * declineScale(pl.p, pl.r));
   if (drift > 0) {
     // Nobody grows past the level of the slot he is in by more than a little.
     // This is what stops a projected Wrexham squad from quietly becoming the

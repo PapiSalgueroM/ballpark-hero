@@ -46,7 +46,7 @@ export function summerFinanceQuote(career: CareerState, finish: number, proposal
   const currentCash = career.budget;
   const closingCash = cashNow ? (cents(currentCash) - cents(cashNow)) / 100 : currentCash;
   const preview = { ...career, budget: closingCash };
-  const board = summerBoardAllocation(preview, assessment.club, finish, trophyCount, legacySeason(career), false);
+  const board = summerBoardAllocation(preview, assessment.club, finish, trophyCount, legacySeason(career), false, assessment.division);
   const sponsorRenewal = career.sponsor && career.sponsor.yearsLeft > 1 ? career.sponsor.perSeason : 0;
   const earned = sponsorBonusEarned(career, finish, Math.max(10, range.leagueSize), uclPlacesIn(assessment.division));
   const sponsorBonus = earned ? career.sponsor!.bonus : 0;
@@ -74,7 +74,7 @@ export function summerFinanceQuote(career: CareerState, finish: number, proposal
   return {
     ...range, finish, currentCash, cashNow, closingCash, guaranteedNextSummer,
     divisionBasis: assessment.settled ? 'settled' as const : 'current' as const, division: assessment.division.name,
-    usualAllocation: board.usualAllocation, allocation: board.allocation, carried: board.carried,
+    usualAllocation: board.usualAllocation, allocation: board.allocation, carried: board.carried, divisionSupport: board.divisionSupport,
     beforeAdjustments: board.openingBeforeAdjustments, sponsorRenewal, sponsorBonus,
     appearancePaid: (beforeFees - afterAppearance) / 100,
     appearanceOutstanding: (appearanceDue - (beforeFees - afterAppearance)) / 100, appearanceTracking: appearanceTracking / 100,

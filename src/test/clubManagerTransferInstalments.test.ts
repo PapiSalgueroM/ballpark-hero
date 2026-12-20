@@ -90,13 +90,13 @@ describe('a guaranteed transfer instalment in an ordinary Buy negotiation', () =
     expect(promised.budget).toBe(73);
     expect(promised.transferInstalments).toBeUndefined();
     expect(promised.negotiation!.terms!.want).toEqual(cash.negotiation!.terms!.want);
-    expect(promised.negotiation!.terms!.want).toEqual({ years: 4, wage: 46, bonus: 8.3, role: 'key' });
+    expect(promised.negotiation!.terms!.want).toEqual({ years: 4, wage: 43, bonus: 7.7, role: 'key' });
 
     const financed = sign(loadCareer(JSON.stringify(promised))!), outright = sign(cash);
-    expect(outright.budget).toBe(31.9);
+    expect(outright.budget).toBe(32.5);
     expect(outright.transferInstalments).toBeUndefined();
-    expect(financed.budget).toBe(36.9);
-    expect(financed.seasonSignings.at(-1)).toEqual({ dir: 'in', name: player, fee: 27.8, bonus: 8.3 });
+    expect(financed.budget).toBe(37.5);
+    expect(financed.seasonSignings.at(-1)).toEqual({ dir: 'in', name: player, fee: 27.8, bonus: 7.7 });
     expect(financed.pendingAddOns ?? []).toHaveLength(0);
     expect(financed.appearanceFees).toBeUndefined();
     const rows = transferInstalmentDesk(financed);
@@ -112,10 +112,10 @@ describe('a guaranteed transfer instalment in an ordinary Buy negotiation', () =
     expect(contingent.transferInstalments).toBeUndefined();
     expect(contingent.appearanceFees?.[0]).toMatchObject({ amount: 5, threshold: 5, paid: 0 });
 
-    const limited = { ...desk, budget: 36.2 };
+    const limited = { ...desk, budget: 35.6 };
     const cannotPayNow = sign(agree(32.8, undefined, limited));
     expect(cannotPayNow.squad).toEqual(limited.squad);
-    expect(cannotPayNow.budget).toBe(36.2);
+    expect(cannotPayNow.budget).toBe(35.6);
     const affordable = sign(agree(27.8, guarantee, limited));
     expect(affordable.budget).toBeCloseTo(0.1, 2);
     expect(transferInstalmentDesk(affordable)[0]).toMatchObject({ amount: 5, paid: 0 });

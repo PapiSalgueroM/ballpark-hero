@@ -156,6 +156,32 @@ export function LeagueCoachHonour({ award }: { award: LeagueCoachAward }) {
       <p className="text-xs text-muted-foreground">
         This simulated award goes to the highest league finisher among coaches with a complete season of recorded results.
       </p>
+      {!!award.standings?.length && (
+        <details className="mt-2 border-t border-border" data-cm-league-coach-standings>
+          <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold">Coach standings ({award.standings.length})</summary>
+          <p className="text-xs text-muted-foreground">
+            Only your manager and simulated rivals who stayed all season qualify. Final league positions include any points deductions.
+            Cup runs do not count here. The game does not track personal conduct for every coach.
+          </p>
+          <ol className="mt-3 list-decimal space-y-3 pl-6 text-sm">
+            {award.standings.map(([name, club, position, wins, draws, points, gd, mine]) => {
+              const deduction = 3 * wins + draws - points;
+              return (
+                <li key={club} className="break-words">
+                  <Name name={name} flags={mine ? 2 : 1} /> · {club}{mine ? ' · You' : ''}
+                  <div className="text-xs font-semibold">
+                    {position === 1 ? 'League champion' : `League #${position}`} · {points} points · {(points / award.matches).toFixed(2)} per match
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    {wins}W {draws}D {award.matches - wins - draws}L · GD {gd > 0 ? '+' : ''}{gd}
+                    {deduction > 0 && ` · ${deduction} points deducted`}
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </details>
+      )}
     </div>
   );
 }

@@ -112,7 +112,10 @@ describe('Club Manager academy first professional contract', { timeout: 120000 }
     expect(promoteProspect(career, prospect.id, 6)).toBeNull();
     prospect.age = 18;
     expect(promoted(career, prospect).player.contractYears).toBe(6);
-    expect(promoteProspect(career, prospect.id, 7)).toBeNull();
+    const extended = academyContract(career, prospect, 10);
+    expect(extended.fee).toBeGreaterThan(academyContract(career, prospect, 7).fee);
+    expect(promoteProspect(career, prospect.id, 10)?.squad.find(p => p.name === prospect.name)?.contractYears).toBe(10);
+    expect(promoteProspect(career, prospect.id, 11)).toBeNull();
   });
 
   it('quotes and charges the extra signing fee for a longer Premier League academy deal', () => {

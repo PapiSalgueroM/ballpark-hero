@@ -120,6 +120,7 @@ export interface SeasonLedger {
   travel: number;
   /** U21 fees actually paid since the club started recording them. */
   youthProgramme?: number;
+  hearingCosts?: number;
   /** Absent on old saves; null means the retail record is unavailable. */
   shirts?: ShirtSalesLedger | null;
 }
@@ -257,6 +258,11 @@ export function booksOf(state: CareerState): ClubBooks {
 function cloneBooks(state: CareerState): ClubBooks {
   const b = booksOf(state);
   return { ...b, season: { ...b.season }, pushed: { ...b.pushed }, walked: [...b.walked], lastSeason: b.lastSeason ? { ...b.lastSeason } : null };
+}
+
+function hearingSpend(season: SeasonLedger): number {
+  const amount = season.hearingCosts;
+  return typeof amount === 'number' && Number.isFinite(amount) && amount > 0 ? amount : 0;
 }
 
 function youthProgrammeSpend(season: SeasonLedger): number {
@@ -603,6 +609,8 @@ export function projectFinances(state: CareerState): FinanceProjection {
   const roomSpend = wageRoomSpend(state);
   const acquisition = seniorClubSpend(state);
   const youth = youthProgrammeSpend(s);
+  const hearing = hearingSpend(s);
+  if (hearing) spend.push({ id: 'hearing', label: 'Financial hearing', actual: hearing, projected: hearing, kitty: true });
   if (youth) spend.push({ id: 'youthProgramme', label: 'U21 programme', actual: youth, projected: youth, kitty: true });
   if (acquisition) spend.push({ id: 'secondClub', label: 'Second club purchase', actual: acquisition, projected: acquisition, kitty: true });
   if (roomSpend > 0) spend.push({ id: 'wageRoom', label: 'Extra wage room', actual: roomSpend, projected: roomSpend, kitty: true });
@@ -643,7 +651,7 @@ export function closeLedger(state: CareerState): ClosedLedger {
   const retail = readShirtSales(s.shirts);
   const income = round2(s.tickets + s.concessions + s.sponsor + transferIn + (retail ? retail.paidPence / SHIRT_PENCE_PER_M : 0));
   const spend = round2(s.playerWages + s.staffWages + s.travel + transferOut + facilities + staffFees + wageRoomSpend(state) + seniorClubSpend(state)
-    + youthProgrammeSpend(s));
+    + youthProgrammeSpend(s) + hearingSpend(s));
   return { ...s, shirts: retail, transferIn, transferOut, facilities, staffFees, income, spend, result: round2(income - spend) };
 }
 

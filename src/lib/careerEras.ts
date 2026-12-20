@@ -578,9 +578,6 @@ export function rollSeasonInjury(chance: number): SeasonInjury | null {
   return { name: pick(INJ_MINOR), weeks: rand(2, 4), severe: false };
 }
 
-/* ─── Ballon d'Or win threshold (configurable) ─── */
-export const BDOR_WIN_MIN_GOALS = 30;
-
 /* ─── Starting overall by position group, deliberately capped low (55-68)
    so growth, boosters and purchases actually matter ─── */
 /**

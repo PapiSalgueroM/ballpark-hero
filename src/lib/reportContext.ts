@@ -1,3 +1,4 @@
+import { currentFailureCode } from './reportFailure';
 import { getTodayET } from '@/lib/dateUtils';
 
 const CONTEXT_LIMIT = 1500;
@@ -65,8 +66,10 @@ export function buildReportContext(
   const build = entryUrl?.origin === window.location.origin && /^\/assets\/index-[\w-]+\.js$/.test(entryUrl.pathname)
     ? entryUrl.pathname.split('/').pop() ?? null : null;
   const diagnostics: Record<string, unknown> = {};
+  const failure = currentFailureCode();
   const available = {
     build,
+    ...(failure && { renderFailure: failure }),
     viewport: { width: window.innerWidth, height: window.innerHeight, pixelRatio: window.devicePixelRatio },
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone?.slice(0, 64) ?? null,
     browser: navigator.userAgent.slice(0, 200),

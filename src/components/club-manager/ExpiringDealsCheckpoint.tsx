@@ -3,7 +3,7 @@ import { HelpCircle } from 'lucide-react';
 import { money, renewalLengthOptions, renewalTerms, type CareerState, type CMPlayer } from '@/lib/clubManager';
 import { isRealPlayer } from '@/components/club-manager/SquadScreen';
 import { gameWageText, OpeningContractEnd, OpeningContractOption } from './OpeningTerms';
-import { ContractLengthPicker } from './ContractLengthPicker';
+import { CommitmentEstimate, ContractLengthPicker } from './ContractLengthPicker';
 import { cn } from '@/lib/utils';
 
 /* Round 1597, the owner: "if u dont resign a player in time then they just dissapear from the game". The season
@@ -91,8 +91,11 @@ export function ExpiringDealsCheckpoint({ c, ids, letGo, onRenew, onLetGo, onLet
                     : `renew: ${terms.years}y at ${terms.wage}k a week, ${money(terms.fee)} to sign`}
                 </div>
                 {answer !== 'renewed' && lengths.length > 0 && (
-                  <ContractLengthPicker name={man.name} years={years} lengths={lengths}
-                    onChange={length => setSelectedLengths(current => ({ ...current, [id]: length }))} />
+                  <>
+                    <ContractLengthPicker name={man.name} years={years} lengths={lengths}
+                      onChange={length => setSelectedLengths(current => ({ ...current, [id]: length }))} />
+                    <CommitmentEstimate career={c} age={man.age} years={years} wage={terms.wage} bonus={terms.fee} />
+                  </>
                 )}
               </div>
               {answer === 'renewed' ? (

@@ -37,6 +37,49 @@ const dirty = (s: CareerState, delta: number) => {
   s.dirtyMoney = Math.round(((s.dirtyMoney ?? 0) + delta) * 100) / 100;
 };
 
+const money = (amount: number) => Math.round(amount * 100) / 100;
+
+// Block new approaches only. Existing storylines, recovery cards and saved decisions stay live.
+const newApproaches = new Set([300, 305, 310, 330, 331, 332, 333, 335]);
+export function declinesShadyOffers(s: CareerState) {
+  return flag(s, "declineShadyOffers") === 1;
+}
+
+export function setShadyOfferFilter(s: CareerState, decline: boolean): CareerState {
+  if (s.phase !== "playing" || s.retired || declinesShadyOffers(s) === decline) return s;
+  return { ...s, lifeFlags: { ...s.lifeFlags, declineShadyOffers: Number(decline) } };
+}
+
+// The same terms as declaring on card 315, including for small envelopes and old saves.
+// A player already under investigation without any hidden cash can settle separately.
+export function disclosureQuote(s: CareerState) {
+  const hidden = s.dirtyMoney ?? 0;
+  const h = s.corruptionHeat ?? 0;
+  if (s.phase !== "playing" || s.retired || (hidden <= 0 && h < 70)) return null;
+  const keep = hidden > 0 ? money(hidden * 0.45) : 0;
+  const fee = hidden > 0 ? 0 : money(Math.max(0, s.netWorth) * 0.05);
+  return { keep, fee, heatAfter: Math.max(0, h - 35) };
+}
+
+export function discloseOffFieldIncome(s: CareerState): CareerState {
+  const quote = disclosureQuote(s);
+  if (!quote) return s;
+  return {
+    ...s, dirtyMoney: 0, corruptionHeat: quote.heatAfter,
+    netWorth: money(s.netWorth + quote.keep - quote.fee),
+    events: [...s.events, `🧾 Filed a voluntary disclosure. Heat fell to ${quote.heatAfter}.`],
+  };
+}
+
+// Each pool pays its own share. Hidden funds have never been part of net worth.
+export function corruptionSeizure(s: CareerState, outcome: "raid" | "conviction") {
+  const hidden = Math.round((s.dirtyMoney ?? 0) * 100);
+  const assets = Math.round(s.netWorth * 100);
+  const fine = Math.round(Math.max(0, assets) * (outcome === "raid" ? 0.2 : 0.3));
+  const seized = outcome === "raid" ? Math.round(hidden / 2) : hidden;
+  return { netWorth: (assets - fine) / 100, dirtyMoney: (hidden - seized) / 100, confiscated: (fine + seized) / 100 };
+}
+
 /** Heat band label, used by the UI panel so the player can feel the danger
     without seeing the raw number. */
 export function heatLabel(h: number): { label: string; tone: string; blurb: string } {
@@ -50,7 +93,9 @@ export function heatLabel(h: number): { label: string; tone: string; blurb: stri
 /* ─── The corruption catalog (ids 300-349) ─── */
 export function getCorruptionEvents(state: CareerState): RandomEvent[] {
   const events: RandomEvent[] = [];
-  const push = (e: RandomEvent) => events.push(e);
+  const push = (e: RandomEvent) => {
+    if (!declinesShadyOffers(state) || !newApproaches.has(e.id)) events.push(e);
+  };
   const h = state.corruptionHeat ?? 0;
   const dm = state.dirtyMoney ?? 0;
   const pro = state.seasons.filter(s => s.type === "playing").length;
@@ -126,7 +171,7 @@ export function getCorruptionEvents(state: CareerState): RandomEvent[] {
     push({ id: 310, emoji: "🗳️", title: "The Vote Broker",
       description: "A very well-dressed woman explains, over a coffee you did not order, that eleven Ballon d'Or voters are 'reachable'. She does not say bribe. She says 'relationship management'. The fee is €12M.",
       category: "negative", choices: [
-        { label: "Buy the votes: €12M", emoji: "🏅", color: "bg-red-700", consequence: "Heat +40, but the trophy is basically ordered",
+        { label: "Buy the votes: €12M", emoji: "🏅", color: "bg-red-700", consequence: "Heat +40, Integrity -35. The broker cannot guarantee any votes",
           apply: s => { s.netWorth = Math.round((s.netWorth - 12) * 100) / 100; heat(s, 40); s.integrityBonus -= 35; setFlag(s, "voteArc", 1); s.events = [...s.events, "🏅 Twelve million on 'relationship management'. If it works, nobody will ever know. If it does not, everybody will"]; return s; } },
         { label: "Refuse. Win it properly or not at all", emoji: "🦁", color: "bg-emerald-600", consequence: "Integrity +18, Morale +8, the hunger sharpens",
           apply: s => { setFlag(s, "voteArc", -1); s.integrityBonus += 18; s.morale = clamp(s.morale + 8, 0, 100); s.statBoostNextSeason = { ...s.statBoostNextSeason, shooting: (s.statBoostNextSeason.shooting || 0) + 1 }; s.events = [...s.events, "🦁 Told the broker you would rather lose it clean. Then went and had the season of your life"]; return s; } },
@@ -149,8 +194,15 @@ export function getCorruptionEvents(state: CareerState): RandomEvent[] {
     push({ id: 315, emoji: "🧺", title: "The Money Has Nowhere To Live",
       description: `You are sitting on €${dm.toFixed(1)}M that cannot be explained to anyone with a badge. Your accountant has started using the phrase "hypothetically speaking" a lot.`,
       category: "negative", choices: [
-        { label: "Buy a cash business to wash it through", emoji: "🧼", color: "bg-red-600", consequence: "Heat +12 now, but the shady shop unlocks proper laundering",
-          apply: s => { setFlag(s, "washArc", 1); heat(s, 12); s.events = [...s.events, "🧼 Bought into cash businesses. The car wash does remarkable numbers for a street with no traffic"]; return s; } },
+        { label: "Put the money through a cash business", emoji: "🧼", color: "bg-red-600", consequence: "Keep 70% as spendable cash after fees, Heat +12",
+          apply: s => {
+            setFlag(s, "washArc", 1);
+            heat(s, 12);
+            s.netWorth = money(s.netWorth + money((s.dirtyMoney ?? 0) * 0.7));
+            s.dirtyMoney = 0;
+            s.events = [...s.events, "🧼 The business paid out. You kept 70% after fees and attracted more attention."];
+            return s;
+          } },
         { label: "Declare it all and pay the tax", emoji: "🧾", color: "bg-emerald-600", consequence: "Lose 55% to tax and penalties, Heat drops hard, Integrity +12",
           apply: s => { const keep = Math.round((s.dirtyMoney ?? 0) * 0.45 * 100) / 100; s.netWorth = Math.round((s.netWorth + keep) * 100) / 100; s.dirtyMoney = 0; heat(s, -35); s.integrityBonus += 12; setFlag(s, "washArc", 2); s.events = [...s.events, `🧾 Declared everything. The taxman took over half and gave back something better: sleep`]; return s; } },
         { label: "Bury it in a wall and forget about it", emoji: "🧱", color: "bg-muted", consequence: "Heat +5. It is still there. It is always still there",
@@ -177,8 +229,8 @@ export function getCorruptionEvents(state: CareerState): RandomEvent[] {
     push({ id: 325, emoji: "🪟", title: "The Amnesty Window",
       description: "The government opens a 90-day amnesty: declare everything, pay a flat 40%, walk away with no charges. Your lawyer calls it the best deal you will ever be offered. Your accountant calls it a robbery. Both are right.",
       category: "life", choices: [
-        { label: "Take the amnesty", emoji: "🕊️", color: "bg-emerald-600", consequence: "Pay 40% of everything hidden, Heat drops to almost nothing",
-          apply: s => { const hidden = (s.dirtyMoney ?? 0); const fee = Math.round((hidden * 0.4 + s.netWorth * 0.05) * 100) / 100; s.netWorth = Math.round((s.netWorth + hidden * 0.6 - s.netWorth * 0.05) * 100) / 100; s.dirtyMoney = 0; s.corruptionHeat = 5; s.integrityBonus += 8; setFlag(s, "amnesty", 1); s.events = [...s.events, `🕊️ Took the amnesty. €${fee.toFixed(1)}M gone, the folder closed, the phone silent for the first time in years`]; return s; } },
+        { label: "Take the amnesty", emoji: "🕊️", color: "bg-emerald-600", consequence: "Pay 40% of everything hidden, Heat drops to 5, Integrity +8",
+          apply: s => { const hidden = s.dirtyMoney ?? 0; const fee = money(hidden * 0.4); s.netWorth = money(s.netWorth + hidden - fee); s.dirtyMoney = 0; s.corruptionHeat = 5; s.integrityBonus += 8; setFlag(s, "amnesty", 1); s.events = [...s.events, `🕊️ Took the amnesty. €${fee.toFixed(2)}M gone, the folder closed, the phone silent for the first time in years`]; return s; } },
         { label: "Ignore it. They have nothing", emoji: "😎", color: "bg-red-600", consequence: "Heat +10, and prosecutors take the refusal personally",
           apply: s => { heat(s, 10); setFlag(s, "amnesty", 2); s.events = [...s.events, "😎 Skipped the amnesty. The lead investigator pinned your photo to a board. An actual board"]; return s; } },
       ] });

@@ -15,7 +15,7 @@ import {
   CLUB_MANAGER_START_NATIONS as NATIONS, CLUB_MANAGER_START_LEAGUES as REAL_LEAGUES,
   playableClubs, objectiveStatuses, CM_ROSTER_META, isPartialClub, ordinaryClubAllowed, usesGeneratedOpeningSquad, isScopedStartLeague, setHalftimePlan,
   isHistoricEra, eraLeaguesFor, eraPlayableClubs, boardWantLabel,
-  developingPlayers, INTENSITY_INFO, FOCUS_INFO,
+  developingPlayers, INTENSITY_INFO, FOCUS_INFO, academyFamilyOffer,
   brokenPromises, DEFAULT_ERA_ID, eraById, projectedXIAvg, CM_BASE_YEAR,
   worldSeasonLabel, pressOf, pressHeadline, preMatchRead, cabinetTrophyLabel,
   nationOfferFor, SHOOTOUT_MAX_ORDER, shootoutOrderOf, cupSatOutBy, leagueStarted, uclProgressRank,
@@ -173,6 +173,7 @@ function DeskInView({ jump, served, children }: { jump: number; served: MutableR
     requestAnimationFrame(() => requestAnimationFrame(() => {
       const node = ref.current;
       if (!node) return;
+      node.querySelector<HTMLElement>('[data-contracts-desk]')?.focus({ preventScroll: true });
       node.style.scrollMarginTop = `${topInset() + GAP}px`;
       const still = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       node.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start', inline: 'nearest' });
@@ -192,7 +193,6 @@ type HubPanel = 'board' | 'inbox' | 'calendar' | 'manager' | 'treatment' | 'cups
 
 const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null; requestedSlot?: ClubManagerSlotRequest }) => {
   const g = useClubManager(requestedSlot);
-  useLayoutEffect(() => registerClubManagerReport(() => clubManagerSeasonReport(g)), [g]);
   // Round 65: the owner's no scroll rule. Full time and season end screens are
   // what you were waiting for after pressing Play, so they pull themselves into
   // view rather than rendering below where your thumb just was.
@@ -275,6 +275,9 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
   // Round 74: the tile rule. Boxes on the home screen open their own
   // screens, and any club anywhere opens the rival viewer.
   const [hubPanel, setHubPanel] = useState<HubPanel | null>(null);
+  useLayoutEffect(() => registerClubManagerReport(() => ({
+    ...clubManagerSeasonReport(g), ...(g.phase === 'hub' && hubPanel ? { panel: hubPanel } : {}),
+  })), [g, hubPanel]);
   /* Round 1601: the club page rides the page's stack of cards with the player cards; this shim keeps every
      caller's setClubView(club) and the swap reset's setClubView(null) as they were. */
   const cards = useCmCards();
@@ -318,6 +321,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
   // Round 116: the academy and the training ground feed their own hub tiles.
   const academy = g.career?.academy ?? null;
   const prospectCount = academy ? academy.prospects.length : 0;
+  const familyOffer = academy?.familyTrial && g.career ? academyFamilyOffer(g.career) : null;
   const growingCount = useMemo(
     () => (g.career ? developingPlayers(g.career).length : 0),
     [g.career],
@@ -1167,9 +1171,9 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
                 onClick: () => setHubPanel('roles'),
               },
               {
-                accent: prospectCount > 0,
-                value: prospectCount > 0 ? `${prospectCount} on the books` : 'Nobody yet',
-                sub: academy ? `Recruitment ${academy.recruitment}/20 · ${academy.scouts.length} scouting` : 'Build a youth setup',
+                accent: !!familyOffer || prospectCount > 0,
+                value: familyOffer ? 'Academy request' : prospectCount > 0 ? `${prospectCount} on the books` : 'Nobody yet',
+                sub: familyOffer ? `${familyOffer.kid.name} wants a place` : academy ? `Recruitment ${academy.recruitment}/20 · ${academy.scouts.length} scouting` : 'Build a youth setup',
                 onClick: () => setHubPanel('academy'),
               },
               {
@@ -1239,6 +1243,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
               {hubPanel === 'academy' && (
                 <ScreenLoading><AcademyScreen
                   career={c}
+                  onCommit={g.commitClubAction}
                   onUpgrade={g.upgradeFacility}
                   onHire={g.sendScout}
                   onRecall={g.callScoutHome}
@@ -1297,6 +1302,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
               {hubPanel === 'finance' && (
                 <ScreenLoading><FinancesScreen
                   career={c}
+                  onCommit={g.commitClubAction}
                   onTickets={g.setTickets}
                   onConcessions={g.setConcessions}
                   onBuyWageRoom={g.addWageRoom}
@@ -1371,6 +1377,8 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
         {/* -------- Squad -------- */}
         <TabsContent value="squad">
           <div className="space-y-3">
+            <button type="button" className="min-h-11 w-full rounded-xl border border-border bg-card px-3 text-sm font-semibold hover:border-primary"
+              onClick={() => setDeskJump(n => n + 1)}>Contracts · Renew or extend a deal</button>
             {c.premierLeagueReserves && <ScreenLoading><PremierLeagueReserves career={c} onCommit={g.commitClubAction} /></ScreenLoading>}
             <ScreenLoading><SquadScreen squad={c.squad} xiIds={c.xiIds} eraId={c.eraId} captainId={c.setPieces?.captain ?? null} career={c} onShirtNumber={g.setShirtNumber} /></ScreenLoading>
             {/* Round 193: the contracts desk, built in Round 105 and never

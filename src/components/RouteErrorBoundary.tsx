@@ -1,3 +1,4 @@
+import { renderFailureCode } from '@/lib/reportFailure';
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { isStaleChunkError, reloadOnceForStaleChunk } from '@/lib/freshBuild';
 import { releasePendingSaves } from '@/lib/safeStorage';
@@ -47,6 +48,7 @@ interface Props {
 
 interface State {
   failed: boolean;
+  code?: string;
   /** Round 958: the long game on this route, when this browser holds its save. */
   recover?: ContinueSave | null;
   /** Round 958: a fresh start was asked for and the save could not be copied aside. */
@@ -101,12 +103,12 @@ export class RouteErrorBoundary extends Component<Props, State> {
        storage reads. Null on any route without a save in this browser, and
        null for a chunk that failed to load: that is the network or a deploy,
        never the save, so the reload is the only honest offer there. */
-    this.setState({ recover: isStaleChunkError(error) ? null : heldSaveHere(), recoverFailed: false, unsaved });
+    this.setState({ code: renderFailureCode(error, window.location.origin), recover: isStaleChunkError(error) ? null : heldSaveHere(), recoverFailed: false, unsaved });
   }
 
   componentDidUpdate(prev: Props) {
     if (this.state.failed && prev.resetKey !== this.props.resetKey) {
-      this.setState({ failed: false, recover: null, recoverFailed: false, unsaved: false });
+      this.setState({ failed: false, code: undefined, recover: null, recoverFailed: false, unsaved: false });
     }
   }
 
@@ -127,6 +129,10 @@ export class RouteErrorBoundary extends Component<Props, State> {
             If you had a save going, it is still on this device. It is kept in your browser, and
             nothing here has touched it.
           </p>
+          {this.state.code && <p data-dukb-render-failure={this.state.code} className="mb-4 break-words text-xs text-muted-foreground">
+            If you report this at the bottom of the page, include the last button you pressed.
+            Your report will include error reference <code>{this.state.code}</code>.
+          </p>}
           {this.state.unsaved && (
             <p role="status" data-dukb-unsaved-lost="" className="text-sm text-muted-foreground mb-5">
               Your latest changes had not been saved yet when this happened, so those did not make

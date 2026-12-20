@@ -746,7 +746,7 @@ export const LINEUPS: Lineup[] = [
       { name: 'Bastian Schweinsteiger', slotIndex: 5, nationality: 'Germany', clubAtTime: 'Bayern Munich' },
       { name: 'Miroslav Klose', slotIndex: 10, nationality: 'Germany', clubAtTime: 'Lazio' },
     ],
-    source: 'Wikipedia infobox and prose + Lahm/Howedes Wikipedia bios, confirms Kramer/Klose start and Gotze as a sub.',
+    source: 'FIFA match 300186501 and ESPN game 383239. Kramer started against Argentina. See missingXiVerified2026-10/shard-1.json.',
   },
 
   // 19. 2014 World Cup Semifinal - Brazil 1-7 Germany
@@ -760,7 +760,7 @@ export const LINEUPS: Lineup[] = [
     scoreLine: 'Brazil 1-7 Germany',
     venue: 'Estadio Mineirao, Belo Horizonte',
     formationLabel: '4-2-3-1',
-    // Identical XI to the Final except Khedira (fit again) started here instead of Kramer.
+    // Khedira started against Brazil. Kramer replaced him for the final five days later.
     slots: [
       GK('Manuel Neuer'),
       { position: 'RB', name: 'Philipp Lahm', x: 84, y: 70 },
@@ -779,7 +779,7 @@ export const LINEUPS: Lineup[] = [
       { name: 'Mats Hummels', slotIndex: 3, nationality: 'Germany', clubAtTime: 'Borussia Dortmund' },
       { name: 'Toni Kroos', slotIndex: 7, nationality: 'Germany', clubAtTime: 'Bayern Munich' },
     ],
-    source: 'Wikipedia match article prose ("unchanged... except" Khedira for Kramer) + Lahm/Howedes bios.',
+    source: 'FIFA match 300186474 and ESPN game 383242. Khedira started against Brazil. See missingXiVerified2026-10/shard-1.json.',
   },
 
   // 20. 2018 World Cup Final - France 4-2 Croatia
@@ -7205,6 +7205,33 @@ export function guessKey(guessName: string, lineup: Lineup): string {
     if (isCorrectGuess(guessName, c)) return normalizeName(c.name);
   }
   return normalizeName(guessName);
+}
+
+// Never give away an unsolved shirt in a duel. A visible starter is
+// already public information, so selecting one costs no attempt.
+export function visibleStarterNotice(lineup: Lineup, name: string, hidden: BlankCandidate[]): string | null {
+  const key = guessKey(name, lineup);
+  const shown = lineup.slots.find((slot, index) =>
+    !hidden.some(blank => blank.slotIndex === index) && normalizeName(slot.name) === key);
+  return shown ? `${shown.name} started and is already shown at ${shown.position}. No guess used.` : null;
+}
+
+// A player may have started another match in the same World Cup. Explain
+// that distinction only after a miss, without identifying the missing name.
+export function otherWorldCupStart(lineup: Lineup, name: string): string | null {
+  if (lineup.competition !== 'FIFA World Cup') return null;
+  const key = normalizeName(name);
+  if (!key || lineup.slots.some(slot => normalizeName(slot.name) === key)) return null;
+  const matches = LINEUPS.filter(other =>
+    other.team === lineup.team && other.competition === lineup.competition
+    && other.matchDate.slice(0, 4) === lineup.matchDate.slice(0, 4)
+    && other.id !== lineup.id && !HELD_LINEUP_IDS.has(other.id));
+  const starts = matches.flatMap(match => match.slots
+    .filter(slot => normalizeName(slot.name) === key || normalizeName(slot.name.split(' ').at(-1)!) === key)
+    .map(slot => ({ match, player: slot.name })));
+  if (!starts.length || new Set(starts.map(s => s.player)).size !== 1) return null;
+  const { match, player } = starts[0];
+  return `${player} started against ${match.opponent} in the ${match.dateLabel}. This match was against ${lineup.opponent}.`;
 }
 
 /**

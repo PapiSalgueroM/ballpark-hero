@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils';
 import { GraduationCap, Search, ArrowUpCircle } from 'lucide-react';
 import {
   SCOUT_REGIONS, SCOUT_TRIPS, MAX_SCOUTS, MAX_PROSPECTS,
-  academyContract, academyUpgradeCost, tripCost, money, moneyIn, prospectRegistrationRefusal,
+  academyContract, academyUpgradeCost, tripCost, money, moneyIn, prospectRegistrationRefusal, academyFamilyOffer, answerFamilyTrial,
 } from '@/lib/clubManager';
 import { FACILITY_INFO } from '@/lib/clubManagerUiInfo';
 import type { CareerState, FacilityKind, Prospect, Scout } from '@/lib/clubManager';
@@ -11,10 +11,11 @@ import { useRevealScroll } from '@/hooks/useRevealScroll';
 import { CelebrationStyles } from '@/components/club-manager/Celebration';
 import { DeskCueLine, useDeskCue } from '@/components/club-manager/deskCue';
 import type { DeskCueRead } from '@/components/club-manager/deskCue';
-import { ContractLengthPicker } from './ContractLengthPicker';
+import { CommitmentEstimate, ContractLengthPicker } from '@/components/club-manager/ContractLengthPicker';
 
 interface AcademyScreenProps {
   career: CareerState;
+  onCommit?: (make: (current: CareerState) => CareerState | null) => boolean;
   onUpgrade: (kind: FacilityKind) => void;
   onHire: (candidateId: string, regionId: string, weeks: number) => void;
   onRecall: (scoutId: string) => void;
@@ -62,10 +63,12 @@ function ProspectRow({
         <div className="text-xs text-foreground truncate">
           {p.flag} {p.name} <span className="text-muted-foreground">({p.age})</span>
         </div>
+        {p.retiredParent && <p className="text-[10px] text-primary">Son of {p.retiredParent} in this save</p>}
         <div className="text-[9px] text-muted-foreground">
           Now {p.rating} · scout says he tops out {p.lowGuess} to {p.highGuess} · {bandLabel(p)}
         </div>
         <ContractLengthPicker name={p.name} years={contract.years} lengths={contract.lengths} onChange={setLength} />
+        <CommitmentEstimate career={career} age={p.age} years={contract.years} wage={contract.wage} bonus={contract.fee} />
       </div>
       <div className="shrink-0 text-right">
         <div className="text-[9px] text-muted-foreground mb-0.5">{contract.wage}k a week · {contract.fee > 0 ? fmt(contract.fee) : 'Free'}</div>
@@ -117,7 +120,7 @@ function ScoutOnTheRoad({ s, onRecall }: { s: Scout; onRecall: (id: string) => v
  * scouts you can have on the road, and everyone they turn up sitting on the
  * books waiting for you to decide.
  */
-export function AcademyScreen({ career, onUpgrade, onHire, onRecall, onPromote, onRelease }: AcademyScreenProps) {
+export function AcademyScreen({ career, onUpgrade, onHire, onRecall, onPromote, onRelease, onCommit }: AcademyScreenProps) {
   /* Round 514: the money symbol follows the start option. Shadowing the
      import here is one line instead of a career argument on every call. */
   const money = moneyIn(career);
@@ -127,6 +130,18 @@ export function AcademyScreen({ career, onUpgrade, onHire, onRecall, onPromote, 
   const [weeks, setWeeks] = useState<number>(SCOUT_TRIPS[1].weeks);
   const [positionFilter, setPositionFilter] = useState('');
   const [ageFilter, setAgeFilter] = useState('');
+  const [reply, setReply] = useState('');
+  const offer = onCommit ? academyFamilyOffer(career) : null;
+  const answer = (accept: boolean) => {
+    if (!offer || !onCommit) return;
+    if (!onCommit(current => current === career ? answerFamilyTrial(current, offer.kid.id, accept) : null)) {
+      setReply('Could not save your decision. Try again.');
+      return;
+    }
+    if (accept) { setPositionFilter(''); setAgeFilter(''); }
+    setReply(accept ? `${offer.kid.name} joined the academy for ${money(offer.cost)}. Find him under On the books.`
+      : `You declined ${offer.kid.name}'s request. No fee was charged.`);
+  };
   const assignRef = useRevealScroll<HTMLDivElement>(`scout:${picking ?? ''}`, { skipFirst: true });
   /* Round 982: signing a kid used to make his row vanish and nothing else.
      The line names him and the deal he signed, read off the save, and only
@@ -170,6 +185,20 @@ export function AcademyScreen({ career, onUpgrade, onHire, onRecall, onPromote, 
 
   return (
     <div className="space-y-2">
+      {offer && <section aria-label="Academy request" className="rounded-xl border border-primary/40 bg-card p-3 space-y-2 text-xs">
+        <h3 className="flex items-center gap-1 text-primary font-semibold"><GraduationCap className="size-4" /> A place in the academy</h3>
+        <p>{offer.kid.retiredParent} retired this summer. His son <strong>{offer.kid.name}</strong> has asked to join the academy.</p>
+        <p className="text-muted-foreground">Fictional family story in this save · Decide before the summer window closes.</p>
+        <p>{offer.kid.position} · Age {offer.kid.age} · Rated {offer.kid.rating} · Scout estimate {offer.kid.lowGuess} to {offer.kid.highGuess}</p>
+        <p className="text-muted-foreground">One academy place · {a.prospects.length}/{MAX_PROSPECTS} filled · {money(career.budget)} available. A senior contract is a separate decision.</p>
+        {offer.blocked && <p className="text-amber-400">{offer.blocked}</p>}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="rounded-lg bg-primary text-primary-foreground px-3 py-2 font-semibold disabled:opacity-40"
+            disabled={!!offer.blocked} onClick={() => answer(true)}>Admit for {money(offer.cost)}</button>
+          <button type="button" className="rounded-lg border border-border px-3 py-2" onClick={() => answer(false)}>Decline</button>
+        </div>
+      </section>}
+      {reply && <p role="status" className="text-xs text-muted-foreground">{reply}</p>}
       {/* ---- the three levels ---- */}
       <div className="bg-card border border-border rounded-xl p-3">
         <div className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1.5 flex items-center gap-1">

@@ -110,8 +110,8 @@ describe('negotiated senior league appearance fees', () => {
       expect(makeOffer(open,27.8,bad as DealExtras)).toBeNull();
     }
     const signed = sign({addOn:5,appearanceTrigger:5});
-    expect(signed.budget).toBe(36.9);
-    expect(signed.seasonSignings.at(-1)).toMatchObject({name:target.name,fee:27.8,bonus:8.3});
+    expect(signed.budget).toBe(37.5);
+    expect(signed.seasonSignings.at(-1)).toMatchObject({name:target.name,fee:27.8,bonus:7.7});
     expect(appearanceFeeDesk(signed)[0]).toMatchObject({player:target.name,buyer:'Aston Villa',seller:'Real Betis',amount:5,threshold:5,appearances:0,paid:0,payments:[]});
     expect(signed.pendingAddOns ?? []).toEqual([]);
     const generic = sign({addOn:5});

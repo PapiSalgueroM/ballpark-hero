@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { beginLeagueCoachSeason, finishSeason, leagueRounds, loadCareer, playNextEntry, saveCareer, startCareer,
+import { beginLeagueCoachSeason, finishSeason, leagueRounds, loadCareer, playNextEntry, saveCareer, sortedLeagueTable, startCareer,
   startNextSeason, type CareerState } from '@/lib/clubManager';
 import { startMidSeason } from '@/lib/clubManagerCalendar';
 import { saveFence } from '@/lib/saveFence';
@@ -43,6 +43,17 @@ it('settles an attributed league award and preserves the exact recorded season o
   expect(winner).toMatchObject({ name: 'Gabriel Nunes', club: 'Ajax', points: 83, goalDifference: 54 });
   expect(winner.matches).toBe(leagueRounds(end.leagueClubs.length));
   expect(end.table.find(row => row.club === winner.club)?.pts).toBe(winner.points);
+  const standings = winner.standings!;
+  expect(standings.length).toBeGreaterThanOrEqual(2);
+  expect(standings[0].slice(0, 3)).toEqual([winner.name, winner.club, winner.position]);
+  const table = sortedLeagueTable(end);
+  for (const [index, [name, club, position, wins, draws, points, gd, mine]] of standings.entries()) {
+    expect(position).toBeGreaterThan(standings[index - 1]?.[2] ?? 0);
+    const row = table[position - 1];
+    expect([club, wins, draws, points, gd]).toEqual([row.club, row.w, row.d, row.pts, row.gf - row.ga]);
+    expect(Boolean(mine)).toBe(club === end.clubName);
+    if (!mine) expect(end.leagueCoachBook?.rows[club]?.[0]).toBe(name);
+  }
   expect(state.history.at(-1)?.leagueCoachAward).toEqual(winner);
   expect(saveCareer(state)).toBe(true);
   expect(loadCareer()?.pendingSummary?.leagueCoachAward).toEqual(winner);

@@ -86,8 +86,9 @@ export function PressScreen({ career, onAnswer, onDuck }: PressScreenProps) {
                          which made it look like a trap rather than a trade. */
                       o.board > 0.25 ? 'the board will like hearing it' : o.board < -0.25 ? 'the board will wince' : null,
                       o.mood > 0.9 ? 'a headline' : o.mood < -0.9 ? 'the press will not thank you' : null,
-                      o.fire ? 'and the other lot will have it on their wall' : null,
-                      o.sharpen ? 'and your own will go out with clear heads' : null,
+                      o.fire ? 'your next opponents get a boost' : null,
+                      o.sharpen ? 'your team gets a boost next match' : null,
+                      o.promise ? 'a draw or defeat next match costs board confidence and morale' : null,
                       o.list ? 'and he is on the list the moment you say it' : null,
                     ].filter(Boolean).join(' · ') || 'safe, and nobody will write a word about it'}
                   </span>

@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { acceptOffer, advanceProSeason, FALLBACK_CLUBS, initCareer, type SeasonRecord } from '@/lib/soccerCareerEngine';
 import { getEraStars } from '@/lib/careerEras';
+import { keyedRng } from '@/lib/keyedRng';
 
-function nightIn(year: number, sample = 0.7, player = 'Generation Tester', competitive = false) {
-  vi.spyOn(Math, 'random').mockReturnValue(sample);
+function nightIn(year: number, sample: number | (() => number) = 0.7, player = 'Generation Tester', competitive = false) {
+  vi.spyOn(Math, 'random').mockImplementation(typeof sample === 'number' ? () => sample : sample);
   const stats = { pace: 90, shooting: 90, passing: 90, dribbling: 90, defending: 90, physical: 90, reflexes: 90 };
   let state = initCareer(player, 'Brazil', 'ST', '2020s', stats, 90, 2020, FALLBACK_CLUBS, null, 95);
   const club = FALLBACK_CLUBS.find(c => c.name === 'Real Madrid')!;
@@ -26,6 +27,13 @@ describe('Soccer award generations', () => {
     'allows Cristiano Ronaldo to compete for a place in the %i shortlist at %s', (year, club) => {
       const name = 'Cristiano Ronaldo';
       const nights = Array.from({ length: 12 }, (_, i) => nightIn(year, [0.2, 0.4, 0.7, 0.8][i % 4], 'Contender test ' + i));
+      // A fixed roll gives every regular contender the same percentile.
+      // Also replay a varied field: 2021 earns the last seat on 35.5 points.
+      if (year === 2021) {
+        const mixed = nightIn(year, keyedRng('ballot year 1'), 'Contender test 1');
+        expect(mixed.nominees.at(-1)).toMatchObject({ name, club, points: 35.5 });
+        nights.push(mixed);
+      }
       const ballots = nights.filter(night => night.nominees.some(n => n.name === name));
       expect(ballots.length).toBeGreaterThan(0);
       expect(ballots.length).toBeLessThan(nights.length);

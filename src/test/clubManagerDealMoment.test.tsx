@@ -189,6 +189,35 @@ describe('Club Manager: the deal moment', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Put it to him' }));
     expect(signed?.squad.find(p => p.name === player.name)?.contractYears).toBe(3);
   }, 15_000);
+  it('negotiates a ten-year adult deal in season six without changing the existing save rules', () => {
+    const { market, fee } = playDeal(false, player => player.age >= 24);
+    const career = { ...fee, season: 6, budget: 1000 };
+    const { player, terms, agreedFee } = career.negotiation!;
+    const want = terms!.want;
+    const bonus = Math.round(want.bonus * 10 / want.years * 10) / 10;
+    const proposal = { ...want, years: 10, bonus };
+    expect(offerTerms(career, { ...proposal, years: 11 })?.negotiation?.terms?.note).toContain('2 to 10 years');
+    expect(offerTerms(career, { ...proposal, bonus: bonus - 0.1 })?.negotiation?.terms?.note).toContain('up front');
+    expect(offerTerms(career, { ...proposal, wage: want.wage - 1 })?.negotiation?.terms?.note).toContain('a week');
+    expect(offerTerms(career, { ...proposal, wage: NaN })).toBeNull();
+    const onProposeTerms = vi.fn();
+    render(<Screen career={career} market={market} onProposeTerms={onProposeTerms} />);
+    fireEvent.click(screen.getByRole('button', { name: '10y' }));
+    expect(screen.getByText(/Through summer 2041/)).toBeVisible();
+    expect(screen.getByLabelText('Signing bonus in millions')).toHaveValue(bonus);
+    fireEvent.change(screen.getByLabelText('Weekly wage in thousands'), { target: { value: want.wage - 1 } });
+    expect(screen.getByRole('button', { name: 'Put it to him' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Weekly wage in thousands'), { target: { value: want.wage } });
+    fireEvent.click(screen.getByRole('button', { name: 'Put it to him' }));
+    expect(onProposeTerms).toHaveBeenCalledExactlyOnceWith(proposal);
+    const signed = offerTerms(career, onProposeTerms.mock.calls[0][0])!;
+    expect(signed.squad.find(p => p.name === player.name)).toMatchObject({
+      contractYears: 10, signedTerms: { years: 10, wage: want.wage, season: 6 },
+    });
+    expect(signed.budget).toBeCloseTo(career.budget - agreedFee! - bonus);
+    expect(signed.sandbox).toBeUndefined();
+    expect(offerTerms(signed, proposal)).toBeNull();
+  }, 20_000);
   it('carries the chosen appearance target through the fee table, reloaded personal terms and signed receipt', () => {
     const { market, open } = playDeal();
     let career = open;

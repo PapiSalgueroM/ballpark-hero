@@ -2,6 +2,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { fetchAllRows } from '@/lib/fetchAllRows';
 import { normalizeName, displayName, SOCCER_MARKET_VALUE_SOURCE, type PlayerSourceConfig } from '@/lib/playerSearch';
 import { dailyPrngSeed, dateSeed, getTodayET } from '@/lib/dateUtils';
+import { rarityClubPicks } from '@/data/rarityClubPicks';
 import { triviaMarketValues } from '@/data/triviaMarketValues';
 
 /**
@@ -12,15 +13,10 @@ import { triviaMarketValues } from '@/data/triviaMarketValues';
  * Each round shows a category prompt ("Name a Ballon d'Or winner", "Name a
  * player who has played for Real Madrid"). The player answers with a real,
  * valid person for that category via PlayerAutocomplete (validateOnly, so an
- * invalid pick can never be submitted). We do not have live guess-submission
- * volume at launch (no players have played this game yet), so instead of a
- * survey-based rarity percentage we use a verified proxy: rank within the
- * category's full pool by prominence (peak market value in USD, the same
- * number every other game on the site already uses to mean "how famous is
- * this player"). A low prominence rank means an obscure pick, which is exactly
- * what this game rewards. Ballon d'Or winners (who have no market-value column
- * tied to the award itself) are scored by joining to the same market-value
- * table so every category shares one scoring mechanism.
+ * invalid pick can never be submitted).
+ * Club rounds rank frequent past picks first, then use peak club market
+ * values. This keeps a late-career price from making a popular club icon
+ * look obscure. Other rounds retain their own valuation and award rules.
  *
  * Rarity Round (mode 'rarity'): lower total score is better, 0 is a perfect
  * "Goalless" run (found the rarest possible valid answer every round).
@@ -193,6 +189,17 @@ function rankPool(rows: { name: string; prominence: number }[]): PoolEntry[] {
   }));
 }
 
+// Apply this after all additions to the pool, including historic records.
+// The original rank breaks ties and preserves the rest of the field.
+function rankClubPicks(id: string, pool: PoolEntry[]): PoolEntry[] {
+  const leaders = rarityClubPicks[id];
+  if (!leaders) return pool;
+  const places = new Map(Object.entries(leaders).map(([name, place]) => [normalizeName(name), place]));
+  return [...pool]
+    .sort((a, b) => (places.get(a.key) ?? 4) - (places.get(b.key) ?? 4) || a.rank - b.rank)
+    .map((row, i) => ({ ...row, rank: i + 1 }));
+}
+
 /** Simple in-memory session cache so switching modes/rounds doesn't re-fetch the same category pool repeatedly. */
 const poolCache = new Map<string, Promise<PoolEntry[]>>();
 
@@ -202,7 +209,7 @@ function cachedPool(id: string, fetcher: () => Promise<PoolEntry[]>): () => Prom
       poolCache.set(id, fetcher().then(
         pool => {
           if (pool.length === 0) poolCache.delete(id);
-          return pool;
+          return rankClubPicks(id, pool);
         },
         error => {
           poolCache.delete(id);

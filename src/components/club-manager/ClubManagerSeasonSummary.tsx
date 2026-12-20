@@ -14,6 +14,7 @@ import type { CareerState, SeasonSummary } from '@/lib/clubManager';
 import type { SeasonFate } from '@/lib/clubManagerBoardVerdict';
 import type { useClubManager } from '@/hooks/useClubManager';
 import { SavePointsDoor } from '@/components/club-manager/SavePointsDoor';
+import { GlobalCupsCard } from './GlobalCupsCard';
 import { ClubWorldCupCard } from '@/components/club-manager/ClubWorldCupCard';
 import { nationalQualifierView } from '@/lib/clubManagerNationalQualifiers';
 import { nationalFinalsView } from '@/lib/clubManagerNationalFinals';
@@ -384,6 +385,7 @@ export default function ClubManagerSeasonSummary({ sm, c, g }: {
             <CupScorerHonour award={sm.uelScorerAward} myClub={sm.uelScorerClub ?? c.clubName} competition="Europa League" scope="uel" />
             {sm.domesticScorerAward && <CupScorerHonour award={sm.domesticScorerAward.winners} myClub={c.clubName}
               competition={sm.domesticScorerAward.competition} scope="cup" />}
+            <GlobalCupsCard career={c} review />
             {c.clubWorldCup2025 && worldYear(c) === 2024 && (
               <details className="rounded-xl border border-border px-2">
                 <summary className="min-h-11 cursor-pointer py-3 text-xs font-semibold">2025 Club World Cup: {c.clubWorldCup2025.result}</summary>

@@ -384,6 +384,9 @@ const RarityRound = () => {
                 <p className="text-muted-foreground">
                   Pick an answer from the search results. Club and position rounds can include historic players alongside the market archive. Price rounds require a recorded value. The Ballon d'Or round uses the winners list.
                 </p>
+                <p className="text-muted-foreground">
+                  In club rounds, the most common answers through December 19, 2026 rank first. Up to three places qualify, including ties, with at least ten picks across seven days. The usual value ranking breaks ties and orders the rest.
+                </p>
               </section>
               {/* The two ends of this example were checked against the live
                   ballon_dor pool on 2026-09-04: Messi ranks 1st by fame and
@@ -572,6 +575,11 @@ const RarityRound = () => {
                 <p className="text-sm text-muted-foreground mb-3">
                   Ranked {lastResult.rank} of {lastResult.poolSize} by fame in this category
                 </p>
+                {lastResult.categoryId.startsWith('club-') && (
+                  <p className="text-xs text-muted-foreground mb-3">
+                    Frequent club picks through December 19, 2026 rank first. Market values break ties and rank the rest.
+                  </p>
+                )}
                 <p className="text-3xl font-display font-bold text-primary mb-1">{lastResult.points}</p>
                 <p className="text-xs uppercase tracking-wider text-muted-foreground mb-5">
                   {rarityMode === 'rarity' ? 'points (lower is better)' : 'points (higher is better)'}
@@ -580,8 +588,7 @@ const RarityRound = () => {
                 {/* The board reveal. Round 319, the owner's call: never show
                     the rarest answer here (people backed out, rejoined and
                     stole it). Only the famous head of the pool is shown, the
-                    picks the crowd goes for, worth few points in rarity mode
-                    and many in crowd mode. */}
+                    picks the crowd goes for, worth the most points in either mode. */}
                 {(() => {
                   const reveal = buildReveal(pool);
                   if (!reveal) return null;
@@ -594,7 +601,7 @@ const RarityRound = () => {
                         </p>
                       )}
                       <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                        {rarityMode === 'rarity' ? 'The picks everyone goes for (worth the fewest points)' : 'The picks everyone goes for'}
+                        {rarityMode === 'rarity' ? 'Top fame scores (cost the most points)' : 'The picks everyone goes for'}
                       </p>
                       <div className="space-y-1">
                         {reveal.topPicked.map(a => (

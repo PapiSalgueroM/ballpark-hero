@@ -54,7 +54,7 @@
 
    Negative controls, SIM_SEASON_RATINGS_CONTROL (each asserts its anchor is in
    the file exactly once, or refuses to run with exit 2):
-   nofield      the engine copy loses `ovr: overall,`           expected red {1, 4}
+   nofield      the engine copy loses `ovr: effectiveOvr,`           expected red {1, 4}
    aftergrowth  the row is restamped with the grown overall      expected red {1}
    stream       the stamp draws one Math.random                  expected red {3}
    guess        readOvr's caller falls back to 75                expected red {4}
@@ -82,12 +82,12 @@ const SEED0 = Number(process.argv[2] || 0) * 1000003;
 
 const ENGINE_SRC = fs.readFileSync(ENGINE_FILE, 'utf8').replace(/\r\n/g, '\n');
 const RATINGS_SRC = fs.readFileSync(RATINGS_FILE, 'utf8').replace(/\r\n/g, '\n');
-const STAMP = '    ovr: overall,\n';
+const STAMP = '    ovr: effectiveOvr,\n';
 const APPEND = '  s.seasons = [...s.seasons, season];\n';
 const CONTROLS = {
   nofield: { file: 'engine', from: STAMP, to: '', red: [1, 4] },
   aftergrowth: { file: 'engine', from: APPEND, to: '  season.ovr = s.overall;\n' + APPEND, red: [1] },
-  stream: { file: 'engine', from: STAMP, to: '    ovr: overall + 0 * Math.random(),\n', red: [3] },
+  stream: { file: 'engine', from: STAMP, to: '    ovr: effectiveOvr + 0 * Math.random(),\n', red: [3] },
   guess: { file: 'ratings', from: 'ovr: readOvr(row.ovr),', to: 'ovr: readOvr(row.ovr) ?? 75,', red: [4] },
   trackedfrom: { file: 'ratings', from: 'return first > 0 ? played[first].year : null;', to: 'return first >= 0 ? played[first].year : null;', red: [4] },
   zerorating: {
