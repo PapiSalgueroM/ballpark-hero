@@ -154,7 +154,7 @@
     ],
     "state": "Local tests",
     "evidence": "src/test/adminReportSearch.test.tsx",
-    "detail": "Filter previously reopened reports across open and closed statuses. Counts use the same rows as the queue. Available after the reopen migration. Older reopening history is unknown."
+    "detail": "Filter all submissions by New York dates. After the reopen migration, isolate earlier reports last reopened in the window, including reclosed cases. Show counts before and after grouping linked duplicates. Older reopening history remains unknown. Passed 45 queue and date tests plus phone and desktop checks with fictional data."
   },
   {
     "ids": [

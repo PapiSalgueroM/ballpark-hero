@@ -130,6 +130,39 @@ describe('admin report queue', () => {
     serve([contract, fixture, scoring, archive]);
   });
 
+  it('applies a fixed submission window to all pages, closed cases, linked counts and the prior reopening cohort', async () => {
+    const base = { ...fixture, reopened_at: null, reopen_count: 0, duplicate_of: null };
+    const earlier = { ...base, id: 'old', created_at: '2026-11-01T00:00:00Z', description: 'Earlier issue',
+      reopened_at: '2026-12-10T02:00:00Z', reopen_count: 1, status: 'fixed', resolved: true };
+    const first = { ...base, id: 'first', created_at: '2026-12-02T14:58:00Z', description: 'First instant' };
+    const last = { ...base, id: 'last', created_at: '2026-12-16T14:57:59Z', description: 'Last instant',
+      duplicate_of: 'first', status: 'duplicate', resolved: true };
+    const outside = Array.from({ length: 28 }, (_, n) => ({ ...base, id: 'out-' + n, description: 'After period ' + n,
+      created_at: '2026-12-16T14:58:00Z' }));
+    serve([...outside, first, last, earlier]);
+    openQueue();
+    fireEvent.click(await screen.findByText(/Report dates/, { selector: 'summary' }, { timeout: 15000 }));
+    const set = (name: string, value: string) => fireEvent.change(screen.getByLabelText(name), { target: { value } });
+    set('From (inclusive)', '2026-12-02T09:58');
+    set('Until (exclusive)', '2026-12-16T09:58');
+    expect(screen.getByText('First instant')).toBeVisible();
+    expect(screen.queryByText('After period 0')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'All (2)' }));
+    expect(screen.getByText('Last instant')).toBeVisible();
+    expect(screen.getByText(/2 matching submissions/)).toHaveTextContent('1 after grouping linked duplicates');
+    set('Date field', 'older');
+    expect(screen.getByText('Earlier issue')).toBeVisible();
+    expect(screen.getByText(/1 matching submission/)).toHaveTextContent(/^1 matching submission ·/);
+    expect(screen.queryByText('First instant')).toBeNull();
+    expect(screen.getByRole('button', { name: 'All (1)' })).toBeVisible();
+    set('Until (exclusive)', '2026-11-01T00:00');
+    expect(screen.getByRole('alert')).toHaveTextContent('Choose an end after the start');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search and refinements' }));
+    expect(screen.getByRole('button', { name: 'All (31)' })).toBeVisible();
+    expect(db.write).not.toHaveBeenCalled();
+    expect(db.rpc).not.toHaveBeenCalled();
+  }, 90000);
+
   it('reopens a fixed report with private evidence and includes reclosed rows in the history filter', async () => {
     const fields = { assigned_to: null, verified_at: null, reopened_at: null, reopen_count: 0 };
     const timestamp = '2026-12-18T05:00:00Z';

@@ -9,6 +9,8 @@ import { ReopenReport } from '@/components/admin/ReopenReport';
 import { ReportDuplicates } from '@/components/admin/ReportDuplicates';
 import { ReportReview } from '@/components/admin/ReportReview';
 import { ReportOverview } from '@/components/admin/ReportOverview';
+import { ReportDateFilter } from '@/components/admin/ReportDateFilter';
+import { allReportDates, hasReportDates, reportMinute, withinReportDates } from '@/lib/reportWindow';
 import { gameScreenSummary } from '@/lib/gameScreenSummary';
 import { groupFooterReports } from '@/lib/reportOverview';
 import { reportReason } from '@/lib/reportReasons';
@@ -101,6 +103,7 @@ const AdminReports = () => {
   const [limit, setLimit] = useState(BATCH);
   const [reason, setReason] = useState('');
   const [includeFooter, setIncludeFooter] = useState(true);
+  const [dates, setDates] = useState(allReportDates);
   const [loadedAt, setLoadedAt] = useState(0);
   const [reportType, setReportType] = useState('all');
   const [emailStatusFilter, setEmailStatusFilter] = useState('all');
@@ -288,9 +291,10 @@ const AdminReports = () => {
 
   const byId = useMemo(() => new Map(reports.map(row => [row.id, row])), [reports]);
   const grouped = useMemo(() => includeFooter ? groupFooterReports(reports) : reports, [reports, includeFooter]);
+  const dated = useMemo(() => hasReportDates(dates) ? grouped.filter(row => withinReportDates(row, dates)) : grouped, [dates, grouped]);
   const refined = useMemo(() => {
     const words = search.toLowerCase().split(/\s+/).filter(Boolean);
-    return grouped.filter((report) => {
+    return dated.filter((report) => {
       if (withReopens && reviewFilter === 'reopened' && !report.reopen_count) return false;
       if (withReview && reviewFilter === 'unassigned' && report.assigned_to) return false;
       if (withReview && reviewFilter === 'assigned' && !report.assigned_to) return false;
@@ -307,11 +311,11 @@ const AdminReports = () => {
       ].join(' ').toLowerCase();
       return words.every((word) => text.includes(word));
     });
-  }, [grouped, search, priorityFilter, reportType, emailStatusFilter, withReview, withReopens, reviewFilter]);
+  }, [dated, search, priorityFilter, reportType, emailStatusFilter, withReview, withReopens, reviewFilter]);
   const matchingReports = reason ? refined.filter(r => reportReason(r.description) === reason) : refined;
   const overviewRows = refined.filter(r => matchesGame(r, game) && matchesStatus(r, filter));
   const counts = statusCounts(matchingReports, game);
-  const games = useMemo(() => gameCounts(grouped), [grouped]);
+  const games = useMemo(() => gameCounts(dated), [dated]);
   const filtered = reportId
     ? reports.filter((r) => r.id === reportId)
     : sortForTriage(matchingReports.filter((r) => matchesGame(r, game) && matchesStatus(r, filter)));
@@ -327,7 +331,7 @@ const AdminReports = () => {
   });
   const critical = matchingReports.filter((r) => matchesGame(r, game) && priorityOf(r) === 'critical' && !isClosed(statusOf(r))).length;
   const filterLabel = FILTERS.find((f) => f.key === filter)?.label ?? '';
-  const hasRefinement = Boolean(search.trim() || reason) || reviewFilter !== 'all' || priorityFilter !== 'all'
+  const hasRefinement = hasReportDates(dates) || Boolean(search.trim() || reason) || reviewFilter !== 'all' || priorityFilter !== 'all'
     || reportType !== 'all' || emailStatusFilter !== 'all';
 
   return (
@@ -417,7 +421,8 @@ const AdminReports = () => {
               className="mt-1 block min-h-11 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground"
               data-testid="game-filter"
             >
-              <option value={ALL_GAMES}>All games ({reports.length})</option>
+              <option value={ALL_GAMES}>All games ({dated.length})</option>
+              {game !== ALL_GAMES && !games.some(g => g.game === game) && <option value={game}>{game} (0 in range)</option>}
               {games.map((g) => (
                 <option key={g.game} value={g.game}>
                   {g.game} ({g.open} open of {g.total})
@@ -477,6 +482,10 @@ const AdminReports = () => {
           </label>
         )}
 
+        {!loading && <ReportDateFilter value={dates} canReopen={withReopens} now={loadedAt} change={next => {
+          setDates(next);
+          setLimit(BATCH);
+        }} />}
         {/* Status filter, with a count on every chip */}
         <div className="flex flex-wrap gap-2 mb-6" role="group" aria-label="Filter by status">
           {FILTERS.map((f) => (
@@ -501,7 +510,13 @@ const AdminReports = () => {
           ))}
         </div>
         {!loading && !loadError && (
-          <ReportOverview rows={overviewRows} now={loadedAt} reason={reason} setReason={setReason} />
+          <>
+            {hasReportDates(dates) && <p className="mb-3 text-sm text-muted-foreground" role="status">
+              {filtered.length} matching {filtered.length === 1 ? 'submission' : 'submissions'}
+              {reports.some(row => 'duplicate_of' in row) && <> · {new Set(filtered.map(row => row.duplicate_of || row.id)).size} after grouping linked duplicates</>}
+            </p>}
+            <ReportOverview rows={overviewRows} now={loadedAt} reason={reason} setReason={setReason} />
+          </>
         )}
         {loadError && reason && (
           <button type="button" className="mb-3 min-h-11 text-sm text-primary" onClick={() => setReason('')}>Clear {reason} filter</button>
@@ -548,6 +563,7 @@ const AdminReports = () => {
                 <button
                   type="button"
                   onClick={() => {
+                    setDates(allReportDates);
                     setSearch('');
                     setReason('');
                     setReviewFilter('all');
@@ -602,7 +618,9 @@ const AdminReports = () => {
                   {report.assigned_to && <span className="break-all text-xs">Assigned to {report.assigned_to}</span>}
                   {report.reopened_at && (
                     <span className="text-xs text-primary">
-                      Reopened {report.reopen_count}× · Last on {new Date(report.reopened_at).toLocaleString()}
+                      Reopened {report.reopen_count}× · Last on {hasReportDates(dates)
+                        ? reportMinute(report.reopened_at).replace('T', ' ') + ' ET'
+                        : new Date(report.reopened_at).toLocaleString()}
                     </span>
                   )}
                   {report.verified_at && <span className="text-xs text-correct">Fix verified</span>}
@@ -617,7 +635,8 @@ const AdminReports = () => {
                     </span>
                   )}
                   <span className="text-xs text-muted-foreground">
-                    {new Date(report.created_at).toLocaleDateString()} {new Date(report.created_at).toLocaleTimeString()}
+                    {hasReportDates(dates) ? `Submitted ${reportMinute(report.created_at).replace('T', ' ')} ET`
+                      : new Date(report.created_at).toLocaleDateString() + ' ' + new Date(report.created_at).toLocaleTimeString()}
                   </span>
                   <span className={cn('text-xs px-2 py-0.5 rounded', email.className)} title={email.detail}>
                     {email.label}
