@@ -420,7 +420,7 @@ console.log("5) a save from before this round runs exactly as before");
 /* ------------------------------------------------------------ 6. wiring */
 console.log("6) the wiring and the words");
 {
-  const eng = fs.readFileSync(path.join(ROOT, "src/lib/soccerCareerEngine.ts"), "utf8");
+  const eng = fs.readFileSync(path.join(ROOT, "src/lib/soccerCareerEngine.ts"), "utf8").split('\r\n').join('\n');
   const entries = [...eng.matchAll(/enterTransferWindow\((\w+), clubs\);/g)].map(match => {
     const caller = [...eng.slice(0, match.index).matchAll(/^(?:export )?function (\w+)\(/gm)].at(-1)?.[1];
     return caller + '/' + match[1];
@@ -428,13 +428,13 @@ console.log("6) the wiring and the words");
   const expected = ['applyRehabChoice/s', 'dismissMoralDilemma/s', 'advanceToNextPhase/s',
     'dismissSocialMediaPhase/s', 'applyEventChoice/skipped', 'applyEventChoice/s', 'dismissAppealResult/s'];
   if (entries.sort().join() !== expected.sort().join()) fail(`unexpected loan window entries: ${entries.join(', ')}`);
-  const page = fs.readFileSync(path.join(ROOT, "src/pages/SoccerCareer.tsx"), "utf8");
+  const page = fs.readFileSync(path.join(ROOT, "src/pages/SoccerCareer.tsx"), "utf8").split('\r\n').join('\n');
   if (!page.includes("The loan window is open")) fail("the loan window copy is missing from the screen");
   if (!page.includes("Go on loan")) fail("no loan button on the screen");
   if (!page.includes("onLoanFrom")) fail("the records never mention the loan");
   if (!page.includes("projectLeagueApps(career.overall, career.currentClubTier")) fail("the projection line does not read the shared table");
   for (const f of ["src/lib/soccerCareerEngine.ts", "src/pages/SoccerCareer.tsx"]) {
-    const txt = fs.readFileSync(path.join(ROOT, f), "utf8");
+    const txt = fs.readFileSync(path.join(ROOT, f), "utf8").split('\r\n').join('\n');
     if (/[–—]/.test(txt)) fail(`${f} carries an em or en dash`);
   }
   console.log("   seven entries, the copy, the button, the record tag and the shared table all present");

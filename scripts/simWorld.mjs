@@ -10,6 +10,7 @@
  *    even in the seasons where I get knocked out early
  * Run: node scripts/simWorld.mjs
  */
+import './lib/seedRandom.mjs';
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -30,7 +31,8 @@ execSync(`${ROOT}/node_modules/.bin/esbuild ${ENTRY} --bundle --format=esm --pla
 const { cm } = await import(pathToFileURL(BUNDLE).href);
 const {
   startCareer, playNextEntry, finishSeason, startNextSeason,
-  REAL_LEAGUES, leagueOf, sortedTable, leagueRounds,
+  REAL_LEAGUES, CLUB_MANAGER_START_LEAGUES, leagueOf, sortedTable, leagueRounds,
+  DAILY_START, evalWorldComp,
   projectedUclBracket, EURO_CLUBS, LEAGUE_NATIONS, ERA_LEAGUES,
 } = cm;
 
@@ -112,13 +114,18 @@ console.log('2) The big clubs win more than the small ones');
   if (bigThree === 12 && ranked.length < 2) fail('only ever one winner, the sim is deterministic');
 }
 
+// Legacy saves and the short daily modes still run the eight-group
+// participant format. Use the same live entry point as the dailies.
+// A fresh, full modern career is exercised independently in section 9.
+const legacyMadrid = () => startCareer('Real Madrid', 'now', undefined, undefined, undefined, undefined, DAILY_START);
+
 /* ---------- 3. The bracket is a real tournament ---------- */
 console.log('3) The Champions League bracket holds together');
 {
   let withMe = 0, champions = 0, seasons = 0, pensSeen = 0;
   for (let i = 0; i < 25; i++) {
     // Real Madrid start in Europe every time, which exercises the "I am in it" path
-    let s = startCareer('Real Madrid');
+    let s = legacyMadrid();
     s = runSeason(s);
     const br = s.uclBracket;
     if (!br) { fail('no bracket was ever built'); break; }
@@ -201,7 +208,7 @@ console.log('4) Europe finishes without me');
 {
   let ranWithoutMe = 0, tested = 0;
   for (let i = 0; i < 40; i++) {
-    let s = runSeason(startCareer('Real Madrid'));
+    let s = runSeason(legacyMadrid());
     if (s.uclExit !== 'group') continue;
     tested++;
     const br = s.uclBracket ?? [];
@@ -285,7 +292,7 @@ console.log('8) All eight UCL groups play, and the bracket is earned');
   for (const lg of REAL_LEAGUES) for (const c of lg.clubs) realPool.add(c);
 
   // Day one: the whole draw exists before a ball is kicked.
-  let s = startCareer('Real Madrid');
+  let s = legacyMadrid();
   const world0 = s.uclWorld ?? [];
   console.log(`   fresh career: ${world0.length} AI groups alongside mine`);
   if (world0.length !== 7) fail(`expected 7 AI groups, got ${world0.length}`);
@@ -395,7 +402,7 @@ console.log('8) All eight UCL groups play, and the bracket is earned');
   }
 
   // An old save mid-campaign is caught up, not broken.
-  let o = startCareer('Real Madrid');
+  let o = legacyMadrid();
   guard = 0;
   while ((o.uclGroup?.matchday ?? 6) < 2 && guard < 60) {
     guard++;
@@ -420,7 +427,7 @@ console.log('8) All eight UCL groups play, and the bracket is earned');
   }
 
   // Rollover: a fresh draw, zeroed, next season.
-  let n = runSeason(startCareer('Real Madrid'));
+  let n = runSeason(legacyMadrid());
   n = finishSeason(n).state;
   n = startNextSeason(n);
   if (n.uclGroup) {
@@ -431,20 +438,67 @@ console.log('8) All eight UCL groups play, and the bracket is earned');
     fail('no group stage next season but AI groups exist anyway');
   }
 
-  // The flag map covers every league id, with no strays.
-  for (const lg of REAL_LEAGUES) {
+  // J1 and CSL are offered only when starting there. They still need
+  // picker flags, but must not be added to every career's world above.
+  for (const lg of CLUB_MANAGER_START_LEAGUES) {
     if (!LEAGUE_NATIONS[lg.id]) fail(`league ${lg.id} has no nation flag mapping`);
   }
   // Round 312: era league ids are in the map too, so the era world picker
   // carries flags; a stray id still fails.
   const knownIds = new Set([
-    ...REAL_LEAGUES.map(lg => lg.id),
+    ...CLUB_MANAGER_START_LEAGUES.map(lg => lg.id),
     ...Object.values(ERA_LEAGUES).flat().map(lg => lg.id),
   ]);
   for (const id of Object.keys(LEAGUE_NATIONS)) {
     if (!knownIds.has(id)) fail(`LEAGUE_NATIONS names an unknown league id: ${id}`);
   }
   console.log('   groups lockstep, projection honest, bracket earned, old saves caught up, flags mapped');
+}
+
+/* ---------- 9. A fresh modern entrant plays the league phase ---------- */
+console.log('9) Modern Champions League plays a 36-club league phase and crowns a winner');
+{
+  const start = startCareer('Real Madrid');
+  const draw = start.worldComps?.ucl;
+  if (draw?.f !== 'l36' || draw.clubs.length !== 36 || new Set(draw.clubs).size !== 36 || draw.me !== start.clubName ||
+      !draw.clubs.includes(start.clubName) || start.uclGroup || start.uclWorld?.length) {
+    fail('new Real Madrid save did not open as a participant in one modern 36-club draw');
+  }
+  const season = runSeason(start);
+  const result = evalWorldComp(season, 'ucl');
+  if (!result?.done || !result.winner || result.nightsDone !== 17) {
+    fail('the modern Champions League did not settle all 17 nights and crown a winner');
+  } else {
+    const league = result.nights.filter(n => n.stage === 'md');
+    const games = league.flatMap(n => n.fixtures).filter(g => g.home === season.clubName || g.away === season.clubName);
+    const opponents = games.map(g => g.home === season.clubName ? g.away : g.home);
+    if (league.length !== 8 || league.some(n => n.fixtures.length !== 18) ||
+        result.table?.length !== 36 || result.table.some(row => row.w + row.d + row.l !== 8)) {
+      fail('the league phase did not deliver eight complete matches for every entrant');
+    }
+    if (games.length !== 8 || new Set(opponents).size !== 8 || games.filter(g => g.home === season.clubName).length !== 4 ||
+        games.some(g => !Number.isInteger(g.hg) || !Number.isInteger(g.ag))) {
+      fail('the managed club needs eight scored games against distinct opponents, four at home');
+    }
+    for (const [night, game] of games.entries()) {
+      const played = season.worldComps?.ucl?.mine?.[night];
+      if (!played || played.h !== game.hg || played.a !== game.ag) {
+        fail('league phase matchday ' + (night + 1) + ' did not use the managed match result');
+      }
+    }
+    let qualifiers = result.table?.slice(8, 24).map(row => row.club) ?? [];
+    for (const [round, count] of [['PO', 8], ['R16', 8], ['QF', 4], ['SF', 2], ['F', 1]]) {
+      const ties = result.ties.filter(t => t.round === round);
+      const clubs = ties.flatMap(t => [t.home, t.away]);
+      if (ties.length !== count || new Set(clubs).size !== 2 * count || clubs.some(c => !qualifiers.includes(c)) ||
+          ties.some(t => t.winner !== t.home && t.winner !== t.away)) {
+        fail(round + ': modern bracket has a missing, repeated, unqualified or undecided team');
+      }
+      qualifiers = ties.map(t => t.winner);
+      if (round === 'PO') qualifiers.push(...(result.table ?? []).slice(0, 8).map(row => row.club));
+    }
+    if (qualifiers[0] !== result.winner) fail('the modern champion did not win the final');
+  }
 }
 
 console.log(failures === 0 ? '\nALL WORLD CHECKS PASSED' : `\n${failures} FAILURES`);

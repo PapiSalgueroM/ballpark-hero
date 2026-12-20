@@ -18,7 +18,7 @@
  *      h4s; no heading is a bare "Step 1"; no dash anywhere in the guide and
  *      no hyphen in a heading; and the flat lists derived from the sections
  *      hold exactly the sentences frozen in scripts/data/guideHeadingsFrozen.json
- *      before the conversion, each once, in the same part.
+ *      before the conversion, with exact reviewed updates, each once in its original part.
  *   2. THE OUTLINE. Every game's block rendered through react-dom/server in a
  *      MemoryRouter, both ways the page can title it (h1, or h2 under the
  *      page's own h1): the block has one top heading, no level is ever
@@ -39,6 +39,8 @@
  *   lostline   one Club Manager rule sentence is dropped from the sections     section 1
  *   careerline one explicitly reviewed career instruction is dropped          section 1
  *   traininglocation the reviewed phone training location is reverted          section 1
+ *   reviewedrule a Draft Windows instruction reverts to Classic only           section 1
+ *   boostline  an AFL Confidence Challenge instruction is dropped              section 1
  *   unconvert  the Stadium Tycoon guide goes back to flat lists                section 3
  *   snapdrift  a Club Manager snapshot carries one stale h3                    section 4
  * Under a control the harness exits 1 when exactly the predicted section is
@@ -80,7 +82,7 @@ const CAREER_GUIDE_ADDITIONS = {
   ],
   example: ['Say Health is 98 before a recovery choice that adds 10. The 100 cap makes the result 98 to 100, so the card shows +2. Continue moves you on (to the next card, or back to your career after the last one) with Health still at 100.'],
 };
-const CONTROLS = { skiplevel: 2, nokeyword: 1, lostline: 1, careerline: 1, traininglocation: 1, unconvert: 3, snapdrift: 4 };
+const CONTROLS = { skiplevel: 2, nokeyword: 1, lostline: 1, careerline: 1, traininglocation: 1, reviewedrule: 1, boostline: 1, unconvert: 3, snapdrift: 4 };
 const CONTROL = process.env.GUIDE_HEADINGS_CONTROL || '';
 if (CONTROL && !CONTROLS[CONTROL]) {
   console.error(`GUIDE_HEADINGS_CONTROL=${CONTROL} is not a control this harness knows (${Object.keys(CONTROLS).join(', ')})`);
@@ -155,11 +157,11 @@ const games = ALL_GAMES.filter((g, i, a) => a.findIndex(x => x.path === g.path) 
 const content = new Map();
 for (const g of games) content.set(g.path, await loadGameContent(g.path));
 const fixture = JSON.parse(fs.readFileSync(FIXTURE, 'utf8'));
-/* Round 1188: only the training button location changed. The remaining frozen
-   sentence, every other sentence, all parts and the conversion floor stay held. */
+/* The training button moved alongside Phone. Keep the rest of the original
+   instruction exact, including the drills and the daily practice rules. */
 const SOCCER_TRAINING_LOCATION = {
-  before: 'Open the training ground (the dumbbell button, bottom right)',
-  after: 'Open the training ground (the dumbbell button, above your player on phones or bottom right on desktop)',
+  before: 'Open the training ground (the dumbbell button, above your player on phones or bottom right on desktop)',
+  after: 'Open the training ground (the dumbbell button beside Phone)',
 };
 function reviewedGuideSentences(route, part, sentences) {
   if (route === '/front-office' && part === 'howToPlay') return sentences.flatMap(line =>
@@ -197,6 +199,28 @@ function reviewedGuideSentences(route, part, sentences) {
     || line.startsWith(`${SOCCER_TRAINING_LOCATION.after} once a season.`));
   if (instructions.length !== 1) abort('Reviewed training location requires exactly one original or refreshed instruction');
   return sentences.map(line => line === instructions[0] ? line.replace(SOCCER_TRAINING_LOCATION.before, SOCCER_TRAINING_LOCATION.after) : line);
+}
+
+/* Keep the pre-conversion text immutable. These are exact, independently held
+   instructions for the confidence challenge, recruiting offices, grids, career
+   and manager features. The expected text never comes from the live guide.
+   Check the old wording too, so a stale replacement cannot silently stop working. */
+const reviews = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts/data/guideHeadingsReviewed.json'), 'utf8'));
+for (const route of [...Object.keys(reviews.routes), ...Object.keys(reviews.confidence.metrics)]) {
+  if (!fixture.routes[route]) abort(`Reviewed guide has no original: ${route}`);
+}
+
+function applyGuideReview(route, part, original) {
+  const change = reviews.routes[route]?.[part];
+  const expected = [...original];
+  for (const [before, after] of change?.replace ?? []) {
+    const index = expected.indexOf(before);
+    if (index < 0 || expected.lastIndexOf(before) !== index) abort(`${route} ${part}: expected one copy of the replaced instruction: ${before}`);
+    expected[index] = after;
+  }
+  const metric = part === 'rules' && reviews.confidence.metrics[route];
+  if (metric) expected.push(metric, ...reviews.confidence.rules);
+  return expected.concat(change?.add ?? []);
 }
 
 /* ---- freeze mode ---- */
@@ -262,6 +286,17 @@ if (CONTROL === 'careerline') {
   console.log('CONTROL careerline: the reviewed NBA decision instruction was removed; section 1 must go red');
 }
 
+if (CONTROL === 'reviewedrule' || CONTROL === 'boostline') {
+  const revert = CONTROL === 'reviewedrule';
+  const route = revert ? '/college-grid' : '/afl-higher-lower';
+  const [before, after] = revert ? reviews.routes[route].rules.replace[0] : [null, reviews.confidence.rules[0]];
+  const sections = content.get(route)?.ruleSections ?? [];
+  const home = sections.flatMap(s => [s, ...(s.subsections ?? [])]).find(s => s.items.includes(after));
+  if (!home) abort(`control ${CONTROL}: reviewed instruction missing from ${route}`);
+  home.items.splice(home.items.indexOf(after), 1, ...(revert ? [before] : []));
+  console.log(`CONTROL ${CONTROL}: ${route} has a stale or missing rule; section 1 must go red`);
+}
+
 if (CONTROL === 'traininglocation') {
   const sections = content.get('/soccer-career')?.howToPlaySections ?? [];
   const matches = sections.flatMap(section => [section, ...(section.subsections ?? [])])
@@ -271,7 +306,7 @@ if (CONTROL === 'traininglocation') {
   const { section, line, index } = matches[0];
   section.items[index] = line.replace(SOCCER_TRAINING_LOCATION.after, SOCCER_TRAINING_LOCATION.before);
   if (section.items[index] === line) abort('control traininglocation: the copied instruction did not change');
-  console.log('CONTROL traininglocation: only the training button location reverted to the stale desktop-only wording; section 1 must go red');
+  console.log('CONTROL traininglocation: only the training button location reverted to the previous layout; section 1 must go red');
 }
 /* ---- helpers ---- */
 const decode = s => s
@@ -380,14 +415,15 @@ const notes = { 1: '', 2: '', 3: '', 4: '' };
     if (!c) { f.push(`${route}: frozen in the fixture but no game with a guide lives there any more`); continue; }
     const flat = flatGuide(c);
     for (const p of PARTS) {
-      const was = reviewedGuideSentences(route, p, [...frozen[p], ...(CAREER_GUIDE_ROUTES.has(route) ? CAREER_GUIDE_ADDITIONS[p] ?? [] : [])]);
+      const prior = reviewedGuideSentences(route, p, [...frozen[p], ...(CAREER_GUIDE_ROUTES.has(route) ? CAREER_GUIDE_ADDITIONS[p] ?? [] : [])]);
+      const was = applyGuideReview(route, p, prior);
       const now = flat[p] ?? [];
       for (const s of was) {
         sentences += 1;
         const n = now.filter(x => x === s).length;
         if (n !== 1) f.push(`${route}: the ${p} sentence "${s.slice(0, 70)}..." appears ${n} times after the conversion, it must appear once`);
       }
-      for (const s of now) if (!was.includes(s)) f.push(`${route}: the ${p} sentence "${s.slice(0, 70)}..." is not in the frozen original, so it was invented or edited`);
+      for (const s of now) if (!was.includes(s)) f.push(`${route}: the ${p} sentence "${s.slice(0, 70)}..." is absent from the approved instructions for this section`);
       if (JSON.stringify(was) === JSON.stringify(now)) orderKept += 1;
     }
   }
@@ -537,4 +573,4 @@ if (red.length) {
   console.error(`simGuideHeadings: RED, ${total} failure${total === 1 ? '' : 's'} in section${red.length === 1 ? '' : 's'} ${red.join(', ')}`);
   process.exit(1);
 }
-console.log(`simGuideHeadings: green. ${converted.length} guides carry keyword h2s over h3 and h4 sections with every original sentence intact, and all ${games.length} blocks render a clean outline.`);
+console.log(`simGuideHeadings: green. ${converted.length} guides carry keyword h2s over h3 and h4 sections with every expected sentence verified, and all ${games.length} blocks render a clean outline.`);

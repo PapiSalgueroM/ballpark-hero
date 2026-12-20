@@ -2,6 +2,28 @@
 
 The following notes cover two independent pull requests. Check [player feedback fixes](https://github.com/PapiSalgueroM/ballpark-hero/pull/1255) and [career games](https://github.com/PapiSalgueroM/ballpark-hero/pull/1256) for their current release status.
 
+### December 20, 2026. Admin review, saved careers and game fixes
+
+Use the [master checklist](MASTER-PROGRESS.md) to follow the specification. The queue snapshot contained 100 new reports and 117 under investigation. These are submission counts, so repeated reports of one problem count separately. Keep testing and closure separate. No production issue was closed during this review.
+
+**Reporting on #1255** adds issue details and prompts to both forms. Filter by reason, game, priority, delivery, review and status. Footer reports can join the corresponding game's queue. The issue breakdown, age and recent volume follow the active filters and are hidden for an incomplete download. Search spans the whole queue even when only the first 24 cards are shown. Existing installations retain their original triage controls. Apply `20261220092801_admin_report_review.sql` to enable the assignment label, private append-only discussion and fix verification. The server records the reviewer and time. Reopening the issue or changing its fix reference clears verification.
+
+**Careers** now include an optional compact Club Manager match view and clearer pitch events. New Soccer Career players follow a development curve influenced by age, training, playing time, form and injury. Existing saves can opt in. Empty decision queues can be recovered without skipping a valid decision. Club cup replays reconstruct missing overall ratings from the season history when available. In US careers, final-season offers respect the retirement limit, existing offers remain readable, and dismissed news stays dismissed. On #1256 the same limit applies to custom negotiations. Baseball loads its own playoff replay.
+
+**Games on #1255** include a separately saved 16-team national knockout in Soccer Conquest and a Formula racing board in Player Bingo covering 1950 to 2025. The racing game has two pit stops, local scoring and board recall. Build Your XI can evaluate picked players locally when an online evaluation fails. Check unverified and unrated players before accepting a result. Data corrections cover historic lineups, names, World Cup roles, valuations and transfer fees.
+
+**Daily games** separate rerolls in the draft from the random draws used for each regular-season game in NBA, NHL, MLB and NFL Perfect Season. The change starts on January 1, 2027 Eastern time. Earlier dates keep the old sequence. Saved results stay locked. Release before the cutover, or move the date forward and rerun the boundary checks before publishing. The change leaves win probabilities intact. The Ronaldo and Félix link in Transfer Path now includes their verified 2025–26 season at Al Nassr. The Europe filter still excludes that club.
+
+**Verification** includes report forms, admin access, delivery failure, pagination and filters, private review, an isolated PostgreSQL migration exercise and four database assertions. Career checks cover development, roster ownership, saved negotiations, playoff replays and 3,244 state and random-draw comparisons across 16 careers with and without saved overall ratings. The full project gates and live-site checks remain open. No migration, production release or live admin changes have been made.
+
+### Scoring release checks
+
+The December 20 read-only audit found that Soccer Career records a score out of 100 against a live cap of 1,000. Older scores use a different scale. The database still has a provisional Player Bingo denominator and lacks the Career Hub cap. Run `scripts/qa/soccerLegacyScorePreflight.sql` on the report branch to check the active caps, overlap and totals. At review, all 1,437 accounts matched the existing totals model.
+
+The database correction in `20260919_round_644_scores_shown.sql` needs the exact UTC time when Release D changed the live entry from `index-CvyQdw4v.js` to `index-DLcJd_J8.js`. Check the publication record for `c902a3af-6f98-4219-b2e6-3cac2bef5a78`. Commit time cannot establish this. A score of 50 or 100 is possible on either scale. A cap change alone would inflate older results. Review retention for private backups, the Rarity Round cutoff and cached ranks before applying the correction.
+
+An isolated PostgreSQL fixture covered both score tables, day best, old tabs, accounts, backups, repeat runs and refusal of an unset or changed cutover. The separate Career Hub migration passed repeat application, daily personal-best and 100-point cap checks in the same fixture. These were synthetic checks. The production history has not been rescaled.
+
 ### December 20, 2026. Player feedback and career decisions
 
 **Club Manager on #1255** lets adults negotiate up to ten years, including renewals before their final year. A renewal must extend the current term. Under-18 players keep the three-year limit. Recent form affects match OVR by up to two and sale estimates by −25% to +30% after three rated appearances. The last five appearances count. Elite veterans retain more ability. Buyers account for committed transfer fees. Promotion funding considers the new division and the board sets targets using squad strength.

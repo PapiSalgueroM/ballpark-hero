@@ -5,50 +5,51 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
+import { captureShippedFonts, shippedFontSources } from '../lib/captureShippedFonts.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const ARTIFACTS = path.join(ROOT, 'manager-world-browser-artifacts');
 const OUT = path.join(ARTIFACTS, 'native');
 const CACHE = path.resolve(process.env.MANAGER_WORLD_FONT_CACHE || path.join(ARTIFACTS, 'font-cache'));
 const digest = value => createHash('sha256').update(value).digest('hex');
-const sheets = [...fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').matchAll(/<link\s+href="(https:\/\/fonts\.googleapis\.com\/[^\"]+)"\s+rel="stylesheet"/g)].map(row => new URL(row[1]).href);
-assert.equal(sheets.length, 1, 'Read the actual template font stylesheet');
+const fontSources = shippedFontSources();
 assert(process.env.CI, 'World browser native execution runs only in remote CI');
 if (process.argv.includes('--prefetch-fonts-only')) {
   fs.mkdirSync(CACHE, { recursive: true });
+  fs.writeFileSync(path.join(CACHE, 'shipped-fonts.json'), JSON.stringify(fontSources, null, 2));
   const manifest = [];
   const download = async url => {
-    assert(['https://fonts.googleapis.com', 'https://fonts.gstatic.com', 'https://flagcdn.com'].includes(new URL(url).origin));
+    assert.equal(new URL(url).origin, 'https://flagcdn.com');
     const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(20000), headers: { 'User-Agent': 'Mozilla/5.0 Chrome/131.0.0.0 Safari/537.36' } });
-    assert(response.ok, 'Font dependency response succeeds');
+    assert(response.ok, 'Flag dependency response succeeds');
+    assert.equal(response.headers.get('content-type'), 'image/png');
     const body = Buffer.from(await response.arrayBuffer()), file = digest(url);
     fs.writeFileSync(path.join(CACHE, file), body);
     manifest.push({ url, file, contentType: response.headers.get('content-type'), sha256: digest(body) });
-    return body.toString('utf8');
   };
-  const css = await download(sheets[0]);
-  const urls = [...new Set([...css.matchAll(/url\(\s*['"]?(https:\/\/[^)'"\s]+)/g)].map(row => row[1]))];
-  assert(urls.length > 0, 'Actual stylesheet declares font files');
-  for (const url of urls) { assert.equal(new URL(url).origin, 'https://fonts.gstatic.com'); await download(url); }
   const engine = fs.readFileSync(path.join(ROOT, 'src/lib/clubManager.ts'), 'utf8');
   const flags = fs.readFileSync(path.join(ROOT, 'src/components/FlagImg.tsx'), 'utf8');
-  const nations = engine.match(/export const NATIONS:[\s\S]*?\]\.map\(n =>/)[0];
+  // The picker reads LEAGUE_NATIONS from LEAGUE_RULES. Some of the
+  // display names in NATIONS are imported expressions, not inline text.
+  const rules = engine.match(/export const LEAGUE_RULES:[\s\S]*?^};/m)?.[0];
+  assert(rules, 'Read the league rules used by the browser');
   const codes = new Map([...flags.matchAll(/"([^"\n]+)":\s*"([a-z-]+)"/g)].map(row => [row[1], row[2]]));
-  const required = [...new Set([...nations.matchAll(/name:\s*'([^']+)'/g)].map(row => { const code = codes.get(row[1]); assert(code, `Actual flag code for ${row[1]}`); return code; }))];
+  const required = [...new Set([...rules.matchAll(/flag:\s*'([^']+)'/g)].map(row => { const code = codes.get(row[1]); assert(code, `Actual flag code for ${row[1]}`); return code; }))];
   assert(required.length > 0, 'Actual manager countries contribute flag dependencies');
   for (const code of required) if (code !== 'gb-eng') await download(`https://flagcdn.com/w40/${code}.png`);
   fs.writeFileSync(path.join(CACHE, 'manifest.json'), JSON.stringify(manifest, null, 2));
-  console.log(`Prepared ${manifest.length} world browser font and flag dependencies.`);
+  console.log(`Verified ${fontSources.length} shipped fonts and prepared ${manifest.length} world browser flags.`);
   process.exit(0);
 }
-const fonts = new Map(JSON.parse(fs.readFileSync(path.join(CACHE, 'manifest.json'), 'utf8')).map(entry => {
-  assert(['https://fonts.googleapis.com', 'https://fonts.gstatic.com', 'https://flagcdn.com'].includes(new URL(entry.url).origin));
+assert.deepEqual(JSON.parse(fs.readFileSync(path.join(CACHE, 'shipped-fonts.json'), 'utf8')), fontSources, 'The prefetched fonts match the current build inputs');
+const flagCache = new Map(JSON.parse(fs.readFileSync(path.join(CACHE, 'manifest.json'), 'utf8')).map(entry => {
+  assert.equal(new URL(entry.url).origin, 'https://flagcdn.com');
   assert(/^[a-f0-9]{64}$/.test(entry.file));
   const body = fs.readFileSync(path.join(CACHE, entry.file)); assert.equal(digest(body), entry.sha256);
   return [entry.url, { body, contentType: entry.contentType }];
 }));
-assert(fonts.has(sheets[0]), 'Prefetch current fonts before the guarded native run');
-const held = ['src/components/club-manager/WorldTablesCard.tsx', 'src/components/club-manager/LeagueTableCard.tsx', 'src/components/FlagImg.tsx', 'src/lib/clubManager.ts', 'src/lib/clubManagerEras.ts', 'src/lib/clubManagerWorldEdit.ts', 'src/data/clubManagerWorldRosters.ts', 'src/data/clubManagerRosters.ts', 'src/data/clubManagerALeague2026.ts', 'src/integrations/supabase/client.ts', 'src/lib/safeStorage.ts', 'scripts/qa/managerWorldBrowser1077.mjs'];
+assert(flagCache.size > 0, 'Prefetch actual flags before the guarded native run');
+const held = ['src/index.css', 'src/assets/fonts/fonts.css', 'scripts/lib/captureShippedFonts.mjs', 'src/components/club-manager/WorldTablesCard.tsx', 'src/components/club-manager/LeagueTableCard.tsx', 'src/components/FlagImg.tsx', 'src/lib/clubManager.ts', 'src/lib/clubManagerEras.ts', 'src/lib/clubManagerWorldEdit.ts', 'src/data/clubManagerWorldRosters.ts', 'src/data/clubManagerRosters.ts', 'src/data/clubManagerALeague2026.ts', 'src/integrations/supabase/client.ts', 'src/lib/safeStorage.ts', 'scripts/qa/managerWorldBrowser1077.mjs'];
 const hashes = () => Object.fromEntries(held.map(file => [file, digest(fs.readFileSync(path.join(ROOT, file)))]));
 const report = { sourceBefore: hashes(), cases: [], controls: [], forwardedWrites: 0 };
 fs.mkdirSync(OUT, { recursive: true });
@@ -89,7 +90,7 @@ function App() {
 }
 createRoot(document.getElementById('root')).render(<App />);`;
 fs.writeFileSync(path.join(temp, 'entry.tsx'), entry);
-fs.writeFileSync(path.join(temp, 'index.html'), `<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link href="${sheets[0]}" rel="stylesheet"></head><body><div id="root"></div><script type="module" src="./entry.tsx"></script></body></html>`);
+fs.writeFileSync(path.join(temp, 'index.html'), `<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="root"></div><script type="module" src="./entry.tsx"></script></body></html>`);
 report.fixture = { sha256: digest(entry), mode: 'Actual startCareer, three engine rounds, saved tables, real swapClubs and era loading' };
 const dist = path.join(temp, 'dist');
 let browser, server;
@@ -135,7 +136,7 @@ const storageSnapshot = page => page.evaluate(() => ({ writes: window.__worldWri
 try {
   const { build } = await import('vite');
   await build({ root:temp, configFile:path.join(ROOT,'vite.config.ts'), publicDir:false, build:{outDir:dist,emptyOutDir:true,minify:false}, logLevel:'warn' });
-  const mime = { '.html':'text/html','.js':'application/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png' };
+  const mime = { '.html':'text/html','.js':'application/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2' };
   server = createServer((request,response) => {
     if (!['GET','HEAD'].includes(request.method)) { response.writeHead(405); response.end(); return; }
     const url = new URL(request.url,'http://localhost'); let file = path.resolve(dist,'.'+decodeURIComponent(url.pathname));
@@ -161,11 +162,13 @@ try {
       const observed = startupFaultPage && request.frame().page() === startupFaultPage ? startupFaultRow : row;
       if(url.origin === BASE) { assert(['GET','HEAD'].includes(request.method())); return route.continue(); }
       observed.network.push({url:url.href,method:request.method(),fulfilledLocally:true});
-      if(fonts.has(url.href)) { const cached=fonts.get(url.href); observed.assets.push({url:url.href,bytes:cached.body.length,sha256:digest(cached.body)}); return route.fulfill({status:200,...cached}); }
+      if(flagCache.has(url.href)) { const cached=flagCache.get(url.href); observed.assets.push({url:url.href,bytes:cached.body.length,sha256:digest(cached.body)}); return route.fulfill({status:200,...cached}); }
+      assert.notEqual(request.resourceType(),'font','Only shipped fonts are allowed');
       assert.notEqual(request.resourceType(),'image',`Every actual flag image must be prefetched: ${url.href}`);
       return route.fulfill({status:200,contentType:'application/json',body:'[]'});
     });
     const page = await context.newPage(); page.setDefaultTimeout(15000);
+    const verifyLocalFonts = captureShippedFonts(page, BASE);
     await page.addInitScript(instrumentStorage);
     page.on('pageerror',error=>row.errors.push(String(error)));
     page.on('response',response=>{if(response.url().startsWith(BASE)&&response.status()>=400)row.errors.push(response.url()+':'+response.status());});
@@ -199,6 +202,7 @@ try {
       await page.goto(BASE,{waitUntil:'domcontentloaded'});await button('Browse leagues').waitFor();
       row.fonts=await page.evaluate(async()=>{await document.fonts.ready;const result=[];for(const family of ['Inter','Space Grotesk'])for(const weight of [400,500,600,700]){const faces=await document.fonts.load(`${weight} 16px "${family}"`,'Explore your world');result.push({family,weight,faces:faces.map(face=>({family:face.family,status:face.status}))});}return result;});
       for(const font of row.fonts)assert(font.faces.length>0&&font.faces.every(face=>face.status==='loaded'&&face.family.replaceAll('"','')===font.family));
+      row.assets.push(...await verifyLocalFonts());
       row.startupStorage=await storageSnapshot(page); checkStartupStorage(row.startupStorage, profile.theme);
       row.startupStorageControls = [];
       for (const mode of ['pair', 'remove']) {
