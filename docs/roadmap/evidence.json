@@ -293,5 +293,25 @@
     "state": "Partial",
     "evidence": "src/test/usCareerFreePractice.test.tsx",
     "detail": "After the season reward, NBA and NFL let players retry all four drills. Tests confirmed no extra reward, career write or change to the career random sequence. MLB and NHL currently close the drills. Verify weekly limits and the individual soccer drills separately."
+  },
+  {
+    "ids": [
+      "D43.3",
+      "X032.1",
+      "X032.6"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerSpanishPlayoffs.test.ts",
+    "detail": "In new Spanish Club Manager starts the top two in Segunda go up directly. Two semifinals and a final settle the third place. The draw, scores and aggregate survive reload. The review and next league use the actual winner. Other playoff formats remain open."
+  },
+  {
+    "ids": [
+      "D43.2",
+      "X032.2",
+      "X032.7"
+    ],
+    "state": "Partial",
+    "evidence": "src/lib/clubManagerSpanishPlayoffs.ts",
+    "detail": "The higher finisher hosts each second leg and advances on level aggregate after extra time. Earlier Spanish careers retain direct promotion. Check other competitions, historical tiebreaks and each era’s rules separately."
   }
 ]

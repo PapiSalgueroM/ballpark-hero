@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils';
 import { worldLeagueDefs, careerLeagueOf, sortedWorldTable, leagueRounds, leagueTiebreak, tiebreakFootnote, LEAGUE_NATIONS } from '@/lib/clubManager';
 import type { CareerState, TableRow } from '@/lib/clubManager';
 import { LeagueTableCard } from '@/components/club-manager/LeagueTableCard';
+import { SegundaPlayoffCard } from './SegundaPlayoffCard';
 import PremierRunIn from '@/components/club-manager/PremierRunIn';
 import { FlagImg } from '@/components/FlagImg';
 import { CSL_LEAGUE_2026 } from '@/data/cslLeague2026';
@@ -86,6 +87,8 @@ export function WorldTablesCard({ career, myRows, onClubClick }: WorldTablesCard
   const total = leagueRounds(active.clubs.length);
   const preseason = rows.length > 0 && rows.every(r => r.w + r.d + r.l === 0);
   const footnote = preseason ? undefined : tiebreakFootnote(leagueTiebreak(active.id), rows, career.pairResults?.[active.id]);
+  const segunda = active.id === 'segunda';
+  const spanishField = career.spanishPlayoffs?.season === career.season ? career.spanishPlayoffs : undefined;
   const kLeagueModel = active.id === K_LEAGUE_2026.id;
   const cslModel = active.id === CSL_LEAGUE_2026.id;
   const openingDeductions = cslModel && preseason && rows.some(row => row.pts < 0);
@@ -126,6 +129,14 @@ export function WorldTablesCard({ career, myRows, onClubClick }: WorldTablesCard
 
       {!browsing && (rows.length > 0 ? (
         <>
+          {(segunda || (active.id === 'laliga' && spanishField)) && career.spanishPlayoffRules && (
+            <SegundaPlayoffCard field={spanishField} club={career.clubName} />
+          )}
+          {segunda && !career.spanishPlayoffRules && (
+            <p className="rounded-xl border border-border bg-card p-3 text-xs text-muted-foreground">
+              This career uses direct promotion. The top three clubs move to La Liga at the end of the season.
+            </p>
+          )}
           {mine && <PremierRunIn career={career} rows={rows} leagueId={active.id} />}
           {kLeagueModel && <p data-cm-kleague-table className="text-xs text-muted-foreground">This is the game's 22-match league on the shared August to May calendar. The real 2026 K League 1 played 33 matches then five split matches. The split, Korea Cup, AFC places and promotion/relegation are not played here; table order uses the game's sorting rules.</p>}
           <LeagueTableCard
@@ -137,7 +148,8 @@ export function WorldTablesCard({ career, myRows, onClubClick }: WorldTablesCard
             preseason={preseason}
             onClubClick={onClubClick}
             footnote={kLeagueModel && footnote ? `Game tiebreak: ${footnote}` : footnote}
-            zoneTop={kLeagueModel || cslModel ? 0 : undefined}
+            zoneTop={segunda ? (career.spanishPlayoffRules ? 2 : 3) : kLeagueModel || cslModel ? 0 : undefined}
+            playoffTo={segunda && career.spanishPlayoffRules ? 6 : undefined}
             scoutLine={kLeagueModel ? 'Tap a club to open its squad page.' : undefined}
           />
           {preseason && (

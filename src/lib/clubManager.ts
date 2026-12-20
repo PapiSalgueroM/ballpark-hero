@@ -216,6 +216,10 @@ import {
 import {
   FRENCH_PLAYOFF_ROUNDS, frenchPlayoffLabel, frenchPlayoffTie, frenchTie, type FrenchPlayoffs,
 } from '@/lib/clubManagerFrenchPlayoffs';
+import {
+  SPANISH_LABELS, SPANISH_ROUNDS, drawSpanishFinal, openSpanishPlayoffs, simulateSpanishLeg,
+  spanishLeg, spanishTies, type SpanishPlayoffs,
+} from '@/lib/clubManagerSpanishPlayoffs';
 /* Round 670 review: how a Champions League tie is read, shared with Soccer
    Career. The module imports nothing. */
 import { uclTieOutcome } from '@/lib/uclTieRule';
@@ -2831,7 +2835,7 @@ export interface MatchWeekReport {
    *  played, so the report can print "First leg 2-1 away, agg 3-2" without
    *  reading the bracket. Absent on reports written before this round. */
   tie?: {
-    leg: 1 | 2; aggMine: number; aggTheirs: number; byAwayGoals?: boolean; through?: boolean;
+    leg: 1 | 2; aggMine: number; aggTheirs: number; byAwayGoals?: boolean; byLeaguePosition?: boolean; through?: boolean;
     leg1Mine?: number; leg1Theirs?: number; leg1Home?: boolean;
   };
   /** The shootout kick by kick, including the default order on new matches.
@@ -3452,6 +3456,10 @@ export function acceptWildernessJob(career: CareerState, club: string): CareerSt
     withoutManager.frenchPlayoffs = plainCopy(career.frenchPlayoffs);
     advanceFrenchPlayoffs(withoutManager, true);
   }
+  if (career.spanishPlayoffs && !career.spanishPlayoffs.final?.winner) {
+    withoutManager.spanishPlayoffs = plainCopy(career.spanishPlayoffs);
+    for (const round of SPANISH_ROUNDS) advanceSpanishPlayoffs(withoutManager, round);
+  }
   const next = startNextSeason(withoutManager, club);
   return { ...next, sacked: false, wilderness: null };
 }
@@ -3779,7 +3787,9 @@ export interface CareerState {
   bundesligaPlayoffRules?: true;
   bundesligaPlayoff?: { season: number; tie: SettleableTie };
   frenchPlayoffRules?: true;
+  spanishPlayoffRules?: true;
   frenchPlayoffs?: FrenchPlayoffs;
+  spanishPlayoffs?: SpanishPlayoffs;
   /** Round 119: set only while a match is paused at halftime. */
   live?: LiveMatch | null;
   /** The 20 league clubs in scheduling order (shuffled each season). */
@@ -4939,7 +4949,7 @@ export const LEAGUE_RULES: Record<string, LeagueRules> = {
   segunda: {
     nationId: 'spain', flag: 'Spain', cup: 'Copa del Rey', europe: null, drop: 4, ladder: 'promotion',
     playoff: { rankUpTo: 8, target: 6, label: 'Make the promotion playoffs' }, season: 'autumnSpring',
-    simplified: 'The promotion playoff (third to sixth) is not played: three go straight up and La Liga\'s bottom three come down in a straight swap. The real league has 22 clubs, and its two reserve sides, Real Sociedad B and Celta Fortuna, are left out because they do not play the Copa del Rey, so 20 of the real 22 clubs play.',
+    simplified: 'New current-era Spanish careers use a playoff for third to sixth. Older careers keep the top three exchange. The real league has 22 clubs, and its two reserve sides, Real Sociedad B and Celta Fortuna, are left out because they do not play the Copa del Rey, so 20 of the real 22 clubs play.',
   },
   /* Round 1052: the Russian Premier League 2026-27, the Brazil shape (a drop
      count with no second tier in the game, so the drop zone is what the board
@@ -15311,7 +15321,10 @@ function playsExtraTime(state: CareerState, entry: CalendarEntry): boolean {
   if (entry.type === 'oneOff') return oneOffPlaysExtraTime(state, entry);
   /* Round 1593: a Europa League night that settles a tie (a second leg, the final). */
   if (entry.type === 'uclNight' || entry.type === 'uel') return !!myEuropeanNight(state, entry)?.settles;
-  if (entry.type === 'promotion') return state.frenchPlayoffs ? entry.round === 2 : entry.round !== 1;
+  if (entry.type === 'promotion') {
+    if (state.spanishPlayoffs) return spanishLeg(entry.round) === 2;
+    return state.frenchPlayoffs ? entry.round === 2 : entry.round !== 1;
+  }
   if (entry.type !== 'uclKo' || !entry.uclRound) return false;
   /* A legacy week carries no uclLeg and is the whole tie (Round 507). */
   const twoLegs = uclLegsFor(state.eraId, entry.uclRound) === 2 && !!entry.uclLeg;
@@ -16257,7 +16270,7 @@ function worldUelField(state: CareerState, tables: { league: Pick<LeagueDef, 'id
  * stripped of worldComps anyway; this skips opening them, which cost a daily start a median of 55 ms a date on a
  * runner (simWorldEuro section 6). Opening draws nothing, so no deal moves either way.
  */
-export interface StartCareerOptions { premierLeagueReserves?: typeof PL_OPENING_RESERVES_2026; openingContractTerms?: typeof OPENING_CONTRACT_EDITION; noWorldComps?: boolean; kLeagueActive?: boolean; championshipPlayoffs?: true; bundesligaPlayoff?: true; frenchPlayoffs?: true; inSeasonRatings?: true; worldRatingTiming?: true; opening2026Loans?: true; opening2026Transfers?: true; premierLeagueScoring?: PremierLeagueScoring; premierLeagueAvailability?: PremierLeagueAvailability; premierLeagueRivalAvailability?: PremierLeagueRivalAvailability }
+export interface StartCareerOptions { premierLeagueReserves?: typeof PL_OPENING_RESERVES_2026; openingContractTerms?: typeof OPENING_CONTRACT_EDITION; noWorldComps?: boolean; kLeagueActive?: boolean; championshipPlayoffs?: true; bundesligaPlayoff?: true; frenchPlayoffs?: true; spanishPlayoffs?: true; inSeasonRatings?: true; worldRatingTiming?: true; opening2026Loans?: true; opening2026Transfers?: true; premierLeagueScoring?: PremierLeagueScoring; premierLeagueAvailability?: PremierLeagueAvailability; premierLeagueRivalAvailability?: PremierLeagueRivalAvailability }
 /** The options both dailies start a career with. */
 export const DAILY_START: StartCareerOptions = { noWorldComps: true };
 /* The states a start was asked to open nothing on, read by openWorldUclOnStart (a set of objects, never saved). */
@@ -17233,6 +17246,8 @@ function uelSecondLegOutcome(state: CareerState, entry: CalendarEntry, myGoals: 
 }
 
 function promotionTieForEntry(state: CareerState, entry: CalendarEntry): SettleableTie | undefined {
+  if (state.spanishPlayoffs) return spanishTies(state.spanishPlayoffs, entry.round)
+    .find(tie => tie.home === state.clubName || tie.away === state.clubName);
   if (state.frenchPlayoffs) {
     const tie = frenchPlayoffTie(state.frenchPlayoffs, entry.round);
     return tie && (tie.home === state.clubName || tie.away === state.clubName) ? tie : undefined;
@@ -17244,6 +17259,7 @@ function promotionTieForEntry(state: CareerState, entry: CalendarEntry): Settlea
 }
 
 export function promotionEntryLabel(state: CareerState, round: number): string {
+  if (state.spanishPlayoffs) return SPANISH_LABELS[round - SPANISH_ROUNDS[0]];
   if (state.frenchPlayoffs) return frenchPlayoffLabel(round);
   return state.bundesligaPlayoff && (round === 1 || round === 2)
     ? `Bundesliga playoff · ${round === 1 ? 'first leg' : 'second leg'}`
@@ -17251,7 +17267,7 @@ export function promotionEntryLabel(state: CareerState, round: number): string {
 }
 
 export function promotionAppointmentHeld(state: CareerState): boolean {
-  return !!(state.championshipPlayoffs || state.bundesligaPlayoff || state.frenchPlayoffs);
+  return !!(state.championshipPlayoffs || state.bundesligaPlayoff || state.frenchPlayoffs || state.spanishPlayoffs);
 }
 
 /** Round 1593: my second leg tonight read with tonight's goals, in either European competition. */
@@ -18806,6 +18822,35 @@ function advanceChampionshipPlayoffs(state: CareerState, round: number): void {
     }
   }
   drawNextPlayoffRound(playoff, round);
+}
+
+function advanceSpanishPlayoffs(state: CareerState, round: number): void {
+  const field = state.spanishPlayoffs;
+  if (!field) return;
+  for (const tie of spanishTies(field, round)) {
+    const seed = `${worldCompSeed(state, 'ucl')}|segunda|${round}|${tie.home}|${tie.away}`;
+    simulateSpanishLeg(tie, spanishLeg(round), (host, visitors, period) => {
+      const scale = period === 'first' ? 1 : period === 'extra' ? ET_DEFLATOR * ET_MINUTES / 90 : ET_DEFLATOR;
+      return simScore(strengthOf(state, host), strengthOf(state, visitors), 0.2, -0.08, scale, keyedRng(seed + '|' + period));
+    });
+  }
+  if (round === 7) drawSpanishFinal(field);
+}
+
+function prepareSpanishPlayoffs(state: CareerState): void {
+  if (!state.spanishPlayoffRules || state.spanishPlayoffs) return;
+  const own = careerLeagueOf(state).id === 'segunda';
+  const clubs = own ? state.leagueClubs : effectiveLeague(REAL_LEAGUES.find(item => item.id === 'segunda')!).clubs;
+  const rows = own ? sortedLeagueTable(state) : sortedWorldTable(state, 'segunda', state.world?.segunda?.table ?? []);
+  if (rows.length !== clubs.length || new Set(rows.map(row => row.club)).size !== clubs.length
+    || rows.some(row => !clubs.includes(row.club) || row.w + row.d + row.l !== leagueRounds(clubs.length))) return;
+  const seeds = rows.slice(2, 6).map(row => row.club);
+  state.spanishPlayoffs = openSpanishPlayoffs(state.season, seeds);
+  const qualified = own && !state.sacked && seeds.includes(state.clubName);
+  for (const round of SPANISH_ROUNDS) {
+    if (qualified) state.calendar.push({ type: 'promotion', round });
+    else advanceSpanishPlayoffs(state, round);
+  }
 }
 
 function prepareChampionshipPlayoffs(state: CareerState): void {
@@ -21622,7 +21667,7 @@ function extraTimeDue(state: CareerState, entry: CalendarEntry, live: LiveMatch)
 /** Round 670: tonight is the second leg of a two legged tie, so the tie is read on the aggregate. */
 function secondLegTonight(state: CareerState, entry: CalendarEntry): boolean {
   if (entry.type === 'uclNight' || entry.type === 'uel') return uelLegTonight(state, entry) === 2;
-  if (entry.type === 'promotion') return entry.round === 2;
+  if (entry.type === 'promotion') return state.spanishPlayoffs ? spanishLeg(entry.round) === 2 : entry.round === 2;
   return !!entry.uclRound && entry.uclLeg === 2 && uclLegsFor(state.eraId, entry.uclRound) === 2;
 }
 
@@ -21631,7 +21676,7 @@ function shootoutFormat(state: CareerState, entry: CalendarEntry, fx: MyFixture)
   if (secondLegTonight(state, entry)) return 'aggregate';
   if ((fx.competition === 'uclKo' && entry.uclRound && entry.uclLeg === 1 && uclLegsFor(state.eraId, entry.uclRound) === 2)
     || ((fx.competition === 'uel' || entry.type === 'uclNight') && uelLegTonight(state, entry) === 1)
-    || (entry.type === 'promotion' && entry.round === 1)) return 'first';
+    || (entry.type === 'promotion' && (state.spanishPlayoffs ? spanishLeg(entry.round) === 1 : entry.round === 1))) return 'first';
   if (fx.competition === 'cup' || fx.competition === 'uclKo' || fx.competition === 'oneOff' || fx.competition === 'promotion'
     || (fx.competition === 'uel' && playsExtraTime(state, entry))) return 'single';
   return null;
@@ -21639,7 +21684,7 @@ function shootoutFormat(state: CareerState, entry: CalendarEntry, fx: MyFixture)
 
 export function livePenaltyEligible(career: CareerState): boolean {
   const live = career.live, entry = live && career.calendar[live.week], fx = entry && fixtureFor(career, entry);
-  if (!fx || !entry) return false;
+  if (!fx || !entry || (entry.type === 'promotion' && career.spanishPlayoffs)) return false;
   const format = shootoutFormat(career, entry, fx);
   return format === 'single' || format === 'aggregate';
 }
@@ -21647,7 +21692,8 @@ export function livePenaltyEligible(career: CareerState): boolean {
 function livePenaltyTie(career: CareerState, live: LiveMatch): string | null {
   if (career.week !== live.week || !live.h2Drawn || !livePositionsValid(live)) return null;
   const entry = career.calendar[live.week], fx = entry && fixtureFor(career, entry);
-  if (!fx || fx.opponent !== live.opponent || extraTimeDue(career, entry, live)) return null;
+  if (!fx || fx.opponent !== live.opponent || extraTimeDue(career, entry, live)
+    || (entry.type === 'promotion' && career.spanishPlayoffs)) return null;
   const format = shootoutFormat(career, entry, fx);
   const myGoals = live.myGoals + (live.h2My ?? []).length, oppGoals = live.oppGoals + (live.h2Opp ?? []).length;
   const due = format === 'aggregate' ? secondLegOutcomeTonight(career, entry, myGoals, oppGoals).out.winner === null
@@ -22591,7 +22637,7 @@ export function fixtureFor(state: CareerState, entry: CalendarEntry): MyFixture 
     return {
       competition: 'promotion', compLabel: promotionEntryLabel(state, entry.round),
       opponent: mineHome ? tie.away : tie.home,
-      home: entry.round === 3 ? null : entry.round === 2 ? !mineHome : mineHome,
+      home: entry.round === 3 ? null : secondLegTonight(state, entry) ? !mineHome : mineHome,
       ...(playsExtraTime(state, entry) ? { extraTime: true } : {}),
     };
   }
@@ -23120,7 +23166,12 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
       ...(out.byAwayGoals ? { byAwayGoals: true } : {}),
       ...(first ? { leg1Mine: first.mine, leg1Theirs: first.theirs, leg1Home: first.home } : {}),
     };
-    if (out.winner === null) {
+    if (out.winner === null && entry.type === 'promotion' && state.spanishPlayoffs) {
+      // The higher finisher hosts leg two. iAmHome refers to the FIRST leg.
+      advanced = !iAmHome;
+      decidedBy = 'aet';
+      tieLine.byLeaguePosition = true;
+    } else if (out.winner === null) {
       decidedBy = 'pens';
       /* Round 782: one draw as before, or kick by kick with an order set. */
       const so = settleShootout(state, live, fx, finished, mine, oppS, lastMinute);
@@ -23213,7 +23264,10 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
     if (line) events.push(line);
   });
   /* Round 670: extra time gets a line of its own, before the shootout's. */
-  if (decidedBy === 'aet') events.push(advanced ? '⏱️ Settled in extra time, and you are through.' : '⏱️ Settled in extra time, and you are out.');
+  if (tieLine?.byLeaguePosition) {
+    events.push(advanced ? 'Level after extra time. Your higher league finish takes you through.'
+      : 'Level after extra time. Your opponent advances on their higher league finish.');
+  } else if (decidedBy === 'aet') events.push(advanced ? '⏱️ Settled in extra time, and you are through.' : '⏱️ Settled in extra time, and you are out.');
   else if (etPlayed) {
     /* Round 670 polish: a second leg is level on the aggregate, not on the night. */
     events.push(tieLine ? `⏱️ Still level ${tieLine.aggMine}-${tieLine.aggTheirs} on aggregate after extra time.` : '⏱️ Still level after extra time.');
@@ -23407,8 +23461,20 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
 
   if (fx.competition === 'promotion') {
     const tie = promotionTieForEntry(state, entry)!;
-    recordPromotionResult(tie, entry.round, state.clubName, myGoals, oppGoals, advanced, etPlayed, decidedBy === 'pens');
-    if (state.frenchPlayoffs) {
+    const leg = state.spanishPlayoffs ? spanishLeg(entry.round) : entry.round;
+    recordPromotionResult(tie, leg, state.clubName, myGoals, oppGoals, advanced, etPlayed, decidedBy === 'pens');
+    if (state.spanishPlayoffs) {
+      advanceSpanishPlayoffs(state, entry.round);
+      if (leg === 2 && !advanced) {
+        for (const round of SPANISH_ROUNDS) if (round > entry.round) advanceSpanishPlayoffs(state, round);
+        state.calendar = state.calendar.filter((week, i) => i <= state.week || week.type !== 'promotion');
+        events.push('Your playoff run ends here. The club stays in the Segunda División.');
+      } else if (entry.round === 9) {
+        events.push('You won the playoff final. Your club goes up to La Liga.');
+      } else if (entry.round === 7) {
+        events.push('You are through to the two-legged final for a place in La Liga.');
+      }
+    } else if (state.frenchPlayoffs) {
       advanceFrenchPlayoffs(state);
       if (!advanced && (entry.round === 4 || entry.round === 5)) {
         state.calendar = state.calendar.filter((week, index) => index <= state.week || week.type !== 'promotion');
@@ -24945,6 +25011,7 @@ export interface SeasonWorld {
   championshipPlayoffRules?: true;
   bundesligaPlayoffRules?: true;
   frenchPlayoffRules?: true;
+  spanishPlayoffRules?: true;
   keepLeagueOverrides: boolean;
   worldSeed?: number;
   rosterCareer?: CareerState;
@@ -25176,6 +25243,11 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
     : opts?.frenchPlayoffs && !opts.noWorldComps && !historic && era.startYear >= 2026
       && (league.id === 'ligue1' || league.id === 'ligue2')) {
     state.frenchPlayoffRules = true;
+  }
+  if (world ? world.spanishPlayoffRules
+    : opts?.spanishPlayoffs && !opts.noWorldComps && !historic && era.startYear >= 2026
+      && (league.id === 'laliga' || league.id === 'segunda')) {
+    state.spanishPlayoffRules = true;
   }
   if (world?.rosterCareer && (worldRosterView(world.rosterCareer) || worldSeedOf(world.rosterCareer) !== undefined)) {
     state.season = world.rosterCareer.season;
@@ -25462,6 +25534,7 @@ export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boole
           prepareChampionshipPlayoffs(state);
           prepareBundesligaPlayoff(state);
           prepareFrenchPlayoffs(state);
+          prepareSpanishPlayoffs(state);
         }
       }
       // Round 95: the Champions League runs whether or not I am still in it.
@@ -25488,7 +25561,10 @@ export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boole
       if (entry.type === 'cup' && entry.cupRound && state.cupBracket) {
         advanceCupBracket(state, entry.cupRound);
       }
-      if (entry.type === 'promotion') advanceChampionshipPlayoffs(state, entry.round);
+      if (entry.type === 'promotion') {
+        if (state.spanishPlayoffs) advanceSpanishPlayoffs(state, entry.round);
+        else advanceChampionshipPlayoffs(state, entry.round);
+      }
       state.week += 1;
       advanceContinentalScorers(state, entry.type === 'uclNight' ? 'ucl' : entry.type === 'uel' ? 'uel' : undefined);
       /* Round 1510 (ruling 2a): a night I do not play (a semi final lost, a stub) moves the week on and ticks nothing. */
@@ -26507,8 +26583,10 @@ export function resumeMatch(career: CareerState, finishPenalties = false): PlayR
     prepareChampionshipPlayoffs(state);
     prepareBundesligaPlayoff(state);
     prepareFrenchPlayoffs(state);
+    prepareSpanishPlayoffs(state);
     if (state.calendar.some(week => week.type === 'promotion')) {
-      const competition = state.frenchPlayoffs ? 'French promotion playoffs'
+      const competition = state.spanishPlayoffs ? 'Segunda promotion playoffs'
+        : state.frenchPlayoffs ? 'French promotion playoffs'
         : state.bundesligaPlayoff ? 'Bundesliga playoff' : 'Championship playoffs';
       report.events.push(`You qualified for the ${competition}. The fixtures are on your calendar.`);
     }
@@ -27318,10 +27396,11 @@ function rankBallonDor(state: CareerState, boards: LeagueBoards | null, clubs?: 
  * reload mid-review resumes cleanly. Does not mutate the input.
  */
 export function finishSeason(career: CareerState): { state: CareerState; summary: SeasonSummary } {
-  if ((career.championshipPlayoffRules || career.bundesligaPlayoffRules || career.frenchPlayoffRules) && (career.week < career.calendar.length
+  if ((career.championshipPlayoffRules || career.bundesligaPlayoffRules || career.frenchPlayoffRules || career.spanishPlayoffRules) && (career.week < career.calendar.length
     || (career.championshipPlayoffs && !promotionWinner(career.championshipPlayoffs))
     || (career.bundesligaPlayoff && !career.bundesligaPlayoff.tie.winner)
-    || (career.frenchPlayoffs && !career.frenchPlayoffs.barrage?.winner))) {
+    || (career.frenchPlayoffs && !career.frenchPlayoffs.barrage?.winner)
+    || (career.spanishPlayoffs && !career.spanishPlayoffs.final?.winner))) {
     throw new Error('The season has fixtures still to play.');
   }
   const state: CareerState = JSON.parse(JSON.stringify(career));
@@ -27846,10 +27925,12 @@ function fillSquadGaps(
  * so no downstream code special-cases the drop or the climb.
  */
 function promotionClubs(state: CareerState, pair: typeof PYRAMIDS[number], ordered: TableRow[]): string[] {
-  if (!state.championshipPlayoffRules || pair.second !== 'championship') return ordered.slice(0, pair.count).map(row => row.club);
-  const winner = promotionWinner(state.championshipPlayoffs);
+  const spain = state.spanishPlayoffRules && pair.second === 'segunda';
+  if (!spain && !(state.championshipPlayoffRules && pair.second === 'championship')) return ordered.slice(0, pair.count).map(row => row.club);
+  const field = spain ? state.spanishPlayoffs : state.championshipPlayoffs;
+  const winner = spain ? state.spanishPlayoffs?.final?.winner : promotionWinner(state.championshipPlayoffs);
   const club = winner === state.customClub?.name ? state.customClub?.replacedClub : winner;
-  if (!club || state.championshipPlayoffs?.season !== state.season || !ordered.slice(2, 8).some(row => row.club === club)) return [];
+  if (!club || field?.season !== state.season || !ordered.slice(2, spain ? 6 : 8).some(row => row.club === club)) return [];
   return [...ordered.slice(0, 2).map(row => row.club), club];
 }
 
@@ -28030,7 +28111,8 @@ export function summerForecastAssessment(career: CareerState, finish: number, pl
     && sortedWorldTable(career, playedLeague.id, career.table)[finish - 1]?.club === career.clubName
     && !(career.championshipPlayoffs && !promotionWinner(career.championshipPlayoffs))
     && !(career.bundesligaPlayoff && !career.bundesligaPlayoff.tie.winner)
-    && !(career.frenchPlayoffs && !career.frenchPlayoffs.barrage?.winner);
+    && !(career.frenchPlayoffs && !career.frenchPlayoffs.barrage?.winner)
+    && !(career.spanishPlayoffs && !career.spanishPlayoffs.final?.winner);
   if (eraLeagueOf(career.clubName, career.eraId)) return { club: currentClub, division: playedLeague, settled };
   const overrides = settled ? summerMemberships(career, playedLeague.id).overrides : career.leagueOverrides;
   const division = REAL_LEAGUES.find(l => (overrides?.[l.id] ?? l.clubs).includes(custom?.replacedClub ?? career.clubName)) ?? playedLeague;
@@ -28111,6 +28193,7 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
   if (career.championshipPlayoffs && !promotionWinner(career.championshipPlayoffs)) return career;
   if (career.bundesligaPlayoff && !career.bundesligaPlayoff.tie.winner) return career;
   if (career.frenchPlayoffs && !career.frenchPlayoffs.barrage?.winner) return career;
+  if (career.spanishPlayoffs && !career.spanishPlayoffs.final?.winner) return career;
   const playedQualifiers = career.nationJob?.qualifiers ? nationalQualifierView(career) : null;
   if (playedQualifiers?.played.length && playedQualifiers.next) return career;
   const playedFinals = career.nationJob?.finals ? nationalFinalsView(career) : null;
@@ -28813,6 +28896,7 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
   if (state.championshipPlayoffs) delete state.championshipPlayoffs;
   if (state.bundesligaPlayoff) delete state.bundesligaPlayoff;
   if (state.frenchPlayoffs) delete state.frenchPlayoffs;
+  if (state.spanishPlayoffs) delete state.spanishPlayoffs;
   const squadReview = !moving && !legacy && !isScopedStartLeague(league.id) ? openingSquadRank(state) : undefined;
   state.boardObjectives = buildBoardObjectives(clubName, state.uclGroup !== null, league.clubs.length, eraId,
     nextCustom ? leagueClubs : undefined, squadReview);

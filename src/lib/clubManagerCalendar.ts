@@ -1138,6 +1138,7 @@ export function joinClubNow(career: CareerState): CareerState | null {
       championshipPlayoffRules: career.championshipPlayoffRules,
       bundesligaPlayoffRules: career.bundesligaPlayoffRules,
       frenchPlayoffRules: career.frenchPlayoffRules,
+      spanishPlayoffRules: career.spanishPlayoffRules,
       keepLeagueOverrides: true,
       ...(worldRosterView(departed) || worldSeedOf(departed) !== undefined
         ? { rosterCareer: departed, worldSeed: worldSeedOf(departed) } : {}),

@@ -20,13 +20,52 @@ const managerActions = {
   simWeek: 'Simulate week', tradePick: 'Trade pick', delist: 'Delist', pick: 'Pick prospect', draftAuto: 'Auto draft',
 };
 
+function clubSeasonSummary(value: unknown) {
+  if (!isObject(value)) return null;
+  const phase = label(value.phase, { boot: 'Opening', resume: 'Save slots', clubSelect: 'Club selection', hub: 'Club hub',
+    halftime: 'Live match', matchResult: 'Match result', seasonEnd: 'Season review', sacked: 'Between jobs', retired: 'Retired' });
+  if (!phase) return null;
+  const details: string[] = [];
+  const save = value.save;
+  if (isObject(save)) {
+    if (save.slot === 'damaged') details.push('Damaged slot');
+    if (save.writeWarning === true) details.push('Save failed');
+    if (save.moved === true) details.push('Save changed elsewhere');
+    if (save.restoredCheckpoint === true) details.push('Checkpoint restored');
+  }
+  if (between(value.startYear, 1800, 2100)) details.push(`Started in ${value.startYear}`);
+  if (between(value.season, 1, 1000)) details.push(`Season ${value.season}`);
+  if (between(value.leagueMatchesPlayed, 1, 200) && between(value.rank, 1, 100)) details.push(`Rank ${value.rank}`);
+  if (between(value.leagueMatchesRemaining, 0, 200)) details.push(`League matches left ${value.leagueMatchesRemaining}`);
+  const p = value.promotion;
+  if (isObject(p)) {
+    const format = label(p.format, { direct: 'Direct promotion', segunda: 'Segunda playoff', championship: 'Championship playoff',
+      german: 'Bundesliga playoff', french: 'French barrage' });
+    const table = label(p.partnerTable, { missing: 'missing', mismatch: 'membership mismatch', unfinished: 'unfinished', complete: 'complete' });
+    const final = label(p.outcome, { won: 'Won decider', lost: 'Lost decider', other: 'Other clubs played decider' });
+    if (format) details.push(format);
+    if (table && (p.tier === 1 || p.tier === 2)) details.push(`${p.tier === 1 ? 'Lower' : 'Upper'} division table ${table}`);
+    if (between(p.remaining, 1, 6)) details.push(`Playoff dates left ${p.remaining}`);
+    if (final) details.push(final);
+  }
+  const review = value.review;
+  if (isObject(review)) {
+    const outcome = label(review.outcome, { up: 'Promoted', down: 'Relegated', escape: 'Stayed up' });
+    if (outcome && between(review.season, 1, 1000)) details.push(`${outcome} in season ${review.season}`);
+  }
+  return { title: 'Club Manager season', heading: `Club Manager · ${phase}`, details: details.join(' · ') };
+}
+
 // Incoming context can be absent, old or malformed. Keep unknown values
 // in the original details and only interpret codes that the game emits.
 export function gameScreenSummary(game: string, context: unknown) {
   const career = soccerProgressSummary(game, context);
   if (career) return { ...career, title: 'Soccer Career progress' };
-  if (!isObject(context) || !isObject(context.gameScreen) || typeof context.path !== 'string') return null;
+  if (!isObject(context) || typeof context.path !== 'string') return null;
   const path = context.path.replace(/\/$/, '');
+  const club = path === '/club-manager' && ['club-manager', 'Club Manager', 'site'].includes(game);
+  const season = club ? clubSeasonSummary(context.clubManagerSeason) : null;
+  if (!isObject(context.gameScreen)) return season;
   const s = context.gameScreen;
   const details: string[] = [];
   const sport = /^\/(nba|nfl|mlb|nhl)-my-career$/.exec(path)?.[1];
@@ -52,15 +91,16 @@ export function gameScreenSummary(game: string, context: unknown) {
     if (s.moved === true) details.push('Career changed in another tab');
     return { title: title + ' progress', heading: `${title} · ${phase}`, details: details.join(' · ') };
   }
-  if (path === '/club-manager' && ['club-manager', 'Club Manager', 'site'].includes(game)) {
+  if (club) {
     const screen = label(s.phase, { squad: 'Squad', buy: 'Transfer market', free: 'Free agents' });
-    if (!screen || s.searchActive !== true) return null;
-    if (between(s.startYear, 1800, 2100)) details.push(`Started in ${s.startYear}`);
+    if (!screen || s.searchActive !== true) return season;
+    if (!season && between(s.startYear, 1800, 2100)) details.push(`Started in ${s.startYear}`);
     if (between(s.matches, 0, 100000)) details.push(s.matches === 0 ? 'No results' : `${s.matches} found`);
     if (between(s.hidden, 1, 100000)) details.push(`${s.hidden} hidden by filters`);
     if (between(s.onLoan, 1, 1000)) details.push(`${s.onLoan} out on loan`);
     if (between(s.page, 2, 2000)) details.push(`Page ${s.page}`);
     if (s.closed === true) details.push('Transfer window closed');
+    if (season?.details) details.push(season.details);
     return { title: 'Club Manager search', heading: `Player search · ${screen}`, details: details.join(' · ') };
   }
   if (path === '/squad-deal' && ['squad-deal', 'Squad Deal', 'site'].includes(game)) {

@@ -769,11 +769,11 @@ August [46 · Competitions engine](MASTER-BUILD-SPEC-2026-08.md#L1598) · [47 ·
 
 ### D43 · League center
 
-- [ ] [D43.1](roadmap/december-index.txt#L330) Sort standings
-- [ ] [D43.2](roadmap/december-index.txt#L331) Explain tiebreakers
-- [ ] [D43.3](roadmap/december-index.txt#L332) Follow playoff picture
-- [ ] [D43.4](roadmap/december-index.txt#L333) Inspect relegation risk
-- [ ] [D43.5](roadmap/december-index.txt#L334) Preview qualification paths
+- [ ] [D43.1](roadmap/december-index.txt#L330) Sort standings · [August 47 L1632-1638](MASTER-BUILD-SPEC-2026-08.md#L1632-L1638) · [August 47 L1639-1643](MASTER-BUILD-SPEC-2026-08.md#L1639-L1643) · [August 47 L1645-1646](MASTER-BUILD-SPEC-2026-08.md#L1645-L1646)
+- [ ] [D43.2](roadmap/december-index.txt#L331) Explain tiebreakers · [August 6 L320-324](MASTER-BUILD-SPEC-2026-08.md#L320-L324) · [Partial](../src/lib/clubManagerSpanishPlayoffs.ts) — The higher finisher hosts each second leg and advances on level aggregate after extra time. Earlier Spanish careers retain direct promotion. Check other competitions, historical tiebreaks and each era’s rules separately.
+- [ ] [D43.3](roadmap/december-index.txt#L332) Follow playoff picture · [August 6 L320-324](MASTER-BUILD-SPEC-2026-08.md#L320-L324) · [August 46 L1612-1614](MASTER-BUILD-SPEC-2026-08.md#L1612-L1614) · [August 47 L1648-1654](MASTER-BUILD-SPEC-2026-08.md#L1648-L1654) · [August D77 L5984-5987](MASTER-BUILD-SPEC-2026-08.md#L5984-L5987) · [Partial](../src/test/clubManagerSpanishPlayoffs.test.ts) — In new Spanish Club Manager starts the top two in Segunda go up directly. Two semifinals and a final settle the third place. The draw, scores and aggregate survive reload. The review and next league use the actual winner. Other playoff formats remain open.
+- [ ] [D43.4](roadmap/december-index.txt#L333) Inspect relegation risk · [August 6 L320-324](MASTER-BUILD-SPEC-2026-08.md#L320-L324) · [August 46 L1612-1614](MASTER-BUILD-SPEC-2026-08.md#L1612-L1614) · [August D77 L5984-5987](MASTER-BUILD-SPEC-2026-08.md#L5984-L5987)
+- [ ] [D43.5](roadmap/december-index.txt#L334) Preview qualification paths · [August 46 L1619-1620](MASTER-BUILD-SPEC-2026-08.md#L1619-L1620) · [August 47 L1639-1643](MASTER-BUILD-SPEC-2026-08.md#L1639-L1643) · [August 47 L1648-1654](MASTER-BUILD-SPEC-2026-08.md#L1648-L1654) · [August 47 L1658-1658](MASTER-BUILD-SPEC-2026-08.md#L1658)
 - [ ] [D43.6](roadmap/december-index.txt#L335) Watch out-of-town scores
 
 ### D47 · Club pyramid
@@ -789,13 +789,13 @@ August [46 · Competitions engine](MASTER-BUILD-SPEC-2026-08.md#L1598) · [47 ·
 
 Check — Shootout kicks do not inflate career goal totals.
 
-- [ ] [X032.1](roadmap/december-index.txt#L934) Inspect aggregate result
-- [ ] [X032.2](roadmap/december-index.txt#L935) Check era-specific tiebreak
-- [ ] [X032.3](roadmap/december-index.txt#L936) View group permutations
-- [ ] [X032.4](roadmap/december-index.txt#L937) Follow coefficient changes where supported
+- [ ] [X032.1](roadmap/december-index.txt#L934) Inspect aggregate result · [August 46 L1608-1611](MASTER-BUILD-SPEC-2026-08.md#L1608-L1611) · [August 46 L1615-1616](MASTER-BUILD-SPEC-2026-08.md#L1615-L1616) · [August D77 L5984-5987](MASTER-BUILD-SPEC-2026-08.md#L5984-L5987) · [Partial](../src/test/clubManagerSpanishPlayoffs.test.ts) — In new Spanish Club Manager starts the top two in Segunda go up directly. Two semifinals and a final settle the third place. The draw, scores and aggregate survive reload. The review and next league use the actual winner. Other playoff formats remain open.
+- [ ] [X032.2](roadmap/december-index.txt#L935) Check era-specific tiebreak · [August 6 L320-324](MASTER-BUILD-SPEC-2026-08.md#L320-L324) · [August 46 L1600-1602](MASTER-BUILD-SPEC-2026-08.md#L1600-L1602) · [August 46 L1615-1616](MASTER-BUILD-SPEC-2026-08.md#L1615-L1616) · [August 46 L1622-1626](MASTER-BUILD-SPEC-2026-08.md#L1622-L1626) · [August D77 L5979-5983](MASTER-BUILD-SPEC-2026-08.md#L5979-L5983) · [Partial](../src/lib/clubManagerSpanishPlayoffs.ts) — The higher finisher hosts each second leg and advances on level aggregate after extra time. Earlier Spanish careers retain direct promotion. Check other competitions, historical tiebreaks and each era’s rules separately.
+- [ ] [X032.3](roadmap/december-index.txt#L936) View group permutations · [August 46 L1604-1607](MASTER-BUILD-SPEC-2026-08.md#L1604-L1607) · [August 46 L1622-1626](MASTER-BUILD-SPEC-2026-08.md#L1622-L1626) · [August D77 L5979-5983](MASTER-BUILD-SPEC-2026-08.md#L5979-L5983)
+- [ ] [X032.4](roadmap/december-index.txt#L937) Follow coefficient changes where supported · [August 46 L1617-1618](MASTER-BUILD-SPEC-2026-08.md#L1617-L1618)
 - [ ] [X032.5](roadmap/december-index.txt#L938) Review fixture rearrangement
-- [ ] [X032.6](roadmap/december-index.txt#L939) See playoff draw
-- [ ] [X032.7](roadmap/december-index.txt#L940) Inspect extra-time rules
+- [ ] [X032.6](roadmap/december-index.txt#L939) See playoff draw · [August 46 L1612-1614](MASTER-BUILD-SPEC-2026-08.md#L1612-L1614) · [August 46 L1617-1618](MASTER-BUILD-SPEC-2026-08.md#L1617-L1618) · [August 47 L1648-1654](MASTER-BUILD-SPEC-2026-08.md#L1648-L1654) · [August 47 L1658-1658](MASTER-BUILD-SPEC-2026-08.md#L1658) · [Partial](../src/test/clubManagerSpanishPlayoffs.test.ts) — In new Spanish Club Manager starts the top two in Segunda go up directly. Two semifinals and a final settle the third place. The draw, scores and aggregate survive reload. The review and next league use the actual winner. Other playoff formats remain open.
+- [ ] [X032.7](roadmap/december-index.txt#L940) Inspect extra-time rules · [August 46 L1608-1611](MASTER-BUILD-SPEC-2026-08.md#L1608-L1611) · [Partial](../src/lib/clubManagerSpanishPlayoffs.ts) — The higher finisher hosts each second leg and advances on level aggregate after extra time. Earlier Spanish careers retain direct promotion. Check other competitions, historical tiebreaks and each era’s rules separately.
 - [ ] [X032.8](roadmap/december-index.txt#L941) Review shootout log
 
 ## News, inbox, media and promises
@@ -2638,6 +2638,8 @@ Keep older criteria open until their behavior has been verified. An August requi
 - [ ] [4 · Development strategy: reusable engines](MASTER-BUILD-SPEC-2026-08.md#L166-L203)
 - [ ] [5 · Repository-first execution rule](MASTER-BUILD-SPEC-2026-08.md#L204-L250)
 - [ ] [6 · Shared data model (player, team, league, season, competition)](MASTER-BUILD-SPEC-2026-08.md#L251-L359)
+  - [ ] [L312-319](MASTER-BUILD-SPEC-2026-08.md#L312-L319) · August requirement — Keep a stable league ID, sport, country, region, current and historical names and each season’s member clubs.
+  - [ ] [L320-324](MASTER-BUILD-SPEC-2026-08.md#L320-L324) · D43.2 / D43.3 / D43.4 / X032.2 — Store season-specific competition, schedule, promotion, relegation, playoff and tiebreak rules.
 - [ ] [7 · Data quality system](MASTER-BUILD-SPEC-2026-08.md#L360-L404)
 - [ ] [8 · Country and region display](MASTER-BUILD-SPEC-2026-08.md#L405-L418)
 - [ ] [9 · Live sports ticker](MASTER-BUILD-SPEC-2026-08.md#L419-L499)
@@ -2708,7 +2710,21 @@ Keep older criteria open until their behavior has been verified. An August requi
 - [ ] [44 · Live match presentation](MASTER-BUILD-SPEC-2026-08.md#L1551-L1576)
 - [ ] [45 · Event timeline](MASTER-BUILD-SPEC-2026-08.md#L1577-L1597)
 - [ ] [46 · Competitions engine](MASTER-BUILD-SPEC-2026-08.md#L1598-L1629)
+  - [ ] [L1600-1602](MASTER-BUILD-SPEC-2026-08.md#L1600-L1602) · X032.2 — Keep the rules version for each competition and season in its history. Test two eras open at once.
+  - [ ] [L1604-1607](MASTER-BUILD-SPEC-2026-08.md#L1604-L1607) · X032.3 — Test groups, league phases and round robins separately, including how many matches each side plays.
+  - [ ] [L1608-1611](MASTER-BUILD-SPEC-2026-08.md#L1608-L1611) · X032.1 / X032.7 — Track venue order through home and away, single and two leg knockout ties. Confirm the correct leg decides each tie.
+  - [ ] [L1612-1614](MASTER-BUILD-SPEC-2026-08.md#L1612-L1614) · D43.3 / D43.4 / X032.6 — Play the required dates before a division swap. Confirm each club has exactly one league next season.
+  - [ ] [L1615-1616](MASTER-BUILD-SPEC-2026-08.md#L1615-L1616) · X032.1 / X032.2 — Test an aggregate draw under both historical away goals and modern tiebreak rules.
+  - [ ] [L1617-1618](MASTER-BUILD-SPEC-2026-08.md#L1617-L1618) · X032.4 / X032.6 — Test seeded draws, coefficients and pots against that season’s format.
+  - [ ] [L1619-1620](MASTER-BUILD-SPEC-2026-08.md#L1619-L1620) · D43.5 — Follow qualification and elimination across competitions. A place in the next event must come from a recorded result.
+  - [ ] [L1622-1626](MASTER-BUILD-SPEC-2026-08.md#L1622-L1626) · X032.2 / X032.3 — Verify the transition from 32 clubs in eight groups to 36 clubs in one league. For 2026/27 check eight opponents, four home and four away games and four pots of nine.
 - [ ] [47 · Tables and brackets](MASTER-BUILD-SPEC-2026-08.md#L1630-L1661)
+  - [ ] [L1632-1638](MASTER-BUILD-SPEC-2026-08.md#L1632-L1638) · D43.1 — For every competition check the current table and reconcile matches played with wins, draws, losses and points.
+  - [ ] [L1639-1643](MASTER-BUILD-SPEC-2026-08.md#L1639-L1643) · D43.1 / D43.5 — Keep goals scored, goals allowed, goal difference, form and qualification status consistent with the results.
+  - [ ] [L1645-1646](MASTER-BUILD-SPEC-2026-08.md#L1645-L1646) · D43.1 — Check that the goals column displays the recorded pair, for example 25-23, in the right order.
+  - [ ] [L1648-1654](MASTER-BUILD-SPEC-2026-08.md#L1648-L1654) · D43.3 / D43.5 / X032.6 — Show actual cup groups, league phases and brackets, with progress, future fixtures, path and eliminated sides.
+  - [ ] [L1656-1656](MASTER-BUILD-SPEC-2026-08.md#L1656) · August requirement — Check that each competition page shows its own data. A domestic cup must never show the European table.
+  - [ ] [L1658-1658](MASTER-BUILD-SPEC-2026-08.md#L1658) · D43.5 / X032.6 — Keep undecided opponents out of confirmed fixtures. Check the display before either semi-final finishes and again after only one result.
 - [ ] [48 · Soccer Career 2.0](MASTER-BUILD-SPEC-2026-08.md#L1662-L1678)
   - [ ] [L1664-1665](MASTER-BUILD-SPEC-2026-08.md#L1664-L1665) · August requirement — Connect off-field decisions to interactive matches and future career opportunities.
   - [ ] [L1667-1671](MASTER-BUILD-SPEC-2026-08.md#L1667-L1671) · D09.1 / D14.1 — Start at a young age in an academy. Show modest initial ability and a range of potential outcomes.
@@ -3026,6 +3042,8 @@ Keep older criteria open until their behavior has been verified. An August requi
 - [ ] [D75 · Sports data fallbacks](MASTER-BUILD-SPEC-2026-08.md#L5952-L5960)
 - [ ] [D76 · Competition rule test suite](MASTER-BUILD-SPEC-2026-08.md#L5961-L5976)
 - [ ] [D77 · Football competition examples](MASTER-BUILD-SPEC-2026-08.md#L5977-L5990)
+  - [ ] [L5979-5983](MASTER-BUILD-SPEC-2026-08.md#L5979-L5983) · X032.2 / X032.3 — Verify group and league phase editions in both the Champions League and the Europa League.
+  - [ ] [L5984-5987](MASTER-BUILD-SPEC-2026-08.md#L5984-L5987) · D43.3 / D43.4 / X032.1 — Test a domestic league and cup, relegation and promotion, and a knockout tie played over two legs.
 - [ ] [D78 · Custom league and god mode](MASTER-BUILD-SPEC-2026-08.md#L5991-L6010)
 - [ ] [D79 · Era selector](MASTER-BUILD-SPEC-2026-08.md#L6011-L6030)
 - [ ] [D80 · Club Manager academy loop](MASTER-BUILD-SPEC-2026-08.md#L6031-L6046)

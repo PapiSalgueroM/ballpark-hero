@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { SegundaPlayoffCard } from './SegundaPlayoffCard';
 import { ChevronLeft, Trophy } from 'lucide-react';
 import { ResultScreen } from '@/components/game/ResultScreen';
 import { revealDelay } from '@/components/club-manager/Celebration';
@@ -287,6 +288,9 @@ export default function ClubManagerSeasonSummary({ sm, c, g }: {
                 <span className="shrink-0">{sm.fate === 'up' ? '⬆️' : sm.fate === 'down' ? '⬇️' : '🛟'}</span>
                 <span className="font-bold">{FATE_LINE[sm.fate]}</span>
               </p>
+            )}
+            {c.spanishPlayoffs?.season === sm.season && c.spanishPlayoffs.seeds.includes(c.clubName) && (
+              <SegundaPlayoffCard field={c.spanishPlayoffs} club={c.clubName} />
             )}
             {sm.trophies.map(t => {
               /* The glow starts 0.35s after this line's own beat, once the

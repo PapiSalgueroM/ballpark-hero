@@ -2162,7 +2162,9 @@ export function LiveSimScreen({
                           </div>
                         )}
                         {report?.decidedBy === 'aet' && (
-                          <div className="text-white/90 text-xs mt-1">Decided in extra time</div>
+                          <div className="text-white/90 text-xs mt-1">{report.tie?.byLeaguePosition
+                            ? report.tie.through ? 'Through on league position' : 'Out on league position'
+                            : 'Decided in extra time'}</div>
                         )}
                       </div>
                     </div>

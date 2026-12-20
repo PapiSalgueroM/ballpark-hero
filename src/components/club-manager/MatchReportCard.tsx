@@ -239,6 +239,8 @@ export function MatchReportCard({ report, career, clubName, onContinue, noSack =
      second leg lost 1-2 after extra time can still be a tie won 3-2). */
   const aetThrough = r.tie?.through ?? r.won;
   const aetLine = r.decidedBy !== 'aet' ? ''
+    : r.tie?.byLeaguePosition
+      ? `Level ${r.tie.aggMine}-${r.tie.aggTheirs} after extra time. ${aetThrough ? 'Through' : 'Out'} on league position.`
     : r.tie?.leg === 2
       ? (r.tie.byAwayGoals
         ? `Level ${r.tie.aggMine}-${r.tie.aggTheirs} on aggregate after extra time, ${aetThrough ? 'through' : 'out'} on away goals`

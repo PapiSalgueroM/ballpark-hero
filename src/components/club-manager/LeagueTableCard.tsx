@@ -19,6 +19,7 @@ interface LeagueTableCardProps {
    *  Club Manager's Champions League four by default; the tycoon passes 1,
    *  because only its champion goes up. */
   zoneTop?: number;
+  playoffTo?: number;
   /** Round 1045: rows whose club the game may not name (the Season Centre's
    *  "another club"). The row keeps its unique key; only the name printed
    *  changes, in the dugout's italic muted words. Club Manager and the
@@ -29,7 +30,7 @@ interface LeagueTableCardProps {
 /**
  * League (or UCL group) standings. Top 4 = UCL zone marker, 1st = title.
  */
-export function LeagueTableCard({ rows, myClub, compact = false, title, preseason = false, onClubClick, footnote, scoutLine = 'Tap any club to scout their full squad.', zoneTop = 4, isUnnamed }: LeagueTableCardProps) {
+export function LeagueTableCard({ rows, myClub, compact = false, title, preseason = false, onClubClick, footnote, scoutLine = 'Tap any club to scout their full squad.', zoneTop = 4, playoffTo = 0, isUnnamed }: LeagueTableCardProps) {
   const myIdx = rows.findIndex(r => r.club === myClub);
   let visible = rows.map((r, i) => ({ r, pos: i + 1 }));
   if (compact) {
@@ -65,7 +66,7 @@ export function LeagueTableCard({ rows, myClub, compact = false, title, preseaso
           >
             <span className={cn(
               'font-bold',
-              preseason ? 'text-muted-foreground' : pos === 1 ? 'text-gold' : pos <= zoneTop ? 'text-emerald-400' : 'text-muted-foreground',
+              preseason ? 'text-muted-foreground' : pos === 1 ? 'text-gold' : pos <= zoneTop ? 'text-emerald-400' : pos <= playoffTo ? 'text-amber-600 dark:text-amber-400' : 'text-muted-foreground',
             )}>{preseason ? (mine ? '⭐' : '·') : pos}</span>
             {/* Keep the star in the position cell. Names wrap because fallback
                 fonts and smaller phones need more room than a single line. */}

@@ -230,34 +230,48 @@ describe('Club Manager senior relegation renewal', () => {
     expect(player(window, id).wage).toBe(p.relegationTerms!.relegatedWage);
   });
 
-  it.each([false, true])('honors fully simulated Hull survival and relegation from independent saves (modern rules %s)', modern => {
+  // Separate saves keep the same random draws independent of the previous
+  // summer. Hull's 39 points fall on opposite sides of the cut under these rules.
+  it.each([
+    { club: 'Hull City', modern: false, seed: 1, finish: 17, points: 39, wage: 25, exit: null },
+    { club: 'Hull City', modern: false, seed: 2, finish: 20, points: 25, wage: 19, exit: 3.9 },
+    { club: 'Hull City', modern: true, seed: 1, finish: 18, points: 39, wage: 19, exit: 3.9 },
+    { club: 'Hull City', modern: true, seed: 2, finish: 20, points: 19, wage: 19, exit: 3.9 },
+    { club: 'Everton', modern: true, seed: 1, finish: 19, points: 28, wage: 47, exit: 26.5 },
+    { club: 'Everton', modern: true, seed: 2, finish: 4, points: 62, wage: 62, exit: null },
+  ])('honors relegation terms after $club finishes $finish (modern $modern, seed $seed)', ({
+    club, modern, seed, finish, points, wage, exit,
+  }) => {
     const clock = vi.spyOn(Date, 'now').mockReturnValue(1793000000000);
     try {
+      registerLeagueOverrides(null);
       const rules = modern ? { championshipPlayoffs: true, bundesligaPlayoff: true, frenchPlayoffs: true, inSeasonRatings: true,
         worldRatingTiming: true, opening2026Loans: true, opening2026Transfers: true } as const : undefined;
-      const hull = seeded(9, () => turnOnNoSack(beginLeagueCoachSeason(startCareer('Hull City', 'now', undefined, undefined, undefined, undefined, rules))));
-      const cho = hull.squad.find(p => p.name === 'Mohamed-Ali Cho')!;
-      const deal = renewContractWithRelegationTerms(hull, cho.id)!;
-      for (const [seed, finish, points] of (modern ? [[1, 16, 43], [2, 20, 20]] : [[1, 10, 52], [2, 20, 25]])) {
-        let state = loadCareer(JSON.stringify(deal))!;
-        const next = seeded(seed, () => {
-          while (state.week < state.calendar.length) {
-            const played = playNextEntry(state, { skipHalftime: true, noCoach: true }).state;
-            expect(played.week).toBeGreaterThan(state.week);
-            state = played;
-          }
-          expect(state.world!.championship.round).toBe(46);
-          expect(state.world!.championship.table.every(r => r.w + r.d + r.l === 46)).toBe(true);
-          if (modern) expect(state.championshipPlayoffs).toBeDefined();
-          const reviewed = finishSeason(state);
-          expect(reviewed.summary).toMatchObject({ position: finish, points });
-          return startNextSeason(reviewed.state);
-        });
-        const current = player(next, cho.id);
-        expect(next.leagueOverrides!.championship.includes('Hull City')).toBe(finish === 20);
-        expect(current.wage).toBe(finish === 20 ? 19 : 25);
-        expect(activeRelegationExit(next, current)).toBe(finish === 20 ? 3.9 : null);
-      }
-    } finally { clock.mockRestore(); }
+      const opening = seeded(9, () => turnOnNoSack(beginLeagueCoachSeason(startCareer(club, 'now', undefined, undefined, undefined, undefined, rules))));
+      const name = club === 'Hull City' ? 'Mohamed-Ali Cho' : 'Jarrad Branthwaite';
+      const holder = opening.squad.find(p => p.name === name)!;
+      const deal = renewContractWithRelegationTerms(opening, holder.id)!;
+      let state = loadCareer(JSON.stringify(deal))!;
+      const next = seeded(seed, () => {
+        while (state.week < state.calendar.length) {
+          const played = playNextEntry(state, { skipHalftime: true, noCoach: true }).state;
+          expect(played.week).toBeGreaterThan(state.week);
+          state = played;
+        }
+        expect(state.world!.championship.round).toBe(46);
+        expect(state.world!.championship.table.every(r => r.w + r.d + r.l === 46)).toBe(true);
+        if (modern) expect(state.championshipPlayoffs).toBeDefined();
+        const reviewed = finishSeason(state);
+        expect(reviewed.summary).toMatchObject({ position: finish, points });
+        return startNextSeason(reviewed.state);
+      });
+      const current = player(next, holder.id);
+      expect(next.leagueOverrides!.championship.includes(club)).toBe(finish >= 18);
+      expect(current.wage).toBe(wage);
+      expect(activeRelegationExit(next, current)).toBe(exit);
+    } finally {
+      registerLeagueOverrides(null);
+      clock.mockRestore();
+    }
   }, 30000);
 });

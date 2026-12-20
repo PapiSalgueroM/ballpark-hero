@@ -172,7 +172,10 @@ function reviewedGuideSentences(route, part, sentences) {
     'The Giants open at 54, because a starter on injured reserve still counts, so a Giants GM owes one cut before Week 1.',
     'The Giants start at 54 because the opening snapshot includes a reserve-listed starter on the game roster. A Giants GM needs one preseason cut before Week 1.',
   ));
-  if (route === '/club-manager' && part === 'rules') return [...sentences,
+  if (route === '/club-manager' && part === 'rules') return [...sentences.map(line => line.replace(
+    "The promotion playoffs, Serie B's playout and the French barrages aren't played, so it's a straight swap.",
+    "New careers starting in Spain in the current era promote the top two directly. Third plays sixth and fourth plays fifth. The semifinal winners play for the third spot. Each tie has two legs. The higher finisher hosts the return and advances if the aggregate stays level after extra time. New French careers in the current era include the Ligue 1 barrage. Earlier saves retain their original format. Serie B uses a direct exchange.",
+  )),
     'In Training, give one player Light or Double for the next paid week. Compare the fitness estimate before you choose how hard he trains.'];
   if (route === '/nba-my-career' && part === 'howToPlay') return [...sentences.map(line => line.replace(
     'Either request has a 50% chance of approval, and a decline costs up to four morale points.',
