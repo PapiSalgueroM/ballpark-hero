@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { readBallonVote } from '@/lib/soccerBallonHistory';
+import { useMemo, useState } from 'react';
+import { ballonVotesFor } from '@/lib/soccerBallonHistory';
 import type { BallonDorResult, CareerState, SeasonRecord } from '@/lib/soccerCareerEngine';
 import { BALLOT_HONOURS, calcBdorPoints, honourPoints } from '@/lib/soccerBallonVote';
 
@@ -127,20 +127,21 @@ export function BallonVoteReview({ night, season, expanded }: {
   );
 }
 
-function resultLabel(row: SeasonRecord) {
+function resultLabel(row: SeasonRecord, ballot?: BallonDorResult) {
   if (row.ballonDor) return 'Winner';
   if (row.ballonDorRank) return `#${row.ballonDorRank}`;
-  return row.ballonVote?.vote?.eligible ? 'Outside top 30' : 'Ineligible';
+  return ballot?.vote?.eligible ? 'Outside top 30' : 'Ineligible';
 }
 
-export function BallonVoteHistory({ career }: { career: Pick<CareerState, 'seasons' | 'pendingBallonDor'> }) {
+export function BallonVoteHistory({ career }: { career: Pick<CareerState, 'seasons' | 'pendingBallonDor' | 'ballonArchive'> }) {
   const [year, setYear] = useState<number>();
   const [open, setOpen] = useState(false);
+  const votes = useMemo(() => ballonVotesFor(career), [career]);
   const rows = career.seasons.filter(row => row.type === 'playing' && row.year !== career.pendingBallonDor?.year
-    && (row.ballonDor || row.ballonDorRank || readBallonVote(row))).reverse();
+    && (row.ballonDor || row.ballonDorRank || votes.has(row.year))).reverse();
   if (!rows.length) return null;
   const row = rows.find(r => r.year === year) ?? rows[0];
-  const night = open ? readBallonVote(row) : null;
+  const night = open ? votes.get(row.year) : null;
   const first = night?.nominees[0];
   return (
     <div className="mt-3 min-w-0 rounded-lg border border-amber-500/30 bg-card/60 px-3 text-xs">
@@ -154,17 +155,17 @@ export function BallonVoteHistory({ career }: { career: Pick<CareerState, 'seaso
           Award season
           <select className="mt-1 block min-h-11 w-full min-w-0 max-w-full truncate rounded-md border bg-background px-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
             value={row.year} onChange={event => setYear(Number(event.target.value))}>
-            {rows.map(r => <option key={r.year} value={r.year}>{r.year} · {resultLabel(r)} · {r.club}</option>)}
+            {rows.map(r => <option key={r.year} value={r.year}>{r.year} · {resultLabel(r, votes.get(r.year))} · {r.club}</option>)}
           </select>
         </label>
         {night && first ? <>
           <div className="break-words rounded-md bg-amber-500/10 p-2" aria-live="polite">
             <p className="font-bold">{row.year} winner · {first.isPlayer ? 'You' : first.name}</p>
             <p>{first.club} · {first.points} pts</p>
-            <p className="mt-1">Your finish · {resultLabel(row)} · {night.vote.competitive ? 'Competitive' : 'Standard'}</p>
+            <p className="mt-1">Your finish · {resultLabel(row, night)} · {night.vote.competitive ? 'Competitive' : 'Standard'}</p>
           </div>
           <BallonVoteReview key={row.year} night={night} season={row} expanded />
-        </> : <p className="pb-3">{row.year} · {resultLabel(row)}. This save has no detailed ballot for that season.</p>}
+        </> : <p className="pb-3">{row.year} · {resultLabel(row, night)}. This save has no detailed ballot for that season.</p>}
       </div>}
     </div>
   );

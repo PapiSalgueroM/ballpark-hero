@@ -90,8 +90,9 @@ try {
       const row = saved.seasons.at(-1);
       assert.equal(saved.pendingBallonDor, null);
       assert.equal(row.ballonDorRank, 4);
-      assert.deepEqual(row.ballonVote.vote, night.vote);
-      assert.deepEqual(row.ballonVote.nominees.map(n => n.points), night.nominees.map(n => n.points));
+      const ballot = engine.ballonVotesFor(saved).get(row.year);
+      assert.deepEqual(ballot.vote, night.vote);
+      assert.deepEqual(ballot.nominees.map(n => n.points), night.nominees.map(n => n.points));
       assert.deepEqual(errors, []);
       console.log(width, 'Fourth place, all nine comparisons, final scores and history after reload passed');
     } finally {

@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BallonVoteHistory, BallonVoteReview } from '@/components/soccer-career/BallonVoteReview';
-import { readBallonVote } from '@/lib/soccerBallonHistory';
+import { ballonVotesFor, readBallonVote } from '@/lib/soccerBallonHistory';
 import { parseSoccerCareerSave, serializeSoccerCareerSave } from '@/lib/soccerCareerSave';
 import {
   applyBdorSpeech, dismissBallonDor, FALLBACK_CLUBS, giveBdorSpeech, initCareer, repairCareer,
@@ -39,6 +39,14 @@ function ceremony(year = 2027, rank: number | null = 4): CareerState {
 }
 
 const finish = (career: CareerState) => dismissBallonDor(career, FALLBACK_CLUBS);
+function fullHistory() {
+  let state = finish(ceremony(1997, 11));
+  for (let year = 1998; year <= 2027; year++) {
+    const current = ceremony(year, year === 2027 ? 4 : 11);
+    state = finish({ ...current, seasons: [...state.seasons, ...current.seasons], ballonArchive: state.ballonArchive });
+  }
+  return state;
+}
 const open = () => fireEvent.click(screen.getByRole('button', { name: 'Ballon d’Or history' }));
 
 describe('Ballon d’Or history', () => {
@@ -50,7 +58,7 @@ describe('Ballon d’Or history', () => {
     const state = finish(queued);
     expect(JSON.stringify(queued)).toBe(original);
     expect(state.pendingBallonDor).toBeNull();
-    const vote = readBallonVote(state.seasons[0])!;
+    const vote = ballonVotesFor(state).get(2027)!;
     expect(vote.nominees[0]).not.toHaveProperty('generatedId');
     expect(vote.nominees[0].trophies).not.toBe(queued.pendingBallonDor!.nominees[0].trophies);
     view.rerender(<BallonVoteHistory career={state} />);
@@ -69,13 +77,16 @@ describe('Ballon d’Or history', () => {
   });
 
   it.each([0, 1] as const)('preserves a packed career and resets comparisons when changing season, version %i', version => {
-    const career = finish(ceremony(2027));
-    const past = Array.from({ length: 30 }, (_, i) => finish(ceremony(1997 + i, 11)).seasons[0]);
-    career.seasons = [...past, ...career.seasons];
+    const career = fullHistory();
+    expect(ballonVotesFor(career).size).toBe(31);
+    expect(career.ballonArchive).toHaveLength(3);
+    // This history now fits the plain envelope by itself. Include a long
+    // event log to exercise both versions of the compressed save reader.
+    career.events = ['Event '.repeat(10500)];
     const raw = serializeSoccerCareerSave(career, version);
     expect(raw).toContain('lz-string-utf16');
     const loaded = repairCareer(parseSoccerCareerSave(raw) as CareerState);
-    expect(loaded.seasons.map(readBallonVote)).toEqual(career.seasons.map(readBallonVote));
+    expect(ballonVotesFor(loaded)).toEqual(ballonVotesFor(career));
     render(<BallonVoteHistory career={loaded} />);
     open();
     const seasons = screen.getByRole('combobox', { name: 'Award season' });
@@ -87,24 +98,77 @@ describe('Ballon d’Or history', () => {
     expect(within(screen.getByLabelText('Compare your season with')).getAllByRole('option')).toHaveLength(10);
   });
 
+  it('isolates broken blocks and keeps other results when a later season is added', () => {
+    const state = fullHistory();
+    const before = ballonVotesFor(state);
+    const blocks = [...state.ballonArchive!];
+    blocks[1] = '1:broken';
+    blocks[2] = '2:unknown';
+    const next = ceremony(2028);
+    const after = finish({ ...next, seasons: [...state.seasons, ...next.seasons], ballonArchive: blocks });
+    expect(after.ballonArchive?.slice(0, 3)).toEqual(blocks);
+    expect(after.ballonArchive).toHaveLength(4);
+    const records = ballonVotesFor(after);
+    expect(records.size).toBe(13);
+    expect(records.get(2008)).toEqual(before.get(2008));
+    expect(records.has(2009)).toBe(false);
+    expect(records.get(2028)?.playerRank).toBe(4);
+    expect(after.seasons.find(row => row.year === 2009)?.ballonDorRank).toBe(11);
+    expect(ballonVotesFor(state)).toEqual(before);
+  });
+
+  it('reads legacy season ballots beside new records without migrating old fields or mixing namesakes', () => {
+    const old = finish(ceremony(2025));
+    const original = ballonVotesFor(old).get(2025)!;
+    const previous = { ...old.seasons[0], ballonVote: original, futureDetail: 15 };
+    const next = ceremony(2026);
+    const player = next.pendingBallonDor!.nominees[0];
+    const other = next.pendingBallonDor!.nominees[1];
+    Object.assign(player, { name: 'Álex', club: 'Paris', isCareerRival: true,
+      performance: { apps: 42, rating: 7.5, cleanSheets: 0 } });
+    Object.assign(other, { name: 'Álex', club: 'Málaga', performance: { apps: 39, rating: 8.5 } });
+    const state = finish({ ...next, seasons: [previous, ...next.seasons] });
+    const loaded = parseSoccerCareerSave(serializeSoccerCareerSave(state, 1)) as CareerState;
+    expect(loaded.seasons[0]).toEqual(previous);
+    const records = ballonVotesFor(loaded);
+    expect(records.get(2025)).toEqual(original);
+    expect(records.get(2026)?.nominees.slice(0, 2)).toEqual([player, other].map(({ generatedId, ...line }) => {
+      void generatedId;
+      return line;
+    }));
+    loaded.seasons[1].ballonDorRank = 3;
+    expect(ballonVotesFor(loaded).has(2026)).toBe(false);
+    expect(ballonVotesFor(loaded).get(2025)).toEqual(original);
+  });
+
+  it('falls back to the season for an oversized entry and preserves the compressed history', () => {
+    const older = finish(ceremony(2026));
+    const current = ceremony(2027);
+    current.pendingBallonDor!.nominees[5].name = 'Long '.repeat(10000);
+    const closed = finish({ ...current, seasons: [...older.seasons, ...current.seasons], ballonArchive: older.ballonArchive });
+    expect(closed.ballonArchive).toEqual(older.ballonArchive);
+    expect(ballonVotesFor(closed).size).toBe(2);
+    expect(closed.seasons[1].ballonVote?.nominees[5].name).toEqual(current.pendingBallonDor!.nominees[5].name);
+  });
+
   it('retains one result from either speech path without reapplying speech effects', () => {
     const queued = ceremony(2026, 1);
     const spoken = giveBdorSpeech(queued, 'tears');
     expect(spoken.pendingBallonDor!.speech).toBeDefined();
-    expect(readBallonVote(spoken.seasons[0])).toBeNull();
+    expect(ballonVotesFor(spoken).size).toBe(0);
     const closed = finish(spoken);
     const quick = applyBdorSpeech(ceremony(2026, 1), 'tears', FALLBACK_CLUBS);
-    expect(readBallonVote(closed.seasons[0])).toMatchObject({ playerRank: 1 });
-    expect(readBallonVote(closed.seasons[0])).not.toHaveProperty('speech');
-    expect(closed.seasons[0].ballonVote).toEqual(quick.seasons[0].ballonVote);
+    expect(ballonVotesFor(closed).get(2026)).toMatchObject({ playerRank: 1 });
+    expect(ballonVotesFor(closed).get(2026)).not.toHaveProperty('speech');
+    expect(ballonVotesFor(closed)).toEqual(ballonVotesFor(quick));
     expect(closed.popularity).toBe(spoken.popularity);
   });
 
   it('skips stale, non-ceremony and pre-breakdown votes and keeps their rank', () => {
     const old = ceremony();
     old.pendingBallonDor!.year--;
-    expect(readBallonVote(finish(old).seasons[0])).toBeNull();
-    expect(readBallonVote(finish({ ...ceremony(), phase: 'season_summary' }).seasons[0])).toBeNull();
+    expect(ballonVotesFor(finish(old)).size).toBe(0);
+    expect(ballonVotesFor(finish({ ...ceremony(), phase: 'season_summary' })).size).toBe(0);
     const basic = ceremony();
     delete basic.pendingBallonDor!.vote;
     const state = finish(basic);
@@ -119,7 +183,11 @@ describe('Ballon d’Or history', () => {
     const row = state.seasons[0];
     const view = render(<BallonVoteHistory career={{ ...state, pendingBallonDor: ceremony().pendingBallonDor }} />);
     expect(view.container).toBeEmptyDOMElement();
-    const bad = row.ballonVote!;
+    // The earlier save format stores an uncompressed ballot on the row.
+    const bad = ballonVotesFor(state).get(row.year)!;
+    delete state.ballonArchive;
+    row.ballonVote = bad;
+    expect(readBallonVote(row)).toEqual(bad);
     bad.nominees[3].points = 55;
     expect(readBallonVote(row)).toBeNull();
     Reflect.set(bad.nominees[0], 'club', {});

@@ -85,7 +85,7 @@ function sample(clubName, year) {
         const closed = engine.dismissBallonDor({ ...saved, phase: 'ballon_dor' }, engine.FALLBACK_CLUBS);
         const resumed = engine.repairCareer(saves.parseSoccerCareerSave(saves.serializeSoccerCareerSave(closed)));
         assert.equal(resumed.pendingBallonDor, null, label);
-        const history = resumed.seasons.at(-1).ballonVote;
+        const history = engine.ballonVotesFor(resumed).get(recorded.year);
         assert.ok(history, label + ' missing saved ballot');
         assert.deepEqual(history.vote, recorded.vote, label);
         assert.equal(history.playerPoints, recorded.playerPoints, label);

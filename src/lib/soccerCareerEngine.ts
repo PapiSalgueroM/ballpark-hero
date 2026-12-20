@@ -88,6 +88,7 @@ import { dressingRoomApps, soccerMoraleRating } from "./careerForm";
 /* Round 1525: the season awards, won against a field, only in the seasons they were given for. */
 import { readCareerPlayedLeague, recordedClubGoals } from './soccerCareerClubGoals';
 import { calcBdorPoints } from './soccerBallonVote';
+export { ballonVotesFor } from './soccerBallonHistory';
 import { archiveBallonVote, type RecordedBallot } from './soccerBallonHistory';
 import { soccerAwardWon, soccerField, type SoccerAwardSeason, type SoccerSeasonAward } from "./soccerSeasonAwards";
 /* Round 134: money stops being a number that only goes up. A savings account,
@@ -1059,6 +1060,8 @@ export interface CareerState {
   reflexes: number;
   overall: number;
   seasons: SeasonRecord[];
+  /** Completed voting records in bounded blocks. Earlier saves use the season row. */
+  ballonArchive?: string[];
   events: string[];
   /** Round 974: every finished season's log, oldest first. Optional: a save
       from before it starts its story from the season it loads. */

@@ -1,5 +1,5 @@
 import { beforeAll, expect, it } from 'vitest';
-import { isGeneratedBallonPool, type CareerState } from '@/lib/soccerCareerEngine';
+import { ballonVotesFor, isGeneratedBallonPool, type CareerState } from '@/lib/soccerCareerEngine';
 import { decodeSoccerCareerSave, isSoccerCareerSave, serializeSoccerCareerSave } from '@/lib/soccerCareerSave';
 import { copy, nextNight, poolNight, type Saved } from '@/test/helpers/ballonPoolDrive';
 
@@ -31,10 +31,31 @@ it('adds a named goalkeeper and two fullbacks without changing the original regi
 
   const next = nextNight(first, 123).value;
   expect(next.generatedBallonPool.defensiveEntries).toEqual(pool.defensiveEntries);
-  const peers = [...first.pendingBallonDor.nominees, ...next.pendingBallonDor.nominees].filter(n => n.generatedDefenderSeed !== undefined);
+  // Registration doesn't guarantee a top-ten result. Follow the same
+  // career through the first replacement and check all three roles, with
+  // the same seasons and draws as the original uncompressed save.
+  const years = [first, next];
+  for (const seed of [124, 125, 126, 127, 128, 129, 130, 131]) {
+    years.push(nextNight(years.at(-1)!, seed).value);
+  }
+  const peers = years.flatMap(state => state.pendingBallonDor.nominees
+    .filter((n: Saved) => n.generatedDefenderSeed !== undefined)
+    .map((n: Saved) => ({ n, state })));
   expect(peers.length).toBeGreaterThan(0);
-  for (const n of peers) {
-    const registered = pool.defensiveEntries.find((e: Saved) => e.seed === n.generatedDefenderSeed);
+  expect(new Set(peers.map(({ n }) => n.position))).toEqual(new Set(['GK', 'LB', 'RB']));
+  expect(years.at(-1)!.generatedBallonPool.defensiveEntries.slice(0, 3)).toEqual(pool.defensiveEntries);
+  const archive = ballonVotesFor(years.at(-1)! as CareerState);
+  for (const state of years.slice(0, -1)) {
+    const { year, nominees } = state.pendingBallonDor;
+    expect(archive.get(year)?.nominees).toEqual(nominees.map((line: Saved) => {
+      const { generatedId, generatedAge, generatedDefenderSeed, ...shown } = line;
+      void generatedId; void generatedAge; void generatedDefenderSeed;
+      return shown;
+    }));
+  }
+  for (const { n, state } of peers) {
+    const registered = state.generatedBallonPool.defensiveEntries.find((e: Saved) => e.seed === n.generatedDefenderSeed);
+    expect(registered).toBeDefined();
     expect(n).toMatchObject({ name: registered.name, club: registered.club, position: registered.position });
     expect(n.performance.apps).toBeGreaterThanOrEqual(28);
     expect(n.performance.cleanSheets).toBeLessThanOrEqual(n.performance.apps);

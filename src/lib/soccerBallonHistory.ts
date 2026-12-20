@@ -1,3 +1,4 @@
+import { packBallots, unpackBallots } from './soccerBallonArchive';
 import type { BallonDorNominee, BallonDorResult, CareerState, SeasonRecord } from './soccerCareerEngine';
 import { calcBdorPoints } from './soccerBallonVote';
 
@@ -47,12 +48,32 @@ export function readBallonVote(row: SeasonRecord): RecordedBallot | null {
   return night?.rules === 1 && matches(row, night) ? night : null;
 }
 
+type History = Pick<CareerState, 'seasons' | 'ballonArchive'>;
+
+export function ballonVotesFor(career: History): Map<number, RecordedBallot> {
+  const results = new Map<number, RecordedBallot>();
+  const rows = new Map(career.seasons.map(row => [row.year, row]));
+  for (const row of career.seasons) {
+    const vote = readBallonVote(row);
+    if (vote) results.set(row.year, vote);
+  }
+  if (Array.isArray(career.ballonArchive)) {
+    for (const block of career.ballonArchive.slice(0, rows.size)) {
+      for (const ballot of unpackBallots(block) ?? []) {
+        const row = rows.get(ballot.year);
+        if (row && !results.has(row.year) && matches(row, ballot)) results.set(row.year, ballot);
+      }
+    }
+  }
+  return results;
+}
+
 /** Called on the new state, at the point where both ceremony paths dismiss
  * the pending night. Keep the comparison, leave out speech and generator data. */
 export function archiveBallonVote(state: CareerState) {
   const row = state.seasons.at(-1);
   const night = state.pendingBallonDor;
-  if (state.phase !== 'ballon_dor' || !row || !matches(row, night) || readBallonVote(row)) return;
+  if (state.phase !== 'ballon_dor' || !row || !matches(row, night) || ballonVotesFor(state).has(row.year)) return;
   const { year, playerPoints, playerRank, playerNominated, vote } = night;
   const ballonVote: RecordedBallot = {
     rules: 1, year, playerRank, playerPoints, playerNominated,
@@ -65,5 +86,20 @@ export function archiveBallonVote(state: CareerState) {
       ...(n.isCareerRival && { isCareerRival: true }),
     })),
   };
-  state.seasons = [...state.seasons.slice(0, -1), { ...row, ballonVote }];
+  const existing = state.ballonArchive ?? [];
+  if (Array.isArray(existing) && existing.length < state.seasons.length) {
+    const last = existing.at(-1);
+    const previous = unpackBallots(last);
+    // Rewrite only a known, losslessly decoded block. Keep older, damaged
+    // or future-format bytes intact and start a separate block instead.
+    const append = previous && packBallots(previous) === last
+      ? packBallots([...previous, ballonVote]) : null;
+    const packed = append ?? packBallots([ballonVote]);
+    if (packed) {
+      state.ballonArchive = [...(append ? existing.slice(0, -1) : existing), packed];
+      return;
+    }
+  }
+  // Preserve a detailed vote even for a save with an unusable archive.
+  if (!row.ballonVote) state.seasons = [...state.seasons.slice(0, -1), { ...row, ballonVote }];
 }
