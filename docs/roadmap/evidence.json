@@ -79,7 +79,7 @@
     ],
     "state": "Partial",
     "evidence": "src/test/reportSteps.test.tsx",
-    "detail": "Players can add steps, expected result and frequency in game and in the footer. Both delivery paths respect removal and category changes. Typed details stay in the message when diagnostics are off. Reviewers can filter and search the steps. With details enabled, the admin queue can show the latest Soccer Career progression attempt and current decision, Club Manager search counts and window status, the active screen and save warnings for NBA, NFL, MLB and NHL My Career, Squad Deal position and case counts, and the current panel, last match action and storage warning for both Aussie Rules modes. Check remaining games and the published relay. These details cannot recover the original reports."
+    "detail": "Players can add steps, expected result and frequency in game and in the footer. Both delivery paths respect removal and category changes. Typed details stay in the message when diagnostics are off. Reviewers can filter and search the steps. With details enabled, the admin queue can show the latest Soccer Career progression attempt and current decision, Club Manager search counts and window status, the active screen and save warnings for NBA, NFL, MLB and NHL My Career, Squad Deal position and case counts, and the current panel, last match action and storage warning for both Aussie Rules modes. A visible Classic Soccer Grid or Hockey Grid review can include the cell, both clues, ruling and a recognized roster entry. Unmatched free text and checker messages stay out. Check remaining games and the published relay. These details cannot recover the original reports."
   },
   {
     "ids": [
@@ -154,7 +154,7 @@
     ],
     "state": "Local tests",
     "evidence": "src/test/adminReportSearch.test.tsx",
-    "detail": "Filter all submissions by New York dates. After the reopen migration, isolate earlier reports last reopened in the window, including reclosed cases. Show counts before and after grouping linked duplicates. Older reopening history remains unknown. Passed 51 queue and three date tests. A concurrent status or priority change prevents the stale update, including on older schemas. Phone and desktop checks used fictional reports."
+    "detail": "Filter all submissions by New York dates. After the reopen migration, isolate earlier reports last reopened in the window, including reclosed cases. Show counts before and after grouping linked duplicates. Older reopening history remains unknown. Reviewers can narrow the list to one exact script location and then return to all error references. All 52 queue tests passed across runs, including a separate sign-in rerun. A concurrent status or priority change prevents the stale update, including on older schemas. Phone and desktop checks used fictional reports."
   },
   {
     "ids": [
@@ -194,7 +194,7 @@
     ],
     "state": "Partial",
     "evidence": "src/test/soccerBallonHistory.test.tsx",
-    "detail": "The Soccer Career Trophy Cabinet preserves completed votes for winners, other finalists and missed shortlists. Old results stay intact without inventing missing nominees. Tests include 31 seasons and both save formats. In 96 careers all 1,825 ballots and ten finalists per ballot matched after a compact save and reload. Reconcile the other awards and retirement totals."
+    "detail": "The Soccer Career Trophy Cabinet preserves completed votes for winners, other finalists and missed shortlists. Old results stay intact without inventing missing nominees. Tests include 31 seasons and both save formats. In 96 careers all 1,825 ballots and ten finalists per ballot matched after a compact save and reload. A separate score calculation verified 720 votes including 29 fourth places. All six players who led every rival in goals, assists and title count won. Reconcile the other awards and retirement totals."
   },
   {
     "ids": [
@@ -599,5 +599,37 @@
     "state": "Partial",
     "evidence": "scripts/qa/soccerOpeningCupBrowser.mjs",
     "detail": "Choose where to aim when selected for the fifth kick in the Community Shield or German Supercup. The saved choice changes conversion odds against the keeper. The same 1–1 match finished 5–3 or 7–8 on penalties in browser tests. A permanent penalty style remains open."
+  },
+  {
+    "ids": [
+      "X012.3"
+    ],
+    "state": "Local tests",
+    "evidence": "src/test/reportFailure.test.tsx",
+    "detail": "Copy the error class and bundled script location from the recovery screen. If the browser blocks copying, select the code for manual copying. Report opens the existing form and sends nothing automatically. The admin queue distinguishes a general error class from an exact frame."
+  },
+  {
+    "ids": [
+      "X109.4"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/hockeyGridReview.test.tsx",
+    "detail": "Hockey Grid distinguishes missing row, column, neither and split namesake matches. Classic Soccer Grid recognizes a specific failed clue only from a matching record response. Check remaining grid and connections games."
+  },
+  {
+    "ids": [
+      "X109.6"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/gridAnswerReview.test.tsx",
+    "detail": "Classic Soccer Grid and Hockey Grid explain the last ruling, both clues and the impact on guesses. Further work includes source evidence and category reasoning in Connections."
+  },
+  {
+    "ids": [
+      "D74.5"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/gridAnswerReview.test.tsx",
+    "detail": "Timed Classic Soccer Grid retains the last failed attempt until another selection, settings change or overtime. Network and malformed decisions keep a free retry. Keep broader timed game history open."
   }
 ]
