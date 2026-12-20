@@ -15,6 +15,7 @@ import PageSeo from '@/components/seo/PageSeo';
 import GameSeoContent from '@/components/seo/GameSeoContent';
 import { HubTiles, HubPanelHeader, type HubTile } from '@/components/hub/HubTiles';
 import { ConfettiBurst, CelebrationStyles } from '@/components/club-manager/Celebration';
+import { useRulesDialog } from '@/hooks/useRulesDialog';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
 import { useIdleArena } from '@/hooks/useIdleArena';
 import { OVERLAY_ABOVE_BANNER, boxInsideOverlay } from '@/components/game/aboveConsentBanner';
@@ -37,6 +38,7 @@ const IdleArena = () => {
   const [panel, setPanel] = useState<Panel>(null);
   const [mode, setMode] = useState<BuyMode>(1);
   const [showHelp, setShowHelp] = useState(fresh);
+  const help = useRulesDialog(setShowHelp);
   const [confirmLift, setConfirmLift] = useState(false);
   /* Round 957: spending trophies cannot be undone, so a perk takes two taps
      the way the lift does */
@@ -149,7 +151,7 @@ const IdleArena = () => {
               {s.trophies > 0 && <><Trophy className="w-3 h-3 text-gold" /> <span className="text-gold font-bold">{s.trophies} trophies, +{Math.round(s.trophies * TROPHY_BONUS * 100)}%</span></>}
               {s.trophies === 0 && <span>run {s.runs + 1}</span>}
             </span>
-            <button onClick={() => setShowHelp(true)} className="inline-flex items-center gap-1 px-2 py-2 transition-colors hover:text-foreground">
+            <button ref={help.trigger} aria-haspopup="dialog" onClick={() => setShowHelp(true)} className="inline-flex items-center gap-1 px-2 py-2 transition-colors hover:text-foreground">
               <HelpCircle className="w-3.5 h-3.5" /> How it works
             </button>
           </div>
@@ -471,10 +473,10 @@ const IdleArena = () => {
 
       {showHelp && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" style={OVERLAY_ABOVE_BANNER}>
-          <div className="max-w-md w-full rounded-2xl border border-border bg-card p-5 overflow-y-auto" style={boxInsideOverlay('85vh')} role="dialog" aria-modal="true" aria-label="How Idle Arena works">
+          <div className="max-w-md w-full rounded-2xl border border-border bg-card p-5 overflow-y-auto" style={boxInsideOverlay('85vh')} {...help.dialog} role="dialog" aria-modal="true" aria-label="How Idle Arena works">
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-xl font-bold text-primary font-display">HOW IT WORKS</h2>
-              <button onClick={() => setShowHelp(false)} className="p-2 text-muted-foreground hover:text-foreground" aria-label="Close the rules">
+              <button onClick={help.close} className="min-h-11 min-w-11 grid place-items-center text-muted-foreground hover:text-foreground" aria-label="Close the rules">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -496,7 +498,7 @@ const IdleArena = () => {
               <p className="text-xs">Nobody in this arena is real. The squad is a cast of archetypes, so there are no stats to check and nothing to argue about, just the number.</p>
             </div>
             <button
-              onClick={() => setShowHelp(false)}
+              onClick={help.close}
               className="mt-4 w-full py-3 min-h-[44px] bg-primary text-primary-foreground rounded-xl font-semibold hover:opacity-90 transition-opacity"
             >
               Start tapping

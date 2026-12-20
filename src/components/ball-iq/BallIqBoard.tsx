@@ -56,9 +56,19 @@ export function BallIqBoard() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-xl px-4 py-16 text-center">
-        <div className="mx-auto h-6 w-40 animate-pulse rounded bg-muted" />
-        <p data-no-prerender className="mt-4 text-sm text-muted-foreground">Setting the test…</p>
+      <div className="mx-auto max-w-xl px-4 py-8" aria-busy="true">
+        <p data-no-prerender role="status" className="mb-4 text-sm text-muted-foreground">Setting the test…</p>
+        <div aria-hidden="true" className="motion-safe:animate-pulse">
+          <div className="mb-2 h-5 w-40 rounded bg-muted" />
+          <div className="mb-4 h-1.5 rounded-full bg-muted" />
+          <div className="rounded-2xl border border-border bg-card p-6">
+            <div className="mx-auto h-4 w-24 rounded bg-muted" />
+            <div className="mt-3 h-14 rounded bg-muted" />
+            <div className="mt-6 space-y-2">
+              {[0, 1, 2, 3].map(i => <div key={i} className="h-12 rounded-xl bg-muted" />)}
+            </div>
+          </div>
+        </div>
       </div>
     );
   }

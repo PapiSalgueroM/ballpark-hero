@@ -7,7 +7,7 @@ Updated 20 December 2026. Work is in progress on [player feedback and careers](h
 The [combined roadmap](docs/IMPLEMENTATION-ROADMAP.md) uses December as the primary specification. Preserve all additional requirements and examples in [August](docs/MASTER-BUILD-SPEC-2026-08.md). The [previous checklist](docs/MASTER-PROGRESS.md) retains earlier assessments. Verify each one against the running product and the current code before counting it as complete.
 
 - [x] Index all 35 December chapters, 1,447 action IDs and 118 group checks. Cross-reference all 361 August sections across 50 areas.
-- [x] Keep the original IDs on 1,436 action rows. Link 56 reviewed August ranges to specific actions. Similar names in unrelated sports remain separate.
+- [x] Keep the original IDs on 1,436 action rows. Link 68 reviewed August ranges to specific actions. Similar names in unrelated sports remain separate.
 - [ ] Finish the detailed overlap review. Area assignments preserve access to the complete source sections. They do not settle equivalence between individual requirements.
 - [x] Generate the [route inventory](docs/roadmap/routes.md) from the router and registry. This branch has 199 routes, 137 listed games and five more direct game routes. The combined tree adds Career Hub, bringing it to 200 routes and 138 listed games.
 - [ ] Check every route and mode for entry, active play, decisions, results, replay, recovery, data ownership, analytics, consent and ads. Test phone and desktop layouts.
@@ -69,6 +69,13 @@ Run [the international simulation](scripts/simInternational.mjs) with `node scri
 - [x] Checked active Soccer Career ad placements at 390, 1280, 1366 and 1920 pixels using simulated requests. Opening a blocking dialog removed previously shown placements, and closing it did not request duplicate impressions. Repeated the 1920-pixel run separately after a click timeout during the build. Ad delivery and consent code are unchanged.
 - [x] Validated the regenerated roadmap against the December source and exercised the roadmap and private review at 360 and 1366 pixels. Individual evidence is recorded as partial wherever another game, real account or affected device still needs checking.
 - [ ] Verify the published experience, including recovery on the original devices, ad clearance, hosted workflow results and report delivery. Save-retry, contract-review and career-grid checks now expect bundled fonts. Check their complete browser runs in GitHub Actions.
+
+## Rules, loading and ad placement
+
+- [x] Idle Arena and Wonderkid Factory now move focus inside the rules when they open. Tab wraps between Close and Play, Escape dismisses the instructions and keyboard focus returns to How it works. Ball IQ reserves four answer rows during loading and respects reduced motion.
+- [x] All 27 tests in four files passed for the rules, Ball IQ scoring and restoration, academy first team and Idle Arena perks. The combined production build transformed 4,165 modules and inlined assets into 186 snapshots. The affected TypeScript files and dependencies passed.
+- [x] A focused Chromium replay passed the three pages at 320, 390, 1280, 1366 and 1920 pixels. It used the catalog checks for ad requests, allocation, clearance and scrolling with a simulated publisher. Retested reopening both dialogs, tabbing in both directions, Escape and focus restoration. No ad code, placement IDs or consent settings changed.
+- [ ] Repeat the entire hosted catalog sweep and check the affected paths under more network conditions. A local replay cannot measure live inventory or guarantee behavior in every layout.
 
 ## Earlier local checks
 

@@ -180,5 +180,13 @@
     "state": "Local tests",
     "evidence": "src/test/reportDuplicates.test.tsx",
     "detail": "A reviewer can search across games, link a duplicate to an original and follow both directions without losing notes or submissions. Reopening detaches the link and retains its history. Reject stale updates, chains and self-links. Requires the references migration."
+  },
+  {
+    "ids": [
+      "X011.8"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/rulesKeyboard.test.tsx",
+    "detail": "Wonderkid Factory and Idle Arena keep keyboard focus inside the first-visit rules. Escape, the close button and the play button return focus to How it works. The Soccer Career copy dialog restores focus on cancel. Continue the check across other games."
   }
 ]

@@ -54,5 +54,17 @@
   {"section":"56","lines":"1872-1873","related":["D03.2"],"check":"Offer a national team job in Club Manager only when international management is enabled."},
   {"section":"D85","lines":"6115","related":["D21.3","D21.4"],"check":"Apply the life event requirements to a national selection, including the decision and club consequences."},
   {"section":"D90","lines":"6175-6182","related":["X024.8","X034.6","X033.8"],"check":"Reconcile games, goals, assists, trophies, awards, clubs and national records with the retirement summary."},
-  {"section":"D90","lines":"6183-6187","related":["X024.8","D22.4"],"check":"Keep wealth, fan reputation and rivalries in the career summary alongside sporting highlights."}
+  {"section":"D90","lines":"6183-6187","related":["X024.8","D22.4"],"check":"Keep wealth, fan reputation and rivalries in the career summary alongside sporting highlights."},
+  {"section":"95","lines":"2734-2738","related":["D83.5","D83.6"],"check":"Check text resizing and alternatives to dragging on portrait phones, useful landscape views, tablets and desktops."},
+  {"section":"95","lines":"2740-2744","related":["X011.6","X011.8"],"check":"Keep targets large enough to tap and label every control. Critical actions must work without a keyboard or hover."},
+  {"section":"95","lines":"2745","related":["D07.1","D07.6"],"check":"Keep row names and comparison controls available when tables scroll on narrow screens."},
+  {"section":"96","lines":"2752-2755","related":["X011.1","X011.8"],"check":"Test keyboard navigation, visible focus, actual buttons and the names announced by a screen reader."},
+  {"section":"96","lines":"2756-2757","related":["D83.3","X010.5"],"check":"Keep outcomes understandable without color or animation, including loading and answer feedback."},
+  {"section":"96","lines":"2758","related":["D07.2","D07.6"],"check":"Announce column headers, sort direction and selection in comparison tables."},
+  {"section":"96","lines":"2759","related":["X011.8"],"check":"Check entry, backward and forward tabbing, Escape, the close button and focus after leaving each dialog."},
+  {"section":"96","lines":"2760-2761","related":["D83.4","X010.5"],"check":"Check readable contrast in both themes and equivalent text for important sound or video."},
+  {"section":"96","lines":"2763","related":["D83.3"],"check":"When motion is reduced, leave the result, next action and all timing choices available."},
+  {"section":"D51","lines":"5576-5580","related":["D83.3","X011.8"],"check":"Apply keyboard, accessible name, focus and motion checks in each game."},
+  {"section":"D51","lines":"5581-5583","related":["D83.5","X012.2","X012.5"],"check":"Read errors at increased text size, announce the affected action and keep touch recovery controls reachable."},
+  {"section":"D51","lines":"5585","related":["X011.4"],"check":"For reflex games, review a non-reflex option where feasible and document which decisions can be preserved."}
 ]

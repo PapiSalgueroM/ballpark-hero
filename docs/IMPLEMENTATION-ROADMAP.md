@@ -895,10 +895,10 @@ August [95 · Mobile](MASTER-BUILD-SPEC-2026-08.md#L2732) · [96 · Accessibilit
 
 - [ ] [D83.1](roadmap/december-index.txt#L610) Remap shortcuts
 - [ ] [D83.2](roadmap/december-index.txt#L611) Toggle sound separately
-- [ ] [D83.3](roadmap/december-index.txt#L612) Reduce motion
-- [ ] [D83.4](roadmap/december-index.txt#L613) Use high contrast
-- [ ] [D83.5](roadmap/december-index.txt#L614) Scale text
-- [ ] [D83.6](roadmap/december-index.txt#L615) Replace drag with menu
+- [ ] [D83.3](roadmap/december-index.txt#L612) Reduce motion · [August 96 L2756-2757](MASTER-BUILD-SPEC-2026-08.md#L2756-L2757) · [August 96 L2763](MASTER-BUILD-SPEC-2026-08.md#L2763) · [August D51 L5576-5580](MASTER-BUILD-SPEC-2026-08.md#L5576-L5580)
+- [ ] [D83.4](roadmap/december-index.txt#L613) Use high contrast · [August 96 L2760-2761](MASTER-BUILD-SPEC-2026-08.md#L2760-L2761)
+- [ ] [D83.5](roadmap/december-index.txt#L614) Scale text · [August 95 L2734-2738](MASTER-BUILD-SPEC-2026-08.md#L2734-L2738) · [August D51 L5581-5583](MASTER-BUILD-SPEC-2026-08.md#L5581-L5583)
+- [ ] [D83.6](roadmap/december-index.txt#L615) Replace drag with menu · [August 95 L2734-2738](MASTER-BUILD-SPEC-2026-08.md#L2734-L2738)
 
 ### X010 · Accessibility
 
@@ -908,7 +908,7 @@ Check — No essential cue depends solely on movement or sound.
 - [ ] [X010.2](roadmap/december-index.txt#L715) Disable flashing
 - [ ] [X010.3](roadmap/december-index.txt#L716) Choose color-safe kits
 - [ ] [X010.4](roadmap/december-index.txt#L717) Adjust commentary speed
-- [ ] [X010.5](roadmap/december-index.txt#L718) Enable text event cues
+- [ ] [X010.5](roadmap/december-index.txt#L718) Enable text event cues · [August 96 L2756-2757](MASTER-BUILD-SPEC-2026-08.md#L2756-L2757) · [August 96 L2760-2761](MASTER-BUILD-SPEC-2026-08.md#L2760-L2761)
 - [ ] [X010.6](roadmap/december-index.txt#L719) Mute crowd
 - [ ] [X010.7](roadmap/december-index.txt#L720) Test sound levels
 - [ ] [X010.8](roadmap/december-index.txt#L721) Reset one preference
@@ -917,24 +917,24 @@ Check — No essential cue depends solely on movement or sound.
 
 Check — Keyboard users can finish every roster task.
 
-- [ ] [X011.1](roadmap/december-index.txt#L724) Inspect shortcuts
+- [ ] [X011.1](roadmap/december-index.txt#L724) Inspect shortcuts · [August 96 L2752-2755](MASTER-BUILD-SPEC-2026-08.md#L2752-L2755)
 - [ ] [X011.2](roadmap/december-index.txt#L725) Disable single-key actions
 - [ ] [X011.3](roadmap/december-index.txt#L726) Swap controller prompts where supported
-- [ ] [X011.4](roadmap/december-index.txt#L727) Adjust hold timing
+- [ ] [X011.4](roadmap/december-index.txt#L727) Adjust hold timing · [August D51 L5585](MASTER-BUILD-SPEC-2026-08.md#L5585)
 - [ ] [X011.5](roadmap/december-index.txt#L728) Cancel drag with Escape
-- [ ] [X011.6](roadmap/december-index.txt#L729) Move by menu
+- [ ] [X011.6](roadmap/december-index.txt#L729) Move by menu · [August 95 L2740-2744](MASTER-BUILD-SPEC-2026-08.md#L2740-L2744)
 - [ ] [X011.7](roadmap/december-index.txt#L730) Undo lineup edit
-- [ ] [X011.8](roadmap/december-index.txt#L731) Restore focus after popup
+- [ ] [X011.8](roadmap/december-index.txt#L731) Restore focus after popup · [August 95 L2740-2744](MASTER-BUILD-SPEC-2026-08.md#L2740-L2744) · [August 96 L2752-2755](MASTER-BUILD-SPEC-2026-08.md#L2752-L2755) · [August 96 L2759](MASTER-BUILD-SPEC-2026-08.md#L2759) · [August D51 L5576-5580](MASTER-BUILD-SPEC-2026-08.md#L5576-L5580) · [Partial](../src/test/rulesKeyboard.test.tsx) — Wonderkid Factory and Idle Arena keep keyboard focus inside the first-visit rules. Escape, the close button and the play button return focus to How it works. The Soccer Career copy dialog restores focus on cancel. Continue the check across other games.
 
 ### X012 · System messages
 
 Check — A repeated request creates one result.
 
 - [ ] [X012.1](roadmap/december-index.txt#L734) See autosave status · [August 128 L3368-3371](MASTER-BUILD-SPEC-2026-08.md#L3368-L3371)
-- [ ] [X012.2](roadmap/december-index.txt#L735) Retry failed write
+- [ ] [X012.2](roadmap/december-index.txt#L735) Retry failed write · [August D51 L5581-5583](MASTER-BUILD-SPEC-2026-08.md#L5581-L5583)
 - [ ] [X012.3](roadmap/december-index.txt#L736) Copy anonymous error code
 - [ ] [X012.4](roadmap/december-index.txt#L737) Dismiss success toast
-- [ ] [X012.5](roadmap/december-index.txt#L738) Expand rules error
+- [ ] [X012.5](roadmap/december-index.txt#L738) Expand rules error · [August D51 L5581-5583](MASTER-BUILD-SPEC-2026-08.md#L5581-L5583)
 - [ ] [X012.6](roadmap/december-index.txt#L739) Reopen last notice
 - [ ] [X012.7](roadmap/december-index.txt#L740) Review conflict versions · [August 129 L3386-3390](MASTER-BUILD-SPEC-2026-08.md#L3386-L3390)
 - [ ] [X012.8](roadmap/december-index.txt#L741) Retry offline queue · [August 129 L3386-3390](MASTER-BUILD-SPEC-2026-08.md#L3386-L3390) · [August 129 L3392-3394](MASTER-BUILD-SPEC-2026-08.md#L3392-L3394)
@@ -947,12 +947,12 @@ August [13 · Profile system](MASTER-BUILD-SPEC-2026-08.md#L609) · [39 · Squad
 
 ### D07 · Tables
 
-- [ ] [D07.1](roadmap/december-index.txt#L78) Pin player names
-- [ ] [D07.2](roadmap/december-index.txt#L79) Sort by two fields
+- [ ] [D07.1](roadmap/december-index.txt#L78) Pin player names · [August 95 L2745](MASTER-BUILD-SPEC-2026-08.md#L2745)
+- [ ] [D07.2](roadmap/december-index.txt#L79) Sort by two fields · [August 96 L2758](MASTER-BUILD-SPEC-2026-08.md#L2758)
 - [ ] [D07.3](roadmap/december-index.txt#L80) Switch totals to rates
 - [ ] [D07.4](roadmap/december-index.txt#L81) Set minimum sample
 - [ ] [D07.5](roadmap/december-index.txt#L82) Save a custom view
-- [ ] [D07.6](roadmap/december-index.txt#L83) Compare selected rows
+- [ ] [D07.6](roadmap/december-index.txt#L83) Compare selected rows · [August 95 L2745](MASTER-BUILD-SPEC-2026-08.md#L2745) · [August 96 L2758](MASTER-BUILD-SPEC-2026-08.md#L2758)
 
 ### X004 · Player drawer
 
@@ -2723,7 +2723,16 @@ Keep older criteria open until their behavior has been verified. Historical asse
 - [ ] [93 · Home / game design system](MASTER-BUILD-SPEC-2026-08.md#L2690-L2712)
 - [ ] [94 · Performance](MASTER-BUILD-SPEC-2026-08.md#L2713-L2731)
 - [ ] [95 · Mobile](MASTER-BUILD-SPEC-2026-08.md#L2732-L2748)
+  - [L2734-2738](MASTER-BUILD-SPEC-2026-08.md#L2734-L2738) · D83.5 / D83.6 — Check text resizing and alternatives to dragging on portrait phones, useful landscape views, tablets and desktops.
+  - [L2740-2744](MASTER-BUILD-SPEC-2026-08.md#L2740-L2744) · X011.6 / X011.8 — Keep targets large enough to tap and label every control. Critical actions must work without a keyboard or hover.
+  - [L2745](MASTER-BUILD-SPEC-2026-08.md#L2745) · D07.1 / D07.6 — Keep row names and comparison controls available when tables scroll on narrow screens.
 - [ ] [96 · Accessibility](MASTER-BUILD-SPEC-2026-08.md#L2749-L2766)
+  - [L2752-2755](MASTER-BUILD-SPEC-2026-08.md#L2752-L2755) · X011.1 / X011.8 — Test keyboard navigation, visible focus, actual buttons and the names announced by a screen reader.
+  - [L2756-2757](MASTER-BUILD-SPEC-2026-08.md#L2756-L2757) · D83.3 / X010.5 — Keep outcomes understandable without color or animation, including loading and answer feedback.
+  - [L2758](MASTER-BUILD-SPEC-2026-08.md#L2758) · D07.2 / D07.6 — Announce column headers, sort direction and selection in comparison tables.
+  - [L2759](MASTER-BUILD-SPEC-2026-08.md#L2759) · X011.8 — Check entry, backward and forward tabbing, Escape, the close button and focus after leaving each dialog.
+  - [L2760-2761](MASTER-BUILD-SPEC-2026-08.md#L2760-L2761) · D83.4 / X010.5 — Check readable contrast in both themes and equivalent text for important sound or video.
+  - [L2763](MASTER-BUILD-SPEC-2026-08.md#L2763) · D83.3 — When motion is reduced, leave the result, next action and all timing choices available.
 - [ ] [97 · Animation system](MASTER-BUILD-SPEC-2026-08.md#L2767-L2788)
 - [ ] [98 · Card art system](MASTER-BUILD-SPEC-2026-08.md#L2789-L2817)
 - [ ] [99 · Sports Bingo + Draft + Cards shared data](MASTER-BUILD-SPEC-2026-08.md#L2818-L2833)
@@ -2892,6 +2901,9 @@ Keep older criteria open until their behavior has been verified. Historical asse
 - [ ] [D49 · Performance budget](MASTER-BUILD-SPEC-2026-08.md#L5537-L5550)
 - [ ] [D50 · Game engine code split](MASTER-BUILD-SPEC-2026-08.md#L5551-L5573)
 - [ ] [D51 · Accessibility acceptance](MASTER-BUILD-SPEC-2026-08.md#L5574-L5588)
+  - [L5576-5580](MASTER-BUILD-SPEC-2026-08.md#L5576-L5580) · D83.3 / X011.8 — Apply keyboard, accessible name, focus and motion checks in each game.
+  - [L5581-5583](MASTER-BUILD-SPEC-2026-08.md#L5581-L5583) · D83.5 / X012.2 / X012.5 — Read errors at increased text size, announce the affected action and keep touch recovery controls reachable.
+  - [L5585](MASTER-BUILD-SPEC-2026-08.md#L5585) · X011.4 — For reflex games, review a non-reflex option where feasible and document which decisions can be preserved.
 - [ ] [D52 · Moderation system](MASTER-BUILD-SPEC-2026-08.md#L5589-L5609)
 - [ ] [D53 · Reserved names](MASTER-BUILD-SPEC-2026-08.md#L5610-L5624)
 - [ ] [D54 · Friend system](MASTER-BUILD-SPEC-2026-08.md#L5625-L5642)
