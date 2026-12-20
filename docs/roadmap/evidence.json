@@ -154,7 +154,7 @@
     ],
     "state": "Local tests",
     "evidence": "src/test/adminReportSearch.test.tsx",
-    "detail": "Filter all submissions by New York dates. After the reopen migration, isolate earlier reports last reopened in the window, including reclosed cases. Show counts before and after grouping linked duplicates. Older reopening history remains unknown. Passed 45 queue and date tests plus phone and desktop checks with fictional data."
+    "detail": "Filter all submissions by New York dates. After the reopen migration, isolate earlier reports last reopened in the window, including reclosed cases. Show counts before and after grouping linked duplicates. Older reopening history remains unknown. Passed 46 queue and three date tests, including concurrent priority edits. Phone and desktop checks used fictional reports."
   },
   {
     "ids": [
@@ -479,5 +479,109 @@
     "state": "Partial",
     "evidence": "src/test/usCareerReports1569.test.tsx",
     "detail": "After a completed season, MLB players can retire from the hub, an extension offer or free agency. Cancelling preserves the offer. Confirming records the last year, keeps the season and opens coaching after reload. Check more sports and the subsequent coaching career separately."
+  },
+  {
+    "ids": [
+      "D28.5"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerTransferBank.test.tsx",
+    "detail": "Club Manager retains sale proceeds and adjusts the summer grant. Its opening statement separates loan option income and transfer add-ons even when later news hides both. Reload preserved the balance and precise amounts. Other revenue lines and daily, weekly and monthly forecasts need separate checks."
+  },
+  {
+    "ids": [
+      "D34.1"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerTransferInstalments.test.ts",
+    "detail": "The seller quotes a price before personal terms. Cash and a guaranteed payment count at their stated values. Verify the complete history of bids, counteroffers and club relationships separately."
+  },
+  {
+    "ids": [
+      "D34.2"
+    ],
+    "state": "Local tests",
+    "evidence": "src/test/clubManagerDealMoment.test.tsx",
+    "detail": "The Buy screen combined a fee and an eligible reserve. The seller accepted, personal terms completed, the reserve left the squad and his departure was recorded. The full eligible list matched the squad."
+  },
+  {
+    "ids": [
+      "D34.3"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerTransferInstalments.test.ts",
+    "detail": "One guaranteed payment can be deferred to next summer. It is booked on signing, persists after resale and settles once. Tests cover reserves, arrears, switching jobs and reload. Choosing multiple dates remains open."
+  },
+  {
+    "ids": [
+      "D34.5"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerAppearanceFees.test.ts",
+    "detail": "A senior league appearance clause charges once on the fifth or fifteenth appearance. Used substitutes count. Unused substitutes and European matches do not. Tested arrears, loans and identity after transfers. Other bonus types need separate checks."
+  },
+  {
+    "ids": [
+      "D34.6"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerDealMoment.test.tsx",
+    "detail": "Tested player demands, counteroffers, wage and bonus costs, agreed length, release clause and a signed deal. Young players cannot accept adult terms. Verify the rest of the individual bonus and loyalty terms."
+  },
+  {
+    "ids": [
+      "D35.3"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerLoanPlanIntegration.test.ts",
+    "detail": "Recall checks the regular window, cost, player identity and squad capacity. The current rules constrain recall. Selecting an individual recall window is still open."
+  },
+  {
+    "ids": [
+      "D35.4"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerLoanPlanIntegration.test.ts",
+    "detail": "With the same summer draw, a standard loan allowed the buyer to exercise the agreed option. The lower-fee straight loan returned the same player after a save and reload. Verify negotiation of the option price separately."
+  },
+  {
+    "ids": [
+      "D35.6"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerLoanPlanMounted.test.tsx",
+    "detail": "The parent club can save a weekly review, read it again and recall the right player. The review keeps the rating and its change. Actual minutes at the host club remain unverified."
+  },
+  {
+    "ids": [
+      "D37.3"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerDealMoment.test.tsx",
+    "detail": "The agent countered only the wage shortfall. The signed exit price survived reload and a discounted buyout still required the signing bonus. Verify other leagues and transfer routes separately."
+  },
+  {
+    "ids": [
+      "X030.5"
+    ],
+    "state": "Local tests",
+    "evidence": "src/test/clubManagerDealMoment.test.tsx",
+    "detail": "The swap selector listed every eligible player from the squad. A reserve outside the starting eleven completed the exchange and left the original club. Check the earlier club’s resale and repurchase rules separately."
+  },
+  {
+    "ids": [
+      "X030.4"
+    ],
+    "state": "Partial",
+    "evidence": "scripts/simCmTransferBuyback.mjs",
+    "detail": "Accepting the fixed buyback pays less now and preserves a right to negotiate a return next season. Tested ownership, expiry, reload, an earlier sell-on and single exercise after 54 matches. Changing the strike from 125% to 150% failed the quote check. Negotiating the price or date remains open."
+  },
+  {
+    "ids": [
+      "D34.4"
+    ],
+    "state": "Partial",
+    "evidence": "scripts/simDealDepth.mjs",
+    "detail": "The contract retained a 20% sell-on. Reselling for 30 million increased the selling club’s balance by 24 million. Check the previous club’s own ledger and other disposal routes separately."
   }
 ]
