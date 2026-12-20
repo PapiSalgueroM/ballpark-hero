@@ -15,7 +15,7 @@ import {
   isAvailable, xiAverageRating, sortedTable,
   CLUB_MANAGER_START_NATIONS as NATIONS, CLUB_MANAGER_START_LEAGUES as REAL_LEAGUES,
   playableClubs, objectiveStatuses, CM_ROSTER_META, isPartialClub, ordinaryClubAllowed, usesGeneratedOpeningSquad, isScopedStartLeague, setHalftimePlan,
-  isHistoricEra, eraLeaguesFor, eraPlayableClubs, boardWantLabel,
+  isHistoricEra, leagueRulesOf, eraLeaguesFor, eraPlayableClubs, boardWantLabel,
   developingPlayers, INTENSITY_INFO, FOCUS_INFO, academyFamilyOffer,
   brokenPromises, DEFAULT_ERA_ID, eraById, projectedXIAvg, CM_BASE_YEAR,
   worldSeasonLabel, pressOf, pressHeadline, preMatchRead, cabinetTrophyLabel,
@@ -130,7 +130,7 @@ const MatchCentre = lazy(() => import('@/components/club-manager/MatchCentre').t
 const LiveSimScreen = lazy(() => import('@/components/club-manager/LiveSimScreen').then(m => ({ default: m.LiveSimScreen })));
 const LiveShootoutPanel = lazy(() => import('@/components/club-manager/LiveShootoutPanel').then(m => ({ default: m.LiveShootoutPanel })));
 
-function WorldEditorTile({ movedCount, onOpen }: { movedCount: number; onOpen: () => void }) {
+function WorldEditorTile({ movedCount, onOpen, historic }: { movedCount: number; onOpen: () => void; historic: boolean }) {
   return (
     <button
       onClick={onOpen}
@@ -145,7 +145,7 @@ function WorldEditorTile({ movedCount, onOpen }: { movedCount: number; onOpen: (
         <div className="min-w-0">
           <div className="text-sm font-bold text-foreground">World editor{movedCount ? `: ${movedCount} clubs moved` : ''}</div>
           <div className="text-[10px] text-muted-foreground">
-            {movedCount ? 'Your world is edited. Tap to change it or put it back.' : 'Optional. Move any club to any league first: Celtic in the Premier League, your own super league.'}
+            {movedCount ? 'Your world is edited. Tap to change it or put it back.' : historic ? 'Swap clubs across five historical leagues before choosing your job.' : 'Optional. Move any club to any league first: Celtic in the Premier League, your own super league.'}
           </div>
         </div>
         <ChevronRight className="w-4 h-4 text-muted-foreground ml-auto shrink-0" />
@@ -220,9 +220,11 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
   /* Round 303: a founded club waits here while the dugout step runs, so the
      manager spec and the club spec land in startCareer together. */
   const [pendingCustomSpec, setPendingCustomSpec] = useState<CustomClubSpec | null>(null);
-  /* Round 964: the world editor's edit, held here until the career starts on
-     it. Null is the real world. It applies to today's era and real clubs only. */
-  const [worldEdit, setWorldEdit] = useState<WorldEdit | null>(null);
+  // Each era has its own draft until the job starts. A club can appear in
+  // several historical editions, each with different teammates and rivals.
+  const [drafts, setDrafts] = useState<Record<string, WorldEdit | null>>({});
+  const worldEdit = drafts[pickEra] ?? null;
+  const eraReady = eraRostersLoaded(pickEra);
   /* Round 964 review: the edited world's club lists and board asks, worked
      out once per edit inside ONE registration. Each registration rebuilds the
      club def map, and wrapping every list and every league tile on every
@@ -231,13 +233,15 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
      drawn. */
   const onWorldStep = pickStep === 'world';
   const editedPicker = useMemo(() => {
-    if (!worldEdit || onWorldStep) return null;
+    if (!worldEdit || onWorldStep || !eraReady) return null;
     return withWorldEdit(worldEdit, () => {
-      const teamsBy = new Map(REAL_LEAGUES.map(l => [l.id, playableClubs(l.id)] as const));
-      const wants = new Map([...teamsBy.values()].flat().map(c => [c.name, boardWantLabel(c.name)] as const));
+      const past = isHistoricEra(pickEra);
+      const leagues = past ? eraLeaguesFor(pickEra) : REAL_LEAGUES;
+      const teamsBy = new Map(leagues.map(l => [l.id, past ? eraPlayableClubs(pickEra, l.id) : playableClubs(l.id)] as const));
+      const wants = new Map([...teamsBy.values()].flat().map(c => [c.name, boardWantLabel(c.name, past ? pickEra : undefined)] as const));
       return { teamsBy, wants };
     });
-  }, [worldEdit, onWorldStep]);
+  }, [worldEdit, onWorldStep, pickEra, eraReady]);
   /* Round 832: a past era's squads are fetched when its tile is picked, while
      the nation step (which needs none of them) is on screen. This records a
      fetch still running or one that failed, so the league and team steps can
@@ -441,8 +445,8 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
        either way the picker resets for the next career. */
     const confirmAndReset = (manager: ManagerSpec | null, entry?: MidSeasonEntry, setup?: CareerSetup) => {
       if (pendingCustomSpec) g.confirmCustomClub(pickEra, pendingCustomSpec, manager ?? undefined, entry, setup);
-      else g.confirmClub(pickEra, manager ?? undefined, entry, isHistoricEra(pickEra) ? null : worldEdit, setup);
-      setWorldEdit(null);
+      else g.confirmClub(pickEra, manager ?? undefined, entry, worldEdit, setup);
+      setDrafts({});
       setPickStep('era');
       setPickEra(DEFAULT_ERA_ID);
       setPickNation(null);
@@ -455,33 +459,35 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
     /* Round 832: every step past the nations reads the era's squads, so a
        past era holds those steps on a loading line (or a retry) until they
        are here. Today's world is always ready. */
-    const eraReady = eraRostersLoaded(pickEra);
     const waitingForEra = historicPick && !eraReady && pickStep !== 'era' && pickStep !== 'nation';
     const league = pickLeagueId
       ? (historicPick ? eraLeaguesFor(pickEra) : REAL_LEAGUES).find(l => l.id === pickLeagueId)
       : null;
-    /* Round 964: today's picker lists and board asks read the edited world
+    /* The picker lists and board asks read the edited world
        for the length of one synchronous call, and nothing stays registered. */
-    const editing = !historicPick && worldEdit !== null;
+    const editing = worldEdit !== null;
     const edited = editing ? editedPicker : null;
     const inWorld = <T,>(fn: () => T): T => (editing ? withWorldEdit(worldEdit, fn) : fn());
-    const todaysTeams = (id: string) => edited?.teamsBy.get(id) ?? inWorld(() => playableClubs(id));
+    const pickerTeams = (id: string) => edited?.teamsBy.get(id)
+      ?? inWorld(() => historicPick ? eraPlayableClubs(pickEra, id) : playableClubs(id));
     const teams = league && !waitingForEra
-      ? (historicPick ? eraPlayableClubs(pickEra, league.id) : todaysTeams(league.id))
+      ? pickerTeams(league.id)
       : [];
     const teamWants = edited
       ? new Map(teams.map(c => [c.name, edited.wants.get(c.name) ?? ''] as const))
       : new Map(inWorld(() => teams.map(c => [c.name, boardWantLabel(c.name, historicPick ? pickEra : undefined)] as const)));
-    const movedCount = editing ? worldEditMoves(worldEdit).length : 0;
+    const movedCount = editing ? worldEditMoves(worldEdit, pickEra).length : 0;
     const homeNationOf = (club: string) => {
-      const home = editing ? realLeagueIdOf(club) : null;
-      return home ? NATIONS.find(n => n.leagueIds.includes(home))?.name ?? null : null;
+      const home = editing ? realLeagueIdOf(club, pickEra) : null;
+      return home ? NATIONS.find(n => n.id === leagueRulesOf(home).nationId)?.name ?? null : null;
     };
 
     return shell(
       <div ref={pickRef}>
         <ClubManagerPickerHeading step={pickStep}>
-          {REAL_LEAGUES.length} league tables and {REAL_LEAGUES.reduce((s, l) => s + l.clubs.length, 0)} member clubs today. The existing 27 leagues use roster snapshots from {CM_ROSTER_META.asOf}{generatedLeagueMonthClause() ? ` (${generatedLeagueMonthClause()})` : ''}. K League 1, J1 League and the Chinese Super League use generated opening squads. Four historical starts remain available.
+          {historicPick && pickStep !== 'era'
+            ? <>{era.label} · {eraLeaguesFor(pickEra).length} leagues · {eraLeaguesFor(pickEra).reduce((n, l) => n + l.clubs.length, 0)} clubs</>
+            : <>{REAL_LEAGUES.length} league tables and {REAL_LEAGUES.reduce((s, l) => s + l.clubs.length, 0)} member clubs today. The existing 27 leagues use roster snapshots from {CM_ROSTER_META.asOf}{generatedLeagueMonthClause() ? ` (${generatedLeagueMonthClause()})` : ''}. K League 1, J1 League and the Chinese Super League use generated opening squads. Four historical starts remain available.</>}
         </ClubManagerPickerHeading>
 
         {pickStep === 'era' && <ClubManagerEraPicker onPick={pickEraAndContinue}
@@ -498,17 +504,16 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
             </button>
           </div>
         )}
-        {/* Round 964: the world editor, today's world only. One tile, and the
-            edit it holds rides into every later step and into the career. */}
-        {pickStep === 'nation' && !historicPick && (
+        {pickStep === 'nation' && (
           <div className="max-w-2xl mx-auto mb-2.5">
-            <WorldEditorTile movedCount={movedCount} onOpen={() => setPickStep('world')} />
+            <WorldEditorTile historic={historicPick} movedCount={movedCount} onOpen={() => setPickStep('world')} />
           </div>
         )}
-        {pickStep === 'world' && !historicPick && (
+        {pickStep === 'world' && !waitingForEra && (
           <ScreenLoading><WorldEditorScreen
             edit={worldEdit}
-            onChange={setWorldEdit}
+            historicEra={historicPick ? pickEra : undefined}
+            onChange={next => setDrafts(current => ({ ...current, [pickEra]: next }))}
             onBack={() => setPickStep('nation')}
             onDone={() => setPickStep('nation')}
           /></ScreenLoading>
@@ -542,7 +547,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
                     <div className="min-w-0">
                       <div className="text-sm font-bold text-foreground">{n.name}</div>
                       <div className="text-[10px] text-muted-foreground">
-                        {leagues.length > 1 ? `${leagues.length} leagues` : '1 league'} · {clubCount} clubs{!historicPick && n.leagueIds.includes(K_LEAGUE_2026.id) ? ` · ${leagues.reduce((s, l) => s + todaysTeams(l.id).length, 0)} available jobs` : ''}
+                        {leagues.length > 1 ? `${leagues.length} leagues` : '1 league'} · {clubCount} clubs{!historicPick && n.leagueIds.includes(K_LEAGUE_2026.id) ? ` · ${leagues.reduce((s, l) => s + pickerTeams(l.id).length, 0)} available jobs` : ''}
                       </div>
                     </div>
                     <ChevronRight className="w-4 h-4 text-muted-foreground ml-auto shrink-0" />
@@ -576,7 +581,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
             ).map(id => {
               const lg = (historicPick ? eraLeaguesFor(pickEra) : REAL_LEAGUES).find(l => l.id === id);
               if (!lg) return null;
-              const lgTeams = historicPick ? eraPlayableClubs(pickEra, lg.id) : todaysTeams(lg.id);
+              const lgTeams = pickerTeams(lg.id);
               return (
                 <button
                   key={lg.id}
@@ -637,7 +642,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
                 <ScreenLoading setup><ClubManagerTeamPicker
                   rows={rows}
                   editing={editing}
-                  wrapNames={league.id === CSL_LEAGUE_2026.id}
+                  wrapNames={historicPick || league.id === CSL_LEAGUE_2026.id}
                   historicalEra={historicPick ? era : undefined}
                   onPick={name => g.chooseClub(name, pickEra)}
                   onCreate={isScopedStartLeague(league.id) ? undefined : () => { g.chooseClub(''); setPickStep('custom'); }}

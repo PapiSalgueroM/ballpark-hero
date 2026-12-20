@@ -5,10 +5,11 @@ import { CM_ERA_CARDS, DEFAULT_ERA_ID, REAL_WITH_PADDING } from '@/lib/clubManag
 import { cn } from '@/lib/utils';
 
 export function ClubManagerPickerHeading({ step, children }: { step: string; children?: ReactNode }) {
+  const active = step === 'world' ? 'nation' : step === 'custom' ? 'team' : step;
   return (
     <>
       <header className="text-center mb-6">
-        <h1 className="text-4xl md:text-6xl font-bold tracking-[0.1em] text-primary font-display mb-1">CLUB MANAGER</h1>
+        <h1 className="mx-10 text-[clamp(1.375rem,7vw,2.25rem)] sm:text-4xl md:text-6xl font-bold tracking-[0.08em] text-primary font-display mb-1">CLUB MANAGER</h1>
         <p className="text-muted-foreground text-sm md:text-base max-w-xl mx-auto">
           {children ?? 'Choose the season you want to manage in.'}
         </p>
@@ -19,9 +20,9 @@ export function ClubManagerPickerHeading({ step, children }: { step: string; chi
         {(['era', 'nation', 'league', 'team', 'manager'] as const).map((s, i) => (
           <span key={s} className="inline-flex items-center gap-1.5">
             {i > 0 && <ChevronRight className="w-3 h-3 text-muted-foreground/50" />}
-            <span className={cn(
+            <span aria-current={active === s ? 'step' : undefined} className={cn(
               'px-2.5 py-1 rounded-full border',
-              step === s ? 'bg-primary/10 border-primary text-primary' : 'bg-card border-border text-muted-foreground',
+              active === s ? 'bg-primary/10 border-primary text-primary' : 'bg-card border-border text-muted-foreground',
             )}>
               {i + 1}. {s === 'era' ? 'When' : s === 'nation' ? 'Nation' : s === 'league' ? 'League' : s === 'team' ? 'Team' : 'Dugout'}
             </span>

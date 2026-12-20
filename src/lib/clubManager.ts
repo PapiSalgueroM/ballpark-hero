@@ -1,3 +1,4 @@
+import { checkedMembership, sameLeagueMembers, type Membership } from '@/lib/clubManagerMembership';
 import { closeGlobalCups, type CupSeries } from '@/lib/clubManagerCupSeries';
 import { canRegisterUcl, lockUclList, uclMatchIds, uclMatchSelection, uclNeedsCover, type UclRegistration } from '@/lib/clubManagerUclRegistration';
 import { playYouthFixture, restoreYouthTeam } from '@/lib/clubManagerYouthTeam';
@@ -65,8 +66,8 @@ import { bindReturn, departReturn, finishReturn, noteReturnTraining, returnAfter
 import { nightsDoneAt, placeNights, tickingWeeksDone, tickingWeeksIn } from '@/lib/worldNights';
 import { addDays, dateKey, daysBetween, isoDate, parseIsoDate, type CalDate } from '@/lib/calDate';
 import { HISTORICAL_INTAKES } from '@/data/historicalIntakes';
-import { staysThisSummer, type VeteranTalk } from './clubManagerVeteran';
-import { reviewPotential, potentialReport, type PotentialReview } from './clubManagerPotential';
+import { staysThisSummer, type VeteranTalk } from '@/lib/clubManagerVeteran';
+import { reviewPotential, potentialReport, type PotentialReview } from '@/lib/clubManagerPotential';
 import { majorInjuryLabel, matchInjuryLabel, modelMatchInjury, readMajorInjury, readMatchInjury, type MajorInjury, type MatchInjury } from '@/lib/clubManagerInjuries';
 import { OPENING_RESERVES_2026 } from '@/data/clubManagerOpeningReserves2026';
 import { OPENING_2026_ARAUJO_LOAN, OPENING_CONTRACTS_2026, type OpeningContract2026 } from '@/data/clubManagerOpeningContracts2026';
@@ -3377,7 +3378,7 @@ function agreedJobOffer(career: CareerState, club: string): MarketJobOffer {
 function eraOfferClubs(career: CareerState): OfferClub[] | null {
   const eraId = career.eraId;
   if (!eraId || !isHistoricEra(eraId)) return null;
-  return (ERA_LEAGUES[eraId] ?? []).flatMap(l => {
+  return eraLeaguesFor(eraId).flatMap(l => {
     const country = NATIONS.find(n => n.id === leagueRulesOf(l.id).nationId)?.name ?? '';
     return eraPlayableClubs(eraId, l.id).map(c => ({ name: c.name, country, tier: c.tier as ClubTier, league: l.name, budget: c.budget }));
   });
@@ -5811,15 +5812,20 @@ export const ERA_LEAGUES: Record<string, LeagueDef[]> = {
   ].map(leagueFromRow),
 };
 
-/** The league a club plays in within a given era. Null when the era is not
- *  historic or the club is not in it, so callers fall back to leagueOf. */
+/** Never mutate the archive, including when a player previews another slot. */
+function historicLeagues(eraId: string, edit: Membership | null): LeagueDef[] {
+  const leagues = ERA_LEAGUES[eraId] ?? [];
+  if (!edit) return leagues;
+  return leagues.map(league => edit[league.id] ? { ...league, clubs: edit[league.id] } : league);
+}
+
 export function eraLeagueOf(clubName: string, eraId: string | undefined): LeagueDef | null {
   if (!eraId || !ERA_LEAGUES[eraId]) return null;
-  return ERA_LEAGUES[eraId].find(l => l.clubs.includes(clubName)) ?? null;
+  return eraLeaguesFor(eraId).find(l => l.clubs.includes(clubName)) ?? null;
 }
 
 /** The league def for a save: its era league when historic, else the real one. */
-export function careerLeagueOf(career: Pick<CareerState, 'clubName' | 'eraId'> & { customClub?: CustomClubSpec }): LeagueDef {
+export function careerLeagueOf(career: Pick<CareerState, 'clubName' | 'eraId' | 'leagueOverrides'> & { customClub?: CustomClubSpec }): LeagueDef {
   /* Round 154: a custom club is in NO league def, so leagueOf would fall back
      to the Premier League whatever league the save actually plays in. The
      save carries the truth. */
@@ -5827,7 +5833,9 @@ export function careerLeagueOf(career: Pick<CareerState, 'clubName' | 'eraId'> &
     const lg = customLeagueDef(career.customClub, career.eraId);
     if (lg) return lg;
   }
-  return withClubCup(eraLeagueOf(career.clubName, career.eraId) ?? leagueOf(career.clubName), career.clubName);
+  const historical = career.eraId && isHistoricEra(career.eraId)
+    ? historicLeagues(career.eraId, career.leagueOverrides ?? null).find(l => l.clubs.includes(career.clubName)) : null;
+  return withClubCup(historical ?? leagueOf(career.clubName), career.clubName);
 }
 
 /** Ordinary access is separate from known league membership. */
@@ -5914,7 +5922,8 @@ function placeIn(leagueId: string, club: string | null): NationPlace | null {
 export function careerPlace(career: Pick<CareerState, 'clubName' | 'eraId' | 'customClub'>): NationPlace | null {
   const historic = !!career.eraId && isHistoricEra(career.eraId);
   const custom = !!career.customClub && career.customClub.name === career.clubName;
-  const home = historic || custom ? undefined : REAL_LEAGUES.find(l => l.clubs.includes(career.clubName));
+  const original = historic ? ERA_LEAGUES[career.eraId!] ?? [] : REAL_LEAGUES;
+  const home = custom ? undefined : original.find(l => l.clubs.includes(career.clubName));
   return placeIn((home ?? careerLeagueOf(career)).id, custom ? null : career.clubName);
 }
 
@@ -6052,7 +6061,7 @@ function eraClubDefMap(eraId: string): Map<string, ClubDef> {
   const hit = ERA_DEF_CACHE.get(eraId);
   if (hit) return hit;
   const map = new Map<string, ClubDef>();
-  const leagues = ERA_LEAGUES[eraId] ?? [];
+  const leagues = eraLeaguesFor(eraId);
   /* Round 166: tiers, budgets and expectations read the RAW bake on
      purpose. The rating uplift stretches the top of the scale, and running
      these gap thresholds over stretched numbers would file the era's mid
@@ -6100,14 +6109,14 @@ export function eraClubDefFor(clubName: string, eraId: string | undefined, caree
  *  as a prefix ('premier2010' starts with 'premier'), which a future
  *  'bundesliga2015' would have matched against 'bundesliga2' as well. */
 export function eraLeaguesFor(eraId: string, nation?: NationDef): LeagueDef[] {
-  const leagues = ERA_LEAGUES[eraId] ?? [];
+  const leagues = historicLeagues(eraId, ACTIVE_LEAGUE_OVERRIDES);
   if (!nation) return leagues;
   return leagues.filter(el => leagueRulesOf(el.id).nationId === nation.id);
 }
 
 /** Era clubs for a picker screen, strongest first, with era stature. */
 export function eraPlayableClubs(eraId: string, leagueId: string): ClubDef[] {
-  const lg = (ERA_LEAGUES[eraId] ?? []).find(l => l.id === leagueId);
+  const lg = eraLeaguesFor(eraId).find(l => l.id === leagueId);
   if (!lg) return [];
   return lg.clubs.map(c => eraClubDefFor(c, eraId)).sort((a, b) => a.expectation - b.expectation);
 }
@@ -8171,6 +8180,7 @@ export function activeCustomClub(): CustomClubSpec | null {
 let ACTIVE_LEAGUE_OVERRIDES: Record<string, string[]> | null = null;
 
 export function registerLeagueOverrides(o: Record<string, string[]> | null): void {
+  if (ACTIVE_LEAGUE_OVERRIDES || o) ERA_DEF_CACHE.clear();
   ACTIVE_LEAGUE_OVERRIDES = o;
   /* Every cached view of "who plays where" goes stale the moment the
      membership moves: the def map ranks clubs inside their league, and the
@@ -14835,7 +14845,9 @@ export function leagueRounds(size: number): number {
  *  modern def's name. One list, era aware, used everywhere. */
 export function worldLeagueDefs(state: CareerWorldContext): LeagueDef[] {
   const historic = !!state.eraId && isHistoricEra(state.eraId);
-  if (historic) return ERA_LEAGUES[state.eraId!] ?? [];
+  // initWorld has just the era and the active registration. Saved careers
+  // carry their own memberships, even when inspected next to another slot.
+  if (historic) return historicLeagues(state.eraId!, state.clubName ? state.leagueOverrides ?? null : ACTIVE_LEAGUE_OVERRIDES);
   const leagues = startLeaguesFor(careerScopedLeagueId(state)).map(effectiveLeague);
   return state.clubName && !careerHasKLeagueWorld(state)
     ? leagues.filter(league => league.id !== K_LEAGUE_2026.id) : leagues;
@@ -25176,7 +25188,8 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
   const era = eraById(eraId);
   const historic = isHistoricEra(era.id);
   /* A fresh start ranks its custom club inside its own memberships. */
-  const worldEdit = edit && !custom && !historic && !world ? edit : null;
+  const worldEdit = edit && !custom && !world
+    ? historic ? checkedMembership(edit, ERA_LEAGUES[era.id] ?? []) : edit : null;
   if (!world?.keepLeagueOverrides) registerLeagueOverrides(worldEdit);
   if (custom) {
     const ranked = historic ? eraPlayableClubs(era.id, custom.leagueId) : playableClubs(custom.leagueId);
@@ -25257,7 +25270,7 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
      club is judged by its REAL league too, not the one it was moved into.
      Arsenal moved into the Championship stay in the Champions League, the
      same as a computer run Arsenal would. With no edit this is `league`. */
-  const qualLeague = worldEdit ? (REAL_LEAGUES.find(l => l.clubs.includes(club.name)) ?? league) : league;
+  const qualLeague = worldEdit && !historic ? (REAL_LEAGUES.find(l => l.clubs.includes(club.name)) ?? league) : league;
   const qualifiedSeasonOne = world
     ? (seasonOneField ? seasonOneField.includes(club.name) : club.tier <= 2 && league.euro)
     : seasonOneField && seasonOneTableOf(qualLeague.id)
@@ -27216,7 +27229,7 @@ export function applyTargets(state: CareerState): ApplyTarget[] {
   const droppedClub = state.customClub && state.clubName === state.customClub.name
     ? state.customClub.replacedClub
     : null;
-  const leagues: LeagueDef[] = eraHist ? (ERA_LEAGUES[state.eraId!] ?? []) : worldLeagueDefs(state);
+  const leagues = worldLeagueDefs(state);
   const out: ApplyTarget[] = [];
   for (const league of leagues) {
     const defs = eraHist
@@ -27433,8 +27446,7 @@ function rankClubsOfSeason(state: CareerState, limit = 5): ClubSeasonAward | und
   // Read this save's memberships even when another career or the rollover registered a new world.
   const baseLeagues = historic ? ERA_LEAGUES[era] ?? []
     : startLeaguesFor(careerScopedLeagueId(state)).filter(league => league.id !== K_LEAGUE_2026.id || careerHasKLeagueWorld(state));
-  const definitions = historic ? baseLeagues
-    : baseLeagues.map(league => ({ ...league, clubs: state.leagueOverrides?.[league.id] ?? league.clubs }));
+  const definitions = baseLeagues.map(league => ({ ...league, clubs: state.leagueOverrides?.[league.id] ?? league.clubs }));
   const ownLeague = definitions.find(league => state.customClub?.name === state.clubName
     ? league.id === state.customClub.leagueId : league.clubs.includes(state.clubName));
   const known = new Set([
@@ -29642,6 +29654,14 @@ export function loadCareer(slotSave?: string): CareerState | null {
        Saturday. */
     if (!parsed.sacked && typeof parsed.boardConfidence === 'number' && parsed.boardConfidence <= 0) {
       parsed.boardConfidence = 1;
+    }
+    if (parsed.eraId && isHistoricEra(parsed.eraId) && parsed.leagueOverrides
+      && Object.keys(parsed.leagueOverrides).length) {
+      const memberships = checkedMembership(parsed.leagueOverrides, ERA_LEAGUES[parsed.eraId] ?? []);
+      if (!memberships || parsed.customClub) return null;
+      const own = historicLeagues(parsed.eraId, memberships).find(l => l.clubs.includes(parsed.clubName));
+      if (!own || !sameLeagueMembers(parsed.leagueClubs, own.clubs)) return null;
+      parsed.leagueOverrides = memberships;
     }
     registerLeagueOverrides(parsed.leagueOverrides ?? null);
     /* Round 154: the custom club's identity is rebuilt from the save the

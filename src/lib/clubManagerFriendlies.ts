@@ -1,5 +1,5 @@
 import {
-  careerLeagueOf, careerScopedLeagueId, clubAvailableInCareer, eraLeaguesFor, preseasonFriendlyScore,
+  careerLeagueOf, careerScopedLeagueId, clubAvailableInCareer, worldLeagueDefs, preseasonFriendlyScore,
   startLeaguesFor, strengthOf, worldSeedOf, type CareerState, type Mentality,
 } from '@/lib/clubManager';
 import { isHistoricEra } from '@/lib/clubManagerEras';
@@ -46,11 +46,11 @@ export function offseasonFriendliesOf(career: CareerState): OffseasonFriendlies 
 
 export function friendlyOpponentLeagues(career: CareerState) {
   const historic = isHistoricEra(career.eraId);
-  const leagues = historic ? eraLeaguesFor(career.eraId!) : startLeaguesFor(careerScopedLeagueId(career));
+  const leagues = historic ? worldLeagueDefs(career) : startLeaguesFor(careerScopedLeagueId(career));
   const own = careerLeagueOf(career).id;
   const excluded = new Set([...career.leagueClubs, career.clubName, career.customClub?.replacedClub]);
   return leagues.filter(league => league.id !== own).map(league => {
-    const listed = historic ? league.clubs : career.leagueOverrides?.[league.id] ?? league.clubs;
+    const listed = career.leagueOverrides?.[league.id] ?? league.clubs;
     const clubs = listed.filter(club => !excluded.has(club) && clubAvailableInCareer(career, club));
     return { id: league.id, name: league.name, clubs };
   }).filter(league => league.clubs.length);

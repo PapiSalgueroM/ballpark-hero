@@ -76,3 +76,37 @@ describe('Club Manager page: the world editor reaches the career', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   }, 180000);
 });
+
+it('holds a 2015 edit while viewing another era, then takes a job with the original roster in the new league', async () => {
+  render(<MemoryRouter initialEntries={['/club-manager']}><ClubManager /></MemoryRouter>);
+  const limit = { timeout: 30000 };
+  const button = async (name: RegExp) => click((await screen.findAllByRole('button', { name }, limit))[0]);
+  await button(/2015/);
+  click(await screen.findByTestId('cm-world-editor-tile', {}, limit));
+  click(await screen.findByLabelText('Move Arsenal', {}, limit));
+  const select = screen.getByLabelText('League to swap into') as HTMLSelectElement;
+  expect([...select.options].map(o => o.value)).toEqual(['laliga2015', 'seriea2015', 'bundesliga2015', 'ligue12015']);
+  fireEvent.change(select, { target: { value: 'bundesliga2015' } });
+  click(screen.getByLabelText('Swap Arsenal with Bayern Munich'));
+  click(screen.getByText('Play this world (2 moved)'));
+  await button(/Starting .*2015/);
+  await button(/2010/);
+  expect((await screen.findByTestId('cm-world-editor-tile', {}, limit)).textContent).not.toContain('2 clubs moved');
+  await button(/Starting .*2010/);
+  await button(/2015/);
+  expect((await screen.findByTestId('cm-world-editor-tile', {}, limit)).textContent).toContain('2 clubs moved');
+  click(await screen.findByText('Germany', {}, limit));
+  await button(/Bundesliga/);
+  await button(/Arsenal/);
+  expect(screen.queryByRole('button', { name: /Bayern Munich/ })).toBeNull();
+  await button(/Take the job/);
+  click(await screen.findByText('Skip: just manage', {}, limit));
+  await waitFor(() => expect(localStorage.getItem(SAVE_KEY)).not.toBeNull(), limit);
+  const save = JSON.parse(localStorage.getItem(SAVE_KEY)!);
+  expect(save.clubName).toBe('Arsenal');
+  expect(save.eraId).toBe('era2015');
+  expect(save.leagueOverrides).toEqual(swapClubs(null, 'Arsenal', 'Bayern Munich', 'era2015'));
+  expect(save.leagueClubs).toHaveLength(18);
+  expect(save.leagueClubs).toContain('Borussia Dortmund');
+  expect(save.leagueClubs).not.toContain('Bayern Munich');
+}, 180000);

@@ -86,7 +86,18 @@
           "Open Shapes by phase in the Match Centre or in live tactics. Pick 3-2-5 or 2-3-5 with the ball, then 4-1-4-1 or 4-4-2 without it. A short outlet after your keeper saves can help you keep the ball. Stepping up when their keeper plays out can win it back higher or leave a lane open behind the player. Check Recovery runs before kickoff, then open How the shapes played in the match report to see the actual pass, cover and any shot it led to.",
           "Open Opponent notebook in the Match Centre to watch their throw-ins, or their throw-ins and shots. The notebook files the actions it saw from the time you started watching. When you meet that club again, check the earlier sample and how many starters returned. Two watched throws from the same wide defender can make him a target for your return-pass press. Your analyst names the player and the presser in live tactics. The call is yours.",
           "Open the Treatment room while a player is injured to book a late cameo or a managed start for his first match back. Wait for his normal clearance, then check the team sheet. Quick Sim can make the planned change if both players are available. In Play Live, use your substitutions to manage the minutes. The report records when he went on or off, his training and any simulated setback.",
-          "Open Tactics and choose Rehearse the next match. Coach your selected eleven against the next opponent from 60 minutes. Protect a one-goal lead or chase an equalizer. At 75 minutes you can change the instructions. After full time, choose whether to use the final call at the actual kickoff."
+          "Open Tactics and choose Rehearse the next match. Coach your selected eleven against the next opponent from 60 minutes. Protect a one-goal lead or chase an equalizer. At 75 minutes you can change the instructions. After full time, choose whether to use the final call at the actual kickoff.",
+          "In the 2005, 2010, 2015 and 2020 editions you can swap clubs across the five historical leagues. Move Arsenal to the Bundesliga in exchange for Bayern Munich and Arsenal face 17 opponents home and away. Your board compares you with your new rivals."
+        ],
+        "replace": [
+          [
+            "In today's world, the World editor tile on the nation step lets you rebuild the map before you pick: tap a club, then tap the club in another league it swaps with. Every move is a swap, so every league keeps its real size, its fixtures and its places, and you can make as many as you like, from one club to a whole super league.",
+            "Open World editor on the nation screen before you take a job. Choose a club, then a club in another league. They swap places and keep their squads. Each league keeps its size and qualification places. The game generates a new fixture list."
+          ],
+          [
+            "Example: swap Celtic with Brentford and take Celtic. You play a full Premier League season and the FA Cup, Brentford play in Scotland, and both boards judge their club against its new league, so Brentford are asked to win the Scottish Premiership and Celtic are asked to stay up. Your first season's Europe goes to the clubs who really qualified last season, wherever they play now; after that your edited tables decide it, and the edited leagues promote and relegate where that is played. Reset puts the real world back.",
+            "In the current edition, swap Celtic with Brentford to play a Premier League season and the FA Cup with Celtic. Brentford play in Scotland. First-season European places follow the original qualifiers where known. Later seasons use your results. Reset the editor before kickoff to restore the original leagues."
+          ]
         ]
       },
       "rules": {
