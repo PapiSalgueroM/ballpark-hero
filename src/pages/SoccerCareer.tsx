@@ -169,6 +169,7 @@ import { useArrivalTop } from '@/hooks/useArrivalTop';
 import { TournamentCard, InternationalHistoryTile } from "@/components/soccer-career/InternationalPanel";
 import { beatStyle, debutMomentKey, legacyMomentKey, rivalryMomentKey, settleLoadedMoments, useCareerMoment } from "@/components/soccer-career/careerMoments";
 import { decodeSoccerCareerSave, isSoccerCareerSave, isSavedClubVerdictOffer, offersInIncompleteWindow, serializeSoccerCareerSave, SOCCER_CAREER_SAVE_VERSION, UnsupportedSoccerCareerSaveVersion } from '@/lib/soccerCareerSave';
+import type { SoccerProgressStep } from '@/lib/soccerProgressSummary';
 import { registerSoccerProgressReport } from '@/lib/reportContext';
 import { emptyDecision, needsDecisionCopy, optionalLoans, recoverEmptyDecision, soccerProgressReport } from '@/lib/soccerDecisionRecovery';
 import { reloadToRetryChunk } from '@/lib/freshBuild';
@@ -1063,12 +1064,18 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     } else setRecordOutcome(null);
     return ack;
   }, [career, saveKey, sourceIsCurrent, checkSaveMoved]);
+  // An optional report can name the most recent progression step attempted
+  // on this visit. This is transient and independent of the player's save.
+  const lastStep = useRef<SoccerProgressStep | null>(null);
   const [admittedSave, setAdmittedSave] = useState(false);
   useLayoutEffect(() => {
     if (!career) return;
-    return registerSoccerProgressReport(() => soccerProgressReport(career,
-      saveMoved ? 'moved' : migrationCopyFailed ? 'backup failed' : saveFailed ? 'write failed' : admittedSave ? 'ready' : 'loading',
-      clubs.length > 0));
+    return registerSoccerProgressReport(() => ({
+      ...soccerProgressReport(career,
+        saveMoved ? 'moved' : migrationCopyFailed ? 'backup failed' : saveFailed ? 'write failed' : admittedSave ? 'ready' : 'loading',
+        clubs.length > 0),
+      ...(lastStep.current && { lastStep: lastStep.current }),
+    }));
   }, [career, saveMoved, migrationCopyFailed, saveFailed, admittedSave, clubs.length]);
   useEffect(() => { setAdmittedSave(!!saveCurrentCareer()); }, [saveCurrentCareer]);
   useEffect(() => {
@@ -1117,6 +1124,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
   const handleBeginCareer = (draft: SoccerCareerDraft) => {
     setSaveError(false);
     setArrivalCount(n => n + 1);
+    lastStep.current = null;
     setCareer(startSoccerCareer(draft));
   };
 
@@ -1166,14 +1174,19 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     recordActivity('/soccer-career');
     recordStreakDay('/soccer-career');
   };
-  const handleNextSeason = () => advanceSeason('fast');
+  const handleNextSeason = () => {
+    lastStep.current = 'fast';
+    return advanceSeason('fast');
+  };
   const handlePlayShieldKick = () => {
     if (!career || !canOfferShieldKick(career) || matchDecisionPress.current === career || saveMoved || saveFailed) return;
     matchDecisionPress.current = career;
+    lastStep.current = 'shield';
     advanceSeason('shield');
   };
   const handleResolveShieldKick = (id: string | null, choice: ShieldKickDirection | 'fast') => {
     if (!career || matchDecisionPress.current === career || saveMoved || saveFailed) return;
+    lastStep.current = 'shieldStep';
     const next = resolvePendingShieldKick(career, clubs, id, choice);
     if (next === career) return;
     matchDecisionPress.current = career;
@@ -1183,6 +1196,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
   const handlePlayContinentalFinal = () => {
     if (!career || !canOfferContinentalFinal(career) || matchDecisionPress.current === career || saveMoved || saveFailed || checkSaveMoved()) return;
     matchDecisionPress.current = career;
+    lastStep.current = 'continental';
     advanceSeason('continental');
   };
   const handleResolveContinentalFinal = (id: string | null, choice: ContinentalFinalDirection | 'fast') => {
@@ -1190,6 +1204,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     const saved = acknowledgedCareer.current;
     if (!saved || saved.career !== career) return;
     if (!sourceIsCurrent(saved)) { setRawMoved(true); return; }
+    lastStep.current = 'finalStep';
     const next = resolvePendingContinentalFinal(career, clubs, id, choice);
     if (next === career) return;
     matchDecisionPress.current = career;
@@ -1204,6 +1219,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     if (!sourceIsCurrent(saved)) { setRawMoved(true); return; }
     matchDecisionPress.current = career;
     mainRef.current?.focus({ preventScroll: true });
+    lastStep.current = 'league';
     advanceSeason('league');
   };
 
@@ -1212,6 +1228,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     const saved = acknowledgedCareer.current;
     if (!saved || saved.career !== career) return;
     if (!sourceIsCurrent(saved)) { setRawMoved(true); return; }
+    lastStep.current = 'leagueStep';
     const next = advanceCareerPlayedLeague(career, clubs, action);
     if (next === career) return;
     matchDecisionPress.current = career;
@@ -1223,6 +1240,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
      is still to be played; dropping it removes the field from the save. */
   const handleAcademyFocus = (focus: AcademyFocus | null) => {
     if (!career || career.phase !== "youth") return;
+    lastStep.current = 'academy';
     setCareer(withAcademyFocus(career, focus));
   };
 
@@ -1231,6 +1249,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     const saved = acknowledgedCareer.current;
     if (!saved || saved.career !== career) return;
     if (!sourceIsCurrent(saved)) { setRawMoved(true); return; }
+    lastStep.current = 'recover';
     const next = recoverEmptyDecision(career, clubs);
     if (next === career) {
       toast.error("This decision could not be restored. Check Career saves for an earlier copy.", PAGE_TOAST);
@@ -1241,6 +1260,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
 
   const handleAcceptOffer = (offer: ContractOffer) => {
     if (!career) return;
+    lastStep.current = 'contract';
     const next = acceptOffer(career, offer);
     if (next === career) return;
     setCareer(next);
@@ -1251,16 +1271,19 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
 
   const handleDismissSummary = () => {
     if (!career) return;
+    lastStep.current = 'summary';
     stepWithMomentsBanked(c => dismissSummary(c, clubs));
   };
 
   const handleDismissNewspaper = () => {
     if (!career) return;
+    lastStep.current = 'headlines';
     setCareer(dismissNewspaper(career));
   };
 
   const handleStay = () => {
     if (!career) return;
+    lastStep.current = 'stay';
     setCareer(stayAtClub(career));
     /* Release AQ: on the card for a move the club arranged he is already at
        the new club and Continue is the only button, so "Staying at" plus the
@@ -1271,6 +1294,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
 
   const onAcceptLoan = (offer: ContractOffer) => {
     if (!career) return;
+    lastStep.current = 'loan';
     const next = acceptLoan(career, offer);
     setCareer(next);
     /* Round 530 review: test the MOVE, not object identity. acceptLoan opens
@@ -1290,6 +1314,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
 
   const handleSignExtension = () => {
     if (!career) return;
+    lastStep.current = 'extend';
     const next = signExtension(career);
     setCareer(next);
     setSignedNote({ kind: "extension", club: next.currentClub, years: next.contractYearsLeft, wage: next.weeklyWage, forCareer: next });
@@ -1302,6 +1327,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
       if (transferRequestInFlight.current === career) return;
       transferRequestInFlight.current = career;
     }
+    lastStep.current = 'request';
     const next = requestTransferDecision(career, clubs);
     if (next === career) {
       transferRequestInFlight.current = null;
@@ -1336,6 +1362,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
   const answerEvent = (pressed: CareerState, choiceIndex: number) => {
     const event = pressed.pendingEvents[0];
     if (!event) return;
+    lastStep.current = 'event';
     const result = applyEventChoice(pressed, choiceIndex, clubs);
     setCareer(result);
     if (isSoccerDeckId(event.id)) {
@@ -1357,6 +1384,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     if (press.failed && reloadToRetryChunk()) return;
     const pressed = career;
     press.at = pressed;
+    lastStep.current = 'cardLoading';
     const waiting = toast.loading('Loading this card...', PAGE_TOAST);
     const late = new Promise<'late'>(done => setTimeout(done, DECK_WAIT_MS, 'late'));
     void Promise.race([loadSoccerDeck().then(() => 'ready' as const, () => 'failed' as const), late]).then(outcome => {
@@ -1364,12 +1392,16 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
       if (press.at === pressed) press.at = null;
       press.failed = outcome === 'failed';
       if (outcome === 'ready') { const now = careerNow.current; if (now?.pendingEvents[0]?.id === event.id) answerEvent(now, choiceIndex); return; }
+      if (lastStep.current === 'cardLoading' && careerNow.current === pressed) {
+        lastStep.current = press.failed ? 'cardFailed' : 'cardLate';
+      }
       toast.error(press.failed ? 'This card could not load. Tap again to retry.' : 'Still loading. Tap again in a moment.', PAGE_TOAST);
     });
   };
 
   const handleDismissDebut = () => {
     if (!career) return;
+    lastStep.current = 'debut';
     setCareer(dismissDebut(career, clubs));
   };
 
@@ -1377,11 +1409,13 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
      up to show what it did; Continue is handleDismissWorldCup. */
   const handleWorldCupSpeech = (choice: WorldCupSpeechChoice) => {
     if (!career) return;
+    lastStep.current = 'tournament';
     setCareer(giveWorldCupSpeech(career, choice));
   };
 
   const handleDismissWorldCup = () => {
     if (!career) return;
+    lastStep.current = 'tournament';
     setCareer(dismissWorldCup(career, clubs));
   };
 
@@ -1406,22 +1440,26 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
 
   const handleDismissRivalryEvent = () => {
     if (!career) return;
+    lastStep.current = 'rivalry';
     setCareer(dismissRivalryEvent(career, clubs));
   };
 
   const handleDismissBallonDor = () => {
     if (!career) return;
+    lastStep.current = 'award';
     setCareer(dismissBallonDor(career, clubs));
   };
   /* Round 834: the speech is given on the ceremony card and the card stays up
      to show what it did; Continue is handleDismissBallonDor. */
   const handleBdorSpeech = (choice: BdorSpeechChoice) => {
     if (!career) return;
+    lastStep.current = 'award';
     setCareer(giveBdorSpeech(career, choice));
   };
 
   const handleManualRetire = () => {
     if (!career) return;
+    lastStep.current = 'retirement';
     setCareer(manualRetire(career));
   };
 
@@ -1433,6 +1471,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
      phone still lands in a manager career with a working offer feed. */
   const handlePostRetirement = async (choice: PostRetirementChoice, ownerClub?: string) => {
     if (!career) return;
+    lastStep.current = 'nextRole';
     if (choice === "manager") {
       try { await loadManagerMarket(); } catch { /* the engine says so on screen and retries */ }
     }
@@ -1448,6 +1487,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
 
   const handleAdvanceManager = () => {
     if (!career) return;
+    lastStep.current = 'manager';
     if (readManagerJobReview(career, clubs)?.enabled) { managerJobReview.advance(); return; }
     setCareer(advanceManagerSeason(career, clubs));
   };
@@ -1499,6 +1539,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
 
   const handleSocialMediaAction = (actionId: string) => {
     if (!career) return;
+    lastStep.current = 'social';
     const result = applySocialMediaAction(career, actionId);
     setCareer(result);
     const action = SOCIAL_MEDIA_ACTIONS.find(a => a.id === actionId);
@@ -1512,43 +1553,51 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
 
   const handleDismissSocialMedia = () => {
     if (!career) return;
+    lastStep.current = 'social';
     setCareer(dismissSocialMediaPhase(career, clubs));
   };
 
   const handleMoralDilemmaChoice = (choiceIndex: number) => {
     if (!career) return;
+    lastStep.current = 'dilemma';
     setCareer(applyMoralDilemmaChoice(career, choiceIndex));
   };
 
   const handleRehabChoice = (choiceIndex: number) => {
     if (!career) return;
+    lastStep.current = 'rehab';
     const next = applyRehabChoice(career, choiceIndex, clubs);
     setCareer(prev => prev === career ? next : prev);
   };
 
   const handleDismissMoralDilemma = () => {
     if (!career) return;
+    lastStep.current = 'dilemma';
     setCareer(dismissMoralDilemma(career, clubs));
   };
 
   const handleDismissAppeal = () => {
     if (!career) return;
+    lastStep.current = 'appeal';
     setCareer(dismissAppealResult(career, clubs));
   };
 
   const handleAcceptRetirement = () => {
     if (!career) return;
+    lastStep.current = 'retirement';
     setCareer(acceptRetirementSuggestion(career));
   };
 
   const handleDeclineRetirement = () => {
     if (!career) return;
+    lastStep.current = 'retirement';
     setCareer(declineRetirementSuggestion({ ...career, inSeasonRatings: true }, clubs));
   };
 
   const handleAnnounceFarewell = () => {
     if (!career || farewellAnnouncement.current === career || !farewellEligibility(career).eligible) return;
     farewellAnnouncement.current = career;
+    lastStep.current = 'retirement';
     setCareer(announceFarewellSeason({ ...career, inSeasonRatings: true }, clubs));
   };
 
@@ -1588,23 +1637,27 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
 
   // Round 80: the phone
   const handlePhoneAnswer = useCallback((msgId: string, choiceIdx: number) => {
+    lastStep.current = 'phone';
     setCareer(prev => (prev ? answerPhoneText(prev, msgId, choiceIdx) : prev));
   }, []);
 
   // Round 81: training mini games
   const handleTrainingComplete = useCallback((drill: TrainingDrill, score: number) => {
+    lastStep.current = 'training';
     setCareer(prev => (prev ? applyTrainingResult(prev, drill, score) : prev));
   }, []);
 
   // Round 468: the position drill on the arcade engine banks through its own
   // rule, which respects the ceiling; the count is wins out of ten.
   const handleDrillComplete = useCallback((kind: DrillKind, count: number) => {
+    lastStep.current = 'drill';
     setCareer(prev => (prev ? applyDrillResult(prev, kind, count) : prev));
   }, []);
   /* Round 1047: a Season Centre moment writes its ledger entry (and banks its
      stars) through this one pure update. An update that changes nothing hands
      back the same career, so nothing is saved. */
   const handleCareerPatch = useCallback((fn: (prev: CareerState) => CareerState) => {
+    lastStep.current = 'update';
     setCareer(prev => (prev ? fn(prev) : prev));
   }, []);
 
@@ -1692,6 +1745,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     setRecordOutcome(null);
     setShowRecordDiscard(false);
     setSaveError(false);
+    lastStep.current = null;
     setCareer(null);
     setPhoneOpen(false);
     setTrainingOpen(false);

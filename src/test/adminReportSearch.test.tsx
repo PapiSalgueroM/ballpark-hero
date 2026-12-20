@@ -78,7 +78,7 @@ describe('admin report queue', () => {
   it('finds stalled careers by readable symptoms and keeps unrelated, unknown or absent details out of the summary', async () => {
     const context = { path: '/soccer-career', soccerProgress: {
       phase: 'red_card_appeal_result', year: 2012, save: 'backup failed', appeal: 'recoverable', queuedEvents: 1,
-      playerName: 'Private example', recovery: 'Private explanation',
+      playerName: 'Private example', recovery: 'Private explanation', lastStep: 'recover',
     } };
     const delayed = { ...scoring, game_type: 'soccer-career', description: 'Stuck before summer', game_context: context };
     serve([delayed, { ...contract, game_context: context }, { ...fixture, game_type: 'soccer-career',
@@ -87,8 +87,9 @@ describe('admin report queue', () => {
     const summary = await screen.findByRole('region', { name: 'Soccer Career progress' }, { timeout: 10000 });
     expect(summary).toHaveTextContent('Appeal result · Season 2012');
     expect(summary).toHaveTextContent('Backup could not be verified · Missing ruling with a saved draw · 1 queued event');
+    expect(summary).toHaveTextContent('Last step attempted · Recover a decision');
     expect(summary).not.toHaveTextContent('Private');
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Search reports' }), { target: { value: 'missing ruling queued' } });
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search reports' }), { target: { value: 'missing ruling queued recover a decision' } });
     expect(screen.getByText(delayed.description)).toBeVisible();
     expect(screen.queryByText(contract.description)).toBeNull();
     expect(screen.queryByText(scoring.description)).toBeNull();

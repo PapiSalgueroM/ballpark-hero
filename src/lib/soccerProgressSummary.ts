@@ -1,5 +1,22 @@
 import { soccerCareerPhaseLabel } from './soccerCareerPhase';
 
+// Only these codes can be shown. Never pass a button label, selection,
+// action arguments or an engine result through the report.
+const steps = {
+  fast: 'Advance season', league: 'Start league', continental: 'Start continental final', shield: 'Start shield kick',
+  leagueStep: 'Continue league', finalStep: 'Continue continental final', shieldStep: 'Continue shield kick',
+  recover: 'Recover a decision', event: 'Answer an event', appeal: 'Continue after an appeal',
+  cardLoading: 'Load an event card', cardLate: 'Event card timed out', cardFailed: 'Event card failed to load',
+  contract: 'Accept a contract', loan: 'Accept a loan', extend: 'Extend contract', request: 'Request transfer',
+  stay: 'Continue transfer window', summary: 'Close season review', headlines: 'Close headlines',
+  tournament: 'Continue tournament', award: 'Continue award ceremony', debut: 'Continue after debut',
+  rivalry: 'Continue rivalry', rehab: 'Choose rehab', dilemma: 'Continue off-field decision',
+  retirement: 'Respond to retirement decision', nextRole: 'Choose next role', manager: 'Advance manager season',
+  academy: 'Choose academy focus', training: 'Finish training', drill: 'Finish position drill',
+  phone: 'Answer phone message', social: 'Continue social media', update: 'Update career',
+} as const;
+export type SoccerProgressStep = keyof typeof steps;
+
 const record = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value);
 const count = (value: unknown): value is number =>
@@ -32,5 +49,8 @@ export function soccerProgressSummary(game: string, context: unknown) {
   } else if (typeof p.recovery === 'string' && p.recovery) details.push('Empty decision screen');
   if (count(p.queuedEvents) && p.queuedEvents) details.push(`${p.queuedEvents} queued ${p.queuedEvents === 1 ? 'event' : 'events'}`);
   if (count(p.firstOffers) && p.firstOffers) details.push(`${p.firstOffers} first contract ${p.firstOffers === 1 ? 'offer' : 'offers'}`);
+  if (typeof p.lastStep === 'string' && Object.prototype.hasOwnProperty.call(steps, p.lastStep)) {
+    details.push('Last step attempted', steps[p.lastStep as SoccerProgressStep]);
+  }
   return { heading, details: details.join(' · ') };
 }

@@ -299,9 +299,27 @@ describe('Pending Soccer Career decisions', () => {
         expect(buildReportContext({}, source, true, 'club-manager')).not.toHaveProperty('soccerProgress');
       }
       fireEvent.click(view.getByRole('button', { name: 'Continue career' }));
-      expect(buildReportContext().soccerProgress).toMatchObject({ recovery: null, appeal: 'available' });
+      expect(buildReportContext().soccerProgress).toMatchObject({
+        recovery: null, appeal: 'available', lastStep: 'recover',
+      });
+      fireEvent.click(view.getByRole('button', { name: 'Continue →' }));
+      expect(buildReportContext().soccerProgress).toMatchObject({ phase: 'random_events', lastStep: 'appeal' });
+      fireEvent.click(view.getByRole('button', { name: /Wear it with pride/ }));
+      const before = localStorage.getItem(KEY);
+      for (const source of ['game-report-button', 'footer-report-button'] as const) {
+        const report = buildReportContext({}, source);
+        expect(report.soccerProgress).toMatchObject({ phase: 'transfer_window', lastStep: 'event' });
+        expect(JSON.stringify(report)).not.toMatch(/private|save tester|secret|rejected|banLength|wear it with pride|choice|eventId/i);
+        expect(buildReportContext({}, source, false)).not.toHaveProperty('soccerProgress');
+        expect(buildReportContext({}, source, true, 'club-manager')).not.toHaveProperty('soccerProgress');
+      }
+      expect(localStorage.getItem(KEY)).toEqual(before);
+      expect(read()).not.toHaveProperty('lastStep');
       view.unmount();
       expect(buildReportContext()).not.toHaveProperty('soccerProgress');
+      const fresh = mount(serializeSoccerCareerSave(firstWindow(), 1));
+      expect(buildReportContext().soccerProgress).not.toHaveProperty('lastStep');
+      fresh.view.unmount();
     } finally {
       window.history.replaceState({}, '', path);
     }
