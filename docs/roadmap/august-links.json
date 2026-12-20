@@ -1,0 +1,20 @@
+[
+  {"section":"19","lines":"819","related":["X116.1"],"check":"Open and submit a report from every game, including direct routes and error screens."},
+  {"section":"19","lines":"822-836","related":["X116.3"],"check":"Keep all fifteen report reasons, including difficulty, historical data and feature suggestions."},
+  {"section":"19","lines":"838","related":["X116.4"],"check":"The current form requires a description. Review optional text for reports whose attached data can reproduce an issue."},
+  {"section":"19","lines":"841-849","related":["X116.1","X116.2"],"check":"Respect the diagnostic choice, use anonymous context and keep game-specific identifiers separate from account identity."},
+  {"section":"19","lines":"852-855","related":["X116.5"],"check":"Combine game, status and priority filters. See August 123 for all values."},
+  {"section":"19","lines":"856-859","related":["X116.7","X116.8"],"check":"Preserve assignment, comments, verification and fix reference. A fix reference alone cannot prove which build was tested."},
+  {"section":"19","lines":"860","related":["X116.3"],"check":"Break down reports by reason and game. Retain broader dashboard requirements in August D142–D145."},
+  {"section":"19","lines":"862","related":["X116.1","X116.2","X116.4"],"check":"Verify durable storage before displaying success. Exercise relay failure and direct fallback."},
+  {"section":"123","lines":"3248-3254","related":["X116.5","X116.6","X116.8"],"check":"Retain all seven statuses. Reopening is an event and must not replace any status."},
+  {"section":"123","lines":"3257-3260","related":["X116.5"],"check":"Retain four priority levels and the unranked filter."},
+  {"section":"123","lines":"3263-3267","related":["X116.5"],"check":"Keep score, leaderboard, save, security and total failure examples visible at triage."},
+  {"section":"D143","lines":"7034-7035","related":["X116.3"],"check":"Reconcile per-game counts and most frequent reason, including footer submissions."},
+  {"section":"D35","lines":"5294","related":["D12.4"],"check":"Check changes to performance and price after the third appearance and once older performances leave the window."},
+  {"section":"D36","lines":"5308-5309","related":["D37.6"],"check":"Check length, wages and seasonal costs, including the youth limit. Keep bonus and clause requirements separate."},
+  {"section":"D39","lines":"5374-5375","related":["D27.3"],"check":"Keep results and available funds in the board decision. Avoid judging an alphabetical opening table."},
+  {"section":"D39","lines":"5383","related":["D27.3"],"check":"Explain and debit confidence on a refusal as well as on an approval."},
+  {"section":"D58","lines":"5695-5699","related":["D01.4","D84.4","X117.8"],"check":"Retain validation, versioning, atomic writes, rollback and a recoverable backup for each long career."},
+  {"section":"D58","lines":"5701","related":["D84.4"],"check":"Simulate an interrupted or refused write before replacing the last known valid save."}
+]

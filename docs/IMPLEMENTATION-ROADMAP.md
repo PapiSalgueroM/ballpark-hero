@@ -1,0 +1,2993 @@
+# DoUKnowBall implementation roadmap
+
+The [December specification index](roadmap/december-index.txt) is primary. Retain every unique [August requirement](MASTER-BUILD-SPEC-2026-08.md), including its nested lists, constraints and edge cases. The [checkpoint](../PRODUCT_STATUS.md) records the active batch and release gates. The [August index](MASTER-PROGRESS.md) preserves previous evidence.
+
+50 work areas cover 35 chapters, 1,447 numbered references and 361 August sections. The 1,436 action rows group reviewed overlaps. A related August section may apply to multiple areas. Carry its distinct criteria through the relevant release tests.
+
+Use chapter 30 within the owner’s order. Start with reports and preservation, then Soccer Career, Club Manager, the shared UI and the remaining games. The index keeps source line numbers. Consult the original December brief for worked examples at line 1872, the product standard at 1734 and coverage checks at 4394.
+
+The [August checks](#august-checks) retain earlier details and link reviewed source ranges to their December actions. An area link signals relevance. Only a reviewed range identifies a specific shared check.
+
+Unchecked entries need review. Local tests cover the cited behavior in a fixture. Partial work still has known gaps. Every grouped ID and check must pass before a shared result can be marked verified live. Historical grades never establish current behavior.
+
+Edit roadmap/areas.txt, roadmap/evidence.json and the reviewed overlaps in scripts/buildRoadmap.py. Run python3 scripts/buildRoadmap.py to regenerate and add --check to validate.
+
+## Report submission, triage and verification
+
+December [§28](roadmap/december-index.txt#L28) · [§29](roadmap/december-index.txt#L29)
+
+August [19 · Report issue system](MASTER-BUILD-SPEC-2026-08.md#L817) · [122 · Admin console](MASTER-BUILD-SPEC-2026-08.md#L3226) · [123 · Report issue admin workflow](MASTER-BUILD-SPEC-2026-08.md#L3245) · [D133 · Bug priority](MASTER-BUILD-SPEC-2026-08.md#L6841) · [D142 · Owner admin dashboard, daily view](MASTER-BUILD-SPEC-2026-08.md#L7010) · [D143 · Owner dashboard, game view](MASTER-BUILD-SPEC-2026-08.md#L7025) · [D144 · Owner dashboard, data view](MASTER-BUILD-SPEC-2026-08.md#L7040) · [D145 · Owner dashboard, monetization view](MASTER-BUILD-SPEC-2026-08.md#L7052)
+
+### X116 · Admin feedback
+
+Check — Admin totals reconcile across filters and pages without exposing private submissions.
+
+- [ ] [X116.1](roadmap/december-index.txt#L1774) Select affected game · [August 19 L819](MASTER-BUILD-SPEC-2026-08.md#L819) · [August 19 L841-849](MASTER-BUILD-SPEC-2026-08.md#L841-L849) · [August 19 L862](MASTER-BUILD-SPEC-2026-08.md#L862) · [Local tests](../src/test/reportDetails.test.tsx) — The footer can target any listed game or one of five direct game routes. Checked routing through the relay and fallback and exclusion of unrelated career data. In-game buttons retain their own game.
+- [ ] [X116.2](roadmap/december-index.txt#L1775) Attach anonymous diagnostics by choice · [August 19 L841-849](MASTER-BUILD-SPEC-2026-08.md#L841-L849) · [August 19 L862](MASTER-BUILD-SPEC-2026-08.md#L862) · [Local tests](../src/test/reportDetails.test.tsx) — Game and footer forms let players exclude diagnostics and optional game details. Both delivery paths preserve that choice. Check the published form and server relay before release.
+- [ ] [X116.3](roadmap/december-index.txt#L1776) Choose issue type · [August 19 L822-836](MASTER-BUILD-SPEC-2026-08.md#L822-L836) · [August 19 L860](MASTER-BUILD-SPEC-2026-08.md#L860) · [August D143 L7034-7035](MASTER-BUILD-SPEC-2026-08.md#L7034-L7035) · [Partial](../src/test/reportDetails.test.tsx) — Category prompts ask for steps, expected outcome and relevant details. NFL Connect 4 reports can attach the refused turn and clues. Test report coverage on each game.
+- [ ] [X116.4](roadmap/december-index.txt#L1777) Capture reproduction steps · [August 19 L838](MASTER-BUILD-SPEC-2026-08.md#L838) · [August 19 L862](MASTER-BUILD-SPEC-2026-08.md#L862) · [Partial](../src/test/reportDetails.test.tsx) — Category prompts ask for steps, expected outcome and relevant details. NFL Connect 4 reports can attach the refused turn and clues. Test report coverage on each game.
+- [ ] [X116.5](roadmap/december-index.txt#L1778) Filter reopened reports · [August 19 L852-855](MASTER-BUILD-SPEC-2026-08.md#L852-L855) · [August 123 L3248-3254](MASTER-BUILD-SPEC-2026-08.md#L3248-L3254) · [August 123 L3257-3260](MASTER-BUILD-SPEC-2026-08.md#L3257-L3260) · [August 123 L3263-3267](MASTER-BUILD-SPEC-2026-08.md#L3263-L3267) · [Local tests](../src/test/adminReportSearch.test.tsx) — Filter previously reopened reports across open and closed statuses. Counts use the same rows as the queue. Available after the reopen migration. Older reopening history is unknown.
+- [ ] [X116.6](roadmap/december-index.txt#L1779) Merge duplicate references · [August 123 L3248-3254](MASTER-BUILD-SPEC-2026-08.md#L3248-L3254)
+- [ ] [X116.7](roadmap/december-index.txt#L1780) Track verification build · [August 19 L856-859](MASTER-BUILD-SPEC-2026-08.md#L856-L859) · [Partial](../src/test/reportReview.test.tsx) — Private admin verification references a saved fix. Verify build identity separately after database rollout.
+- [ ] [X116.8](roadmap/december-index.txt#L1781) Reopen with evidence · [August 19 L856-859](MASTER-BUILD-SPEC-2026-08.md#L856-L859) · [August 123 L3248-3254](MASTER-BUILD-SPEC-2026-08.md#L3248-L3254) · [Local tests](../supabase/tests/admin_report_review.test.sql) — A reopen adds private evidence, clears verification, preserves the original fix and rejects stale retries. Tested database permissions and UI failure recovery. Needs migration and live checks.
+
+## Save safety, checkpoints and recovery
+
+December [§3](roadmap/december-index.txt#L3) · [§6](roadmap/december-index.txt#L6)
+
+August [26 · Club Manager save setup](MASTER-BUILD-SPEC-2026-08.md#L1042) · [128 · Save system](MASTER-BUILD-SPEC-2026-08.md#L3366) · [129 · Offline / connection resilience](MASTER-BUILD-SPEC-2026-08.md#L3384) · [D2 · Database Design Principles](MASTER-BUILD-SPEC-2026-08.md#L4567) · [D57 · Save UI](MASTER-BUILD-SPEC-2026-08.md#L5670) · [D58 · Save recovery](MASTER-BUILD-SPEC-2026-08.md#L5692) · [D152 · Never punish refresh](MASTER-BUILD-SPEC-2026-08.md#L7146)
+
+### D01 · Resume
+
+- [ ] [D01.1](roadmap/december-index.txt#L37) Open the exact save and pending decision
+- [ ] [D01.2](roadmap/december-index.txt#L38) Preview opponent and in-world date
+- [ ] [D01.3](roadmap/december-index.txt#L39) Choose another slot
+- [ ] [D01.5](roadmap/december-index.txt#L41) See last session changes
+
+Shared decisions · D01.4 → D84.4
+
+### D84 · Saves
+
+- [ ] [D01.4](roadmap/december-index.txt#L40) Recover the previous checkpoint / [D84.4](roadmap/december-index.txt#L620) Restore last valid state / [X117.8](roadmap/december-index.txt#L1791) Restore valid backup · [August D58 L5695-5699](MASTER-BUILD-SPEC-2026-08.md#L5695-L5699) · [August D58 L5701](MASTER-BUILD-SPEC-2026-08.md#L5701) · [Partial](../src/test/soccerCareerSaveRecovery.test.tsx) — Readable Soccer Career backups can be exported and restored into an empty slot. Recheck other games, incompatible versions and write failures individually.
+- [ ] [D84.1](roadmap/december-index.txt#L617) Name a branch
+- [ ] [D84.2](roadmap/december-index.txt#L618) Export supported save · [Partial](../src/test/soccerCareerSaveRecovery.test.tsx) — Readable Soccer Career backups can be exported and restored into an empty slot. Recheck other games, incompatible versions and write failures individually.
+- [ ] [D84.3](roadmap/december-index.txt#L619) Preview import compatibility · [Partial](../src/test/soccerCareerSaveRecovery.test.tsx) — Readable Soccer Career backups can be exported and restored into an empty slot. Recheck other games, incompatible versions and write failures individually.
+- [ ] [D84.5](roadmap/december-index.txt#L621) Resolve device conflict
+- [ ] [D84.6](roadmap/december-index.txt#L622) Inspect last successful save
+
+### X003 · Continue
+
+Check — In-world date remains distinct from real save time.
+
+- [ ] [X003.1](roadmap/december-index.txt#L644) Inspect last opponent
+- [ ] [X003.2](roadmap/december-index.txt#L645) View pending offers
+- [ ] [X003.3](roadmap/december-index.txt#L646) See device save time
+- [ ] [X003.4](roadmap/december-index.txt#L647) Preview save rules
+- [ ] [X003.5](roadmap/december-index.txt#L648) Rename slot
+- [ ] [X003.6](roadmap/december-index.txt#L649) Sort by last played
+- [ ] [X003.7](roadmap/december-index.txt#L650) Favorite an older world
+- [ ] [X003.8](roadmap/december-index.txt#L651) Inspect storage size
+
+### X117 · Save recovery
+
+Check — Failed conversion leaves source bytes untouched.
+
+- [ ] [X117.1](roadmap/december-index.txt#L1784) Preview migration
+- [ ] [X117.2](roadmap/december-index.txt#L1785) Compare timestamps and progress
+- [ ] [X117.3](roadmap/december-index.txt#L1786) Duplicate before conversion
+- [ ] [X117.4](roadmap/december-index.txt#L1787) Choose device copy
+- [ ] [X117.5](roadmap/december-index.txt#L1788) Inspect last checkpoint
+- [ ] [X117.6](roadmap/december-index.txt#L1789) Test import in sandbox
+- [ ] [X117.7](roadmap/december-index.txt#L1790) View missing content
+
+Shared decisions · X117.8 → D84.4
+
+## Soccer Career entry and identity
+
+December [§7](roadmap/december-index.txt#L7) · [§11](roadmap/december-index.txt#L11) · [§19](roadmap/december-index.txt#L19)
+
+August [48 · Soccer Career 2.0](MASTER-BUILD-SPEC-2026-08.md#L1662) · [120 · Player likeness / avatar strategy](MASTER-BUILD-SPEC-2026-08.md#L3191) · [D79 · Era selector](MASTER-BUILD-SPEC-2026-08.md#L6011) · [D118 · User customization (avatar)](MASTER-BUILD-SPEC-2026-08.md#L6632)
+
+### D09 · Origins
+
+- [ ] [D09.1](roadmap/december-index.txt#L92) Start as academy prospect · [Partial](../src/test/soccerCareerCreationRoll.test.tsx) — Checked academy placement, scout retries, reduced motion and delayed timers. The original device-specific freeze still needs reproduction.
+- [ ] [D09.2](roadmap/december-index.txt#L93) Accept a walk-on trial
+- [ ] [D09.3](roadmap/december-index.txt#L94) Play a late bloomer
+- [ ] [D09.4](roadmap/december-index.txt#L95) Rebuild after injury
+- [ ] [D09.5](roadmap/december-index.txt#L96) Inherit a veteran season
+- [ ] [D09.6](roadmap/december-index.txt#L97) Randomize a balanced background
+
+### D10 · Builder
+
+- [ ] [D10.1](roadmap/december-index.txt#L99) Set position and secondary role
+- [ ] [D10.2](roadmap/december-index.txt#L100) Adjust body tradeoffs
+- [ ] [D10.3](roadmap/december-index.txt#L101) Choose preferred side
+- [ ] [D10.4](roadmap/december-index.txt#L102) Preview attribute ceilings
+- [ ] [D10.5](roadmap/december-index.txt#L103) Test a sample possession
+- [ ] [D10.6](roadmap/december-index.txt#L104) Save multiple builds
+
+### D11 · Identity
+
+- [ ] [D11.1](roadmap/december-index.txt#L106) Record name pronunciation text
+- [ ] [D11.2](roadmap/december-index.txt#L107) Pick number preferences
+- [ ] [D11.3](roadmap/december-index.txt#L108) Select original celebration
+- [ ] [D11.4](roadmap/december-index.txt#L109) Choose equipment colors
+- [ ] [D11.5](roadmap/december-index.txt#L110) Set hometown ties
+- [ ] [D11.6](roadmap/december-index.txt#L111) Track number changes by club
+
+### X013 · Appearance
+
+Check — Cosmetic edits do not reroll ability.
+
+- [ ] [X013.1](roadmap/december-index.txt#L744) Pick body preset
+- [ ] [X013.2](roadmap/december-index.txt#L745) Adjust proportions within sport limits
+- [ ] [X013.3](roadmap/december-index.txt#L746) Choose hair
+- [ ] [X013.4](roadmap/december-index.txt#L747) Set facial hair
+- [ ] [X013.5](roadmap/december-index.txt#L748) Select eyewear
+- [ ] [X013.6](roadmap/december-index.txt#L749) Choose accessory side
+- [ ] [X013.7](roadmap/december-index.txt#L750) Rotate preview
+- [ ] [X013.8](roadmap/december-index.txt#L751) Restore original look
+
+### X014 · Equipment
+
+Check — Changing teams removes unavailable colors without losing saved choices.
+
+- [ ] [X014.1](roadmap/december-index.txt#L754) Choose boots or shoes
+- [ ] [X014.2](roadmap/december-index.txt#L755) Match team colors
+- [ ] [X014.3](roadmap/december-index.txt#L756) Set sleeve length
+- [ ] [X014.4](roadmap/december-index.txt#L757) Pick tape style
+- [ ] [X014.5](roadmap/december-index.txt#L758) Assign home gear
+- [ ] [X014.6](roadmap/december-index.txt#L759) Set away gear
+- [ ] [X014.7](roadmap/december-index.txt#L760) Preview alternate kit
+- [ ] [X014.8](roadmap/december-index.txt#L761) Apply outfit preset
+
+### X015 · Style
+
+Check — Only actions valid for this sport appear.
+
+- [ ] [X015.1](roadmap/december-index.txt#L764) Pick run style
+- [ ] [X015.2](roadmap/december-index.txt#L765) Select free-throw routine
+- [ ] [X015.3](roadmap/december-index.txt#L766) Choose penalty approach
+- [ ] [X015.4](roadmap/december-index.txt#L767) Pick batting stance
+- [ ] [X015.5](roadmap/december-index.txt#L768) Choose goal celebration
+- [ ] [X015.6](roadmap/december-index.txt#L769) Set walkout gesture
+- [ ] [X015.7](roadmap/december-index.txt#L770) Preview entrance
+- [ ] [X015.8](roadmap/december-index.txt#L771) Randomize favorites only
+
+### X016 · Build lab
+
+Check — Preview and final build use identical caps.
+
+- [ ] [X016.1](roadmap/december-index.txt#L774) Compare height effects
+- [ ] [X016.2](roadmap/december-index.txt#L775) Preview reach
+- [ ] [X016.3](roadmap/december-index.txt#L776) Inspect weight tradeoffs
+- [ ] [X016.4](roadmap/december-index.txt#L777) Lock a key attribute
+- [ ] [X016.5](roadmap/december-index.txt#L778) Spend remaining points automatically
+- [ ] [X016.6](roadmap/december-index.txt#L779) Load role template
+- [ ] [X016.7](roadmap/december-index.txt#L780) Check unlock thresholds
+- [ ] [X016.8](roadmap/december-index.txt#L781) Run mirror matchup
+
+## Ratings, potential and growth
+
+December [§7](roadmap/december-index.txt#L7) · [§8](roadmap/december-index.txt#L8)
+
+August [49 · Player development](MASTER-BUILD-SPEC-2026-08.md#L1679) · [106 · Sport-specific difficulty](MASTER-BUILD-SPEC-2026-08.md#L2979) · [D35 · Club Manager player value model](MASTER-BUILD-SPEC-2026-08.md#L5286) · [D69 · Player profile component](MASTER-BUILD-SPEC-2026-08.md#L5868) · [D81 · Youth generation](MASTER-BUILD-SPEC-2026-08.md#L6047)
+
+### D12 · Profile
+
+- [ ] [D12.1](roadmap/december-index.txt#L113) Inspect base skills
+- [ ] [D12.2](roadmap/december-index.txt#L114) Open role-specific overall
+- [ ] [D12.3](roadmap/december-index.txt#L115) Compare percentile by league
+- [ ] [D12.4](roadmap/december-index.txt#L116) Trace weekly changes · [August D35 L5294](MASTER-BUILD-SPEC-2026-08.md#L5294) · [Partial](../src/test/clubManagerPlayerForm.test.tsx) — Five recent match grades affect Club Manager match OVR and sale estimates from the third appearance. Weekly history still needs review.
+- [ ] [D12.5](roadmap/december-index.txt#L117) Separate current fitness
+- [ ] [D12.6](roadmap/december-index.txt#L118) View scouting confidence
+
+### D13 · Behavior
+
+- [ ] [D13.1](roadmap/december-index.txt#L120) Inspect shot selection
+- [ ] [D13.2](roadmap/december-index.txt#L121) Change passing risk instructions
+- [ ] [D13.3](roadmap/december-index.txt#L122) Review pressing frequency
+- [ ] [D13.4](roadmap/december-index.txt#L123) Track weak-side use
+- [ ] [D13.5](roadmap/december-index.txt#L124) Compare tendency with success rate
+- [ ] [D13.6](roadmap/december-index.txt#L125) Watch role familiarity change
+
+### D14 · Projection
+
+- [ ] [D14.1](roadmap/december-index.txt#L127) See floor and upside ranges
+- [ ] [D14.2](roadmap/december-index.txt#L128) Compare two development plans
+- [ ] [D14.3](roadmap/december-index.txt#L129) Review age curve
+- [ ] [D14.4](roadmap/december-index.txt#L130) Track injury setbacks
+- [ ] [D14.5](roadmap/december-index.txt#L131) See scout disagreements
+- [ ] [D14.6](roadmap/december-index.txt#L132) Request second opinion
+
+### X017 · Attribute ledger
+
+Check — A temporary boost expiring cannot remove earned skill.
+
+- [ ] [X017.1](roadmap/december-index.txt#L784) Open progress to next point
+- [ ] [X017.2](roadmap/december-index.txt#L785) Inspect earned source
+- [ ] [X017.3](roadmap/december-index.txt#L786) View decay date
+- [ ] [X017.4](roadmap/december-index.txt#L787) See ceiling reason
+- [ ] [X017.5](roadmap/december-index.txt#L788) Compare trained and natural ability
+- [ ] [X017.6](roadmap/december-index.txt#L789) Trace temporary modifiers
+- [ ] [X017.7](roadmap/december-index.txt#L790) Preview role conversion
+- [ ] [X017.8](roadmap/december-index.txt#L791) Compare to own peak
+
+### X019 · Personality
+
+Check — A quiet athlete can earn leadership through repeated actions.
+
+- [ ] [X019.1](roadmap/december-index.txt#L804) Choose preferred leadership style
+- [ ] [X019.2](roadmap/december-index.txt#L805) Declare ambition
+- [ ] [X019.3](roadmap/december-index.txt#L806) Set loyalty preference
+- [ ] [X019.4](roadmap/december-index.txt#L807) Express willingness to move
+- [ ] [X019.5](roadmap/december-index.txt#L808) Choose response tone
+- [ ] [X019.6](roadmap/december-index.txt#L809) Build media comfort
+- [ ] [X019.7](roadmap/december-index.txt#L810) Develop discipline
+- [ ] [X019.8](roadmap/december-index.txt#L811) Review teammate perception
+
+## Skill trees, traits and training
+
+December [§8](roadmap/december-index.txt#L8) · [§9](roadmap/december-index.txt#L9)
+
+August [28 · Manager XP / skill tree](MASTER-BUILD-SPEC-2026-08.md#L1109) · [42 · Position change / training](MASTER-BUILD-SPEC-2026-08.md#L1497) · [50 · Interactive training drills](MASTER-BUILD-SPEC-2026-08.md#L1706)
+
+### D15 · Skill trees
+
+- [ ] [D15.1](roadmap/december-index.txt#L134) Preview prerequisites
+- [ ] [D15.2](roadmap/december-index.txt#L135) Queue next node
+- [ ] [D15.3](roadmap/december-index.txt#L136) Compare mutually exclusive paths
+- [ ] [D15.4](roadmap/december-index.txt#L137) Test a build before committing
+- [ ] [D15.5](roadmap/december-index.txt#L138) Refund within stated rules
+- [ ] [D15.6](roadmap/december-index.txt#L139) Inspect activation history
+
+### D16 · Traits
+
+- [ ] [D16.1](roadmap/december-index.txt#L141) Earn through qualifying plays
+- [ ] [D16.2](roadmap/december-index.txt#L142) Equip a limited active set
+- [ ] [D16.3](roadmap/december-index.txt#L143) Review conflicting traits / [X018.4](roadmap/december-index.txt#L797) Inspect incompatibility
+- [ ] [D16.4](roadmap/december-index.txt#L144) Inspect cooldown
+- [ ] [D16.5](roadmap/december-index.txt#L145) See counters
+- [ ] [D16.6](roadmap/december-index.txt#L146) Review why a trait failed
+
+### D17 · Training
+
+- [ ] [D17.1](roadmap/december-index.txt#L148) Split weekly time
+- [ ] [D17.2](roadmap/december-index.txt#L149) Choose individual drill
+- [ ] [D17.3](roadmap/december-index.txt#L150) Pair with a mentor
+- [ ] [D17.4](roadmap/december-index.txt#L151) Switch tactical system
+- [ ] [D17.5](roadmap/december-index.txt#L152) Retrain position
+- [ ] [D17.6](roadmap/december-index.txt#L153) Schedule lighter return sessions
+
+### X018 · Perks
+
+Check — Switching loadouts cannot bypass cooldowns.
+
+- [ ] [X018.1](roadmap/december-index.txt#L794) Preview next tier
+- [ ] [X018.2](roadmap/december-index.txt#L795) Track qualifying attempts
+- [ ] [X018.3](roadmap/december-index.txt#L796) Show activation window
+- [ ] [X018.5](roadmap/december-index.txt#L798) Test a counter
+- [ ] [X018.6](roadmap/december-index.txt#L799) Save alternate loadout
+- [ ] [X018.7](roadmap/december-index.txt#L800) Pin a milestone
+- [ ] [X018.8](roadmap/december-index.txt#L801) View unused perks
+
+Shared decisions · X018.4 → D16.3
+
+### X020 · Training detail
+
+Check — Repeating a completed drill respects weekly reward limits.
+
+- [ ] [X020.1](roadmap/december-index.txt#L814) Choose drill intensity
+- [ ] [X020.2](roadmap/december-index.txt#L815) Watch demonstration
+- [ ] [X020.3](roadmap/december-index.txt#L816) Retry practice
+- [ ] [X020.4](roadmap/december-index.txt#L817) Record personal best
+- [ ] [X020.5](roadmap/december-index.txt#L818) Target weaker side
+- [ ] [X020.6](roadmap/december-index.txt#L819) Compare coach recommendations
+- [ ] [X020.7](roadmap/december-index.txt#L820) Plan rest between sessions
+- [ ] [X020.8](roadmap/december-index.txt#L821) Save a weekly routine
+
+## Health, recovery and selection
+
+December [§9](roadmap/december-index.txt#L9) · [§11](roadmap/december-index.txt#L11)
+
+August [49 · Player development](MASTER-BUILD-SPEC-2026-08.md#L1679) · [50 · Interactive training drills](MASTER-BUILD-SPEC-2026-08.md#L1706) · [D37 · Player morale system](MASTER-BUILD-SPEC-2026-08.md#L5327)
+
+### D18 · Health
+
+- [ ] [D18.1](roadmap/december-index.txt#L155) Inspect body-region fatigue
+- [ ] [D18.2](roadmap/december-index.txt#L156) Request assessment
+- [ ] [D18.3](roadmap/december-index.txt#L157) Choose recovery plan
+- [ ] [D18.4](roadmap/december-index.txt#L158) Set minutes limit
+- [ ] [D18.5](roadmap/december-index.txt#L159) Review recurrence risk
+- [ ] [D18.6](roadmap/december-index.txt#L160) Delay return without losing the decision
+
+### D19 · Playing time
+
+- [ ] [D19.1](roadmap/december-index.txt#L162) Ask for coach feedback
+- [ ] [D19.2](roadmap/december-index.txt#L163) Challenge for a starting spot
+- [ ] [D19.3](roadmap/december-index.txt#L164) Negotiate rotation role
+- [ ] [D19.4](roadmap/december-index.txt#L165) Request a loan
+- [ ] [D19.5](roadmap/december-index.txt#L166) Contest omission privately
+- [ ] [D19.6](roadmap/december-index.txt#L167) Track trust by coach
+
+### X021 · Medical detail
+
+Check — No forced start while unavailable.
+
+- [ ] [X021.1](roadmap/december-index.txt#L824) Inspect previous setbacks
+- [ ] [X021.2](roadmap/december-index.txt#L825) Review cleared activities
+- [ ] [X021.3](roadmap/december-index.txt#L826) Request reduced contact
+- [ ] [X021.4](roadmap/december-index.txt#L827) Start rehab milestones
+- [ ] [X021.5](roadmap/december-index.txt#L828) Track expected return range
+- [ ] [X021.6](roadmap/december-index.txt#L829) Check match readiness
+- [ ] [X021.7](roadmap/december-index.txt#L830) Ask for restricted role
+- [ ] [X021.8](roadmap/december-index.txt#L831) View post-return workload
+
+## Player goals, agents and offers
+
+December [§11](roadmap/december-index.txt#L11) · [§14](roadmap/december-index.txt#L14) · [§15](roadmap/december-index.txt#L15)
+
+August [48 · Soccer Career 2.0](MASTER-BUILD-SPEC-2026-08.md#L1662) · [52 · Sponsorships / brand](MASTER-BUILD-SPEC-2026-08.md#L1775) · [56 · International career](MASTER-BUILD-SPEC-2026-08.md#L1862) · [D36 · Player contract system](MASTER-BUILD-SPEC-2026-08.md#L5305)
+
+### D20 · Agent
+
+- [ ] [D20.1](roadmap/december-index.txt#L169) Set preferred destinations
+- [ ] [D20.2](roadmap/december-index.txt#L170) Exclude rival clubs
+- [ ] [D20.3](roadmap/december-index.txt#L171) Choose salary or minutes priority
+- [ ] [D20.4](roadmap/december-index.txt#L172) Seek competing bids
+- [ ] [D20.5](roadmap/december-index.txt#L173) Change representative
+- [ ] [D20.6](roadmap/december-index.txt#L174) Review commission
+
+### X022 · Career goals
+
+Check — A substituted athlete cannot be blamed for later events outside their control.
+
+- [ ] [X022.1](roadmap/december-index.txt#L834) Set single-match target
+- [ ] [X022.2](roadmap/december-index.txt#L835) Choose monthly focus
+- [ ] [X022.3](roadmap/december-index.txt#L836) Set record chase
+- [ ] [X022.4](roadmap/december-index.txt#L837) Replace impossible objective
+- [ ] [X022.5](roadmap/december-index.txt#L838) Request coach review
+- [ ] [X022.6](roadmap/december-index.txt#L839) Pin award criterion
+- [ ] [X022.7](roadmap/december-index.txt#L840) View progress after substitution
+- [ ] [X022.8](roadmap/december-index.txt#L841) Inspect failure explanation
+
+### X023 · Agent negotiation
+
+Check — The decision sheet shows guaranteed and conditional totals separately.
+
+- [ ] [X023.1](roadmap/december-index.txt#L844) Set minimum role
+- [ ] [X023.2](roadmap/december-index.txt#L845) Prioritize family location
+- [ ] [X023.3](roadmap/december-index.txt#L846) Ask for exit clause
+- [ ] [X023.4](roadmap/december-index.txt#L847) Check offer tax assumptions in game
+- [ ] [X023.5](roadmap/december-index.txt#L848) Compare bonus likelihood
+- [ ] [X023.6](roadmap/december-index.txt#L849) Seek shorter term
+- [ ] [X023.7](roadmap/december-index.txt#L850) Request response extension
+- [ ] [X023.8](roadmap/december-index.txt#L851) Reject all offers
+
+## International careers and call-ups
+
+December [§19](roadmap/december-index.txt#L19)
+
+August [56 · International career](MASTER-BUILD-SPEC-2026-08.md#L1862) · [114 · World Cup / event-specific games](MASTER-BUILD-SPEC-2026-08.md#L3099)
+
+### D21 · National team
+
+- [ ] [D21.1](roadmap/december-index.txt#L176) Check eligibility
+- [ ] [D21.2](roadmap/december-index.txt#L177) Track selection bubble
+- [ ] [D21.3](roadmap/december-index.txt#L178) Accept a call-up
+- [ ] [D21.4](roadmap/december-index.txt#L179) Manage club conflict
+- [ ] [D21.5](roadmap/december-index.txt#L180) Review tournament squad
+- [ ] [D21.6](roadmap/december-index.txt#L181) Retire from international play
+
+### X033 · International
+
+Check — Call-up overlap never creates two appearances at the same time.
+
+- [ ] [X033.1](roadmap/december-index.txt#L944) Choose eligible association
+- [ ] [X033.2](roadmap/december-index.txt#L945) Inspect commitment implications
+- [ ] [X033.3](roadmap/december-index.txt#L946) Watch provisional squad
+- [ ] [X033.4](roadmap/december-index.txt#L947) Select injury replacement
+- [ ] [X033.5](roadmap/december-index.txt#L948) Manage travel fatigue
+- [ ] [X033.6](roadmap/december-index.txt#L949) Call dual-national prospect
+- [ ] [X033.7](roadmap/december-index.txt#L950) Track qualification
+- [ ] [X033.8](roadmap/december-index.txt#L951) Review separate national records
+
+## Awards, record books and retirement
+
+December [§11](roadmap/december-index.txt#L11) · [§19](roadmap/december-index.txt#L19)
+
+August [48 · Soccer Career 2.0](MASTER-BUILD-SPEC-2026-08.md#L1662) · [137 · DoUKnowBall Hall of Fame](MASTER-BUILD-SPEC-2026-08.md#L3525) · [D84 · Career retirement](MASTER-BUILD-SPEC-2026-08.md#L6086) · [D90 · Player career legacy](MASTER-BUILD-SPEC-2026-08.md#L6173)
+
+### D22 · Legacy
+
+- [ ] [D22.1](roadmap/december-index.txt#L183) Compare award races
+- [ ] [D22.2](roadmap/december-index.txt#L184) Inspect voting rationale · [Partial](../scripts/qa/soccerBallotRanking.mjs) — All 56 outright leaders in 120 simulated seasons won. All 120 ballots survived reload. The sample covers 10 positions and both voting modes at one club. Review league neutrality and positional balance across clubs and eras.
+- [ ] [D22.3](roadmap/december-index.txt#L185) Track records within reach
+- [ ] [D22.4](roadmap/december-index.txt#L186) Save career highlights
+- [ ] [D22.5](roadmap/december-index.txt#L187) Retire into coaching
+- [ ] [D22.6](roadmap/december-index.txt#L188) Face a former teammate
+
+### D44 · History
+
+- [ ] [D44.1](roadmap/december-index.txt#L337) Review winners across leagues
+- [ ] [D44.2](roadmap/december-index.txt#L338) Trace a draft class
+- [ ] [D44.3](roadmap/december-index.txt#L339) Open trade transaction tree
+- [ ] [D44.4](roadmap/december-index.txt#L340) Compare franchise eras
+- [ ] [D44.5](roadmap/december-index.txt#L341) Inspect retired numbers
+- [ ] [D44.6](roadmap/december-index.txt#L342) Find previous head-to-head games
+
+### D46 · Offseason
+
+- [ ] [D46.1](roadmap/december-index.txt#L351) Review awards before rollover
+- [ ] [D46.2](roadmap/december-index.txt#L352) Vote on eligible rules
+- [ ] [D46.3](roadmap/december-index.txt#L353) Inspect retirements
+- [ ] [D46.4](roadmap/december-index.txt#L354) Follow coaching vacancies
+- [ ] [D46.5](roadmap/december-index.txt#L355) Review expiring deals / [X030.1](roadmap/december-index.txt#L914) Track expiring deals
+- [ ] [D46.6](roadmap/december-index.txt#L356) Confirm next-season entry
+
+### X024 · Retirement
+
+Check — The player can retire injured without blocking the world.
+
+- [ ] [X024.1](roadmap/december-index.txt#L854) Announce final year
+- [ ] [X024.2](roadmap/december-index.txt#L855) Keep decision private
+- [ ] [X024.3](roadmap/december-index.txt#L856) Plan farewell appearance
+- [ ] [X024.4](roadmap/december-index.txt#L857) Review milestone reel
+- [ ] [X024.5](roadmap/december-index.txt#L858) Select testimonial opponent
+- [ ] [X024.6](roadmap/december-index.txt#L859) Preserve number history
+- [ ] [X024.7](roadmap/december-index.txt#L860) Nominate successor
+- [ ] [X024.8](roadmap/december-index.txt#L861) Export career summary
+
+### X034 · Awards and records
+
+Check — Changing controlled league alone does not change the winner.
+
+- [ ] [X034.1](roadmap/december-index.txt#L954) Inspect shortlist · [Partial](../scripts/qa/soccerBallotRanking.mjs) — All 56 outright leaders in 120 simulated seasons won. All 120 ballots survived reload. The sample covers 10 positions and both voting modes at one club. Review league neutrality and positional balance across clubs and eras.
+- [ ] [X034.2](roadmap/december-index.txt#L955) Check qualifying dates
+- [ ] [X034.3](roadmap/december-index.txt#L956) Compare league strength
+- [ ] [X034.4](roadmap/december-index.txt#L957) Review keeper candidates
+- [ ] [X034.5](roadmap/december-index.txt#L958) See teammate vote split
+- [ ] [X034.6](roadmap/december-index.txt#L959) Inspect award history
+- [ ] [X034.7](roadmap/december-index.txt#L960) Track golden boot ties
+- [ ] [X034.8](roadmap/december-index.txt#L961) Review club world tournament scorers
+
+## Live match decisions and feedback
+
+December [§10](roadmap/december-index.txt#L10) · [§19](roadmap/december-index.txt#L19) · [§26](roadmap/december-index.txt#L26)
+
+August [43 · Match center](MASTER-BUILD-SPEC-2026-08.md#L1517) · [44 · Live match presentation](MASTER-BUILD-SPEC-2026-08.md#L1551) · [45 · Event timeline](MASTER-BUILD-SPEC-2026-08.md#L1577) · [82 · Interactive sports arcade engine](MASTER-BUILD-SPEC-2026-08.md#L2470) · [D23 · Match Simulation Model](MASTER-BUILD-SPEC-2026-08.md#L4997) · [D24 · Event Probability Model](MASTER-BUILD-SPEC-2026-08.md#L5027) · [D25 · Match Presentation Engine](MASTER-BUILD-SPEC-2026-08.md#L5043) · [D26 · Match Event Types](MASTER-BUILD-SPEC-2026-08.md#L5060) · [D27 · Soccer Match Animation V1](MASTER-BUILD-SPEC-2026-08.md#L5144) · [D28 · Soccer Match Animation V2](MASTER-BUILD-SPEC-2026-08.md#L5165) · [D29 · Soccer Match Animation V3](MASTER-BUILD-SPEC-2026-08.md#L5179) · [D67 · Match center mobile](MASTER-BUILD-SPEC-2026-08.md#L5842)
+
+### D39 · Pregame
+
+- [ ] [D39.1](roadmap/december-index.txt#L302) Preview rival history
+- [ ] [D39.2](roadmap/december-index.txt#L303) Check weather
+- [ ] [D39.3](roadmap/december-index.txt#L304) Compare projected starters
+- [ ] [D39.4](roadmap/december-index.txt#L305) Highlight key duel
+- [ ] [D39.5](roadmap/december-index.txt#L306) Choose risk appetite
+- [ ] [D39.6](roadmap/december-index.txt#L307) Select simulation speed
+
+### D40 · Live play
+
+- [ ] [D40.1](roadmap/december-index.txt#L309) Pause on any event
+- [ ] [D40.2](roadmap/december-index.txt#L310) Queue substitutions
+- [ ] [D40.3](roadmap/december-index.txt#L311) Adjust tempo
+- [ ] [D40.4](roadmap/december-index.txt#L312) Change shape
+- [ ] [D40.5](roadmap/december-index.txt#L313) Inspect live stats · [Partial](../src/test/soccerLiveRating.test.tsx) — Soccer Career league playback estimates the grade from visible events only. Saved ratings replace it at full time. Confirmed a 24 by 32 pixel player on both pitch sizes. Cup matches and additional live statistics remain open.
+- [ ] [D40.6](roadmap/december-index.txt#L314) Jump to next key moment
+
+### D41 · Clutch moments
+
+- [ ] [D41.1](roadmap/december-index.txt#L316) Choose a penalty taker
+- [ ] [D41.2](roadmap/december-index.txt#L317) Call timeout
+- [ ] [D41.3](roadmap/december-index.txt#L318) Challenge a decision where legal
+- [ ] [D41.4](roadmap/december-index.txt#L319) Pull a goalie
+- [ ] [D41.5](roadmap/december-index.txt#L320) Go for two
+- [ ] [D41.6](roadmap/december-index.txt#L321) Take a last shot
+
+### D42 · Recap
+
+- [ ] [D42.1](roadmap/december-index.txt#L323) Replay event sequence
+- [ ] [D42.2](roadmap/december-index.txt#L324) Compare expected and actual outcomes
+- [ ] [D42.3](roadmap/december-index.txt#L325) Open scoring breakdown
+- [ ] [D42.4](roadmap/december-index.txt#L326) Inspect substitutions
+- [ ] [D42.5](roadmap/december-index.txt#L327) Read coach notes
+- [ ] [D42.6](roadmap/december-index.txt#L328) Bookmark turning points
+
+### X009 · Match presentation
+
+Check — Changing presentation consumes no gameplay randomness.
+
+- [ ] [X009.1](roadmap/december-index.txt#L704) Choose home commentary
+- [ ] [X009.2](roadmap/december-index.txt#L705) Choose neutral text
+- [ ] [X009.3](roadmap/december-index.txt#L706) Hide live odds
+- [ ] [X009.4](roadmap/december-index.txt#L707) Minimize score ticker
+- [ ] [X009.5](roadmap/december-index.txt#L708) Expand substitutions
+- [ ] [X009.6](roadmap/december-index.txt#L709) Toggle event icons
+- [ ] [X009.7](roadmap/december-index.txt#L710) Change clock format
+- [ ] [X009.8](roadmap/december-index.txt#L711) Skip walkout
+
+## Club Manager appointments, objectives and job security
+
+December [§12](roadmap/december-index.txt#L12) · [§16](roadmap/december-index.txt#L16) · [§19](roadmap/december-index.txt#L19)
+
+August [25 · Club Manager 2.0 flagship pillars](MASTER-BUILD-SPEC-2026-08.md#L1012) · [27 · Club Manager manager attributes](MASTER-BUILD-SPEC-2026-08.md#L1085) · [30 · Club Manager board objectives](MASTER-BUILD-SPEC-2026-08.md#L1175) · [31 · Fan / board / player sentiment](MASTER-BUILD-SPEC-2026-08.md#L1210) · [D30 · Club Manager Home Screen](MASTER-BUILD-SPEC-2026-08.md#L5193) · [D39 · Board model](MASTER-BUILD-SPEC-2026-08.md#L5371) · [D40 · Sacking system](MASTER-BUILD-SPEC-2026-08.md#L5391) · [D83 · Manager market](MASTER-BUILD-SPEC-2026-08.md#L6073)
+
+### D03 · New world
+
+- [ ] [D03.1](roadmap/december-index.txt#L50) Pick era and rules edition
+- [ ] [D03.2](roadmap/december-index.txt#L51) Choose club or accept a job offer
+- [ ] [D03.3](roadmap/december-index.txt#L52) Preview difficulty and board demands
+- [ ] [D03.4](roadmap/december-index.txt#L53) Select simulated leagues
+- [ ] [D03.5](roadmap/december-index.txt#L54) Name the save
+- [ ] [D03.6](roadmap/december-index.txt#L55) Copy the world seed
+
+### D27 · Board
+
+- [ ] [D27.1](roadmap/december-index.txt#L218) Negotiate season objectives
+- [ ] [D27.2](roadmap/december-index.txt#L219) Explain a missed goal
+- [ ] [D27.3](roadmap/december-index.txt#L220) Request extra funding · [August D39 L5374-5375](MASTER-BUILD-SPEC-2026-08.md#L5374-L5375) · [August D39 L5383](MASTER-BUILD-SPEC-2026-08.md#L5383) · [Local tests](../src/test/clubManagerFunding.test.tsx) — One board request per club each season. Confidence, table and spending room affect approval. Checked a blocked signing, refusal and rollover. Preview, cancel, commit and reload passed at 360 and 1366 pixels.
+- [ ] [D27.4](roadmap/december-index.txt#L221) Review job security
+- [ ] [D27.5](roadmap/december-index.txt#L222) Interview elsewhere
+- [ ] [D27.6](roadmap/december-index.txt#L223) Continue after dismissal
+
+## Finances, sponsors and ownership
+
+December [§12](roadmap/december-index.txt#L12) · [§15](roadmap/december-index.txt#L15)
+
+August [32 · Finance system](MASTER-BUILD-SPEC-2026-08.md#L1231) · [33 · Ticketing / concessions / sponsors](MASTER-BUILD-SPEC-2026-08.md#L1269) · [34 · Facilities](MASTER-BUILD-SPEC-2026-08.md#L1291) · [36 · Financial advisor](MASTER-BUILD-SPEC-2026-08.md#L1362) · [149 · New game idea: Owner Mode](MASTER-BUILD-SPEC-2026-08.md#L3670) · [D38 · Fan model](MASTER-BUILD-SPEC-2026-08.md#L5350)
+
+### D28 · Owner
+
+- [ ] [D28.1](roadmap/december-index.txt#L225) Set ticket tiers
+- [ ] [D28.2](roadmap/december-index.txt#L226) Expand venue capacity
+- [ ] [D28.3](roadmap/december-index.txt#L227) Fund academy facilities
+- [ ] [D28.4](roadmap/december-index.txt#L228) Select sponsor terms
+- [ ] [D28.5](roadmap/december-index.txt#L229) Review operating cash
+- [ ] [D28.6](roadmap/december-index.txt#L230) Appoint a general manager
+
+## Staff, coaching and youth development
+
+December [§8](roadmap/december-index.txt#L8) · [§12](roadmap/december-index.txt#L12)
+
+August [29 · Club Manager staff](MASTER-BUILD-SPEC-2026-08.md#L1137) · [37 · Scouting](MASTER-BUILD-SPEC-2026-08.md#L1381) · [38 · Academy](MASTER-BUILD-SPEC-2026-08.md#L1398) · [D80 · Club Manager academy loop](MASTER-BUILD-SPEC-2026-08.md#L6031) · [D81 · Youth generation](MASTER-BUILD-SPEC-2026-08.md#L6047) · [D82 · Staff market](MASTER-BUILD-SPEC-2026-08.md#L6063)
+
+### D25 · Coaching
+
+- [ ] [D25.1](roadmap/december-index.txt#L204) Scout opponent tendencies
+- [ ] [D25.2](roadmap/december-index.txt#L205) Allocate practice reps
+- [ ] [D25.3](roadmap/december-index.txt#L206) Install situational plays
+- [ ] [D25.4](roadmap/december-index.txt#L207) Assign assistants
+- [ ] [D25.5](roadmap/december-index.txt#L208) Unlock coaching specialties
+- [ ] [D25.6](roadmap/december-index.txt#L209) Review matchup results
+
+### D26 · Staff
+
+- [ ] [D26.1](roadmap/december-index.txt#L211) Interview candidates
+- [ ] [D26.2](roadmap/december-index.txt#L212) Compare tactical fit
+- [ ] [D26.3](roadmap/december-index.txt#L213) Negotiate staff budget
+- [ ] [D26.4](roadmap/december-index.txt#L214) Promote internally
+- [ ] [D26.5](roadmap/december-index.txt#L215) Replace poached assistants
+- [ ] [D26.6](roadmap/december-index.txt#L216) Track staff development
+
+### X029 · Academy
+
+Check — Youth moving to senior squad retain identity and growth history.
+
+- [ ] [X029.1](roadmap/december-index.txt#L904) Choose scout country
+- [ ] [X029.2](roadmap/december-index.txt#L905) Target a role
+- [ ] [X029.3](roadmap/december-index.txt#L906) Set assignment length
+- [ ] [X029.4](roadmap/december-index.txt#L907) Read monthly intake
+- [ ] [X029.5](roadmap/december-index.txt#L908) Invite trial
+- [ ] [X029.6](roadmap/december-index.txt#L909) Monitor youth minutes
+- [ ] [X029.7](roadmap/december-index.txt#L910) Delay promotion
+- [ ] [X029.8](roadmap/december-index.txt#L911) Review release risk
+
+## Squad selection and tactics
+
+December [§13](roadmap/december-index.txt#L13) · [§19](roadmap/december-index.txt#L19)
+
+August [39 · Squad page](MASTER-BUILD-SPEC-2026-08.md#L1419) · [40 · Tactics](MASTER-BUILD-SPEC-2026-08.md#L1447) · [41 · Substitutions](MASTER-BUILD-SPEC-2026-08.md#L1474) · [42 · Position change / training](MASTER-BUILD-SPEC-2026-08.md#L1497) · [D72 · Player position compatibility](MASTER-BUILD-SPEC-2026-08.md#L5914) · [D73 · Player eligibility](MASTER-BUILD-SPEC-2026-08.md#L5927) · [G · Universal position compatibility matrix](MASTER-BUILD-SPEC-2026-08.md#L7378)
+
+### D23 · Squad
+
+- [ ] [D23.1](roadmap/december-index.txt#L190) Drag any athlete into a tactical slot / [X025.2](roadmap/december-index.txt#L865) Move a player freely
+- [ ] [D23.2](roadmap/december-index.txt#L191) Use tap-to-swap
+- [ ] [D23.3](roadmap/december-index.txt#L192) Preview out-of-position cost
+- [ ] [D23.4](roadmap/december-index.txt#L193) Save alternate lineups
+- [ ] [D23.5](roadmap/december-index.txt#L194) Auto-fill unlocked slots
+- [ ] [D23.6](roadmap/december-index.txt#L195) Assign captain hierarchy
+
+### D24 · Tactics
+
+- [ ] [D24.1](roadmap/december-index.txt#L197) Choose buildup shape
+- [ ] [D24.2](roadmap/december-index.txt#L198) Adjust defensive line
+- [ ] [D24.3](roadmap/december-index.txt#L199) Set pressing triggers
+- [ ] [D24.4](roadmap/december-index.txt#L200) Assign marking
+- [ ] [D24.5](roadmap/december-index.txt#L201) Edit set-piece roles
+- [ ] [D24.6](roadmap/december-index.txt#L202) Save plans for leads and deficits
+
+### D48 · Touchline
+
+- [ ] [D48.1](roadmap/december-index.txt#L365) Invert a fullback
+- [ ] [D48.2](roadmap/december-index.txt#L366) Choose a target for crosses
+- [ ] [D48.3](roadmap/december-index.txt#L367) Assign penalty order
+- [ ] [D48.4](roadmap/december-index.txt#L368) Change pressing after a red card
+- [ ] [D48.5](roadmap/december-index.txt#L369) Review shot map
+- [ ] [D48.6](roadmap/december-index.txt#L370) Compare goals and assists by competition
+
+### X025 · Team sheets
+
+Check — Out-of-role placement is allowed with clear effects while match eligibility still applies.
+
+- [ ] [X025.1](roadmap/december-index.txt#L864) Name a formation
+- [ ] [X025.3](roadmap/december-index.txt#L866) Set in-possession shape
+- [ ] [X025.4](roadmap/december-index.txt#L867) Set defensive shape
+- [ ] [X025.5](roadmap/december-index.txt#L868) Mirror flanks
+- [ ] [X025.6](roadmap/december-index.txt#L869) Swap wingers
+- [ ] [X025.7](roadmap/december-index.txt#L870) Assign emergency keeper
+- [ ] [X025.8](roadmap/december-index.txt#L871) Restore last legal XI
+
+Shared decisions · X025.2 → D23.1
+
+### X026 · Instructions
+
+Check — Two opposing instructions identify the conflict before kickoff.
+
+- [ ] [X026.1](roadmap/december-index.txt#L874) Overlap outside
+- [ ] [X026.2](roadmap/december-index.txt#L875) Underlap inside
+- [ ] [X026.3](roadmap/december-index.txt#L876) Check short
+- [ ] [X026.4](roadmap/december-index.txt#L877) Attack far post
+- [ ] [X026.5](roadmap/december-index.txt#L878) Hold width
+- [ ] [X026.6](roadmap/december-index.txt#L879) Track runner
+- [ ] [X026.7](roadmap/december-index.txt#L880) Mark tightly
+- [ ] [X026.8](roadmap/december-index.txt#L881) Stay forward on counters
+
+### X027 · Dead balls
+
+Check — An absent taker falls through to the next eligible athlete.
+
+- [ ] [X027.1](roadmap/december-index.txt#L884) Assign left corners
+- [ ] [X027.2](roadmap/december-index.txt#L885) Assign right corners
+- [ ] [X027.3](roadmap/december-index.txt#L886) Select long free kicks
+- [ ] [X027.4](roadmap/december-index.txt#L887) Set near-post runner
+- [ ] [X027.5](roadmap/december-index.txt#L888) Keep defenders back
+- [ ] [X027.6](roadmap/december-index.txt#L889) Choose short routine
+- [ ] [X027.7](roadmap/december-index.txt#L890) Rank backup takers
+- [ ] [X027.8](roadmap/december-index.txt#L891) Practice shootout order
+
+### X028 · Touchline
+
+Check — A queued multi-player switch consumes the correct windows.
+
+- [ ] [X028.1](roadmap/december-index.txt#L894) Warm a substitute
+- [ ] [X028.2](roadmap/december-index.txt#L895) Queue double switch
+- [ ] [X028.3](roadmap/december-index.txt#L896) Cancel pending change
+- [ ] [X028.4](roadmap/december-index.txt#L897) Check remaining windows
+- [ ] [X028.5](roadmap/december-index.txt#L898) Switch captain
+- [ ] [X028.6](roadmap/december-index.txt#L899) Order time management
+- [ ] [X028.7](roadmap/december-index.txt#L900) React to extra time
+- [ ] [X028.8](roadmap/december-index.txt#L901) Replace dismissed goalkeeper legally
+
+## Scouting, transfers and loans
+
+December [§14](roadmap/december-index.txt#L14) · [§19](roadmap/december-index.txt#L19)
+
+August [35 · Transfer engine](MASTER-BUILD-SPEC-2026-08.md#L1316) · [37 · Scouting](MASTER-BUILD-SPEC-2026-08.md#L1381) · [140 · New game idea: Deadline Day](MASTER-BUILD-SPEC-2026-08.md#L3574) · [145 · New game idea: Scout Combine](MASTER-BUILD-SPEC-2026-08.md#L3632) · [D33 · Club Manager negotiation timer](MASTER-BUILD-SPEC-2026-08.md#L5257) · [D34 · Club Manager transfer AI](MASTER-BUILD-SPEC-2026-08.md#L5270) · [D35 · Club Manager player value model](MASTER-BUILD-SPEC-2026-08.md#L5286) · [H · Player search/selection rule](MASTER-BUILD-SPEC-2026-08.md#L7415)
+
+### D29 · Discovery
+
+- [ ] [D29.1](roadmap/december-index.txt#L232) Assign regions
+- [ ] [D29.2](roadmap/december-index.txt#L233) Filter role requirements
+- [ ] [D29.3](roadmap/december-index.txt#L234) Set scouting hours
+- [ ] [D29.4](roadmap/december-index.txt#L235) Follow a prospect
+- [ ] [D29.5](roadmap/december-index.txt#L236) Watch recent performances
+- [ ] [D29.6](roadmap/december-index.txt#L237) Track report age
+
+### D34 · Transfer desk
+
+- [ ] [D34.1](roadmap/december-index.txt#L267) Enquire about price
+- [ ] [D34.2](roadmap/december-index.txt#L268) Offer cash plus a player
+- [ ] [D34.3](roadmap/december-index.txt#L269) Schedule installments
+- [ ] [D34.4](roadmap/december-index.txt#L270) Set sell-on share
+- [ ] [D34.5](roadmap/december-index.txt#L271) Add performance bonuses
+- [ ] [D34.6](roadmap/december-index.txt#L272) Negotiate personal terms
+
+### D35 · Loans
+
+- [ ] [D35.1](roadmap/december-index.txt#L274) Split wages
+- [ ] [D35.2](roadmap/december-index.txt#L275) Promise playing time
+- [ ] [D35.3](roadmap/december-index.txt#L276) Set recall window
+- [ ] [D35.4](roadmap/december-index.txt#L277) Offer purchase option
+- [ ] [D35.5](roadmap/december-index.txt#L278) Agree mandatory purchase trigger
+- [ ] [D35.6](roadmap/december-index.txt#L279) Review usage at parent club
+
+### X030 · Transfers
+
+Check — Contracted players never reach free agency solely because a new year began.
+
+- [ ] [X030.2](roadmap/december-index.txt#L915) Offer future start
+- [ ] [X030.3](roadmap/december-index.txt#L916) Check permit requirement
+- [ ] [X030.4](roadmap/december-index.txt#L917) Negotiate buyback
+- [ ] [X030.5](roadmap/december-index.txt#L918) Propose swap from full squad
+- [ ] [X030.6](roadmap/december-index.txt#L919) Request loan extension
+- [ ] [X030.7](roadmap/december-index.txt#L920) List surplus player
+- [ ] [X030.8](roadmap/december-index.txt#L921) Unlist after injury
+
+Shared decisions · X030.1 → D46.5
+
+## Contracts, free agents and registration
+
+December [§14](roadmap/december-index.txt#L14) · [§15](roadmap/december-index.txt#L15)
+
+August [32 · Finance system](MASTER-BUILD-SPEC-2026-08.md#L1231) · [35 · Transfer engine](MASTER-BUILD-SPEC-2026-08.md#L1316) · [144 · New game idea: Contract Chaos](MASTER-BUILD-SPEC-2026-08.md#L3620) · [D36 · Player contract system](MASTER-BUILD-SPEC-2026-08.md#L5305)
+
+### D36 · Free agency
+
+- [ ] [D36.1](roadmap/december-index.txt#L281) Invite a trialist
+- [ ] [D36.2](roadmap/december-index.txt#L282) Pitch roster role
+- [ ] [D36.3](roadmap/december-index.txt#L283) Schedule visits
+- [ ] [D36.4](roadmap/december-index.txt#L284) Bid against rivals
+- [ ] [D36.5](roadmap/december-index.txt#L285) Set walk-away price
+- [ ] [D36.6](roadmap/december-index.txt#L286) Track unsigned veterans
+
+### D37 · Contracts
+
+- [ ] [D37.1](roadmap/december-index.txt#L288) Offer option years
+- [ ] [D37.2](roadmap/december-index.txt#L289) Set guarantees
+- [ ] [D37.3](roadmap/december-index.txt#L290) Negotiate release clause
+- [ ] [D37.4](roadmap/december-index.txt#L291) Request movement consent
+- [ ] [D37.5](roadmap/december-index.txt#L292) Review projected cap
+- [ ] [D37.6](roadmap/december-index.txt#L293) Extend before expiry · [August D36 L5308-5309](MASTER-BUILD-SPEC-2026-08.md#L5308-L5309) · [Partial](../src/lib/clubManager.ts) — Earlier extensions and ten-year adult terms are in the club contract flow. Retain the youth limit and verify release behavior.
+
+### D38 · Roster compliance
+
+- [ ] [D38.1](roadmap/december-index.txt#L295) Inspect illegal roster reason
+- [ ] [D38.2](roadmap/december-index.txt#L296) Compare cut consequences
+- [ ] [D38.3](roadmap/december-index.txt#L297) Process waivers
+- [ ] [D38.4](roadmap/december-index.txt#L298) Assign reserve status
+- [ ] [D38.5](roadmap/december-index.txt#L299) Replace injured player
+- [ ] [D38.6](roadmap/december-index.txt#L300) Recheck deadline eligibility
+
+### X031 · Registration
+
+Check — A league-eligible player can still be correctly unavailable for a cup.
+
+- [ ] [X031.1](roadmap/december-index.txt#L924) Inspect homegrown count
+- [ ] [X031.2](roadmap/december-index.txt#L925) Review foreign slots
+- [ ] [X031.3](roadmap/december-index.txt#L926) Separate domestic roster
+- [ ] [X031.4](roadmap/december-index.txt#L927) Choose continental roster
+- [ ] [X031.5](roadmap/december-index.txt#L928) Check cup eligibility
+- [ ] [X031.6](roadmap/december-index.txt#L929) Identify exempt youth
+- [ ] [X031.7](roadmap/december-index.txt#L930) Preview deadline changes
+- [ ] [X031.8](roadmap/december-index.txt#L931) Fill last slot manually
+
+## Competition rules, tables and promotion
+
+December [§10](roadmap/december-index.txt#L10) · [§19](roadmap/december-index.txt#L19)
+
+August [46 · Competitions engine](MASTER-BUILD-SPEC-2026-08.md#L1598) · [47 · Tables and brackets](MASTER-BUILD-SPEC-2026-08.md#L1630) · [117 · Historical era architecture](MASTER-BUILD-SPEC-2026-08.md#L3138) · [D76 · Competition rule test suite](MASTER-BUILD-SPEC-2026-08.md#L5961) · [D77 · Football competition examples](MASTER-BUILD-SPEC-2026-08.md#L5977)
+
+### D43 · League center
+
+- [ ] [D43.1](roadmap/december-index.txt#L330) Sort standings
+- [ ] [D43.2](roadmap/december-index.txt#L331) Explain tiebreakers
+- [ ] [D43.3](roadmap/december-index.txt#L332) Follow playoff picture
+- [ ] [D43.4](roadmap/december-index.txt#L333) Inspect relegation risk
+- [ ] [D43.5](roadmap/december-index.txt#L334) Preview qualification paths
+- [ ] [D43.6](roadmap/december-index.txt#L335) Watch out-of-town scores
+
+### D47 · Club pyramid
+
+- [ ] [D47.1](roadmap/december-index.txt#L358) Run youth intake
+- [ ] [D47.2](roadmap/december-index.txt#L359) Promote an academy player
+- [ ] [D47.3](roadmap/december-index.txt#L360) Register competition squads
+- [ ] [D47.4](roadmap/december-index.txt#L361) Manage fixture congestion
+- [ ] [D47.5](roadmap/december-index.txt#L362) Qualify through cup routes
+- [ ] [D47.6](roadmap/december-index.txt#L363) Survive promotion on a tight budget
+
+### X032 · Competition
+
+Check — Shootout kicks do not inflate career goal totals.
+
+- [ ] [X032.1](roadmap/december-index.txt#L934) Inspect aggregate result
+- [ ] [X032.2](roadmap/december-index.txt#L935) Check era-specific tiebreak
+- [ ] [X032.3](roadmap/december-index.txt#L936) View group permutations
+- [ ] [X032.4](roadmap/december-index.txt#L937) Follow coefficient changes where supported
+- [ ] [X032.5](roadmap/december-index.txt#L938) Review fixture rearrangement
+- [ ] [X032.6](roadmap/december-index.txt#L939) See playoff draw
+- [ ] [X032.7](roadmap/december-index.txt#L940) Inspect extra-time rules
+- [ ] [X032.8](roadmap/december-index.txt#L941) Review shootout log
+
+## News, inbox, media and promises
+
+December [§16](roadmap/december-index.txt#L16) · [§18](roadmap/december-index.txt#L18)
+
+August [31 · Fan / board / player sentiment](MASTER-BUILD-SPEC-2026-08.md#L1210) · [53 · Media / headlines](MASTER-BUILD-SPEC-2026-08.md#L1792) · [55 · Rivalry system](MASTER-BUILD-SPEC-2026-08.md#L1845) · [100 · News engine](MASTER-BUILD-SPEC-2026-08.md#L2834) · [D31 · Club Manager inbox](MASTER-BUILD-SPEC-2026-08.md#L5221) · [D32 · Club Manager message consequences](MASTER-BUILD-SPEC-2026-08.md#L5241) · [D37 · Player morale system](MASTER-BUILD-SPEC-2026-08.md#L5327) · [D41 · Media system](MASTER-BUILD-SPEC-2026-08.md#L5409) · [D42 · Poll system](MASTER-BUILD-SPEC-2026-08.md#L5430)
+
+### D06 · Inbox
+
+- [ ] [D06.1](roadmap/december-index.txt#L71) Group by storyline
+- [ ] [D06.2](roadmap/december-index.txt#L72) Sort by expiry
+- [ ] [D06.3](roadmap/december-index.txt#L73) Snooze until next decision
+- [ ] [D06.4](roadmap/december-index.txt#L74) Compare replies and costs
+- [ ] [D06.5](roadmap/december-index.txt#L75) Delegate categories
+- [ ] [D06.6](roadmap/december-index.txt#L76) Read past promises
+
+### D45 · News
+
+- [ ] [D45.1](roadmap/december-index.txt#L344) Follow selected teams
+- [ ] [D45.2](roadmap/december-index.txt#L345) Mute rumor categories
+- [ ] [D45.3](roadmap/december-index.txt#L346) Inspect original event
+- [ ] [D45.4](roadmap/december-index.txt#L347) Read correction after deal collapses
+- [ ] [D45.5](roadmap/december-index.txt#L348) Track a rivalry
+- [ ] [D45.6](roadmap/december-index.txt#L349) Read local and national reactions
+
+### X007 · Activity feed
+
+Check — A muted story cannot hide an expiring required decision.
+
+- [ ] [X007.1](roadmap/december-index.txt#L684) Mark read
+- [ ] [X007.2](roadmap/december-index.txt#L685) Mark unread
+- [ ] [X007.3](roadmap/december-index.txt#L686) Mute one thread
+- [ ] [X007.4](roadmap/december-index.txt#L687) Watch a single deadline
+- [ ] [X007.5](roadmap/december-index.txt#L688) Expand transaction terms
+- [ ] [X007.6](roadmap/december-index.txt#L689) Jump to player
+- [ ] [X007.7](roadmap/december-index.txt#L690) Hide spoilers
+- [ ] [X007.8](roadmap/december-index.txt#L691) Summarize skipped weeks
+
+## Website navigation and discovery
+
+December [§2](roadmap/december-index.txt#L2) · [§26](roadmap/december-index.txt#L26)
+
+August [8 · Country and region display](MASTER-BUILD-SPEC-2026-08.md#L405) · [10 · Global site layout / shared shell](MASTER-BUILD-SPEC-2026-08.md#L500) · [11 · Home page](MASTER-BUILD-SPEC-2026-08.md#L532) · [17 · Global game contract](MASTER-BUILD-SPEC-2026-08.md#L760) · [18 · Game help / question mark system](MASTER-BUILD-SPEC-2026-08.md#L800) · [93 · Home / game design system](MASTER-BUILD-SPEC-2026-08.md#L2690) · [116 · Football/soccer terminology](MASTER-BUILD-SPEC-2026-08.md#L3122) · [152 · Game discovery / recommendation engine](MASTER-BUILD-SPEC-2026-08.md#L3695) · [153 · Homepage personalization](MASTER-BUILD-SPEC-2026-08.md#L3715) · [D11 · Game Registry](MASTER-BUILD-SPEC-2026-08.md#L4784) · [D15 · Game UI State Machine](MASTER-BUILD-SPEC-2026-08.md#L4862) · [D45 · Sports hubs](MASTER-BUILD-SPEC-2026-08.md#L5473) · [D59 · Game routing](MASTER-BUILD-SPEC-2026-08.md#L5705) · [D63 · Design system](MASTER-BUILD-SPEC-2026-08.md#L5781) · [D64 · Sports visual language](MASTER-BUILD-SPEC-2026-08.md#L5802) · [D65 · Iconography](MASTER-BUILD-SPEC-2026-08.md#L5820) · [D71 · Flag component](MASTER-BUILD-SPEC-2026-08.md#L5900) · [D124 · Platform search](MASTER-BUILD-SPEC-2026-08.md#L6715) · [D125 · Sport search](MASTER-BUILD-SPEC-2026-08.md#L6728)
+
+### D02 · Find a game
+
+- [ ] [D02.1](roadmap/december-index.txt#L43) Search by nickname or sport
+- [ ] [D02.2](roadmap/december-index.txt#L44) Filter by available time
+- [ ] [D02.3](roadmap/december-index.txt#L45) Filter solo or local group
+- [ ] [D02.4](roadmap/december-index.txt#L46) Pin favorites
+- [ ] [D02.5](roadmap/december-index.txt#L47) Hide completed daily challenges
+- [ ] [D02.6](roadmap/december-index.txt#L48) Randomize among unplayed games
+
+### D05 · Quick actions
+
+- [ ] [D05.1](roadmap/december-index.txt#L64) Pin next match
+- [ ] [D05.2](roadmap/december-index.txt#L65) Jump to deadline
+- [ ] [D05.3](roadmap/december-index.txt#L66) Switch competition
+- [ ] [D05.4](roadmap/december-index.txt#L67) Open recent players
+- [ ] [D05.5](roadmap/december-index.txt#L68) Return to prior filter and scroll
+- [ ] [D05.6](roadmap/december-index.txt#L69) Search historical records
+
+### X001 · First visit
+
+Check — Skipping preserves defaults and leaves help accessible.
+
+- [ ] [X001.1](roadmap/december-index.txt#L624) Skip intro
+- [ ] [X001.2](roadmap/december-index.txt#L625) Try a guest save
+- [ ] [X001.3](roadmap/december-index.txt#L626) Choose theme
+- [ ] [X001.4](roadmap/december-index.txt#L627) Set favorite sports
+- [ ] [X001.5](roadmap/december-index.txt#L628) Preview difficulty examples
+- [ ] [X001.6](roadmap/december-index.txt#L629) Choose guided setup
+- [ ] [X001.7](roadmap/december-index.txt#L630) Resume an interrupted tutorial
+- [ ] [X001.8](roadmap/december-index.txt#L631) Replay one lesson
+
+### X002 · Discover
+
+Check — A zero-result screen preserves the query and offers one useful reset.
+
+- [ ] [X002.1](roadmap/december-index.txt#L634) Search abbreviations
+- [ ] [X002.2](roadmap/december-index.txt#L635) Exclude unavailable modes
+- [ ] [X002.3](roadmap/december-index.txt#L636) Filter input type
+- [ ] [X002.4](roadmap/december-index.txt#L637) Show recently updated games
+- [ ] [X002.5](roadmap/december-index.txt#L638) Shuffle within a sport
+- [ ] [X002.6](roadmap/december-index.txt#L639) Clear one filter
+- [ ] [X002.7](roadmap/december-index.txt#L640) Undo a hidden game
+- [ ] [X002.8](roadmap/december-index.txt#L641) Pin a row
+
+## Mobile, accessibility and input
+
+December [§26](roadmap/december-index.txt#L26) · [§28](roadmap/december-index.txt#L28)
+
+August [95 · Mobile](MASTER-BUILD-SPEC-2026-08.md#L2732) · [96 · Accessibility](MASTER-BUILD-SPEC-2026-08.md#L2749) · [97 · Animation system](MASTER-BUILD-SPEC-2026-08.md#L2767) · [127 · Error handling](MASTER-BUILD-SPEC-2026-08.md#L3347) · [D16 · Global Loading Experience](MASTER-BUILD-SPEC-2026-08.md#L4879) · [D17 · Global Error Experience](MASTER-BUILD-SPEC-2026-08.md#L4898) · [D51 · Accessibility acceptance](MASTER-BUILD-SPEC-2026-08.md#L5574) · [D67 · Match center mobile](MASTER-BUILD-SPEC-2026-08.md#L5842) · [D68 · Club Manager mobile](MASTER-BUILD-SPEC-2026-08.md#L5856) · [D154 · Mobile first for games](MASTER-BUILD-SPEC-2026-08.md#L7167) · [D155 · Accessibility first](MASTER-BUILD-SPEC-2026-08.md#L7178)
+
+### D83 · Controls
+
+- [ ] [D83.1](roadmap/december-index.txt#L610) Remap shortcuts
+- [ ] [D83.2](roadmap/december-index.txt#L611) Toggle sound separately
+- [ ] [D83.3](roadmap/december-index.txt#L612) Reduce motion
+- [ ] [D83.4](roadmap/december-index.txt#L613) Use high contrast
+- [ ] [D83.5](roadmap/december-index.txt#L614) Scale text
+- [ ] [D83.6](roadmap/december-index.txt#L615) Replace drag with menu
+
+### X010 · Accessibility
+
+Check — No essential cue depends solely on movement or sound.
+
+- [ ] [X010.1](roadmap/december-index.txt#L714) Toggle dyslexia-friendly spacing
+- [ ] [X010.2](roadmap/december-index.txt#L715) Disable flashing
+- [ ] [X010.3](roadmap/december-index.txt#L716) Choose color-safe kits
+- [ ] [X010.4](roadmap/december-index.txt#L717) Adjust commentary speed
+- [ ] [X010.5](roadmap/december-index.txt#L718) Enable text event cues
+- [ ] [X010.6](roadmap/december-index.txt#L719) Mute crowd
+- [ ] [X010.7](roadmap/december-index.txt#L720) Test sound levels
+- [ ] [X010.8](roadmap/december-index.txt#L721) Reset one preference
+
+### X011 · Input
+
+Check — Keyboard users can finish every roster task.
+
+- [ ] [X011.1](roadmap/december-index.txt#L724) Inspect shortcuts
+- [ ] [X011.2](roadmap/december-index.txt#L725) Disable single-key actions
+- [ ] [X011.3](roadmap/december-index.txt#L726) Swap controller prompts where supported
+- [ ] [X011.4](roadmap/december-index.txt#L727) Adjust hold timing
+- [ ] [X011.5](roadmap/december-index.txt#L728) Cancel drag with Escape
+- [ ] [X011.6](roadmap/december-index.txt#L729) Move by menu
+- [ ] [X011.7](roadmap/december-index.txt#L730) Undo lineup edit
+- [ ] [X011.8](roadmap/december-index.txt#L731) Restore focus after popup
+
+### X012 · System messages
+
+Check — A repeated request creates one result.
+
+- [ ] [X012.1](roadmap/december-index.txt#L734) See autosave status
+- [ ] [X012.2](roadmap/december-index.txt#L735) Retry failed write
+- [ ] [X012.3](roadmap/december-index.txt#L736) Copy anonymous error code
+- [ ] [X012.4](roadmap/december-index.txt#L737) Dismiss success toast
+- [ ] [X012.5](roadmap/december-index.txt#L738) Expand rules error
+- [ ] [X012.6](roadmap/december-index.txt#L739) Reopen last notice
+- [ ] [X012.7](roadmap/december-index.txt#L740) Review conflict versions
+- [ ] [X012.8](roadmap/december-index.txt#L741) Retry offline queue
+
+## Profiles, comparison and data presentation
+
+December [§7](roadmap/december-index.txt#L7) · [§26](roadmap/december-index.txt#L26)
+
+August [13 · Profile system](MASTER-BUILD-SPEC-2026-08.md#L609) · [39 · Squad page](MASTER-BUILD-SPEC-2026-08.md#L1419) · [D66 · Table design](MASTER-BUILD-SPEC-2026-08.md#L5830) · [D69 · Player profile component](MASTER-BUILD-SPEC-2026-08.md#L5868) · [D70 · Team profile component](MASTER-BUILD-SPEC-2026-08.md#L5887)
+
+### D07 · Tables
+
+- [ ] [D07.1](roadmap/december-index.txt#L78) Pin player names
+- [ ] [D07.2](roadmap/december-index.txt#L79) Sort by two fields
+- [ ] [D07.3](roadmap/december-index.txt#L80) Switch totals to rates
+- [ ] [D07.4](roadmap/december-index.txt#L81) Set minimum sample
+- [ ] [D07.5](roadmap/december-index.txt#L82) Save a custom view
+- [ ] [D07.6](roadmap/december-index.txt#L83) Compare selected rows
+
+### X004 · Player drawer
+
+Check — Back restores the original minute and scroll position.
+
+- [ ] [X004.1](roadmap/december-index.txt#L654) Open from commentary
+- [ ] [X004.2](roadmap/december-index.txt#L655) Cycle teammates
+- [ ] [X004.3](roadmap/december-index.txt#L656) Pin comparison
+- [ ] [X004.4](roadmap/december-index.txt#L657) Flip comparison sides
+- [ ] [X004.5](roadmap/december-index.txt#L658) Expand full name
+- [ ] [X004.6](roadmap/december-index.txt#L659) Inspect data provenance
+- [ ] [X004.7](roadmap/december-index.txt#L660) Copy sandbox player code
+- [ ] [X004.8](roadmap/december-index.txt#L661) Return to event
+
+### X005 · List tools
+
+Check — Bulk action shows the actual number affected across pages.
+
+- [ ] [X005.1](roadmap/december-index.txt#L664) Search without accents
+- [ ] [X005.2](roadmap/december-index.txt#L665) Filter multiple positions
+- [ ] [X005.3](roadmap/december-index.txt#L666) Include loans
+- [ ] [X005.4](roadmap/december-index.txt#L667) Exclude injured athletes
+- [ ] [X005.5](roadmap/december-index.txt#L668) Hide unaffordable targets
+- [ ] [X005.6](roadmap/december-index.txt#L669) Choose visible columns
+- [ ] [X005.7](roadmap/december-index.txt#L670) Reset ordering
+- [ ] [X005.8](roadmap/december-index.txt#L671) Select across pages
+
+### X006 · Numbers
+
+Check — A zero denominator renders unavailable, distinct from a real zero.
+
+- [ ] [X006.1](roadmap/december-index.txt#L674) Choose per-90 or per-game
+- [ ] [X006.2](roadmap/december-index.txt#L675) Toggle playoffs
+- [ ] [X006.3](roadmap/december-index.txt#L676) Split home and away
+- [ ] [X006.4](roadmap/december-index.txt#L677) View rolling form
+- [ ] [X006.5](roadmap/december-index.txt#L678) Remove garbage time where defined
+- [ ] [X006.6](roadmap/december-index.txt#L679) Inspect denominator
+- [ ] [X006.7](roadmap/december-index.txt#L680) Explain rounding
+- [ ] [X006.8](roadmap/december-index.txt#L681) Export selected rows
+
+## Latency, performance and rendering
+
+December [§26](roadmap/december-index.txt#L26) · [§28](roadmap/december-index.txt#L28)
+
+August [94 · Performance](MASTER-BUILD-SPEC-2026-08.md#L2713) · [126 · Performance acceptance](MASTER-BUILD-SPEC-2026-08.md#L3334) · [D49 · Performance budget](MASTER-BUILD-SPEC-2026-08.md#L5537) · [D50 · Game engine code split](MASTER-BUILD-SPEC-2026-08.md#L5551)
+
+### X118 · Performance
+
+Check — A presentation downgrade cannot alter simulation results.
+
+- [ ] [X118.1](roadmap/december-index.txt#L1794) Choose low-effects mode
+- [ ] [X118.2](roadmap/december-index.txt#L1795) Turn off autoplay
+- [ ] [X118.3](roadmap/december-index.txt#L1796) Set compact feed
+- [ ] [X118.4](roadmap/december-index.txt#L1797) Limit visible history
+- [ ] [X118.5](roadmap/december-index.txt#L1798) Pause background sim
+- [ ] [X118.6](roadmap/december-index.txt#L1799) Reduce crowd detail
+- [ ] [X118.7](roadmap/december-index.txt#L1800) Load older records on demand
+- [ ] [X118.8](roadmap/december-index.txt#L1801) Inspect sync progress
+
+## Shared season clock, calendars and simulations
+
+December [§4](roadmap/december-index.txt#L4) · [§5](roadmap/december-index.txt#L5) · [§10](roadmap/december-index.txt#L10) · [§16](roadmap/december-index.txt#L16)
+
+August [4 · Development strategy: reusable engines](MASTER-BUILD-SPEC-2026-08.md#L166) · [6 · Shared data model (player, team, league, season, competition)](MASTER-BUILD-SPEC-2026-08.md#L251) · [91 · Cross-platform career pipeline](MASTER-BUILD-SPEC-2026-08.md#L2653) · [157 · Scheduling](MASTER-BUILD-SPEC-2026-08.md#L3780) · [166 · Definition of Done, Simulation](MASTER-BUILD-SPEC-2026-08.md#L3979) · [D1 · Domain Model Overview](MASTER-BUILD-SPEC-2026-08.md#L4463) · [D21 · World Simulation](MASTER-BUILD-SPEC-2026-08.md#L4959) · [D22 · Simulation Determinism](MASTER-BUILD-SPEC-2026-08.md#L4980) · [D23 · Match Simulation Model](MASTER-BUILD-SPEC-2026-08.md#L4997) · [D24 · Event Probability Model](MASTER-BUILD-SPEC-2026-08.md#L5027) · [D153 · Server time](MASTER-BUILD-SPEC-2026-08.md#L7156)
+
+### D04 · Control depth
+
+- [ ] [D04.1](roadmap/december-index.txt#L57) Choose player or front office
+- [ ] [D04.2](roadmap/december-index.txt#L58) Delegate routine tasks
+- [ ] [D04.3](roadmap/december-index.txt#L59) Set stop conditions
+- [ ] [D04.4](roadmap/december-index.txt#L60) Choose text or visual recap
+- [ ] [D04.5](roadmap/december-index.txt#L61) Toggle hidden scouting
+- [ ] [D04.6](roadmap/december-index.txt#L62) Change units and date format
+
+### D08 · Calendar
+
+- [ ] [D08.1](roadmap/december-index.txt#L85) View week or month
+- [ ] [D08.2](roadmap/december-index.txt#L86) Inspect travel load
+- [ ] [D08.3](roadmap/december-index.txt#L87) Reserve rest days
+- [ ] [D08.4](roadmap/december-index.txt#L88) Jump to transfer window
+- [ ] [D08.5](roadmap/december-index.txt#L89) Sim to selected event
+- [ ] [D08.6](roadmap/december-index.txt#L90) Cancel a queued advance / [X008.7](roadmap/december-index.txt#L700) Cancel advance
+
+### X008 · Calendar controls
+
+Check — Two same-day decisions are both surfaced in a stable order.
+
+- [ ] [X008.1](roadmap/december-index.txt#L694) Jump to today
+- [ ] [X008.2](roadmap/december-index.txt#L695) Skip to next start
+- [ ] [X008.3](roadmap/december-index.txt#L696) Stop on injury
+- [ ] [X008.4](roadmap/december-index.txt#L697) Stop on rival bid
+- [ ] [X008.5](roadmap/december-index.txt#L698) Stop on record chance
+- [ ] [X008.6](roadmap/december-index.txt#L699) Preview skipped events
+- [ ] [X008.8](roadmap/december-index.txt#L701) Resume after review
+
+Shared decisions · X008.7 → D08.6
+
+## Front office, trade finder and draft
+
+December [§12](roadmap/december-index.txt#L12) · [§14](roadmap/december-index.txt#L14) · [§15](roadmap/december-index.txt#L15)
+
+August [58 · Draft night presentation](MASTER-BUILD-SPEC-2026-08.md#L1910) · [59 · Front office engine, universal](MASTER-BUILD-SPEC-2026-08.md#L1936) · [69 · Universal draft engine](MASTER-BUILD-SPEC-2026-08.md#L2161) · [141 · New game idea: Trade Machine](MASTER-BUILD-SPEC-2026-08.md#L3587) · [142 · New game idea: Draft Steal](MASTER-BUILD-SPEC-2026-08.md#L3601) · [D101 · Universal draft engine UI](MASTER-BUILD-SPEC-2026-08.md#L6352)
+
+### D30 · Draft board
+
+- [ ] [D30.1](roadmap/december-index.txt#L239) Rank by tier
+- [ ] [D30.2](roadmap/december-index.txt#L240) Flag medical uncertainty
+- [ ] [D30.3](roadmap/december-index.txt#L241) Compare combine with film
+- [ ] [D30.4](roadmap/december-index.txt#L242) Run mock draft
+- [ ] [D30.5](roadmap/december-index.txt#L243) Estimate availability
+- [ ] [D30.6](roadmap/december-index.txt#L244) Queue fallback picks
+
+### D31 · Draft night
+
+- [ ] [D31.1](roadmap/december-index.txt#L246) Trade up or down
+- [ ] [D31.2](roadmap/december-index.txt#L247) Shop current pick
+- [ ] [D31.3](roadmap/december-index.txt#L248) Pause on target selection
+- [ ] [D31.4](roadmap/december-index.txt#L249) Select best fit
+- [ ] [D31.5](roadmap/december-index.txt#L250) Delegate later rounds
+- [ ] [D31.6](roadmap/december-index.txt#L251) Review class after three seasons
+
+### D32 · Trade finder
+
+- [ ] [D32.1](roadmap/december-index.txt#L253) Shop a player or package
+- [ ] [D32.2](roadmap/december-index.txt#L254) Ask what a target costs
+- [ ] [D32.3](roadmap/december-index.txt#L255) Lock protected assets
+- [ ] [D32.4](roadmap/december-index.txt#L256) Require a position back
+- [ ] [D32.5](roadmap/december-index.txt#L257) Compare legal packages
+- [ ] [D32.6](roadmap/december-index.txt#L258) Save a search alert
+
+### D33 · Trade desk
+
+- [ ] [D33.1](roadmap/december-index.txt#L260) Include eligible bench players
+- [ ] [D33.2](roadmap/december-index.txt#L261) Include picks where permitted
+- [ ] [D33.3](roadmap/december-index.txt#L262) Route a third team
+- [ ] [D33.4](roadmap/december-index.txt#L263) Set protections
+- [ ] [D33.5](roadmap/december-index.txt#L264) Request a counter
+- [ ] [D33.6](roadmap/december-index.txt#L265) Withdraw before acceptance
+
+## Basketball careers and front offices
+
+December [§22](roadmap/december-index.txt#L22)
+
+August [60 · NBA Front Office](MASTER-BUILD-SPEC-2026-08.md#L1957) · [64 · WNBA expansion](MASTER-BUILD-SPEC-2026-08.md#L2031) · [84 · Basketball arcade](MASTER-BUILD-SPEC-2026-08.md#L2528) · [D96 · NBA career interactive loop](MASTER-BUILD-SPEC-2026-08.md#L6260) · [D100 · WNBA career](MASTER-BUILD-SPEC-2026-08.md#L6337)
+
+### D49 · Rotation
+
+- [ ] [D49.1](roadmap/december-index.txt#L372) Allocate minutes by quarter
+- [ ] [D49.2](roadmap/december-index.txt#L373) Stagger stars / [X038.6](roadmap/december-index.txt#L999) Stagger playmakers
+- [ ] [D49.3](roadmap/december-index.txt#L374) Choose closing five
+- [ ] [D49.4](roadmap/december-index.txt#L375) Set switch coverage
+- [ ] [D49.5](roadmap/december-index.txt#L376) Assign shot priorities
+- [ ] [D49.6](roadmap/december-index.txt#L377) Review five-player net ratings
+
+### D50 · Front office
+
+- [ ] [D50.1](roadmap/december-index.txt#L379) Inspect salary matching
+- [ ] [D50.2](roadmap/december-index.txt#L380) Forecast tax cost
+- [ ] [D50.3](roadmap/december-index.txt#L381) Use permitted exceptions
+- [ ] [D50.4](roadmap/december-index.txt#L382) Protect a future pick
+- [ ] [D50.5](roadmap/december-index.txt#L383) Choose option decisions
+- [ ] [D50.6](roadmap/december-index.txt#L384) Track draft lottery odds
+
+### X035 · Shot profile
+
+Check — Map totals reconcile with field-goal attempts.
+
+- [ ] [X035.1](roadmap/december-index.txt#L964) Inspect rim attempts
+- [ ] [X035.2](roadmap/december-index.txt#L965) Compare midrange zones
+- [ ] [X035.3](roadmap/december-index.txt#L966) View corner threes
+- [ ] [X035.4](roadmap/december-index.txt#L967) Separate pull-ups
+- [ ] [X035.5](roadmap/december-index.txt#L968) Separate catch-and-shoot
+- [ ] [X035.6](roadmap/december-index.txt#L969) Filter contested looks
+- [ ] [X035.7](roadmap/december-index.txt#L970) Track assisted makes
+- [ ] [X035.8](roadmap/december-index.txt#L971) Inspect late-clock misses
+
+### X036 · Offense
+
+Check — A four-out lineup creates a measurable spacing tradeoff.
+
+- [ ] [X036.1](roadmap/december-index.txt#L974) Call high screen
+- [ ] [X036.2](roadmap/december-index.txt#L975) Choose roll or pop
+- [ ] [X036.3](roadmap/december-index.txt#L976) Use handoff
+- [ ] [X036.4](roadmap/december-index.txt#L977) Request isolation
+- [ ] [X036.5](roadmap/december-index.txt#L978) Run off-ball curl
+- [ ] [X036.6](roadmap/december-index.txt#L979) Set transition pace
+- [ ] [X036.7](roadmap/december-index.txt#L980) Set crash priority
+- [ ] [X036.8](roadmap/december-index.txt#L981) Pick final-shot option
+
+### X037 · Defense
+
+Check — A defensive adjustment changes both coverage and available shots.
+
+- [ ] [X037.1](roadmap/december-index.txt#L984) Switch screens
+- [ ] [X037.2](roadmap/december-index.txt#L985) Drop the big
+- [ ] [X037.3](roadmap/december-index.txt#L986) Hedge and recover
+- [ ] [X037.4](roadmap/december-index.txt#L987) Trap ball handler
+- [ ] [X037.5](roadmap/december-index.txt#L988) Deny catch
+- [ ] [X037.6](roadmap/december-index.txt#L989) Help from weak side
+- [ ] [X037.7](roadmap/december-index.txt#L990) Choose zone
+- [ ] [X037.8](roadmap/december-index.txt#L991) Protect fouling starter
+
+### X038 · Rotation detail
+
+Check — Team minutes equal five times elapsed game minutes including overtime.
+
+- [ ] [X038.1](roadmap/december-index.txt#L994) Set stint length
+- [ ] [X038.2](roadmap/december-index.txt#L995) Save small-ball unit
+- [ ] [X038.3](roadmap/december-index.txt#L996) Choose inbounder
+- [ ] [X038.4](roadmap/december-index.txt#L997) Select foul shooter when rules allow
+- [ ] [X038.5](roadmap/december-index.txt#L998) Set foul trouble threshold
+- [ ] [X038.7](roadmap/december-index.txt#L1000) Plan overtime group
+- [ ] [X038.8](roadmap/december-index.txt#L1001) Set reserve blowout minutes
+
+Shared decisions · X038.6 → D49.2
+
+### X039 · Management
+
+Check — Releasing a hold updates spending room and lost rights together.
+
+- [ ] [X039.1](roadmap/december-index.txt#L1004) Inspect cap holds
+- [ ] [X039.2](roadmap/december-index.txt#L1005) Review restricted bids
+- [ ] [X039.3](roadmap/december-index.txt#L1006) Match offer sheet
+- [ ] [X039.4](roadmap/december-index.txt#L1007) Renounce eligible rights
+- [ ] [X039.5](roadmap/december-index.txt#L1008) Choose rookie option
+- [ ] [X039.6](roadmap/december-index.txt#L1009) Inspect pick swaps
+- [ ] [X039.7](roadmap/december-index.txt#L1010) Review trade restrictions
+- [ ] [X039.8](roadmap/december-index.txt#L1011) Track two-way availability
+
+### X040 · League customization
+
+Check — Expansion preserves each protected player and future pick once.
+
+- [ ] [X040.1](roadmap/december-index.txt#L1014) Choose fantasy draft
+- [ ] [X040.2](roadmap/december-index.txt#L1015) Seed lottery
+- [ ] [X040.3](roadmap/december-index.txt#L1016) Rebrand club
+- [ ] [X040.4](roadmap/december-index.txt#L1017) Design arena floor
+- [ ] [X040.5](roadmap/december-index.txt#L1018) Retire jersey
+- [ ] [X040.6](roadmap/december-index.txt#L1019) Vote on rule changes
+- [ ] [X040.7](roadmap/december-index.txt#L1020) Run expansion protection
+- [ ] [X040.8](roadmap/december-index.txt#L1021) Schedule showcase weekend
+
+### X041 · Street play
+
+Check — Scoring and possession reflect the displayed house rules.
+
+- [ ] [X041.1](roadmap/december-index.txt#L1024) Create one-on-one
+- [ ] [X041.2](roadmap/december-index.txt#L1025) Choose three-on-three
+- [ ] [X041.3](roadmap/december-index.txt#L1026) Set winner possession
+- [ ] [X041.4](roadmap/december-index.txt#L1027) Set win-by-two
+- [ ] [X041.5](roadmap/december-index.txt#L1028) Use half court
+- [ ] [X041.6](roadmap/december-index.txt#L1029) Choose check-ball rule
+- [ ] [X041.7](roadmap/december-index.txt#L1030) Pick captains
+- [ ] [X041.8](roadmap/december-index.txt#L1031) Run king-of-court ladder
+
+## Professional football careers and front offices
+
+December [§20](roadmap/december-index.txt#L20)
+
+August [61 · NFL Front Office](MASTER-BUILD-SPEC-2026-08.md#L1977) · [85 · Football arcade](MASTER-BUILD-SPEC-2026-08.md#L2540) · [D97 · NFL career interactive loop](MASTER-BUILD-SPEC-2026-08.md#L6279)
+
+### D51 · Roster
+
+- [ ] [D51.1](roadmap/december-index.txt#L386) Build special teams depth
+- [ ] [D51.2](roadmap/december-index.txt#L387) Choose practice squad
+- [ ] [D51.3](roadmap/december-index.txt#L388) Review bonus allocation
+- [ ] [D51.4](roadmap/december-index.txt#L389) Restructure eligible deals
+- [ ] [D51.5](roadmap/december-index.txt#L390) Project dead money
+- [ ] [D51.6](roadmap/december-index.txt#L391) Compare positional spending
+
+### D52 · Sideline
+
+- [ ] [D52.1](roadmap/december-index.txt#L393) Script opening drive
+- [ ] [D52.2](roadmap/december-index.txt#L394) Select personnel
+- [ ] [D52.3](roadmap/december-index.txt#L395) Adjust protection
+- [ ] [D52.4](roadmap/december-index.txt#L396) Set fourth-down approach
+- [ ] [D52.5](roadmap/december-index.txt#L397) Manage two-minute clock
+- [ ] [D52.6](roadmap/december-index.txt#L398) Review yards by coverage
+
+### X042 · Playbook
+
+Check — Play clock continues according to the active rules.
+
+- [ ] [X042.1](roadmap/december-index.txt#L1034) Favorite a play
+- [ ] [X042.2](roadmap/december-index.txt#L1035) Build opening script
+- [ ] [X042.3](roadmap/december-index.txt#L1036) Assign audibles
+- [ ] [X042.4](roadmap/december-index.txt#L1037) Set hot route
+- [ ] [X042.5](roadmap/december-index.txt#L1038) Shift formation
+- [ ] [X042.6](roadmap/december-index.txt#L1039) Motion receiver
+- [ ] [X042.7](roadmap/december-index.txt#L1040) Choose cadence
+- [ ] [X042.8](roadmap/december-index.txt#L1041) Flip run direction
+
+### X043 · Protection
+
+Check — Extra protection reduces eligible routes.
+
+- [ ] [X043.1](roadmap/december-index.txt#L1044) Slide left
+- [ ] [X043.2](roadmap/december-index.txt#L1045) Slide right
+- [ ] [X043.3](roadmap/december-index.txt#L1046) Identify pressure threat
+- [ ] [X043.4](roadmap/december-index.txt#L1047) Assign back to block
+- [ ] [X043.5](roadmap/december-index.txt#L1048) Keep tight end in
+- [ ] [X043.6](roadmap/december-index.txt#L1049) Double an edge
+- [ ] [X043.7](roadmap/december-index.txt#L1050) Set quick outlet
+- [ ] [X043.8](roadmap/december-index.txt#L1051) Change snap timing
+
+### X044 · Defense
+
+Check — Coverage diagram identifies every responsibility.
+
+- [ ] [X044.1](roadmap/december-index.txt#L1054) Set man or zone
+- [ ] [X044.2](roadmap/december-index.txt#L1055) Disguise shell
+- [ ] [X044.3](roadmap/december-index.txt#L1056) Choose press depth
+- [ ] [X044.4](roadmap/december-index.txt#L1057) Assign spy
+- [ ] [X044.5](roadmap/december-index.txt#L1058) Contain mobile QB
+- [ ] [X044.6](roadmap/december-index.txt#L1059) Shift front
+- [ ] [X044.7](roadmap/december-index.txt#L1060) User-select blitz lane
+- [ ] [X044.8](roadmap/december-index.txt#L1061) Set goal-line package
+
+### X045 · Special teams
+
+Check — Blocked kicks and return touchdowns reconcile with play history.
+
+- [ ] [X045.1](roadmap/december-index.txt#L1064) Select long kicker
+- [ ] [X045.2](roadmap/december-index.txt#L1065) Select short kicker
+- [ ] [X045.3](roadmap/december-index.txt#L1066) Choose returner
+- [ ] [X045.4](roadmap/december-index.txt#L1067) Call fair catch
+- [ ] [X045.5](roadmap/december-index.txt#L1068) Aim punt
+- [ ] [X045.6](roadmap/december-index.txt#L1069) Attempt onside kick
+- [ ] [X045.7](roadmap/december-index.txt#L1070) Fake a punt
+- [ ] [X045.8](roadmap/december-index.txt#L1071) Set return blocking
+
+### X046 · Clock management
+
+Check — Final play and untimed down respect the rules edition.
+
+- [ ] [X046.1](roadmap/december-index.txt#L1074) Hurry up
+- [ ] [X046.2](roadmap/december-index.txt#L1075) Drain clock
+- [ ] [X046.3](roadmap/december-index.txt#L1076) Spike
+- [ ] [X046.4](roadmap/december-index.txt#L1077) Kneel
+- [ ] [X046.5](roadmap/december-index.txt#L1078) Use timeout
+- [ ] [X046.6](roadmap/december-index.txt#L1079) Decline penalty
+- [ ] [X046.7](roadmap/december-index.txt#L1080) Review runoff decision
+- [ ] [X046.8](roadmap/december-index.txt#L1081) Choose overtime possession
+
+### X047 · Personnel
+
+Check — An injury updates every affected sub-package.
+
+- [ ] [X047.1](roadmap/december-index.txt#L1084) Assign slot receiver
+- [ ] [X047.2](roadmap/december-index.txt#L1085) Set receiving back
+- [ ] [X047.3](roadmap/december-index.txt#L1086) Choose goal-line back
+- [ ] [X047.4](roadmap/december-index.txt#L1087) Rotate rush ends
+- [ ] [X047.5](roadmap/december-index.txt#L1088) Set slot corner
+- [ ] [X047.6](roadmap/december-index.txt#L1089) Choose long snapper
+- [ ] [X047.7](roadmap/december-index.txt#L1090) Designate backup returner
+- [ ] [X047.8](roadmap/december-index.txt#L1091) Pick emergency quarterback
+
+### X048 · Contract desk
+
+Check — A restructured deal preserves owed amounts unless renegotiated.
+
+- [ ] [X048.1](roadmap/december-index.txt#L1094) Inspect signing bonus
+- [ ] [X048.2](roadmap/december-index.txt#L1095) Compare cap by year
+- [ ] [X048.3](roadmap/december-index.txt#L1096) Preview release timing
+- [ ] [X048.4](roadmap/december-index.txt#L1097) Review rollover room
+- [ ] [X048.5](roadmap/december-index.txt#L1098) Choose eligible tag
+- [ ] [X048.6](roadmap/december-index.txt#L1099) Set tender
+- [ ] [X048.7](roadmap/december-index.txt#L1100) Track guarantees vesting
+- [ ] [X048.8](roadmap/december-index.txt#L1101) Review compensatory projection
+
+### X049 · Draft combine
+
+Check — Scouting reduces uncertainty without editing underlying talent.
+
+- [ ] [X049.1](roadmap/december-index.txt#L1104) Inspect sprint split
+- [ ] [X049.2](roadmap/december-index.txt#L1105) Watch agility results
+- [ ] [X049.3](roadmap/december-index.txt#L1106) Check measurements
+- [ ] [X049.4](roadmap/december-index.txt#L1107) Compare positional rank
+- [ ] [X049.5](roadmap/december-index.txt#L1108) Schedule private visit
+- [ ] [X049.6](roadmap/december-index.txt#L1109) Ask interview question
+- [ ] [X049.7](roadmap/december-index.txt#L1110) Flag scheme mismatch
+- [ ] [X049.8](roadmap/december-index.txt#L1111) Track projection movement
+
+## College football and recruiting
+
+December [§21](roadmap/december-index.txt#L21)
+
+August [57 · College Football Dynasty 2.0](MASTER-BUILD-SPEC-2026-08.md#L1877) · [D91 · College dynasty atmosphere](MASTER-BUILD-SPEC-2026-08.md#L6191) · [D92 · College recruiting](MASTER-BUILD-SPEC-2026-08.md#L6206) · [D93 · CFB custom schedule](MASTER-BUILD-SPEC-2026-08.md#L6226) · [D94 · College TV rights](MASTER-BUILD-SPEC-2026-08.md#L6239) · [D95 · Academic system](MASTER-BUILD-SPEC-2026-08.md#L6252)
+
+### D53 · Recruiting
+
+- [ ] [D53.1](roadmap/december-index.txt#L400) Build regional pipelines
+- [ ] [D53.2](roadmap/december-index.txt#L401) Allocate contact hours
+- [ ] [D53.3](roadmap/december-index.txt#L402) Discover dealbreakers
+- [ ] [D53.4](roadmap/december-index.txt#L403) Pair complementary visits
+- [ ] [D53.5](roadmap/december-index.txt#L404) Offer scholarships
+- [ ] [D53.6](roadmap/december-index.txt#L405) Monitor a commitment flip
+
+### D54 · Campus
+
+- [ ] [D54.1](roadmap/december-index.txt#L407) Balance study and training
+- [ ] [D54.2](roadmap/december-index.txt#L408) Check eligibility
+- [ ] [D54.3](roadmap/december-index.txt#L409) Track redshirt appearances
+- [ ] [D54.4](roadmap/december-index.txt#L410) Discuss transfer interest
+- [ ] [D54.5](roadmap/december-index.txt#L411) Recruit from the portal
+- [ ] [D54.6](roadmap/december-index.txt#L412) Follow graduates into a draft world
+
+### X050 · High school pathway
+
+Check — A low-ranked start has a path through playing time.
+
+- [ ] [X050.1](roadmap/december-index.txt#L1114) Pick hometown
+- [ ] [X050.2](roadmap/december-index.txt#L1115) Choose school level
+- [ ] [X050.3](roadmap/december-index.txt#L1116) Select recruiting target
+- [ ] [X050.4](roadmap/december-index.txt#L1117) Play key drives
+- [ ] [X050.5](roadmap/december-index.txt#L1118) Build highlight reel
+- [ ] [X050.6](roadmap/december-index.txt#L1119) Attend camp
+- [ ] [X050.7](roadmap/december-index.txt#L1120) Compare early offers
+- [ ] [X050.8](roadmap/december-index.txt#L1121) Choose signing day announcement
+
+### X051 · College weekly budget
+
+Check — A missed threshold shows the actual rule and next opportunity.
+
+- [ ] [X051.1](roadmap/december-index.txt#L1124) Study for exams
+- [ ] [X051.2](roadmap/december-index.txt#L1125) Meet tutor
+- [ ] [X051.3](roadmap/december-index.txt#L1126) Attend film room
+- [ ] [X051.4](roadmap/december-index.txt#L1127) Build campus profile
+- [ ] [X051.5](roadmap/december-index.txt#L1128) Join community appearance
+- [ ] [X051.6](roadmap/december-index.txt#L1129) Reserve recovery
+- [ ] [X051.7](roadmap/december-index.txt#L1130) Review eligibility warning
+- [ ] [X051.8](roadmap/december-index.txt#L1131) Apply for early graduation
+
+### X052 · Recruiting board
+
+Check — A withdrawn offer correctly releases only its own allocation.
+
+- [ ] [X052.1](roadmap/december-index.txt#L1134) Filter uncommitted athletes
+- [ ] [X052.2](roadmap/december-index.txt#L1135) Compare family priorities
+- [ ] [X052.3](roadmap/december-index.txt#L1136) Send staff visit
+- [ ] [X052.4](roadmap/december-index.txt#L1137) Pitch playing time
+- [ ] [X052.5](roadmap/december-index.txt#L1138) Withdraw pitch
+- [ ] [X052.6](roadmap/december-index.txt#L1139) Schedule rivalry weekend
+- [ ] [X052.7](roadmap/december-index.txt#L1140) Track scholarship count
+- [ ] [X052.8](roadmap/december-index.txt#L1141) Read commitment risk
+
+### X053 · Dynasty
+
+Check — Generated schedules avoid duplicate and impossible fixtures.
+
+- [ ] [X053.1](roadmap/december-index.txt#L1144) Choose coordinator start
+- [ ] [X053.2](roadmap/december-index.txt#L1145) Track coaching tree
+- [ ] [X053.3](roadmap/december-index.txt#L1146) Protect rivalry week
+- [ ] [X053.4](roadmap/december-index.txt#L1147) Realign conferences
+- [ ] [X053.5](roadmap/december-index.txt#L1148) Edit nonconference slate
+- [ ] [X053.6](roadmap/december-index.txt#L1149) Inspect playoff seeding
+- [ ] [X053.7](roadmap/december-index.txt#L1150) Manage signing periods
+- [ ] [X053.8](roadmap/december-index.txt#L1151) Handle players leaving early
+
+## Baseball careers and front offices
+
+December [§23](roadmap/december-index.txt#L23)
+
+August [62 · MLB Front Office](MASTER-BUILD-SPEC-2026-08.md#L1996) · [86 · Baseball arcade](MASTER-BUILD-SPEC-2026-08.md#L2553) · [D98 · MLB career interactive loop](MASTER-BUILD-SPEC-2026-08.md#L6300)
+
+### D55 · Farm system
+
+- [ ] [D55.1](roadmap/december-index.txt#L414) Assign minor league level
+- [ ] [D55.2](roadmap/december-index.txt#L415) Track service time
+- [ ] [D55.3](roadmap/december-index.txt#L416) Review option eligibility
+- [ ] [D55.4](roadmap/december-index.txt#L417) Promote a prospect
+- [ ] [D55.5](roadmap/december-index.txt#L418) Manage arbitration cases
+- [ ] [D55.6](roadmap/december-index.txt#L419) Compare platoon splits
+
+### D56 · Dugout
+
+- [ ] [D56.1](roadmap/december-index.txt#L421) Set rotation order
+- [ ] [D56.2](roadmap/december-index.txt#L422) Manage bullpen rest
+- [ ] [D56.3](roadmap/december-index.txt#L423) Choose pinch hitter
+- [ ] [D56.4](roadmap/december-index.txt#L424) Call a steal
+- [ ] [D56.5](roadmap/december-index.txt#L425) Shift coverage within rules
+- [ ] [D56.6](roadmap/december-index.txt#L426) Inspect pitch locations
+
+### X054 · Pitching
+
+Check — A warming reliever is distinct from a rested one.
+
+- [ ] [X054.1](roadmap/december-index.txt#L1154) Choose repertoire
+- [ ] [X054.2](roadmap/december-index.txt#L1155) Target quadrant
+- [ ] [X054.3](roadmap/december-index.txt#L1156) Call pitchout
+- [ ] [X054.4](roadmap/december-index.txt#L1157) Request mound visit
+- [ ] [X054.5](roadmap/december-index.txt#L1158) Warm reliever
+- [ ] [X054.6](roadmap/december-index.txt#L1159) Monitor pitch count
+- [ ] [X054.7](roadmap/december-index.txt#L1160) Set opener
+- [ ] [X054.8](roadmap/december-index.txt#L1161) Plan intentional walk
+
+### X055 · Batting
+
+Check — Sacrifices and walks use the correct statistical denominators.
+
+- [ ] [X055.1](roadmap/december-index.txt#L1164) Choose contact swing
+- [ ] [X055.2](roadmap/december-index.txt#L1165) Choose power swing
+- [ ] [X055.3](roadmap/december-index.txt#L1166) Take pitch
+- [ ] [X055.4](roadmap/december-index.txt#L1167) Bunt for hit
+- [ ] [X055.5](roadmap/december-index.txt#L1168) Call sacrifice
+- [ ] [X055.6](roadmap/december-index.txt#L1169) Send runner
+- [ ] [X055.7](roadmap/december-index.txt#L1170) Tag up
+- [ ] [X055.8](roadmap/december-index.txt#L1171) Challenge close play
+
+### X056 · Fielding
+
+Check — A charged error and earned-run calculation share the same play.
+
+- [ ] [X056.1](roadmap/december-index.txt#L1174) Set depth
+- [ ] [X056.2](roadmap/december-index.txt#L1175) Guard lines
+- [ ] [X056.3](roadmap/december-index.txt#L1176) Hold runner
+- [ ] [X056.4](roadmap/december-index.txt#L1177) Select cutoff
+- [ ] [X056.5](roadmap/december-index.txt#L1178) Choose throw target
+- [ ] [X056.6](roadmap/december-index.txt#L1179) Attempt double play
+- [ ] [X056.7](roadmap/december-index.txt#L1180) Replace for defense
+- [ ] [X056.8](roadmap/december-index.txt#L1181) Inspect fielding error
+
+### X057 · Franchise
+
+Check — A promotion cannot duplicate the same athlete at two levels.
+
+- [ ] [X057.1](roadmap/december-index.txt#L1184) Review protected roster
+- [ ] [X057.2](roadmap/december-index.txt#L1185) Manage waiver claim
+- [ ] [X057.3](roadmap/december-index.txt#L1186) Select call-ups
+- [ ] [X057.4](roadmap/december-index.txt#L1187) Track draft signing pool
+- [ ] [X057.5](roadmap/december-index.txt#L1188) Inspect service clock
+- [ ] [X057.6](roadmap/december-index.txt#L1189) Tender contract
+- [ ] [X057.7](roadmap/december-index.txt#L1190) Review winter meetings
+- [ ] [X057.8](roadmap/december-index.txt#L1191) Set postseason roster
+
+### X058 · Ballpark
+
+Check — Validate fair territory before accepting competitive results.
+
+- [ ] [X058.1](roadmap/december-index.txt#L1194) Choose dimensions
+- [ ] [X058.2](roadmap/december-index.txt#L1195) Adjust wall height
+- [ ] [X058.3](roadmap/december-index.txt#L1196) Set foul territory
+- [ ] [X058.4](roadmap/december-index.txt#L1197) Place lights
+- [ ] [X058.5](roadmap/december-index.txt#L1198) Preview batter view
+- [ ] [X058.6](roadmap/december-index.txt#L1199) Pick surface
+- [ ] [X058.7](roadmap/december-index.txt#L1200) Check sightlines
+- [ ] [X058.8](roadmap/december-index.txt#L1201) Test custom fence
+
+## Hockey careers and front offices
+
+December [§24](roadmap/december-index.txt#L24)
+
+August [63 · NHL Front Office](MASTER-BUILD-SPEC-2026-08.md#L2014) · [87 · Hockey arcade](MASTER-BUILD-SPEC-2026-08.md#L2565) · [D99 · NHL career interactive loop](MASTER-BUILD-SPEC-2026-08.md#L6318)
+
+### D57 · Ice time
+
+- [ ] [D57.1](roadmap/december-index.txt#L428) Set forward lines
+- [ ] [D57.2](roadmap/december-index.txt#L429) Pair defenders
+- [ ] [D57.3](roadmap/december-index.txt#L430) Build power-play units
+- [ ] [D57.4](roadmap/december-index.txt#L431) Rotate goalies
+- [ ] [D57.5](roadmap/december-index.txt#L432) Manage shift duration
+- [ ] [D57.6](roadmap/december-index.txt#L433) Review shot quality
+
+### D58 · Personnel
+
+- [ ] [D58.1](roadmap/december-index.txt#L435) Track waiver exposure
+- [ ] [D58.2](roadmap/december-index.txt#L436) Negotiate no-trade list
+- [ ] [D58.3](roadmap/december-index.txt#L437) Seek clause waiver
+- [ ] [D58.4](roadmap/december-index.txt#L438) Retain salary if permitted
+- [ ] [D58.5](roadmap/december-index.txt#L439) Develop affiliate prospects
+- [ ] [D58.6](roadmap/december-index.txt#L440) Inspect deadline rentals
+
+### X059 · Hockey lines
+
+Check — Serving players cannot appear on active units.
+
+- [ ] [X059.1](roadmap/december-index.txt#L1204) Set even-strength unit
+- [ ] [X059.2](roadmap/december-index.txt#L1205) Set overtime trio
+- [ ] [X059.3](roadmap/december-index.txt#L1206) Choose faceoff specialist
+- [ ] [X059.4](roadmap/december-index.txt#L1207) Set penalty killers
+- [ ] [X059.5](roadmap/december-index.txt#L1208) Assign power-play point
+- [ ] [X059.6](roadmap/december-index.txt#L1209) Choose extra attacker
+- [ ] [X059.7](roadmap/december-index.txt#L1210) Plan shootout order
+- [ ] [X059.8](roadmap/december-index.txt#L1211) Match opponent lines
+
+### X060 · Hockey tactics
+
+Check — An empty-net goal credits the correct situation.
+
+- [ ] [X060.1](roadmap/december-index.txt#L1214) Set forecheck
+- [ ] [X060.2](roadmap/december-index.txt#L1215) Choose neutral-zone trap
+- [ ] [X060.3](roadmap/december-index.txt#L1216) Adjust defensive collapse
+- [ ] [X060.4](roadmap/december-index.txt#L1217) Select dump or carry
+- [ ] [X060.5](roadmap/december-index.txt#L1218) Choose shot blocking
+- [ ] [X060.6](roadmap/december-index.txt#L1219) Control line changes
+- [ ] [X060.7](roadmap/december-index.txt#L1220) Pull goalie on delay
+- [ ] [X060.8](roadmap/december-index.txt#L1221) Challenge where eligible
+
+### X061 · Goalie career
+
+Check — A shared shutout uses the correct team and goalie records.
+
+- [ ] [X061.1](roadmap/december-index.txt#L1224) Choose butterfly tendency
+- [ ] [X061.2](roadmap/december-index.txt#L1225) Manage rebound direction
+- [ ] [X061.3](roadmap/december-index.txt#L1226) Play puck
+- [ ] [X061.4](roadmap/december-index.txt#L1227) Freeze puck
+- [ ] [X061.5](roadmap/december-index.txt#L1228) Review screened shots
+- [ ] [X061.6](roadmap/december-index.txt#L1229) Compare save zones
+- [ ] [X061.7](roadmap/december-index.txt#L1230) Choose rest on back-to-back
+- [ ] [X061.8](roadmap/december-index.txt#L1231) Track shutout
+
+### X062 · Hockey management
+
+Check — An expired right cannot be traded.
+
+- [ ] [X062.1](roadmap/december-index.txt#L1234) Negotiate entry deal
+- [ ] [X062.2](roadmap/december-index.txt#L1235) Review qualifying offer
+- [ ] [X062.3](roadmap/december-index.txt#L1236) Track arbitration
+- [ ] [X062.4](roadmap/december-index.txt#L1237) Invite camp walk-on
+- [ ] [X062.5](roadmap/december-index.txt#L1238) Set affiliate role
+- [ ] [X062.6](roadmap/december-index.txt#L1239) Protect expansion list
+- [ ] [X062.7](roadmap/december-index.txt#L1240) Check retained obligations
+- [ ] [X062.8](roadmap/december-index.txt#L1241) Track unsigned draft rights
+
+## Australian football and rugby
+
+December [§4](roadmap/december-index.txt#L4) · [§13](roadmap/december-index.txt#L13)
+
+August [59 · Front office engine, universal](MASTER-BUILD-SPEC-2026-08.md#L1936) · [D161 · Fifth milestone: expansion](MASTER-BUILD-SPEC-2026-08.md#L7249)
+
+### D59 · List management
+
+- [ ] [D59.1](roadmap/december-index.txt#L442) Track draft points by rules edition
+- [ ] [D59.2](roadmap/december-index.txt#L443) Prepare matching bids
+- [ ] [D59.3](roadmap/december-index.txt#L444) Trade picks
+- [ ] [D59.4](roadmap/december-index.txt#L445) Balance tall and small roles
+- [ ] [D59.5](roadmap/december-index.txt#L446) Plan interchange rotations
+- [ ] [D59.6](roadmap/december-index.txt#L447) Review inside-50 efficiency
+
+### D60 · NRL
+
+- [ ] [D60.1](roadmap/december-index.txt#L449) Set spine combinations
+- [ ] [D60.2](roadmap/december-index.txt#L450) Plan interchange bench
+- [ ] [D60.3](roadmap/december-index.txt#L451) Manage tackle-set exits
+- [ ] [D60.4](roadmap/december-index.txt#L452) Choose last-tackle kick
+- [ ] [D60.5](roadmap/december-index.txt#L453) Audit cap commitments
+- [ ] [D60.6](roadmap/december-index.txt#L454) Compare meters after contact
+
+### D61 · Match plan
+
+- [ ] [D61.1](roadmap/december-index.txt#L456) Choose scrum or lineout priorities
+- [ ] [D61.2](roadmap/december-index.txt#L457) Assign goal kicker
+- [ ] [D61.3](roadmap/december-index.txt#L458) Manage front-row cover
+- [ ] [D61.4](roadmap/december-index.txt#L459) Select territory strategy
+- [ ] [D61.5](roadmap/december-index.txt#L460) Monitor temporary dismissals
+- [ ] [D61.6](roadmap/december-index.txt#L461) Review breakdown penalties
+
+### X074 · AFL selection
+
+Check — Unavailable personnel cannot enter rotations.
+
+- [ ] [X074.1](roadmap/december-index.txt#L1354) Set tall forwards
+- [ ] [X074.2](roadmap/december-index.txt#L1355) Assign ruck backup
+- [ ] [X074.3](roadmap/december-index.txt#L1356) Choose tagger
+- [ ] [X074.4](roadmap/december-index.txt#L1357) Plan center bounce mix
+- [ ] [X074.5](roadmap/december-index.txt#L1358) Set wing rotations
+- [ ] [X074.6](roadmap/december-index.txt#L1359) Inspect interchange budget
+- [ ] [X074.7](roadmap/december-index.txt#L1360) Assign substitute under active rules
+- [ ] [X074.8](roadmap/december-index.txt#L1361) Save wet-weather side
+
+### X075 · AFL play
+
+Check — Scores reconcile goals and behinds separately.
+
+- [ ] [X075.1](roadmap/december-index.txt#L1364) Choose kick-in target
+- [ ] [X075.2](roadmap/december-index.txt#L1365) Set corridor risk
+- [ ] [X075.3](roadmap/december-index.txt#L1366) Choose stoppage shape
+- [ ] [X075.4](roadmap/december-index.txt#L1367) Plan forward pressure
+- [ ] [X075.5](roadmap/december-index.txt#L1368) Push spare defender
+- [ ] [X075.6](roadmap/december-index.txt#L1369) Monitor contested marks
+- [ ] [X075.7](roadmap/december-index.txt#L1370) Inspect behinds
+- [ ] [X075.8](roadmap/december-index.txt#L1371) Compare inside-50 retention
+
+### X076 · AFL offseason
+
+Check — A matched bid cannot reuse spent draft value.
+
+- [ ] [X076.1](roadmap/december-index.txt#L1374) Rank academy bids
+- [ ] [X076.2](roadmap/december-index.txt#L1375) Track father-son eligibility
+- [ ] [X076.3](roadmap/december-index.txt#L1376) Check points cost
+- [ ] [X076.4](roadmap/december-index.txt#L1377) Split picks
+- [ ] [X076.5](roadmap/december-index.txt#L1378) Review list vacancies
+- [ ] [X076.6](roadmap/december-index.txt#L1379) Select rookie
+- [ ] [X076.7](roadmap/december-index.txt#L1380) Compare restricted compensation
+- [ ] [X076.8](roadmap/december-index.txt#L1381) Track future picks
+
+### X077 · NRL roles
+
+Check — A withdrawn player is removed from every planned interchange.
+
+- [ ] [X077.1](roadmap/december-index.txt#L1384) Assign fullback
+- [ ] [X077.2](roadmap/december-index.txt#L1385) Choose halves pairing
+- [ ] [X077.3](roadmap/december-index.txt#L1386) Set dummy-half rotation
+- [ ] [X077.4](roadmap/december-index.txt#L1387) Pick bench utility
+- [ ] [X077.5](roadmap/december-index.txt#L1388) Plan interchange windows
+- [ ] [X077.6](roadmap/december-index.txt#L1389) Select conversion kicker
+- [ ] [X077.7](roadmap/december-index.txt#L1390) Assign captain challenge
+- [ ] [X077.8](roadmap/december-index.txt#L1391) Review representative absences
+
+### X078 · NRL tactics
+
+Check — A temporary dismissal expires at the correct play clock.
+
+- [ ] [X078.1](roadmap/december-index.txt#L1394) Plan early-set carries
+- [ ] [X078.2](roadmap/december-index.txt#L1395) Kick for territory
+- [ ] [X078.3](roadmap/december-index.txt#L1396) Attempt repeat set
+- [ ] [X078.4](roadmap/december-index.txt#L1397) Target short side
+- [ ] [X078.5](roadmap/december-index.txt#L1398) Choose field goal
+- [ ] [X078.6](roadmap/december-index.txt#L1399) Manage sin bin
+- [ ] [X078.7](roadmap/december-index.txt#L1400) Compare post-contact meters
+- [ ] [X078.8](roadmap/december-index.txt#L1401) Review missed tackles
+
+### X079 · Union
+
+Check — Try, conversion and penalty events reconcile with standings criteria.
+
+- [ ] [X079.1](roadmap/december-index.txt#L1404) Choose lineout caller
+- [ ] [X079.2](roadmap/december-index.txt#L1405) Set scrum replacements
+- [ ] [X079.3](roadmap/december-index.txt#L1406) Decide posts or corner
+- [ ] [X079.4](roadmap/december-index.txt#L1407) Plan maul
+- [ ] [X079.5](roadmap/december-index.txt#L1408) Choose box kick
+- [ ] [X079.6](roadmap/december-index.txt#L1409) Set defensive width
+- [ ] [X079.7](roadmap/december-index.txt#L1410) Compare gain-line success
+- [ ] [X079.8](roadmap/december-index.txt#L1411) Inspect bonus points
+
+## Racing teams and drivers
+
+December [§4](roadmap/december-index.txt#L4) · [§10](roadmap/december-index.txt#L10)
+
+August [59 · Front office engine, universal](MASTER-BUILD-SPEC-2026-08.md#L1936) · [D161 · Fifth milestone: expansion](MASTER-BUILD-SPEC-2026-08.md#L7249)
+
+### D62 · Team principal
+
+- [ ] [D62.1](roadmap/december-index.txt#L463) Sign driver pairing
+- [ ] [D62.2](roadmap/december-index.txt#L464) Schedule upgrades
+- [ ] [D62.3](roadmap/december-index.txt#L465) Allocate research budget
+- [ ] [D62.4](roadmap/december-index.txt#L466) Call pit strategy
+- [ ] [D62.5](roadmap/december-index.txt#L467) Issue team orders
+- [ ] [D62.6](roadmap/december-index.txt#L468) Respond to safety car
+
+### X063 · Race weekend
+
+Check — A grid penalty changes starting order without rewriting qualifying times.
+
+- [ ] [X063.1](roadmap/december-index.txt#L1244) Select practice program
+- [ ] [X063.2](roadmap/december-index.txt#L1245) Plan qualifying run
+- [ ] [X063.3](roadmap/december-index.txt#L1246) Check track evolution
+- [ ] [X063.4](roadmap/december-index.txt#L1247) Choose starting compound
+- [ ] [X063.5](roadmap/december-index.txt#L1248) Review penalties
+- [ ] [X063.6](roadmap/december-index.txt#L1249) Inspect grid
+- [ ] [X063.7](roadmap/december-index.txt#L1250) Set launch approach
+- [ ] [X063.8](roadmap/december-index.txt#L1251) Preview forecast
+
+### X064 · Race engineer
+
+Check — Engineer estimates reflect fuel and traffic assumptions.
+
+- [ ] [X064.1](roadmap/december-index.txt#L1254) Adjust wing balance
+- [ ] [X064.2](roadmap/december-index.txt#L1255) Choose brake bias
+- [ ] [X064.3](roadmap/december-index.txt#L1256) Set differential
+- [ ] [X064.4](roadmap/december-index.txt#L1257) Monitor tire temperatures
+- [ ] [X064.5](roadmap/december-index.txt#L1258) Conserve energy
+- [ ] [X064.6](roadmap/december-index.txt#L1259) Deploy overtake
+- [ ] [X064.7](roadmap/december-index.txt#L1260) Change target lap
+- [ ] [X064.8](roadmap/december-index.txt#L1261) Request teammate gap
+
+### X065 · Pit wall
+
+Check — A double stack accounts for service queue.
+
+- [ ] [X065.1](roadmap/december-index.txt#L1264) Compare undercut
+- [ ] [X065.2](roadmap/december-index.txt#L1265) Compare overcut
+- [ ] [X065.3](roadmap/december-index.txt#L1266) Stack both drivers
+- [ ] [X065.4](roadmap/december-index.txt#L1267) Request wing repair
+- [ ] [X065.5](roadmap/december-index.txt#L1268) React to rain
+- [ ] [X065.6](roadmap/december-index.txt#L1269) Stay out under caution
+- [ ] [X065.7](roadmap/december-index.txt#L1270) Serve penalty
+- [ ] [X065.8](roadmap/december-index.txt#L1271) Abort pending stop
+
+### X066 · Constructor
+
+Check — A failed part produces a delay and a visible recovery choice.
+
+- [ ] [X066.1](roadmap/december-index.txt#L1274) Assign development slot
+- [ ] [X066.2](roadmap/december-index.txt#L1275) Rush part
+- [ ] [X066.3](roadmap/december-index.txt#L1276) Test reliability
+- [ ] [X066.4](roadmap/december-index.txt#L1277) Choose engine supplier
+- [ ] [X066.5](roadmap/december-index.txt#L1278) Approve facility upgrade
+- [ ] [X066.6](roadmap/december-index.txt#L1279) Compare driver feedback
+- [ ] [X066.7](roadmap/december-index.txt#L1280) Check budget limit
+- [ ] [X066.8](roadmap/december-index.txt#L1281) Prepare for rule change
+
+### X067 · Time trial
+
+Check — An invalid lap remains reviewable without replacing a valid record.
+
+- [ ] [X067.1](roadmap/december-index.txt#L1284) Choose ghost
+- [ ] [X067.2](roadmap/december-index.txt#L1285) Hide ghost
+- [ ] [X067.3](roadmap/december-index.txt#L1286) Show sector delta
+- [ ] [X067.4](roadmap/december-index.txt#L1287) Restart lap
+- [ ] [X067.5](roadmap/december-index.txt#L1288) Review track limits
+- [ ] [X067.6](roadmap/december-index.txt#L1289) Compare telemetry
+- [ ] [X067.7](roadmap/december-index.txt#L1290) Browse equal setups
+- [ ] [X067.8](roadmap/december-index.txt#L1291) Save personal best
+
+## Fight careers and promotion
+
+December [§4](roadmap/december-index.txt#L4) · [§10](roadmap/december-index.txt#L10)
+
+August [59 · Front office engine, universal](MASTER-BUILD-SPEC-2026-08.md#L1936) · [D161 · Fifth milestone: expansion](MASTER-BUILD-SPEC-2026-08.md#L7249)
+
+### D63 · Fight camp
+
+- [ ] [D63.1](roadmap/december-index.txt#L470) Accept short-notice bout
+- [ ] [D63.2](roadmap/december-index.txt#L471) Allocate sparring time
+- [ ] [D63.3](roadmap/december-index.txt#L472) Study opponent stance
+- [ ] [D63.4](roadmap/december-index.txt#L473) Learn counter move
+- [ ] [D63.5](roadmap/december-index.txt#L474) Manage career wear
+- [ ] [D63.6](roadmap/december-index.txt#L475) Negotiate title opportunity
+
+### X068 · Fight preparation
+
+Check — A cancelled bout closes only the affected commitments.
+
+- [ ] [X068.1](roadmap/december-index.txt#L1294) Choose weight class
+- [ ] [X068.2](roadmap/december-index.txt#L1295) Request longer camp
+- [ ] [X068.3](roadmap/december-index.txt#L1296) Invite sparring partner
+- [ ] [X068.4](roadmap/december-index.txt#L1297) Learn transition
+- [ ] [X068.5](roadmap/december-index.txt#L1298) Watch opponent tape
+- [ ] [X068.6](roadmap/december-index.txt#L1299) Schedule interview
+- [ ] [X068.7](roadmap/december-index.txt#L1300) Choose entrance
+- [ ] [X068.8](roadmap/december-index.txt#L1301) Confirm bout terms
+
+### X069 · Fight tactics
+
+Check — Stamina and damage carry between rounds under stated rules.
+
+- [ ] [X069.1](roadmap/december-index.txt#L1304) Switch stance
+- [ ] [X069.2](roadmap/december-index.txt#L1305) Target body
+- [ ] [X069.3](roadmap/december-index.txt#L1306) Check leg kick
+- [ ] [X069.4](roadmap/december-index.txt#L1307) Attempt takedown
+- [ ] [X069.5](roadmap/december-index.txt#L1308) Defend transition
+- [ ] [X069.6](roadmap/december-index.txt#L1309) Work from clinch
+- [ ] [X069.7](roadmap/december-index.txt#L1310) Manage round pace
+- [ ] [X069.8](roadmap/december-index.txt#L1311) Ask corner advice
+
+### X070 · Combat legacy
+
+Check — Prestige never resets the original career.
+
+- [ ] [X070.1](roadmap/december-index.txt#L1314) Inspect judges by round
+- [ ] [X070.2](roadmap/december-index.txt#L1315) Review finish method
+- [ ] [X070.3](roadmap/december-index.txt#L1316) Request rematch
+- [ ] [X070.4](roadmap/december-index.txt#L1317) Move division
+- [ ] [X070.5](roadmap/december-index.txt#L1318) Vacate title
+- [ ] [X070.6](roadmap/december-index.txt#L1319) Watch ranking changes
+- [ ] [X070.7](roadmap/december-index.txt#L1320) Track defenses
+- [ ] [X070.8](roadmap/december-index.txt#L1321) Start optional prestige branch
+
+## Golf tours and equipment
+
+December [§4](roadmap/december-index.txt#L4) · [§10](roadmap/december-index.txt#L10)
+
+August [59 · Front office engine, universal](MASTER-BUILD-SPEC-2026-08.md#L1936) · [D161 · Fifth milestone: expansion](MASTER-BUILD-SPEC-2026-08.md#L7249)
+
+### D64 · Tour
+
+- [ ] [D64.1](roadmap/december-index.txt#L477) Choose tournaments
+- [ ] [D64.2](roadmap/december-index.txt#L478) Build shot repertoire
+- [ ] [D64.3](roadmap/december-index.txt#L479) Read wind and lie
+- [ ] [D64.4](roadmap/december-index.txt#L480) Select safe landing zone
+- [ ] [D64.5](roadmap/december-index.txt#L481) Track cut line
+- [ ] [D64.6](roadmap/december-index.txt#L482) Review strokes gained
+
+### X071 · Golf bag
+
+Check — One club change updates distances and bag legality.
+
+- [ ] [X071.1](roadmap/december-index.txt#L1324) Swap club
+- [ ] [X071.2](roadmap/december-index.txt#L1325) Compare carry gaps
+- [ ] [X071.3](roadmap/december-index.txt#L1326) Choose loft
+- [ ] [X071.4](roadmap/december-index.txt#L1327) Select ball flight
+- [ ] [X071.5](roadmap/december-index.txt#L1328) Set spin
+- [ ] [X071.6](roadmap/december-index.txt#L1329) Check lie penalty
+- [ ] [X071.7](roadmap/december-index.txt#L1330) Preview wind
+- [ ] [X071.8](roadmap/december-index.txt#L1331) Choose bailout target
+
+### X072 · Golf round
+
+Check — Penalties and conceded holes follow stroke or match play rules.
+
+- [ ] [X072.1](roadmap/december-index.txt#L1334) Read green slope
+- [ ] [X072.2](roadmap/december-index.txt#L1335) Use practice putt
+- [ ] [X072.3](roadmap/december-index.txt#L1336) Choose draw or fade
+- [ ] [X072.4](roadmap/december-index.txt#L1337) Declare unplayable
+- [ ] [X072.5](roadmap/december-index.txt#L1338) Select drop zone
+- [ ] [X072.6](roadmap/december-index.txt#L1339) Concede eligible putt
+- [ ] [X072.7](roadmap/december-index.txt#L1340) Inspect scorecard
+- [ ] [X072.8](roadmap/december-index.txt#L1341) Resume next hole
+
+### X073 · Tour ladder
+
+Check — Short rounds retain a complete auditable scorecard.
+
+- [ ] [X073.1](roadmap/december-index.txt#L1344) Start as amateur
+- [ ] [X073.2](roadmap/december-index.txt#L1345) Enter qualifier
+- [ ] [X073.3](roadmap/december-index.txt#L1346) Review entry exemption
+- [ ] [X073.4](roadmap/december-index.txt#L1347) Choose full or short rounds
+- [ ] [X073.5](roadmap/december-index.txt#L1348) Track projected cut
+- [ ] [X073.6](roadmap/december-index.txt#L1349) Compare leaderboard ties
+- [ ] [X073.7](roadmap/december-index.txt#L1350) Follow playoff holes
+- [ ] [X073.8](roadmap/december-index.txt#L1351) Inspect season points
+
+## Off-field life, relationships and reputation
+
+December [§17](roadmap/december-index.txt#L17) · [§25](roadmap/december-index.txt#L25)
+
+August [51 · Player life](MASTER-BUILD-SPEC-2026-08.md#L1752) · [53 · Media / headlines](MASTER-BUILD-SPEC-2026-08.md#L1792) · [54 · Player relationships](MASTER-BUILD-SPEC-2026-08.md#L1817) · [55 · Rivalry system](MASTER-BUILD-SPEC-2026-08.md#L1845) · [150 · New game idea: Sports Media](MASTER-BUILD-SPEC-2026-08.md#L3682) · [151 · New game idea: Career Rescue](MASTER-BUILD-SPEC-2026-08.md#L3689) · [174 · The Sports Life Loop](MASTER-BUILD-SPEC-2026-08.md#L4139) · [D85 · Soccer Career life events](MASTER-BUILD-SPEC-2026-08.md#L6104) · [D86 · Life choice safety](MASTER-BUILD-SPEC-2026-08.md#L6126) · [D87 · Career fame](MASTER-BUILD-SPEC-2026-08.md#L6134) · [D88 · Career social media](MASTER-BUILD-SPEC-2026-08.md#L6147) · [D89 · Career brand](MASTER-BUILD-SPEC-2026-08.md#L6160)
+
+### D65 · Weekly plans
+
+- [ ] [D65.1](roadmap/december-index.txt#L484) Visit family
+- [ ] [D65.2](roadmap/december-index.txt#L485) Make time for a teammate
+- [ ] [D65.3](roadmap/december-index.txt#L486) Study for qualifications
+- [ ] [D65.4](roadmap/december-index.txt#L487) Attend sponsor shoot
+- [ ] [D65.5](roadmap/december-index.txt#L488) Rest at home
+- [ ] [D65.6](roadmap/december-index.txt#L489) Decline an invitation
+
+### D66 · Relationships
+
+- [ ] [D66.1](roadmap/december-index.txt#L491) Remember a promise
+- [ ] [D66.2](roadmap/december-index.txt#L492) Resolve teammate dispute
+- [ ] [D66.3](roadmap/december-index.txt#L493) Mentor a rookie
+- [ ] [D66.4](roadmap/december-index.txt#L494) Reconcile with former coach
+- [ ] [D66.5](roadmap/december-index.txt#L495) Discuss relocation
+- [ ] [D66.6](roadmap/december-index.txt#L496) Maintain friendships after trade
+
+### D67 · Reputation
+
+- [ ] [D67.1](roadmap/december-index.txt#L498) Answer a difficult question
+- [ ] [D67.2](roadmap/december-index.txt#L499) Challenge a false rumor
+- [ ] [D67.3](roadmap/december-index.txt#L500) Credit a teammate
+- [ ] [D67.4](roadmap/december-index.txt#L501) Accept a local partnership
+- [ ] [D67.5](roadmap/december-index.txt#L502) Organize community event
+- [ ] [D67.6](roadmap/december-index.txt#L503) Review stakeholder reactions
+
+### X092 · Early life
+
+Check — Background provides different opportunities without a permanent progression lock.
+
+- [ ] [X092.1](roadmap/december-index.txt#L1534) Pick household background
+- [ ] [X092.2](roadmap/december-index.txt#L1535) Choose school activity
+- [ ] [X092.3](roadmap/december-index.txt#L1536) Make a friend
+- [ ] [X092.4](roadmap/december-index.txt#L1537) Apply for scholarship
+- [ ] [X092.5](roadmap/december-index.txt#L1538) Take part-time work
+- [ ] [X092.6](roadmap/december-index.txt#L1539) Volunteer locally
+- [ ] [X092.7](roadmap/december-index.txt#L1540) Choose vocational track
+- [ ] [X092.8](roadmap/december-index.txt#L1541) Select university major
+
+### X093 · Relationships
+
+Check — One decision cannot generate duplicate relationship changes.
+
+- [ ] [X093.1](roadmap/december-index.txt#L1544) Remember birthdays
+- [ ] [X093.2](roadmap/december-index.txt#L1545) Plan a visit
+- [ ] [X093.3](roadmap/december-index.txt#L1546) Send congratulations
+- [ ] [X093.4](roadmap/december-index.txt#L1547) Offer help
+- [ ] [X093.5](roadmap/december-index.txt#L1548) Decline a request
+- [ ] [X093.6](roadmap/december-index.txt#L1549) Discuss a move
+- [ ] [X093.7](roadmap/december-index.txt#L1550) Repair a missed commitment
+- [ ] [X093.8](roadmap/december-index.txt#L1551) See shared memories
+
+### X094 · Household
+
+Check — Private family stories use fictional characters with age-appropriate settings.
+
+- [ ] [X094.1](roadmap/december-index.txt#L1554) Choose shared housing
+- [ ] [X094.2](roadmap/december-index.txt#L1555) Discuss partnership goals
+- [ ] [X094.3](roadmap/december-index.txt#L1556) Plan family time
+- [ ] [X094.4](roadmap/december-index.txt#L1557) Arrange childcare
+- [ ] [X094.5](roadmap/december-index.txt#L1558) Relocate household
+- [ ] [X094.6](roadmap/december-index.txt#L1559) Maintain long-distance ties
+- [ ] [X094.7](roadmap/december-index.txt#L1560) Choose heirloom
+- [ ] [X094.8](roadmap/december-index.txt#L1561) Review family tree
+
+### X095 · Education and jobs
+
+Check — A new job updates the calendar before the next advance.
+
+- [ ] [X095.1](roadmap/december-index.txt#L1564) Apply for internship
+- [ ] [X095.2](roadmap/december-index.txt#L1565) Prepare for interview
+- [ ] [X095.3](roadmap/december-index.txt#L1566) Negotiate schedule
+- [ ] [X095.4](roadmap/december-index.txt#L1567) Request raise
+- [ ] [X095.5](roadmap/december-index.txt#L1568) Pursue certification
+- [ ] [X095.6](roadmap/december-index.txt#L1569) Switch industry
+- [ ] [X095.7](roadmap/december-index.txt#L1570) Train an assistant
+- [ ] [X095.8](roadmap/december-index.txt#L1571) Review pension in game
+
+### X099 · Personal phone
+
+Check — One reply closes all duplicate prompts for that thread.
+
+- [ ] [X099.1](roadmap/december-index.txt#L1604) Read group chat
+- [ ] [X099.2](roadmap/december-index.txt#L1605) Call agent
+- [ ] [X099.3](roadmap/december-index.txt#L1606) Reply later
+- [ ] [X099.4](roadmap/december-index.txt#L1607) Save contact
+- [ ] [X099.5](roadmap/december-index.txt#L1608) Set quiet hours
+- [ ] [X099.6](roadmap/december-index.txt#L1609) Review calendar invite
+- [ ] [X099.7](roadmap/december-index.txt#L1610) Mute public reactions
+- [ ] [X099.8](roadmap/december-index.txt#L1611) Open linked contract
+
+### X100 · Public profile
+
+Check — News distinguishes verified outcomes from fictional speculation.
+
+- [ ] [X100.1](roadmap/december-index.txt#L1614) Set public bio
+- [ ] [X100.2](roadmap/december-index.txt#L1615) Choose interview posture
+- [ ] [X100.3](roadmap/december-index.txt#L1616) Approve sponsor content
+- [ ] [X100.4](roadmap/december-index.txt#L1617) Attend fan signing
+- [ ] [X100.5](roadmap/december-index.txt#L1618) Run charity event
+- [ ] [X100.6](roadmap/december-index.txt#L1619) Decline rivalry bait
+- [ ] [X100.7](roadmap/december-index.txt#L1620) Respond to criticism
+- [ ] [X100.8](roadmap/december-index.txt#L1621) View regional following
+
+### X104 · Generations
+
+Check — A successor has independent ability and an intact historical link.
+
+- [ ] [X104.1](roadmap/december-index.txt#L1654) Choose heir
+- [ ] [X104.2](roadmap/december-index.txt#L1655) Review inheritance
+- [ ] [X104.3](roadmap/december-index.txt#L1656) Preserve family memorabilia
+- [ ] [X104.4](roadmap/december-index.txt#L1657) Follow apprentice
+- [ ] [X104.5](roadmap/december-index.txt#L1658) See old neighborhood change
+- [ ] [X104.6](roadmap/december-index.txt#L1659) Visit retired teammate
+- [ ] [X104.7](roadmap/december-index.txt#L1660) Track descendants in league
+- [ ] [X104.8](roadmap/december-index.txt#L1661) Compare family records
+
+## Money, city, business and second careers
+
+December [§17](roadmap/december-index.txt#L17) · [§25](roadmap/december-index.txt#L25)
+
+August [52 · Sponsorships / brand](MASTER-BUILD-SPEC-2026-08.md#L1775) · [80 · Stadium Tycoon / Sports Empire](MASTER-BUILD-SPEC-2026-08.md#L2413) · [81 · Sports Empire idle loop](MASTER-BUILD-SPEC-2026-08.md#L2443) · [D116 · Sports Empire architecture](MASTER-BUILD-SPEC-2026-08.md#L6593) · [D117 · Sports Empire economy](MASTER-BUILD-SPEC-2026-08.md#L6612)
+
+### D68 · Personal finances
+
+- [ ] [D68.1](roadmap/december-index.txt#L505) Inspect take-home game income
+- [ ] [D68.2](roadmap/december-index.txt#L506) Compare housing costs
+- [ ] [D68.3](roadmap/december-index.txt#L507) Lease training space
+- [ ] [D68.4](roadmap/december-index.txt#L508) Budget for travel
+- [ ] [D68.5](roadmap/december-index.txt#L509) Fund a scholarship
+- [ ] [D68.6](roadmap/december-index.txt#L510) Set a retirement reserve
+
+### D69 · City activities
+
+- [ ] [D69.1](roadmap/december-index.txt#L512) Visit gym
+- [ ] [D69.2](roadmap/december-index.txt#L513) Play pickup at local court
+- [ ] [D69.3](roadmap/december-index.txt#L514) Meet an agent at café
+- [ ] [D69.4](roadmap/december-index.txt#L515) Attend alumni night
+- [ ] [D69.5](roadmap/december-index.txt#L516) Host youth clinic
+- [ ] [D69.6](roadmap/december-index.txt#L517) Unlock a neighborhood event
+
+### D70 · Businesses
+
+- [ ] [D70.1](roadmap/december-index.txt#L519) Scout locations
+- [ ] [D70.2](roadmap/december-index.txt#L520) Start training academy
+- [ ] [D70.3](roadmap/december-index.txt#L521) Hire operator
+- [ ] [D70.4](roadmap/december-index.txt#L522) Set program fees
+- [ ] [D70.5](roadmap/december-index.txt#L523) Respond to weak demand
+- [ ] [D70.6](roadmap/december-index.txt#L524) Sell or hand over operations
+
+### D71 · After sport
+
+- [ ] [D71.1](roadmap/december-index.txt#L526) Earn coaching credentials
+- [ ] [D71.2](roadmap/december-index.txt#L527) Become analyst
+- [ ] [D71.3](roadmap/december-index.txt#L528) Represent prospects
+- [ ] [D71.4](roadmap/december-index.txt#L529) Run a club
+- [ ] [D71.5](roadmap/december-index.txt#L530) Pursue unrelated career
+- [ ] [D71.6](roadmap/december-index.txt#L531) Continue with a fictional successor
+
+### X096 · Home
+
+Check — A move preserves earned objects and records running costs.
+
+- [ ] [X096.1](roadmap/december-index.txt#L1574) Compare neighborhoods
+- [ ] [X096.2](roadmap/december-index.txt#L1575) Rent apartment
+- [ ] [X096.3](roadmap/december-index.txt#L1576) Buy fictional property
+- [ ] [X096.4](roadmap/december-index.txt#L1577) Choose furniture theme
+- [ ] [X096.5](roadmap/december-index.txt#L1578) Place trophy
+- [ ] [X096.6](roadmap/december-index.txt#L1579) Upgrade gym
+- [ ] [X096.7](roadmap/december-index.txt#L1580) Hire caretaker
+- [ ] [X096.8](roadmap/december-index.txt#L1581) List for sale
+
+### X097 · Garage
+
+Check — Selling an active vehicle resets transport to a valid option.
+
+- [ ] [X097.1](roadmap/december-index.txt#L1584) Browse fictional vehicles
+- [ ] [X097.2](roadmap/december-index.txt#L1585) Test preview
+- [ ] [X097.3](roadmap/december-index.txt#L1586) Choose paint
+- [ ] [X097.4](roadmap/december-index.txt#L1587) Set preferred vehicle
+- [ ] [X097.5](roadmap/december-index.txt#L1588) Pick garage slot
+- [ ] [X097.6](roadmap/december-index.txt#L1589) Compare upkeep
+- [ ] [X097.7](roadmap/december-index.txt#L1590) Trade in
+- [ ] [X097.8](roadmap/december-index.txt#L1591) Retrieve stored vehicle
+
+### X098 · City map
+
+Check — List view and map expose identical actions.
+
+- [ ] [X098.1](roadmap/december-index.txt#L1594) Filter open venues
+- [ ] [X098.2](roadmap/december-index.txt#L1595) Pin activity
+- [ ] [X098.3](roadmap/december-index.txt#L1596) Preview travel time
+- [ ] [X098.4](roadmap/december-index.txt#L1597) Choose fast travel
+- [ ] [X098.5](roadmap/december-index.txt#L1598) Save favorite venue
+- [ ] [X098.6](roadmap/december-index.txt#L1599) View upcoming events
+- [ ] [X098.7](roadmap/december-index.txt#L1600) Accept group invite
+- [ ] [X098.8](roadmap/december-index.txt#L1601) Return home
+
+### X101 · Business operations
+
+Check — Revenue accrues once per simulated period.
+
+- [ ] [X101.1](roadmap/december-index.txt#L1624) Name venture
+- [ ] [X101.2](roadmap/december-index.txt#L1625) Choose location
+- [ ] [X101.3](roadmap/december-index.txt#L1626) Compare rent with demand
+- [ ] [X101.4](roadmap/december-index.txt#L1627) Hire staff
+- [ ] [X101.5](roadmap/december-index.txt#L1628) Buy equipment
+- [ ] [X101.6](roadmap/december-index.txt#L1629) Set operating hours
+- [ ] [X101.7](roadmap/december-index.txt#L1630) Review customer feedback
+- [ ] [X101.8](roadmap/december-index.txt#L1631) Expand to another district
+
+### X102 · Business setbacks
+
+Check — A closed business stops recurring charges except disclosed obligations.
+
+- [ ] [X102.1](roadmap/december-index.txt#L1634) Address staff vacancy
+- [ ] [X102.2](roadmap/december-index.txt#L1635) Repair facility
+- [ ] [X102.3](roadmap/december-index.txt#L1636) Review falling demand
+- [ ] [X102.4](roadmap/december-index.txt#L1637) Pause expansion
+- [ ] [X102.5](roadmap/december-index.txt#L1638) Seek game-world partner
+- [ ] [X102.6](roadmap/december-index.txt#L1639) Renegotiate lease
+- [ ] [X102.7](roadmap/december-index.txt#L1640) Sell stake
+- [ ] [X102.8](roadmap/december-index.txt#L1641) Close venture
+
+### X103 · Side activities
+
+Check — Optional activities do not hold up the next match.
+
+- [ ] [X103.1](roadmap/december-index.txt#L1644) Enter street tournament
+- [ ] [X103.2](roadmap/december-index.txt#L1645) Play trivia night
+- [ ] [X103.3](roadmap/december-index.txt#L1646) Try precision challenge
+- [ ] [X103.4](roadmap/december-index.txt#L1647) Coach local youth
+- [ ] [X103.5](roadmap/december-index.txt#L1648) Visit museum
+- [ ] [X103.6](roadmap/december-index.txt#L1649) Collect venue stamps
+- [ ] [X103.7](roadmap/december-index.txt#L1650) Organize charity race
+- [ ] [X103.8](roadmap/december-index.txt#L1651) Build event playlist
+
+## Perfect Season
+
+December [§2](roadmap/december-index.txt#L2) · [§10](roadmap/december-index.txt#L10)
+
+August [17 · Global game contract](MASTER-BUILD-SPEC-2026-08.md#L760) · [106 · Sport-specific difficulty](MASTER-BUILD-SPEC-2026-08.md#L2979) · [D151 · Difficulty rule](MASTER-BUILD-SPEC-2026-08.md#L7132)
+
+### D72 · Perfect Season
+
+- [ ] [D72.1](roadmap/december-index.txt#L533) Choose era pool / [X105.1](roadmap/december-index.txt#L1664) Choose historic roster year
+- [ ] [D72.2](roadmap/december-index.txt#L534) Lock formation
+- [ ] [D72.3](roadmap/december-index.txt#L535) Roll a team
+- [ ] [D72.4](roadmap/december-index.txt#L536) Spend a scarce reroll
+- [ ] [D72.5](roadmap/december-index.txt#L537) Bank a wildcard
+- [ ] [D72.6](roadmap/december-index.txt#L538) Sim schedule and find first loss
+
+### X105 · Perfect Season
+
+Check — Every remaining slot has a reachable legal pick or a documented free redraw.
+
+- [ ] [X105.2](roadmap/december-index.txt#L1665) Inspect eligible clubs
+- [ ] [X105.3](roadmap/december-index.txt#L1666) Set duplicate-team policy
+- [ ] [X105.4](roadmap/december-index.txt#L1667) Preview position pool
+- [ ] [X105.5](roadmap/december-index.txt#L1668) Freeze one draw
+- [ ] [X105.6](roadmap/december-index.txt#L1669) Undo before reveal
+- [ ] [X105.7](roadmap/december-index.txt#L1670) Compare strength by unit
+- [ ] [X105.8](roadmap/december-index.txt#L1671) Review hardest opponent
+
+Shared decisions · X105.1 → D72.1
+
+## Bingo
+
+December [§2](roadmap/december-index.txt#L2) · [§28](roadmap/december-index.txt#L28)
+
+August [71 · Sports Bingo](MASTER-BUILD-SPEC-2026-08.md#L2208) · [99 · Sports Bingo + Draft + Cards shared data](MASTER-BUILD-SPEC-2026-08.md#L2818) · [112 · Clue Auction / Alphabet Sprint / Bingo](MASTER-BUILD-SPEC-2026-08.md#L3061) · [D105 · Sports Bingo server logic](MASTER-BUILD-SPEC-2026-08.md#L6424)
+
+### D73 · Bingo
+
+- [ ] [D73.1](roadmap/december-index.txt#L540) Inspect criterion definition / [X106.1](roadmap/december-index.txt#L1674) Inspect row definition / [X106.2](roadmap/december-index.txt#L1675) Inspect column definition
+- [ ] [D73.2](roadmap/december-index.txt#L541) Search aliases / [X106.3](roadmap/december-index.txt#L1676) Show alternate names
+- [ ] [D73.3](roadmap/december-index.txt#L542) Preview eligibility
+- [ ] [D73.4](roadmap/december-index.txt#L543) Challenge disputed cell
+- [ ] [D73.5](roadmap/december-index.txt#L544) Reveal supporting season
+- [ ] [D73.6](roadmap/december-index.txt#L545) Retry with same board
+
+### X106 · Bingo detail
+
+Check — A pending dispute cannot erase a completed board.
+
+- [ ] [X106.4](roadmap/december-index.txt#L1677) Check edition cutoff
+- [ ] [X106.5](roadmap/december-index.txt#L1678) Flag ambiguous year
+- [ ] [X106.6](roadmap/december-index.txt#L1679) See used answers
+- [ ] [X106.7](roadmap/december-index.txt#L1680) Choose diagonal rules
+- [ ] [X106.8](roadmap/december-index.txt#L1681) Review disputed evidence
+
+Shared decisions · X106.1 → D73.1 · X106.2 → D73.1 · X106.3 → D73.2
+
+## Quick games, grids, rankings and trivia
+
+December [§2](roadmap/december-index.txt#L2) · [§28](roadmap/december-index.txt#L28)
+
+August [68 · NBA Stat Line](MASTER-BUILD-SPEC-2026-08.md#L2123) · [72 · Search and Discard](MASTER-BUILD-SPEC-2026-08.md#L2236) · [74 · Rarity](MASTER-BUILD-SPEC-2026-08.md#L2274) · [77 · Banker offer / player deal games](MASTER-BUILD-SPEC-2026-08.md#L2335) · [107 · Quality control for puzzles](MASTER-BUILD-SPEC-2026-08.md#L2994) · [108 · Who Am I / Rodri-type data bugs](MASTER-BUILD-SPEC-2026-08.md#L3011) · [109 · Footle / Career Quiz / Higher-Lower / Connections pools](MASTER-BUILD-SPEC-2026-08.md#L3025) · [110 · Career Ladder](MASTER-BUILD-SPEC-2026-08.md#L3039) · [111 · Missing XI](MASTER-BUILD-SPEC-2026-08.md#L3049) · [112 · Clue Auction / Alphabet Sprint / Bingo](MASTER-BUILD-SPEC-2026-08.md#L3061) · [114 · World Cup / event-specific games](MASTER-BUILD-SPEC-2026-08.md#L3099) · [139 · Mixed sports modes](MASTER-BUILD-SPEC-2026-08.md#L3554) · [F · NBA Stat Line detailed spec](MASTER-BUILD-SPEC-2026-08.md#L7332)
+
+### D74 · Timed trivia
+
+- [ ] [D74.1](roadmap/december-index.txt#L547) Select league mix
+- [ ] [D74.2](roadmap/december-index.txt#L548) Start on first input
+- [ ] [D74.3](roadmap/december-index.txt#L549) Accept alternate spellings
+- [ ] [D74.4](roadmap/december-index.txt#L550) Chain rare answers
+- [ ] [D74.5](roadmap/december-index.txt#L551) Review missed answers
+- [ ] [D74.6](roadmap/december-index.txt#L552) Race a personal best
+
+### D75 · Blind ranking
+
+- [ ] [D75.1](roadmap/december-index.txt#L554) Select category
+- [ ] [D75.2](roadmap/december-index.txt#L555) Lock a slot before reveal
+- [ ] [D75.3](roadmap/december-index.txt#L556) Use one optional swap
+- [ ] [D75.4](roadmap/december-index.txt#L557) Compare final order
+- [ ] [D75.5](roadmap/december-index.txt#L558) Review ranking metric
+- [ ] [D75.6](roadmap/december-index.txt#L559) Share spoiler-free result
+
+### X107 · Timed games
+
+Check — Background tab handling is disclosed before a ranked run.
+
+- [ ] [X107.1](roadmap/december-index.txt#L1684) Choose keyboard layout
+- [ ] [X107.2](roadmap/december-index.txt#L1685) Test spelling rules
+- [ ] [X107.3](roadmap/december-index.txt#L1686) Toggle hints
+- [ ] [X107.4](roadmap/december-index.txt#L1687) Skip current prompt
+- [ ] [X107.5](roadmap/december-index.txt#L1688) Return to missed prompt
+- [ ] [X107.6](roadmap/december-index.txt#L1689) Accept multiword answers
+- [ ] [X107.7](roadmap/december-index.txt#L1690) Show time earned
+- [ ] [X107.8](roadmap/december-index.txt#L1691) Inspect rarity sample
+
+### X108 · Guessing games
+
+Check — Multiple valid answers are accepted under the displayed definition.
+
+- [ ] [X108.1](roadmap/december-index.txt#L1694) Reveal silhouette clue
+- [ ] [X108.2](roadmap/december-index.txt#L1695) Reveal career path
+- [ ] [X108.3](roadmap/december-index.txt#L1696) Choose next clue
+- [ ] [X108.4](roadmap/december-index.txt#L1697) Show direction arrows
+- [ ] [X108.5](roadmap/december-index.txt#L1698) Compare age at cutoff
+- [ ] [X108.6](roadmap/december-index.txt#L1699) Track guesses left
+- [ ] [X108.7](roadmap/december-index.txt#L1700) Hide friend spoilers
+- [ ] [X108.8](roadmap/december-index.txt#L1701) View valid alternatives
+
+### X109 · Grid and connections
+
+Check — Shuffle leaves solution IDs unchanged.
+
+- [ ] [X109.1](roadmap/december-index.txt#L1704) Shuffle tiles
+- [ ] [X109.2](roadmap/december-index.txt#L1705) Deselect group
+- [ ] [X109.3](roadmap/december-index.txt#L1706) Clear selection
+- [ ] [X109.4](roadmap/december-index.txt#L1707) Show near miss
+- [ ] [X109.5](roadmap/december-index.txt#L1708) Inspect remaining lives
+- [ ] [X109.6](roadmap/december-index.txt#L1709) Open category reasoning
+- [ ] [X109.7](roadmap/december-index.txt#L1710) Replay alternate puzzle
+- [ ] [X109.8](roadmap/december-index.txt#L1711) Challenge ambiguous grouping
+
+### X111 · Bracket games
+
+Check — A changed winner clears dependent selections only.
+
+- [ ] [X111.1](roadmap/december-index.txt#L1724) Seed by rank
+- [ ] [X111.2](roadmap/december-index.txt#L1725) Blind randomize
+- [ ] [X111.3](roadmap/december-index.txt#L1726) Lock entrants
+- [ ] [X111.4](roadmap/december-index.txt#L1727) Zoom bracket
+- [ ] [X111.5](roadmap/december-index.txt#L1728) Pick upset
+- [ ] [X111.6](roadmap/december-index.txt#L1729) Compare friend bracket
+- [ ] [X111.7](roadmap/december-index.txt#L1730) Inspect path to final
+- [ ] [X111.8](roadmap/december-index.txt#L1731) Replay alternate branch
+
+## Squad building, drafts and auction games
+
+December [§2](roadmap/december-index.txt#L2) · [§13](roadmap/december-index.txt#L13)
+
+August [69 · Universal draft engine](MASTER-BUILD-SPEC-2026-08.md#L2161) · [70 · Sign the Player auction rework](MASTER-BUILD-SPEC-2026-08.md#L2188) · [75 · World XI](MASTER-BUILD-SPEC-2026-08.md#L2294) · [76 · Build Your XI](MASTER-BUILD-SPEC-2026-08.md#L2314) · [113 · Fantasy Draft UX](MASTER-BUILD-SPEC-2026-08.md#L3078) · [D101 · Universal draft engine UI](MASTER-BUILD-SPEC-2026-08.md#L6352)
+
+### D76 · Draft duel
+
+- [ ] [D76.1](roadmap/december-index.txt#L561) Choose snake order
+- [ ] [D76.2](roadmap/december-index.txt#L562) Ban a category
+- [ ] [D76.3](roadmap/december-index.txt#L563) Steal with preset limits
+- [ ] [D76.4](roadmap/december-index.txt#L564) Hide local opponent picks
+- [ ] [D76.5](roadmap/december-index.txt#L565) Sim head-to-head
+- [ ] [D76.6](roadmap/december-index.txt#L566) Rematch with sides reversed
+
+### X081 · Squad builder
+
+Check — A shared item can belong to saved squads without being duplicated.
+
+- [ ] [X081.1](roadmap/december-index.txt#L1424) Select formation
+- [ ] [X081.2](roadmap/december-index.txt#L1425) Preview chemistry links
+- [ ] [X081.3](roadmap/december-index.txt#L1426) Choose active coach
+- [ ] [X081.4](roadmap/december-index.txt#L1427) Fill cheapest eligible bench
+- [ ] [X081.5](roadmap/december-index.txt#L1428) Validate restrictions
+- [ ] [X081.6](roadmap/december-index.txt#L1429) Save themed lineup
+- [ ] [X081.7](roadmap/december-index.txt#L1430) Duplicate squad
+- [ ] [X081.8](roadmap/december-index.txt#L1431) Restore prior version
+
+### X110 · Draft party
+
+Check — An expired timer and manual pick cannot consume two slots.
+
+- [ ] [X110.1](roadmap/december-index.txt#L1714) Choose hidden picks
+- [ ] [X110.2](roadmap/december-index.txt#L1715) Set pick timer
+- [ ] [X110.3](roadmap/december-index.txt#L1716) Allow one veto
+- [ ] [X110.4](roadmap/december-index.txt#L1717) Set budget
+- [ ] [X110.5](roadmap/december-index.txt#L1718) Auto-pick on timeout
+- [ ] [X110.6](roadmap/december-index.txt#L1719) Review draft order
+- [ ] [X110.7](roadmap/december-index.txt#L1720) Compare judges
+- [ ] [X110.8](roadmap/december-index.txt#L1721) Rotate first pick
+
+## Conquest, rebuilds and strategy games
+
+December [§2](roadmap/december-index.txt#L2) · [§27](roadmap/december-index.txt#L27)
+
+August [65 · Conquest engine 2.0](MASTER-BUILD-SPEC-2026-08.md#L2052) · [66 · Conquest gameplay](MASTER-BUILD-SPEC-2026-08.md#L2088) · [67 · NBA / NFL / MLB / NHL Conquest](MASTER-BUILD-SPEC-2026-08.md#L2109) · [78 · Rebuild 2.0](MASTER-BUILD-SPEC-2026-08.md#L2352) · [79 · Rebuild loop](MASTER-BUILD-SPEC-2026-08.md#L2382) · [80 · Stadium Tycoon / Sports Empire](MASTER-BUILD-SPEC-2026-08.md#L2413) · [81 · Sports Empire idle loop](MASTER-BUILD-SPEC-2026-08.md#L2443) · [89 · Tower defense, athlete heroes](MASTER-BUILD-SPEC-2026-08.md#L2598) · [143 · New game idea: Manager Hot Seat](MASTER-BUILD-SPEC-2026-08.md#L3609) · [146 · New game idea: Franchise Rescue](MASTER-BUILD-SPEC-2026-08.md#L3645) · [147 · New game idea: Dynasty Killer](MASTER-BUILD-SPEC-2026-08.md#L3653) · [148 · New game idea: Sports Court](MASTER-BUILD-SPEC-2026-08.md#L3659) · [D106 · Conquest data model](MASTER-BUILD-SPEC-2026-08.md#L6437) · [D107 · Conquest map UI](MASTER-BUILD-SPEC-2026-08.md#L6457) · [D108 · Conquest map history](MASTER-BUILD-SPEC-2026-08.md#L6475) · [D109 · Conquest multiplayer](MASTER-BUILD-SPEC-2026-08.md#L6487) · [D114 · Tower defense architecture](MASTER-BUILD-SPEC-2026-08.md#L6561) · [D115 · Tower defense game loop](MASTER-BUILD-SPEC-2026-08.md#L6578) · [D116 · Sports Empire architecture](MASTER-BUILD-SPEC-2026-08.md#L6593) · [D117 · Sports Empire economy](MASTER-BUILD-SPEC-2026-08.md#L6612)
+
+### D80 · Challenges
+
+- [ ] [D80.1](roadmap/december-index.txt#L589) Create budget rebuild
+- [ ] [D80.2](roadmap/december-index.txt#L590) Try academy-only season
+- [ ] [D80.3](roadmap/december-index.txt#L591) Escape last-place scenario
+- [ ] [D80.4](roadmap/december-index.txt#L592) Set one-club career
+- [ ] [D80.5](roadmap/december-index.txt#L593) Share rules and seed
+- [ ] [D80.6](roadmap/december-index.txt#L594) Compare equal-settings results
+
+## Arcade and party games
+
+December [§2](roadmap/december-index.txt#L2) · [§10](roadmap/december-index.txt#L10)
+
+August [82 · Interactive sports arcade engine](MASTER-BUILD-SPEC-2026-08.md#L2470) · [83 · Soccer arcade flagship](MASTER-BUILD-SPEC-2026-08.md#L2496) · [84 · Basketball arcade](MASTER-BUILD-SPEC-2026-08.md#L2528) · [85 · Football arcade](MASTER-BUILD-SPEC-2026-08.md#L2540) · [86 · Baseball arcade](MASTER-BUILD-SPEC-2026-08.md#L2553) · [87 · Hockey arcade](MASTER-BUILD-SPEC-2026-08.md#L2565) · [88 · Sports Party](MASTER-BUILD-SPEC-2026-08.md#L2576) · [D113 · Sports party architecture](MASTER-BUILD-SPEC-2026-08.md#L6548) · [167 · Definition of Done, Interactive Game](MASTER-BUILD-SPEC-2026-08.md#L3998)
+
+### X086 · Solo circuit
+
+Check — Disconnect recovery returns to the same encounter.
+
+- [ ] [X086.1](roadmap/december-index.txt#L1474) Pick difficulty
+- [ ] [X086.2](roadmap/december-index.txt#L1475) Choose branching opponent
+- [ ] [X086.3](roadmap/december-index.txt#L1476) Earn bonus objective
+- [ ] [X086.4](roadmap/december-index.txt#L1477) Protect run with earned retry
+- [ ] [X086.5](roadmap/december-index.txt#L1478) Preview reward tier
+- [ ] [X086.6](roadmap/december-index.txt#L1479) Play boss lineup
+- [ ] [X086.7](roadmap/december-index.txt#L1480) Bank winnings
+- [ ] [X086.8](roadmap/december-index.txt#L1481) Start tougher bracket
+
+## Cards, collections and economy
+
+December [§2](roadmap/december-index.txt#L2) · [§29](roadmap/december-index.txt#L29)
+
+August [73 · Player Stock Market](MASTER-BUILD-SPEC-2026-08.md#L2256) · [98 · Card art system](MASTER-BUILD-SPEC-2026-08.md#L2789) · [99 · Sports Bingo + Draft + Cards shared data](MASTER-BUILD-SPEC-2026-08.md#L2818) · [132 · Virtual economy](MASTER-BUILD-SPEC-2026-08.md#L3435) · [133 · No pay-to-win core leaderboard](MASTER-BUILD-SPEC-2026-08.md#L3455) · [D102 · Card engine](MASTER-BUILD-SPEC-2026-08.md#L6374) · [D103 · Pack engine](MASTER-BUILD-SPEC-2026-08.md#L6395) · [D104 · Pack animation](MASTER-BUILD-SPEC-2026-08.md#L6407)
+
+### D79 · Collection
+
+- [ ] [D79.1](roadmap/december-index.txt#L582) Earn club pennants
+- [ ] [D79.2](roadmap/december-index.txt#L583) Display rare feats
+- [ ] [D79.3](roadmap/december-index.txt#L584) Collect position mastery stamps
+- [ ] [D79.4](roadmap/december-index.txt#L585) Pin favorite season
+- [ ] [D79.5](roadmap/december-index.txt#L586) Unlock original themes
+- [ ] [D79.6](roadmap/december-index.txt#L587) Review missing achievements
+
+### X080 · Collection binder
+
+Check — An equipped card cannot disappear in a bulk exchange.
+
+- [ ] [X080.1](roadmap/december-index.txt#L1414) Sort by acquisition
+- [ ] [X080.2](roadmap/december-index.txt#L1415) Filter by edition
+- [ ] [X080.3](roadmap/december-index.txt#L1416) Show duplicates
+- [ ] [X080.4](roadmap/december-index.txt#L1417) Mark favorite
+- [ ] [X080.5](roadmap/december-index.txt#L1418) Exclude locked items
+- [ ] [X080.6](roadmap/december-index.txt#L1419) Preview upgrade history
+- [ ] [X080.7](roadmap/december-index.txt#L1420) Compare owned versions
+- [ ] [X080.8](roadmap/december-index.txt#L1421) See acquisition source
+
+### X082 · Earned rewards
+
+Check — Use earned in-game rewards with exactly-once claims and no paid random purchases.
+
+- [ ] [X082.1](roadmap/december-index.txt#L1434) Preview reward choices
+- [ ] [X082.2](roadmap/december-index.txt#L1435) Open earned bundle
+- [ ] [X082.3](roadmap/december-index.txt#L1436) Skip reveal
+- [ ] [X082.4](roadmap/december-index.txt#L1437) Resolve duplicate
+- [ ] [X082.5](roadmap/december-index.txt#L1438) Choose alternate reward
+- [ ] [X082.6](roadmap/december-index.txt#L1439) Claim objective group
+- [ ] [X082.7](roadmap/december-index.txt#L1440) Inspect reward log
+- [ ] [X082.8](roadmap/december-index.txt#L1441) Recover interrupted claim
+
+### X083 · Upgrade paths
+
+Check — A partially complete upgrade survives device reload.
+
+- [ ] [X083.1](roadmap/december-index.txt#L1444) Check eligible items
+- [ ] [X083.2](roadmap/december-index.txt#L1445) Preview final attributes
+- [ ] [X083.3](roadmap/december-index.txt#L1446) Choose branch
+- [ ] [X083.4](roadmap/december-index.txt#L1447) Track objective stage
+- [ ] [X083.5](roadmap/december-index.txt#L1448) Pause progress
+- [ ] [X083.6](roadmap/december-index.txt#L1449) Inspect expiry policy
+- [ ] [X083.7](roadmap/december-index.txt#L1450) Compare cosmetic variants
+- [ ] [X083.8](roadmap/december-index.txt#L1451) Claim evolved item
+
+### X084 · Exchange desk
+
+Check — Confirmation cannot consume a newly locked asset.
+
+- [ ] [X084.1](roadmap/december-index.txt#L1454) Select recipe
+- [ ] [X084.2](roadmap/december-index.txt#L1455) Auto-fill unprotected items
+- [ ] [X084.3](roadmap/december-index.txt#L1456) Inspect opportunity cost
+- [ ] [X084.4](roadmap/december-index.txt#L1457) Exclude starters
+- [ ] [X084.5](roadmap/december-index.txt#L1458) Preview missing requirements
+- [ ] [X084.6](roadmap/december-index.txt#L1459) Save unfinished set
+- [ ] [X084.7](roadmap/december-index.txt#L1460) Confirm exact items spent
+- [ ] [X084.8](roadmap/december-index.txt#L1461) View receipt
+
+### X085 · Fictional market
+
+Check — Escrow prevents double ownership and all value stays inside the game.
+
+- [ ] [X085.1](roadmap/december-index.txt#L1464) Set watch price
+- [ ] [X085.2](roadmap/december-index.txt#L1465) Place in-game bid
+- [ ] [X085.3](roadmap/december-index.txt#L1466) Set buy-now price
+- [ ] [X085.4](roadmap/december-index.txt#L1467) Filter expiring listings
+- [ ] [X085.5](roadmap/december-index.txt#L1468) Review fees
+- [ ] [X085.6](roadmap/december-index.txt#L1469) Relist unsold item
+- [ ] [X085.7](roadmap/december-index.txt#L1470) Check completed sales
+- [ ] [X085.8](roadmap/december-index.txt#L1471) Claim returns
+
+## Daily challenges, scores and cross-mode progress
+
+December [§2](roadmap/december-index.txt#L2) · [§6](roadmap/december-index.txt#L6) · [§28](roadmap/december-index.txt#L28)
+
+August [14 · Ball IQ](MASTER-BUILD-SPEC-2026-08.md#L670) · [15 · Streak system](MASTER-BUILD-SPEC-2026-08.md#L696) · [16 · Achievement system](MASTER-BUILD-SPEC-2026-08.md#L723) · [103 · Daily game engine](MASTER-BUILD-SPEC-2026-08.md#L2900) · [104 · Global leaderboard](MASTER-BUILD-SPEC-2026-08.md#L2920) · [105 · Point system](MASTER-BUILD-SPEC-2026-08.md#L2946) · [136 · Seasonal platform](MASTER-BUILD-SPEC-2026-08.md#L3508) · [137 · DoUKnowBall Hall of Fame](MASTER-BUILD-SPEC-2026-08.md#L3525) · [173 · The Meta-Game](MASTER-BUILD-SPEC-2026-08.md#L4113) · [D4 · Example Game Result Table](MASTER-BUILD-SPEC-2026-08.md#L4617) · [D5 · Leaderboard Architecture](MASTER-BUILD-SPEC-2026-08.md#L4641) · [D6 · Score Normalization](MASTER-BUILD-SPEC-2026-08.md#L4666) · [D7 · XP vs Score](MASTER-BUILD-SPEC-2026-08.md#L4685) · [D13 · Daily Puzzle Generation](MASTER-BUILD-SPEC-2026-08.md#L4830) · [D14 · Puzzle Generation Tests](MASTER-BUILD-SPEC-2026-08.md#L4845) · [D137 · QA test matrix for leaderboards](MASTER-BUILD-SPEC-2026-08.md#L6931)
+
+### D77 · Daily and endless
+
+- [ ] [D77.1](roadmap/december-index.txt#L568) Play dated seed
+- [ ] [D77.2](roadmap/december-index.txt#L569) Practice archived rounds
+- [ ] [D77.3](roadmap/december-index.txt#L570) Select endless difficulty
+- [ ] [D77.4](roadmap/december-index.txt#L571) Take an untimed run
+- [ ] [D77.5](roadmap/december-index.txt#L572) Resume interrupted round
+- [ ] [D77.6](roadmap/december-index.txt#L573) View personal streak calendar
+
+### D78 · Cross-mode
+
+- [ ] [D78.1](roadmap/december-index.txt#L575) Turn a lineup into exhibition
+- [ ] [D78.2](roadmap/december-index.txt#L576) Import a career athlete into sandbox
+- [ ] [D78.3](roadmap/december-index.txt#L577) Replay historic save moment
+- [ ] [D78.4](roadmap/december-index.txt#L578) Take over a struggling AI club in a copy
+- [ ] [D78.5](roadmap/december-index.txt#L579) Play trivia about own save
+- [ ] [D78.6](roadmap/december-index.txt#L580) Follow a graduate into pro career
+
+### X090 · Season ladder
+
+Check — Unranked matches cannot change ladder placement.
+
+- [ ] [X090.1](roadmap/december-index.txt#L1514) Inspect placement progress
+- [ ] [X090.2](roadmap/december-index.txt#L1515) Choose ranked or casual
+- [ ] [X090.3](roadmap/december-index.txt#L1516) View promotion conditions
+- [ ] [X090.4](roadmap/december-index.txt#L1517) Track remaining fixtures
+- [ ] [X090.5](roadmap/december-index.txt#L1518) Check tiebreak
+- [ ] [X090.6](roadmap/december-index.txt#L1519) Read season reset policy
+- [ ] [X090.7](roadmap/december-index.txt#L1520) Inspect previous finishes
+- [ ] [X090.8](roadmap/december-index.txt#L1521) Claim cosmetic banner
+
+## Custom worlds, community tools and safety
+
+December [§27](roadmap/december-index.txt#L27) · [§29](roadmap/december-index.txt#L29)
+
+August [119 · Legal / rights safeguards](MASTER-BUILD-SPEC-2026-08.md#L3171) · [121 · AI usage policy](MASTER-BUILD-SPEC-2026-08.md#L3203) · [130 · Security](MASTER-BUILD-SPEC-2026-08.md#L3398) · [131 · Anti-cheat](MASTER-BUILD-SPEC-2026-08.md#L3420) · [D52 · Moderation system](MASTER-BUILD-SPEC-2026-08.md#L5589) · [D53 · Reserved names](MASTER-BUILD-SPEC-2026-08.md#L5610) · [D78 · Custom league and god mode](MASTER-BUILD-SPEC-2026-08.md#L5991) · [D112 · Chat safety](MASTER-BUILD-SPEC-2026-08.md#L6534)
+
+### D81 · Commissioner
+
+- [ ] [D81.1](roadmap/december-index.txt#L596) Create fictional league
+- [ ] [D81.2](roadmap/december-index.txt#L597) Choose schedule format
+- [ ] [D81.3](roadmap/december-index.txt#L598) Edit draft order
+- [ ] [D81.4](roadmap/december-index.txt#L599) Expand league
+- [ ] [D81.5](roadmap/december-index.txt#L600) Realign divisions
+- [ ] [D81.6](roadmap/december-index.txt#L601) Validate custom playoffs
+
+### X087 · Competition formats
+
+Check — Odd team counts advance without phantom losses.
+
+- [ ] [X087.1](roadmap/december-index.txt#L1484) Choose round robin
+- [ ] [X087.2](roadmap/december-index.txt#L1485) Create knockout
+- [ ] [X087.3](roadmap/december-index.txt#L1486) Seed double elimination
+- [ ] [X087.4](roadmap/december-index.txt#L1487) Set best-of series
+- [ ] [X087.5](roadmap/december-index.txt#L1488) Choose Swiss rounds
+- [ ] [X087.6](roadmap/december-index.txt#L1489) Set byes
+- [ ] [X087.7](roadmap/december-index.txt#L1490) Randomize draw
+- [ ] [X087.8](roadmap/december-index.txt#L1491) Sim neutral fixtures
+
+### X112 · Rule editor
+
+Check — A rules change cannot silently invalidate an existing save.
+
+- [ ] [X112.1](roadmap/december-index.txt#L1734) Clone preset
+- [ ] [X112.2](roadmap/december-index.txt#L1735) Set roster limits
+- [ ] [X112.3](roadmap/december-index.txt#L1736) Choose scoring edition
+- [ ] [X112.4](roadmap/december-index.txt#L1737) Edit promotion slots
+- [ ] [X112.5](roadmap/december-index.txt#L1738) Set season length
+- [ ] [X112.6](roadmap/december-index.txt#L1739) Check impossible pairings
+- [ ] [X112.7](roadmap/december-index.txt#L1740) Run test season
+- [ ] [X112.8](roadmap/december-index.txt#L1741) Save version
+
+### X113 · Content editor
+
+Check — Invalid rows are reported with recoverable line references.
+
+- [ ] [X113.1](roadmap/december-index.txt#L1744) Create fictional athlete
+- [ ] [X113.2](roadmap/december-index.txt#L1745) Bulk edit by team
+- [ ] [X113.3](roadmap/december-index.txt#L1746) Preview import errors
+- [ ] [X113.4](roadmap/december-index.txt#L1747) Map duplicate identities
+- [ ] [X113.5](roadmap/december-index.txt#L1748) Design original uniform
+- [ ] [X113.6](roadmap/december-index.txt#L1749) Set contrast fallback
+- [ ] [X113.7](roadmap/december-index.txt#L1750) Manage roster versions
+- [ ] [X113.8](roadmap/december-index.txt#L1751) Export private pack
+
+### X114 · Challenge creator
+
+Check — A changed route receives a separate leaderboard.
+
+- [ ] [X114.1](roadmap/december-index.txt#L1754) Place checkpoints
+- [ ] [X114.2](roadmap/december-index.txt#L1755) Set time limit
+- [ ] [X114.3](roadmap/december-index.txt#L1756) Choose eligible equipment
+- [ ] [X114.4](roadmap/december-index.txt#L1757) Test route
+- [ ] [X114.5](roadmap/december-index.txt#L1758) Require creator completion
+- [ ] [X114.6](roadmap/december-index.txt#L1759) Add accessible text cues
+- [ ] [X114.7](roadmap/december-index.txt#L1760) Preview challenge code
+- [ ] [X114.8](roadmap/december-index.txt#L1761) Retire published version
+
+### X115 · Community safety
+
+Check — Blocking removes the affected interactions across linked views.
+
+- [ ] [X115.1](roadmap/december-index.txt#L1764) Choose private profile
+- [ ] [X115.2](roadmap/december-index.txt#L1765) Restrict invitations
+- [ ] [X115.3](roadmap/december-index.txt#L1766) Mute opponent
+- [ ] [X115.4](roadmap/december-index.txt#L1767) Block contact
+- [ ] [X115.5](roadmap/december-index.txt#L1768) Report content
+- [ ] [X115.6](roadmap/december-index.txt#L1769) Hide user creations
+- [ ] [X115.7](roadmap/december-index.txt#L1770) Request review
+- [ ] [X115.8](roadmap/december-index.txt#L1771) See moderation outcome
+
+## Multiplayer, friends, identity and sharing
+
+December [§27](roadmap/december-index.txt#L27) · [§29](roadmap/december-index.txt#L29)
+
+August [12 · User identity system (usernames)](MASTER-BUILD-SPEC-2026-08.md#L574) · [13 · Profile system](MASTER-BUILD-SPEC-2026-08.md#L609) · [90 · Multiplayer private rooms](MASTER-BUILD-SPEC-2026-08.md#L2626) · [101 · Social layer](MASTER-BUILD-SPEC-2026-08.md#L2857) · [102 · Share cards](MASTER-BUILD-SPEC-2026-08.md#L2879) · [134 · Social challenges](MASTER-BUILD-SPEC-2026-08.md#L3471) · [135 · Private leagues](MASTER-BUILD-SPEC-2026-08.md#L3487) · [138 · Daily social event](MASTER-BUILD-SPEC-2026-08.md#L3540) · [D3 · Example User Table](MASTER-BUILD-SPEC-2026-08.md#L4591) · [D54 · Friend system](MASTER-BUILD-SPEC-2026-08.md#L5625) · [D55 · Blocking](MASTER-BUILD-SPEC-2026-08.md#L5643) · [D56 · Notification system](MASTER-BUILD-SPEC-2026-08.md#L5653) · [D110 · Private room architecture](MASTER-BUILD-SPEC-2026-08.md#L6503) · [D111 · Multiplayer anti-cheat](MASTER-BUILD-SPEC-2026-08.md#L6521) · [D112 · Chat safety](MASTER-BUILD-SPEC-2026-08.md#L6534) · [D119 · Animated profile](MASTER-BUILD-SPEC-2026-08.md#L6648) · [D120 · Profile cosmetics](MASTER-BUILD-SPEC-2026-08.md#L6661) · [D121 · Sharing](MASTER-BUILD-SPEC-2026-08.md#L6674) · [D122 · Invite flow](MASTER-BUILD-SPEC-2026-08.md#L6685) · [D123 · Friend leaderboard](MASTER-BUILD-SPEC-2026-08.md#L6699) · [D126 · Notification preferences](MASTER-BUILD-SPEC-2026-08.md#L6739) · [J · Social result copy](MASTER-BUILD-SPEC-2026-08.md#L7458)
+
+### D82 · Friends
+
+- [ ] [D82.1](roadmap/december-index.txt#L603) Invite private league
+- [ ] [D82.2](roadmap/december-index.txt#L604) Set advance deadline
+- [ ] [D82.3](roadmap/december-index.txt#L605) Assign commissioner permissions
+- [ ] [D82.4](roadmap/december-index.txt#L606) Mark ready
+- [ ] [D82.5](roadmap/december-index.txt#L607) Delegate absence
+- [ ] [D82.6](roadmap/december-index.txt#L608) Review transaction log
+
+### X088 · Club identity
+
+Check — A member leaving cannot remove club-owned progress.
+
+- [ ] [X088.1](roadmap/december-index.txt#L1494) Name club
+- [ ] [X088.2](roadmap/december-index.txt#L1495) Choose original crest components
+- [ ] [X088.3](roadmap/december-index.txt#L1496) Set kit colors
+- [ ] [X088.4](roadmap/december-index.txt#L1497) Assign captain
+- [ ] [X088.5](roadmap/december-index.txt#L1498) Appoint recruiter
+- [ ] [X088.6](roadmap/december-index.txt#L1499) Set membership type
+- [ ] [X088.7](roadmap/december-index.txt#L1500) Choose home region
+- [ ] [X088.8](roadmap/december-index.txt#L1501) Preview club page
+
+### X089 · Club sessions
+
+Check — A disconnected player and replacement never control the same slot.
+
+- [ ] [X089.1](roadmap/december-index.txt#L1504) Reserve position
+- [ ] [X089.2](roadmap/december-index.txt#L1505) Signal ready
+- [ ] [X089.3](roadmap/december-index.txt#L1506) Fill vacant roles with AI
+- [ ] [X089.4](roadmap/december-index.txt#L1507) Assign set pieces
+- [ ] [X089.5](roadmap/december-index.txt#L1508) Change formation before lock
+- [ ] [X089.6](roadmap/december-index.txt#L1509) Invite substitute
+- [ ] [X089.7](roadmap/december-index.txt#L1510) Reconnect to role
+- [ ] [X089.8](roadmap/december-index.txt#L1511) Review contribution
+
+### X091 · Cooperative play
+
+Check — A host disconnect preserves the result and removes stale invites.
+
+- [ ] [X091.1](roadmap/december-index.txt#L1524) Create private lobby
+- [ ] [X091.2](roadmap/december-index.txt#L1525) Share expiring code
+- [ ] [X091.3](roadmap/december-index.txt#L1526) Choose side
+- [ ] [X091.4](roadmap/december-index.txt#L1527) Set input delay preference
+- [ ] [X091.5](roadmap/december-index.txt#L1528) Agree to pause
+- [ ] [X091.6](roadmap/december-index.txt#L1529) Request rematch
+- [ ] [X091.7](roadmap/december-index.txt#L1530) Transfer host
+- [ ] [X091.8](roadmap/december-index.txt#L1531) Report abandoned session
+
+## Data, historical coverage, licensing and privacy
+
+December [§6](roadmap/december-index.txt#L6) · [§29](roadmap/december-index.txt#L29)
+
+August [7 · Data quality system](MASTER-BUILD-SPEC-2026-08.md#L360) · [117 · Historical era architecture](MASTER-BUILD-SPEC-2026-08.md#L3138) · [118 · Real-time data vs simulation data](MASTER-BUILD-SPEC-2026-08.md#L3155) · [119 · Legal / rights safeguards](MASTER-BUILD-SPEC-2026-08.md#L3171) · [120 · Player likeness / avatar strategy](MASTER-BUILD-SPEC-2026-08.md#L3191) · [121 · AI usage policy](MASTER-BUILD-SPEC-2026-08.md#L3203) · [130 · Security](MASTER-BUILD-SPEC-2026-08.md#L3398) · [154 · Data refresh pipeline](MASTER-BUILD-SPEC-2026-08.md#L3730) · [155 · Historical football database](MASTER-BUILD-SPEC-2026-08.md#L3749) · [156 · Current sports database](MASTER-BUILD-SPEC-2026-08.md#L3767) · [171 · External-Fact Verification Rule](MASTER-BUILD-SPEC-2026-08.md#L4082) · [C · Sources / Current-Fact References](MASTER-BUILD-SPEC-2026-08.md#L4422) · [D18 · Sports Data Import Pipeline](MASTER-BUILD-SPEC-2026-08.md#L4911) · [D19 · Data Diff View](MASTER-BUILD-SPEC-2026-08.md#L4934) · [D20 · Historical Snapshot Rule](MASTER-BUILD-SPEC-2026-08.md#L4945) · [D72 · Player position compatibility](MASTER-BUILD-SPEC-2026-08.md#L5914) · [D73 · Player eligibility](MASTER-BUILD-SPEC-2026-08.md#L5927) · [D74 · Current era roster policy](MASTER-BUILD-SPEC-2026-08.md#L5941) · [D75 · Sports data fallbacks](MASTER-BUILD-SPEC-2026-08.md#L5952) · [D127 · Legal/safety checkpoints](MASTER-BUILD-SPEC-2026-08.md#L6757) · [D128 · Rights-aware asset pipeline](MASTER-BUILD-SPEC-2026-08.md#L6772) · [D129 · Brand safety](MASTER-BUILD-SPEC-2026-08.md#L6785) · [D130 · Safer real-person game design](MASTER-BUILD-SPEC-2026-08.md#L6798) · [D136 · QA test matrix for historical modes](MASTER-BUILD-SPEC-2026-08.md#L6912)
+
+## Search visibility, analytics, ads and live ticker
+
+December [§26](roadmap/december-index.txt#L26) · [§28](roadmap/december-index.txt#L28) · [§29](roadmap/december-index.txt#L29)
+
+August [9 · Live sports ticker](MASTER-BUILD-SPEC-2026-08.md#L419) · [20 · Analytics](MASTER-BUILD-SPEC-2026-08.md#L866) · [21 · SEO / indexing page clusters](MASTER-BUILD-SPEC-2026-08.md#L901) · [22 · Indexing audit](MASTER-BUILD-SPEC-2026-08.md#L936) · [23 · AdSense / ad safety](MASTER-BUILD-SPEC-2026-08.md#L958) · [24 · Casino decision](MASTER-BUILD-SPEC-2026-08.md#L986) · [115 · Sports ticker + game pages](MASTER-BUILD-SPEC-2026-08.md#L3109) · [158 · Observability](MASTER-BUILD-SPEC-2026-08.md#L3793) · [172 · Google / Ads / Search Rule of Thumb](MASTER-BUILD-SPEC-2026-08.md#L4097) · [D43 · Ticker source of truth](MASTER-BUILD-SPEC-2026-08.md#L5449) · [D44 · Live ticker failure modes](MASTER-BUILD-SPEC-2026-08.md#L5459) · [D46 · Game page SEO template](MASTER-BUILD-SPEC-2026-08.md#L5489) · [D47 · Structured data](MASTER-BUILD-SPEC-2026-08.md#L5511) · [D48 · Internal linking](MASTER-BUILD-SPEC-2026-08.md#L5524) · [D60 · Analytics dashboard](MASTER-BUILD-SPEC-2026-08.md#L5718) · [D61 · Flagship game KPIs](MASTER-BUILD-SPEC-2026-08.md#L5745) · [D62 · Game experimentation](MASTER-BUILD-SPEC-2026-08.md#L5767) · [D138 · QA test matrix for ticker](MASTER-BUILD-SPEC-2026-08.md#L6947) · [D139 · QA test matrix for ads](MASTER-BUILD-SPEC-2026-08.md#L6963) · [D140 · QA test matrix for SEO](MASTER-BUILD-SPEC-2026-08.md#L6981)
+
+## Architecture, platform security and validation
+
+December [§4](roadmap/december-index.txt#L4) · [§6](roadmap/december-index.txt#L6) · [§29](roadmap/december-index.txt#L29)
+
+August [4 · Development strategy: reusable engines](MASTER-BUILD-SPEC-2026-08.md#L166) · [5 · Repository-first execution rule](MASTER-BUILD-SPEC-2026-08.md#L204) · [6 · Shared data model (player, team, league, season, competition)](MASTER-BUILD-SPEC-2026-08.md#L251) · [130 · Security](MASTER-BUILD-SPEC-2026-08.md#L3398) · [131 · Anti-cheat](MASTER-BUILD-SPEC-2026-08.md#L3420) · [D1 · Domain Model Overview](MASTER-BUILD-SPEC-2026-08.md#L4463) · [D2 · Database Design Principles](MASTER-BUILD-SPEC-2026-08.md#L4567) · [D3 · Example User Table](MASTER-BUILD-SPEC-2026-08.md#L4591) · [D4 · Example Game Result Table](MASTER-BUILD-SPEC-2026-08.md#L4617) · [D8 · API Layer](MASTER-BUILD-SPEC-2026-08.md#L4705) · [D9 · Server Authoritative Game Flow](MASTER-BUILD-SPEC-2026-08.md#L4741) · [D10 · Feature Flags](MASTER-BUILD-SPEC-2026-08.md#L4763) · [D11 · Game Registry](MASTER-BUILD-SPEC-2026-08.md#L4784) · [D12 · Game Versioning](MASTER-BUILD-SPEC-2026-08.md#L4815) · [D146 · Fix the root shared component](MASTER-BUILD-SPEC-2026-08.md#L7066)
+
+## Product direction, coverage and sequencing
+
+December [§1](roadmap/december-index.txt#L1) · [§2](roadmap/december-index.txt#L2) · [§3](roadmap/december-index.txt#L3) · [§30](roadmap/december-index.txt#L30) · [§31](roadmap/december-index.txt#L31) · [§32](roadmap/december-index.txt#L32) · [§33](roadmap/december-index.txt#L33) · [§35](roadmap/december-index.txt#L35)
+
+August [0 · Executive directive and non-negotiable principles](MASTER-BUILD-SPEC-2026-08.md#L8) · [1 · Product vision and layers](MASTER-BUILD-SPEC-2026-08.md#L41) · [2 · Product north star](MASTER-BUILD-SPEC-2026-08.md#L78) · [3 · Current-product baseline and owner pain points](MASTER-BUILD-SPEC-2026-08.md#L109) · [4 · Development strategy: reusable engines](MASTER-BUILD-SPEC-2026-08.md#L166) · [5 · Repository-first execution rule](MASTER-BUILD-SPEC-2026-08.md#L204) · [92 · Game deprecation policy](MASTER-BUILD-SPEC-2026-08.md#L2670) · [160 · Product priority matrix](MASTER-BUILD-SPEC-2026-08.md#L3833) · [161 · 90-day build target](MASTER-BUILD-SPEC-2026-08.md#L3880) · [162 · 6-Month Target](MASTER-BUILD-SPEC-2026-08.md#L3907) · [163 · 12-Month Target](MASTER-BUILD-SPEC-2026-08.md#L3921) · [164 · Greatest Website Ever Quality Bar](MASTER-BUILD-SPEC-2026-08.md#L3935) · [169 · Product Philosophy](MASTER-BUILD-SPEC-2026-08.md#L4039) · [170 · Competitor Inspiration Rule](MASTER-BUILD-SPEC-2026-08.md#L4059) · [171 · External-Fact Verification Rule](MASTER-BUILD-SPEC-2026-08.md#L4082) · [172 · Google / Ads / Search Rule of Thumb](MASTER-BUILD-SPEC-2026-08.md#L4097) · [173 · The Meta-Game](MASTER-BUILD-SPEC-2026-08.md#L4113) · [174 · The Sports Life Loop](MASTER-BUILD-SPEC-2026-08.md#L4139) · [175 · The Biggest Product Opportunity](MASTER-BUILD-SPEC-2026-08.md#L4161) · [176 · Game Portfolio Strategy](MASTER-BUILD-SPEC-2026-08.md#L4182) · [177 · Final Vision](MASTER-BUILD-SPEC-2026-08.md#L4206) · [178 · Final Instruction to Claude Code](MASTER-BUILD-SPEC-2026-08.md#L4224) · [A · Owner's Priority Phrases Translated](MASTER-BUILD-SPEC-2026-08.md#L4261) · [B · Master Checklist](MASTER-BUILD-SPEC-2026-08.md#L4295) · [END · End of Master Specification (changelog, status)](MASTER-BUILD-SPEC-2026-08.md#L4452) · [D157 · First milestone: platform shell](MASTER-BUILD-SPEC-2026-08.md#L7197) · [D158 · Second milestone: Club Manager](MASTER-BUILD-SPEC-2026-08.md#L7218) · [D159 · Third milestone: Soccer Career](MASTER-BUILD-SPEC-2026-08.md#L7237) · [D160 · Fourth milestone: shared engines](MASTER-BUILD-SPEC-2026-08.md#L7243) · [D161 · Fifth milestone: expansion](MASTER-BUILD-SPEC-2026-08.md#L7249) · [D162 · Sixth milestone: personalization and social](MASTER-BUILD-SPEC-2026-08.md#L7261) · [D163 · Final product quality gate](MASTER-BUILD-SPEC-2026-08.md#L7272) · [E1 · Games to retire/rework](MASTER-BUILD-SPEC-2026-08.md#L7292) · [E2 · Games to maintain/expand](MASTER-BUILD-SPEC-2026-08.md#L7304) · [E3 · New flagship candidates](MASTER-BUILD-SPEC-2026-08.md#L7319) · [K · Implementation order by reusability](MASTER-BUILD-SPEC-2026-08.md#L7481) · [L · Claude Code operating instructions](MASTER-BUILD-SPEC-2026-08.md#L7497) · [M · AI coding agent rules](MASTER-BUILD-SPEC-2026-08.md#L7538) · [O · Success definition](MASTER-BUILD-SPEC-2026-08.md#L7589) · [P · Owner's feature translation matrix](MASTER-BUILD-SPEC-2026-08.md#L7625) · [Q · Final build commandment](MASTER-BUILD-SPEC-2026-08.md#L7661)
+
+## Quality, balance and release safeguards
+
+December [§28](roadmap/december-index.txt#L28) · [§29](roadmap/december-index.txt#L29) · [§34](roadmap/december-index.txt#L34)
+
+August [124 · Testing strategy](MASTER-BUILD-SPEC-2026-08.md#L3271) · [125 · Core acceptance tests](MASTER-BUILD-SPEC-2026-08.md#L3294) · [126 · Performance acceptance](MASTER-BUILD-SPEC-2026-08.md#L3334) · [127 · Error handling](MASTER-BUILD-SPEC-2026-08.md#L3347) · [159 · Release process](MASTER-BUILD-SPEC-2026-08.md#L3813) · [164 · Greatest Website Ever Quality Bar](MASTER-BUILD-SPEC-2026-08.md#L3935) · [165 · Definition of Done, Game](MASTER-BUILD-SPEC-2026-08.md#L3956) · [166 · Definition of Done, Simulation](MASTER-BUILD-SPEC-2026-08.md#L3979) · [167 · Definition of Done, Interactive Game](MASTER-BUILD-SPEC-2026-08.md#L3998) · [168 · Regression Test List](MASTER-BUILD-SPEC-2026-08.md#L4018) · [D131 · Game design scorecard](MASTER-BUILD-SPEC-2026-08.md#L6808) · [D132 · Feature review](MASTER-BUILD-SPEC-2026-08.md#L6828) · [D133 · Bug priority](MASTER-BUILD-SPEC-2026-08.md#L6841) · [D134 · QA test matrix for games](MASTER-BUILD-SPEC-2026-08.md#L6866) · [D135 · QA test matrix for simulations](MASTER-BUILD-SPEC-2026-08.md#L6888) · [D136 · QA test matrix for historical modes](MASTER-BUILD-SPEC-2026-08.md#L6912) · [D137 · QA test matrix for leaderboards](MASTER-BUILD-SPEC-2026-08.md#L6931) · [D138 · QA test matrix for ticker](MASTER-BUILD-SPEC-2026-08.md#L6947) · [D139 · QA test matrix for ads](MASTER-BUILD-SPEC-2026-08.md#L6963) · [D140 · QA test matrix for SEO](MASTER-BUILD-SPEC-2026-08.md#L6981) · [D141 · Release notes](MASTER-BUILD-SPEC-2026-08.md#L6997) · [D147 · No fake depth](MASTER-BUILD-SPEC-2026-08.md#L7078) · [D148 · Explain consequences](MASTER-BUILD-SPEC-2026-08.md#L7092) · [D149 · Player agency](MASTER-BUILD-SPEC-2026-08.md#L7106) · [D150 · Fail for a reason](MASTER-BUILD-SPEC-2026-08.md#L7117) · [D151 · Difficulty rule](MASTER-BUILD-SPEC-2026-08.md#L7132) · [D152 · Never punish refresh](MASTER-BUILD-SPEC-2026-08.md#L7146) · [D153 · Server time](MASTER-BUILD-SPEC-2026-08.md#L7156) · [D154 · Mobile first for games](MASTER-BUILD-SPEC-2026-08.md#L7167) · [D155 · Accessibility first](MASTER-BUILD-SPEC-2026-08.md#L7178) · [D156 · Test happy and weird paths](MASTER-BUILD-SPEC-2026-08.md#L7184) · [I · Game result screen standard](MASTER-BUILD-SPEC-2026-08.md#L7435) · [N · Do-not-ship list](MASTER-BUILD-SPEC-2026-08.md#L7563)
+
+## August checks
+
+Keep older criteria open until their behavior has been verified. Historical assessments are available from the August index. Each referenced range includes the original wording.
+
+- [ ] [0 · Executive directive and non-negotiable principles](MASTER-BUILD-SPEC-2026-08.md#L8-L40)
+- [ ] [1 · Product vision and layers](MASTER-BUILD-SPEC-2026-08.md#L41-L77)
+- [ ] [2 · Product north star](MASTER-BUILD-SPEC-2026-08.md#L78-L108)
+- [ ] [3 · Current-product baseline and owner pain points](MASTER-BUILD-SPEC-2026-08.md#L109-L165)
+- [ ] [4 · Development strategy: reusable engines](MASTER-BUILD-SPEC-2026-08.md#L166-L203)
+- [ ] [5 · Repository-first execution rule](MASTER-BUILD-SPEC-2026-08.md#L204-L250)
+- [ ] [6 · Shared data model (player, team, league, season, competition)](MASTER-BUILD-SPEC-2026-08.md#L251-L359)
+- [ ] [7 · Data quality system](MASTER-BUILD-SPEC-2026-08.md#L360-L404)
+- [ ] [8 · Country and region display](MASTER-BUILD-SPEC-2026-08.md#L405-L418)
+- [ ] [9 · Live sports ticker](MASTER-BUILD-SPEC-2026-08.md#L419-L499)
+- [ ] [10 · Global site layout / shared shell](MASTER-BUILD-SPEC-2026-08.md#L500-L531)
+- [ ] [11 · Home page](MASTER-BUILD-SPEC-2026-08.md#L532-L573)
+- [ ] [12 · User identity system (usernames)](MASTER-BUILD-SPEC-2026-08.md#L574-L608)
+- [ ] [13 · Profile system](MASTER-BUILD-SPEC-2026-08.md#L609-L669)
+- [ ] [14 · Ball IQ](MASTER-BUILD-SPEC-2026-08.md#L670-L695)
+- [ ] [15 · Streak system](MASTER-BUILD-SPEC-2026-08.md#L696-L722)
+- [ ] [16 · Achievement system](MASTER-BUILD-SPEC-2026-08.md#L723-L759)
+- [ ] [17 · Global game contract](MASTER-BUILD-SPEC-2026-08.md#L760-L799)
+- [ ] [18 · Game help / question mark system](MASTER-BUILD-SPEC-2026-08.md#L800-L816)
+- [ ] [19 · Report issue system](MASTER-BUILD-SPEC-2026-08.md#L817-L865)
+  - [L819](MASTER-BUILD-SPEC-2026-08.md#L819) · X116.1 — Open and submit a report from every game, including direct routes and error screens.
+  - [L822-836](MASTER-BUILD-SPEC-2026-08.md#L822-L836) · X116.3 — Keep all fifteen report reasons, including difficulty, historical data and feature suggestions.
+  - [L838](MASTER-BUILD-SPEC-2026-08.md#L838) · X116.4 — The current form requires a description. Review optional text for reports whose attached data can reproduce an issue.
+  - [L841-849](MASTER-BUILD-SPEC-2026-08.md#L841-L849) · X116.1 / X116.2 — Respect the diagnostic choice, use anonymous context and keep game-specific identifiers separate from account identity.
+  - [L852-855](MASTER-BUILD-SPEC-2026-08.md#L852-L855) · X116.5 — Combine game, status and priority filters. See August 123 for all values.
+  - [L856-859](MASTER-BUILD-SPEC-2026-08.md#L856-L859) · X116.7 / X116.8 — Preserve assignment, comments, verification and fix reference. A fix reference alone cannot prove which build was tested.
+  - [L860](MASTER-BUILD-SPEC-2026-08.md#L860) · X116.3 — Break down reports by reason and game. Retain broader dashboard requirements in August D142–D145.
+  - [L862](MASTER-BUILD-SPEC-2026-08.md#L862) · X116.1 / X116.2 / X116.4 — Verify durable storage before displaying success. Exercise relay failure and direct fallback.
+- [ ] [20 · Analytics](MASTER-BUILD-SPEC-2026-08.md#L866-L900)
+- [ ] [21 · SEO / indexing page clusters](MASTER-BUILD-SPEC-2026-08.md#L901-L935)
+- [ ] [22 · Indexing audit](MASTER-BUILD-SPEC-2026-08.md#L936-L957)
+- [ ] [23 · AdSense / ad safety](MASTER-BUILD-SPEC-2026-08.md#L958-L985)
+- [ ] [24 · Casino decision](MASTER-BUILD-SPEC-2026-08.md#L986-L1011)
+- [ ] [25 · Club Manager 2.0 flagship pillars](MASTER-BUILD-SPEC-2026-08.md#L1012-L1041)
+- [ ] [26 · Club Manager save setup](MASTER-BUILD-SPEC-2026-08.md#L1042-L1084)
+- [ ] [27 · Club Manager manager attributes](MASTER-BUILD-SPEC-2026-08.md#L1085-L1108)
+- [ ] [28 · Manager XP / skill tree](MASTER-BUILD-SPEC-2026-08.md#L1109-L1136)
+- [ ] [29 · Club Manager staff](MASTER-BUILD-SPEC-2026-08.md#L1137-L1174)
+- [ ] [30 · Club Manager board objectives](MASTER-BUILD-SPEC-2026-08.md#L1175-L1209)
+- [ ] [31 · Fan / board / player sentiment](MASTER-BUILD-SPEC-2026-08.md#L1210-L1230)
+- [ ] [32 · Finance system](MASTER-BUILD-SPEC-2026-08.md#L1231-L1268)
+- [ ] [33 · Ticketing / concessions / sponsors](MASTER-BUILD-SPEC-2026-08.md#L1269-L1290)
+- [ ] [34 · Facilities](MASTER-BUILD-SPEC-2026-08.md#L1291-L1315)
+- [ ] [35 · Transfer engine](MASTER-BUILD-SPEC-2026-08.md#L1316-L1361)
+- [ ] [36 · Financial advisor](MASTER-BUILD-SPEC-2026-08.md#L1362-L1380)
+- [ ] [37 · Scouting](MASTER-BUILD-SPEC-2026-08.md#L1381-L1397)
+- [ ] [38 · Academy](MASTER-BUILD-SPEC-2026-08.md#L1398-L1418)
+- [ ] [39 · Squad page](MASTER-BUILD-SPEC-2026-08.md#L1419-L1446)
+- [ ] [40 · Tactics](MASTER-BUILD-SPEC-2026-08.md#L1447-L1473)
+- [ ] [41 · Substitutions](MASTER-BUILD-SPEC-2026-08.md#L1474-L1496)
+- [ ] [42 · Position change / training](MASTER-BUILD-SPEC-2026-08.md#L1497-L1516)
+- [ ] [43 · Match center](MASTER-BUILD-SPEC-2026-08.md#L1517-L1550)
+- [ ] [44 · Live match presentation](MASTER-BUILD-SPEC-2026-08.md#L1551-L1576)
+- [ ] [45 · Event timeline](MASTER-BUILD-SPEC-2026-08.md#L1577-L1597)
+- [ ] [46 · Competitions engine](MASTER-BUILD-SPEC-2026-08.md#L1598-L1629)
+- [ ] [47 · Tables and brackets](MASTER-BUILD-SPEC-2026-08.md#L1630-L1661)
+- [ ] [48 · Soccer Career 2.0](MASTER-BUILD-SPEC-2026-08.md#L1662-L1678)
+- [ ] [49 · Player development](MASTER-BUILD-SPEC-2026-08.md#L1679-L1705)
+- [ ] [50 · Interactive training drills](MASTER-BUILD-SPEC-2026-08.md#L1706-L1751)
+- [ ] [51 · Player life](MASTER-BUILD-SPEC-2026-08.md#L1752-L1774)
+- [ ] [52 · Sponsorships / brand](MASTER-BUILD-SPEC-2026-08.md#L1775-L1791)
+- [ ] [53 · Media / headlines](MASTER-BUILD-SPEC-2026-08.md#L1792-L1816)
+- [ ] [54 · Player relationships](MASTER-BUILD-SPEC-2026-08.md#L1817-L1844)
+- [ ] [55 · Rivalry system](MASTER-BUILD-SPEC-2026-08.md#L1845-L1861)
+- [ ] [56 · International career](MASTER-BUILD-SPEC-2026-08.md#L1862-L1876)
+- [ ] [57 · College Football Dynasty 2.0](MASTER-BUILD-SPEC-2026-08.md#L1877-L1909)
+- [ ] [58 · Draft night presentation](MASTER-BUILD-SPEC-2026-08.md#L1910-L1935)
+- [ ] [59 · Front office engine, universal](MASTER-BUILD-SPEC-2026-08.md#L1936-L1956)
+- [ ] [60 · NBA Front Office](MASTER-BUILD-SPEC-2026-08.md#L1957-L1976)
+- [ ] [61 · NFL Front Office](MASTER-BUILD-SPEC-2026-08.md#L1977-L1995)
+- [ ] [62 · MLB Front Office](MASTER-BUILD-SPEC-2026-08.md#L1996-L2013)
+- [ ] [63 · NHL Front Office](MASTER-BUILD-SPEC-2026-08.md#L2014-L2030)
+- [ ] [64 · WNBA expansion](MASTER-BUILD-SPEC-2026-08.md#L2031-L2051)
+- [ ] [65 · Conquest engine 2.0](MASTER-BUILD-SPEC-2026-08.md#L2052-L2087)
+- [ ] [66 · Conquest gameplay](MASTER-BUILD-SPEC-2026-08.md#L2088-L2108)
+- [ ] [67 · NBA / NFL / MLB / NHL Conquest](MASTER-BUILD-SPEC-2026-08.md#L2109-L2122)
+- [ ] [68 · NBA Stat Line](MASTER-BUILD-SPEC-2026-08.md#L2123-L2160)
+- [ ] [69 · Universal draft engine](MASTER-BUILD-SPEC-2026-08.md#L2161-L2187)
+- [ ] [70 · Sign the Player auction rework](MASTER-BUILD-SPEC-2026-08.md#L2188-L2207)
+- [ ] [71 · Sports Bingo](MASTER-BUILD-SPEC-2026-08.md#L2208-L2235)
+- [ ] [72 · Search and Discard](MASTER-BUILD-SPEC-2026-08.md#L2236-L2255)
+- [ ] [73 · Player Stock Market](MASTER-BUILD-SPEC-2026-08.md#L2256-L2273)
+- [ ] [74 · Rarity](MASTER-BUILD-SPEC-2026-08.md#L2274-L2293)
+- [ ] [75 · World XI](MASTER-BUILD-SPEC-2026-08.md#L2294-L2313)
+- [ ] [76 · Build Your XI](MASTER-BUILD-SPEC-2026-08.md#L2314-L2334)
+- [ ] [77 · Banker offer / player deal games](MASTER-BUILD-SPEC-2026-08.md#L2335-L2351)
+- [ ] [78 · Rebuild 2.0](MASTER-BUILD-SPEC-2026-08.md#L2352-L2381)
+- [ ] [79 · Rebuild loop](MASTER-BUILD-SPEC-2026-08.md#L2382-L2412)
+- [ ] [80 · Stadium Tycoon / Sports Empire](MASTER-BUILD-SPEC-2026-08.md#L2413-L2442)
+- [ ] [81 · Sports Empire idle loop](MASTER-BUILD-SPEC-2026-08.md#L2443-L2469)
+- [ ] [82 · Interactive sports arcade engine](MASTER-BUILD-SPEC-2026-08.md#L2470-L2495)
+- [ ] [83 · Soccer arcade flagship](MASTER-BUILD-SPEC-2026-08.md#L2496-L2527)
+- [ ] [84 · Basketball arcade](MASTER-BUILD-SPEC-2026-08.md#L2528-L2539)
+- [ ] [85 · Football arcade](MASTER-BUILD-SPEC-2026-08.md#L2540-L2552)
+- [ ] [86 · Baseball arcade](MASTER-BUILD-SPEC-2026-08.md#L2553-L2564)
+- [ ] [87 · Hockey arcade](MASTER-BUILD-SPEC-2026-08.md#L2565-L2575)
+- [ ] [88 · Sports Party](MASTER-BUILD-SPEC-2026-08.md#L2576-L2597)
+- [ ] [89 · Tower defense, athlete heroes](MASTER-BUILD-SPEC-2026-08.md#L2598-L2625)
+- [ ] [90 · Multiplayer private rooms](MASTER-BUILD-SPEC-2026-08.md#L2626-L2652)
+- [ ] [91 · Cross-platform career pipeline](MASTER-BUILD-SPEC-2026-08.md#L2653-L2669)
+- [ ] [92 · Game deprecation policy](MASTER-BUILD-SPEC-2026-08.md#L2670-L2689)
+- [ ] [93 · Home / game design system](MASTER-BUILD-SPEC-2026-08.md#L2690-L2712)
+- [ ] [94 · Performance](MASTER-BUILD-SPEC-2026-08.md#L2713-L2731)
+- [ ] [95 · Mobile](MASTER-BUILD-SPEC-2026-08.md#L2732-L2748)
+- [ ] [96 · Accessibility](MASTER-BUILD-SPEC-2026-08.md#L2749-L2766)
+- [ ] [97 · Animation system](MASTER-BUILD-SPEC-2026-08.md#L2767-L2788)
+- [ ] [98 · Card art system](MASTER-BUILD-SPEC-2026-08.md#L2789-L2817)
+- [ ] [99 · Sports Bingo + Draft + Cards shared data](MASTER-BUILD-SPEC-2026-08.md#L2818-L2833)
+- [ ] [100 · News engine](MASTER-BUILD-SPEC-2026-08.md#L2834-L2856)
+- [ ] [101 · Social layer](MASTER-BUILD-SPEC-2026-08.md#L2857-L2878)
+- [ ] [102 · Share cards](MASTER-BUILD-SPEC-2026-08.md#L2879-L2899)
+- [ ] [103 · Daily game engine](MASTER-BUILD-SPEC-2026-08.md#L2900-L2919)
+- [ ] [104 · Global leaderboard](MASTER-BUILD-SPEC-2026-08.md#L2920-L2945)
+- [ ] [105 · Point system](MASTER-BUILD-SPEC-2026-08.md#L2946-L2978)
+- [ ] [106 · Sport-specific difficulty](MASTER-BUILD-SPEC-2026-08.md#L2979-L2993)
+- [ ] [107 · Quality control for puzzles](MASTER-BUILD-SPEC-2026-08.md#L2994-L3010)
+- [ ] [108 · Who Am I / Rodri-type data bugs](MASTER-BUILD-SPEC-2026-08.md#L3011-L3024)
+- [ ] [109 · Footle / Career Quiz / Higher-Lower / Connections pools](MASTER-BUILD-SPEC-2026-08.md#L3025-L3038)
+- [ ] [110 · Career Ladder](MASTER-BUILD-SPEC-2026-08.md#L3039-L3048)
+- [ ] [111 · Missing XI](MASTER-BUILD-SPEC-2026-08.md#L3049-L3060)
+- [ ] [112 · Clue Auction / Alphabet Sprint / Bingo](MASTER-BUILD-SPEC-2026-08.md#L3061-L3077)
+- [ ] [113 · Fantasy Draft UX](MASTER-BUILD-SPEC-2026-08.md#L3078-L3098)
+- [ ] [114 · World Cup / event-specific games](MASTER-BUILD-SPEC-2026-08.md#L3099-L3108)
+- [ ] [115 · Sports ticker + game pages](MASTER-BUILD-SPEC-2026-08.md#L3109-L3121)
+- [ ] [116 · Football/soccer terminology](MASTER-BUILD-SPEC-2026-08.md#L3122-L3137)
+- [ ] [117 · Historical era architecture](MASTER-BUILD-SPEC-2026-08.md#L3138-L3154)
+- [ ] [118 · Real-time data vs simulation data](MASTER-BUILD-SPEC-2026-08.md#L3155-L3170)
+- [ ] [119 · Legal / rights safeguards](MASTER-BUILD-SPEC-2026-08.md#L3171-L3190)
+- [ ] [120 · Player likeness / avatar strategy](MASTER-BUILD-SPEC-2026-08.md#L3191-L3202)
+- [ ] [121 · AI usage policy](MASTER-BUILD-SPEC-2026-08.md#L3203-L3225)
+- [ ] [122 · Admin console](MASTER-BUILD-SPEC-2026-08.md#L3226-L3244)
+- [ ] [123 · Report issue admin workflow](MASTER-BUILD-SPEC-2026-08.md#L3245-L3270)
+  - [L3248-3254](MASTER-BUILD-SPEC-2026-08.md#L3248-L3254) · X116.5 / X116.6 / X116.8 — Retain all seven statuses. Reopening is an event and must not replace any status.
+  - [L3257-3260](MASTER-BUILD-SPEC-2026-08.md#L3257-L3260) · X116.5 — Retain four priority levels and the unranked filter.
+  - [L3263-3267](MASTER-BUILD-SPEC-2026-08.md#L3263-L3267) · X116.5 — Keep score, leaderboard, save, security and total failure examples visible at triage.
+- [ ] [124 · Testing strategy](MASTER-BUILD-SPEC-2026-08.md#L3271-L3293)
+- [ ] [125 · Core acceptance tests](MASTER-BUILD-SPEC-2026-08.md#L3294-L3333)
+- [ ] [126 · Performance acceptance](MASTER-BUILD-SPEC-2026-08.md#L3334-L3346)
+- [ ] [127 · Error handling](MASTER-BUILD-SPEC-2026-08.md#L3347-L3365)
+- [ ] [128 · Save system](MASTER-BUILD-SPEC-2026-08.md#L3366-L3383)
+- [ ] [129 · Offline / connection resilience](MASTER-BUILD-SPEC-2026-08.md#L3384-L3397)
+- [ ] [130 · Security](MASTER-BUILD-SPEC-2026-08.md#L3398-L3419)
+- [ ] [131 · Anti-cheat](MASTER-BUILD-SPEC-2026-08.md#L3420-L3434)
+- [ ] [132 · Virtual economy](MASTER-BUILD-SPEC-2026-08.md#L3435-L3454)
+- [ ] [133 · No pay-to-win core leaderboard](MASTER-BUILD-SPEC-2026-08.md#L3455-L3470)
+- [ ] [134 · Social challenges](MASTER-BUILD-SPEC-2026-08.md#L3471-L3486)
+- [ ] [135 · Private leagues](MASTER-BUILD-SPEC-2026-08.md#L3487-L3507)
+- [ ] [136 · Seasonal platform](MASTER-BUILD-SPEC-2026-08.md#L3508-L3524)
+- [ ] [137 · DoUKnowBall Hall of Fame](MASTER-BUILD-SPEC-2026-08.md#L3525-L3539)
+- [ ] [138 · Daily social event](MASTER-BUILD-SPEC-2026-08.md#L3540-L3553)
+- [ ] [139 · Mixed sports modes](MASTER-BUILD-SPEC-2026-08.md#L3554-L3573)
+- [ ] [140 · New game idea: Deadline Day](MASTER-BUILD-SPEC-2026-08.md#L3574-L3586)
+- [ ] [141 · New game idea: Trade Machine](MASTER-BUILD-SPEC-2026-08.md#L3587-L3600)
+- [ ] [142 · New game idea: Draft Steal](MASTER-BUILD-SPEC-2026-08.md#L3601-L3608)
+- [ ] [143 · New game idea: Manager Hot Seat](MASTER-BUILD-SPEC-2026-08.md#L3609-L3619)
+- [ ] [144 · New game idea: Contract Chaos](MASTER-BUILD-SPEC-2026-08.md#L3620-L3631)
+- [ ] [145 · New game idea: Scout Combine](MASTER-BUILD-SPEC-2026-08.md#L3632-L3644)
+- [ ] [146 · New game idea: Franchise Rescue](MASTER-BUILD-SPEC-2026-08.md#L3645-L3652)
+- [ ] [147 · New game idea: Dynasty Killer](MASTER-BUILD-SPEC-2026-08.md#L3653-L3658)
+- [ ] [148 · New game idea: Sports Court](MASTER-BUILD-SPEC-2026-08.md#L3659-L3669)
+- [ ] [149 · New game idea: Owner Mode](MASTER-BUILD-SPEC-2026-08.md#L3670-L3681)
+- [ ] [150 · New game idea: Sports Media](MASTER-BUILD-SPEC-2026-08.md#L3682-L3688)
+- [ ] [151 · New game idea: Career Rescue](MASTER-BUILD-SPEC-2026-08.md#L3689-L3694)
+- [ ] [152 · Game discovery / recommendation engine](MASTER-BUILD-SPEC-2026-08.md#L3695-L3714)
+- [ ] [153 · Homepage personalization](MASTER-BUILD-SPEC-2026-08.md#L3715-L3729)
+- [ ] [154 · Data refresh pipeline](MASTER-BUILD-SPEC-2026-08.md#L3730-L3748)
+- [ ] [155 · Historical football database](MASTER-BUILD-SPEC-2026-08.md#L3749-L3766)
+- [ ] [156 · Current sports database](MASTER-BUILD-SPEC-2026-08.md#L3767-L3779)
+- [ ] [157 · Scheduling](MASTER-BUILD-SPEC-2026-08.md#L3780-L3792)
+- [ ] [158 · Observability](MASTER-BUILD-SPEC-2026-08.md#L3793-L3812)
+- [ ] [159 · Release process](MASTER-BUILD-SPEC-2026-08.md#L3813-L3832)
+- [ ] [160 · Product priority matrix](MASTER-BUILD-SPEC-2026-08.md#L3833-L3879)
+- [ ] [161 · 90-day build target](MASTER-BUILD-SPEC-2026-08.md#L3880-L3906)
+- [ ] [162 · 6-Month Target](MASTER-BUILD-SPEC-2026-08.md#L3907-L3920)
+- [ ] [163 · 12-Month Target](MASTER-BUILD-SPEC-2026-08.md#L3921-L3934)
+- [ ] [164 · Greatest Website Ever Quality Bar](MASTER-BUILD-SPEC-2026-08.md#L3935-L3955)
+- [ ] [165 · Definition of Done, Game](MASTER-BUILD-SPEC-2026-08.md#L3956-L3978)
+- [ ] [166 · Definition of Done, Simulation](MASTER-BUILD-SPEC-2026-08.md#L3979-L3997)
+- [ ] [167 · Definition of Done, Interactive Game](MASTER-BUILD-SPEC-2026-08.md#L3998-L4017)
+- [ ] [168 · Regression Test List](MASTER-BUILD-SPEC-2026-08.md#L4018-L4038)
+- [ ] [169 · Product Philosophy](MASTER-BUILD-SPEC-2026-08.md#L4039-L4058)
+- [ ] [170 · Competitor Inspiration Rule](MASTER-BUILD-SPEC-2026-08.md#L4059-L4081)
+- [ ] [171 · External-Fact Verification Rule](MASTER-BUILD-SPEC-2026-08.md#L4082-L4096)
+- [ ] [172 · Google / Ads / Search Rule of Thumb](MASTER-BUILD-SPEC-2026-08.md#L4097-L4112)
+- [ ] [173 · The Meta-Game](MASTER-BUILD-SPEC-2026-08.md#L4113-L4138)
+- [ ] [174 · The Sports Life Loop](MASTER-BUILD-SPEC-2026-08.md#L4139-L4160)
+- [ ] [175 · The Biggest Product Opportunity](MASTER-BUILD-SPEC-2026-08.md#L4161-L4181)
+- [ ] [176 · Game Portfolio Strategy](MASTER-BUILD-SPEC-2026-08.md#L4182-L4205)
+- [ ] [177 · Final Vision](MASTER-BUILD-SPEC-2026-08.md#L4206-L4223)
+- [ ] [178 · Final Instruction to Claude Code](MASTER-BUILD-SPEC-2026-08.md#L4224-L4260)
+- [ ] [A · Owner's Priority Phrases Translated](MASTER-BUILD-SPEC-2026-08.md#L4261-L4294)
+- [ ] [B · Master Checklist](MASTER-BUILD-SPEC-2026-08.md#L4295-L4421)
+- [ ] [C · Sources / Current-Fact References](MASTER-BUILD-SPEC-2026-08.md#L4422-L4451)
+- [ ] [END · End of Master Specification (changelog, status)](MASTER-BUILD-SPEC-2026-08.md#L4452-L4462)
+- [ ] [D1 · Domain Model Overview](MASTER-BUILD-SPEC-2026-08.md#L4463-L4566)
+- [ ] [D2 · Database Design Principles](MASTER-BUILD-SPEC-2026-08.md#L4567-L4590)
+- [ ] [D3 · Example User Table](MASTER-BUILD-SPEC-2026-08.md#L4591-L4616)
+- [ ] [D4 · Example Game Result Table](MASTER-BUILD-SPEC-2026-08.md#L4617-L4640)
+- [ ] [D5 · Leaderboard Architecture](MASTER-BUILD-SPEC-2026-08.md#L4641-L4665)
+- [ ] [D6 · Score Normalization](MASTER-BUILD-SPEC-2026-08.md#L4666-L4684)
+- [ ] [D7 · XP vs Score](MASTER-BUILD-SPEC-2026-08.md#L4685-L4704)
+- [ ] [D8 · API Layer](MASTER-BUILD-SPEC-2026-08.md#L4705-L4740)
+- [ ] [D9 · Server Authoritative Game Flow](MASTER-BUILD-SPEC-2026-08.md#L4741-L4762)
+- [ ] [D10 · Feature Flags](MASTER-BUILD-SPEC-2026-08.md#L4763-L4783)
+- [ ] [D11 · Game Registry](MASTER-BUILD-SPEC-2026-08.md#L4784-L4814)
+- [ ] [D12 · Game Versioning](MASTER-BUILD-SPEC-2026-08.md#L4815-L4829)
+- [ ] [D13 · Daily Puzzle Generation](MASTER-BUILD-SPEC-2026-08.md#L4830-L4844)
+- [ ] [D14 · Puzzle Generation Tests](MASTER-BUILD-SPEC-2026-08.md#L4845-L4861)
+- [ ] [D15 · Game UI State Machine](MASTER-BUILD-SPEC-2026-08.md#L4862-L4878)
+- [ ] [D16 · Global Loading Experience](MASTER-BUILD-SPEC-2026-08.md#L4879-L4897)
+- [ ] [D17 · Global Error Experience](MASTER-BUILD-SPEC-2026-08.md#L4898-L4910)
+- [ ] [D18 · Sports Data Import Pipeline](MASTER-BUILD-SPEC-2026-08.md#L4911-L4933)
+- [ ] [D19 · Data Diff View](MASTER-BUILD-SPEC-2026-08.md#L4934-L4944)
+- [ ] [D20 · Historical Snapshot Rule](MASTER-BUILD-SPEC-2026-08.md#L4945-L4958)
+- [ ] [D21 · World Simulation](MASTER-BUILD-SPEC-2026-08.md#L4959-L4979)
+- [ ] [D22 · Simulation Determinism](MASTER-BUILD-SPEC-2026-08.md#L4980-L4996)
+- [ ] [D23 · Match Simulation Model](MASTER-BUILD-SPEC-2026-08.md#L4997-L5026)
+- [ ] [D24 · Event Probability Model](MASTER-BUILD-SPEC-2026-08.md#L5027-L5042)
+- [ ] [D25 · Match Presentation Engine](MASTER-BUILD-SPEC-2026-08.md#L5043-L5059)
+- [ ] [D26 · Match Event Types](MASTER-BUILD-SPEC-2026-08.md#L5060-L5143)
+- [ ] [D27 · Soccer Match Animation V1](MASTER-BUILD-SPEC-2026-08.md#L5144-L5164)
+- [ ] [D28 · Soccer Match Animation V2](MASTER-BUILD-SPEC-2026-08.md#L5165-L5178)
+- [ ] [D29 · Soccer Match Animation V3](MASTER-BUILD-SPEC-2026-08.md#L5179-L5192)
+- [ ] [D30 · Club Manager Home Screen](MASTER-BUILD-SPEC-2026-08.md#L5193-L5220)
+- [ ] [D31 · Club Manager inbox](MASTER-BUILD-SPEC-2026-08.md#L5221-L5240)
+- [ ] [D32 · Club Manager message consequences](MASTER-BUILD-SPEC-2026-08.md#L5241-L5256)
+- [ ] [D33 · Club Manager negotiation timer](MASTER-BUILD-SPEC-2026-08.md#L5257-L5269)
+- [ ] [D34 · Club Manager transfer AI](MASTER-BUILD-SPEC-2026-08.md#L5270-L5285)
+- [ ] [D35 · Club Manager player value model](MASTER-BUILD-SPEC-2026-08.md#L5286-L5304)
+  - [L5294](MASTER-BUILD-SPEC-2026-08.md#L5294) · D12.4 — Check changes to performance and price after the third appearance and once older performances leave the window.
+- [ ] [D36 · Player contract system](MASTER-BUILD-SPEC-2026-08.md#L5305-L5326)
+  - [L5308-5309](MASTER-BUILD-SPEC-2026-08.md#L5308-L5309) · D37.6 — Check length, wages and seasonal costs, including the youth limit. Keep bonus and clause requirements separate.
+- [ ] [D37 · Player morale system](MASTER-BUILD-SPEC-2026-08.md#L5327-L5349)
+- [ ] [D38 · Fan model](MASTER-BUILD-SPEC-2026-08.md#L5350-L5370)
+- [ ] [D39 · Board model](MASTER-BUILD-SPEC-2026-08.md#L5371-L5390)
+  - [L5374-5375](MASTER-BUILD-SPEC-2026-08.md#L5374-L5375) · D27.3 — Keep results and available funds in the board decision. Avoid judging an alphabetical opening table.
+  - [L5383](MASTER-BUILD-SPEC-2026-08.md#L5383) · D27.3 — Explain and debit confidence on a refusal as well as on an approval.
+- [ ] [D40 · Sacking system](MASTER-BUILD-SPEC-2026-08.md#L5391-L5408)
+- [ ] [D41 · Media system](MASTER-BUILD-SPEC-2026-08.md#L5409-L5429)
+- [ ] [D42 · Poll system](MASTER-BUILD-SPEC-2026-08.md#L5430-L5448)
+- [ ] [D43 · Ticker source of truth](MASTER-BUILD-SPEC-2026-08.md#L5449-L5458)
+- [ ] [D44 · Live ticker failure modes](MASTER-BUILD-SPEC-2026-08.md#L5459-L5472)
+- [ ] [D45 · Sports hubs](MASTER-BUILD-SPEC-2026-08.md#L5473-L5488)
+- [ ] [D46 · Game page SEO template](MASTER-BUILD-SPEC-2026-08.md#L5489-L5510)
+- [ ] [D47 · Structured data](MASTER-BUILD-SPEC-2026-08.md#L5511-L5523)
+- [ ] [D48 · Internal linking](MASTER-BUILD-SPEC-2026-08.md#L5524-L5536)
+- [ ] [D49 · Performance budget](MASTER-BUILD-SPEC-2026-08.md#L5537-L5550)
+- [ ] [D50 · Game engine code split](MASTER-BUILD-SPEC-2026-08.md#L5551-L5573)
+- [ ] [D51 · Accessibility acceptance](MASTER-BUILD-SPEC-2026-08.md#L5574-L5588)
+- [ ] [D52 · Moderation system](MASTER-BUILD-SPEC-2026-08.md#L5589-L5609)
+- [ ] [D53 · Reserved names](MASTER-BUILD-SPEC-2026-08.md#L5610-L5624)
+- [ ] [D54 · Friend system](MASTER-BUILD-SPEC-2026-08.md#L5625-L5642)
+- [ ] [D55 · Blocking](MASTER-BUILD-SPEC-2026-08.md#L5643-L5652)
+- [ ] [D56 · Notification system](MASTER-BUILD-SPEC-2026-08.md#L5653-L5669)
+- [ ] [D57 · Save UI](MASTER-BUILD-SPEC-2026-08.md#L5670-L5691)
+- [ ] [D58 · Save recovery](MASTER-BUILD-SPEC-2026-08.md#L5692-L5704)
+  - [L5695-5699](MASTER-BUILD-SPEC-2026-08.md#L5695-L5699) · D84.4 — Retain validation, versioning, atomic writes, rollback and a recoverable backup for each long career.
+  - [L5701](MASTER-BUILD-SPEC-2026-08.md#L5701) · D84.4 — Simulate an interrupted or refused write before replacing the last known valid save.
+- [ ] [D59 · Game routing](MASTER-BUILD-SPEC-2026-08.md#L5705-L5717)
+- [ ] [D60 · Analytics dashboard](MASTER-BUILD-SPEC-2026-08.md#L5718-L5744)
+- [ ] [D61 · Flagship game KPIs](MASTER-BUILD-SPEC-2026-08.md#L5745-L5766)
+- [ ] [D62 · Game experimentation](MASTER-BUILD-SPEC-2026-08.md#L5767-L5780)
+- [ ] [D63 · Design system](MASTER-BUILD-SPEC-2026-08.md#L5781-L5801)
+- [ ] [D64 · Sports visual language](MASTER-BUILD-SPEC-2026-08.md#L5802-L5819)
+- [ ] [D65 · Iconography](MASTER-BUILD-SPEC-2026-08.md#L5820-L5829)
+- [ ] [D66 · Table design](MASTER-BUILD-SPEC-2026-08.md#L5830-L5841)
+- [ ] [D67 · Match center mobile](MASTER-BUILD-SPEC-2026-08.md#L5842-L5855)
+- [ ] [D68 · Club Manager mobile](MASTER-BUILD-SPEC-2026-08.md#L5856-L5867)
+- [ ] [D69 · Player profile component](MASTER-BUILD-SPEC-2026-08.md#L5868-L5886)
+- [ ] [D70 · Team profile component](MASTER-BUILD-SPEC-2026-08.md#L5887-L5899)
+- [ ] [D71 · Flag component](MASTER-BUILD-SPEC-2026-08.md#L5900-L5913)
+- [ ] [D72 · Player position compatibility](MASTER-BUILD-SPEC-2026-08.md#L5914-L5926)
+- [ ] [D73 · Player eligibility](MASTER-BUILD-SPEC-2026-08.md#L5927-L5940)
+- [ ] [D74 · Current era roster policy](MASTER-BUILD-SPEC-2026-08.md#L5941-L5951)
+- [ ] [D75 · Sports data fallbacks](MASTER-BUILD-SPEC-2026-08.md#L5952-L5960)
+- [ ] [D76 · Competition rule test suite](MASTER-BUILD-SPEC-2026-08.md#L5961-L5976)
+- [ ] [D77 · Football competition examples](MASTER-BUILD-SPEC-2026-08.md#L5977-L5990)
+- [ ] [D78 · Custom league and god mode](MASTER-BUILD-SPEC-2026-08.md#L5991-L6010)
+- [ ] [D79 · Era selector](MASTER-BUILD-SPEC-2026-08.md#L6011-L6030)
+- [ ] [D80 · Club Manager academy loop](MASTER-BUILD-SPEC-2026-08.md#L6031-L6046)
+- [ ] [D81 · Youth generation](MASTER-BUILD-SPEC-2026-08.md#L6047-L6062)
+- [ ] [D82 · Staff market](MASTER-BUILD-SPEC-2026-08.md#L6063-L6072)
+- [ ] [D83 · Manager market](MASTER-BUILD-SPEC-2026-08.md#L6073-L6085)
+- [ ] [D84 · Career retirement](MASTER-BUILD-SPEC-2026-08.md#L6086-L6103)
+- [ ] [D85 · Soccer Career life events](MASTER-BUILD-SPEC-2026-08.md#L6104-L6125)
+- [ ] [D86 · Life choice safety](MASTER-BUILD-SPEC-2026-08.md#L6126-L6133)
+- [ ] [D87 · Career fame](MASTER-BUILD-SPEC-2026-08.md#L6134-L6146)
+- [ ] [D88 · Career social media](MASTER-BUILD-SPEC-2026-08.md#L6147-L6159)
+- [ ] [D89 · Career brand](MASTER-BUILD-SPEC-2026-08.md#L6160-L6172)
+- [ ] [D90 · Player career legacy](MASTER-BUILD-SPEC-2026-08.md#L6173-L6190)
+- [ ] [D91 · College dynasty atmosphere](MASTER-BUILD-SPEC-2026-08.md#L6191-L6205)
+- [ ] [D92 · College recruiting](MASTER-BUILD-SPEC-2026-08.md#L6206-L6225)
+- [ ] [D93 · CFB custom schedule](MASTER-BUILD-SPEC-2026-08.md#L6226-L6238)
+- [ ] [D94 · College TV rights](MASTER-BUILD-SPEC-2026-08.md#L6239-L6251)
+- [ ] [D95 · Academic system](MASTER-BUILD-SPEC-2026-08.md#L6252-L6259)
+- [ ] [D96 · NBA career interactive loop](MASTER-BUILD-SPEC-2026-08.md#L6260-L6278)
+- [ ] [D97 · NFL career interactive loop](MASTER-BUILD-SPEC-2026-08.md#L6279-L6299)
+- [ ] [D98 · MLB career interactive loop](MASTER-BUILD-SPEC-2026-08.md#L6300-L6317)
+- [ ] [D99 · NHL career interactive loop](MASTER-BUILD-SPEC-2026-08.md#L6318-L6336)
+- [ ] [D100 · WNBA career](MASTER-BUILD-SPEC-2026-08.md#L6337-L6351)
+- [ ] [D101 · Universal draft engine UI](MASTER-BUILD-SPEC-2026-08.md#L6352-L6373)
+- [ ] [D102 · Card engine](MASTER-BUILD-SPEC-2026-08.md#L6374-L6394)
+- [ ] [D103 · Pack engine](MASTER-BUILD-SPEC-2026-08.md#L6395-L6406)
+- [ ] [D104 · Pack animation](MASTER-BUILD-SPEC-2026-08.md#L6407-L6423)
+- [ ] [D105 · Sports Bingo server logic](MASTER-BUILD-SPEC-2026-08.md#L6424-L6436)
+- [ ] [D106 · Conquest data model](MASTER-BUILD-SPEC-2026-08.md#L6437-L6456)
+- [ ] [D107 · Conquest map UI](MASTER-BUILD-SPEC-2026-08.md#L6457-L6474)
+- [ ] [D108 · Conquest map history](MASTER-BUILD-SPEC-2026-08.md#L6475-L6486)
+- [ ] [D109 · Conquest multiplayer](MASTER-BUILD-SPEC-2026-08.md#L6487-L6502)
+- [ ] [D110 · Private room architecture](MASTER-BUILD-SPEC-2026-08.md#L6503-L6520)
+- [ ] [D111 · Multiplayer anti-cheat](MASTER-BUILD-SPEC-2026-08.md#L6521-L6533)
+- [ ] [D112 · Chat safety](MASTER-BUILD-SPEC-2026-08.md#L6534-L6547)
+- [ ] [D113 · Sports party architecture](MASTER-BUILD-SPEC-2026-08.md#L6548-L6560)
+- [ ] [D114 · Tower defense architecture](MASTER-BUILD-SPEC-2026-08.md#L6561-L6577)
+- [ ] [D115 · Tower defense game loop](MASTER-BUILD-SPEC-2026-08.md#L6578-L6592)
+- [ ] [D116 · Sports Empire architecture](MASTER-BUILD-SPEC-2026-08.md#L6593-L6611)
+- [ ] [D117 · Sports Empire economy](MASTER-BUILD-SPEC-2026-08.md#L6612-L6631)
+- [ ] [D118 · User customization (avatar)](MASTER-BUILD-SPEC-2026-08.md#L6632-L6647)
+- [ ] [D119 · Animated profile](MASTER-BUILD-SPEC-2026-08.md#L6648-L6660)
+- [ ] [D120 · Profile cosmetics](MASTER-BUILD-SPEC-2026-08.md#L6661-L6673)
+- [ ] [D121 · Sharing](MASTER-BUILD-SPEC-2026-08.md#L6674-L6684)
+- [ ] [D122 · Invite flow](MASTER-BUILD-SPEC-2026-08.md#L6685-L6698)
+- [ ] [D123 · Friend leaderboard](MASTER-BUILD-SPEC-2026-08.md#L6699-L6714)
+- [ ] [D124 · Platform search](MASTER-BUILD-SPEC-2026-08.md#L6715-L6727)
+- [ ] [D125 · Sport search](MASTER-BUILD-SPEC-2026-08.md#L6728-L6738)
+- [ ] [D126 · Notification preferences](MASTER-BUILD-SPEC-2026-08.md#L6739-L6756)
+- [ ] [D127 · Legal/safety checkpoints](MASTER-BUILD-SPEC-2026-08.md#L6757-L6771)
+- [ ] [D128 · Rights-aware asset pipeline](MASTER-BUILD-SPEC-2026-08.md#L6772-L6784)
+- [ ] [D129 · Brand safety](MASTER-BUILD-SPEC-2026-08.md#L6785-L6797)
+- [ ] [D130 · Safer real-person game design](MASTER-BUILD-SPEC-2026-08.md#L6798-L6807)
+- [ ] [D131 · Game design scorecard](MASTER-BUILD-SPEC-2026-08.md#L6808-L6827)
+- [ ] [D132 · Feature review](MASTER-BUILD-SPEC-2026-08.md#L6828-L6840)
+- [ ] [D133 · Bug priority](MASTER-BUILD-SPEC-2026-08.md#L6841-L6865)
+- [ ] [D134 · QA test matrix for games](MASTER-BUILD-SPEC-2026-08.md#L6866-L6887)
+- [ ] [D135 · QA test matrix for simulations](MASTER-BUILD-SPEC-2026-08.md#L6888-L6911)
+- [ ] [D136 · QA test matrix for historical modes](MASTER-BUILD-SPEC-2026-08.md#L6912-L6930)
+- [ ] [D137 · QA test matrix for leaderboards](MASTER-BUILD-SPEC-2026-08.md#L6931-L6946)
+- [ ] [D138 · QA test matrix for ticker](MASTER-BUILD-SPEC-2026-08.md#L6947-L6962)
+- [ ] [D139 · QA test matrix for ads](MASTER-BUILD-SPEC-2026-08.md#L6963-L6980)
+- [ ] [D140 · QA test matrix for SEO](MASTER-BUILD-SPEC-2026-08.md#L6981-L6996)
+- [ ] [D141 · Release notes](MASTER-BUILD-SPEC-2026-08.md#L6997-L7009)
+- [ ] [D142 · Owner admin dashboard, daily view](MASTER-BUILD-SPEC-2026-08.md#L7010-L7024)
+- [ ] [D143 · Owner dashboard, game view](MASTER-BUILD-SPEC-2026-08.md#L7025-L7039)
+  - [L7034-7035](MASTER-BUILD-SPEC-2026-08.md#L7034-L7035) · X116.3 — Reconcile per-game counts and most frequent reason, including footer submissions.
+- [ ] [D144 · Owner dashboard, data view](MASTER-BUILD-SPEC-2026-08.md#L7040-L7051)
+- [ ] [D145 · Owner dashboard, monetization view](MASTER-BUILD-SPEC-2026-08.md#L7052-L7065)
+- [ ] [D146 · Fix the root shared component](MASTER-BUILD-SPEC-2026-08.md#L7066-L7077)
+- [ ] [D147 · No fake depth](MASTER-BUILD-SPEC-2026-08.md#L7078-L7091)
+- [ ] [D148 · Explain consequences](MASTER-BUILD-SPEC-2026-08.md#L7092-L7105)
+- [ ] [D149 · Player agency](MASTER-BUILD-SPEC-2026-08.md#L7106-L7116)
+- [ ] [D150 · Fail for a reason](MASTER-BUILD-SPEC-2026-08.md#L7117-L7131)
+- [ ] [D151 · Difficulty rule](MASTER-BUILD-SPEC-2026-08.md#L7132-L7145)
+- [ ] [D152 · Never punish refresh](MASTER-BUILD-SPEC-2026-08.md#L7146-L7155)
+- [ ] [D153 · Server time](MASTER-BUILD-SPEC-2026-08.md#L7156-L7166)
+- [ ] [D154 · Mobile first for games](MASTER-BUILD-SPEC-2026-08.md#L7167-L7177)
+- [ ] [D155 · Accessibility first](MASTER-BUILD-SPEC-2026-08.md#L7178-L7183)
+- [ ] [D156 · Test happy and weird paths](MASTER-BUILD-SPEC-2026-08.md#L7184-L7196)
+- [ ] [D157 · First milestone: platform shell](MASTER-BUILD-SPEC-2026-08.md#L7197-L7217)
+- [ ] [D158 · Second milestone: Club Manager](MASTER-BUILD-SPEC-2026-08.md#L7218-L7236)
+- [ ] [D159 · Third milestone: Soccer Career](MASTER-BUILD-SPEC-2026-08.md#L7237-L7242)
+- [ ] [D160 · Fourth milestone: shared engines](MASTER-BUILD-SPEC-2026-08.md#L7243-L7248)
+- [ ] [D161 · Fifth milestone: expansion](MASTER-BUILD-SPEC-2026-08.md#L7249-L7260)
+- [ ] [D162 · Sixth milestone: personalization and social](MASTER-BUILD-SPEC-2026-08.md#L7261-L7271)
+- [ ] [D163 · Final product quality gate](MASTER-BUILD-SPEC-2026-08.md#L7272-L7291)
+- [ ] [E1 · Games to retire/rework](MASTER-BUILD-SPEC-2026-08.md#L7292-L7303)
+- [ ] [E2 · Games to maintain/expand](MASTER-BUILD-SPEC-2026-08.md#L7304-L7318)
+- [ ] [E3 · New flagship candidates](MASTER-BUILD-SPEC-2026-08.md#L7319-L7331)
+- [ ] [F · NBA Stat Line detailed spec](MASTER-BUILD-SPEC-2026-08.md#L7332-L7377)
+- [ ] [G · Universal position compatibility matrix](MASTER-BUILD-SPEC-2026-08.md#L7378-L7414)
+- [ ] [H · Player search/selection rule](MASTER-BUILD-SPEC-2026-08.md#L7415-L7434)
+- [ ] [I · Game result screen standard](MASTER-BUILD-SPEC-2026-08.md#L7435-L7457)
+- [ ] [J · Social result copy](MASTER-BUILD-SPEC-2026-08.md#L7458-L7480)
+- [ ] [K · Implementation order by reusability](MASTER-BUILD-SPEC-2026-08.md#L7481-L7496)
+- [ ] [L · Claude Code operating instructions](MASTER-BUILD-SPEC-2026-08.md#L7497-L7537)
+- [ ] [M · AI coding agent rules](MASTER-BUILD-SPEC-2026-08.md#L7538-L7562)
+- [ ] [N · Do-not-ship list](MASTER-BUILD-SPEC-2026-08.md#L7563-L7588)
+- [ ] [O · Success definition](MASTER-BUILD-SPEC-2026-08.md#L7589-L7624)
+- [ ] [P · Owner's feature translation matrix](MASTER-BUILD-SPEC-2026-08.md#L7625-L7660)
+- [ ] [Q · Final build commandment](MASTER-BUILD-SPEC-2026-08.md#L7661-L7690)

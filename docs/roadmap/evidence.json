@@ -1,0 +1,110 @@
+[
+  {
+    "ids": [
+      "D27.3"
+    ],
+    "state": "Local tests",
+    "evidence": "src/test/clubManagerFunding.test.tsx",
+    "detail": "One board request per club each season. Confidence, table and spending room affect approval. Checked a blocked signing, refusal and rollover. Preview, cancel, commit and reload passed at 360 and 1366 pixels."
+  },
+  {
+    "ids": [
+      "D40.5"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/soccerLiveRating.test.tsx",
+    "detail": "Soccer Career league playback estimates the grade from visible events only. Saved ratings replace it at full time. Confirmed a 24 by 32 pixel player on both pitch sizes. Cup matches and additional live statistics remain open."
+  },
+  {
+    "ids": [
+      "D22.2",
+      "X034.1"
+    ],
+    "state": "Partial",
+    "evidence": "scripts/qa/soccerBallotRanking.mjs",
+    "detail": "All 56 outright leaders in 120 simulated seasons won. All 120 ballots survived reload. The sample covers 10 positions and both voting modes at one club. Review league neutrality and positional balance across clubs and eras."
+  },
+  {
+    "ids": [
+      "D37.6"
+    ],
+    "state": "Partial",
+    "evidence": "src/lib/clubManager.ts",
+    "detail": "Earlier extensions and ten-year adult terms are in the club contract flow. Retain the youth limit and verify release behavior."
+  },
+  {
+    "ids": [
+      "D12.4"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerPlayerForm.test.tsx",
+    "detail": "Five recent match grades affect Club Manager match OVR and sale estimates from the third appearance. Weekly history still needs review."
+  },
+  {
+    "ids": [
+      "X116.3",
+      "X116.4"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/reportDetails.test.tsx",
+    "detail": "Category prompts ask for steps, expected outcome and relevant details. NFL Connect 4 reports can attach the refused turn and clues. Test report coverage on each game."
+  },
+  {
+    "ids": [
+      "X116.7"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/reportReview.test.tsx",
+    "detail": "Private admin verification references a saved fix. Verify build identity separately after database rollout."
+  },
+  {
+    "ids": [
+      "D84.2",
+      "D84.3",
+      "D84.4"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/soccerCareerSaveRecovery.test.tsx",
+    "detail": "Readable Soccer Career backups can be exported and restored into an empty slot. Recheck other games, incompatible versions and write failures individually."
+  },
+  {
+    "ids": [
+      "X116.2"
+    ],
+    "state": "Local tests",
+    "evidence": "src/test/reportDetails.test.tsx",
+    "detail": "Game and footer forms let players exclude diagnostics and optional game details. Both delivery paths preserve that choice. Check the published form and server relay before release."
+  },
+  {
+    "ids": [
+      "X116.1"
+    ],
+    "state": "Local tests",
+    "evidence": "src/test/reportDetails.test.tsx",
+    "detail": "The footer can target any listed game or one of five direct game routes. Checked routing through the relay and fallback and exclusion of unrelated career data. In-game buttons retain their own game."
+  },
+  {
+    "ids": [
+      "X116.5"
+    ],
+    "state": "Local tests",
+    "evidence": "src/test/adminReportSearch.test.tsx",
+    "detail": "Filter previously reopened reports across open and closed statuses. Counts use the same rows as the queue. Available after the reopen migration. Older reopening history is unknown."
+  },
+  {
+    "ids": [
+      "X116.8"
+    ],
+    "state": "Local tests",
+    "evidence": "supabase/tests/admin_report_review.test.sql",
+    "detail": "A reopen adds private evidence, clears verification, preserves the original fix and rejects stale retries. Tested database permissions and UI failure recovery. Needs migration and live checks."
+  },
+  {
+    "ids": [
+      "D09.1"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/soccerCareerCreationRoll.test.tsx",
+    "detail": "Checked academy placement, scout retries, reduced motion and delayed timers. The original device-specific freeze still needs reproduction."
+  }
+]
