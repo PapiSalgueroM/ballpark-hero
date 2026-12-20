@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
+      - scripts/lib/soccerCareerSaveRetryCases.mjs
       - .github/workflows/soccer-career-save-retry.yml
       - src/pages/SoccerCareer.tsx
       - src/lib/soccerCareerSave.ts
@@ -84,7 +85,7 @@ jobs:
       - name: Hold reviewed sources and existing simulation and save rules
         if: ${{ !cancelled() }}
         run: |
-          git diff --exit-code HEAD -- src/pages/SoccerCareer.tsx src/test/soccerCareerSaveRetry.test.tsx scripts/simSoccerCareerSaveRetry.mjs scripts/qa/soccerCareerSaveRetry1078.mjs
+          git diff --exit-code HEAD -- src/pages/SoccerCareer.tsx src/test/soccerCareerSaveRetry.test.tsx scripts/lib/soccerCareerSaveRetryCases.mjs scripts/simSoccerCareerSaveRetry.mjs scripts/qa/soccerCareerSaveRetry1078.mjs
           git diff --exit-code 0d4767c5a1ebae67b7a7a8d2e53e60f63f166b36 HEAD -- src/lib/soccerCareerEngine.ts src/lib/soccerCareerSave.ts src/lib/careerTraining.ts src/lib/careerSeasonRatings.ts src/hooks/usePracticeClock.ts src/components/career src/components/soccer-career/TrainingPanel.tsx src/test/soccerCareerSaveRecovery.test.tsx scripts/simSoccerCareerSaveRecovery.mjs
       - name: Preserve verification evidence
         if: always()
