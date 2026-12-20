@@ -93,3 +93,37 @@ it('shows the missed cutoff and compares any rival without changing a saved ball
   view.rerender(<BallonVoteReview night={{ ...night, vote: undefined }} />);
   expect(view.container).toBeEmptyDOMElement();
 });
+
+it('scores a player at a smaller top-flight club by the same performance rules, even without a major title', () => {
+  let seed = 9091;
+  vi.spyOn(Math, 'random').mockImplementation(() => {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  });
+  const skills = { pace: 88, shooting: 88, passing: 88, dribbling: 88, defending: 88, physical: 88, reflexes: 88 };
+  const start = initCareer('Taylor River', 'Brazil', 'ST', '2020s', skills, 88, 2023, FALLBACK_CLUBS, null, 99);
+  const club = FALLBACK_CLUBS.find(row => row.name === 'Everton')!;
+  expect(club.tier).toBeGreaterThanOrEqual(3);
+  const player = acceptOffer(start, { club, contractYears: 5, wage: 300000, transferFee: 0 });
+  const season = advanceProSeason({ ...player, age: 26, phase: 'playing', rival: null }, FALLBACK_CLUBS);
+  const ballot = season.pendingBallonDor!;
+  const own = ballot.vote!;
+  expect(season.seasons.at(-1)!.apps).toBeGreaterThan(0);
+  expect(own.trophies.filter(title => !['Cup', 'Shield', 'Supercup', 'Nations League'].includes(title))).toHaveLength(0);
+  expect(own.eligible).toBe(true);
+  expect(ballot.playerPoints).toBeGreaterThan(0);
+  expect(ballot.playerPoints).toBe(calcBdorPoints(own.goals, own.assists, own.trophies, own.rolePoints));
+  expect(repairCareer(parseSoccerCareerSave(serializeSoccerCareerSave(season)) as CareerState).pendingBallonDor).toEqual(ballot);
+});
+
+it('preserves the explanation of an earlier exclusion without applying the old rule to a new vote', () => {
+  const legacy = { ...night, playerPoints: 0, vote: { ...night.vote!, eligible: false } };
+  const snapshot = JSON.stringify(legacy);
+  const view = render(<BallonVoteReview night={legacy} />);
+  fireEvent.click(screen.getByText(/Compare scores/));
+  expect(screen.getByText(/earlier rule/)).toBeVisible();
+  expect(JSON.stringify(legacy)).toBe(snapshot);
+  view.rerender(<BallonVoteReview night={{ ...legacy, vote: { ...legacy.vote, noAppearances: true } }} />);
+  expect(screen.getByText(/first-team appearance/)).toBeVisible();
+  expect(screen.queryByText(/earlier rule/)).toBeNull();
+});

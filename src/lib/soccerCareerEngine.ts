@@ -472,7 +472,7 @@ export interface BallonDorNominee extends AwardsCandidate {
 /** playerRank: 1-10 if nominated, 11-30 in the wider world ranking, else null. */
 export type BallonDorResult = AwardsNight<BallonDorNominee> & {
   /** Preserve the player's score even for a finish outside the ten. */
-  vote?: { goals: number; assists: number; rolePoints: number; trophies: string[]; competitive: boolean; eligible: boolean };
+  vote?: { goals: number; assists: number; rolePoints: number; trophies: string[]; competitive: boolean; eligible: boolean; noAppearances?: true };
 };
 
 /* ─── UCL Knockout Result ─── */
@@ -8599,11 +8599,11 @@ function calculateBallonDor(state: CareerState, season: SeasonRecord, year: numb
   };
 
   // --- Player eligibility ---
-  const isLowTierClub = state.currentClubTier >= 3;
+  // The club's internal strength band is not its league division. An
+  // appearance earns a score. The same shortlist cutoff applies at every club.
   const hasMajorTrophy = season.leagueTitle || season.championsLeague || season.worldCup || !!season.continentalCup || !!season.clubCupTitle || extraClubTitles.includes("Club World Cup");
   const playerRolePoints = ballotRolePoints(state.position, season.clubTier, season.assists, season);
-  const eliteRole = playerRolePoints >= 34 && season.apps >= 30;
-  const playerCanContend = !isLowTierClub || (hasMajorTrophy && (season.goals >= 40 || season.goals + season.assists >= 45 || eliteRole));
+  const playerCanContend = season.apps > 0;
 
   // Score honours actually won by this player.
   const playerTrophies: string[] = [];
@@ -8748,10 +8748,10 @@ function calculateBallonDor(state: CareerState, season: SeasonRecord, year: numb
   }
 
   // Add rival
-  if (state.rival?.lastSeason?.year === year && state.rival.clubTier <= 2) {
+  if (state.rival?.lastSeason?.year === year && state.rival.lastSeason.apps > 0) {
     const { goals: rivalGoals, assists: rivalAssists } = state.rival.lastSeason;
-    if (!state.rival.retired) {
-      // Keep later season events on their original random stream.
+    if (!state.rival.retired && state.rival.clubTier <= 2) {
+      // Only the original candidate pool consumed these two draws.
       priorDraws += Math.random() + Math.random();
     }
     // The rival holds whatever his club won this season, nothing rolled
@@ -8801,7 +8801,8 @@ function calculateBallonDor(state: CareerState, season: SeasonRecord, year: numb
   // The shared ceremony keeps the points from the ballot. A player outside
   // the ten also needs a breakdown when the podium is revealed.
   const vote = { goals: season.goals, assists: season.assists, rolePoints: playerRolePoints,
-    trophies: playerTrophies, competitive, eligible: playerCanContend };
+    trophies: playerTrophies, competitive, eligible: playerCanContend,
+    ...(!playerCanContend ? { noAppearances: true as const } : {}) };
   const night = runAwardsNight<BallonDorNominee>(SOCCER_BALLON_DOR.award, year, {
     field: allNomineeData,
     // Add player if nominated (or if the season was flat out dominant)

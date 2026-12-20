@@ -44,7 +44,9 @@ export function BallonVoteReview({ night }: { night: BallonDorResult }) {
         <span className="mt-1 block font-normal text-muted-foreground">{context}</span>
       </summary>
       <div className="space-y-3 pb-3">
-        {!vote.eligible && <p>At tier 3 or below, win a major title and record 40 goals, 45 goals plus assists, or a position score of 34 or more in at least 30 games.</p>}
+        {!vote.eligible && <p>{vote.noAppearances
+          ? 'You needed a first-team appearance this season to enter the vote.'
+          : 'This saved vote used an earlier rule. Players at clubs rated tier 3 or lower needed a major title and an exceptional individual season. The recorded result is unchanged.'}</p>}
         <label className="block font-semibold">
           Compare your season with
           <select className="mt-1 block min-h-11 w-full min-w-0 max-w-full truncate rounded-md border bg-background px-2 text-foreground"

@@ -4,13 +4,22 @@ import assert from 'node:assert/strict';
 import { bundleTransferBrief } from './careerTransferBriefKit.mjs';
 
 const { value: { engine, saves } } = await bundleTransferBrief();
-const club = engine.FALLBACK_CLUBS.find(team => team.name === 'Real Madrid');
-assert.ok(club);
+const panels = [
+  ['Real Madrid', 2023],
+  ['Liverpool', 2003],
+  ['Ajax', 2013],
+  ['Flamengo', 2023],
+  ['Celtic', 2023],
+  ['Everton', 2023],
+];
 const positions = ['ST', 'LW', 'RW', 'CAM', 'CM', 'CDM', 'LB', 'RB', 'CB', 'GK'];
 const savedRandom = Math.random;
-const results = [];
-let ballots = 0, outright = 0, close = 0;
-try {
+function sample(clubName, year) {
+  const club = engine.FALLBACK_CLUBS.find(team => team.name === clubName);
+  assert.ok(club, 'Club missing from offline dataset: ' + clubName);
+  const results = [];
+  let ballots = 0, outright = 0, close = 0, excluded = 0;
+  const era = Math.floor(year / 10) * 10 + 's';
   for (const position of positions) {
     let wins = 0, protectedVotes = 0, ranked = 0, ahead = 0;
     for (let i = 0; i < 6; i++) {
@@ -23,15 +32,22 @@ try {
         const skill = 88 + 2 * i;
         const attrs = Object.fromEntries(['pace', 'shooting', 'passing', 'dribbling', 'defending', 'physical', 'reflexes']
           .map(key => [key, skill]));
-        const start = engine.initCareer('Taylor River', 'Brazil', position, '2020s', attrs, skill,
-          2023, engine.FALLBACK_CLUBS, null, 99);
+        const start = engine.initCareer('Taylor River', 'Brazil', position, era, attrs, skill,
+          year, engine.FALLBACK_CLUBS, null, 99);
         const player = engine.acceptOffer(start, { club, contractYears: 5, wage: 300000, transferFee: 0 });
         const season = engine.advanceProSeason({ ...player, age: 26, phase: 'playing', rival: null,
           competitiveAwards: competitive || undefined }, engine.FALLBACK_CLUBS);
         const saved = engine.repairCareer(saves.parseSoccerCareerSave(saves.serializeSoccerCareerSave(season)));
         const night = saved.pendingBallonDor;
-        const label = position + ' seed ' + i + (competitive ? ' competitive' : ' standard');
-        assert.ok(night?.vote?.eligible, label);
+        const label = clubName + ' ' + year + ' ' + position + ' seed ' + i + (competitive ? ' competitive' : ' standard');
+        assert.ok(night?.vote, label);
+        const appearances = saved.seasons.at(-1).apps;
+        assert.equal(night.vote.eligible, appearances > 0, label + ' unexpected eligibility cutoff');
+        if (!night.vote.eligible) {
+          excluded++;
+          assert.equal(night.playerNominated, false, label + ' ineligible shortlist');
+          assert.equal(night.playerPoints, 0, label + ' ineligible score');
+        }
         // Object properties with an undefined value are absent in JSON saves.
         const recorded = JSON.parse(JSON.stringify(season.pendingBallonDor));
         assert.deepEqual(night, recorded, label + ' changed after reload');
@@ -47,7 +63,7 @@ try {
         for (let j = 1; j < field.length; j++) assert.ok(field[j - 1].points >= field[j].points, label);
         const rivals = field.filter(n => !n.isPlayer);
         const margin = night.playerPoints - Math.max(...rivals.map(n => n.points));
-        if (Math.abs(margin) <= 2) close++;
+        if (night.vote.eligible && Math.abs(margin) <= 2) close++;
         if (margin > 0) {
           outright++;
           ahead++;
@@ -69,11 +85,19 @@ try {
     }
     results.push({ position, ranked, wins, ahead, protectedVotes });
   }
+  assert.equal(ballots, positions.length * 12);
+  return { club: clubName, year, tier: club.tier, ballots, excluded, outright, close,
+    wins: results.reduce((n, row) => n + row.wins, 0), results };
+}
+
+try {
+  const samples = (process.argv.includes('--extended') ? panels : panels.slice(0, 1))
+    .map(([name, year]) => sample(name, year));
+  assert.ok(samples[0].outright > 0, 'Season grid must include at least one clear leader');
+  assert.ok(samples[0].results.some(row => row.wins < 12), 'Season grid must include losses too');
+  console.table(samples[0].results);
+  console.table(samples.map(({ results, ...summary }) => summary));
+  console.log(JSON.stringify(samples));
 } finally {
   Math.random = savedRandom;
 }
-assert.equal(ballots, positions.length * 12);
-assert.ok(outright > 0, 'Season grid must include at least one clear leader');
-assert.ok(results.some(row => row.wins < 12), 'Season grid must include losses too');
-console.table(results);
-console.log({ ballots, outright, close });
