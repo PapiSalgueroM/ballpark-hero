@@ -42,7 +42,9 @@ import SaveMovedNotice from '@/components/SaveMovedNotice';
 import { CelebrationStyles, revealDelay } from '@/components/club-manager/Celebration';
 import PlayerAvatar from '@/components/soccer-career/PlayerAvatar';
 import UsCareerCreator, { emptyUsCareerDraft, type UsCareerDraft } from '@/components/us-career/UsCareerCreator';
-import { clearUsCareerCreatorDraft, keepReturningCreatorDraft, keepUsCareerCreatorDraft, readUsCareerCreatorDraft } from '@/lib/usCareerCreatorDraft';
+import { useCreatorSave } from './useCreatorSave';
+import { registerGameScreenReport } from '@/lib/reportContext';
+import { clearUsCareerCreatorDraft, keepReturningCreatorDraft, readUsCareerCreatorDraft } from '@/lib/usCareerCreatorDraft';
 import { Confetti } from '@/components/soccer-career/CareerFx';
 import { useGameCompletion } from '@/hooks/useGameCompletion';
 import { markRestoredFinish } from '@/lib/restoredFinish';
@@ -268,19 +270,15 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
   const practiceBankedRef = useRef(false);
   const practiceButtonRef = useRef<HTMLButtonElement>(null);
   const [teamQuality, setTeamQuality] = useState<number | null>(null);
-  const creatorSport = sport.slug === 'nba' ? null : sport.slug;
-  const [restoredCreator] = useState(() => creatorSport ? readUsCareerCreatorDraft(creatorSport, sport.create, sport.saveKey) : undefined);
+  const creatorSport = sport.slug;
+  // NBA passes its own creator and clears that exact draft after the first
+  // career write. The board owns subsequent edits, including Back to player.
+  const [restoredCreator] = useState(() => entry ? null : readUsCareerCreatorDraft(creatorSport, sport.create, sport.saveKey));
   const [draft, setDraft] = useState(() => entry?.draft ?? restoredCreator?.draft ?? emptyUsCareerDraft(sport.create));
-  const initialCreator = useRef(draft);
-  const storedCreator = useRef(restoredCreator?.raw ?? null);
+  const setup = useCreatorSave(creatorSport, sport.saveKey, draft, restoredCreator?.raw ?? null,
+    phase === 'create' && saveFailure !== 'remove');
+  const { initial: initialCreator, stored: storedCreator } = setup;
   const [creatorReturnRefused, setCreatorReturnRefused] = useState(false);
-  useLayoutEffect(() => {
-    if (!creatorSport || phase !== 'create' || draft === initialCreator.current || saveFailure === 'remove') return;
-    const bytes = JSON.stringify(draft);
-    if (bytes !== storedCreator.current && keepUsCareerCreatorDraft(creatorSport, sport.saveKey, storedCreator.current, bytes)) {
-      storedCreator.current = bytes;
-    }
-  }, [draft, creatorSport, phase, saveFailure, sport.saveKey]);
   const consumedEntry = useRef(false);
   const { nameInput, eraId, pos, archetypeId, appearance } = draft;
   const [feed, setFeed] = useState<string[]>([]);
@@ -1507,6 +1505,17 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
      TD" in all four places this prints. The line lives in usCareerStatLine.ts
      now, one branch per position the career deals. */
   const statLine: (s: SeasonLine, p: string) => string = sport.statLine;
+  // Report only bounded state codes. Never send identities, choices, offers
+  // or storage contents. Both forms read this at submission with details on.
+  const screenPanel = wallView ? 'hall' : reveal ? 'reveal' : campOpen ? 'camp'
+    : practiceOpen ? 'practice' : intlOpen ? 'international' : draftClassOpen ? 'class' : panel;
+  useLayoutEffect(() => registerGameScreenReport(`${sport.slug}-my-career`, () => ({
+    phase, panel: screenPanel, seasons: career?.seasons.length,
+    setup: creatorReturnRefused ? 'return' : setup.issue ?? undefined,
+    failed: saveFailure ?? undefined, moved: writeMoved || tradeSaveMoved,
+    decision: phase === 'event' && !!pendingEvent, outcome: !!decisionOutcome,
+  })), [sport.slug, phase, screenPanel, career, setup.issue, creatorReturnRefused, saveFailure, writeMoved,
+    tradeSaveMoved, pendingEvent, decisionOutcome]);
   /* Round 1569: every screen after the create screen opens with Start over
      (src/components/us-career/UsCareerStartOver.tsx says why), the prospect's
      road to the draft and the coaching career included. The board is one
@@ -1636,7 +1645,8 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
         onBeginProspect={beginProspect}
         onEnterDraft={create}
         prospectNotice={prospectNotice}
-        creatorSaveNote={creatorSport ? 'Your setup stays in this browser if you leave before starting.' : undefined}
+        setupIssue={setup.issue} onRetrySetup={setup.retry}
+        creatorSaveNote="Your setup stays in this browser if you leave before starting."
       >
         {/* Round 1570: below the last control on purpose. The wall is read after mount, so this row arrives
             one paint late, and below everything it moves nothing a player is reading. */}

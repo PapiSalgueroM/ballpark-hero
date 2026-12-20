@@ -7,7 +7,7 @@ const RESERVED = new Set(['path', 'date', 'submittedAt', 'source', 'diagnostics'
 let readClubManagerReport: (() => Record<string, unknown>) | undefined;
 let readSoccerProgress: (() => Record<string, unknown>) | undefined;
 
-type ScreenGame = 'club-manager' | 'squad-deal' | 'aussie-rules-manager';
+type ScreenGame = `${'nba' | 'nfl' | 'mlb' | 'nhl'}-my-career` | 'club-manager' | 'squad-deal' | 'aussie-rules-manager';
 type ScreenReader = () => Record<string, string | number | boolean | undefined>;
 const screens = new Map<string, ScreenReader>();
 

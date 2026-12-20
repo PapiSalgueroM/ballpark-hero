@@ -33,10 +33,12 @@ interface UsCareerCreatorProps {
   pending?: boolean;
   draftStatus?: string;
   creatorSaveNote?: string;
+  setupIssue?: 'changed' | 'unavailable' | null;
+  onRetrySetup?: () => void;
   children?: ReactNode;
 }
 
-export default function UsCareerCreator({ sport, create, draft, setDraft, onBeginProspect, onEnterDraft, prospectNotice, pending, draftStatus, creatorSaveNote, children }: UsCareerCreatorProps) {
+export default function UsCareerCreator({ sport, create, draft, setDraft, onBeginProspect, onEnterDraft, prospectNotice, pending, draftStatus, creatorSaveNote, setupIssue, onRetrySetup, children }: UsCareerCreatorProps) {
   const { nameInput, eraId, pos, archetypeId, appearance } = draft;
   const patchDraft = (patch: Partial<UsCareerDraft>) => setDraft(previous => ({ ...previous, ...patch }));
   return (
@@ -45,10 +47,18 @@ export default function UsCareerCreator({ sport, create, draft, setDraft, onBegi
         <p className="font-display text-lg font-bold text-foreground">Create your player</p>
         <p className="mt-1 text-xs text-muted-foreground">
           You are a fictional prospect entering the real league. Position and archetype shape your
-          whole career: growth, injuries, money, legacy. {creatorSaveNote ?? 'Saves automatically.'}
+          whole career: growth, injuries, money, legacy. {!setupIssue && (creatorSaveNote ?? 'Saves automatically.')}
         </p>
       </div>
       <div className="mx-auto max-w-md space-y-3">
+        {setupIssue && <div role="alert" className="rounded-xl border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm">
+          <p className="font-semibold">Player setup hasn’t been saved.</p>
+          <p className="mt-1 text-xs">{setupIssue === 'changed'
+            ? 'The saved setup or career changed elsewhere. This tab has kept your edits separate.'
+            : 'Keep this tab open. Check browser storage, then try saving your setup again.'}</p>
+          <button type="button" disabled={pending} onClick={onRetrySetup}
+            className="mt-2 min-h-11 rounded-lg border border-current px-3 font-semibold">Retry setup save</button>
+        </div>}
         <input
           value={nameInput}
           onChange={e => patchDraft({ nameInput: e.target.value })}

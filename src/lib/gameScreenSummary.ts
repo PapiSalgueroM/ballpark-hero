@@ -29,6 +29,29 @@ export function gameScreenSummary(game: string, context: unknown) {
   const path = context.path.replace(/\/$/, '');
   const s = context.gameScreen;
   const details: string[] = [];
+  const sport = /^\/(nba|nfl|mlb|nhl)-my-career$/.exec(path)?.[1];
+  if (sport) {
+    const title = sport.toUpperCase() + ' My Career';
+    if (![path.slice(1), title, 'site'].includes(game)) return null;
+    const phase = label(s.phase, { create: 'Player setup', prospect: 'Road to the draft', season: 'Season',
+      extension: 'Extension', freeagency: 'Free agency', event: 'Decision', retired: 'Retirement', coach: 'Coaching' });
+    if (!phase) return null;
+    const panel = label(s.panel, { hall: 'Hall wall', reveal: 'Season results', camp: 'Rotation camp', practice: 'Practice',
+      international: 'International', class: 'Draft class', bank: 'Bank', log: 'Career log', stats: 'Stats',
+      trophies: 'Trophy case', news: 'News', inbox: 'Inbox', dirty: 'Off-court event' });
+    if (panel) details.push(panel);
+    if (between(s.seasons, 0, 150)) details.push(`${s.seasons} seasons recorded`);
+    if (s.decision === true) details.push('Choice pending');
+    if (s.outcome === true) details.push('Outcome shown');
+    const setup = label(s.setup, { return: 'Return to player blocked', changed: 'Setup changed elsewhere', unavailable: 'Setup save failed' });
+    if (setup) details.push(setup);
+    if (s.opening === 'error') details.push('Draft failed to open');
+    if (s.opening === 'loading') details.push('Opening draft');
+    if (s.failed === 'write') details.push('Save failed');
+    if (s.failed === 'remove') details.push('Could not clear save');
+    if (s.moved === true) details.push('Career changed in another tab');
+    return { title: title + ' progress', heading: `${title} · ${phase}`, details: details.join(' · ') };
+  }
   if (path === '/club-manager' && ['club-manager', 'Club Manager', 'site'].includes(game)) {
     const screen = label(s.phase, { squad: 'Squad', buy: 'Transfer market', free: 'Free agents' });
     if (!screen || s.searchActive !== true) return null;
