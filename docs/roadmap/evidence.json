@@ -78,8 +78,8 @@
       "X116.4"
     ],
     "state": "Partial",
-    "evidence": "src/test/gameScreenReport.test.tsx",
-    "detail": "With details enabled, the admin queue can show the latest Soccer Career progression attempt and current decision, Club Manager search counts and window status, the active screen and save warnings for NBA, NFL, MLB and NHL My Career, Squad Deal position and case counts, and the current panel, last match action and storage warning for both Aussie Rules modes. Check remaining games and the published relay. These details cannot recover the original reports."
+    "evidence": "src/test/reportSteps.test.tsx",
+    "detail": "Players can add steps, expected result and frequency in game and in the footer. Both delivery paths respect removal and category changes. Typed details stay in the message when diagnostics are off. Reviewers can filter and search the steps. With details enabled, the admin queue can show the latest Soccer Career progression attempt and current decision, Club Manager search counts and window status, the active screen and save warnings for NBA, NFL, MLB and NHL My Career, Squad Deal position and case counts, and the current panel, last match action and storage warning for both Aussie Rules modes. Check remaining games and the published relay. These details cannot recover the original reports."
   },
   {
     "ids": [
@@ -154,7 +154,7 @@
     ],
     "state": "Local tests",
     "evidence": "src/test/adminReportSearch.test.tsx",
-    "detail": "Filter all submissions by New York dates. After the reopen migration, isolate earlier reports last reopened in the window, including reclosed cases. Show counts before and after grouping linked duplicates. Older reopening history remains unknown. Passed 46 queue and three date tests, including concurrent priority edits. Phone and desktop checks used fictional reports."
+    "detail": "Filter all submissions by New York dates. After the reopen migration, isolate earlier reports last reopened in the window, including reclosed cases. Show counts before and after grouping linked duplicates. Older reopening history remains unknown. Passed 51 queue and three date tests. A concurrent status or priority change prevents the stale update, including on older schemas. Phone and desktop checks used fictional reports."
   },
   {
     "ids": [
@@ -430,7 +430,7 @@
     ],
     "state": "Partial",
     "evidence": "src/test/refereeCareer.test.ts",
-    "detail": "Referee Career reconstructs an ordered match notebook from saved decisions. Compare selected and expected calls, goals, converted and missed penalties and the impact of a red card. Other sports and full match simulations need their own reviews."
+    "detail": "Referee Career reconstructs an ordered match notebook from saved decisions. Compare selected and expected calls, goals, converted and missed penalties and the impact of a red card. Soccer Career also reconstructs the two opening shootouts from saved match data. Other sports and full match simulations need their own reviews."
   },
   {
     "ids": [
@@ -583,5 +583,21 @@
     "state": "Partial",
     "evidence": "scripts/simDealDepth.mjs",
     "detail": "The contract retained a 20% sell-on. Reselling for 30 million increased the selling club’s balance by 24 million. Check the previous club’s own ledger and other disposal routes separately."
+  },
+  {
+    "ids": [
+      "X032.8"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/soccerOpeningCupKicks.test.tsx",
+    "detail": "In Soccer Career, replay the Community Shield or German Supercup kick by kick, including sudden death. A tied match stays a draw for player goals. The reconstructed tally must agree with the save. Other competitions and games still need review."
+  },
+  {
+    "ids": [
+      "X015.3"
+    ],
+    "state": "Partial",
+    "evidence": "scripts/qa/soccerOpeningCupBrowser.mjs",
+    "detail": "Choose where to aim when selected for the fifth kick in the Community Shield or German Supercup. The saved choice changes conversion odds against the keeper. The same 1–1 match finished 5–3 or 7–8 on penalties in browser tests. A permanent penalty style remains open."
   }
 ]

@@ -76,6 +76,19 @@ def december_scenarios(actions):
     return scenarios
 
 
+def pending_ranges(lines, start, end, assigned):
+    """Group unassigned source lines. Never skip headings, examples or short labels."""
+    ranges = []
+    for n in range(start, end+1):
+        if n in assigned or lines[n-1].strip() in ('', '---'):
+            continue
+        if ranges and ranges[-1][1] + 1 == n:
+            ranges[-1][1] = n
+        else:
+            ranges.append([n, n])
+    return [str(a) if a == b else f'{a}-{b}' for a,b in ranges]
+
+
 def build():
     pairs = [line.split('\t', 1) for line in (docs / dec).read_text().splitlines()]
     src = {int(n):text for n, text in pairs}
@@ -146,6 +159,16 @@ def build():
         used.update(span)
         link['related'] = list(dict.fromkeys(shared.get(code,code) for code in link['related']))
         link['source'] = f'{aug}#L{left}' + (f'-L{last}' if left != last else '')
+    # Section titles already have an index link. A section with no checks
+    # still needs review even if the source only contains its title.
+    anchors.sort(key=lambda x: int(x['lines'].split('-')[0]))
+    by_section = defaultdict(list)
+    for entry in anchors:
+        by_section[entry['section']].append(entry)
+    pending = {k: pending_ranges(aug_lines, n+1, ends[k], used) if k in by_section
+               else [f'{n}-{ends[k]}'] for n,k in points}
+    pending = {k: ranges for k,ranges in pending.items() if ranges}
+    linked = sum(bool(r['related']) for r in anchors)
     scenarios = december_scenarios(actions)
     evidence = {}
     for note in json.loads((config / 'evidence.json').read_text()):
@@ -176,6 +199,7 @@ def build():
           f'{len(areas)} work areas cover 35 chapters, 1,447 numbered references and 361 August sections. The {len(rows):,} action rows group reviewed overlaps. A related August section may apply to multiple areas. Carry its distinct criteria through the relevant release tests.', '',
           'Use chapter 30 within the owner’s order. Start with reports and preservation, then Soccer Career, Club Manager, the shared UI and the remaining games. The index keeps source line numbers. The [worked examples](#december-scenarios) cover the original December brief from line 1870 through the catalog introduction, the register instructions and final coverage checks.', '',
           'The [August checks](#august-checks) retain earlier details and link reviewed source ranges to their December actions. An area link signals relevance. Only a reviewed range identifies a specific shared check.', '',
+          f"Of {len(old)} August sections, {len(old) - len(pending)} have detailed checks for all source text and {len(pending)} still need comparison. Of {len(anchors)} reviewed ranges, {linked} relate to December actions and {len(anchors) - linked} retain separate checks. Source coverage does not establish that the game passes a check.", '',
           'Unchecked entries need review. Local tests cover the cited behavior in a fixture. Partial work still has known gaps. Every grouped ID and check must pass before a shared result can be marked verified live. Historical grades never establish current behavior.', '',
           'Edit roadmap/areas.txt, roadmap/evidence.json, roadmap/august-links.json and roadmap/december-scenarios.json. Review shared actions in scripts/buildRoadmap.py. Run python3 scripts/buildRoadmap.py to regenerate and add --check to validate.', '']
     seen = set()
@@ -211,11 +235,16 @@ def build():
     md.extend(['## August checks', '', 'Keep older criteria open until their behavior has been verified. An August requirement without a December action ID has its own check. Historical assessments are available from the August index. Each referenced range includes the original wording.', ''])
     for n, k in points:
         md.append(f'- [ ] [{k} · {old[k][1]}]({aug}#L{n}-L{ends[k]})')
-        for link in anchors:
-            if k == link['section']:
-                targets = ' / '.join(link['related']) or 'August requirement'
-                md.append('  - [ ] [L' + link['lines'] + '](' + link['source'] + ') · ' + targets + ' — ' + link['check'])
-    return '\n'.join(md)+'\n', dict(areas=areas, chapters=chapters, august=old, rows=rows, links=anchors, scenarios=scenarios)
+        if k in pending:
+            gaps = []
+            for span in pending[k]:
+                ref = span.replace('-', '-L')
+                gaps.append(f'[L{span}]({aug}#L{ref})')
+            md.append('  - [ ] Compare remaining text · ' + ' · '.join(gaps))
+        for link in by_section[k]:
+            targets = ' / '.join(link['related']) or 'August requirement'
+            md.append('  - [ ] [L' + link['lines'] + '](' + link['source'] + ') · ' + targets + ' — ' + link['check'])
+    return '\n'.join(md)+'\n', dict(areas=areas, chapters=chapters, august=old, rows=rows, links=anchors, scenarios=scenarios, pendingAugust=pending)
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
@@ -238,4 +267,4 @@ if __name__ == '__main__':
         output.write_text(body)
     if args.export:
         args.export.write_text(json.dumps(data, ensure_ascii=False))
-    print('Roadmap validated.',len(data['rows']),'action rows with full source coverage.')
+    print('Roadmap validated.',len(data['rows']),'action rows,',len(data['pendingAugust']),'August sections still need comparison.')

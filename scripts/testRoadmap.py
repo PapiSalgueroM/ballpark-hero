@@ -16,6 +16,12 @@ class RoadmapChecks(unittest.TestCase):
         ids = [ref['id'] for row in data['rows'] for ref in row['refs']]
         self.assertEqual(len(ids), 1447)
         self.assertEqual(len(set(ids)), len(ids))
+        self.assertEqual(body.count('Compare remaining text ·'), len(data['pendingAugust']))
+        for section, spans in data['pendingAugust'].items():
+            self.assertIn(section, data['august'])
+            self.assertTrue(spans)
+            for span in spans:
+                self.assertIn(f"[L{span}]({roadmap.aug}#L{span.replace('-', '-L')})", body)
         keys = {row['code'] for row in data['rows']}
         for item in data['links']:
             self.assertTrue(set(item['related']) <= keys)
@@ -42,6 +48,12 @@ class RoadmapChecks(unittest.TestCase):
             for line in re.findall(r'L(\d+)', fragment):
                 self.assertTrue(0 < int(line) <= lengths[target], link)
 
+    def test_partial_section_keeps_missing_labels_and_examples(self):
+        lines = ['Section', '## Rules', 'Allow:', '- One', '', '---', '- Two', 'Example', '- Three']
+        self.assertEqual(roadmap.pending_ranges(lines, 2, 9, {4, 9}), ['2-3', '7-8'])
+        self.assertEqual(roadmap.pending_ranges(lines, 2, 9, {2, 3, 4, 7, 9}), ['8'])
+        self.assertEqual(roadmap.pending_ranges(lines, 2, 9, {2, 3, 4, 7, 8, 9}), [])
+
     def test_rejects_drift_and_double_counting(self):
         with tempfile.TemporaryDirectory() as tmp:
             docs = Path(tmp)
@@ -56,7 +68,7 @@ class RoadmapChecks(unittest.TestCase):
                     ('december-scenarios.json', '1921-1928', '1922-1928'),
                     ('december-scenarios.json', 'D32.1', 'D32.9'),
                     ('areas.txt', '|X116|', '|X116 X116|'),
-                    ('august-links.json', '822-836', '822-890'),
+                    ('august-links.json', '821-836', '821-890'),
                     ('evidence.json', 'src/test/clubManagerFunding.test.tsx', 'missing.test.tsx'),
                     ('evidence.json', 'X116.8', 'X999.8'),
                     ('evidence.json', 'X116.8', 'D01.4'),
