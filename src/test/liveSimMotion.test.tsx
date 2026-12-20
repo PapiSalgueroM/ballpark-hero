@@ -11,13 +11,15 @@ import type { PitchBeat, PitchPlaced, PitchPlan } from '@/components/pitch-motio
 import { scorerMark } from '@/lib/clubManagerScorerLine';
 const motionPath = process.env.LIVE_MOTION_COMPONENT;
 /* Round 1101: the part lives in src/components/pitch-motion now, and `between` is exported there. */
-const { actionFrame, between, useLiveSimMotion, flightPeak, shotLift } = motionPath ? await import(/* @vite-ignore */ motionPath) : await import('@/components/pitch-motion/motion');
+const { actionFrame, between, useLiveSimMotion, flightPeak, shotLift, openPlayPoses } = motionPath ? await import(/* @vite-ignore */ motionPath) : await import('@/components/pitch-motion/motion');
 
 const viewerPath = process.env.LIVE_MOTION_VIEWER;
 const { LiveSimScreen, stagePitchInput, goalCardCount, labelsAbove, labelsShort, lookKeyOf, OPP_KEEPER } = viewerPath ? await import(/* @vite-ignore */ viewerPath) : await import('@/components/club-manager/LiveSimScreen');
 /* Round 1521: the figures' looks, and the pitch's short names for the foul's label. */
 import { figureLook, SKIN_TONES, HAIR_COLOURS, BOOT_COLOURS, HAIR_STYLES } from '@/components/pitch-motion/look';
 import { pitchName } from '@/lib/cmMatchDisplay';
+import { LIVE_VIEW_KEY } from '@/components/club-manager/CompactMatch';
+import { safeLocalStorage } from '@/lib/safeStorage';
 const seeded = (seed: number) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 const scene = {
   mine: [{ key: 'm0', name: 'Home keeper', keeper: true, x: 50, y: 90 }, { key: 'm9', name: 'Home striker', keeper: false, x: 40, y: 40 }],
@@ -2398,6 +2400,103 @@ describe('Match mode', () => {
   };
   const minuteOf = (container: HTMLElement) => Number(container.querySelector('[data-cm-live-stage]')!.getAttribute('data-cm-live-minute'));
   const sideOf = (container: HTMLElement) => container.querySelector('[data-cm-live-side]')?.getAttribute('data-cm-live-side') ?? null;
+
+  it('compact mode keeps the clock, save, pitch controls and chosen speed through view changes', async () => {
+    safeLocalStorage.removeItem(LIVE_VIEW_KEY);
+    const career = quiet();
+    const before = JSON.stringify(career);
+    const draws = vi.mocked(Math.random).mock.calls.length;
+    try {
+      const viewer = mount(career);
+      const view = () => viewer.container.querySelector('[data-cm-live-view]')?.getAttribute('data-cm-live-view');
+      expect(view()).toBe('full');
+      fireEvent.click(viewer.getByRole('button', { name: 'Pause' }));
+      const minute = minuteOf(viewer.container);
+      fireEvent.click(viewer.getByRole('button', { name: 'Switch to compact view' }));
+      expect(view()).toBe('compact');
+      expect(viewer.container.querySelector('[data-cm-live-statline]')).toBeNull();
+      expect(viewer.container.querySelector('[data-cm-live-phase]')).not.toBeNull();
+      expect(viewer.container.querySelectorAll('[data-cm-dot]')).toHaveLength(11);
+      expect(viewer.container.querySelector('[data-cm-live-score]')).not.toBeNull();
+      expect(viewer.container.querySelector('[data-pm-orient]')?.getAttribute('data-pm-orient')).toBe('landscape');
+      fireEvent.change(viewer.getByRole('combobox', { name: 'Playback speed' }), { target: { value: '4' } });
+      fireEvent.click(viewer.getByRole('button', { name: 'Squad and stamina' }));
+      expect(sideOf(viewer.container)).toBe('squad');
+      fireEvent.click(viewer.getByRole('button', { name: 'Tactics' }));
+      expect(sideOf(viewer.container)).toBe('tactics');
+      fireEvent.keyDown(window, { key: 'Escape' });
+      fireEvent.click(viewer.getByRole('button', { name: 'Switch to full view' }));
+      expect(viewer.getByRole('button', { name: '4x' }).getAttribute('aria-pressed')).toBe('true');
+      expect(viewer.container.querySelector('[data-pm-orient]')?.getAttribute('data-pm-orient')).toBe('portrait');
+      fireEvent.click(viewer.getByRole('button', { name: 'Switch to compact view' }));
+      await step(800);
+      expect(minuteOf(viewer.container)).toBe(minute);
+      expect(viewer.callbacks.onChange).not.toHaveBeenCalled();
+      expect(JSON.stringify(career) === before).toBe(true);
+      viewer.unmount();
+      const loaded = mount(career);
+      expect(loaded.getByRole('button', { name: 'Switch to full view' })).toBeTruthy();
+      expect(vi.mocked(Math.random).mock.calls.length).toBe(draws);
+    } finally { safeLocalStorage.removeItem(LIVE_VIEW_KEY); }
+  }, 30000);
+
+  it('compact mode key moments and score wait for the committed goal to reach the net', async () => {
+    safeLocalStorage.setItem(LIVE_VIEW_KEY, 'compact');
+    try {
+      const fixture = fixtures.get('goal')!;
+      const viewer = mount(structuredClone(fixture.career));
+      fireEvent.click(viewer.getByRole('button', { name: /Key moments/ }));
+      const score = () => viewer.container.querySelector('[data-cm-live-score]')!.textContent;
+      const log = () => viewer.container.querySelector('[data-cm-live-log]')!.textContent!;
+      await step(100);
+      const beforeScore = score();
+      const goals = () => log().match(/GOAL!/g)?.length ?? 0;
+      const beforeGoals = goals();
+      await step(600);
+      expect(viewer.container.querySelector('[data-cm-motion-phase="flight"]')).not.toBeNull();
+      expect(goals()).toBe(beforeGoals);
+      expect(score()).toBe(beforeScore);
+      await step(480);
+      expect(viewer.container.querySelector('[data-cm-motion-phase="net"]')).not.toBeNull();
+      expect(goals()).toBe(beforeGoals + 1);
+      expect(score()).not.toBe(beforeScore);
+      expect(log()).toContain(`${fixture.event.minute}'`);
+      expect(log()).not.toMatch(/Throw in|Corner,/);
+      fireEvent.click(viewer.getByRole('button', { name: 'Close the panel' }));
+      expect(sideOf(viewer.container)).toBe('none');
+    } finally { safeLocalStorage.removeItem(LIVE_VIEW_KEY); }
+  }, 30000);
+
+  it('detailed passes lose speed, carriers keep close control and only nearby players react to the whistle', () => {
+    const from = { ...scene, ball: { x: 40, y: 40 } };
+    const target = { ...scene, ball: { x: 60, y: 50 }, holderKey: 'o9', flight: 'ground' as const };
+    const path = [0, 0.25, 0.5, 0.75, 1].map(t => between(from, target, t * t * (3 - 2 * t), t));
+    expect(path[0].ball).toEqual(from.ball);
+    expect(path[4].ball).toEqual(target.ball);
+    expect(path[1].ball.x - path[0].ball.x).toBeGreaterThan(path[4].ball.x - path[3].ball.x);
+    expect(path.every(frame => !frame.lift)).toBe(true);
+    const aerial = between(from, { ...target, flight: 'air' }, 0.5, 0.5);
+    expect(aerial.lift).toBeGreaterThan(0);
+    for (const kind of ['goal', 'save', 'shot'] as const) {
+      const targets = [8, 10, 12].map(minute => {
+        const event = { side: 'me' as const, kind, minute, text: 'Home striker' };
+        const contact = actionFrame(scene, { event, key: kind, at: minute }, NET_AT + 0.001, true);
+        expect(Math.abs(contact.ball.x - 50) < 12).toBe(kind !== 'shot');
+        expect(contact.net).toBe(kind === 'goal' ? 'opp' : null);
+        if (kind === 'save') expect(contact.theirs[0]).toMatchObject(contact.ball);
+        return contact.ball.x;
+      });
+      expect(new Set(targets).size).toBe(3);
+    }
+    const carry = { ...target, holderKey: 'm9' };
+    expect(openPlayPoses(from, carry, 0.25).m9.stride).toBe(1);
+    const foul = { ...from, cue: { kind: 'foul' as const, at: from.ball, order: 2, by: 'o9', on: 'm9' } };
+    expect(openPlayPoses(from, foul, 0.5)).toEqual({});
+    const contact = { ...foul, theirs: [{ ...foul.theirs[1], x: 42, y: 41 }] };
+    expect(openPlayPoses(from, contact, 0.5)).toEqual({ o9: { challenge: -1 }, m9: { stagger: -1 } });
+    expect(openPlayPoses(contact, contact, 0.5)).toEqual({});
+    expect(openPlayPoses(from, contact, 1)).toEqual({});
+  });
 
   it('a name goes above its figure when another man stands just under him', () => {
     /* One man in front of another: the front man's name goes up, the other keeps his under. */

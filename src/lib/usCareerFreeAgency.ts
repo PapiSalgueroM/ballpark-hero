@@ -56,6 +56,8 @@ export interface FaOffer {
 }
 
 export interface FaWindow {
+  /** An age or season limit, or an announced farewell, rules out a second year. */
+  finalSeason?: true;
   /** Incumbent first, then outside offers sorted by salary, best first. */
   offers: FaOffer[];
   /** One-line market read for the screen header. */
@@ -344,7 +346,7 @@ export function applyFaSigning<T extends FaSignable>(c: T, offer: FaOffer): stri
     the season is paid at the signed rate either way, the card just stops
     promising years that never come. Returns a NEW window. */
 export function oneYearWindow(w: FaWindow): FaWindow {
-  return { ...w, offers: w.offers.map(o => ({ ...o, years: 1 })) };
+  return { ...w, finalSeason: true, offers: w.offers.map(o => ({ ...o, years: 1 })) };
 }
 
 /** Total value line for the cards. */

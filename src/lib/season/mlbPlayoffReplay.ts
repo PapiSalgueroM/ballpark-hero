@@ -1,22 +1,9 @@
-import { usPlayoffLay, type UsRow, type UsSeasonBind, type UsSeasonCtx } from '@/lib/season/us';
+import { usPlayoffLay, type SeriesReplay, type UsRow, type UsSeasonBind, type UsSeasonCtx } from '@/lib/season/us';
 import { usSeriesOrder } from '@/lib/season/usPlayoffs';
 import { keyedRng } from '@/lib/keyedRng';
 
-export interface MlbPlayoffReplayGame {
-  round: string;
-  series: number;
-  no: number;
-  won: boolean;
-  mine: number;
-  theirs: number;
-  need: number;
-}
-
-export interface MlbPlayoffReplayData {
-  games: MlbPlayoffReplayGame[];
-  finish: string;
-  line: string | null;
-}
+export type MlbPlayoffReplayData = SeriesReplay;
+export type MlbPlayoffReplayGame = SeriesReplay['games'][number];
 
 /** A W/L replay of the saved finish and team game count, never saved game scores. */
 export function buildMlbPlayoffReplay(bind: UsSeasonBind, row: UsRow, ctx: UsSeasonCtx | null, key: string): MlbPlayoffReplayData | null {

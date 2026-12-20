@@ -10037,7 +10037,7 @@ export function ensureContracts(state: CareerState): void {
   if (state.wageCap === undefined) state.wageCap = wageCapFrom(wageBill(state));
 }
 
-/** The minor limit follows FIFA transfer regulations, article 18(2). The modern
+/** The minor limit follows the governing body’s Regulations on the Status and Transfer of Players, article 18(2) (FIFA.com). The modern
  * Premier League allows longer deals, as recorded in the verified opening terms. */
 export function contractLengthOptions(career: CareerState, age: number, yearsRemaining = 0): number[] {
   const longPremierDeal = age >= 18 && age <= 23 && !isHistoricEra(career.eraId)

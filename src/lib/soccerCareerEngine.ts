@@ -27,7 +27,8 @@ import { captureGermanSupercup, playGermanSupercup, germanSupercupSeasonStats, c
 import { settleCareerAmbition, type CareerSeasonAmbition, type SeasonAmbitionResult } from './soccerCareerAmbitions';
 import { recentClubForm } from './soccerCareerSelection';
 import { readSeasonRatingPath } from './careerSeasonRatings';
-import { applyCareerPreparation, preparationInjuryDelta, settleCareerPreparation, type CareerPreparationPlan, type PreparationResult } from './soccerCareerPreparation';
+import { applyGrowthCurve, DEVELOPMENT_STATS, type GrowthCurveResult } from './soccerGrowthCurve';
+import { applyCareerPreparation, pickCareerPreparation, preparationInjuryDelta, settleCareerPreparation, type CareerPreparationPlan, type PreparationResult } from './soccerCareerPreparation';
 import { createCareerMentor, recordMentorSeason, endCareerMentorForMove, endCareerMentorForRetirement, validMentor, type CareerMentor } from './soccerCareerMentor';
 import { settleSoccerPress, type SoccerPressState } from './soccerCareerPress';
 import { normalizeCareerProjects, resolveCareerProject, type CareerProjects } from './soccerCareerProjects';
@@ -235,6 +236,7 @@ export interface ClubData {
 export interface SeasonRecord {
   ratingPath?: [opening: number, early: number, middle: number, late: number, closing: number];
   rehabOverall?: [before: number, after: number];
+  growthCurve?: GrowthCurveResult;
   academyReport?: AcademyReportReceipt;
   academyCohort?: AcademyCohortReceipt;
   academyCohortCancellation?: AcademyCohortCancellation;
@@ -1178,6 +1180,9 @@ export interface CareerState {
   isPundit: boolean;
   punditEvents: string[];
   primeType: PrimeType;
+  growthCurveVersion?: 1;
+  /** Carried across seasons so a point earned once does not follow every future OVR increase. */
+  growthCeiling?: number;
   /** Round 78: the hidden ceiling rolled at creation. Growth stalls hard as
    *  overall approaches it. Old saves have none and default generously. */
   potential?: number;
@@ -2848,6 +2853,9 @@ export function effectivePotential(s: CareerState): number {
      build editor could out-type the scout roll carried a ceiling below the
      floor (his screenshot: 99 overall, 89 ceiling), and every screen reading
      this repeated the nonsense. The ceiling is at least the man himself. */
+  if (s.growthCurveVersion === 1 && Number.isFinite(s.growthCeiling)) {
+    return Math.min(99, Math.max(s.overall, s.growthCeiling!));
+  }
   const base = Math.max(s.potential ?? Math.max(90, s.overall + 3), s.overall);
   const earned = Number(s.potentialEarned);
   return Math.min(99, base + (Number.isFinite(earned) ? Math.max(0, earned) : 0));
@@ -4429,7 +4437,7 @@ function clubCupInput(season: CupSeasonFacts, career: CareerState, clubs: readon
 
 /* ─── Season simulation ─── */
 function generateSeasonStats(
-  state: CareerState, clubs: ClubData[], rateSeason?: (apps: number, openingForm: number) => NonNullable<SeasonRecord['ratingPath']>,
+  state: CareerState, clubs: ClubData[], rateSeason?: (apps: number, openingForm: number, injuryWeeks: number) => NonNullable<SeasonRecord['ratingPath']>,
   cupRotation?: { plan: CupFirstRotationPlan; clubs: ClubData[]; eligible: boolean },
   offerPlayedLeague = false,
 ) {
@@ -4467,7 +4475,7 @@ function generateSeasonStats(
   let goals = calcGoals(position, apps, overall, goalMult, goalRoll) + goalBonus;
   let assists = calcAssists(position, apps, overall, assistMult, assistRoll);
   let rating = ratingAt(overall, goals, assists);
-  const ratingPath = rateSeason && !injurySevere ? rateSeason(apps, rating) : undefined;
+  const ratingPath = rateSeason && !injurySevere ? rateSeason(apps, rating, injuryWeeks) : undefined;
   let effectiveOvr = overall;
   if (ratingPath) {
     effectiveOvr = seasonAverageOvr(ratingPath);
@@ -5659,7 +5667,9 @@ export function advanceProSeason(prev: CareerState, clubs: ClubData[], inSeasonR
   const requestedLeague = !requestedKick && !requestedFinal && offerPlayedLeague && canOfferPlayedLeague(prev, clubs);
   const s = repairCareer({ ...prev }); s.age += 1; s.story = archiveSeasonStory(s); s.events = [];
   expireStaleCupFirstRotation(s);
-  if (inSeasonRatings) s.inSeasonRatings = true;
+  // The first new-model season keeps the ceiling a returning player actually saw.
+  if (s.growthCurveVersion === 1 && !Number.isFinite(s.growthCeiling)) s.growthCeiling = effectivePotential(s);
+  if (inSeasonRatings || s.growthCurveVersion === 1) s.inSeasonRatings = true;
   MORALE_AT_PRESS.set(s, s.morale); /* Round 1523: the morale he pressed on, before the summer's texts */
   prepareLeagueWorld(s, clubs, (s.seasons[s.seasons.length - 1]?.year ?? 2024) + 1);
   receivePhoneTexts(s, "pro");
@@ -5955,7 +5965,6 @@ export function awardAllTimeTopScorer(s: CareerState, thisYear: number): void {
    playing, the next Next Season aged him again, and the year he chose to
    play was never played or recorded: one live career lost six seasons and
    finished six years behind its own calendar (audit QA847-14). */
-const DEVELOPMENT_STATS = ['pace', 'shooting', 'passing', 'dribbling', 'defending', 'physical', 'reflexes'] as const;
 
 function seasonRatingPath(opening: CareerState, closing: CareerState, openingOvr = opening.overall): NonNullable<SeasonRecord['ratingPath']> {
   const overallAt = (fraction: number) => {
@@ -5983,6 +5992,42 @@ function growProAttributes(s: CareerState, dev: number, random = Math.random): v
     s[key] = growStat(s[key], s.age, false, key === 'pace', s.primeType, pot, s.overall, dev, random, s.inSeasonRatings);
     if (key === 'physical' && s.purchasedItems.includes('personal_trainer')) s.physical = clamp(s.physical + 1, 20, 99);
   }
+}
+
+/** One shared season step for the forecast and the real closing attributes. */
+function developSeniorYear(player: CareerState, year: number, apps: number, form: number, injuryWeeks: number, random: () => number) {
+  const opening = { ...player };
+  const dev = developmentRate(opening, { type: 'playing', apps, rating: form });
+  growProAttributes(player, dev, random);
+  const growthCurve = player.growthCurveVersion === 1
+    ? applyGrowthCurve(opening, player, SOCCER_PRIME_WINDOWS[player.primeType].end, effectivePotential(opening),
+      apps, form, injuryWeeks, random, calcOverall)
+    : undefined;
+  const row: Parameters<typeof applyCareerPreparation>[1] = { year, club: player.currentClub, type: 'playing', apps };
+  applyCareerPreparation(player, row);
+  player.overall = calcOverall(player, player.position);
+  return { path: seasonRatingPath(opening, player), preparation: row.preparation, growthCurve };
+}
+
+/** These are healthy-season scenarios, not future match results. Use paired samples across plans. */
+export function careerGrowthForecast(career: CareerState) {
+  if (career.phase !== 'playing' || career.retired || career.growthCurveVersion !== 1) return null;
+  const year = nextShieldYear(career);
+  const forecast = (apps: number, form: number) => {
+    const estimate = (plan: CareerPreparationPlan['id'] | null) => {
+      const prepared = pickCareerPreparation(career, plan);
+      let total = 0;
+      const samples = 24;
+      for (let index = 0; index < samples; index++) {
+        const next: CareerState = { ...prepared, age: prepared.age + 1, inSeasonRatings: true };
+        developSeniorYear(next, year, apps, form, 0, keyedRng(`growth-forecast|${index}`));
+        total += next.overall;
+      }
+      return Math.round(total * 10 / samples) / 10;
+    };
+    return { apps, form, balanced: estimate(null), push: estimate('push'), recovery: estimate('recovery') };
+  };
+  return [forecast(10, 6.4), forecast(24, 7.0), forecast(35, 7.7)];
 }
 
 interface PendingShieldKick {
@@ -6373,20 +6418,15 @@ function playPendingProSeason(s: CareerState, clubs: ClubData[], offerShieldKick
     unavailableReason: s.pendingRehab ? 'unresolved-rehab' : (s.pendingSuspensionMatches ?? 0) > 0 ? 'pending-generic-suspension' : null,
     teamStrengths: germanStrengths, englishOpening: shieldMatch,
   });
-  let preparation: PreparationResult | undefined;
+  let developmentYear: ReturnType<typeof developSeniorYear> | undefined;
   const cupPlan = cupFirstRotationForSeason(s, shieldYear);
-  const { season, cupReview, leagueBaseline } = generateSeasonStats(s, worldClubs, s.inSeasonRatings ? (apps, openingForm) => {
-    const opening = { ...s };
-    const dev = developmentRate(opening, { type: 'playing', apps, rating: openingForm });
-    const random = keyedRng(`${soccerDeckIdentity(opening)}|${shieldYear}|${opening.age}|rating-development`);
-    growProAttributes(s, dev, random);
-    const developmentRow: Parameters<typeof applyCareerPreparation>[1] = { year: shieldYear, club: s.currentClub, type: 'playing', apps };
-    applyCareerPreparation(s, developmentRow);
-    s.overall = calcOverall(s, s.position);
-    preparation = developmentRow.preparation;
-    return seasonRatingPath(opening, s);
+  const { season, cupReview, leagueBaseline } = generateSeasonStats(s, worldClubs, s.inSeasonRatings ? (apps, openingForm, injuryWeeks) => {
+    const random = keyedRng(`${soccerDeckIdentity(s)}|${shieldYear}|${s.age}|rating-development`);
+    developmentYear = developSeniorYear(s, shieldYear, apps, openingForm, injuryWeeks, random);
+    return developmentYear.path;
   } : undefined, cupPlan ? { plan: cupPlan, clubs, eligible: cupFirstEligibleForReview(s, shieldYear, projectLeagueApps) } : undefined, offerPlayedLeague);
-  if (preparation) season.preparation = preparation;
+  if (developmentYear?.preparation) season.preparation = developmentYear.preparation;
+  if (developmentYear?.growthCurve) season.growthCurve = developmentYear.growthCurve;
   if (shieldMatch) season.extraCups = [shieldMatch];
   if (germanMatch) season.germanSupercup = germanMatch;
   recordLeagueWorldSeason(s, clubs, season);
@@ -6397,6 +6437,10 @@ function playPendingProSeason(s: CareerState, clubs: ClubData[], offerShieldKick
 
 function continueProSeason(s: CareerState, clubs: ClubData[], worldClubs: ClubData[], season: SeasonRecord,
   cupReview: CupFirstReview | undefined, offerContinentalFinal: boolean): CareerState {
+  // Cup form and assists use the rating from the matches just played. A
+  // missing archived OVR must not switch them to next year's post-growth
+  // rating or turn off the knockout bonus for an otherwise identical season.
+  const cupOverall = season.ovr ?? (season.ratingPath ? seasonAverageOvr(season.ratingPath) : s.overall);
   const shieldMatch = season.extraCups?.[0];
   const germanMatch = season.germanSupercup;
   if (season.suspensionMatches) {
@@ -6591,7 +6635,7 @@ function continueProSeason(s: CareerState, clubs: ClubData[], worldClubs: ClubDa
   if (forcedRivalry) s.pendingRivalryEvent = forcedRivalry;
 
   // UCL Simulation
-  const uclResult = simulateUCL(s, season);
+  const uclResult = simulateUCL(s, { ...season, ovr: cupOverall });
   const draft: ProSeasonSettlement = { season, thisYear, firstInternationalSeason, firstCallUp, cupReview };
   if (offerContinentalFinal) {
     const seed = continentalFinalSeed(s);
@@ -7040,7 +7084,11 @@ function pushCeiling(s: CareerState, season: SeasonRecord): void {
   if (!pressing || ceiling >= 99) return;
   if ((s.eliteStreak ?? 0) < 2) return;
 
-  s.potentialEarned = (s.potentialEarned ?? 0) + 1;
+  // Keep the elite run and trophy requirements. Two earned points help a world-class
+  // player reach 94-97 while the last two points still need separate qualifying seasons.
+  const increase = s.growthCurveVersion === 1 && ceiling <= 95 ? 2 : 1;
+  s.potentialEarned = (s.potentialEarned ?? 0) + increase;
+  if (s.growthCurveVersion === 1) s.growthCeiling = ceiling + increase;
   s.events.push("🔓 Another season like that at your ceiling. The coaches say there is more in you than anybody thought");
 }
 

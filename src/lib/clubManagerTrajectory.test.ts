@@ -8,7 +8,7 @@ vi.mock('@/integrations/supabase/client', () => ({ supabase: null, SUPABASE_URL:
 type TrajectoryPlayer = ProjectedPlayer & { potential?: number };
 
 function context(player: ProjectedPlayer, seed = 31, year = 1, identity = 'held-source'): ClubManagerTrajectoryContext {
-  return { seed, identity, year, ageBand: ageDriftBand(player.a + 1), declineScale: declineScale(player.p) };
+  return { seed, identity, year, ageBand: ageDriftBand(player.a + 1), declineScale: declineScale(player.p, player.r) };
 }
 
 function fixture(): TrajectoryPlayer {
@@ -167,7 +167,7 @@ describe('Club Manager save-bound player trajectories', () => {
         for (let year = 1; year <= 6; year++) {
           const next = advanceClubManagerTrajectory(held, context(held, seed, year, identity));
           const [low, high] = ageDriftBand(held.a + 1);
-          const minimum = (low < 0 ? Math.round(low * declineScale(held.p)) : 0) - 3;
+          const minimum = (low < 0 ? Math.round(low * declineScale(held.p, held.r)) : 0) - 3;
           expect(next.a).toBe(player.a + year);
           expect(next.r - held.r).toBeGreaterThanOrEqual(minimum);
           expect(next.r - held.r).toBeLessThanOrEqual(Math.max(0, high) + 3);
@@ -270,6 +270,13 @@ describe('save-scoped actual world projections', () => {
   }, 60_000);
 
   it('uses the actual curve and value scale while carrying original identities and simulated ceilings', () => {
+    // The same seed and CM identity draw a five-point decline at 41 with no setback.
+    // Only the current rating varies. The slot level and anchor stay at 70.
+    expect([78, 80, 84, 90].map(r => {
+      const veteran = { ...fixture(), a: 40, r, lv: 70 };
+      return advanceClubManagerTrajectory(veteran, context(veteran)).r;
+    })).toEqual([73, 76, 81, 88]);
+
     const original = projectedWorldFor('now', 0);
     const actual = projectedWorldFor('now', 1, 31);
     for (const [club, players] of Object.entries(original)) {

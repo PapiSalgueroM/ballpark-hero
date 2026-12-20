@@ -51,7 +51,7 @@ import {
   SOCIAL_MEDIA_ACTIONS, SPONSORSHIP_TIERS, SOCCER_COVER,
   dismissAppealResult,
   generateShareText, getYouthAcademyClub,
-  getCareerTotals, calcOverall, formatWage, formatNetWorth, formatFollowers,
+  getCareerTotals, calcOverall, effectivePotential, formatWage, formatNetWorth, formatFollowers,
   FALLBACK_CLUBS,
   answerPhoneText, unreadPhoneCount,
   applyTrainingResult, trainingAvailable, type TrainingDrill,
@@ -62,7 +62,7 @@ import {
 } from "@/lib/soccerCareerEngine";
 import type { FirstStageStage } from "@/lib/soccerCareerContinental";
 import { DugoutTableBlock } from "@/components/soccer-career/DugoutTableBlock";
-import { loadOwnerTail } from "@/lib/soccerOwnerGate";
+import { loadOwnerTail, ownerTail } from "@/lib/soccerOwnerGate";
 import { careerBeforeBallonDorReveal, revealBallonDorResult, ballonDorAwaitingReveal } from "@/lib/soccerAwardReveal";
 import { readChampionshipPromotion, readLeagueWorldSeason } from "@/lib/soccerCareerLeagueWorld";
 import { readNationsLeagueCampaign, wonNationsLeague } from "@/lib/soccerNationsLeague";
@@ -108,6 +108,7 @@ import PressRoomTile from "@/components/soccer-career/PressRoomTile";
 import type { TrophyCategory } from "@/components/soccer-career/TrophyCabinet";
 import { CareerRecordsTile } from '@/components/soccer-career/CareerRecordsTile';
 import { SeasonAmbitionTile, SeasonAmbitionResult } from '@/components/soccer-career/SeasonAmbitionTile';
+import { DevelopmentReview } from '@/components/soccer-career/CareerGrowthForecast';
 import { PreseasonPlanTile, PreseasonPlanResult } from '@/components/soccer-career/PreseasonPlanTile';
 import { CareerMentorTile } from '@/components/soccer-career/CareerMentorTile';
 import { coachingStartChoices, type CoachingStartQuote } from '@/lib/soccerCareerCoachingStart';
@@ -168,6 +169,7 @@ import { useArrivalTop } from '@/hooks/useArrivalTop';
 import { TournamentCard, InternationalHistoryTile } from "@/components/soccer-career/InternationalPanel";
 import { beatStyle, debutMomentKey, legacyMomentKey, rivalryMomentKey, settleLoadedMoments, useCareerMoment } from "@/components/soccer-career/careerMoments";
 import { decodeSoccerCareerSave, isSoccerCareerSave, isSavedClubVerdictOffer, offersInIncompleteWindow, serializeSoccerCareerSave, SOCCER_CAREER_SAVE_VERSION, UnsupportedSoccerCareerSaveVersion } from '@/lib/soccerCareerSave';
+import { emptyDecision, needsDecisionCopy, optionalLoans, recoverEmptyDecision } from '@/lib/soccerDecisionRecovery';
 import { reloadToRetryChunk } from '@/lib/freshBuild';
 import { readSeasonMoments } from '@/lib/season/momentsSave';
 /* Round 1045: the Season Centre loads only when a person presses for it, and
@@ -682,6 +684,7 @@ function SeasonSummaryCard({ season, goals, position, onContinue, continueRef, a
       {/* Round 1041: a cup run that ended early, one line; nothing on old saves. */}
       <SeasonCupExitLine season={season} />
       <SeasonAmbitionResult season={season} />
+      <DevelopmentReview season={season} />
       <PreseasonPlanResult season={season} />
       {typeof cornerReport === 'string' && <p data-corner-duty-result className="rounded-lg bg-muted/20 p-3 text-sm">{cornerReport}</p>}
       <CupFirstSeasonReview season={season} />
@@ -810,6 +813,7 @@ export function getCreationSupport(): CareerCreationSupport {
 export function startSoccerCareer(draft: SoccerCareerDraft): CareerState {
   const { playerName, nationality, position, era, stats, overall, startYear, clubs, appearance, potential, physique, attrShape, academyPreview } = draft;
   const career = initCareer(playerName, nationality, position, era, stats, overall, startYear, clubs, appearance, potential, physique, attrShape, academyPreview, draft.academyStartAge);
+  career.growthCurveVersion = 1;
   if (draft.competitiveAwards) career.competitiveAwards = true;
   if (draft.preferPlayedLeague) career.preferPlayedLeague = true;
   if (startYear >= 2025) {
@@ -857,7 +861,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
       /* Round 985: a moment this save already holds was seen; it never replays.
          Its own try, so an odd save can only cost a moment, never the save. */
       try { settleLoadedMoments(loaded); } catch { /* the card plays; nothing else changes */ }
-      return { career: loaded, invalid: false, raw: saved, needsMigration: version < SOCCER_CAREER_SAVE_VERSION };
+      return { career: loaded, invalid: false, raw: saved, needsMigration: version < SOCCER_CAREER_SAVE_VERSION || needsDecisionCopy(loaded) };
     } catch (error) {
       return { career: null, invalid: true, raw: saved, unsupported: error instanceof UnsupportedSoccerCareerSaveVersion };
     }
@@ -1215,6 +1219,19 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     setCareer(withAcademyFocus(career, focus));
   };
 
+  const handleRecoverDecision = () => {
+    if (!career || saveMoved || saveFailed || checkSaveMoved()) return;
+    const saved = acknowledgedCareer.current;
+    if (!saved || saved.career !== career) return;
+    if (!sourceIsCurrent(saved)) { setRawMoved(true); return; }
+    const next = recoverEmptyDecision(career, clubs);
+    if (next === career) {
+      toast.error("This decision could not be restored. Check Career saves for an earlier copy.", PAGE_TOAST);
+      return;
+    }
+    setCareer(prev => prev === career ? next : prev);
+  };
+
   const handleAcceptOffer = (offer: ContractOffer) => {
     if (!career) return;
     const next = acceptOffer(career, offer);
@@ -1279,6 +1296,11 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
       transferRequestInFlight.current = career;
     }
     const next = requestTransferDecision(career, clubs);
+    if (next === career) {
+      transferRequestInFlight.current = null;
+      toast.error("No request sent. Check your transfer search or choose another option in this window.", PAGE_TOAST);
+      return;
+    }
     if (next.phase === "playing" && !next.transferSituation) {
       toast.error("No clubs are interested right now. You must stay.", PAGE_TOAST);
     }
@@ -1537,7 +1559,13 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     if (!career) return;
     /* Round 1524: the season is played by the lazy owner tail */
     try { await loadOwnerTail(); } catch { toast(OWNER_LOAD_FAILED, PAGE_TOAST); return; }
-    setCareer(advanceOwnerSeason(career, clubs));
+    const owner = career.ownerState;
+    if (career.phase !== "owner_season" || !owner?.plan || !ownerTail()?.ownerPlanOpen(owner, owner.plan)) {
+      toast.error("Choose an available budget plan for this season.", PAGE_TOAST);
+      return;
+    }
+    const next = advanceOwnerSeason(career, clubs);
+    setCareer(prev => prev === career ? next : prev);
   };
 
   const handleEndOwner = () => {
@@ -1796,6 +1824,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
               onCareerPatch={handleCareerPatch}
               onCurrencyChange={() => setCurrencyTick(t => t + 1)}
               onAgentChange={handleChangeAgent}
+              onRecoverDecision={saveMoved || saveFailed || !admittedSave ? undefined : handleRecoverDecision}
               onNextSeason={handleNextSeason}
               onPlayShieldKick={handlePlayShieldKick}
               onPlayContinentalFinal={handlePlayContinentalFinal}
@@ -1929,6 +1958,8 @@ function TransferWindowCard({ situation, career, clubs, onCareer, onAcceptOffer,
   onRequestTransfer: () => void;
   onAcceptLoan: (offer: ContractOffer) => void;
 }) {
+  const choices = useRef<HTMLHeadingElement>(null);
+  const loans = optionalLoans(career);
   const isExpiring = career.contractYearsLeft <= 1;
   /* Round 217: the projection quoted here is drawn from the same band table
      the season simulation rolls from, so this line can never overpromise. */
@@ -1977,12 +2008,18 @@ function TransferWindowCard({ situation, career, clubs, onCareer, onAcceptOffer,
         <p className="text-xs text-muted-foreground mt-2">
           Projected at {career.currentClub} next season: <span className="font-bold text-foreground">about {projHere.min} to {projHere.max} league games</span>
         </p>
+        <p className="mt-2 text-xs font-semibold">Finish this transfer window to unlock Next Season.</p>
+        <Button type="button" variant="link" className="min-h-11 h-auto whitespace-normal text-xs font-bold" onClick={() => {
+          choices.current?.focus({ preventScroll: true });
+          choices.current?.scrollIntoView?.({ block: 'start' });
+        }}>Review your choices ↓</Button>
       </div>
 
       {coachRepair && (coachRepair.status === 'available' || coachRepair.status === 'agreed') && (
         <CoachPromiseRepair view={coachRepair} onAgree={onCareer ? () => onCareer(prev => prev === career ? acceptCoachPromiseRepair(prev) : prev) : undefined} />
       )}
       {onCareer && <AgentBrief career={career} clubs={clubs} onCareer={onCareer} />}
+      <h4 ref={choices} tabIndex={-1} className="scroll-mt-24 text-sm font-bold">Choose your next step</h4>
       {briefResult && <div data-transfer-brief-result={briefResult.status} className="space-y-2 rounded-xl border border-border bg-card p-3 text-xs">
         <p className="font-bold">{briefResult.status === 'offered' ? 'A club matched your brief' : briefResult.status === 'no_match' ? 'No clubs matched your brief' : 'No response this window'}</p>
         <p className="text-muted-foreground">{briefResult.status === 'offered'
@@ -1999,7 +2036,8 @@ function TransferWindowCard({ situation, career, clubs, onCareer, onAcceptOffer,
 
       {/* Round 217: the loan window. Only appears when the projection above
           says fringe and the player is young with contract to run. */}
-      {career.pendingLoanOffers && career.pendingLoanOffers.length > 0 && (
+      {loans.damaged && <p className="text-xs text-muted-foreground">Some loan details are missing. You can still choose from the options shown.</p>}
+      {situation.type !== 'frozen_out' && !career.loan && loans.offers.length > 0 && (
         <div className="space-y-2">
           <div className="bg-sky-500/10 border border-sky-500/30 rounded-xl p-3 text-center">
             <span className="text-sm font-bold">🛫 The loan window is open</span>
@@ -2007,7 +2045,7 @@ function TransferWindowCard({ situation, career, clubs, onCareer, onAcceptOffer,
               Clubs further down want to hand you the minutes {career.currentClub} will not. Contract and wage stay where they are, only the football moves. One season, then back.
             </p>
           </div>
-          {career.pendingLoanOffers.map(offer => {
+          {loans.offers.map(offer => {
             const lp = projectLeagueApps(career.overall, offer.club.tier, offer.club.name, 0, { league: offer.club.league, year: nextSeasonYear(career) });
             return (
               <div key={offer.club.name} className="bg-card border border-border rounded-xl p-3 space-y-2">
@@ -3516,7 +3554,7 @@ function SocialMediaActionCard({ career, onAction, onCoverAthlete, onDismiss }: 
 /* ─── Game Screen ─── */
 const SOCCER_VIEW_KEY = "dukb:soccer-career:view";
 
-function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick, onPlayContinentalFinal, onPlayPlayedLeague, playedLeagueDisabled, onAcceptOffer, onDismissSummary, onDismissNewspaper, onStay, onSignExtension, onRequestTransfer, onAcceptLoan, onEventChoice, onDismissDebut, onDismissWorldCup, onWorldCupSpeech, onRetireInternational, onReturnInternational, onDismissRivalryEvent, onDismissBallonDor, onBdorSpeech, onManualRetire, onPostRetirement, onCoachingStart, onAdvanceManager, onManagerReviewModeChange, onManagerJobResolve, onAcceptManagerOffer, onEndManager, onShare, onNewCareer, onOpenSaves, onOpenPhone, onSocialMediaAction, onCoverAthlete, onDismissSocialMedia, onMoralDilemmaChoice, onRehabChoice, onDismissMoralDilemma, onDismissAppeal, onAcceptRetirement, onDeclineRetirement, onAnnounceFarewell, onPunditAction, onEndPundit, onAdvanceOwner, onEndOwner, onCurrencyChange, onAgentChange, timelineRef, signedNote, onAcademyFocus, onCareerPatch, arrival }: {
+function GameScreen({ career, clubs, resumeGame, onRecoverDecision, onNextSeason, onPlayShieldKick, onPlayContinentalFinal, onPlayPlayedLeague, playedLeagueDisabled, onAcceptOffer, onDismissSummary, onDismissNewspaper, onStay, onSignExtension, onRequestTransfer, onAcceptLoan, onEventChoice, onDismissDebut, onDismissWorldCup, onWorldCupSpeech, onRetireInternational, onReturnInternational, onDismissRivalryEvent, onDismissBallonDor, onBdorSpeech, onManualRetire, onPostRetirement, onCoachingStart, onAdvanceManager, onManagerReviewModeChange, onManagerJobResolve, onAcceptManagerOffer, onEndManager, onShare, onNewCareer, onOpenSaves, onOpenPhone, onSocialMediaAction, onCoverAthlete, onDismissSocialMedia, onMoralDilemmaChoice, onRehabChoice, onDismissMoralDilemma, onDismissAppeal, onAcceptRetirement, onDeclineRetirement, onAnnounceFarewell, onPunditAction, onEndPundit, onAdvanceOwner, onEndOwner, onCurrencyChange, onAgentChange, timelineRef, signedNote, onAcademyFocus, onCareerPatch, arrival }: {
   /** Round 1330: set once per Begin Career ("begin-" and a count), null otherwise; the hub lands on the player card when it changes. */
   arrival?: string | null;
   career: CareerState;
@@ -3525,6 +3563,7 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
   /** Round 530: the deal slip under the toast, already scoped to this career object by the page. */
   signedNote?: SignedNote | null;
   onAcademyFocus?: (focus: AcademyFocus | null) => void;
+  onRecoverDecision?: () => void;
   /** Round 1047: the Season Centre's moments write through this. */
   onCareerPatch?: (fn: (prev: CareerState) => CareerState) => void;
   onNextSeason: () => void;
@@ -3609,6 +3648,7 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
   );
   const setTransferNoticeTarget = useContext(SoccerTransferNoticeTarget);
   const currentSeason = visibleCareer.seasons[visibleCareer.seasons.length - 1];
+  const missingDecision = emptyDecision(career);
   const remainingContracts = career.phase === 'transfer_window' ? offersInIncompleteWindow(career.transferSituation) : null;
   const academyReport = career.phase === "contract_offer" || career.phase === "youth" && career.academyStartAge === 13
     ? savedAcademyReport(career) : null;
@@ -3700,6 +3740,8 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
   /* Round 1337: while the Ballon d'Or night counts down, Full attributes waits. Opening it
      unmounted the night's card, and the countdown started again from 10th on the way back.
      Held, nothing remounts and nothing is written. */
+  const shownPotential = career.growthCurveVersion === 1 && ballonDorAwaitingReveal(career) === null
+    ? effectivePotential(career) : career.potential;
   const nightHeld = career.phase === "ballon_dor" && ballonDorAwaitingReveal(career) !== null;
 
   // Keep one set of controls. In classic view the original club, attributes,
@@ -3843,8 +3885,8 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
             </div>
             <div className="text-[10px] text-muted-foreground uppercase tracking-widest">OVR</div>
             {/* Round 78: show the scouted ceiling so growth toward it reads as progress */}
-            {typeof career.potential === "number" && !career.retired && career.age < 30 && (
-              <div className={`text-[10px] font-bold ${potentialTier(career.potential).color}`}>POT {career.potential}</div>
+            {typeof shownPotential === "number" && !career.retired && career.age < 30 && (
+              <div className={`text-[10px] font-bold ${potentialTier(shownPotential).color}`}>POT {shownPotential}</div>
             )}
           </div>
         </div>
@@ -3938,6 +3980,21 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
           {signedNote && career.phase === "playing" && (
             <SignedSlip note={signedNote} />
           )}
+          {missingDecision && (
+            <div className="space-y-3 rounded-xl border border-border bg-card p-4">
+              <h2 className="font-bold">{missingDecision} unavailable</h2>
+              <p className="text-sm text-muted-foreground">{career.phase === "contract_offer"
+                ? "This save has no first contract offers. Request new offers for the same academy year, then pick a club to start your senior career."
+                : "This save has no details for this screen. Continue from the same season or check Career saves for an earlier copy."}</p>
+              <div className="flex flex-wrap gap-2">
+                <Button className="min-h-11" disabled={!onRecoverDecision || !clubs.length} onClick={onRecoverDecision}>
+                  {career.phase === "contract_offer" ? "Request new offers" : "Continue career"}
+                </Button>
+                <Button className="min-h-11" variant="outline" onClick={onOpenSaves}>Open Career saves</Button>
+              </div>
+            </div>
+          )}
+
           {/* OVERLAY: Newspaper Articles */}
           {career.phase === "newspaper" && career.pendingNews.length > 0 && (
             <NewspaperCard articles={visibleCareer.pendingNews} seasonKey={career.seasons.length} onContinue={onDismissNewspaper} continueRef={centreReturnAction} />

@@ -21,7 +21,6 @@ import { SeasonCentre, type CentreModel } from '@/components/season-centre/Seaso
 import { CentreTile } from '@/components/season-centre/CentreTile';
 import { MiniBasketballCourt } from '@/components/us-career/season/MiniBasketballCourt';
 import MlbPlayoffReplay from '@/components/us-career/season/MlbPlayoffReplay';
-import { buildMlbPlayoffReplay } from '@/lib/season/mlbPlayoffReplay';
 import { readUsSeasonRating } from '@/lib/usInSeasonRating';
 import { usCareerChampionLabel } from '@/lib/usCareerChampion';
 import type { ClockStageAt } from '@/components/season-centre/MatchClock';
@@ -194,10 +193,10 @@ function CentreBody({ sport, career, row, playoffsOnly, onClose }: UsSeasonCentr
     return built?.ok === true && season ? buildUsModel(sport, bind, career, row as UsRow, built.ctx, season, built.key) : null;
   }, [bind, built, season, sport, career, row, playoffsOnly]);
   const replay = useMemo(() => {
-    if (!bind || 'prepare' in bind) return null;
-    if (built?.ok === true) return buildMlbPlayoffReplay(bind, row as UsRow, built.ctx, built.key);
+    if (!bind || 'prepare' in bind || !bind.playoffReplay) return null;
+    if (built?.ok === true) return bind.playoffReplay(bind, row as UsRow, built.ctx, built.key);
     if (!playoffsOnly || !sport.canReplayPlayoffs?.(career, row)) return null;
-    return buildMlbPlayoffReplay(bind, row as UsRow, null, usSeasonKey(bind, career, row as UsRow));
+    return bind.playoffReplay(bind, row as UsRow, null, usSeasonKey(bind, career, row as UsRow));
   }, [bind, built, row, career, sport, playoffsOnly]);
   const replayChampion = replay ? usCareerChampionLabel(sport, career.eraId, row) : null;
   if (failed) return <CentreTile title={TITLE} text="The season could not be loaded. Your career is safe." exitLabel={EXIT} onClose={onClose} onRetry={() => setTries(n => n + 1)} />;

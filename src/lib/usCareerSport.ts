@@ -84,6 +84,8 @@ export interface UsCareerCore {
   health: number;
   salary: number;
   contractYears: number;
+  /** A one-year market signing is already settled for this exact season. */
+  oneYearSigning?: { year: number; team: string; salary: number };
   seasons: UsCareerSeason[];
   retired: boolean;
   draftPick: number;
@@ -100,6 +102,7 @@ export interface UsCareerCore {
   eraId?: string;
   role?: 'starter' | 'backup';
   headlines?: string[];
+  dismissedHeadlines?: string[];
   phoneInbox?: InboxMessage[];
   karma?: number;
   pendingRivalryEvent?: RivalryEvent | null;

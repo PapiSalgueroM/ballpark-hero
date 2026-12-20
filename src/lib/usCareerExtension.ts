@@ -225,9 +225,15 @@ export function pushExtension(t: ExtensionTalk, a: ExtPushArgs): ExtensionTalk {
   };
 }
 
-/** Whether a career should even be asked. Final year of a deal, still playing. */
-export function extensionDue(c: { contractYears: number; retired?: boolean }): boolean {
-  return !c.retired && c.contractYears === 1;
+/** Only an expiring deal needs a talk. Do not ask for another contract
+ * before playing a single game on the one just agreed in free agency. */
+export function extensionDue(c: {
+  contractYears: number; retired?: boolean; year?: number; team?: string; salary?: number;
+  oneYearSigning?: { year: number; team: string; salary: number };
+}): boolean {
+  const signed = c.oneYearSigning;
+  return !c.retired && c.contractYears === 1
+    && !(signed && signed.year === c.year && signed.team === c.team && signed.salary === c.salary);
 }
 
 /** The one line the hub shows while an extension is waiting to be answered. */

@@ -44,6 +44,8 @@ vi.mock('@/components/ui/select', () => ({
   SelectLabel: () => null, SelectTrigger: () => null, SelectValue: () => null,
 }));
 
+import { recoverEmptyDecision } from '@/lib/soccerDecisionRecovery';
+import { withAcademyCohortChoice } from '@/lib/soccerCareerAcademyCohort';
 import * as E from '@/lib/soccerCareerEngine';
 import { backupKeysOf, routeSaveEntry } from '@/lib/brokenSaveRecovery';
 import { recordCompletion } from '@/lib/completions';
@@ -147,6 +149,135 @@ describe('Soccer Career national selection uses the club season just played', ()
     mount(localStorage.getItem(KEY));
     expect(read().seasons).toEqual(saved.seasons);
     expect(read().intStats).toEqual(saved.intStats);
+  });
+});
+
+describe('Pending Soccer Career decisions', () => {
+  const backups = () => backupKeysOf(routeSaveEntry('/soccer-career')!, localStorage).map(key => localStorage.getItem(key));
+  function firstWindow(): E.CareerState {
+    const stats = { pace: 70, shooting: 70, passing: 70, dribbling: 70, defending: 70, physical: 70, reflexes: 70 };
+    const academy = E.initCareer('Save Tester', 'England', 'RW', '2010', stats, 70, 2010, E.FALLBACK_CLUBS, null, 88);
+    const offers = E.advanceYouthYear(academy, E.FALLBACK_CLUBS);
+    const signed = E.acceptOffer(offers, offers.pendingOffers[0]);
+    const pro = E.advanceProSeason(signed, E.FALLBACK_CLUBS);
+    return { ...pro, pendingSummary: null, phase: 'transfer_window', transferSituation: { type: 'no_interest' } };
+  }
+
+  it('keeps a 2012 transfer window playable beside broken optional loans without unlocking Next Season', () => {
+    const career = firstWindow();
+    const club = E.FALLBACK_CLUBS.find(c => c.name !== career.currentClub)!;
+    const loan = { club, contractYears: 1, wage: career.weeklyWage, isLoan: true, transferFee: 0 };
+    const raw = JSON.stringify({ ...career, pendingLoanOffers: [null, {}, loan], saveVersion: SOCCER_CAREER_SAVE_VERSION });
+    const { view } = mount(raw);
+    assertPlayable(view);
+    expect(backups()).toEqual([raw]);
+    expect(view.queryByRole('button', { name: /Next Season/ })).toBeNull();
+    fireEvent.click(view.getByRole('button', { name: /Review your choices/ }));
+    expect(view.getByText('Choose your next step')).toHaveFocus();
+    expect(read()).toMatchObject({ position: 'RW', age: 18, phase: 'transfer_window', pendingLoanOffers: [null, {}, loan] });
+    expect(read().seasons).toHaveLength(3);
+    expect(read().seasons[2].year).toBe(2012);
+    fireEvent.click(view.getByRole('button', { name: /Go on loan/ }));
+    expect(read()).toMatchObject({ phase: 'playing', loan: { parentClub: career.currentClub }, currentClub: club.name });
+    expect(view.getByRole('button', { name: 'Next Season' })).toBeEnabled();
+  });
+
+  it('keeps a damaged non-list out of a transfer window, with a normal stay decision', () => {
+    const raw = JSON.stringify({ ...transferCareer(), pendingLoanOffers: { length: 1 } });
+    const { view } = mount(raw);
+    expectVersionedCopyOnly(raw);
+    expect(view.queryByRole('button', { name: /Go on loan/ })).toBeNull();
+    fireEvent.click(view.getByRole('button', { name: /Stay and fight/ }));
+    expect(read().phase).toBe('playing');
+  });
+
+  it('requests replacement academy offers once, retaining the trial and requiring a signature after reload', async () => {
+    const academy = { ...nativeCareer(), currentClub: 'Arsenal Youth', academyClubName: 'Arsenal' };
+    const saved = E.advanceYouthYear(withAcademyCohortChoice(academy, E.FALLBACK_CLUBS, 'trial'), E.FALLBACK_CLUBS);
+    const host = saved.seasons[1].academyCohort!.trialClub;
+    const raw = JSON.stringify({ ...saved, pendingOffers: [] });
+    const { view } = mount(raw);
+    expect(backups()).toEqual([raw]);
+    fireEvent.click(view.getByRole('button', { name: 'Request new offers' }));
+    const rebuilt = read();
+    expect(rebuilt).toMatchObject({ phase: 'contract_offer', age: 17, seasons: copy(saved.seasons) });
+    expect(rebuilt.pendingOffers).toContainEqual(expect.objectContaining({ club: expect.objectContaining({ name: host }), contractYears: 1 }));
+    expect(view.queryByRole('button', { name: 'Next Season' })).toBeNull();
+    view.unmount();
+    const restored = mount(localStorage.getItem(KEY)).view;
+    expect(read().pendingOffers).toEqual(rebuilt.pendingOffers);
+    expect(restored.queryByRole('button', { name: 'Request new offers' })).toBeNull();
+    fireEvent.click(await restored.findByRole('button', { name: 'Review contract with ' + host }, { timeout: 10000 }));
+    fireEvent.click(restored.getByRole('button', { name: 'Sign contract' }));
+    expect(read()).toMatchObject({ phase: 'playing', age: 17, currentClub: host, contractYearsLeft: 1 });
+  });
+
+  it('opens the normal transfer decision for an empty event queue without replaying the season', () => {
+    const career = firstWindow();
+    const raw = JSON.stringify({ ...career, phase: 'random_events', transferSituation: null, saveVersion: SOCCER_CAREER_SAVE_VERSION });
+    const { view } = mount(raw);
+    expect(backups()).toEqual([raw]);
+    fireEvent.click(view.getByRole('button', { name: 'Continue career' }));
+    expect(read()).toMatchObject({ phase: 'transfer_window', age: 18, seasons: copy(career.seasons) });
+    expect(read().transferSituation).toBeTruthy();
+    expect(view.queryByRole('button', { name: 'Next Season' })).toBeNull();
+  });
+
+  it('uses ordinary report exits only for missing reports', () => {
+    const career = firstWindow();
+    const common = { ...career, transferSituation: null, pendingRivalryEvent: null, pendingWorldCup: null,
+      pendingTournament: null, pendingNews: [], pendingBallonDor: null };
+    for (const phase of ['newspaper', 'rivalry_event', 'world_cup'] as const) {
+      const saved = { ...common, phase };
+      const ordinary = phase === 'newspaper' ? E.dismissNewspaper : phase === 'world_cup' ? E.dismissWorldCup : E.dismissRivalryEvent;
+      expect(recoverEmptyDecision(saved, E.FALLBACK_CLUBS)).toEqual(ordinary(copy(saved), E.FALLBACK_CLUBS));
+    }
+    const news = { ...common, phase: 'newspaper' as const, pendingNews: [{ headline: 'Final', body: 'Held', newspaper: 'Sports', type: 'positive' as const }] };
+    expect(recoverEmptyDecision(news, E.FALLBACK_CLUBS)).toBe(news);
+  });
+
+  it('blocks screen recovery when a current-version backup cannot be verified', () => {
+    const raw = JSON.stringify({ ...E.advanceYouthYear(nativeCareer(), E.FALLBACK_CLUBS), pendingOffers: [], saveVersion: SOCCER_CAREER_SAVE_VERSION });
+    const write = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (key !== KEY && value === raw) throw new Error('No space for a backup');
+      write.call(this, key, value);
+    });
+    const { view } = mount(raw);
+    expect(view.getByRole('alert')).toHaveTextContent('backup');
+    expect(view.getByRole('button', { name: 'Request new offers' })).toBeDisabled();
+    expect(localStorage.getItem(KEY)).toBe(raw);
+  });
+
+  it('cannot bypass a real event, contract or window and preserves any existing response', () => {
+    const offered = E.advanceYouthYear(nativeCareer(), E.FALLBACK_CLUBS);
+    const window = firstWindow();
+    const events = { ...window, phase: 'random_events' as const, pendingEvents: [E.getAllEvents(window)[0]] };
+    Math.random = () => { throw new Error('attempted to reroll a pending decision'); };
+    for (const saved of [offered, window, events]) expect(recoverEmptyDecision(saved, E.FALLBACK_CLUBS)).toBe(saved);
+    const resumed = recoverEmptyDecision({ ...events, pendingEvents: [] }, E.FALLBACK_CLUBS);
+    expect(resumed.phase).toBe('transfer_window');
+    expect(resumed.transferSituation).toBe(window.transferSituation);
+  });
+
+  it('explains owner recruitment, keeps the choice across reload and applies it only on Next Owner Season', async () => {
+    await E.loadOwnerTail();
+    const owner = E.choosePostRetirement({ ...E.manualRetire(nativeCareer()), netWorth: 500 }, 'owner', E.FALLBACK_CLUBS);
+    const { view } = mount(JSON.stringify(owner));
+    expect(view.getByRole('button', { name: 'Next Owner Season' })).toBeDisabled();
+    const plan = await view.findByTestId('owner-plan', {}, { timeout: 10000 });
+    fireEvent.click(within(plan).getByRole('button', { name: /Sign players/ }));
+    expect(view.getByTestId('owner-plan')).toHaveTextContent('Press Next Owner Season to apply this budget');
+    expect(read().ownerState).toMatchObject({ plan: 'squad', season: 0, seasonResults: [] });
+    view.unmount();
+    const restored = mount(localStorage.getItem(KEY)).view;
+    const reloadedPlan = await restored.findByTestId('owner-plan', {}, { timeout: 10000 });
+    expect(within(reloadedPlan).getByRole('button', { name: /Sign players/ })).toHaveAttribute('aria-pressed', 'true');
+    await act(async () => { fireEvent.click(restored.getByRole('button', { name: 'Next Owner Season' })); });
+    const settled = read().ownerState;
+    expect(settled).toMatchObject({ season: 1, squad: 5, seasonResults: [{ plan: 'squad', income: expect.any(Number) }] });
+    expect(restored.getByTestId('owner-panel')).toHaveTextContent('S1 · ' + owner.ownerState!.club + ' · Sign players');
+    expect(restored.getByRole('button', { name: 'Next Owner Season' })).toBeDisabled();
   });
 });
 

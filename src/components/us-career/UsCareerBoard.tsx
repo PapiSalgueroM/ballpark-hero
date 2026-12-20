@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { RotationCampContext } from './RotationCampContext';
+import { RotationCampContext } from '@/components/us-career/RotationCampContext';
 import { toast } from 'sonner';
 import { Crown, Dumbbell, RotateCcw, Sparkles } from 'lucide-react';
 import ShareButtons from '@/components/game/ShareButtons';
@@ -63,7 +63,7 @@ import TrophyCase from '@/components/us-career/TrophyCase';
 import MoneyApp from '@/components/us-career/MoneyApp';
 import { SocialGram, RivalCard, BadgeGrid } from '@/components/us-career/SocialPanel';
 import type { MoneyAction } from '@/lib/careerMoney';
-import { fmtFollowers, pushHeadlines } from '@/lib/careerSocial';
+import { fmtFollowers, MAX_HEADLINES, pushHeadlines } from '@/lib/careerSocial';
 /* Round 521: the inbox and the rivalry events, the same engines the
    flagship runs (careerInbox.ts, careerRivalryEvents.ts), bound per
    sport (nflCareerInbox.ts, nflCareerRivalryEvents.ts and their siblings). */
@@ -254,6 +254,8 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
   /* Round 469: the News box opens on three screens, the paper, the gram and
      the rival, so the hub keeps its five boxes (simCareerHub holds that). */
   const [newsTab, setNewsTab] = useState<'headlines' | 'fans' | 'rival'>('headlines');
+  const newsAction = useRef<HTMLDivElement>(null);
+  const focusNewsAction = useRef(false);
   const [career, setCareer] = useState<CareerState | null>(null);
   const careerEntryScreen = useRevealScroll<HTMLDivElement>(career?.prospect?.seed, { enabled: phase === 'season' && !!career?.prospect && career.seasons.length === 0 });
   useEffect(() => {
@@ -397,6 +399,14 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
      the player landed underneath the screen he had just opened. The hook does
      nothing when the top of the panel is already readable. */
   const panelRef = useRevealScroll<HTMLDivElement>(`${panel}:${newsTab}:${intlOpen ? 'intl' : ''}${draftClassOpen ? ':draft-class' : ''}`);
+  useEffect(() => {
+    if (panel === 'news') panelRef.current?.querySelector('button')?.focus({ preventScroll: true });
+  }, [panel, panelRef]);
+  useEffect(() => {
+    if (!focusNewsAction.current) return;
+    focusNewsAction.current = false;
+    newsAction.current?.querySelector('button')?.focus({ preventScroll: true });
+  }, [career]);
   /* Round 1557: leaving the trophies panel any way at all closes the International view, so the case opens on itself. */
   useEffect(() => { if (panel !== 'trophies') setIntlOpen(false); }, [panel]);
   useEffect(() => { if (panel !== 'stats') setDraftClassOpen(false); }, [panel]);
@@ -530,6 +540,12 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
          negative number here is the defect and never a debt the player chose.
          A healthy save is returned untouched. */
       const loaded: CareerState = sport.repairNetWorth(s.c);
+      for (const field of ['headlines', 'dismissedHeadlines'] as const) {
+        if (loaded[field] === undefined) continue;
+        const stories = loaded[field];
+        if (Array.isArray(stories)) loaded[field] = stories.filter(line => typeof line === 'string').slice(0, MAX_HEADLINES);
+        else delete loaded[field];
+      }
       if (loaded.pendingRivalryOutcome && !validRivalryOutcome(loaded.pendingRivalryOutcome)) {
         delete loaded.pendingRivalryOutcome;
       }
@@ -552,7 +568,6 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
       }
       setCareer(loaded);
       setLastLine(loaded.seasons[loaded.seasons.length - 1] ?? null);
-      setTeamQuality(s.teamQuality);
       /* Round 126, house pattern from ensureContracts and ensureAcademy in
          clubManager.ts: repair whatever is on disk instead of trusting it. A
          save written before this round has no coaching career at all, comes
@@ -563,6 +578,12 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
       const restoredPhase: Phase = !s.c.retired ? 'season' : s.phase === 'coach' && co ? 'coach' : 'retired';
       if (restoredPhase !== 'season') markRestoredFinish(sport.gameSlug);
       const heldTalk = restoreMarketTalk(s.contractTalk, loaded, sport.slug, sport.freeAgencyContact?.teams(loaded).map(t => t.id));
+      // An absent roster rating used to leave Play enabled but inert. Recover it
+      // from the incumbent's saved offer or this sport's seeded opening range.
+      const quality = Number.isFinite(s.teamQuality) && s.teamQuality > 0 && s.teamQuality <= 100 ? s.teamQuality
+        : heldTalk?.kind === 'freeagency' && heldTalk.window.offers[0].quality > 0 ? heldTalk.window.offers[0].quality
+        : sport.rollTeamQuality(null, keyedRng(`restore-team:${sport.slug}:${summerCareerKey(loaded)}:${loaded.team}:${loaded.year}`));
+      setTeamQuality(quality);
       setMarketTalk(heldTalk);
       extDeclinedRef.current = heldTalk?.kind === 'extension' && heldTalk.declined;
       if (heldTalk && !(heldTalk.kind === 'extension' && heldTalk.declined)) {
@@ -581,7 +602,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
           setPhase('event');
           return;
         }
-        const tq = sport.rollTeamQuality(s.teamQuality, Math.random, loaded);
+        const tq = sport.rollTeamQuality(quality, Math.random, loaded);
         setTeamQuality(tq);
         persist(loaded, 'season', tq);
       }
@@ -854,20 +875,21 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     return requesting || Boolean(currentBullpen || currentTandem || currentPassingDown || currentQbRun || currentBatting || currentRest);
   };
 
+  const lastPlayingYear = (c: CareerState) => isFarewellSeason(c.retirement, c.year) || seasonAheadIsLast(c, sport.shouldRetire);
+
   const playSeason = () => {
     playedRef.current = null;
     if (pendingCampSave.current || (career && teamQuality != null && rotation?.held(career)
       && !rotation.view(career, teamQuality)?.roleAfter)) return;
     if (!career || teamQuality == null || practiceOpen || tradeSaveMoved || teamPlanSaveChanged(false) || careerSaveMoved(true)) return;
-    /* Round 195: a played season counts as playing TODAY, the Round 159
-       soccer rule reaching the American careers. Unscored on purpose: the
-       scored completion stays the retirement legacy. */
+    /* Round 195: mark today’s play. Only retirement scores the legacy. */
     recordActivity(`/${sport.gameSlug}`);
     const c: CareerState = JSON.parse(JSON.stringify(career));
 
     // Round 56: an indefinite suspension costs the whole season. It still
     // counts as a year of your life, so you age, decline and lose the money.
     if ((c.suspendedSeasons ?? 0) > 0) {
+      delete c.oneYearSigning;
       c.suspendedSeasons = (c.suspendedSeasons ?? 0) - 1;
       const banned: SeasonLine = sport.suspendedLine(c);
       c.seasons.push(banned);
@@ -921,13 +943,14 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
       /* Round 1039: a farewell season's market offers one year. Cut after the
          build, so the draws are the same ones. */
       const fa = sport.buildFaWindow(c, teamQuality, Math.random);
-      setMarketTalk(openMarketFreeAgency(c, sport.slug, isFarewellSeason(c.retirement, c.year) ? oneYearWindow(fa) : fa));
+      setMarketTalk(openMarketFreeAgency(c, sport.slug, lastPlayingYear(c) ? oneYearWindow(fa) : fa));
       setPhase('freeagency');
       persist(c, 'freeagency', teamQuality);
       return;
     }
 
     /* Round 182: every season starts with a camp, and camps have losers. */
+    delete c.oneYearSigning;
     const campNote = rotation?.held(c) ? rotation.annual(c, teamQuality, Math.random) : sport.campBattle(c, teamQuality, Math.random);
     const programmePreparation = prepareUsCareerProgramme(c, sport.slug);
     const { line, notes } = sport.simSeason(c, teamQuality, Math.random, inSeasonRating, programmePreparation);
@@ -1114,7 +1137,11 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     } catch { return; }
     const window = contact.contact(career, held.window, team, teamQuality);
     if (window === held.window) return;
-    setMarketTalk({ ...held, window });
+    // Preserve any older offers exactly as quoted. Only the new contact
+    // needs the current season limit.
+    const incoming = window.offers[held.window.offers.length];
+    setMarketTalk({ ...held, window: incoming && lastPlayingYear(career)
+      ? { ...window, offers: [...held.window.offers, { ...incoming, years: 1 }] } : window });
     persist(career, 'freeagency', teamQuality);
   };
 
@@ -1135,7 +1162,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     if (freeAgency) {
       const rng = keyedRng(`release-market:${summerCareerKey(next)}:${next.year}`);
       const window = sport.buildFaWindow(next, quality, rng);
-      setMarketTalk(openMarketFreeAgency(next, sport.slug, window));
+      setMarketTalk(openMarketFreeAgency(next, sport.slug, lastPlayingYear(next) ? oneYearWindow(window) : window));
       setPhase('freeagency');
     }
     persist(next, freeAgency ? 'freeagency' : 'season', quality);
@@ -1199,6 +1226,8 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     setMarketTalk(null);
     const c: CareerState = JSON.parse(JSON.stringify(career));
     const line = applyFaSigning(c, offer);
+    if (offer.years === 1) c.oneYearSigning = { year: c.year, team: c.team, salary: c.salary };
+    else delete c.oneYearSigning;
     /* Round 182: the new locker room has its own depth chart. A star walks
        in as the starter; a 78 joining a 91 contender can find out the ring
        chase costs him the huddle. */
@@ -1277,6 +1306,32 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     if (showConflict) refuseMovedSave();
     else setTradeSaveMoved(true);
     return true;
+  };
+
+  const closePanel = () => {
+    if (panel === 'news') reviewReturn.current = 'news';
+    setPanel('none');
+  };
+
+  const updateHeadlines = (restore: boolean) => {
+    if (!career || panel !== 'news' || pendingSave.current || careerSaveMoved(true)) return;
+    const current = career.headlines ?? [];
+    const archived = career.dismissedHeadlines ?? [];
+    if (restore ? !archived.length : !feed.length && !current.length) return;
+    const next = { ...career };
+    if (restore) {
+      next.headlines = [...current, ...archived].slice(0, MAX_HEADLINES);
+      delete next.dismissedHeadlines;
+    } else {
+      // Keep the newest reports available for undo, including the weekly
+      // lines that otherwise disappear when this tab closes.
+      next.dismissedHeadlines = [...new Set([...feed, ...current, ...archived])].slice(0, MAX_HEADLINES);
+      next.headlines = [];
+      setFeed([]);
+    }
+    focusNewsAction.current = true;
+    setCareer(next);
+    persist(next, phase, teamQuality);
   };
 
   /* Round 796: answering a rival choice writes it to the save at once and
@@ -1398,6 +1453,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     setDraftDay(null);
     consumedRivalryAction.current = null;
     setPanel('none');
+    setNewsTab('headlines');
     setRetiredReview(false);
     /* Since Round 1569 Start over is drawn on every screen, so two transient
        screens that render after the create check can be on screen here: the
@@ -1836,22 +1892,23 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     );
   }
 
-  /* ---------------- Round 85: tile drill-in screens (the tile rule) ----------------
-     Round 179: freeagency joins event in the guard, so an open panel can
-     never hide the market screen. */
-  if (phase !== 'freeagency' && (panel === 'news' || (panel !== 'none' && phase !== 'event'))) {
+  /* News can open and close while a market or offseason choice is pending.
+     Reading it leaves both the saved decision and the current phase alone. */
+  if (panel === 'news' || (panel !== 'none' && phase !== 'event' && phase !== 'freeagency')) {
     /* Round 796: karma joins the meters. The inbox has moved it since Round 521
        and the rival choice buttons now print it, so it has to be somewhere the
        player can see it move. A save that never answered a text reads 50. */
     const meters: [string, number][] = [['Morale', career.morale], ['Fanbase', career.fanbase], ['Health', career.health], ['Karma', career.karma ?? 50]];
     return withSaveStatus(
-      <div ref={panelRef} className="space-y-3">
+      <div ref={panelRef} className="space-y-3" onKeyDown={event => {
+        if (panel === 'news' && event.key === 'Escape' && !event.defaultPrevented && event.currentTarget.contains(event.target as Node)) {
+          event.preventDefault();
+          closePanel();
+        }
+      }}>
         <HubPanelHeader
           title={panel === 'bank' ? '\u{1F4B0} The Bank' : panel === 'stats' ? '\u{1F4CA} My Player' : panel === 'log' ? '\u{1F4DC} Career Log' : panel === 'trophies' ? '\u{1F3C6} Trophy Case' : panel === 'inbox' ? '\u{1F4F1} Inbox' : panel === 'dirty' ? '\u{1F4BC} Dirty money' : '\u{1F4F0} News Feed'}
-          onBack={() => {
-            if (panel === 'news') reviewReturn.current = 'news';
-            setPanel('none');
-          }}
+          onBack={closePanel}
         />
         {panel === 'bank' && (
           /* Round 469: the money app. Savings, the market, the statement and
@@ -1943,6 +2000,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
               {([['headlines', '📰 Paper'], ['fans', '📸 SocialGram'], ['rival', '🪞 Rival']] as const).map(([k, label]) => (
                 <button
                   key={k}
+                  aria-pressed={newsTab === k}
                   onClick={() => setNewsTab(k)}
                   /* Round 470: py-2, not py-1.5. Measured at 390 by 844
                      these three came out 117 by 29px, a shade under the 30px
@@ -1956,10 +2014,27 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
             </div>
             {newsTab === 'headlines' && (
               <div className="space-y-3">
+                <div ref={newsAction} className="flex flex-wrap gap-2">
+                  {!!(feed.length || career.headlines?.length) && (
+                    <button type="button" disabled={!!saveFailure} onClick={() => updateHeadlines(false)}
+                      className="min-h-11 flex-1 rounded-xl border border-border px-3 text-xs font-semibold disabled:opacity-50">
+                      Dismiss headlines
+                    </button>
+                  )}
+                  {!!career.dismissedHeadlines?.length && (
+                    <button type="button" disabled={!!saveFailure} onClick={() => updateHeadlines(true)}
+                      className="min-h-11 flex-1 rounded-xl border border-border px-3 text-xs font-semibold disabled:opacity-50">
+                      Restore headlines ({career.dismissedHeadlines.length})
+                    </button>
+                  )}
+                </div>
+                {!!(feed.length || career.headlines?.length || career.dismissedHeadlines?.length) &&
+                  <p className="text-xs text-muted-foreground">You can restore up to {MAX_HEADLINES} recent reports. New reports take priority.</p>}
                 <div className="rounded-2xl border border-border bg-card p-3">
                   <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">This week</p>
                   {feed.length === 0 ? (
-                    <p className="py-4 text-center text-xs text-muted-foreground">Quiet week. Play a season and the headlines write themselves.</p>
+                    <p role="status" className="py-4 text-center text-xs text-muted-foreground">{career.dismissedHeadlines?.length
+                      ? 'Headlines dismissed. New reports will still appear here.' : 'Quiet week. Play a season and the headlines write themselves.'}</p>
                   ) : (
                     <div className="space-y-1.5 text-xs text-muted-foreground">
                       {feed.map((n, i) => <p key={i} className="rounded-lg bg-background px-2 py-1.5">{n}</p>)}
@@ -1988,6 +2063,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
             {newsTab === 'rival' && (
               <RivalCard rival={career.rival} myName={career.name} teamLabel={sport.teamLabelOf(career.rival?.team ?? '', career.eraId)} ringWord={sport.ringWord} />
             )}
+            <button type="button" onClick={closePanel} className="min-h-11 w-full rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground">Close news</button>
           </div>
         )}
         {panel === 'inbox' && (
@@ -2147,6 +2223,9 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
         </div>
       ) : phase === 'freeagency' && faWindow ? (
         <div ref={revealRef}>
+          {lastPlayingYear(career) && <p role="status" className="mb-2 rounded-xl border border-gold/40 px-3 py-2 text-sm">
+            This is your final season. Only this year's salary counts toward your earnings.
+          </p>}
           {tradeReceipt && <p className="mb-2 rounded-lg border border-border px-3 py-2 text-sm" role="status">{tradeReceipt}</p>}
           <FreeAgencyPanel window={faWindow} sportNoun={sport.faSportNoun} talkLine={talkLine} onPush={pushFa} onSign={signFa} wheel={marketTalk?.wheel} onWheelContinue={acknowledgeMarket} compare reviewSigning={sport.slug === 'nba' || sport.slug === 'nfl'} odds={faWindow.offers.map((_, index) => freeAgencyMarketProbabilities(faWindow, index, sport.faPushArgs(career, Math.random)))}
             contact={sport.freeAgencyContact ? { teams: sport.freeAgencyContact.teams(career), chance: faLeverage(sport.faPushArgs(career, Math.random)), onContact: contactFaTeam } : undefined} />
@@ -2197,6 +2276,9 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
             <p className="mb-2 text-xs text-muted-foreground">
               Last season: {statLine(lastLine, career.pos)} · {lastLine.teamResult}
             </p>
+          )}
+          {career.contractYears <= 0 && !(career.suspendedSeasons ?? 0) && (
+            <p className="mb-2 text-sm font-semibold text-foreground">Your deal has expired. Play opens free agency so you can choose a team before the season starts.</p>
           )}
           <button
             ref={careerEntryButton}
