@@ -53,7 +53,8 @@ async function mountCareer(c: CareerState) {
 }
 async function openPlan() {
   fireEvent.click(screen.getByRole('button', { name: /^Sell/ }));
-  fireEvent.click(await screen.findByRole('button', { name: /^Loan plan/ }));
+  // The first Sell visit fetches the loan planner through React.lazy.
+  fireEvent.click(await screen.findByRole('button', { name: /^Loan plan/ }, { timeout: 10_000 }));
 }
 /** waitAWeek is the unemployment action. This drives the actual club calendar and its report. */
 async function advanceCalendarEntry() {
