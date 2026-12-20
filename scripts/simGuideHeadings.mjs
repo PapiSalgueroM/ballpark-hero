@@ -172,6 +172,21 @@ function reviewedGuideSentences(route, part, sentences) {
     'The Giants open at 54, because a starter on injured reserve still counts, so a Giants GM owes one cut before Week 1.',
     'The Giants start at 54 because the opening snapshot includes a reserve-listed starter on the game roster. A Giants GM needs one preseason cut before Week 1.',
   ));
+  // Historical league swaps change the setup instructions in this edition.
+  // Verify both originals before replacing them, like the reviewed rules.
+  if (route === '/club-manager' && part === 'howToPlay') {
+    const revisions = new Map([
+      ["In today's world, the World editor tile on the nation step lets you rebuild the map before you pick: tap a club, then tap the club in another league it swaps with. Every move is a swap, so every league keeps its real size, its fixtures and its places, and you can make as many as you like, from one club to a whole super league.",
+        "Open World editor on the nation screen before you take a job. Choose a club, then a club in another league. They swap places and keep their squads. Each league keeps its size and qualification places. The game generates a new fixture list."],
+      ["Example: swap Celtic with Brentford and take Celtic. You play a full Premier League season and the FA Cup, Brentford play in Scotland, and both boards judge their club against its new league, so Brentford are asked to win the Scottish Premiership and Celtic are asked to stay up. Your first season's Europe goes to the clubs who really qualified last season, wherever they play now; after that your edited tables decide it, and the edited leagues promote and relegate where that is played. Reset puts the real world back.",
+        "In the current edition, swap Celtic with Brentford to play a Premier League season and the FA Cup with Celtic. Brentford play in Scotland. First-season European places follow the original qualifiers where known. Later seasons use your results. Reset the editor before kickoff to restore the original leagues."],
+    ]);
+    for (const original of revisions.keys()) {
+      if (sentences.filter(s => s === original).length !== 1) abort('Expected one original world editor instruction');
+    }
+    return [...sentences.map(s => revisions.get(s) ?? s),
+      "In the 2005, 2010, 2015 and 2020 editions you can swap clubs across the five historical leagues. Move Arsenal to the Bundesliga in exchange for Bayern Munich and Arsenal face 17 opponents home and away. Your board compares you with your new rivals."];
+  }
   if (route === '/club-manager' && part === 'rules') return [...sentences.map(line => line.replace(
     "The promotion playoffs, Serie B's playout and the French barrages aren't played, so it's a straight swap.",
     "New careers starting in Spain in the current era promote the top two directly. Third plays sixth and fourth plays fifth. The semifinal winners play for the third spot. Each tie has two legs. The higher finisher hosts the return and advances if the aggregate stays level after extra time. New French careers in the current era include the Ligue 1 barrage. Earlier saves retain their original format. Serie B uses a direct exchange.",
