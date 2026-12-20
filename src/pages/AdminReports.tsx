@@ -9,7 +9,7 @@ import { ReopenReport } from '@/components/admin/ReopenReport';
 import { ReportDuplicates } from '@/components/admin/ReportDuplicates';
 import { ReportReview } from '@/components/admin/ReportReview';
 import { ReportOverview } from '@/components/admin/ReportOverview';
-import { soccerProgressSummary } from '@/lib/soccerProgressSummary';
+import { gameScreenSummary } from '@/lib/gameScreenSummary';
 import { groupFooterReports } from '@/lib/reportOverview';
 import { reportReason } from '@/lib/reportReasons';
 import { cn } from '@/lib/utils';
@@ -300,7 +300,7 @@ const AdminReports = () => {
       if (reportType !== 'all' && report.description.startsWith('Idea:') !== (reportType === 'ideas')) return false;
       if (emailStatusFilter !== 'all' && emailStatusOf(report.emailed) !== emailStatusFilter) return false;
       if (words.length === 0) return true;
-      const progress = soccerProgressSummary(report.game_type, report.game_context);
+      const progress = gameScreenSummary(report.game_type, report.game_context);
       const text = [
         progress?.heading, progress?.details,
         report.description, report.game_type, report.id, report.assigned_to, report.admin_note, report.fix_ref, report.verified_build, report.duplicate_of, JSON.stringify(report.game_context),
@@ -567,7 +567,7 @@ const AdminReports = () => {
             {visible.map((report) => {
               const status = statusOf(report);
               const priority = priorityOf(report);
-              const progress = soccerProgressSummary(report.game_type, report.game_context);
+              const progress = gameScreenSummary(report.game_type, report.game_context);
               const email = EMAIL_STATES[emailStatusOf(report.emailed)];
               const closed = isClosed(status);
               const draft = draftOf(report);
@@ -629,7 +629,7 @@ const AdminReports = () => {
                   )}
                 </div>
                 <p className="text-sm text-foreground break-words">{report.description}</p>
-                {progress && <section aria-label="Soccer Career progress" className="mt-2 rounded-lg border border-border bg-background px-3 py-2 text-xs">
+                {progress && <section aria-label={progress.title} className="mt-2 rounded-lg border border-border bg-background px-3 py-2 text-xs">
                   <p className="font-semibold">{progress.heading}</p>
                   {progress.details && <p className="mt-1 leading-relaxed text-muted-foreground">{progress.details}</p>}
                 </section>}

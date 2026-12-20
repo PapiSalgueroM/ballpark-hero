@@ -7,6 +7,18 @@ const RESERVED = new Set(['path', 'date', 'submittedAt', 'source', 'diagnostics'
 let readClubManagerReport: (() => Record<string, unknown>) | undefined;
 let readSoccerProgress: (() => Record<string, unknown>) | undefined;
 
+type ScreenGame = 'squad-deal' | 'aussie-rules-manager';
+type ScreenReader = () => Record<string, string | number | boolean | undefined>;
+const screens = new Map<string, ScreenReader>();
+
+// Do not read on mount or collect events. Only the matching screen can
+// supply a snapshot, and only at submission with game details enabled.
+export function registerGameScreenReport(game: ScreenGame, read: ScreenReader) {
+  const path = '/' + game;
+  screens.set(path, read);
+  return () => { if (screens.get(path) === read) screens.delete(path); };
+}
+
 export function registerSoccerProgressReport(reader: () => Record<string, unknown>) {
   readSoccerProgress = reader;
   return () => { if (readSoccerProgress === reader) readSoccerProgress = undefined; };
@@ -42,6 +54,10 @@ export function buildReportContext(
   }
   if (!otherGame && /^\/soccer-career\/?$/.test(window.location.pathname) && readSoccerProgress) {
     try { gameContext = { ...gameContext, soccerProgress: readSoccerProgress() }; } catch { /* Leave the report usable if the career cannot be read. */ }
+  }
+  const readScreen = !otherGame && screens.get(window.location.pathname.replace(/\/$/, ''));
+  if (readScreen) {
+    try { gameContext = { ...gameContext, gameScreen: readScreen() }; } catch { /* The report still works if the game failed. */ }
   }
   let shortened = false;
   const compact = (value: unknown, depth = 0): unknown => {

@@ -1,4 +1,5 @@
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { registerGameScreenReport } from '@/lib/reportContext';
+import { useLayoutEffect, useState, useCallback, useEffect, useRef } from 'react';
 import { Player } from '@/types/game';
 import {
   Formation, FORMATIONS, Era, MEMES, EXTRA_DEALS, ExtraOption,
@@ -48,6 +49,7 @@ export function useSquadDeal() {
   const offeredRef = useRef<Set<string>>(new Set());
   const counterUsed = useRef(false);
   const request = useRef(0);
+  const lastAction = useRef<'openPosition' | 'keepCase' | 'selectCase' | 'reveal' | 'requestOffer' | 'counter' | 'reject' | 'accept' | 'finishCase'>();
   const [draftError, setDraftError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -56,6 +58,7 @@ export function useSquadDeal() {
   }, []);
 
   const startDraft = useCallback(async () => {
+    lastAction.current = undefined;
     const attempt = ++request.current;
     setPhase('loading');
     setDraftError(null);
@@ -115,6 +118,7 @@ export function useSquadDeal() {
     const used = new Set(squad.filter((p): p is Player => !!p).map(p => p.name));
     const eligible = availableDealPlayers(pool, formation.slots, squad, idx);
     if (!eligible.length) return;
+    lastAction.current = 'openPosition';
     setSlotPool(eligible);
     setCandidates(buildCandidates(eligible, formation.slots[idx], used, memesPool));
     setKeptIdx(null); setEliminated([]); setSelected([]); setRoundIdx(0); setOffer(null); setWithdrawnOffer(null);
@@ -136,19 +140,25 @@ export function useSquadDeal() {
 
   const pickBox = (idx: number) => {
     if (slotPhase !== 'pickBox') return;
+    if (activeSlot === null || !candidates[idx]) return;
+    lastAction.current = 'keepCase';
     setKeptIdx(idx);
     setSlotPhase(scheduleFor(candidates.length).length ? 'selecting' : 'final');
   };
   const toggleSelect = (idx: number) => {
     if (slotPhase !== 'selecting' || idx === keptIdx || eliminated.includes(idx)) return;
+    if (!candidates[idx]) return;
+    lastAction.current = 'selectCase';
     setSelected(prev => prev.includes(idx) ? prev.filter(i => i !== idx) : (prev.length >= opensThisRound ? prev : [...prev, idx]));
   };
   const reveal = () => {
     if (slotPhase !== 'selecting' || selected.length !== opensThisRound) return;
+    lastAction.current = 'reveal';
     setEliminated(prev => [...prev, ...selected]); setSelected([]); setSlotPhase('revealed');
   };
   const requestOffer = () => {
     if (slotPhase !== 'revealed' || activeSlot === null) return;
+    lastAction.current = 'requestOffer';
     const elim = new Set(eliminated);
     const unopened = candidates.filter((_, i) => !elim.has(i));
     const used = new Set(squad.filter((p): p is Player => !!p).map(p => p.name));
@@ -165,7 +175,11 @@ export function useSquadDeal() {
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => { setOffer(o); setBankerCalling(false); }, 1100);
   };
-  const acceptDeal = () => { if (slotPhase === 'offer' && offer) assignPlayer(offer); };
+  const acceptDeal = () => {
+    if (slotPhase !== 'offer' || !offer || activeSlot === null || bankerCalling) return;
+    lastAction.current = 'accept';
+    assignPlayer(offer);
+  };
   const picked = squad.filter((p): p is Player => !!p);
   const counter = activeSlot !== null && slotPhase === 'offer' && offer && !counterUsed.current ? bankerChemistryCounter(
     slotPool, formation.slots[activeSlot], picked, offer,
@@ -173,13 +187,15 @@ export function useSquadDeal() {
   ) : null;
   const counterForChemistry = () => {
     if (!counter || !offer || counterUsed.current) return;
+    lastAction.current = 'counter';
     counterUsed.current = true;
     offeredRef.current.add(counter.name);
     setWithdrawnOffer(offer);
     setOffer(counter);
   };
   const rejectDeal = () => {
-    if (slotPhase !== 'offer') return;
+    if (slotPhase !== 'offer' || !offer || activeSlot === null || bankerCalling) return;
+    lastAction.current = 'reject';
     setOffer(null);
     setWithdrawnOffer(null);
     const nr = roundIdx + 1;
@@ -188,6 +204,8 @@ export function useSquadDeal() {
   };
   const pickFinal = (idx: number) => {
     if (slotPhase !== 'final' || eliminated.includes(idx)) return;
+    if (activeSlot === null || !candidates[idx]) return;
+    lastAction.current = 'finishCase';
     assignPlayer(candidates[idx]);
   };
 
@@ -251,6 +269,17 @@ export function useSquadDeal() {
     if (timer.current) clearTimeout(timer.current);
     setPhase('config'); setSquad([]); setActiveSlot(null); setResult(null); setExtrasChosen({});
   };
+
+  useLayoutEffect(() => registerGameScreenReport('squad-deal', () => ({
+    phase, era, topic, formation: formation.name, filled: picked.length,
+    ...(phase === 'config' && { loadError: !!draftError, unavailable: !!playableTopics && !playableTopics.includes(topic) }),
+    ...(phase === 'draft' && { action: lastAction.current, counterUsed: counterUsed.current }),
+    ...(phase === 'draft' && activeSlot !== null && {
+      slot: activeSlot + 1, step: slotPhase, cases: candidates.length, opened: eliminated.length,
+      selected: selected.length, calling: bankerCalling,
+    }),
+    ...(phase === 'extras' && { step: allExtrasChosen ? 'complete' : extraStage, extras: Object.keys(extrasChosen).length }),
+  })));
 
   const finalIndices = candidates.map((_, i) => i).filter(i => !eliminated.includes(i));
 

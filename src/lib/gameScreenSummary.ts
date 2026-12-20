@@ -1,0 +1,63 @@
+import { soccerProgressSummary } from './soccerProgressSummary';
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  !!value && typeof value === 'object' && !Array.isArray(value);
+const label = (key: unknown, labels: Record<string, string>) =>
+  typeof key === 'string' && Object.prototype.hasOwnProperty.call(labels, key) ? labels[key] : undefined;
+function between(value: unknown, min: number, max: number): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
+}
+
+const draftActions = {
+  openPosition: 'Opened position', keepCase: 'Kept case', selectCase: 'Changed selection', reveal: 'Revealed cases',
+  requestOffer: 'Called banker', counter: 'Requested chemistry counter', reject: 'Rejected offer', accept: 'Accepted offer',
+  finishCase: 'Picked final case',
+};
+const managerActions = {
+  lineup: 'Edit lineup', keepLineup: 'Keep lineup', autoLineup: 'Auto lineup', carryLineup: 'Carry over lineup',
+  prepare: 'Prepare', play: 'Play quarter', playMatch: 'Play match', swap: 'Interchange',
+  planHalftime: 'Book half-time change', cancelHalftime: 'Cancel half-time change', next: 'Continue',
+  simWeek: 'Simulate week', tradePick: 'Trade pick', delist: 'Delist', pick: 'Pick prospect', draftAuto: 'Auto draft',
+};
+
+// Incoming context can be absent, old or malformed. Keep unknown values
+// in the original details and only interpret codes that the game emits.
+export function gameScreenSummary(game: string, context: unknown) {
+  const career = soccerProgressSummary(game, context);
+  if (career) return { ...career, title: 'Soccer Career progress' };
+  if (!isObject(context) || !isObject(context.gameScreen) || typeof context.path !== 'string') return null;
+  const path = context.path.replace(/\/$/, '');
+  const s = context.gameScreen;
+  const details: string[] = [];
+  if (path === '/squad-deal' && ['squad-deal', 'Squad Deal', 'site'].includes(game)) {
+    const phase = label(s.phase, { config: 'Setup', loading: 'Loading players', draft: 'Draft', extras: 'Extras', done: 'Results' });
+    if (!phase) return null;
+    if (s.loadError === true) details.push('Draft could not start');
+    if (s.unavailable === true) details.push('Topic unavailable');
+    if (between(s.filled, 0, 11)) details.push(`${s.filled}/11 positions filled`);
+    if (s.phase === 'draft') {
+      if (between(s.slot, 1, 11)) details.push(`Slot ${s.slot}`);
+      if (between(s.opened, 0, 10) && between(s.cases, s.opened, 10)) details.push(`${s.opened}/${s.cases} cases opened`);
+      const action = label(s.action, draftActions);
+      if (action) details.push(action);
+      if (s.calling === true) details.push('Waiting for banker');
+    }
+    if (s.phase === 'extras' && between(s.extras, 0, 5)) details.push(`${s.extras}/5 chosen`);
+    return { title: 'Squad Deal progress', heading: `Squad Deal · ${phase}`, details: details.join(' · ') };
+  }
+  if (path !== '/aussie-rules-manager' || !['aussie-rules-manager', 'Aussie Rules Manager', 'site'].includes(game)) return null;
+  const mode = label(s.mode, { league: 'Full league', legacy: 'Ten-round league' });
+  const phase = label(s.phase, {
+    menu: 'Club selection', prepare: 'Preparation', quarter: 'Quarter', break: 'Break', report: 'Full time',
+    complete: 'Season complete', seasonOver: 'Season complete', summer: 'Summer', draft: 'Draft',
+  });
+  if (!mode || !phase) return null;
+  if (between(s.season, 1, 9999)) details.push(`Season ${s.season}`);
+  if (between(s.round, 1, s.mode === 'league' ? 23 : 10)) details.push(`Round ${s.round}`);
+  if (between(s.finalsWeek, 1, 5)) details.push(`Finals week ${s.finalsWeek}`);
+  if (between(s.quartersPlayed, 0, 4)) details.push(`${s.quartersPlayed}/4 quarters played`);
+  const action = label(s.action, managerActions);
+  if (action && typeof s.applied === 'boolean') details.push(s.applied ? action : `${action} did not apply`);
+  if (s.saveNotice === true) details.push('Storage notice shown');
+  return { title: 'Aussie Rules Manager progress', heading: `${mode} · ${phase}`, details: details.join(' · ') };
+}
