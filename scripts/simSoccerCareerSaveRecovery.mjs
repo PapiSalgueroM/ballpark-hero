@@ -20,12 +20,30 @@ const test = 'src/test/soccerCareerSaveRecovery.test.tsx';
 // Extra page journeys ship independently. Require every declared journey to
 // execute in the clean run and again in both fault runs.
 const testSource = fs.readFileSync(path.join(root, test), 'utf8');
-const journeys = [
+const companionJourneys = [
   'shows the retained save in the career content while keeping the season action available',
   'chooses a development branch and next-season schedule on the career page, then restores both from storage',
   'keeps a signed permanent transfer through reload and records the next season at the new club',
-  'shows the confirmed club goals in the summary and record book after reloading a seeded senior season',
 ].filter(name => testSource.includes(name));
+// Treat decision recovery as a complete suite, including when its
+// component is installed without all the other career extensions.
+const recoveryJourneys = fs.existsSync(path.join(root, 'src/lib/soccerDecisionRecovery.ts')) ? [
+  'keeps a 2012 transfer window playable beside broken optional loans without unlocking Next Season',
+  'keeps a damaged non-list out of a transfer window, with a normal stay decision',
+  'requests replacement academy offers once, retaining the trial and requiring a signature after reload',
+  'opens the normal transfer decision for an empty event queue without replaying the season',
+  'uses the exact appeal draw, collects the ban once and resumes the next card after reload',
+  'keeps a recorded win and any earlier suspension without a second draw',
+  'never fabricates a disciplinary result from an absent, inconsistent or unrelated receipt',
+  'attaches just the current decision to either report when allowed and drops it on unmount',
+  'distinguishes a damaged loan list, a missing transfer window and a write warning',
+  'uses ordinary report exits only for missing reports',
+  'blocks screen recovery when a current-version backup cannot be verified',
+  'cannot bypass a real event, contract or window and preserves any existing response',
+  'explains owner recruitment, keeps the choice across reload and applies it only on Next Owner Season',
+  'shows the confirmed club goals in the summary and record book after reloading a seeded senior season',
+] : [];
+const journeys = [...companionJourneys, ...recoveryJourneys];
 const focusedCases = 59 + journeys.length;
 const controlParent = path.join(root, '.sim-control');
 fs.mkdirSync(controlParent, { recursive: true });
