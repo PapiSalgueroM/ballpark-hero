@@ -169,7 +169,8 @@ import { useArrivalTop } from '@/hooks/useArrivalTop';
 import { TournamentCard, InternationalHistoryTile } from "@/components/soccer-career/InternationalPanel";
 import { beatStyle, debutMomentKey, legacyMomentKey, rivalryMomentKey, settleLoadedMoments, useCareerMoment } from "@/components/soccer-career/careerMoments";
 import { decodeSoccerCareerSave, isSoccerCareerSave, isSavedClubVerdictOffer, offersInIncompleteWindow, serializeSoccerCareerSave, SOCCER_CAREER_SAVE_VERSION, UnsupportedSoccerCareerSaveVersion } from '@/lib/soccerCareerSave';
-import { emptyDecision, needsDecisionCopy, optionalLoans, recoverEmptyDecision } from '@/lib/soccerDecisionRecovery';
+import { registerSoccerProgressReport } from '@/lib/reportContext';
+import { emptyDecision, needsDecisionCopy, optionalLoans, recoverEmptyDecision, soccerProgressReport } from '@/lib/soccerDecisionRecovery';
 import { reloadToRetryChunk } from '@/lib/freshBuild';
 import { readSeasonMoments } from '@/lib/season/momentsSave';
 /* Round 1045: the Season Centre loads only when a person presses for it, and
@@ -1063,6 +1064,12 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     return ack;
   }, [career, saveKey, sourceIsCurrent, checkSaveMoved]);
   const [admittedSave, setAdmittedSave] = useState(false);
+  useLayoutEffect(() => {
+    if (!career) return;
+    return registerSoccerProgressReport(() => soccerProgressReport(career,
+      saveMoved ? 'moved' : migrationCopyFailed ? 'backup failed' : saveFailed ? 'write failed' : admittedSave ? 'ready' : 'loading',
+      clubs.length > 0));
+  }, [career, saveMoved, migrationCopyFailed, saveFailed, admittedSave, clubs.length]);
   useEffect(() => { setAdmittedSave(!!saveCurrentCareer()); }, [saveCurrentCareer]);
   useEffect(() => {
     if (career && saveFailed && !saveMoved) {
@@ -3985,7 +3992,9 @@ function GameScreen({ career, clubs, resumeGame, onRecoverDecision, onNextSeason
               <h2 className="font-bold">{missingDecision} unavailable</h2>
               <p className="text-sm text-muted-foreground">{career.phase === "contract_offer"
                 ? "This save has no first contract offers. Request new offers for the same academy year, then pick a club to start your senior career."
-                : "This save has no details for this screen. Continue from the same season or check Career saves for an earlier copy."}</p>
+                : career.phase === "red_card_appeal_result"
+                  ? "We’ll check the saved appeal draw. If the ruling can’t be verified, your existing suspension stays unchanged and you can continue with the remaining decisions."
+                  : "This save has no details for this screen. Continue from the same season or check Career saves for an earlier copy."}</p>
               <div className="flex flex-wrap gap-2">
                 <Button className="min-h-11" disabled={!onRecoverDecision || !clubs.length} onClick={onRecoverDecision}>
                   {career.phase === "contract_offer" ? "Request new offers" : "Continue career"}
@@ -4130,7 +4139,7 @@ function GameScreen({ career, clubs, resumeGame, onRecoverDecision, onNextSeason
           )}
 
           {/* OVERLAY: Red Card Appeal Result */}
-          {career.phase === "red_card_appeal_result" && career.pendingAppealResult && (
+          {career.phase === "red_card_appeal_result" && !missingDecision && career.pendingAppealResult && (
             <div className="rounded-xl border-2 border-red-500/60 bg-gradient-to-b from-red-500/15 to-transparent p-6 space-y-4 text-center">
               <div className="text-5xl">{career.pendingAppealResult.success ? "✅" : "❌"}</div>
               <h3 className="text-xl font-black tracking-tight">
@@ -4299,6 +4308,8 @@ function GameScreen({ career, clubs, resumeGame, onRecoverDecision, onNextSeason
             </div>
           )}
           {career.phase === "transfer_window" && <div ref={setTransferNoticeTarget} data-transfer-save-notice="" className="empty:hidden" />}
+          {(missingDecision || ["contract_offer", "random_events", "red_card_appeal_result"].includes(career.phase)) &&
+            <div ref={setTransferNoticeTarget} data-career-save-notice="" className="empty:hidden" />}
 
           {/* Club card */}
           {(career.phase === "youth" || career.phase === "playing" || career.phase === "retired") && (

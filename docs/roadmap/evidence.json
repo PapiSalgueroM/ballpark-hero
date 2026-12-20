@@ -42,12 +42,19 @@
   },
   {
     "ids": [
-      "X116.3",
-      "X116.4"
+      "X116.3"
     ],
     "state": "Partial",
     "evidence": "src/test/reportDetails.test.tsx",
     "detail": "Category prompts ask for steps, expected outcome and relevant details. NFL Connect 4 reports can attach the refused turn and clues. Test report coverage on each game."
+  },
+  {
+    "ids": [
+      "X116.4"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/adminReportSearch.test.tsx",
+    "detail": "With optional details enabled, a Soccer Career submission can show the active screen, season, pending counts and save warnings. Reviewers can search descriptions such as missing ruling. The summary cannot reproduce a lost save or provide a complete action history."
   },
   {
     "ids": [
@@ -60,12 +67,45 @@
   {
     "ids": [
       "D84.2",
-      "D84.3",
       "D84.4"
     ],
     "state": "Partial",
     "evidence": "src/test/soccerCareerSaveRecovery.test.tsx",
-    "detail": "Readable Soccer Career backups can be exported and restored into an empty slot. Recheck other games, incompatible versions and write failures individually."
+    "detail": "Soccer Career supports export, recovery and verified backup before repair. A missing appeal ruling can be reconstructed from its saved draw. Without proof, keep prior suspensions and outstanding decisions. Check other games and original affected devices."
+  },
+  {
+    "ids": [
+      "D01.3",
+      "D84.1",
+      "X003.5",
+      "X117.3"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/soccerCareerCopies.test.tsx",
+    "detail": "Soccer Career supports separate names for saves, independent copies and an empty destination before migration. Renaming preserves a backup. Verify the same protections in each remaining long-form game."
+  },
+  {
+    "ids": [
+      "D84.3",
+      "X117.1",
+      "X117.5",
+      "X003.4"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/soccerCareerCopies.test.tsx",
+    "detail": "Preview a Soccer Career archive, file, active career or checkpoint before writing. The preview identifies the format, next decision and score restrictions. A successful format check cannot guarantee every historical item is available."
+  },
+  {
+    "ids": [
+      "D84.5",
+      "D84.6",
+      "X003.3",
+      "X117.2",
+      "X117.4"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/soccerCareerAccountSaves.test.tsx",
+    "detail": "Soccer Career compares browser and account names, stage, season and recorded save times. Selecting a version checks the account revision and the local bytes. Test live account sync, additional devices and other games."
   },
   {
     "ids": [

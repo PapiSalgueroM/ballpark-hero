@@ -1,5 +1,6 @@
 /* Remote-only actual-route proof for the Soccer Career panel nesting repair. */
 import assert from 'node:assert/strict';
+import { captureShippedFonts, shippedFontSources } from './lib/captureShippedFonts.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -31,7 +32,7 @@ function hashes(relative) {
   }
   return result;
 }
-const held = ['src', 'scripts/fixtures', 'index.html', 'package.json', 'package-lock.json', 'vite.config.ts', 'scripts/playSoccerHubGrid1089.mjs', 'scripts/lib/hostLikeServer.mjs', 'scripts/lib/offlineTransport.cjs', 'scripts/lib/playwrightLoader.mjs', '.github/workflows/soccer-hub-grid.yml'];
+const held = ['src', 'scripts/lib/captureShippedFonts.mjs', 'scripts/fixtures', 'index.html', 'package.json', 'package-lock.json', 'vite.config.ts', 'scripts/playSoccerHubGrid1089.mjs', 'scripts/lib/hostLikeServer.mjs', 'scripts/lib/offlineTransport.cjs', 'scripts/lib/playwrightLoader.mjs', '.github/workflows/soccer-hub-grid.yml'];
 const sourceBefore = hashes(held);
 const { build: bundle } = await import('esbuild');
 
@@ -88,21 +89,15 @@ if (process.argv.includes('--prepare-assets-only')) {
     Math.random = originalRandom; globalThis.Date = OriginalDate; globalThis.fetch = originalFetch;
     if (storageDescriptor) Object.defineProperty(globalThis, 'localStorage', storageDescriptor); else delete globalThis.localStorage;
   }
-  const sheets = [...fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').matchAll(/<link\s+href="(https:\/\/fonts\.googleapis\.com\/[^\"]+)"\s+rel="stylesheet"/g)].map(match => new URL(match[1]).href);
-  assert.equal(sheets.length, 1, 'Read the actual template font stylesheet');
+  json('asset-cache/shipped-fonts.json', shippedFontSources());
   const manifest = [];
   async function cache(url) {
-    assert(['https://fonts.googleapis.com', 'https://fonts.gstatic.com', 'https://flagcdn.com'].includes(new URL(url).origin));
+    assert.equal(new URL(url).origin, 'https://flagcdn.com');
     const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(20000), headers: { 'User-Agent': 'Mozilla/5.0 Chrome/131.0.0.0 Safari/537.36' } }); assert.equal(response.status, 200, url);
     const body = Buffer.from(await response.arrayBuffer()), hash = sha(body);
     fs.writeFileSync(path.join(CACHE, hash), body);
     manifest.push({ url, file: hash, sha256: hash, bytes: body.length, contentType: response.headers.get('content-type') });
     return body.toString('utf8');
-  }
-  for (const url of sheets) {
-    const css = await cache(url);
-    const payloads = new Set([...css.matchAll(/url\(\s*['"]?(https:\/\/fonts\.gstatic\.com\/[^)'"\s]+)/g)].map(match => match[1]));
-    assert(payloads.size > 0); for (const payload of payloads) await cache(payload);
   }
   // These are only countries actually present in the generated save and its text.
   for (const code of [...flagCodes].sort()) if (code !== 'gb-eng') for (const width of [20, 40, 80]) await cache(`https://flagcdn.com/w${width}/${code}.png`);
@@ -117,7 +112,9 @@ if (process.argv.includes('--prepare-assets-only')) {
 const fixtures = JSON.parse(fs.readFileSync(path.join(OUT, 'fixtures.json')));
 assert.deepEqual(JSON.parse(fs.readFileSync(path.join(OUT, 'preparation.json'))).sourceAfter, sourceBefore, 'Fixture generation and native run use identical actual source');
 assert.equal(fileSha(path.join(OUT, 'independent-engine.mjs')), fixtures.engineSha256);
+assert.deepEqual(JSON.parse(fs.readFileSync(path.join(CACHE, 'shipped-fonts.json'))), shippedFontSources());
 const assets = new Map(JSON.parse(fs.readFileSync(path.join(CACHE, 'manifest.json'))).map(row => {
+  assert.equal(new URL(row.url).origin, 'https://flagcdn.com');
   assert(/^[a-f0-9]{64}$/.test(row.file)); const body = fs.readFileSync(path.join(CACHE, row.file));
   assert.equal(sha(body), row.sha256); assert.equal(body.length, row.bytes); return [row.url, { ...row, body }];
 }));
@@ -205,6 +202,7 @@ try {
         const original = Element.prototype.scrollIntoView; Element.prototype.scrollIntoView = function(...args) { state.scrolls.push({ text: this.textContent?.slice(0, 100), args, now: Date.now() }); return original.apply(this, args); };
       });
       const page = await context.newPage();
+      const verifyFonts = captureShippedFonts(page, base);
       page.on('pageerror', error => row.errors.push({ message: error.message, stack: error.stack }));
       await page.clock.pauseAt(NOW);
       await page.goto(`${base}/soccer-career`, { waitUntil: 'networkidle' });
@@ -213,8 +211,9 @@ try {
         await document.fonts.ready;
         return Promise.all(['Inter', 'Space Grotesk'].flatMap(family => [400, 500, 600, 700].map(async weight => ({ family, weight, faces: (await document.fonts.load(`${weight} 16px "${family}"`)).map(face => ({ family: face.family, weight: face.weight, status: face.status })) }))));
       });
+      row.fontResponses = await verifyFonts();
       assert.equal(row.fonts.length, 8);
-      assert(row.fonts.every(font => font.faces.length > 0 && font.faces.every(face => face.family.replace(/^["']|["']$/g, '') === font.family && face.weight === String(font.weight) && face.status === 'loaded')), 'All eight actual requested font faces load with the declared family and weight');
+      assert(row.fonts.every(font => font.faces.length > 0 && font.faces.every(face => face.family.replace(/^["']|["']$/g, '') === font.family && (face.weight === String(font.weight) || face.weight === '400 700') && face.status === 'loaded')), 'All eight actual requested font faces load with the declared family and weight');
       await page.clock.runFor(256);
       const snapshot = () => page.evaluate(() => ({ storage: Object.fromEntries(Object.entries(localStorage).filter(([key]) => !key.startsWith('dukb-fence:')).sort()), session: Object.fromEntries(Object.entries(sessionStorage).sort()), rng: { seed: window.__hubGrid1089.seed, draws: window.__hubGrid1089.draws }, writes: structuredClone(window.__hubGrid1089.writes), inputs: structuredClone(window.__hubGrid1089.inputs), scrolls: structuredClone(window.__hubGrid1089.scrolls), now: Date.now(), scrollY }));
       const check = (name, value, evidence, structure = false) => {

@@ -5,6 +5,12 @@ const CONTEXT_LIMIT = 1500;
 const RESERVED = new Set(['path', 'date', 'submittedAt', 'source', 'diagnostics', 'contextTruncated']);
 
 let readClubManagerReport: (() => Record<string, unknown>) | undefined;
+let readSoccerProgress: (() => Record<string, unknown>) | undefined;
+
+export function registerSoccerProgressReport(reader: () => Record<string, unknown>) {
+  readSoccerProgress = reader;
+  return () => { if (readSoccerProgress === reader) readSoccerProgress = undefined; };
+}
 
 // Both report buttons use the currently mounted career only when the player submits.
 export function registerClubManagerReport(reader: () => Record<string, unknown>) {
@@ -33,6 +39,9 @@ export function buildReportContext(
   if (otherGame) gameContext = {};
   if (!otherGame && /^\/club-manager\/?$/.test(window.location.pathname) && readClubManagerReport) {
     try { gameContext = { ...gameContext, clubManagerSeason: readClubManagerReport() }; } catch { /* An unreadable career can still be reported. */ }
+  }
+  if (!otherGame && /^\/soccer-career\/?$/.test(window.location.pathname) && readSoccerProgress) {
+    try { gameContext = { ...gameContext, soccerProgress: readSoccerProgress() }; } catch { /* Leave the report usable if the career cannot be read. */ }
   }
   let shortened = false;
   const compact = (value: unknown, depth = 0): unknown => {

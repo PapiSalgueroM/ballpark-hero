@@ -21,6 +21,7 @@ The December 20 snapshot had 217 open submissions, including 100 new and 117 und
 Of the 45 submissions in that interval, six have proposed changes, 29 have related existing behavior, seven remain partial and three need reproduction details. The private local review also covers 155 earlier and 17 later open submissions. These are review labels. They do not certify live fixes. Historical reopening dates cannot be inferred from the current status.
 
 - [x] **Report forms** now let players omit browser diagnostics and game details. The box starts checked to preserve previous behavior. Both delivery paths respect the choice. Profile paths omit the user handle. The footer lets a player select a game without sending a different game's state. The privacy page describes the choice.
+- [x] **Soccer Career reports** can include the current screen, season, save warnings, data availability, pending counts and the state of an interrupted appeal or transfer. The admin list shows the symptoms above the original details. Search for phrases such as “missing ruling” or “damaged loan list”. The summary does not collect the save name, player identity, clubs, offer terms, outcomes or raw save.
 - [x] **NFL Connect 4** can supply the refused turn, side, outcome, both clues and a recognized roster name from the in-game report. The optional attachment excludes arbitrary answer text and validator messages. A new selection, success, skip or restart clears it. The original exact rejection remains unknown.
 - [x] **Admin review** can reopen a report with evidence. The database checks the previous fix, status and count, records the transition, clears verification and appends a private comment in one transaction. The queue can find reclosed reports. The migration also counts future reopening by older clients. It cannot restore past timestamps. The older workflow remains available before rollout.
 - [x] **Linked duplicates** keep both submissions, notes and private threads. Search for an original across games, confirm the link and follow it from either report. The database rejects cycles and chains. Reopening detaches the link and logs the change. Existing unlinked duplicates stay intact.
@@ -30,6 +31,10 @@ Of the 45 submissions in that interval, six have proposed changes, 29 have relat
 ## Gameplay under review
 
 **Soccer Career** now preserves a valid preview after a failed scouting calculation and offers a retry. Delayed timers can catch up and reduced motion goes directly to the result. The original device failure remains unconfirmed. During league replays, the match estimate follows only revealed events and time on the pitch. The recorded grade replaces it at full time. No previous result is rescored. Cup grades and a full interactive match remain open.
+
+**Career saves** can be named and copied in Soccer Career. A preview shows the save format, season, stage and public scoring restrictions before a player chooses an empty slot. Copies retain pending choices. Renames keep a backup and leave the original eligibility intact. The account view compares the name and progress of each career. Previewing a file or archive makes no writes. There is no way to reconstruct progress erased from every device and backup.
+
+**Next-season recovery** now covers a missing or unusable red-card appeal ruling. A matching saved draw reconstructs the result without running the decision again. A missing or contradictory draw leaves existing sanctions unchanged. The next card and club offers survive. Confirm the exact stuck saves separately and keep both reports open.
 
 **Ballon d’Or** scoring now includes players and career rivals who made an appearance at any club. A club’s internal strength rating previously blocked even major individual performances. In a regression case a 51-goal, 22-assist cup winner was excluded. The player now wins on 65 points against 42.5 without a bonus. A less developed player on the same draw scores 9.5 and finishes outside the top 30. Old ballots keep their recorded result and explanation.
 
@@ -48,7 +53,18 @@ The simulations use 26-year-olds rated 88–98. Club, year and season outcomes v
 
 **Club Manager** offers one board request per club each season. Choose extra transfer funds or short-term weekly wage room. Approval uses financial need, confidence and league performance against the opening target after five games. Larger requests cost five confidence points and smaller ones cost two, even on refusal. Preview and cancel for free. The saved receipt prevents a second payment. Wage support expires in summer while signed wages continue. The existing form adjustment uses up to five rated appearances and affects selection, match calculations and price without permanently inflating base ratings.
 
-## Local checks
+## Save recovery and mobile checks
+
+- [x] The Home launch checks passed at 320, 390, 430, 768 and 1440 pixels plus 720 pixels at double scale. With the compact layout shared between both branches, the first Daily card starts at 740 pixels on the two smallest screens. All three launch links tested with a keyboard still work.
+- [x] All 249 tests in 12 files passed in four groups on the combined branches. Coverage includes save recovery, copies, slot and account handling, contracts, checkpoints, receipts, report privacy and admin search. Several suites also appear in the earlier totals below.
+- [x] The combined app passed TypeScript and a production build with copy, rename, comparison and appeal recovery. After refining report details and moving the recovery notice into the page, checked the affected TypeScript files and their dependencies again.
+- [x] Ran [the save and appeal browser check](scripts/qa/soccerCareerCopyBrowser.mjs) at 360 and 1366 pixels on the production build and again with updated JavaScript. Tested file and archive preview, keyboard focus on cancel, independent contract signings, reload, one suspension, the next card and the original transfer window. The updated check also confirms the backup notice stays in the page without covering the saved careers.
+- [x] Tested the private admin summary at both widths with a fictional report. Searching for a missing ruling and queued events, then clearing the filter, preserved the report status. No live data was changed.
+- [x] Checked active Soccer Career ad placements at 390, 1280, 1366 and 1920 pixels using simulated requests. Opening a blocking dialog removed previously shown placements, and closing it did not request duplicate impressions. Repeated the 1920-pixel run separately after a click timeout during the build. Ad delivery and consent code are unchanged.
+- [x] Validated the regenerated roadmap against the December source and exercised the roadmap and private review at 360 and 1366 pixels. Individual evidence is recorded as partial wherever another game, real account or affected device still needs checking.
+- [ ] Verify the published experience, including recovery on the original devices, ad clearance, hosted workflow results and report delivery. Save-retry, contract-review and career-grid checks now expect bundled fonts. Check their complete browser runs in GitHub Actions.
+
+## Earlier local checks
 
 The following suites cover 315 distinct Vitest cases in 30 files across the two branch fixtures. This excludes the statistical ballot check, database assertions, browser work, NHL and copied-fault tests.
 

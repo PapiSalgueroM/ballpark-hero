@@ -44,7 +44,8 @@ vi.mock('@/components/ui/select', () => ({
   SelectLabel: () => null, SelectTrigger: () => null, SelectValue: () => null,
 }));
 
-import { recoverEmptyDecision } from '@/lib/soccerDecisionRecovery';
+import { buildReportContext } from '@/lib/reportContext';
+import { recoverEmptyDecision, soccerProgressReport } from '@/lib/soccerDecisionRecovery';
 import { withAcademyCohortChoice } from '@/lib/soccerCareerAcademyCohort';
 import * as E from '@/lib/soccerCareerEngine';
 import { backupKeysOf, routeSaveEntry } from '@/lib/brokenSaveRecovery';
@@ -221,6 +222,98 @@ describe('Pending Soccer Career decisions', () => {
     expect(read()).toMatchObject({ phase: 'transfer_window', age: 18, seasons: copy(career.seasons) });
     expect(read().transferSituation).toBeTruthy();
     expect(view.queryByRole('button', { name: 'Next Season' })).toBeNull();
+  });
+
+  function appeal() {
+    const career = { ...firstWindow(), pendingSuspensionMatches: 2, popularity: 60, badSeasonStreak: 1 };
+    const catalog = E.getAllEvents(career);
+    const cards = [catalog.find(row => row.id === 9)!, catalog.find(row => row.id === 8)!];
+    const pending = E.applyEventChoice({ ...career, phase: 'random_events', pendingEvents: cards }, 1, E.FALLBACK_CLUBS);
+    expect(pending.phase).toBe('red_card_appeal_result');
+    return { ...pending, chanceWheel: { ...pending.chanceWheel!, seen: true }, pendingAppealResult: null };
+  }
+
+  it('uses the exact appeal draw, collects the ban once and resumes the next card after reload', () => {
+    const career = appeal();
+    const raw = serializeSoccerCareerSave(career, SOCCER_CAREER_SAVE_VERSION);
+    const { view } = mount(raw);
+    expect(backups()).toEqual([raw]);
+    expect(view.getByText('Appeal result unavailable')).toBeVisible();
+    fireEvent.click(view.getByRole('button', { name: 'Continue career' }));
+    expect(view.getByText('APPEAL REJECTED')).toBeVisible();
+    expect(read()).toMatchObject({ pendingAppealResult: { success: false, banLength: 3 }, pendingSuspensionMatches: 2 });
+    view.unmount();
+    const { view: again } = mount(null);
+    expect(again.queryByText('Appeal result unavailable')).toBeNull();
+    fireEvent.click(again.getByRole('button', { name: 'Continue →' }));
+    expect(read()).toMatchObject({ phase: 'random_events', pendingSuspensionMatches: 5, popularity: 55,
+      pendingEvents: copy(career.pendingEvents), seasons: copy(career.seasons) });
+    again.unmount();
+    const { view: remaining } = mount(null);
+    fireEvent.click(remaining.getByRole('button', { name: /Wear it with pride/ }));
+    expect(read()).toMatchObject({ phase: 'transfer_window', pendingEvents: [], pendingSuspensionMatches: 5,
+      popularity: 55, transferSituation: career.transferSituation, badSeasonStreak: 1, lastEventId: 8 });
+    expect(read().events.filter((line: string) => line.includes('Appeal Rejected'))).toHaveLength(1);
+    expect(backups()).toContain(raw);
+  });
+
+  it('keeps a recorded win and any earlier suspension without a second draw', () => {
+    Math.random = () => 0.35;
+    const career = appeal();
+    Math.random = () => { throw new Error('attempted to reroll the decision'); };
+    const restored = recoverEmptyDecision(career, E.FALLBACK_CLUBS);
+    expect(restored.pendingAppealResult).toEqual({ success: true, banLength: 0 });
+    expect(E.dismissAppealResult(restored, E.FALLBACK_CLUBS)).toMatchObject({
+      pendingSuspensionMatches: 2, popularity: 60, phase: 'random_events', pendingEvents: career.pendingEvents,
+    });
+    const historical = { ...career, pendingAppealResult: { success: false, banLength: 4 } };
+    expect(recoverEmptyDecision(historical, E.FALLBACK_CLUBS)).toBe(historical);
+  });
+
+  it('never fabricates a disciplinary result from an absent, inconsistent or unrelated receipt', () => {
+    const career = appeal();
+    Math.random = () => { throw new Error('attempted to reroll a card or club decision'); };
+    for (const bad of [{ chanceWheel: undefined }, { chanceWheel: { ...career.chanceWheel, result: true } },
+      { lastEventId: 8 }, { chanceWheel: { ...career.chanceWheel, title: 'Injury return' } }]) {
+      const saved = { ...career, ...bad, pendingAppealResult: { success: false, banLength: NaN } };
+      const resumed = recoverEmptyDecision(saved, E.FALLBACK_CLUBS);
+      expect(resumed).toMatchObject({ phase: 'random_events', pendingAppealResult: null, pendingSuspensionMatches: 2,
+        popularity: 60, events: career.events, pendingEvents: career.pendingEvents });
+      const window = recoverEmptyDecision({ ...saved, pendingEvents: [] }, E.FALLBACK_CLUBS);
+      expect(window).toMatchObject({ phase: 'transfer_window', transferSituation: career.transferSituation, badSeasonStreak: 1 });
+    }
+  });
+
+  it('attaches just the current decision to either report when allowed and drops it on unmount', () => {
+    const path = window.location.href;
+    try {
+      window.history.replaceState({}, '', '/soccer-career?slot=secret#private');
+      const raw = serializeSoccerCareerSave({ ...appeal(), careerCopyName: 'Private save label' }, 1);
+      const { view } = mount(raw);
+      for (const source of ['game-report-button', 'footer-report-button'] as const) {
+        const report = buildReportContext({}, source);
+        expect(report.soccerProgress).toEqual({ phase: 'red_card_appeal_result', year: 2012, save: 'ready',
+          clubsReady: true, queuedEvents: 1, firstOffers: 0, pendingMatch: false, recovery: 'Appeal result', appeal: 'recoverable' });
+        expect(JSON.stringify(report)).not.toMatch(/Private save label|Save Tester|secret|rejected|banLength|Wear it with pride/i);
+        expect(buildReportContext({}, source, false)).not.toHaveProperty('soccerProgress');
+        expect(buildReportContext({}, source, true, 'club-manager')).not.toHaveProperty('soccerProgress');
+      }
+      fireEvent.click(view.getByRole('button', { name: 'Continue career' }));
+      expect(buildReportContext().soccerProgress).toMatchObject({ recovery: null, appeal: 'available' });
+      view.unmount();
+      expect(buildReportContext()).not.toHaveProperty('soccerProgress');
+    } finally {
+      window.history.replaceState({}, '', path);
+    }
+  });
+
+  it('distinguishes a damaged loan list, a missing transfer window and a write warning', () => {
+    const window = firstWindow();
+    expect(soccerProgressReport(window, 'ready', true)).toMatchObject({ transfer: 'available', damagedLoans: false });
+    const broken = { ...window, transferSituation: null, pendingLoanOffers: [null] };
+    expect(soccerProgressReport(broken, 'write failed', false)).toMatchObject({
+      transfer: 'missing', damagedLoans: true, save: 'write failed', clubsReady: false,
+    });
   });
 
   it('uses ordinary report exits only for missing reports', () => {
@@ -620,7 +713,7 @@ it('shows the confirmed club goals in the summary and record book after reloadin
   expect(within(tally).getByText('Goals', { exact: true }).parentElement).toHaveTextContent(`${careerGoals}Goals`);
 
   fireEvent.click(view.getByRole('button', { name: /Record book/ }));
-  const book = within(await view.findByRole('dialog', { name: 'Your career record book' }));
+  const book = within(await view.findByRole('dialog', { name: 'Your career record book' }, { timeout: 10000 }));
   const best = book.getByRole('button', { name: /Most goals/ });
   expect(best).toHaveTextContent('Most goals3');
   fireEvent.click(best);

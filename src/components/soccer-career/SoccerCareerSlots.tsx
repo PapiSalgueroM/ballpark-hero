@@ -1,5 +1,6 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { SoccerTransferNoticeTarget } from '@/components/BrokenSaveRestore';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -12,11 +13,13 @@ import { readSoccerCareerCheckpoint, restoreSoccerCareerCheckpoint, soccerCareer
 import { importSoccerCareerSave, readSoccerCareerFile, soccerCareerDownload } from '@/lib/soccerCareerPortable';
 import { isSoccerCareerSave, parseSoccerCareerSave } from '@/lib/soccerCareerSave';
 import { readSoccerCareerSavedAt, soccerCareerReceiptKey } from '@/lib/soccerCareerSaveReceipt';
+import { careerCopyDetails, previewCareerCopy, type CopySource } from '@/lib/soccerCareerCopies';
+import { SoccerCareerCopyDialog, RenameCareerDialog, type CopyRequest, type RenameRequest } from './SoccerCareerCopyDialog';
 import { getStorageTrouble } from '@/lib/safeStorage';
 
 type Checkpoint = NonNullable<ReturnType<typeof readSoccerCareerCheckpoint>>;
 type AvailableSlot = (
-  { kind: 'saved'; raw: string; playerName: string; club: string; age: number; savedAt: string | null }
+  { kind: 'saved'; raw: string; playerName: string; club: string; age: number; details: ReturnType<typeof careerCopyDetails>; savedAt: string | null }
   | { kind: 'unreadable'; raw: string }
   | { kind: 'empty'; raw: null }
 ) & { checkpoint: Checkpoint | null };
@@ -40,7 +43,7 @@ function readSlot(saveKey: string): SlotSummary {
     if (isSoccerCareerSave(parsed)) {
       const { playerName, currentClub, age } = parsed as CareerState;
       return {
-        kind: 'saved', raw, playerName, club: currentClub, age, checkpoint,
+        kind: 'saved', raw, playerName, club: currentClub, age, checkpoint, details: careerCopyDetails(parsed as CareerState),
         savedAt: readSoccerCareerSavedAt(storage, saveKey, raw),
       };
     }
@@ -61,7 +64,7 @@ function findCopies(slots: readonly ContinueSave[]) {
         const player = parseSoccerCareerSave(raw);
         if (!isSoccerCareerSave(player)) return [];
         const { playerName, currentClub, age } = player as CareerState;
-        return [{ key, raw, label: [playerName, currentClub, 'Age ' + age, 'Slot ' + (index + 1),
+        return [{ key, raw, slotKey: slot.saveKey, label: [playerName, careerCopyDetails(player as CareerState).name, currentClub, 'Age ' + age, 'Slot ' + (index + 1),
           backupDate(key)?.toLocaleString()].filter(Boolean).join(' · ') }];
       } catch { return []; }
     }));
@@ -97,9 +100,14 @@ const checkpointLabel = ({ playerName, year }: Checkpoint) => `${playerName.trim
 const SoccerCareerAccountSaves = lazy(() => import('./SoccerCareerAccountSaves'));
 
 export default function SoccerCareerSlots({ slots, backPath }: { slots: readonly ContinueSave[]; backPath: string }) {
+  const setNoticeTarget = useContext(SoccerTransferNoticeTarget);
   const [summaries, setSummaries] = useState(() => slots.map(slot => readSlot(slot.saveKey)));
   const [importing, setImporting] = useState(false);
   const [copies, setCopies] = useState(() => findCopies(slots));
+  const [copyRequest, setCopyRequest] = useState<CopyRequest | null>(null);
+  const [rename, setRename] = useState<RenameRequest | null>(null);
+  const previewFile = useRef<HTMLInputElement>(null);
+  const previewButton = useRef<HTMLButtonElement>(null);
   const [accountOpen, setAccountOpen] = useState(false);
   const [message, setMessage] = useState('');
   const [restoreRequest, setRestoreRequest] = useState<CheckpointRestore | null>(null);
@@ -154,7 +162,35 @@ export default function SoccerCareerSlots({ slots, backPath }: { slots: readonly
     refresh();
   };
 
-  const importSave = async (saveKey: string, number: number, file: File) => {
+  const finishFocus = () => {
+    const number = focusRestoredSlot.current;
+    const resume = number === null ? null : document.getElementById(slotLinkId(number));
+    const opener = restoreOpener.current;
+    (resume ?? (opener?.isConnected ? opener : heading.current))?.focus();
+    focusRestoredSlot.current = null;
+    restoreOpener.current = null;
+  };
+
+  const openCopy = (source: CopySource, origin: string, opener: HTMLButtonElement | null) => {
+    const preview = previewCareerCopy(source);
+    try {
+      if (!preview || (source.kind !== 'file' && localStorage.getItem(source.key) !== source.raw)) {
+        refresh();
+        setMessage('This save changed. Review the updated list before copying.');
+        return;
+      }
+      const destinations = slots.flatMap(({ saveKey }, i) => {
+        const current = readSlot(saveKey);
+        return current.kind === 'empty' && !current.checkpoint && localStorage.getItem(soccerCareerCheckpointKey(saveKey)) === null
+          ? [{ key: saveKey, number: i + 1 }] : [];
+      });
+      restoreOpener.current = opener;
+      setMessage('');
+      setCopyRequest({ source, origin, preview, destinations });
+    } catch { setMessage('Browser storage is unavailable. Keep your original and try again.'); }
+  };
+
+  const importSave = async (saveKey: string | null, number: number, file: File) => {
     if (importJob.current) return;
     const job = new AbortController();
     importJob.current = job;
@@ -166,6 +202,10 @@ export default function SoccerCareerSlots({ slots, backPath }: { slots: readonly
     setImporting(false);
     if (save.kind !== 'ready') {
       setMessage(FILE_MESSAGES[save.kind]);
+      return;
+    }
+    if (saveKey === null) {
+      openCopy({ kind: 'file', raw: save.raw }, 'Downloaded file', previewButton.current);
       return;
     }
     let result: ReturnType<typeof importSoccerCareerSave> = 'failed';
@@ -214,28 +254,23 @@ export default function SoccerCareerSlots({ slots, backPath }: { slots: readonly
           <Link to={backPath} data-google-vignette="false">Back</Link>
         </Button>
       </div>
-      {!accountOpen && (
-        <details className="rounded-xl border border-border bg-card px-3 text-sm" open={copies.length > 0 || summaries.every(s => s.kind === 'empty')}>
-          <summary className="cursor-pointer py-3 font-semibold">Missing a career?{copies.length > 0 && ' Recovery files available'}</summary>
-          <div className="space-y-2 pb-3 text-muted-foreground">
-            <p>Open this site on the original device, in the same browser and profile. Links opened inside apps can have separate saves from Safari or Chrome.</p>
-            <p>Check Account saves if you saved a copy there. Look for a season checkpoint under each slot, or import a downloaded file into an empty slot.</p>
-            {copies.length > 0 && <p>Download a previous copy below, then choose Import save. Downloading leaves every slot unchanged.</p>}
-            {copies.map(({ key, raw, label }, index) => (
-              <div key={key} className="flex flex-wrap items-center justify-between gap-2 border-t pt-2">
-                <span className="min-w-0 flex-1 basis-44 break-words text-foreground">{label}</span>
-                <Button type="button" variant="outline" size="lg" aria-label={'Download recovery copy ' + (index + 1)}
-                  onClick={() => downloadSave(key, index + 1, raw)}>Download copy</Button>
-              </div>
-            ))}
-          </div>
-        </details>
-      )}
+      <div className="flex flex-wrap gap-2">
+      {!accountOpen && <>
+        <input ref={previewFile} hidden type="file" accept=".json,application/json" aria-label="Choose a file to preview"
+          onChange={event => {
+            const file = event.currentTarget.files?.[0];
+            event.currentTarget.value = '';
+            if (file) void importSave(null, 0, file);
+          }} />
+        <Button ref={previewButton} type="button" variant="outline" size="lg" className="w-full sm:w-auto"
+          disabled={importing} onClick={() => previewFile.current?.click()}>Preview a save file</Button>
+      </>}
       <Button id="soccer-career-account-toggle" type="button" variant="outline" size="lg" className="w-full sm:w-auto"
         aria-expanded={accountOpen} aria-controls="soccer-career-account-saves" disabled={importing}
         onClick={() => setAccountOpen(open => !open)}>
         {accountOpen ? 'Back to browser saves' : 'Account saves'}
       </Button>
+      </div>
       <div id="soccer-career-account-saves" hidden={!accountOpen}>
         {accountOpen && (
           <Suspense fallback={<p role="status" className="text-sm text-muted-foreground">Opening account saves...</p>}>
@@ -255,11 +290,25 @@ export default function SoccerCareerSlots({ slots, backPath }: { slots: readonly
             : slot.kind === 'empty' ? `New career in slot ${number}` : `Review slot ${number}`;
           return (
             <li key={saveKey} className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-card p-3">
-              <h2 className="text-xs font-semibold text-muted-foreground">Slot {number}</h2>
+              <div className="flex min-h-11 items-center justify-between gap-1">
+                <h2 className="text-xs font-semibold text-muted-foreground">Slot {number}</h2>
+                {slot.kind === 'saved' && (
+                  <Button type="button" variant="ghost" className="h-11 px-2 text-sm" disabled={importing}
+                    aria-label={`Rename save in slot ${number}`} onClick={event => {
+                      restoreOpener.current = event.currentTarget;
+                      setMessage('');
+                      setRename({ saveKey, raw: slot.raw, name: slot.details.name, number });
+                    }}>Rename</Button>
+                )}
+              </div>
               <div>
                 {slot.kind === 'empty' && slot.checkpoint && <p className="mb-1 text-sm font-semibold text-primary">Season checkpoint available below</p>}
                 <p className="break-words font-bold">{slot.kind === 'saved' ? slot.playerName.trim() || 'Unnamed player' : SLOT_LABELS[slot.kind]}</p>
                 {slot.kind === 'saved' && <p className="break-words text-sm text-muted-foreground">{slot.club} · Age {slot.age}</p>}
+                {slot.kind === 'saved' && <>
+                  {slot.details.name && <p className="mt-1 break-words text-sm font-medium text-primary">{slot.details.name}</p>}
+                  <p className="text-xs text-muted-foreground">{slot.details.phase} · Last player season {slot.details.year}</p>
+                </>}
                 {slot.kind === 'saved' && slot.savedAt && (
                   <p className="text-xs text-muted-foreground">
                     Saved <time dateTime={slot.savedAt}>{new Date(slot.savedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</time>
@@ -277,9 +326,15 @@ export default function SoccerCareerSlots({ slots, backPath }: { slots: readonly
                 </Button>
               )}
             {slot.kind === 'saved' && (
-              <Button type="button" variant="outline" size="lg" disabled={importing} aria-label={`Download save for slot ${number}`} onClick={() => downloadSave(saveKey, number)}>
-                Download save
-              </Button>
+              <>
+                <Button type="button" variant="outline" size="lg" disabled={importing} aria-label={`Make a copy of slot ${number}`}
+                  onClick={event => openCopy({ kind: 'slot', slotKey: saveKey, key: saveKey, raw: slot.raw }, `Slot ${number}`, event.currentTarget)}>
+                  Make a copy
+                </Button>
+                <Button type="button" variant="outline" size="lg" disabled={importing} aria-label={`Download save for slot ${number}`} onClick={() => downloadSave(saveKey, number)}>
+                  Download save
+                </Button>
+              </>
             )}
             {slot.kind === 'empty' && (
               <>
@@ -310,6 +365,12 @@ export default function SoccerCareerSlots({ slots, backPath }: { slots: readonly
                   onClick={event => askToRestore(saveKey, number, slot, event.currentTarget)}>
                   Restore checkpoint
                 </Button>
+                <Button type="button" variant="outline" size="lg" disabled={importing} className="mt-2 w-full whitespace-normal"
+                  aria-label={`Copy checkpoint from slot ${number}`}
+                  onClick={event => openCopy({ kind: 'checkpoint', key: soccerCareerCheckpointKey(saveKey), slotKey: saveKey,
+                    raw: slot.checkpoint!.raw }, `Slot ${number} checkpoint`, event.currentTarget)}>
+                  Copy checkpoint
+                </Button>
               </details>
             )}
             </li>
@@ -317,15 +378,41 @@ export default function SoccerCareerSlots({ slots, backPath }: { slots: readonly
         })}
       </ul>}
       {!accountOpen && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
+      {!accountOpen && (
+        <details className="rounded-xl border border-border bg-card px-3 text-sm" open={copies.length > 0 || summaries.every(s => s.kind === 'empty')}>
+          <summary className="cursor-pointer py-3 font-semibold">Missing a career?{copies.length > 0 && ' Recovery files available'}</summary>
+          <div className="space-y-2 pb-3 text-muted-foreground">
+            <p>Open this site on the original device, in the same browser and profile. Links opened inside apps can have separate saves from Safari or Chrome.</p>
+            <p>Check Account saves if you saved a copy there. Look for a season checkpoint under each slot, or import a downloaded file into an empty slot.</p>
+            {copies.length > 0 && <p>Preview an earlier copy and save it to an empty slot, or download it for later.</p>}
+            {copies.map(({ key, raw, slotKey, label }, index) => (
+              <div key={key} className="flex flex-wrap items-center justify-between gap-2 border-t pt-2">
+                <span className="min-w-0 flex-1 basis-44 break-words text-foreground">{label}</span>
+                <Button type="button" variant="outline" size="lg" disabled={importing} aria-label={'Preview recovery copy ' + (index + 1)}
+                  onClick={event => openCopy({ kind: 'archive', slotKey, key, raw }, 'Recovery archive', event.currentTarget)}>Preview copy</Button>
+                <Button type="button" variant="outline" size="lg" aria-label={'Download recovery copy ' + (index + 1)}
+                  onClick={() => downloadSave(key, index + 1, raw)}>Download copy</Button>
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
+      <div ref={setNoticeTarget} data-career-save-notice="" className="empty:hidden" />
+      {rename && <RenameCareerDialog request={rename} finishFocus={finishFocus}
+        close={notice => {
+          setRename(null);
+          if (notice) { setMessage(notice); refresh(); }
+        }} />}
+      {copyRequest && <SoccerCareerCopyDialog request={copyRequest} finishFocus={finishFocus}
+        close={(notice, number) => {
+          if (number) focusRestoredSlot.current = number;
+          setCopyRequest(null);
+          if (notice) { setMessage(notice); refresh(); }
+        }} />}
       <AlertDialog open={restoreRequest !== null} onOpenChange={open => { if (!open) setRestoreRequest(null); }}>
         <AlertDialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto rounded-xl" onCloseAutoFocus={event => {
           event.preventDefault();
-          const number = focusRestoredSlot.current;
-          const resume = number === null ? null : document.getElementById(slotLinkId(number));
-          const opener = restoreOpener.current;
-          (resume ?? (opener?.isConnected ? opener : heading.current))?.focus({ preventScroll: true });
-          focusRestoredSlot.current = null;
-          restoreOpener.current = null;
+          finishFocus();
         }}>
           <AlertDialogHeader>
             <AlertDialogTitle>Restore checkpoint?</AlertDialogTitle>

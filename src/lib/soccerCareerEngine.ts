@@ -988,6 +988,8 @@ export interface CareerStorySeason {
 }
 
 export interface CareerState {
+  /** Player-chosen label on a career save. Never replaces the player name. */
+  careerCopyName?: string;
   importedFromFile?: true;
   restoredFromCheckpoint?: true;
   restoredFromAccount?: true;
@@ -9183,6 +9185,13 @@ export function retireFromInternational(prev: CareerState): CareerState {
   return s;
 }
 
+// Recovered event queues can already have a club decision. Opening the
+// market again would replace its offers and count the same season twice.
+function finishEventQueue(s: CareerState, clubs: ClubData[]) {
+  if (s.transferSituation) s.phase = "transfer_window";
+  else enterTransferWindow(s, clubs);
+}
+
 /* ─── Apply event choice and advance to next event or transfer window ─── */
 export function applyEventChoice(prev: CareerState, choiceIndex: number, clubs: ClubData[]): CareerState {
   const event = prev.pendingEvents[0];
@@ -9213,7 +9222,7 @@ export function applyEventChoice(prev: CareerState, choiceIndex: number, clubs: 
       skipped.eventLastFired = ledger;
     }
     if (skipped.pendingEvents.length > 0) { skipped.phase = "random_events"; return skipped; }
-    enterTransferWindow(skipped, clubs);
+    finishEventQueue(skipped, clubs);
     return skipped;
   }
   let s = followLoyaltyWage(prev, choice.apply({ ...prev }));
@@ -9227,7 +9236,7 @@ export function applyEventChoice(prev: CareerState, choiceIndex: number, clubs: 
     return s;
   }
   // All events processed → transfer window
-  enterTransferWindow(s, clubs);
+  finishEventQueue(s, clubs);
   return s;
 }
 
@@ -9250,7 +9259,7 @@ export function dismissAppealResult(prev: CareerState, clubs: ClubData[]): Caree
     s.phase = "random_events";
     return s;
   }
-  enterTransferWindow(s, clubs);
+  finishEventQueue(s, clubs);
   return s;
 }
 

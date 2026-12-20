@@ -53,7 +53,7 @@
 .spotlightControls button:focus-visible { outline: 2px solid white; outline-offset: -3px; }
 .spotlightControls svg { width: 18px; height: 18px; }
 .spotlightControls span { font-size: 11px; font-variant-numeric: tabular-nums; }
-@media (max-width: 359px) {
+@media (max-width: 429px) {
   .spotlightControls { top: 8px; bottom: auto; }
   .spotlight .lead .kicker { min-height: 44px; }
 }
@@ -193,6 +193,13 @@
 @media (min-width: 640px) {
   .lead { min-height: 240px; }
   .lead .copy { max-width: 68%; gap: 9px; padding: 22px; }
+}
+@media (max-width: 429px) {
+  .lead .copy { max-width: 85%; gap: 5px; padding: 8px 14px 14px; }
+  .lead .title { font-size: 1.75rem; }
+}
+@media (max-width: 359px) {
+  .careerMenu summary { font-size: .75rem; padding-inline: 7px; }
 }
 @media (max-width: 639px) {
   .continueSection { display: grid; grid-template-columns: 74px minmax(0, 1fr); align-items: center; gap: 6px; padding: 6px; }

@@ -1,9 +1,10 @@
 import { kLeagueMember } from '@/data/kLeague2026';
 import { adjustClubsForYear } from './careerEras';
+import { validChanceWheel } from './careerChanceWheel';
 import { keyedRng } from './keyedRng';
 import { readAcademyCohort } from './soccerCareerAcademyCohort';
 import { clubWeeklyPayRange, dismissAppealResult, dismissNewspaper, dismissRivalryEvent, dismissWorldCup, generateContractOffers, type CareerState, type ClubData } from './soccerCareerEngine';
-import { isSavedClubVerdictOffer } from './soccerCareerSave';
+import { isSavedClubVerdictOffer, offersInIncompleteWindow } from './soccerCareerSave';
 
 export function optionalLoans(career: CareerState) {
   const rows = career.pendingLoanOffers;
@@ -11,10 +12,27 @@ export function optionalLoans(career: CareerState) {
   return { offers, damaged: rows != null && (!Array.isArray(rows) || offers.length !== rows.length) };
 }
 
+// Older rejections could carry a two- or four-match ban. Keep the saved
+// length whenever it is usable, even if the current rule has changed.
+function usableAppeal(result: CareerState['pendingAppealResult']) {
+  return result?.success === true || (result?.success === false &&
+    Number.isSafeInteger(result.banLength) && result.banLength > 0);
+}
+
+function recordedAppeal(career: CareerState) {
+  const draw = career.chanceWheel;
+  if (career.lastEventId !== 9 || !validChanceWheel(draw) || draw.title !== 'Red card appeal'
+    || draw.chance !== 0.5 || draw.hit !== 'Appeal successful' || draw.miss !== 'Appeal rejected') return null;
+  return { success: draw.result, banLength: draw.result ? 0 : 3 };
+}
+
 /** Only an empty screen may offer recovery. Never reroll a real contract or
  * event, or replace a match that is still waiting on the player. */
 export function emptyDecision(career: CareerState) {
-  if (career.retired || career.pendingPlayedLeague || career.pendingEvents.length || career.pendingOffers.length) return null;
+  if (career.retired || career.pendingPlayedLeague || career.pendingOffers.length) return null;
+  // An appeal interrupts the event queue. Subsequent cards are still owed.
+  if (career.phase === 'red_card_appeal_result') return usableAppeal(career.pendingAppealResult) ? null : 'Appeal result';
+  if (career.pendingEvents.length) return null;
   switch (career.phase) {
     case 'contract_offer': return 'First contract offers';
     case 'random_events': return 'Event choices';
@@ -57,6 +75,16 @@ export function recoverEmptyDecision(career: CareerState, clubs: ClubData[]): Ca
   }
 
   const next = { ...career, events: [...career.events] };
+  if (career.phase === 'red_card_appeal_result') {
+    const result = recordedAppeal(career);
+    if (result) return { ...next, pendingAppealResult: result };
+    // Without a reliable result we cannot award a win or assess a new
+    // penalty. Keep the existing ban, remaining cards and market intact.
+    if (career.pendingEvents.length || career.transferSituation || last?.type === 'playing') {
+      return dismissAppealResult({ ...next, pendingAppealResult: null }, clubs);
+    }
+    return career;
+  }
   if (career.phase === 'newspaper') return dismissNewspaper(next);
   if (career.phase === 'world_cup') return dismissWorldCup(next, clubs);
   if (career.phase === 'rivalry_event') return dismissRivalryEvent(next, clubs);
@@ -65,4 +93,23 @@ export function recoverEmptyDecision(career: CareerState, clubs: ClubData[]): Ca
   // The appeal screen's normal exit with no appeal and no cards goes
   // straight to the age-appropriate window, without drawing another event.
   return last?.type === 'playing' ? dismissAppealResult(next, clubs) : career;
+}
+
+// Reports are assembled on submission. Only send the observed phase, counts
+// and fixed diagnostics. No save bytes, labels, club names, outcomes or offers.
+export function soccerProgressReport(career: CareerState, save: 'ready' | 'moved' | 'backup failed' | 'write failed' | 'loading', clubsReady: boolean) {
+  const window = career.phase === 'transfer_window';
+  const remaining = window ? offersInIncompleteWindow(career.transferSituation) : null;
+  return {
+    phase: career.phase, year: career.seasons.at(-1)?.year ?? null, save, clubsReady,
+    queuedEvents: career.pendingEvents.length, firstOffers: career.pendingOffers.length,
+    pendingMatch: !!career.pendingPlayedLeague, recovery: emptyDecision(career),
+    ...(window && {
+      transfer: remaining === null ? 'available' : remaining.length ? 'partial' : 'missing',
+      damagedLoans: optionalLoans(career).damaged,
+    }),
+    ...(career.phase === 'red_card_appeal_result' && {
+      appeal: usableAppeal(career.pendingAppealResult) ? 'available' : recordedAppeal(career) ? 'recoverable' : 'unknown',
+    }),
+  };
 }
