@@ -101,6 +101,8 @@ describe('ordinary career decision outcomes', () => {
     click(/^Play the \d+ season$/); dismissSeason();
     expect(document.querySelector('[data-career-decision-event]')?.getAttribute('data-career-decision-event')).toBe(fixture.eventId);
     expect(localStorage.getItem(sport.saveKey)).toBe(fixture.pendingBytes);
+    expect(read('nba').c.seasons.map((row: { championTeam?: string }) => row.championTeam))
+      .toEqual([undefined, undefined, 'PHI']);
     expect(setupTape).toHaveLength(0); expect(Math.random).toHaveBeenCalledTimes(fixture.tape.length);
     const choiceTape = [...fixture.choiceTape], writes = vi.spyOn(Storage.prototype, 'setItem'), removes = vi.spyOn(Storage.prototype, 'removeItem');
     vi.mocked(Math.random).mockClear().mockImplementation(() => choiceTape.shift() ?? .5);
@@ -318,9 +320,19 @@ describe('ordinary career decision outcomes', () => {
       const button = document.querySelector(`[data-rivalry-option="${calm}"]`); expect(button).not.toBeNull(); fireEvent.click(button!);
       expect(read(slug).c.fanbase).toBe(50 + (promise.fanbase ?? 0)); expect(read(slug).c.karma).toBe(50 + (promise.karma ?? 0));
       expect(document.querySelector('[data-rivalry-outcome]')).not.toBeNull(); expect(document.querySelector('[data-career-decision-outcome]')).toBeNull();
-      const applied = localStorage.getItem(sport.saveKey); click('Continue');
+      const applied = read(slug);
+      expect(applied.c.pendingRivalryOutcome).toEqual({ card: copyCareer(card), choiceIdx: calm, line: expect.any(String) });
+      expect(applied.c.pendingRivalryChoice).toBeFalsy();
+      const writes = vi.spyOn(Storage.prototype, 'setItem');
+      click('Continue');
       expect(screen.queryByRole('button', { name: /^Play the \d+ season$/ })).not.toBeNull();
-      expect(localStorage.getItem(sport.saveKey)).toBe(applied); expect(recordCompletion).not.toHaveBeenCalled(); view.unmount();
+      // Only the acknowledged receipt may disappear. Keep the complete applied career.
+      delete applied.c.pendingRivalryOutcome;
+      const acknowledged = JSON.stringify(applied);
+      expect(writes.mock.calls.filter(([key]) => key === sport.saveKey)).toEqual([[sport.saveKey, acknowledged]]);
+      writes.mockRestore();
+      expect(localStorage.getItem(sport.saveKey)).toBe(acknowledged);
+      expect(recordCompletion).not.toHaveBeenCalled(); view.unmount();
     }
   });
 });
