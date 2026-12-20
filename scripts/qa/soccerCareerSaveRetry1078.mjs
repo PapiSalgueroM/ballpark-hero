@@ -40,9 +40,15 @@ fs.mkdirSync(OUT, { recursive: true });
 const save = () => fs.writeFileSync(path.join(OUT, 'report.json'), JSON.stringify(report, null, 2));
 const { chromium } = await import('../lib/playwrightLoader.mjs');
 const { build } = await import('esbuild');
-const baseline = await build({ absWorkingDir: ROOT, stdin: { contents: "export { initCareer, FALLBACK_CLUBS, repairCareer, applyTrainingResult, trainingAvailable } from './src/lib/soccerCareerEngine'; export { isSoccerCareerSave, SOCCER_CAREER_SAVE_VERSION, serializeSoccerCareerSave } from './src/lib/soccerCareerSave'; export { readSoccerCareerReceipt, soccerCareerReceiptKey, startCareerVisit } from './src/lib/soccerCareerSaveReceipt';", resolveDir: ROOT }, bundle: true, write: false, format: 'esm', platform: 'node', alias: { '@': path.join(ROOT, 'src') }, logLevel: 'silent' });
+const baseline = await build({ absWorkingDir: ROOT, stdin: { contents: "export { initCareer, FALLBACK_CLUBS, repairCareer, applyTrainingResult, trainingAvailable } from './src/lib/soccerCareerEngine'; export { isSoccerCareerSave, SOCCER_CAREER_SAVE_VERSION, serializeSoccerCareerSave } from './src/lib/soccerCareerSave';", resolveDir: ROOT }, bundle: true, write: false, format: 'esm', platform: 'node', alias: { '@': path.join(ROOT, 'src') }, logLevel: 'silent' });
 const engine = await import('data:text/javascript;base64,' + Buffer.from(baseline.outputFiles[0].text).toString('base64'));
 report.baseline = { sha256: digest(baseline.outputFiles[0].text), mode: 'Unmodified actual engine initialization, repair and training reward reducer; actual built app in browser' };
+const receiptBundle = await build({
+  absWorkingDir: ROOT, entryPoints: ['src/lib/soccerCareerSaveReceipt.ts'],
+  bundle: true, write: false, format: 'esm', platform: 'node', alias: { '@': path.join(ROOT, 'src') },
+});
+const receipts = await import('data:text/javascript;base64,' + Buffer.from(receiptBundle.outputFiles[0].text).toString('base64'));
+report.receiptReader = digest(receiptBundle.outputFiles[0].text);
 const initial = engine.initCareer('Native Save Retry', 'England', 'ST', '2020-24', { pace: 70, shooting: 70, passing: 70, dribbling: 70, defending: 70, physical: 70, reflexes: 70 }, 70, 2020, engine.FALLBACK_CLUBS, undefined, 90);
 assert(engine.isSoccerCareerSave(initial));
 assert(engine.trainingAvailable(initial));
@@ -162,7 +168,7 @@ try {
     const button = name => page.getByRole('button', { name, exact: true });
     const warning = () => page.locator('[data-soccer-save-status="failed"]');
     const training = () => page.getByRole('dialog', { name: 'Training ground', exact: true });
-    const receiptKey = engine.soccerCareerReceiptKey(SAVE_KEY);
+    const receiptKey = receipts.soccerCareerReceiptKey(SAVE_KEY);
     const state = () => page.evaluate(([key, receipt]) => ({
       bytes: localStorage.getItem(key), receipt: localStorage.getItem(receipt), ...window.__saveRetry,
     }), [SAVE_KEY, receiptKey]);
@@ -274,9 +280,9 @@ try {
       assert.deepEqual(JSON.parse(success.bytes), expected, 'Successful Retry persists the current earned state without replay');
       assert.equal(success.bytes, committed[0].value);
       assert.equal(success.receipt, committed[1].value);
-      const receipt = engine.readSoccerCareerReceipt({ getItem: key => key === receiptKey ? success.receipt : null }, SAVE_KEY, success.bytes);
+      const receipt = receipts.readSoccerCareerReceipt({ getItem: key => key === receiptKey ? success.receipt : null }, SAVE_KEY, success.bytes);
       assert.ok(receipt.playedAt && receipt.playedAt === receipt.at, 'Retry records the verified play time');
-      assert.deepEqual(receipt.visit, { ...engine.startCareerVisit(repaired).before, clubChanged: false });
+      assert.deepEqual(receipt.visit, { ...receipts.startCareerVisit(repaired).before, clubChanged: false });
       assert.equal(success.toasts.length, 1); await inspectProtectedStorage();
       const practiceClicks = success.events.filter(event => event.type === 'click' && event.target.includes('GO GO GO'));
       assert.equal(practiceClicks.length, 25); assert(practiceClicks.every(event => event.trusted), 'Actual native practice inputs are trusted');
