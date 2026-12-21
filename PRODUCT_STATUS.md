@@ -17,13 +17,29 @@ Run `python3 scripts/sportStatus.py --check` each batch. The [count](scripts/spo
 
 Verified requires all eleven section 34.6 checks, including release evidence for the actual report. Soccer must also meet chapter 19 and sections 34.2 through 34.4. Basketball needs chapter 22 and X035 through X041. Pro football needs chapter 20 and X042 through X049. College football needs chapter 21 and X050 through X053.
 
-**Next action** Confirm that hosted NBA Hall, Cage Clash and match detail pass on the corrected branches, including the older hub receipt on the engine branch. Finish all hosted workflows before starting soccer acceptance.
+**Next action** Check the new manager-era job for two cohorts and five gaps above 0.15, then inspect every Press and Market receipt on both new heads. Finish all remaining CI before soccer acceptance.
 
 ## Hosted CI repair
 
-See the [workflow and job inventory](docs/HOSTED-CI.md) and the [US career replay investigation](docs/US-CAREER-REPLAY.md). The original reference remains in force. Both branches still have failing checks. Counts above are unchanged.
+See the [workflow and job inventory](docs/HOSTED-CI.md) and the [US career replay investigation](docs/US-CAREER-REPLAY.md). The feedback revision had 36 passes and two failures. The engine revision failed Press and Market with four workflows left at this snapshot. The pending fixes require fresh hosted runs. No soccer row was promoted.
 
 ### Latest local checks
+
+#### 21 December, batch 12
+
+- [x] Both previous hosted runs finished, with 36 passes on each and no cancellations. All eight summer simulations and both full original/current US replay checks passed. The only US career failure in either workflow was the old NBA table path.
+- [x] Reproduced the engine build's seven-minute board with six final stoppages. Seed 465, Real Madrid match 18, had four stoppages when seven minutes were announced. An injury change at 90 led to goals at 90+5 and 90+7. The engine branch now holds that exact case and the two earlier cases. The full match-detail run rejected all nine clock faults.
+- [x] The feedback app and engine app passed full local type checks. Hosted Cage Clash on the feedback branch passed the controller checks, the real keyboard, touch and mouse journeys, and the original source checks.
+- [x] Inspected all 54 journeys in the [failed Press and Market run](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50879874767/job/157048410616). All 225 save comparisons, 252 reloads and 147 random sequences matched. At 320, 390 and 1280 pixels, a reload interrupted the practice module after NBA extensions and both MLB signing paths. Wait for the actual position-specific control and verify the save again before the original reload. Keep all asset failures fatal.
+- [x] The slow local browser also saw Cookie choices, then timed out waiting for dismissal. Five career scripts now use the exact region already measured for the required choice. Both branches passed the pointer, keyboard, missing button, stuck banner, disabled control and optional absence checks.
+- [x] The [engine branch report](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50885563479/job/157068148121) reached all 54 journeys and matched the same 225, 252 and 147 comparisons. The MLB script was cancelled on 320 and 390 pixel extensions and 390 pixel free agency. Both branches use the same readiness check. The historical outcome and copied fault tests passed on both.
+- [x] Delayed both practice scripts by 650 ms locally. All 18 NBA and MLB journeys, 60 delayed imports, completed with no asset errors. The initial run retained its single 320 pixel soccer cookie failure. The second full run includes the mandatory consent fix.
+- [x] Hosted feedback career verification passed the historical and current replay checks, plus 34 NFL, 34 NBA, 34 MLB and 35 NHL Hall checks. Both Soccer Career hub and Quick Sim workflows passed.
+- [x] Inspected the [ageing failure](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50879874340/job/157048408546). Section 2 used an unrecorded random stream, with different players retiring each run. Average losses of 1.99 and 2.12 at 34 and 35 missed the 0.15 separation. Kept all five thresholds, all 24 seasons per club, the pinned contracts and original comparisons. Doubled coverage to 480 club seasons using independent seeds 2000 through 2019 and require at least 120 retirements per cohort. Keep all five gaps in the hosted log.
+- [x] The additional [same player comparison](scripts/qa/checkManagerAgeCurve.mjs) measures 26,880 players from 32 to 37, before retirements. Both branches passed every gap and rejected a flat decline at each step. The 34 to 35 gaps were 0.5448 and 0.5003. These results do not establish whole-career balance.
+- [x] The second full local Press and Market run passed 1,941 checks over all 54 journeys. With both fixes it held all 225 complete saves, 252 raw reloads, 147 random sequences, 93 screenshots, 186 layouts, 30 restorations and three fault controls. All 60 delayed imports finished. The run used retained local assets and hosted feedback fixtures. New GitHub builds still need to pass.
+- [x] The feedback head finished all four summer simulations. Verified both workflow definitions still run all 14 manager simulations, the same historical ownership job and every original era assertion. The full era simulation now has its own job on the same revision as the other 13. It checks for missing, skipped and empty runs, both cohorts and all five gaps.
+- [ ] Inspect the updated hosted Press and Market and era results on both branches. The new long career sample is still running. Published build verification is open.
 
 #### 21 December, batch 11
 

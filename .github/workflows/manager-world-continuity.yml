@@ -29,6 +29,8 @@ on:
       - scripts/qa/managerRosterCacheControl.mjs
       - scripts/qa/managerWorldRosterDigest.cjs
       - scripts/simClubManagerSlots.mjs
+      - scripts/simEras.mjs
+      - scripts/qa/checkManagerAgeCurve.mjs
   workflow_dispatch:
 
 permissions:
@@ -107,6 +109,64 @@ jobs:
           name: original-ownership-evidence
           path: manager-world-continuity-artifacts/
           retention-days: 5
+
+  era-careers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    env:
+      SIM_NETWORK: offline
+      SIM_FULL_OUTPUT: '1'
+      ENGINES: chromium
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Hold source and install locked dependencies
+        run: |
+          mkdir -p manager-world-continuity-artifacts
+          git rev-parse HEAD > manager-world-continuity-artifacts/source-head.txt
+          git rev-parse HEAD^{tree} > manager-world-continuity-artifacts/source-tree.txt
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          npm ci
+      - name: Compare the same players across ages and reject a flat curve
+        run: |
+          NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/qa/checkManagerAgeCurve.mjs 2>&1 | tee manager-world-continuity-artifacts/age-curve.log
+      - name: Existing era and ageing outcomes
+        if: ${{ !cancelled() }}
+        run: |
+          failed=0
+          harness=simEras
+          ONLY="$harness" node scripts/runAllSims.mjs --browser 2>&1 | tee "manager-world-continuity-artifacts/$harness.log" || failed=1
+          grep -Eq "PASS[[:space:]]+$harness\.mjs([[:space:]]|$)" "manager-world-continuity-artifacts/$harness.log" || failed=1
+          if grep -Eq '(^|[[:space:]])(SKIP|EMPTY)([[:space:]]|$)' "manager-world-continuity-artifacts/$harness.log"; then failed=1; fi
+          eras=manager-world-continuity-artifacts/simEras.log
+          test "$(grep -cE '^   cohort [12]: [0-9]+ retirements in 240 club seasons$' "$eras")" = 2 || failed=1
+          test "$(grep -cE '^   ages [0-9]+ to [0-9]+: .* observations, gap ' "$eras")" = 5 || failed=1
+          grep -Fxq 'ALL ERA AND AGEING CHECKS PASSED' "$eras" || failed=1
+          exit "$failed"
+      - name: Confirm the simulation held source and packages
+        if: ${{ !cancelled() }}
+        run: |
+          git diff --exit-code HEAD -- src scripts .github/workflows package.json package-lock.json index.html
+          test "$(git rev-parse HEAD)" = "$(cat manager-world-continuity-artifacts/source-head.txt)"
+          test "$(git rev-parse HEAD^{tree})" = "$(cat manager-world-continuity-artifacts/source-tree.txt)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: manager-era-careers-${{ github.run_id }}-${{ github.run_attempt }}
+          path: manager-world-continuity-artifacts/
+          retention-days: 5
+          if-no-files-found: error
 
   verify:
     runs-on: ubuntu-latest
@@ -234,7 +294,7 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           failed=0
-          for harness in simClubManagerDeals simTransfers simClubManagerSave simClubManagerStart simClubManagerCalendar simClubManagerSaveSize simClubManagerSlots simClubManagerEraMidSeason simClubManagerEraUcl simCmApplications simEras simEraWorldTables simManagerCareer simNoInventedQuotes; do
+          for harness in simClubManagerDeals simTransfers simClubManagerSave simClubManagerStart simClubManagerCalendar simClubManagerSaveSize simClubManagerSlots simClubManagerEraMidSeason simClubManagerEraUcl simCmApplications simEraWorldTables simManagerCareer simNoInventedQuotes; do
             ONLY="$harness" node scripts/runAllSims.mjs --browser 2>&1 | tee "manager-world-continuity-artifacts/$harness.log" || failed=1
             grep -Eq "PASS[[:space:]]+$harness\.mjs([[:space:]]|$)" "manager-world-continuity-artifacts/$harness.log" || failed=1
             if grep -Eq '(^|[[:space:]])(SKIP|EMPTY)([[:space:]]|$)' "manager-world-continuity-artifacts/$harness.log"; then failed=1; fi

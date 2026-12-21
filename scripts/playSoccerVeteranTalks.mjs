@@ -83,7 +83,7 @@ try {
       await page.waitForFunction(({ key, raw }) => localStorage.getItem(key) !== raw,
         { key: original.key, raw: json(original.value) });
       await measure('cookie', cookie);
-      check(await answerConsent(page) === 'rejected', 'native reject button answered consent');
+      check(await answerConsent(page, { visibleBanner: cookie }) === 'rejected', 'native reject button answered consent');
       await cookie.waitFor({ state: 'hidden' });
       await page.getByRole('button', { name: /Push for more money/ }).waitFor();
       const initialStartup = await page.evaluate(() => ({ values: window.__talkTape, stacks: window.__talkStacks })); row.startup = write('startup-initial', initialStartup);

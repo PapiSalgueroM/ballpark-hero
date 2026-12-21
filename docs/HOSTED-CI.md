@@ -1,5 +1,55 @@
 # Hosted workflow review
 
+## 21 December 2026, 21:33 UTC
+
+- [PR #1255 at 763e24344](https://github.com/PapiSalgueroM/ballpark-hero/commit/763e243443d3bd2af015748c5c81878b30cb89e6) had 38 runs, passed 36, failed 2.
+- [PR #1256 at 16a33fdc2](https://github.com/PapiSalgueroM/ballpark-hero/commit/16a33fdc253e53ab4cd99edcee7663f4f69aedbb) had 39 runs, passed 34, in progress 4, failed 1.
+
+The feedback revision had 36 passes and two failures. The engine revision failed Press and Market with four workflows left at this snapshot. The pending fixes require fresh hosted runs. No soccer row was promoted.
+
+| Workflow | #1255 | #1256 | Investigation |
+| --- | --- | --- | --- |
+| Boxing show cash forecast | No run | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50885563172) |  |
+| Buzzer contest recap verification | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50879874846) | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50885563820) |  |
+| Cage Clash verification | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50879874350) | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50885563456) | The earlier feedback run missed a short clinch. Check the rendered position and the controls between ticks during the original inputs. |
+| Career Agent Destination Brief | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50879874381) | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50885563371) |  |
+| Career Press and Market decisions | [failed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50879874767) | [failed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50885563479) | Nine feedback reloads and three engine reloads cancelled lazy practice imports. Wait for the real season control before navigating and check the bytes again. Retain every failed request. |
+| Career appearance verification | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50879874947) | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50885564386) |  |
+| Career decision outcome verification | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50879874676) | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50885564293) |  |
+| Career entry guide verification | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50879874356) | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50885563628) |  |
+| Career gameplay programmes | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50879874658) | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50885563957) |  |
+| Career practice lifecycle | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50879874749) | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50885563312) |  |
+| Career season review verification | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50879874524) | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50885563255) |  |
+| Club Manager quick sim substitutions | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50879874459) | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50885563215) | The earlier engine run counted later goals against an already announced board. Seed 465 reproduces the 90th-minute injury and the goals at 90+5 and 90+7. |
+| Club Manager world roster continuity | [failed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50879874340) | [in progress](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50885563711) | Feedback failed the unseeded age 34 to 35 gap. Measure two fixed cohorts, log all five gaps and independently compare the same players against a flat decline control. |
+| Four career practice verification | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50879874571) | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50885563719) |  |
+| Four career prospect verification | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50879874484) | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50885563110) |  |
+| Game desktop side rails | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50879874608) | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50885563438) |  |
+| Game picks verification | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50879875134) | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50885564248) |  |
+| Home launch deck verification | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50879874619) | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50885563365) |  |
+| Home search failure recovery | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50879874566) | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50885563775) |  |
+| Large number display | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50879874396) | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50885563471) |  |
+| MMA promotion verification | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50879874932) | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50885563672) |  |
+| Manager World Save Size Diagnostic | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50879874394) | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50885563581) |  |
+| Manager appeal isolation | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50879874414) | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50885563104) |  |
+| Manager genuine press coverage | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50879874588) | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50885563116) |  |
+| Manager match plans | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50879874890) | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50885563186) |  |
+| Manager world browser | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50879874755) | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50885563805) |  |
+| NBA shared season | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50879874600) | No run |  |
+| NHL waiver verification | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50879874555) | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50885563088) |  |
+| Rugby League review verification | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50879874536) | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50885563309) |  |
+| Soccer Agent Review | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50879875359) | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50885564291) |  |
+| Soccer Farewell Season | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50879874487) | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50885563459) |  |
+| Soccer International Return | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50879874582) | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50885564077) |  |
+| Soccer Results Layout | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50879874516) | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50885563637) |  |
+| Soccer career hub grid | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50879878127) | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50885564271) | The previous engine run had the timestamp first in the receipt. Match only that original source hash to the older field order. |
+| Soccer career save retry | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50879874440) | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50885563694) |  |
+| Soccer offer review | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50879874720) | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50885563086) |  |
+| Soccer veteran contract talks | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50879874478) | [in progress](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50885563485) |  |
+| Soccer veteran transfer terms | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50879874560) | [in progress](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50885563128) |  |
+| Sport hub experience verification | No run | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50885563752) |  |
+| US career save recovery | [passed](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50879874711) | [in progress](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50885563350) | Both previous runs passed historical and integrated board comparisons. Read the actual NBA scoring declaration and verify the exported table identity. |
+
 ## 21 December 2026, 19:23 UTC
 
 - [PR #1255 at 5738dae78](https://github.com/PapiSalgueroM/ballpark-hero/commit/5738dae789f32e803b7bcdfe21539ecc8ea2a9db) had 38 runs, 36 passed, 2 failed.
