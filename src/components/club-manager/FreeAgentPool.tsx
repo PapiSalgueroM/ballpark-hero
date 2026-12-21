@@ -109,8 +109,9 @@ export function FreeAgentPool({ career, onCommit, onSignFreeAgent, initialQuery 
                   <span className="text-muted-foreground">Mutual release with {f.rivalExit.ahead} higher-rated players in his position group.</span>
                 </p>}
                 <div className="text-xs text-muted-foreground">
-                  {f.position}, {f.rating} rated, {f.age}{!f.rivalExit && ', ' + FREE_AGENT_REASON[f.reason]}
+                  {f.position}, {f.rating} rated, {f.age}{!f.rivalExit && ', ' + (f.trimmed ? 'released to meet the squad limit' : FREE_AGENT_REASON[f.reason])}
                 </div>
+                {lookup.active && block && <p className="my-1 text-xs leading-relaxed">{FREE_AGENT_BLOCK_COPY[block].title}</p>}
                 <div className="text-xs text-muted-foreground">
                   {t.wage}k a week for {t.years} years, {money(t.fee)} to sign, no transfer fee
                 </div>

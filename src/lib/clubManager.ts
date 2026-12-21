@@ -10135,11 +10135,7 @@ function intakeName(name: string) {
   return folded;
 }
 
-export function historicalClass(career: CareerState) {
-  if (!supportsHistoricalIntake(career)) return [];
-  const year = worldYear(career);
-  const entries = HISTORICAL_INTAKES.filter(row => row[0] === year);
-  if (!entries.length) return [];
+function intakeAvailability(career: CareerState) {
   const rosters = eraRostersRaw(career.eraId!);
   const records = worldRosterView(career)?.records ?? [];
   // Check the full opening world as well as moves made since. An earlier
@@ -10151,6 +10147,28 @@ export function historicalClass(career: CareerState) {
     ...(career.retiredNames ?? []), ...(career.releasedNames ?? []), ...(career.goneNames ?? []),
     ...(career.academy?.prospects ?? []).map(p => p.name),
   ].map(intakeName));
+  return { rosters, records, blocked };
+}
+
+/** Search can explain an optional class before it arrives, or a missed year.
+ * Never present a second route to bring back a released or retired player. */
+export function historicalArrivalSearch(career: CareerState, matches: (name: string, club: string) => boolean) {
+  const start = career.startYear;
+  if (!start || !supportsHistoricalIntake(career)) return [];
+  const entries = HISTORICAL_INTAKES.filter(([year, club, name]) => year >= start && matches(name, club));
+  if (!entries.length) return [];
+  const { rosters, blocked } = intakeAvailability(career);
+  return entries.flatMap(([season, club, name]) =>
+    !rosters[club] || blocked.has(intakeName(name)) || career.historicalIntake?.joined.includes(name)
+      ? [] : [{ season, club, name }]);
+}
+
+export function historicalClass(career: CareerState) {
+  if (!supportsHistoricalIntake(career)) return [];
+  const year = worldYear(career);
+  const entries = HISTORICAL_INTAKES.filter(row => row[0] === year);
+  if (!entries.length) return [];
+  const { rosters, records, blocked } = intakeAvailability(career);
   return entries.flatMap(([season, club, name, age, position, nation, rating, ceiling]) => {
     const joined = career.historicalIntake?.joined.includes(name) === true;
     if (!rosters[club] || (!joined && blocked.has(intakeName(name)))) return [];

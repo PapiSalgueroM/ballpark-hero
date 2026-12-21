@@ -2,6 +2,8 @@ import { createContext, useContext, useLayoutEffect, useMemo, useState } from 'r
 import type { ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ChevronDown } from 'lucide-react';
 import { clubPlayerSearch, type ClubSearchTarget } from '@/lib/clubPlayerSearch';
+import { PlayerSearchRecords } from './PlayerSearchRecords';
+import { playerRecords } from '@/lib/clubManagerPlayerRecords';
 import { usePlayerSearchReport } from './usePlayerSearchReport';
 import { cn } from '@/lib/utils';
 /* Round 194: real players wear their real flag, from this world's map.
@@ -622,6 +624,7 @@ function SquadRow({ p, career, eraId, inXI, isCaptain, isOpen, onToggle, sortKey
 interface SquadScreenProps {
   market?: MarketPlayer[];
   onSearchTransfers?: (target: ClubSearchTarget) => void;
+  onReviewArrivals?: () => void;
   squad: CMPlayer[];
   xiIds: (string | null)[];
   /* Round 194: which sealed world's nationality map to read. */
@@ -642,7 +645,7 @@ interface SquadScreenProps {
  * column sorts, and a tap on a row opens the whole picture on him in small
  * tiles, so the phone list stays one short line a man.
  */
-export function SquadScreen({ squad, xiIds, eraId, captainId = null, career, onShirtNumber, market, onSearchTransfers }: SquadScreenProps) {
+export function SquadScreen({ squad, xiIds, eraId, captainId = null, career, onShirtNumber, market, onSearchTransfers, onReviewArrivals }: SquadScreenProps) {
   const inXI = new Set(xiIds.filter((id): id is string => !!id));
   const [sort, setSort] = useState<{ key: SquadSortKey; dir: SortDir }>(() => resumeFor(career)?.sort ?? { key: 'ovr', dir: 'desc' });
   const [recent, setRecent] = useState(() => resumeFor(career)?.recent ?? false);
@@ -659,10 +662,11 @@ export function SquadScreen({ squad, xiIds, eraId, captainId = null, career, onS
   const matches = (p: CMPlayer) => lookup.matches(p.name);
   const shown = sorted.filter(matches);
   const away = (career.loanedOut ?? []).filter(loan => matches(loan.player));
-  const elsewhere = useMemo(() => lookup.active && !away.length && !shown.length ? {
-    market: market?.filter(p => lookup.matches(p.name, p.club)) ?? [],
-    free: (career.freeAgents ?? []).filter(p => lookup.matches(p.name)),
-  } : null, [lookup, market, career.freeAgents, away.length, shown.length]);
+  const elsewhere = useMemo(() => {
+    if (!lookup.active || away.length || shown.length) return null;
+    const listings = market?.filter(p => lookup.matches(p.name, p.club)) ?? [];
+    return { market: listings, records: playerRecords(career, lookup, listings.length > 0) };
+  }, [lookup, market, career, away.length, shown.length]);
   usePlayerSearchReport({
     eraId: career.eraId, phase: 'squad', active: lookup.active, matches: shown.length + away.length,
     closed: career.transferWindow === null, onLoan: away.length,
@@ -717,7 +721,7 @@ export function SquadScreen({ squad, xiIds, eraId, captainId = null, career, onS
         {search && <p role="status" className="text-xs text-muted-foreground">
           {shown.length + away.length > 0
             ? `${shown.length} in squad · ${away.length} out on loan`
-            : elsewhere && (elsewhere.market.length || elsewhere.free.length)
+            : elsewhere && (elsewhere.market.length || elsewhere.records.rows.length)
               ? 'No match at this club. Found elsewhere in this career.'
               : 'No match at this club. Search other clubs in Transfers → Buy. Starting squads include a selection of real players and generated cover.'}
         </p>}
@@ -731,9 +735,9 @@ export function SquadScreen({ squad, xiIds, eraId, captainId = null, career, onS
                   onClick={() => onSearchTransfers({ mode: 'buy', query })}>View in Transfers ({elsewhere.market.length})</button>
               : <p className="text-muted-foreground">The transfer window is closed.</p>}
           </div>}
-          {elsewhere.free.length > 0 && <button type="button" className="min-h-11 rounded-lg border border-border px-3 text-xs font-semibold hover:border-primary"
-            onClick={() => onSearchTransfers({ mode: 'free', query })}>View free agents ({elsewhere.free.length})</button>}
         </>}
+        {elsewhere?.records && <PlayerSearchRecords key={search} records={elsewhere.records} onArrivals={onReviewArrivals}
+          onFree={onSearchTransfers && (() => onSearchTransfers({ mode: 'free', query }))} />}
         {away.length > 0 && <details key={search || 'all'} open={!!search} className="text-xs">
           <summary className="cursor-pointer py-2 font-semibold">Out on loan ({away.length})</summary>
           {away.map(({ player, club }) => <p key={player.id} className="py-1">{player.name} · {player.position} · {club}</p>)}

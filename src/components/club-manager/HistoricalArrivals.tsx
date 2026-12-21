@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import {
   historicalClass, moneyIn, setHistoricalIntake, signHistoricalGraduate, supportsHistoricalIntake,
   worldSeasonLabel, worldYear, type CareerState,
@@ -9,11 +9,22 @@ type Props = {
   career: CareerState;
   onCommit: (make: (current: CareerState) => CareerState | null) => boolean;
   onSearch: (name: string) => void;
+  jump?: number;
+  served?: { current: number };
 };
 
-export function HistoricalArrivals({ career, onCommit, onSearch }: Props) {
+export function HistoricalArrivals({ career, onCommit, onSearch, jump, served }: Props) {
   const [prompt, setPrompt] = useState<{ source: CareerState; name?: string }>();
   const [failed, setFailed] = useState(false);
+  const desk = useRef<HTMLDetailsElement>(null);
+  useLayoutEffect(() => {
+    if (!jump || !served || jump <= served.current || !desk.current) return;
+    served.current = jump;
+    desk.current.open = true;
+    const label = desk.current.querySelector('summary');
+    label?.focus({ preventScroll: true });
+    label?.scrollIntoView?.({ block: 'center' });
+  }, [jump, served]);
   if (!supportsHistoricalIntake(career) || worldYear(career) > HISTORICAL_INTAKES.at(-1)![0]) return null;
   const active = !!career.historicalIntake?.active;
   const entries = historicalClass(career);
@@ -47,7 +58,7 @@ export function HistoricalArrivals({ career, onCommit, onSearch }: Props) {
           {failed && <p role="alert" className="text-destructive">Could not save the change. Check the current club slot and try again.</p>}
         </div>);
   return (
-    <details data-historical-arrivals className="rounded-xl border border-border bg-card px-3 text-xs leading-relaxed">
+    <details ref={desk} data-historical-arrivals className="rounded-xl border border-border bg-card px-3 text-xs leading-relaxed">
       <summary className="cursor-pointer py-3.5 text-sm font-bold">
         Historical arrivals · {active ? worldSeasonLabel(career) : 'Off'}
         {active && !!eligible.length && <span className="text-primary"> · {eligible.length} to review</span>}

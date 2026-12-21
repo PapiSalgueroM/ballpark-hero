@@ -60,6 +60,10 @@ export function ExpiringDealsCheckpoint({ c, ids, letGo, onRenew, onLetGo, onLet
           <HelpCircle className="w-4 h-4" />
         </button>
       </div>
+      {open > 0 && <p className="mb-3 text-xs leading-relaxed text-muted-foreground">
+        Renew now to keep a player under contract. If you let him go, he can refuse to return.
+        Search his name in Squad next season to check his status.
+      </p>}
       {help && (
         <div data-cm-deals-rules className="text-[11px] text-foreground bg-card border border-border rounded-lg p-2.5 mb-2 space-y-1.5">
           <p>Every man below is in the last year of his deal. Answer each one before the summer starts: renew him on the contracts desk&apos;s plain terms (the cheaper deal with a release clause is on the desk while the season runs), or let him go. A man you lent out is here too: renew him and the new deal is waiting when he comes home.</p>

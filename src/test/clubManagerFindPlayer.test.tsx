@@ -2,7 +2,10 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { beforeAll, afterEach, expect, it, vi } from 'vitest';
 import { SquadScreen } from '@/components/club-manager/SquadScreen';
 import { TransferScreen } from '@/components/club-manager/TransferScreen';
-import { marketForScreen, startCareer, type CareerState, type MarketPlayer } from '@/lib/clubManager';
+import { playerRecords } from '@/lib/clubManagerPlayerRecords';
+import { HistoricalArrivals } from '@/components/club-manager/HistoricalArrivals';
+import { historicalArrivalSearch, marketForScreen, setHistoricalIntake, signHistoricalGraduate, startCareer, startNextSeason, wageBill, type CareerState, type MarketPlayer } from '@/lib/clubManager';
+import { ensureEraRosters } from '@/lib/clubManagerEras';
 import { clubPlayerSearch, type ClubSearchTarget } from '@/lib/clubPlayerSearch';
 import { buildReportContext } from '@/lib/reportContext';
 import { gameScreenSummary } from '@/lib/gameScreenSummary';
@@ -20,12 +23,13 @@ afterEach(() => { cleanup(); window.history.replaceState({}, '', path); });
 function openMarket(c: CareerState, market: MarketPlayer[], initialSearch?: ClubSearchTarget) {
   const noAction = () => { throw new Error('Search took a binding action'); };
   const offer = vi.fn();
-  const app = render(<TransferScreen career={c} market={market} initialSearch={initialSearch}
+  const arrivals = vi.fn();
+  const app = render(<TransferScreen career={c} market={market} initialSearch={initialSearch} onReviewArrivals={arrivals}
     onOffer={noAction} onNegotiate={offer} onWalk={noAction} onDismissNegotiation={noAction}
     onClause={noAction} onLoan={noAction} onAcceptBid={noAction} onRejectBid={noAction}
     onSetStatus={noAction} onLoanOut={noAction} onProposeTerms={noAction} onBuyLoanee={noAction}
     onEndLoanEarly={noAction} onRecallLoanee={noAction} onSignFreeAgent={noAction} />);
-  return { ...app, offer };
+  return { ...app, offer, arrivals };
 }
 const input = () => screen.getByRole('textbox', { name: 'Search player or club' });
 const button = (label: string) => screen.getByRole('button', { name: label });
@@ -120,4 +124,133 @@ it('distinguishes the current squad, players out on loan and free agents without
   expect(screen.getByText('1 of 2 free agents')).toBeVisible();
   expect(screen.queryByText('Different player')).toBeNull();
   expect(JSON.stringify(c)).toBe(before);
+});
+
+const squadQuery = (value: string) => fireEvent.change(screen.getByRole('searchbox', { name: 'Find a squad player' }), { target: { value } });
+
+it('keeps the current Barcelona winger in the active squad and rival market without a historical copy', () => {
+  const c = startCareer('Barcelona');
+  const name = 'Lamine Yamal';
+  const before = JSON.stringify(c);
+  expect(c.squad.filter(p => p.name === name)).toHaveLength(1);
+  const app = render(<SquadScreen squad={c.squad} career={c} xiIds={c.xiIds} market={marketForScreen(c)} />);
+  squadQuery('yamal lamine');
+  expect(screen.getByText('1 in squad · 0 out on loan')).toBeVisible();
+  expect(screen.getByText(name)).toBeVisible();
+  expect(screen.queryByRole('region', { name: 'Player records' })).toBeNull();
+  expect(JSON.stringify(c)).toBe(before);
+  app.unmount();
+  const listings = marketForScreen(career).filter(p => p.name === name);
+  expect(listings.map(p => p.club)).toEqual(['Barcelona']);
+  openMarket(career, listings);
+  search('Barcelona Yamal');
+  expect(screen.getByText(name)).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Review historical arrivals' })).toBeNull();
+});
+
+it('follows a 2005 Barcelona squad to 2008 and keeps a former player separate from the two Ronaldos', async () => {
+  await ensureEraRosters('era2005');
+  const rng = vi.spyOn(Math, 'random').mockReturnValue(0.6);
+  try {
+    let c = startCareer('Barcelona', 'era2005');
+    const name = 'Lionel Messi';
+    expect(c.squad.find(p => p.name === name)).toMatchObject({ age: 17, contractYears: 1 });
+    const opening = marketForScreen(c).filter(p => clubPlayerSearch('Ronaldo').matches(p.name));
+    expect(opening.map(p => p.name)).toEqual(expect.arrayContaining(['Ronaldo', 'Cristiano Ronaldo']));
+    for (let season = 1; season <= 3; season++) {
+      c = startNextSeason({ ...c, pendingSummary: { season, club: c.clubName, position: 3 } as NonNullable<CareerState['pendingSummary']> });
+    }
+    expect(c.season).toBe(4);
+    expect(c.retiredNames).not.toContain(name);
+    const result = playerRecords(c, clubPlayerSearch('messi'));
+    expect(result.freeCount).toBe(1);
+    expect(result.rows).toEqual([expect.objectContaining({ name, title: 'Free agent', detail: expect.stringContaining('Age 20 · Contract expired') })]);
+  } finally { rng.mockRestore(); }
+});
+
+it('shows the actual 2010 expiry after rollover and forwards the exact name to free agency even with a closed window', async () => {
+  await ensureEraRosters('era2010');
+  const original = startCareer('Barcelona', 'era2010');
+  const name = 'Lionel Messi';
+  expect(original.squad.find(p => p.name === name)).toMatchObject({ age: 22, contractYears: 1 });
+  const c = { ...startNextSeason({ ...original, pendingSummary: { season: 1, club: 'Barcelona', position: 3 } as NonNullable<CareerState['pendingSummary']> }), transferWindow: null };
+  expect(c.freeAgents?.find(p => p.name === name)).toMatchObject({ reason: 'expired', age: 23 });
+  const before = JSON.stringify(c);
+  const open = vi.fn();
+  const app = render(<SquadScreen squad={c.squad} career={c} xiIds={c.xiIds} market={marketForScreen(c)} onSearchTransfers={open} />);
+  squadQuery(name);
+  expect(screen.getByText(/Age 23 · Contract expired · Season 2/)).toBeVisible();
+  expect(screen.queryByText(/Retired/)).toBeNull();
+  fireEvent.click(button('View free agents (1)'));
+  expect(open).toHaveBeenCalledWith({ query: name, mode: 'free' });
+  app.unmount();
+  openMarket(c, [], open.mock.calls[0][0]);
+  expect(screen.getByRole('searchbox', { name: 'Find a free agent' })).toHaveValue(name);
+  expect(screen.getByText(name)).toBeVisible();
+  expect(screen.getByText(/Too good to sign|same-season return is unavailable/)).toBeVisible();
+  expect(JSON.stringify(c)).toBe(before);
+});
+
+it('keeps retirement, previous names, league exits and identical names separate while paginating', () => {
+  const former = { name: 'Ríos Test', age: 36, rating: 70 };
+  const c: CareerState = { ...career,
+    retiredNames: [former.name, 'Rios One', 'Rios Two', 'Rios Three'],
+    retiredLastSummer: [former], freeAgentsRetired: [{ ...former, name: 'Rios Pool' }],
+    freeAgentsLeft: [{ ...former, name: 'Rios Elsewhere' }],
+    freeAgents: [{ name: former.name, age: 20, position: 'GK', rating: 55, since: 2, reason: 'released', fromMyClub: true, trimmed: true }],
+  };
+  openMarket(c, []);
+  search('rios');
+  expect(screen.getByText(/Released to meet the squad limit/)).toBeVisible();
+  expect(screen.getAllByText('Retired last summer')).toHaveLength(2);
+  fireEvent.click(button('Show all 7 records'));
+  expect(screen.getAllByText(former.name)).toHaveLength(2);
+  expect(screen.getAllByText('Retired')).toHaveLength(3);
+  expect(screen.getByText('Left the simulated leagues')).toBeVisible();
+  search('Rios Elsewhere');
+  expect(screen.queryByText(/Retired/)).toBeNull();
+  search('rios');
+  expect(button('Show all 7 records')).toHaveAttribute('aria-expanded', 'false');
+});
+
+it('finds a future graduate, opens the real desk, and requires the usual registration and wages', async () => {
+  await ensureEraRosters('era2020');
+  const start = { ...startCareer('Barcelona', 'era2020'), wageCap: 5000 };
+  const name = 'Lamine Yamal';
+  const before = JSON.stringify(start);
+  const ui = openMarket(start, marketForScreen(start));
+  search('Yamal Barcelona');
+  expect(screen.getByText(/Barcelona · 2022-23 · Historical arrivals are off/)).toBeVisible();
+  fireEvent.click(button('Review historical arrivals'));
+  expect(ui.arrivals).toHaveBeenCalledOnce();
+  expect(JSON.stringify(start)).toBe(before);
+  ui.unmount();
+  const active = setHistoricalIntake(start, true)!;
+  const lookup = clubPlayerSearch('Yamal');
+  expect(playerRecords(active, lookup).rows[0].detail).toContain('Scheduled');
+  const c = { ...active, season: 3 };
+  const jump = vi.fn();
+  const app = render(<SquadScreen squad={c.squad} career={c} xiIds={c.xiIds} onReviewArrivals={jump} />);
+  squadQuery('Yamal');
+  expect(screen.getByText(/Review his contract/)).toBeVisible();
+  fireEvent.click(button('Review historical arrivals'));
+  expect(jump).toHaveBeenCalledOnce();
+  app.unmount();
+  const served = { current: 0 };
+  const commit = vi.fn();
+  const desk = render(<HistoricalArrivals career={c} onCommit={commit} onSearch={vi.fn()} jump={1} served={served} />);
+  expect(desk.container.querySelector('summary')).toHaveFocus();
+  expect(desk.container.querySelector('details')).toHaveAttribute('open');
+  expect(served.current).toBe(1);
+  fireEvent.click(button('Review Lamine Yamal contract'));
+  fireEvent.click(button('Cancel'));
+  expect(commit).not.toHaveBeenCalled();
+  expect(signHistoricalGraduate({ ...c, wageCap: 0 }, name)).toBeNull();
+  const signed = signHistoricalGraduate(c, name)!;
+  expect(wageBill(signed)).toBeGreaterThan(wageBill(c));
+  expect(signed.squad.filter(p => p.name === name)).toHaveLength(1);
+  expect(historicalArrivalSearch(signed, lookup.matches)).toHaveLength(0);
+  expect(historicalArrivalSearch({ ...c, retiredNames: [name] }, lookup.matches)).toHaveLength(0);
+  expect(historicalArrivalSearch(career, lookup.matches)).toHaveLength(0);
+  expect(playerRecords({ ...start, season: 4 }, lookup).rows[0]).toMatchObject({ review: false, detail: expect.stringContaining('has passed') });
 });

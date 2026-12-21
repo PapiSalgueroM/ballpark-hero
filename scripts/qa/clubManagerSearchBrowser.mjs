@@ -176,6 +176,7 @@ async function checkTactics(page, context, width, key, read, checkLayout) {
   assert.deepEqual(JSON.parse(await read()).xiIds, ids);
   assert.equal(await page.getByRole('dialog').count(), 0);
   const rating = await drag(false);
+  assert.equal(await page.getByRole('dialog').count(), 0, 'A completed drag must leave Undo accessible');
   const undo = page.getByRole('button', { name: 'Undo lineup edit' });
   await undo.waitFor();
   const changed = ids.slice();
@@ -187,8 +188,15 @@ async function checkTactics(page, context, width, key, read, checkLayout) {
   await undo.click();
   await page.getByText('Previous lineup restored.', { exact: true }).waitFor();
   assert.deepEqual(JSON.parse(await read()).xiIds, ids);
-  await slot(1).press('Enter');
   const picker = page.getByRole('dialog');
+  // A fresh pointer press after a drag must still open the position picker.
+  if (session) await slot(1).tap();
+  else await slot(1).click();
+  await picker.getByText(/XI rating .*→/).first().waitFor();
+  await page.keyboard.press('Escape');
+  await picker.waitFor({ state: 'hidden' });
+  assert.deepEqual(JSON.parse(await read()).xiIds, ids);
+  await slot(1).press('Enter');
   await picker.getByText(/XI rating .*→/).first().waitFor();
   await checkLayout();
   await page.keyboard.press('Escape');

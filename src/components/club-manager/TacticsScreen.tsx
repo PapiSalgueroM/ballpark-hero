@@ -158,9 +158,9 @@ export function TacticsScreen({
     from: number; startX: number; startY: number; moved: boolean;
     pointerId: number; target: HTMLButtonElement; source: CareerState;
   } | null>(null);
-  // A drag ends in a click event on most engines. This stops that click from
-  // opening the picker on top of the swap you just made.
-  const clickGuard = useRef(0);
+  // Saving a swap can take longer than the gap normally expected between
+  // pointerup and click. Only a new press can start a new pointer gesture.
+  const suppressPointerClick = useRef(false);
 
   const [moveMode, setMoveMode] = useState(false);
   const [positionSlot, setPositionSlot] = useState(0);
@@ -238,7 +238,7 @@ export function TacticsScreen({
     const held = pressRef.current;
     if (!held) return;
     pressRef.current = null;
-    clickGuard.current = Date.now();
+    suppressPointerClick.current = true;
     setDrag(null);
     try { held.target.releasePointerCapture(held.pointerId); } catch { /* capture already ended */ }
   }, []);
@@ -306,7 +306,7 @@ export function TacticsScreen({
     const moved = held.moved || Math.abs(e.clientX - held.startX) + Math.abs(e.clientY - held.startY) >= DRAG_SLOP;
     cancelPosition();
     if (!valid || !moved || !point) return;
-    clickGuard.current = Date.now();
+    suppressPointerClick.current = true;
     const before = held.points[held.index];
     if (point.x !== before.x || point.y !== before.y)
       savePositions(held.points.map((p, i) => i === held.index ? point : { x: p.x, y: p.y }));
@@ -419,7 +419,7 @@ export function TacticsScreen({
 
   const handleDown = (i: number) => (e: React.PointerEvent<HTMLButtonElement>) => {
     if (e.button > 0 || e.isPrimary === false || pressRef.current || savedCareer.live) return;
-    clickGuard.current = 0;
+    suppressPointerClick.current = false;
     pressRef.current = { from: i, startX: e.clientX, startY: e.clientY, moved: false,
       pointerId: e.pointerId, target: e.currentTarget, source: savedCareer };
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* engine without capture, drag still tracks */ }
@@ -461,7 +461,7 @@ export function TacticsScreen({
   /** A tap on a spot: the second half of a bench pick, or the first half of one plus the picker. */
   const openPicker = (i: number, keyboard: boolean) => {
     if (moveMode) { setPositionSlot(i); return; }
-    if (!keyboard && Date.now() - clickGuard.current < 500) return;
+    if (!keyboard && suppressPointerClick.current) return;
     if (benchPick !== null) {
       onSlot(i, benchPick);
       setBenchPick(null);

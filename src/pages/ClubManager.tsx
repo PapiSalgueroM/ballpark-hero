@@ -309,6 +309,12 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
   /* Round 1597 review fix: each press of the hub's deals line, and the last one the desk has answered (DeskInView). */
   const [deskJump, setDeskJump] = useState(0);
   const deskServed = useRef(0);
+  const [arrivalsJump, setArrivalsJump] = useState(0);
+  const arrivalsServed = useRef(0);
+  const reviewArrivals = () => {
+    setArrivalsJump(n => n + 1);
+    g.setActiveTab('squad');
+  };
   const panelRef = useRevealScroll<HTMLDivElement>(`hub:${hubPanel ?? ''}:${cards?.pushes ?? 0}`, { skipFirst: true });
   /* Round 928 review: the managers screen is where one career is swapped for
      another, so the hub's open panel, rival view, live viewer switch and
@@ -1394,9 +1400,11 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
             <button type="button" className="min-h-11 w-full rounded-xl border border-border bg-card px-3 text-sm font-semibold hover:border-primary"
               onClick={() => setDeskJump(n => n + 1)}>Contracts · Renew or extend a deal</button>
             {isHistoricEra(c.eraId) && <ScreenLoading><HistoricalArrivals career={c} onCommit={g.commitClubAction}
+              jump={arrivalsJump} served={arrivalsServed}
               onSearch={query => { setTransferSearch({ mode: 'buy', query }); g.setActiveTab('transfers'); }} /></ScreenLoading>}
             {c.premierLeagueReserves && <ScreenLoading><PremierLeagueReserves career={c} onCommit={g.commitClubAction} /></ScreenLoading>}
             <ScreenLoading><SquadScreen market={g.market}
+              onReviewArrivals={reviewArrivals}
               onSearchTransfers={target => { setTransferSearch(target); g.setActiveTab('transfers'); }}
               squad={c.squad} xiIds={c.xiIds} eraId={c.eraId} captainId={c.setPieces?.captain ?? null} career={c} onShirtNumber={g.setShirtNumber} /></ScreenLoading>
             {/* Round 193: the contracts desk, built in Round 105 and never
@@ -1446,6 +1454,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
             career={c}
             market={g.market}
             initialSearch={transferSearch}
+            onReviewArrivals={reviewArrivals}
             onSignFreeAgent={g.signFree}
             onNegotiate={g.negotiate}
             onOffer={g.offer}

@@ -4,6 +4,8 @@ import { matchInjuryLabel } from '@/lib/clubManagerInjuries';
 import { uclDepartureOutlook, uclTransferOutlook } from '@/lib/clubManagerUclRegistration';
 import type { RecruitmentCommit, RecruitmentPick } from '@/lib/clubManagerRecruitment';
 import { clubPlayerSearch, type ClubSearchTarget } from '@/lib/clubPlayerSearch';
+import { PlayerSearchRecords } from './PlayerSearchRecords';
+import { playerRecords } from '@/lib/clubManagerPlayerRecords';
 import { usePlayerSearchReport } from './usePlayerSearchReport';
 import { cn } from '@/lib/utils';
 import { bannerClearance } from '@/components/club-manager/deskCue';
@@ -75,6 +77,7 @@ const MARKET_PAGE_SIZE = 50;
 
 interface TransferScreenProps {
   initialSearch?: ClubSearchTarget | null;
+  onReviewArrivals?: () => void;
   career: CareerState;
   market: MarketPlayer[];
   /* Round 71: the market grew a brain. */
@@ -129,7 +132,7 @@ export function TransferScreen({
   onNegotiate, onOffer, onWalk, onDismissNegotiation, onClause, onLoan,
   onAcceptBid, onRejectBid, onStartBuybackNegotiation, onSetStatus, onLoanOut,
   onProposeTerms, onBuyLoanee, onEndLoanEarly, onRecallLoanee, onSignFreeAgent,
-  deskNote, onClearNote, onCommitLoanPlan, onCommitRecruitment, initialSearch,
+  deskNote, onClearNote, onCommitLoanPlan, onCommitRecruitment, initialSearch, onReviewArrivals,
 }: TransferScreenProps) {
   /* Round 514: the money symbol follows the start option. Shadowing the
      import here is one line instead of a career argument on every call. */
@@ -188,8 +191,8 @@ export function TransferScreen({
     : 'No bid yet. Clubs can bid again when the next window opens.';
   const neg = career.negotiation ?? null;
   const europeanPlaces = uclTransferOutlook(career);
-  const bids = career.incomingBids ?? [];
-  const log = career.transferLog ?? [];
+  const bids = useMemo(() => career.incomingBids ?? [], [career.incomingBids]);
+  const log = useMemo(() => career.transferLog ?? [], [career.transferLog]);
   const buybacks = useMemo(() => buybackOptionsOf(career), [career]);
   const openingBuyback = useRef<string | null>(null);
   const sellingWithBuyback = useRef<string | null>(null);
@@ -342,7 +345,8 @@ export function TransferScreen({
   const missing = lookup.active && !named.length;
   const ours = missing ? career.squad.filter(p => lookup.matches(p.name)) : [];
   const away = missing ? (career.loanedOut ?? []).filter(loan => lookup.matches(loan.player.name)) : [];
-  const free = missing ? (career.freeAgents ?? []).filter(p => lookup.matches(p.name)) : [];
+  const records = useMemo(() => mode === 'buy' && missing && !ours.length && !away.length
+    ? playerRecords(career, lookup) : null, [mode, missing, ours.length, away.length, career, lookup]);
   const resetFilters = () => {
     setFilter('ALL'); setPosExact('any'); setAgeBand('any'); setPriceBand('any');
     setMaxAskText(''); setLeaguePick('any'); setNatPick('any');
@@ -1208,12 +1212,12 @@ export function TransferScreen({
             })}
             {filtered.length === 0 && (
               <div className="space-y-2 break-words py-3 text-center text-xs text-muted-foreground">
-                <p>No players match your search.</p>
+                <p>{records?.rows.length ? 'No transfer listing. Found in this career’s records.' : 'No players match your search.'}</p>
                 {ours.map(p => <p key={p.id}>{p.name} · Already in your squad</p>)}
                 {away.map(({ player, club }) => <p key={player.id}>{player.name} · Out on loan at {club}</p>)}
-                {free.length > 0 && onSignFreeAgent && <button type="button" className="min-h-11 rounded-lg border border-border px-3 font-semibold text-primary"
-                  onClick={() => { setFreeSearch(query); setMode('free'); }}>View free agents ({free.length})</button>}
-                {missing && !ours.length && !away.length && !(free.length && onSignFreeAgent) &&
+                {records && <PlayerSearchRecords key={query} records={records} onArrivals={onReviewArrivals}
+                  onFree={onSignFreeAgent && (() => { setFreeSearch(query); setMode('free'); })} />}
+                {records && !records.rows.length &&
                   <p>This market reflects your starting era and transfers. Try a surname or club.</p>}
               </div>
             )}
