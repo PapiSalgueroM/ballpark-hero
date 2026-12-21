@@ -7,10 +7,13 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { inverseProgrammePlayingSizes, inverseProgrammePool, programmePlayingSizeReceiptProblem, programmePoolReceiptProblem } from '../lib/careerProgrammePoolAttribution.mjs';
 import { boardControls, replayWithFault } from '../lib/usBoardReplayControls.mjs';
+import { withoutWorldSeed } from '../lib/cmWorldSeed1250.mjs';
 import { transformSync } from 'esbuild';
 import { inverseAwardGenerations, AWARD_GENERATIONS_ADDITIONS } from '../lib/careerAwardGenerations1318.mjs';
 import { inverseDeckFair, DECK_FAIR_ADDITIONS } from '../lib/careerDeckFair1327.mjs';
 import { inverseSoccerDeck, soccerDeckReceiptProblem } from '../lib/careerSoccerDeck1334.mjs';
+import { inverseSoccerAwards, soccerAwardsReceiptProblem } from '../lib/careerSoccerAwards1525.mjs';
+import { inverseSoccerMorale, soccerMoraleReceiptProblem } from '../lib/careerSoccerMorale1523.mjs';
 import { captureShippedFonts, shippedFontSources } from '../lib/captureShippedFonts.mjs';
 import { localTemplateFonts, matchesFontWeight, templateSheets } from '../lib/templateFonts.mjs';
 import { inverseWorldTruth, worldTruthPatches, worldTruthReceiptProblem } from '../lib/careerWorldTruth1329.mjs';
@@ -81,6 +84,62 @@ test('the two historical engines and feeds retain their exact bytes and receipts
       assert.equal(createHash('sha256').update(source).digest('hex'), expected, revision + ':' + file);
     }
   }
+});
+
+test('standalone awards and morale checks preserve the original engines and the new saved rating', () => {
+  const file = 'src/lib/soccerCareerEngine.ts';
+  const current = readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
+  const checks = [[inverseSoccerAwards, soccerAwardsReceiptProblem, 14], [inverseSoccerMorale, soccerMoraleReceiptProblem, 20]];
+  for (const [undo, problem, count] of checks) {
+    const receipt = [];
+    const result = undo(file, current, receipt);
+    assert.equal(receipt.length, count);
+    assert.equal(problem(receipt), '');
+    assert.doesNotMatch(result, /\bsoccerAwardWon\b/);
+    assert.match(result, /\broll\?: number/);
+    assert.equal(result.includes('soccerMoraleRating(moraleAtPress(state))'), undo === inverseSoccerAwards);
+    transformSync(result, { loader: 'ts' });
+    const marker = 'import { soccerAwardWon, soccerField,';
+    assert.throws(() => undo(file, current.replace(marker, '')), /awards-engine-2/);
+  }
+  // SHA-256 of the original standalone scripts' output, measured before adapting the edits.
+  for (const [revision, ...hashes] of [
+    ['c176be815dc4af57dfd7185a485e28357aa0d41e', '86c779932defd47fa948ffde0fea118edf099660397664f665f1d17180351794', '81933e1efe43c1a301626d0ad0fb41c6bf8578c827a64df0089b1102f7a207be'],
+    ['6d109b351feb41032e56807e681ceb81af5e70ce', '1cd648723dd40a2e5a8b529a2fc6dc9f7d54429bb4a698ca3a1d3539cc0478bc', 'b6fe9d0592f49ad4170285a969ecff6550281827932c7b2c76ed877986808d57'],
+  ]) {
+    const source = execFileSync('git', ['show', revision + ':' + file], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
+    checks.forEach(([undo, problem, count], i) => {
+      const receipt = [];
+      assert.equal(createHash('sha256').update(undo(file, source, receipt)).digest('hex'), hashes[i]);
+      assert.equal(receipt.length, count);
+      assert.equal(problem(receipt), '');
+    });
+  }
+});
+
+test('world seed attribution retains the actual UCL schedule and loan snapshot once, in order', () => {
+  const file = 'src/lib/clubManager.ts';
+  const current = readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
+  const baseline = execFileSync('git', ['show', 'c176be815dc4af57dfd7185a485e28357aa0d41e:' + file],
+    { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
+  for (const source of [current, baseline]) {
+    const without = withoutWorldSeed(source);
+    assert(!without.includes('state.worldSeed = world.worldSeed;'));
+    assert.equal(withoutWorldSeed(source.replaceAll('\n', '\r\n')), without);
+  }
+  const edited = withoutWorldSeed(current);
+  const after = edited.slice(edited.indexOf('  openWorldUclOnStart(state, world);'), edited.indexOf('  return recordAiDeals(state, unrecorded);', edited.indexOf('  openWorldUclOnStart(state, world);')));
+  const nights = "  if (state.worldComps?.ucl?.me === state.clubName) insertWorldNights(state, 'ucl');\n";
+  const loan = '  if (awayOnLoan && worldRosterOwner(state, LJUBICIC_LOAN.key) === undefined) {\n';
+  for (const block of [nights, loan]) {
+    assert.equal(edited.split(block).length, current.split(block).length);
+    assert.equal(after.split(block).length, 2);
+    for (const bad of [block.repeat(2), block.replace('if (', 'if (true || ')]) {
+      assert.throws(() => withoutWorldSeed(current.replace(block, bad)), /not the last thing/);
+    }
+  }
+  assert(after.indexOf(nights) < after.indexOf(loan));
+  assert.throws(() => withoutWorldSeed(current.replace(loan, '')), /not the last thing/);
 });
 
 test('the variable range applies only to shipped faces and requested weights', () => {

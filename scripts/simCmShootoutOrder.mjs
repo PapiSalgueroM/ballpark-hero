@@ -456,9 +456,12 @@ function withRound1326WordsBack(text) {
   }
   return text;
 }
-function unmanagedSource(text) {
+function unmanagedSource(text, pinned = false) {
   const source = withRound1326WordsBack(text);
-  const header = 'export function coachQuickMatch(career: CareerState, order?: BenchOrder): CareerState {\n';
+  // The pinned blob predates the optional bench order.
+  const header = pinned
+    ? 'export function coachQuickMatch(career: CareerState): CareerState {\n'
+    : 'export function coachQuickMatch(career: CareerState, order?: BenchOrder): CareerState {\n';
   if (source.split(header).length - 1 !== 1) abort('Historical no-coach arm needs one executable coach header');
   /* Round 1146: and with no own goals. Since that round the engine now and
      then re-labels a goal the match already had as an own goal (a keyed tag,
@@ -490,7 +493,7 @@ if (!WRITE_FIXTURE) {
   const baselineRaw = execFileSync('git', ['show', `${BASELINE_REF}:src/lib/clubManager.ts`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
   const baselineGit = createHash('sha1').update(`blob ${Buffer.byteLength(baselineRaw)}\0`).update(baselineRaw).digest('hex');
   if (baselineGit !== BASELINE_GIT) abort('Pinned pre-feature main source does not match its exact Git blob');
-  const baselineSource = unmanagedSource(baselineRaw.split('\r\n').join('\n'));
+  const baselineSource = unmanagedSource(baselineRaw.split('\r\n').join('\n'), true);
   fs.writeFileSync(baselinePath, baselineSource);
   baselineSourceHash = createHash('sha256').update(baselineSource).digest('hex');
   baselineEnginePath = baselinePath;
@@ -656,7 +659,18 @@ const pct = x => `${(x * 100).toFixed(1)}%`;
 const oldRules = engine => !WRITE_FIXTURE && (engine === historical || engine === baseline || (!!leagueOut && engine === leagueOut)
   || (!!curve1 && (engine === curve1.historical || engine === curve1.arm)));
 const reachCup = (engine, baseSeed = BASE_SEED) => withSeed(baseSeed, () => {
-  const start = engine.startCareer(CLUB);
+  // The stored cup was scheduled before both expandable worlds. A modern
+  // Real Madrid start inserts two league-phase nights before the cup and
+  // draws strengths for twelve more clubs. Use the engine's legacy options
+  // only for the candidate paired with that save. Leave the pin, fixture
+  // writer and ordinary current matches on their actual defaults.
+  const legacyWorld = oldRules(engine) && engine !== baseline;
+  const start = legacyWorld
+    ? engine.startCareer(CLUB, undefined, undefined, undefined, undefined, undefined, { kLeagueActive: false, noWorldComps: true })
+    : engine.startCareer(CLUB);
+  if (legacyWorld && (start.calendar.some(e => e.type === 'uclNight') || start.world?.kleague1)) {
+    abort('Historical cup setup retained a later competition');
+  }
   if (oldRules(engine)) start.matchRules = 'base';
   /* Release BI's join, Round 1335's bridge carried here (as that round wrote it into simCmUnseededWorld and
      simManagerWorldContinuity): a new career now opens at BOARD_FRESH, which startCareer cannot be told about,

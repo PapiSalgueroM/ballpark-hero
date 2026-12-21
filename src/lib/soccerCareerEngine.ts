@@ -9210,7 +9210,11 @@ export function applyEventChoice(prev: CareerState, choiceIndex: number, clubs: 
   let s = followLoyaltyWage(prev, choice.apply({ ...prev }));
   s.lastEventId = event.id;
   s.pendingEvents = s.pendingEvents.slice(1);
-  s.overall = calcOverall(s, s.position);
+  // A message or morale choice must not reprice an older save made with a
+  // different rating formula. Recalculate only when a rating input changes.
+  if (s.position !== prev.position || DEVELOPMENT_STATS.some(key => s[key] !== prev[key])) {
+    s.overall = calcOverall(s, s.position);
+  }
   // Show the appeal result before any remaining event cards.
   if (s.phase === "red_card_appeal_result" as any) return s;
   if (s.pendingEvents.length > 0) {

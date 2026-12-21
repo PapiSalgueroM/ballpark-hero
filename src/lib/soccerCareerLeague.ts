@@ -478,9 +478,7 @@ export function clubLedgerSeason(club: string, year: number): (LedgerSeason & { 
   /* A current-only profile does not bind an unnamed historical alias.
      An explicitly verified historical canon result remains authoritative. */
   const since = CAREER_POOL_SINCE[club];
-  if (m?.canon === null && since !== undefined && year < since
-    && (CAREER_LEAGUE_LADDER["Segunda Division"]?.some(group => group.includes(club))
-      || CAREER_LEAGUE_LADDER["K League 1"]?.some(group => group.includes(club)))) return null;
+  if (m?.canon === null && since !== undefined && year < since) return null;
   const s = m ? ledgerLeague(m.key, year) : null;
   return s && m ? { ...s, canon: m.canon } : null;
 }

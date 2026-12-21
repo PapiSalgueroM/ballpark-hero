@@ -1,3 +1,4 @@
+import { playedSeasonEdits } from './careerPlayedSeasonInverses.mjs';
 /* Round 1525: the eleventh inverse of the Soccer Career history harnesses, season awards won against a field.
  *
  * Round 1525 moves seeded careers on purpose: the eight season awards (Player of the Year, Puskas, Golden Boot,
@@ -93,7 +94,7 @@ export function soccerAwardsOut(envName) {
 
 /** One file with Round 1525 alone taken out (LF). A file the round did not edit comes back as it was. */
 export function inverseSoccerAwards(relative, source, receipt = []) {
-  const rows = SOCCER_AWARDS_ROWS.filter(row => row.file === relative);
+  const rows = playedSeasonEdits(relative, source, SOCCER_AWARDS_ROWS).filter(row => row.file === relative);
   if (rows.length === 0) return source;
   let out = source.split('\r\n').join('\n');
   for (const row of rows) {

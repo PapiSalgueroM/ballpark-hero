@@ -237,11 +237,13 @@ describe('ordinary career decision outcomes', () => {
       const next = continueDecision();
       act(() => { next.click(); next.click(); });
       expect(document.querySelector('[data-career-decision-outcome]')).toBeNull();
-      const play = playButton();
-      expect(play).not.toBeNull(); expect(document.activeElement).toBe(play);
+      // An accidental second season replaces the hub. Check the actual save
+      // before trying to find the Play button on that missing screen.
       expect(localStorage.getItem(mounted.sport.saveKey)).toBe(bytes); expect(read(slug).c.seasons).toHaveLength(seasons);
       expect(Math.random).not.toHaveBeenCalled(); expect(writes).not.toHaveBeenCalled(); expect(removes).not.toHaveBeenCalled();
       expect(recordActivity).not.toHaveBeenCalled(); expect(recordCompletion).not.toHaveBeenCalled();
+      const play = playButton();
+      expect(play).not.toBeNull(); expect(document.activeElement).toBe(play);
       mounted.unmount(); writes.mockRestore(); removes.mockRestore();
     }
   });

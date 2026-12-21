@@ -24,6 +24,7 @@ import { Star, HelpCircle, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { HubTiles, HubPanelHeader, HubTile } from '@/components/hub/HubTiles';
 import { useWonderkidFactory } from '@/hooks/useWonderkidFactory';
+import { useRulesDialog } from '@/hooks/useRulesDialog';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
 import {
   FACILITIES, REGIONS, SAVE_KEY, MAX_REP,
@@ -63,6 +64,7 @@ export default function AcademyPanel({ visible = true, stylesReady = false, onSt
   useEffect(() => { if (!recovery) onSnapshotRef.current?.(s, readOwnedSnapshot); });
   /* the rules open themselves exactly once, before first play */
   const [showHelp, setShowHelp] = useState(false);
+  const help = useRulesDialog(setShowHelp);
   useEffect(() => {
     try { if (!localStorage.getItem(SAVE_KEY)) setShowHelp(true); } catch { /* ignore */ }
   }, []);
@@ -192,7 +194,7 @@ export default function AcademyPanel({ visible = true, stylesReady = false, onSt
             {s.rep > 6 && <span className="font-bold text-yellow-500">x{s.rep}</span>}
             {s.rep > 0 && <span className="text-yellow-500 font-bold">+{Math.round(s.rep * REP_TRAIN_BONUS * 100)}% training, +{Math.round(s.rep * REP_FEE_BONUS * 100)}% fees</span>}
           </span>
-          <button onClick={() => setShowHelp(true)} className="inline-flex items-center gap-1 px-2 py-2 transition-colors hover:text-foreground">
+          <button ref={help.trigger} aria-haspopup="dialog" onClick={() => setShowHelp(true)} className="inline-flex items-center gap-1 px-2 py-2 transition-colors hover:text-foreground">
             <HelpCircle className="w-3.5 h-3.5" /> How it works
           </button>
         </div>
@@ -344,13 +346,13 @@ export default function AcademyPanel({ visible = true, stylesReady = false, onSt
 
       {/* rules modal, shown before first play and reopenable from the ? */}
       {showHelp && (
-        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4" style={OVERLAY_ABOVE_BANNER} onClick={() => setShowHelp(false)}>
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4" style={OVERLAY_ABOVE_BANNER} onClick={help.close}>
           {/* Round 220: a real dialog to the platform, not just a styled div,
               and the house bottom button every rules screen carries. */}
-          <div role="dialog" data-state="open" aria-modal="true" aria-label="How Wonderkid Factory works" className="bg-card border border-border rounded-2xl p-5 max-w-md w-full overflow-y-auto" style={boxInsideOverlay('80vh')} onClick={e => e.stopPropagation()}>
+          <div {...help.dialog} role="dialog" data-state="open" aria-modal="true" aria-label="How Wonderkid Factory works" className="bg-card border border-border rounded-2xl p-5 max-w-md w-full overflow-y-auto" style={boxInsideOverlay('80vh')} onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-2">
               <div className="text-lg font-bold font-display text-foreground">How Wonderkid Factory works</div>
-              <button onClick={() => setShowHelp(false)} aria-label="Close the rules"><X className="w-4 h-4 text-muted-foreground" /></button>
+              <button onClick={help.close} className="min-h-11 min-w-11 grid place-items-center" aria-label="Close the rules"><X className="w-4 h-4 text-muted-foreground" /></button>
             </div>
             <div className="text-sm text-muted-foreground space-y-2">
               <p>You run a youth academy. Scouts bring in kids, coaches make them better every second, and every kid has a hidden ceiling he will never grow past. Your whole job is deciding when to sell.</p>
@@ -368,7 +370,7 @@ export default function AcademyPanel({ visible = true, stylesReady = false, onSt
               <p>Worked example: a 17 year old rated 58 with a ceiling of 74 sells for about {fmtCash(salePriceExample(58, 74))} today. Coached to 71 he is worth about {fmtCash(salePriceExample(71, 74))}, and on deadline day that fee pays half as much again. Held to 23, the promise premium is gone and only the rating pays.</p>
             </div>
             <button
-              onClick={() => setShowHelp(false)}
+              onClick={help.close}
               className="mt-4 w-full py-3 rounded-xl font-bold bg-primary text-primary-foreground hover:opacity-90 transition-opacity"
             >
               Let's go
