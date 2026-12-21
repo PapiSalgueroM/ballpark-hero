@@ -208,13 +208,12 @@ const legacyScreen = () => {
   });
   return copy;
 };
-const markupNow = () => legacyScreen().innerHTML.replace(/radix-:r[0-9a-z]+:/g, 'radix-:r:');
-/* What the screen reads, without the stylesheets the celebration kit mounts
-   (their text is CSS, and it would fill the whole excerpt on a curtain). */
-const textNow = () => {
+const screenNow = () => {
   const copy = legacyScreen();
+  const html = copy.innerHTML.replace(/radix-:r[0-9a-z]+:/g, 'radix-:r:');
+  // Save the full markup before excluding stylesheet text from the excerpt.
   copy.querySelectorAll('style').forEach(el => el.remove());
-  return squash(copy.textContent ?? '');
+  return { html, text: squash(copy.textContent ?? '') };
 };
 const flush = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
 
@@ -311,6 +310,7 @@ class Walker {
   record(a: string) {
     const { raw, save } = readSave(this.saveKey);
     const now = fieldHashes(save);
+    const screen = screenNow();
     const d: Record<string, string> = {};
     for (const k of new Set([...Object.keys(now), ...Object.keys(this.prev)])) {
       if (now[k] !== this.prev[k]) d[k] = now[k] ?? 'gone';
@@ -323,8 +323,8 @@ class Walker {
     if (phase === 'retired' && this.lastPhase !== 'retired' && this.lastPhase !== 'coach') this.cov.retired += 1;
     this.lastPhase = phase;
     this.steps.push({
-      a, p: phase, n: seasons, s: hash(raw), m: hash(markupNow()), d,
-      t: textNow().slice(0, 140),
+      a, p: phase, n: seasons, s: hash(raw), m: hash(screen.html), d,
+      t: screen.text.slice(0, 140),
     });
     this.onStep?.(this);
   }

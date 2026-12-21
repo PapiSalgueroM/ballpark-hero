@@ -2,6 +2,8 @@ name: Soccer Farewell Season
 on:
   pull_request:
     paths:
+      - scripts/qa/compareSoccerHistory.mjs
+      - scripts/qa/soccerSeasonReference.mjs
       - .github/workflows/soccer-farewell-season.yml
       - src/lib/soccerCareerFarewell*
       - src/lib/soccerCareerEngine.ts
@@ -78,8 +80,13 @@ jobs:
         id: outcomes
         if: ${{ !cancelled() }}
         run: |
-          NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/simSoccerFarewell.mjs 2>&1 | tee soccer-farewell-artifacts/outcomes.log
-          node scripts/qa/checkSoccerFarewell.mjs outcomes
+          # Both comparisons must run. A failure on either version stays red.
+          failed=0
+          NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/qa/compareSoccerHistory.mjs Farewell --retain 2>&1 | tee soccer-farewell-artifacts/history.log || failed=1
+          export SOCCER_SEASON_PROOF=integrated
+          NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/simSoccerFarewell.mjs 2>&1 | tee soccer-farewell-artifacts/outcomes.log || failed=1
+          node scripts/qa/checkSoccerFarewell.mjs outcomes || failed=1
+          exit "$failed"
       - name: Actual component and two captured page guard faults
         if: ${{ !cancelled() }}
         run: |

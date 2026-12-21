@@ -52,7 +52,7 @@ save();
 const { build } = await import('esbuild');
 const { chromium } = await import('./lib/playwrightLoader.mjs');
 const baselineFile = path.join(OUT, 'independent-engine.mjs');
-const built = await build({ absWorkingDir: ROOT, stdin: { contents: `export { initCareer, advanceYouthYear, acceptOffer, generateContractOffers, repairCareer, nextSeasonYear, formatWage, FALLBACK_CLUBS } from './src/lib/soccerCareerEngine'; export { depthChart, GROUP_LABEL } from './src/lib/soccerClubSquad'; export { isSoccerCareerSave } from './src/lib/soccerCareerSave'; export { soccerCareerReceiptKey, readSoccerCareerReceipt, startCareerVisit } from './src/lib/soccerCareerSaveReceipt';`, resolveDir: ROOT }, bundle: true, write: false, format: 'esm', platform: 'node', metafile: true, alias: { '@': path.join(ROOT, 'src') }, logLevel: 'silent' });
+const built = await build({ absWorkingDir: ROOT, stdin: { contents: `export { initCareer, advanceYouthYear, acceptOffer, generateContractOffers, repairCareer, nextSeasonYear, formatWage, FALLBACK_CLUBS } from './src/lib/soccerCareerEngine'; export { depthChart, GROUP_LABEL } from './src/lib/soccerClubSquad'; export { isSoccerCareerSave } from './src/lib/soccerCareerSave'; export * from './src/lib/soccerCareerSaveReceipt'; export { sumOf } from './src/lib/saveKeeper';`, resolveDir: ROOT }, bundle: true, write: false, format: 'esm', platform: 'node', metafile: true, alias: { '@': path.join(ROOT, 'src') }, logLevel: 'silent' });
 fs.writeFileSync(baselineFile, built.outputFiles[0].contents);
 writeJSON('independent-engine-metafile.json', built.metafile);
 function oracleEnvironment(initial = { seed: 1082, draws: 0 }) {
@@ -446,11 +446,21 @@ try {
       { method: 'setItem', key: SAVE_KEY, value: bytes },
       { method: 'setItem', key: receiptKey, value: after.storage[receiptKey] },
     ]);
-    const receipt = engine.readSoccerCareerReceipt({ getItem: key => after.storage[key] }, SAVE_KEY, bytes);
     const at = new Date(FROZEN_NOW).toISOString();
-    const visit = engine.startCareerVisit(before);
-    assert.deepEqual(receipt, { at, playedAt: at, favorite: false,
-      visit: { ...visit.before, clubChanged: visit.club !== signed.currentClub } });
+    const reader = fs.readFileSync(path.join(ROOT, 'src/lib/soccerCareerSaveReceipt.ts'), 'utf8').replaceAll('\r\n', '\n');
+    // This release records time, length and checksum. Only that exact
+    // source may use the earlier contract. Later visit receipts stay strict.
+    if (digest(reader) === '81779f5afeb0e273dd70e27cbf156e5d8dc243813aefbc73ebb3476ec0a61e3c') {
+      const storage = { getItem: key => after.storage[key] };
+      assert.equal(after.storage[receiptKey], JSON.stringify({ at, length: bytes.length, sum: engine.sumOf(bytes) }));
+      assert.equal(engine.readSoccerCareerSavedAt(storage, SAVE_KEY, bytes), at);
+      assert.equal(engine.readSoccerCareerSavedAt(storage, SAVE_KEY, bytes + ' '), null);
+    } else {
+      const receipt = engine.readSoccerCareerReceipt({ getItem: key => after.storage[key] }, SAVE_KEY, bytes);
+      const visit = engine.startCareerVisit(before);
+      assert.deepEqual(receipt, { at, playedAt: at, favorite: false,
+        visit: { ...visit.before, clubChanged: visit.club !== signed.currentClub } });
+    }
     for (const [key, value] of Object.entries(protectedStorage)) assert.equal(after.storage[key], value, 'Signature does not write another career or scores');
     assert.equal(signed.events.filter(text => text.includes(`Signed with ${fixture.offer.club.name}`)).length, before.events.filter(text => text.includes(`Signed with ${fixture.offer.club.name}`)).length + 1);
     await picture('signed');

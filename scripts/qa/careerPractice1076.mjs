@@ -316,9 +316,25 @@ try {
       else { assert.deepEqual(banked.bank, reducers.bankTrainingRating(70, 90, 80)); assert.equal(banked.rating, 72); }
       row.bank = { callbacks: banked.callbacks, stateHash: digest(JSON.stringify(sport.id === 'soccer' ? banked.current : banked.bank)) };
       await screenshot('banked'); await activate(button('Back to your career')); await open();
-      assert(await dialog().getByText('Already trained this season', { exact: true }).isVisible());
-      assert.equal(await page.getByRole('button', { name: new RegExp(sport.burst) }).count(), 0, 'Banked session cannot be played and banked twice');
-      await tick(5000); assert.equal((await proof()).callbacks.length, 1);
+      const spent = sport.id === 'soccer' ? 'Already trained this season' : 'Practice only. No career boost.';
+      assert(await dialog().getByText(spent, { exact: true }).isVisible());
+      // All three panels offer free runs. Finish another reward-level effort
+      // and check both the action offered and the actual career state.
+      await openBurst(); await activate(page.getByRole('button', { name: /Tap to start/ }));
+      for (let i = 0; i < 25; i++) await activate(floor());
+      await tick(5000);
+      const replay = page.locator('[data-training-result]');
+      assert.equal(Number(await replay.locator('[data-training-score]').innerText()), 80);
+      assert(await replay.getByText('Practice only. No career boost.', { exact: true }).isVisible());
+      assert.equal(await button('Bank the session').count(), 0, 'A free run cannot be banked');
+      await screenshot('free-run'); await activate(button('Back to your career'));
+      await tick(5000);
+      const after = await proof();
+      assert.deepEqual(after.callbacks, banked.callbacks, 'The first earned score is the only callback');
+      assert.deepEqual(after.current, banked.current, 'The Soccer Career record is unchanged');
+      assert.deepEqual(after.bank, banked.bank, 'The earned practice record is unchanged');
+      assert.equal(after.rating, banked.rating, 'A second 80 cannot award another boost');
+      row.stages.push('free replay after reopening preserves the season reward and career');
       row.stages.push('uninterrupted earned session banks once through actual reducer');
       const retained = await page.evaluate(() => ({ events: window.__practiceEvents, writes: window.__practiceWrites })); row.events = retained.events; row.storageWrites = retained.writes;
       assert(row.events.some(event => event.type === 'blur' && event.target === 'window' && event.trusted && !event.focused), 'Retained trusted browser blur proves real focus loss');

@@ -99,13 +99,34 @@ jobs:
           import fs from 'node:fs';
           const report = JSON.parse(fs.readFileSync('us-career-save-recovery-artifacts/outcomes/summary.json'));
           assert.equal(report.status, 'passed');
-          assert.equal(report.normal.passed, 33);
+          const raw = JSON.parse(fs.readFileSync('us-career-save-recovery-artifacts/outcomes/normal/vitest-report.json'));
+          const tests = raw.testResults.flatMap(file => file.assertionResults);
+          const added = [
+            'does not retry a refused write over a newer save or let a third stale tab take it',
+            'checks the write receipt and acknowledges the exact landed bytes without replay',
+            'holds a newer career when the refused reset retries',
+            'keeps a verified newer career on an ordinary stale season press without drawing a season',
+            'records retirement only after the save is kept and never credits a later coaching retry',
+          ];
+          const original = tests.filter(test => !added.includes(test.title));
+          assert.equal(original.length, 33);
+          assert.equal(new Set(original.map(test => test.fullName)).size, 33);
+          for (const sport of ['NFL', 'NBA', 'MLB', 'NHL']) {
+            const board = test => test.ancestorTitles.includes(`'${sport}' save recovery on the actual board`);
+            assert.equal(original.filter(board).length, 8);
+            for (const title of added) assert.equal(tests.filter(test => board(test) && test.title === title).length, 1);
+          }
+          assert(tests.every(test => test.status === 'passed'));
+          assert.equal(report.normal.passed, 53);
           assert.equal(report.normal.failed, 0);
           assert(report.normal.records > 0);
-          assert.equal(report.controls.length, 23);
+          const originalFaults = ['retry', 'latest', 'payload', 'key', 'lost', 'duplicate', 'clear', 'failure', 'operation', 'notice',
+            'writeCopy', 'removeCopy', 'button', 'career', 'prospect', 'remove', 'reset', 'back', 'replacement', 'ordinary', 'protected', 'rng', 'replay'];
+          assert.equal(originalFaults.length, 23);
+          assert.deepEqual(report.controls.map(row => row.name).sort(), [...originalFaults, 'owner', 'receipt', 'staleSeason'].sort());
           assert(report.controls.every(row => row.status === 'assertion-failed' && row.passed === 1 && row.failed === 1));
           assert.deepEqual(report.sourceAfter, report.sourceBefore);
-          console.log('Accepted32 actual-board cases, an independent baseline and23 effective copied faults.');
+          console.log('Accepted 52 actual-board cases, an independent baseline and 26 effective copied faults.');
           NODE
       - name: Retain mounted outcome evidence promptly
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}

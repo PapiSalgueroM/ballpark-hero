@@ -10,17 +10,17 @@ assert.equal(base.hostname, '127.0.0.1');
 const vendor = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js';
 const publisherTag = vendor + '?client=ca-pub-2929318086316376';
 const result = await build({
-  stdin: { resolveDir: process.cwd(), contents: "export { ALL_GAMES } from './src/data/gameRegistry'; export { HUB_NAV } from './src/lib/sportHubNav'; export { EDITORIAL_RAIL_ROUTES } from './src/components/ads/editorialRailRoutes';" },
+  stdin: { resolveDir: process.cwd(), contents: "export { DESKTOP_RAIL_MEDIA } from './src/components/ads/publicAdEligibility'; export { ALL_GAMES } from './src/data/gameRegistry'; export { HUB_NAV } from './src/lib/sportHubNav'; export { EDITORIAL_RAIL_ROUTES } from './src/components/ads/editorialRailRoutes';" },
   bundle: true, format: 'esm', platform: 'node', write: false,
 });
-const { ALL_GAMES, HUB_NAV, EDITORIAL_RAIL_ROUTES } = await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].text).toString('base64'));
+const { ALL_GAMES, HUB_NAV, EDITORIAL_RAIL_ROUTES, DESKTOP_RAIL_MEDIA } = await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].text).toString('base64'));
 const paths = [...new Set(['/', ...ALL_GAMES.map(game => game.path), ...HUB_NAV.map(hub => hub.route), ...EDITORIAL_RAIL_ROUTES])];
 assert(paths.length > 100);
 const guard = await guardedAdBrowser();
 const { browser } = guard;
 
-async function check(path, { width = 1280, advertising = true, expected = 1, gpc = false, accept = false, footerSlot = false } = {}) {
-  const context = await browser.newContext({ viewport: { width, height: 900 }, serviceWorkers: 'block' });
+async function check(path, { width = 1280, advertising = true, expected = 1, gpc = false, accept = false, footerSlot = false, hasTouch = false, desktop } = {}) {
+  const context = await browser.newContext({ viewport: { width, height: 900 }, hasTouch, serviceWorkers: 'block' });
   try {
     await context.addInitScript(({ advertising, gpc }) => {
       if (gpc) Object.defineProperty(navigator, 'globalPrivacyControl', { value: true });
@@ -81,7 +81,12 @@ async function check(path, { width = 1280, advertising = true, expected = 1, gpc
         throw new Error(path + ': slot requests and actual placements disagree: ' + state, { cause: error });
       });
       const { slots, footer, sides } = await inventory.jsonValue();
-      assert(width >= 1280 ? slots === 1 || slots === 3 : slots === 1, path + ': complete pair or footer alone');
+      const eligible = await page.evaluate(query => matchMedia(query).matches, DESKTOP_RAIL_MEDIA);
+      if (desktop !== undefined) assert.equal(eligible, desktop, path + ': expected desktop input and width');
+      assert(eligible ? slots === 1 || slots === 3 : slots === 1, path + ': complete pair or footer alone');
+      const edges = await page.locator('[data-ad-rail]:has(ins.adsbygoogle)').evaluateAll(nodes =>
+        nodes.map(node => node.getAttribute('data-ad-rail')).sort());
+      assert.deepEqual(edges, slots === 3 ? ['left', 'right'] : [], path + ': one placement per side');
       assert.equal(footer, 1, path + ': one footer');
       assert.equal(sides, slots - 1, path + ': desktop side slots');
     } else {
@@ -115,7 +120,13 @@ try {
   for (const path of ['/soccer-career', '/club-manager', '/soccer', '/nba-my-career']) {
     for (const width of [320, 390, 1280, 1366]) await check(path, { width, footerSlot: true });
   }
-  await check('/soccer-career', { width: 1279, footerSlot: true });
+  // Desktop pointer input qualifies from 1254px. At 1279px a touch
+  // viewport must still request just the footer. Test both in Chromium.
+  await check('/soccer-career', { width: 1253, desktop: false, footerSlot: true });
+  await check('/soccer-career', { width: 1254, desktop: true, footerSlot: true });
+  await check('/soccer-career', { width: 1279, desktop: true, footerSlot: true });
+  await check('/soccer-career', { width: 1279, hasTouch: true, desktop: false, footerSlot: true });
+  await check('/soccer-career', { width: 1280, hasTouch: true, desktop: true, footerSlot: true });
   await check('/soccer-career', { width: 390, advertising: false, expected: 0 });
   await check('/soccer-career', { width: 390, advertising: null, accept: true, footerSlot: true });
   await check('/soccer-career?view=saves', { expected: 0 });

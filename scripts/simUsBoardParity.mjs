@@ -476,6 +476,7 @@
  * Nothing here reaches the network. Run: node scripts/simUsBoardParity.mjs
  */
 import { spawnSync } from 'node:child_process';
+import { historicalReplay, reviewedReplay } from './lib/usBoardHistoricalReplay.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -489,7 +490,7 @@ import { NFL_STAFF_RECOVERY_PANEL_HUNKS, stripNflStaffRecoveryPanelHunks } from 
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TEST = 'src/test/usBoardFixture.test.tsx';
-const FIXTURE = path.join(ROOT, 'scripts/data/usBoardFixture.json');
+const ORIGINAL = path.join(ROOT, 'scripts/data/usBoardFixture.json');
 const SPORTS = ['nfl', 'nba', 'mlb', 'nhl'];
 const CONTROL = process.env.US_BOARD_PARITY_CONTROL || '';
 /* Resolved the way node resolves it, so a worktree that borrows the main tree's node_modules works too. */
@@ -505,6 +506,10 @@ const read = f => fs.readFileSync(f, 'utf8').split('\r\n').join('\n');
 
 /* Round 1424: this recording predates the explicit NFL staff action. Only the
    proved original Panel presentation is replayed; the current engine stays live. */
+// The historical tree and its check stay pinned. The second recording
+// uses the same inputs on the current, independently exercised engine.
+// See docs/US-CAREER-REPLAY.md for the saved fields and changed actions.
+const FIXTURE = reviewedReplay(ORIGINAL, path.join(ROOT, 'scripts/data/usBoardReviewed.json'), path.join(tmp, 'current.json'));
 const currentCoachPanel = read(path.join(ROOT, 'src/components/us-career/CoachCareerPanel.tsx'));
 const historicalCoachPanel = stripNflStaffRecoveryPanelHunks(currentCoachPanel);
 assert.equal(stripNflStaffRecoveryPanelHunks(currentCoachPanel.replaceAll('\n', '\r\n')), historicalCoachPanel, 'Whole historical panel LF and CRLF inverse agree');
@@ -527,14 +532,14 @@ const historicalPanelFile = path.join(tmp, 'CoachCareerPanel.historical.tsx');
 fs.writeFileSync(historicalPanelFile, historicalCoachPanel, { flag: 'wx' });
 const nativeRequire = createRequire(path.join(ROOT, 'package.json'));
 const historicalAliases = {
-  ...Object.fromEntries(['react/jsx-dev-runtime', 'react/jsx-runtime', 'react', 'lucide-react'].map(id => [id, nativeRequire.resolve(id)])),
+  ...Object.fromEntries(['react/jsx-dev-runtime', 'react/jsx-runtime', 'react', 'lucide-react', 'sonner'].map(id => [id, nativeRequire.resolve(id)])),
   '@/components/us-career/CoachCareerPanel': historicalPanelFile,
   '@/components/us-career/UsCareerBoard': historicalBoardFile,
 };
 const inheritedAliases = JSON.parse(process.env.NO_DOUBLE_SWAP || '{}');
 for (const alias of Object.keys(historicalAliases)) assert(!(alias in inheritedAliases), 'No inherited alias replaces the proved historical Panel or installed packages');
 const replayAliases = { ...historicalAliases, ...inheritedAliases };
-console.log('Round1424 historical presentation: proved main775 coaching Panel SHA9390fab969844b20ca4f7adbc097664191d3f5ea082090553f479305fe85d321, current engine and unchanged fixture. This replay gives no current-Panel visual parity credit.');
+console.log('Both replays use the proved Round 1424 historical coaching panel. The current panel has its own checks.');
 console.log('Historical installed aliases: ' + JSON.stringify(Object.entries(historicalAliases).filter(([id]) => !id.startsWith('@/')).map(([id, file]) => ({ id, file, sha256: createHash('sha256').update(fs.readFileSync(file)).digest('hex') }))));
 
 const BOARD = US_CAREER_BOARD;
@@ -578,8 +583,8 @@ function wholeProblems(fx) {
   return out;
 }
 
-function replay(env) {
-  const aliases = replayWithFault(replayAliases, SOURCE_CONTROLS[CONTROL], env, litter);
+function replay(env, archived = null) {
+  const aliases = archived?.aliases ?? replayWithFault(replayAliases, SOURCE_CONTROLS[CONTROL], env, litter);
   assert.equal(read(historicalPanelFile), historicalCoachPanel, 'Proved historical Panel copy held');
   assert.equal(read(historicalBoardFile), historicalBoard, 'Only the restored last-season display fallback is excluded from the legacy replay');
   const out = path.join(tmp, `report-${Date.now()}.json`);
@@ -589,8 +594,8 @@ function replay(env) {
     process.execPath,
     [VITEST, 'run', TEST, '--reporter=json', `--outputFile.json=${out}`, '--reporter=default'],
     {
-      cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024,
-      env: { ...process.env, ...env, NO_DOUBLE_SWAP: JSON.stringify(aliases), US_BOARD_FIXTURE: 'replay', US_BOARD_FIXTURE_REPORT: report, CI: '1', FORCE_COLOR: '0', NO_COLOR: '1' },
+      cwd: archived?.cwd ?? ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024,
+      env: { ...process.env, US_BOARD_FIXTURE_IN: FIXTURE, ...env, NO_DOUBLE_SWAP: JSON.stringify(aliases), US_BOARD_FIXTURE: 'replay', US_BOARD_FIXTURE_REPORT: report, CI: '1', FORCE_COLOR: '0', NO_COLOR: '1' },
     },
   );
   const text = (r.stdout || '') + (r.stderr || '');
@@ -688,7 +693,8 @@ if (CONTROL) {
   process.exit(0);
 }
 
-console.log('A) the fixture is whole');
+console.log('A) the original recording and current expectations are whole');
+for (const p of wholeProblems(JSON.parse(read(ORIGINAL)))) fail(p.m);
 /* The six the round asked for, then the old shapes the restore repairs (a
    save from before Round 182, 422 or 126), so the restore cannot lose a
    repair with this harness green. */
@@ -710,9 +716,12 @@ if (!fs.existsSync(FIXTURE)) {
   for (const p of wholeProblems(fx)) fail(p.m);
 }
 
-console.log('B) the replay: every click, every save, every screen');
-if (!failures) {
-  const r = replay({});
+console.log('B) replay the original source and the current board, every click, save and screen');
+for (const name of ['original', 'current']) {
+  console.log('   ' + name);
+  const r = name === 'original'
+    ? replay({ US_BOARD_FIXTURE_IN: ORIGINAL }, historicalReplay(ROOT, tmp, ORIGINAL, historicalAliases))
+    : replay({});
   console.log(`   Vitest exit ${r.exit}, passed [${r.passed.join(', ')}], failed [${r.failed.join(', ')}]`);
   for (const p of firstPerSport(r.problems, 3)) console.error('   ' + p.slice(0, 400));
   if (r.exit !== 0) fail(`the replay exited ${r.exit}`);
@@ -722,13 +731,8 @@ if (!failures) {
 
 console.log('');
 if (failures) {
-  /* This is a golden master, so it also goes red when a round changes a US
-     career ON PURPOSE (Codex 905 and 906 did, inside Round 900). Say what to
-     do, so the remedy is a decision and not a habit. */
-  console.error('  If your round meant to change what a US career does, re-record from your tree');
-  console.error('  (node scripts/recordUsBoardFixture.mjs), commit the fixture with the change and say so in the');
-  console.error('  commit. If it did not, the red is a real change: read the first differing step above.');
+  console.error('Review the first changed action, draw, screen and saved field. Preserve the original fixture.');
   console.error(`simUsBoardParity: ${failures} failure${failures === 1 ? '' : 's'}`);
   process.exit(1);
 }
-console.log('simUsBoardParity: green. Four sports replayed click for click, save for save and screen for screen with the proved historical main775 coaching Panel.');
+console.log('simUsBoardParity: green. Both recordings matched in all four sports.');

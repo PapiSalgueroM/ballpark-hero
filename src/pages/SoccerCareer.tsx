@@ -3717,7 +3717,9 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
         </div>
       </div>
 
-      {actionBarFloats && <div ref={setTransferNoticeTarget} data-career-save-notice="" className="empty:hidden" />}
+      {/* Keep recovery in the page during results, speeches and phone use.
+          The transfer window has its own notice beside the contract choices. */}
+      {career.phase !== "transfer_window" && <div ref={setTransferNoticeTarget} data-career-save-notice="" className="empty:hidden" />}
 
       {/* Finances Bar, always visible */}
       {!career.retired && (

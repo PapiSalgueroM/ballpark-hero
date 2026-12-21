@@ -4,6 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HelmetProvider } from 'react-helmet-async';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { within } from '@testing-library/dom';
+// Load the real lazy chunk during collection. On a cold worker, compilation
+// alone could exhaust findByRole's wait before the contract button mounted.
+import '@/components/soccer-career/SoccerOfferReview';
 
 vi.mock('@/lib/completions', async (original) => ({
   ...(await original<Record<string, unknown>>()),
@@ -115,14 +118,15 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); Math.random = realRandom; });
 
+function CareerWithSaveNotice() {
+  const [target, setTarget] = useState<HTMLDivElement | null>(null);
+  return <SoccerTransferNoticeTarget.Provider value={setTarget}>
+    <SoccerCareer />
+    <BrokenSaveRestore pathname="/soccer-career" transferTarget={target} />
+  </SoccerTransferNoticeTarget.Provider>;
+}
+
 it('shows the retained save in the career content while keeping the season action available', () => {
-  function CareerWithSaveNotice() {
-    const [target, setTarget] = useState<HTMLDivElement | null>(null);
-    return <SoccerTransferNoticeTarget.Provider value={setTarget}>
-      <SoccerCareer />
-      <BrokenSaveRestore pathname="/soccer-career" transferTarget={target} />
-    </SoccerTransferNoticeTarget.Provider>;
-  }
   const career = { ...transferCareer(), phase: 'playing' as const, transferSituation: null };
   const retained = serializeSoccerCareerSave(nativeCareer());
   const backupKey = `${KEY}${BROKEN_SAVE_MARK}2026-12-16T08-00-00`;
@@ -140,6 +144,23 @@ it('shows the retained save in the career content while keeping the season actio
   expect(localStorage.getItem(backupKey)).toBe(retained);
 });
 
+it('keeps recovery in the page when the action bar is inline so it cannot cover the phone', () => {
+  const offers = E.advanceYouthYear(nativeCareer(), E.FALLBACK_CLUBS);
+  expect(offers.phase).toBe('contract_offer');
+  const backupKey = `${KEY}${BROKEN_SAVE_MARK}2026-12-16T09-00-00`;
+  const retained = serializeSoccerCareerSave(nativeCareer());
+  const active = serializeSoccerCareerSave(offers, SOCCER_CAREER_SAVE_VERSION);
+  localStorage.setItem(backupKey, retained);
+  localStorage.setItem(KEY, active);
+  const next = render(<HelmetProvider><MemoryRouter><CareerWithSaveNotice /></MemoryRouter></HelmetProvider>);
+  expect(next.container.querySelector('[data-career-action-bar="inline"]')).toBeInTheDocument();
+  const secondNotice = next.getByRole('region', { name: 'Your kept aside save' });
+  expect(secondNotice.parentElement).toHaveAttribute('data-career-save-notice');
+  expect(within(secondNotice).getByRole('button', { name: 'Put that save back' })).toBeEnabled();
+  expect(localStorage.getItem(KEY)).toBe(active);
+  expect(localStorage.getItem(backupKey)).toBe(retained);
+});
+
 it('chooses a development branch and next-season schedule on the career page, then restores both from storage', async () => {
   Math.random = keyedRng('development desk starting fixture');
   const academy = E.advanceYouthYear(nativeCareer(), E.FALLBACK_CLUBS);
@@ -149,7 +170,14 @@ it('chooses a development branch and next-season schedule on the career page, th
     apps: 21, leagueApps: 18, rating: 7.2 };
   const raw = serializeSoccerCareerSave({ ...signed, phase: 'playing', seasons: [...signed.seasons, first] }, SOCCER_CAREER_SAVE_VERSION);
   const open = mount(raw).view;
-  fireEvent.click(open.getByRole('button', { name: /Player development/ }));
+  function developmentButton(container: HTMLElement) {
+    const button = container.querySelector<HTMLButtonElement>('button[data-player-development]')!;
+    expect(button).toBeVisible();
+    expect(button).toHaveRole('button');
+    expect(button).toHaveAccessibleName(/Player development/);
+    return button;
+  }
+  fireEvent.click(developmentButton(open.container));
   const development = within(open.getByRole('dialog', { name: 'Player development' }));
   fireEvent.click(development.getByRole('button', { name: 'Choose Late runner' }));
   expect(development.getByRole('button', { name: 'Unlock Box-to-box midfielder' })).toBeDisabled();
@@ -158,7 +186,7 @@ it('chooses a development branch and next-season schedule on the career page, th
   open.unmount();
 
   const restored = mount(null).view;
-  const trigger = restored.getByRole('button', { name: /Player development/ });
+  const trigger = developmentButton(restored.container);
   expect(trigger).toHaveTextContent('Late runner · Protect personal time');
   fireEvent.click(trigger);
   const reopened = within(restored.getByRole('dialog', { name: 'Player development' }));
@@ -285,7 +313,7 @@ describe('Soccer Career actual save recovery', () => {
     assertPlayable(view);
     expectVersionedCopyOnly(raw);
     fireEvent.click(await view.findByRole('button', { name: `Review contract with ${surviving.club.name}` }));
-    fireEvent.click(view.getByRole('button', { name: 'Sign contract' }));
+    fireEvent.click(within(view.getByRole('dialog')).getByRole('button', { name: 'Sign contract' }));
     expect(read()).toMatchObject({ phase: 'playing', currentClub: surviving.club.name, seasons: saved.seasons });
   });
 
@@ -308,7 +336,7 @@ describe('Soccer Career actual save recovery', () => {
     const reviewName = `Review contract with ${club.name}`;
     fireEvent.click(await view.findByRole('button', { name: reviewName }));
     expect(localStorage.getItem(KEY)).toBe(raw);
-    fireEvent.click(view.getByRole('button', { name: 'Sign contract' }));
+    fireEvent.click(within(view.getByRole('dialog')).getByRole('button', { name: 'Sign contract' }));
 
     const signedRaw = localStorage.getItem(KEY);
     expect(read()).toMatchObject({
@@ -322,7 +350,8 @@ describe('Soccer Career actual save recovery', () => {
     const reopened = mount(null).view;
     expect(localStorage.getItem(KEY)).toBe(signedRaw);
     expect(reopened.queryByRole('button', { name: reviewName })).not.toBeInTheDocument();
-    fireEvent.click(reopened.getByRole('button', { name: 'Next Season' }));
+    const actionBar = reopened.container.querySelector<HTMLElement>('[data-career-action-bar]')!;
+    fireEvent.click(within(actionBar).getByRole('button', { name: 'Next Season' }));
 
     const advanced = read();
     expect(advanced).toMatchObject({ age: saved.age + 1, currentClub: club.name, contractYearsLeft: 2 });

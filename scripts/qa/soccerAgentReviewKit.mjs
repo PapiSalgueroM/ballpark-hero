@@ -1,3 +1,4 @@
+import { seasonReference } from './soccerSeasonReference.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -17,7 +18,7 @@ import { inverseWorldTruth, worldTruthReceiptProblem } from '../lib/careerWorldT
 import { inverseSoccerDeck, soccerDeckReceiptProblem } from '../lib/careerSoccerDeck1334.mjs';
 
 export const ROOT = process.cwd();
-export const BASE = 'c176be815dc4af57dfd7185a485e28357aa0d41e';
+export const BASE = seasonReference();
 export const NOW = 1791676800000;
 export const OUT = path.resolve('soccer-agent-review-artifacts');
 export const KEY = 'soccerCareerSave';

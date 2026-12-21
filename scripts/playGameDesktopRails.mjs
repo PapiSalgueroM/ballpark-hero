@@ -159,6 +159,12 @@ async function verify(page, path, width, requiredDocks = 0) {
   const wrapper = page.locator(key);
   await wrapper.waitFor({ state: 'attached' });
   await page.locator('#root footer[data-site-chrome]').waitFor({ state: 'attached' });
+  // These two games mount the first-visit rules after the page shell.
+  // The academy opens them in an effect. No footer is eligible until closed.
+  const rulesName = path === '/wonderkid-factory' ? 'How Wonderkid Factory works'
+    : path === '/idle-arena' ? 'How Idle Arena works' : null;
+  const rules = rulesName ? page.getByRole('dialog', { name: rulesName, exact: true }) : null;
+  if (rules) await rules.waitFor({ state: 'visible' });
   if (path === '/career') await wrapper.getByRole('button', { name: /for career row/ }).first().waitFor({ state: 'attached' });
   const docks = '[data-career-utility],[data-career-action-bar="floating"],[data-game-rail-dock],[data-dukb-set-aside]';
   if (requiredDocks) await wrapper.locator(docks).first().waitFor({ state: 'visible' });
@@ -171,7 +177,10 @@ async function verify(page, path, width, requiredDocks = 0) {
   // playable page before scrolling down to its footer.
   for (const ad of first.placements) assert(ad.nearest === null || ad.nearest.px >= 149.5, path + ': initial ' + JSON.stringify(ad));
   if (await page.getByRole('dialog').first().isVisible()) {
-    await page.keyboard.press('Escape');
+    if (rules) {
+      await rules.getByRole('button', { name: 'Close the rules', exact: true }).press('Escape');
+      await rules.waitFor({ state: 'hidden' });
+    } else await page.keyboard.press('Escape');
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     first = await capture();
   }

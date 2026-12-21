@@ -43,7 +43,9 @@ const recoveryJourneys = fs.existsSync(path.join(root, 'src/lib/soccerDecisionRe
   'explains owner recruitment, keeps the choice across reload and applies it only on Next Owner Season',
   'shows the confirmed club goals in the summary and record book after reloading a seeded senior season',
 ] : [];
-const journeys = [...companionJourneys, ...recoveryJourneys];
+const journeys = [...companionJourneys, ...recoveryJourneys,
+  'keeps recovery in the page when the action bar is inline so it cannot cover the phone',
+];
 const focusedCases = 59 + journeys.length;
 const controlParent = path.join(root, '.sim-control');
 fs.mkdirSync(controlParent, { recursive: true });
