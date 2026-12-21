@@ -126,6 +126,7 @@ describe('Soccer career programme outcomes', () => {
     finish(freeKicks);
     expect(chooseProgramme(freeKicks, 'set_pieces', 'lead_corners')).toBe(freeKicks);
     const stale = chooseProgramme(freeKicks, 'set_pieces', 'share_corners');
+    expect(stale.programme?.plan?.choices.set_pieces).toBe('share_corners');
     stale.programme!.plan!.choices.set_pieces = 'lead_corners';
     expect(programmeEffects(stale)).toEqual(neutral);
     prepareSoccerProgramme(stale);

@@ -2,6 +2,8 @@ name: Soccer International Return
 on:
   pull_request:
     paths:
+      - scripts/lib/closeCareerContext.mjs
+      - scripts/lib/prepareCareerActivity.mjs
       - scripts/qa/compareSoccerHistory.mjs
       - scripts/qa/soccerSeasonReference.mjs
       - scripts/lib/soccerCareerSaveRetryCases.mjs

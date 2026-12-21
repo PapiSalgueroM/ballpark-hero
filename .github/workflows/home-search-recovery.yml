@@ -23,7 +23,9 @@ concurrency:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    # Keep Playwright's OS packages on Noble. The Resolute hosted image
+    # fails apt update on its Microsoft feed before Chromium can install.
+    runs-on: ubuntu-24.04
     timeout-minutes: 65
     defaults:
       run:

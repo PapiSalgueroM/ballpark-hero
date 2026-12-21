@@ -2673,6 +2673,11 @@ export function getFlag(country: string): string { return FLAG_MAP[country] || "
 
 /* ─── Helpers ─── */
 const rand = (min: number, max: number) => Math.floor(Math.random() * (max - min + 1)) + min;
+// Old rival events still own these draws. A bare Math.random() call is
+// discarded by the production bundler, moving every later random outcome.
+function consumeRivalDraw() {
+  if (!Number.isFinite(Math.random())) throw new RangeError("Invalid rival draw");
+}
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 const pick = <T,>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
 /* Round 1013: the market's draw rule. Club Manager filled four leagues to
@@ -8673,8 +8678,8 @@ function calculateBallonDor(state: CareerState, season: SeasonRecord, year: numb
     const { goals: rivalGoals, assists: rivalAssists } = state.rival.lastSeason;
     if (!state.rival.retired) {
       // Keep later season events on their original random stream.
-      Math.random();
-      Math.random();
+      consumeRivalDraw();
+      consumeRivalDraw();
     }
     // The rival holds whatever his club won this season, nothing rolled
     const rivalTrophies = clubHonours(state.rival.club);
@@ -9375,7 +9380,7 @@ function simulateRivalSeason(rival: RivalPlayer, clubs: ClubData[], year: number
   if (clubTier === 1 && r.overall >= 78 && Math.random() < 0.06) r.championsLeagues += 1;
   if (r.overall >= 80 && Math.random() < 0.04) r.worldCups += 1;
   // Consume the retired award roll to keep the season's random stream in order.
-  if (r.overall >= 88) Math.random();
+  if (r.overall >= 88) consumeRivalDraw();
   
   // International
   if (r.overall >= 72 && r.age <= 33) {
