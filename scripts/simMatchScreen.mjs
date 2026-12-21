@@ -253,7 +253,7 @@ await build({
       const source = copies.get(file);
       if (!source) return;
       seenCopies.add(file);
-      return { contents: fs.readFileSync(file), resolveDir: path.dirname(source),
+      return { contents: lf(fs.readFileSync(file, 'utf8')), resolveDir: path.dirname(source),
         loader: source.endsWith('.tsx') ? 'tsx' : 'ts' };
     });
   } }],

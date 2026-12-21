@@ -182,6 +182,7 @@ import { inverseNoAgentLoanLine } from './lib/careerNoAgentLoanLineBA.mjs';
 import { lifeChain, lifeChainRef } from './lib/careerLifeChainBF.mjs';
 const CHAIN_REF = lifeChainRef('SOCIAL_BRANDS_CHAIN_REF');
 
+import { withHubRelease } from './lib/careerHubRelease.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FIXTURE = path.join(ROOT, 'scripts', 'data', 'soccerBrandFixture835.json');
 const CONTROL = process.env.SOCIAL_BRANDS_CONTROL || '';
@@ -385,34 +386,45 @@ if (SECTIONS.includes('1')) {
   assert.equal(controlFired, originalControlCount, 'The independent original replay never applies a current copied fault');
   check(originalText === originalWant, `actual 4ab original source independently replays all ${originalRec.careers.length} careers, ${originalRec.oldSaves.length} old saves and every unit probe of the fixture its own tree held`);
 
+  report.releases = [];
+  if (!CONTROL && !ATTRIBUTION) {
+    const integrated = await withHubRelease('integrated', report.releases, tree => loadSoccerBrand(tree));
+    const expected = probeSoccerBrand(integrated);
+    retain('integrated.json', expected);
+    report.integrated = { sha256: sha(JSON.stringify(expected)) };
+    check(gotText === JSON.stringify(expected), 'The integrated career, old saves, brand grid and every recorded step match the pre-CI engine');
+  }
   let compared = got;
   if (gotText !== want) {
     const beforeControlCount = controlFired;
-    const chain = lifeChain(ROOT, CHAIN_REF);
-    const soccerDeckInverses = [];
-    const historical = await loadSoccerBrand(ROOT, (relative, authored) => {
-      /* Release BF: a chain file is its text at the chain's ref before any inverse below reads it. */
-      const source = chain.swap(relative, authored);
-      /* Release AT: under SOCIAL_BRANDS_ATTRIBUTION=train1178 this bundle keeps the train out too, so the
-         fixture from before the train is asked of a tree with both taken out. */
-      /* The wheel alone moves this recording (remote check rAU-G2), so the wheel alone is taken out. */
-      const first = inverseDeckFair(relative, inverseWorldTruth(relative, inverseSoccerDeck(relative, source, soccerDeckInverses), report.worldTruthInverses), report.deckFairInverses);
-      const controlled = inverseVeteranPay(relative, inverseCareerNextTen(relative, trainOut ? trainOut.rewrite(relative, first) : inverseAwardGenerations(relative, rewrite(relative, first), report.awardGenerationsInverses), report.nextTenInverses, ['wheel']), report.veteranPayInverses);
-      return relative === 'src/lib/soccerCareerEngine.ts' ? inverseNoAgentLoanLine(relative, inverseCareerStoryRole(inverseCareerDevelopment(controlled, report.inverses), report.storyRoleInverses), report.noAgentLoanInverses) : controlled;
+    const historical = await withHubRelease('historical', report.releases, async tree => {
+      const chain = lifeChain(tree, CHAIN_REF);
+      const soccerDeckInverses = [];
+      const bundle = await loadSoccerBrand(tree, (relative, authored) => {
+        /* Release BF: a chain file is its text at the chain's ref before any inverse below reads it. */
+        const source = chain.swap(relative, authored);
+        /* Release AT: under SOCIAL_BRANDS_ATTRIBUTION=train1178 this bundle keeps the train out too, so the
+           fixture from before the train is asked of a tree with both taken out. */
+        /* The wheel alone moves this recording (remote check rAU-G2), so the wheel alone is taken out. */
+        const first = inverseDeckFair(relative, inverseWorldTruth(relative, inverseSoccerDeck(relative, source, soccerDeckInverses), report.worldTruthInverses), report.deckFairInverses);
+        const controlled = inverseVeteranPay(relative, inverseCareerNextTen(relative, trainOut ? trainOut.rewrite(relative, first) : inverseAwardGenerations(relative, rewrite(relative, first), report.awardGenerationsInverses), report.nextTenInverses, ['wheel']), report.veteranPayInverses);
+        return relative === 'src/lib/soccerCareerEngine.ts' ? inverseNoAgentLoanLine(relative, inverseCareerStoryRole(inverseCareerDevelopment(controlled, report.inverses), report.storyRoleInverses), report.noAgentLoanInverses) : controlled;
+      });
+      assert.equal(controlFired - beforeControlCount, CONTROL ? 1 : 0, 'The additional historical bundle retains exactly the same effective copied fault');
+      assert.equal(chain.problem(), '', "The historical bundle loaded the life chain's three engine inputs at its ref");
+      report.lifeChainInverses = chain.served.map(file => ({ file, ref: CHAIN_REF }));
+      console.log(`     life chain attribution: ${CHAIN_REF ? `${chain.served.join(', ')} read at ${CHAIN_REF} in the historical bundle` : 'none, SOCIAL_BRANDS_CHAIN_REF is empty'}`);
+      assert.equal(report.inverses.length, 1, 'One copied engine receives the bounded historical inverse');
+      assert.equal(report.storyRoleInverses.length, 1, 'The same copied engine receives the story and role inverse once');
+      assert.equal(report.nextTenInverses.length, 1, 'The copied wheel library receives the Rounds 1197 to 1208 inverse once');
+      assert.equal(report.veteranPayInverses.length, VETERAN_PAY_ADDITIONS.length, 'The copied contracts file receives the veteran pay inverse of Release AW once for each addition');
+      assert.equal(report.awardGenerationsInverses.length, trainOut ? 0 : AWARD_GENERATIONS_ADDITIONS.length, 'The copied engine receives the award generations inverse of Rounds 1280 to 1282 and 1318 once for each row (the train out already holds it)');
+      assert.equal(report.noAgentLoanInverses.length, 1, 'The copied engine receives the No Agent loan line inverse of Release BA once');
+      assert.deepEqual(report.deckFairInverses.map(row => row.addition), DECK_FAIR_ADDITIONS, 'The copied engine receives Round 1327\'s inverse once, every row in order');
+      assert.equal(worldTruthReceiptProblem(report.worldTruthInverses), '', 'Every copied file of Round 1329 receives its inverse once, every row in order');
+      assert.equal(soccerDeckReceiptProblem(soccerDeckInverses), '', 'The copied engine receives Round 1334\'s inverse once, every row in order');
+      return bundle;
     });
-    assert.equal(controlFired - beforeControlCount, CONTROL ? 1 : 0, 'The additional historical bundle retains exactly the same effective copied fault');
-    assert.equal(chain.problem(), '', "The historical bundle loaded the life chain's three engine inputs at its ref");
-    report.lifeChainInverses = chain.served.map(file => ({ file, ref: CHAIN_REF }));
-    console.log(`     life chain attribution: ${CHAIN_REF ? `${chain.served.join(', ')} read at ${CHAIN_REF} in the historical bundle` : 'none, SOCIAL_BRANDS_CHAIN_REF is empty'}`);
-    assert.equal(report.inverses.length, 1, 'One copied engine receives the bounded historical inverse');
-    assert.equal(report.storyRoleInverses.length, 1, 'The same copied engine receives the story and role inverse once');
-    assert.equal(report.nextTenInverses.length, 1, 'The copied wheel library receives the Rounds 1197 to 1208 inverse once');
-    assert.equal(report.veteranPayInverses.length, VETERAN_PAY_ADDITIONS.length, 'The copied contracts file receives the veteran pay inverse of Release AW once for each addition');
-    assert.equal(report.awardGenerationsInverses.length, trainOut ? 0 : AWARD_GENERATIONS_ADDITIONS.length, 'The copied engine receives the award generations inverse of Rounds 1280 to 1282 and 1318 once for each row (the train out already holds it)');
-    assert.equal(report.noAgentLoanInverses.length, 1, 'The copied engine receives the No Agent loan line inverse of Release BA once');
-    assert.deepEqual(report.deckFairInverses.map(row => row.addition), DECK_FAIR_ADDITIONS, 'The copied engine receives Round 1327\'s inverse once, every row in order');
-    assert.equal(worldTruthReceiptProblem(report.worldTruthInverses), '', 'Every copied file of Round 1329 receives its inverse once, every row in order');
-    assert.equal(soccerDeckReceiptProblem(soccerDeckInverses), '', 'The copied engine receives Round 1334\'s inverse once, every row in order');
     compared = probeSoccerBrand(historical);
     const inverseText = JSON.stringify(compared);
     retain('inverse.json', compared);

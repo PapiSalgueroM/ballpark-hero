@@ -1,5 +1,55 @@
 # Hosted workflow review
 
+## 21 December 2026, 11:13 UTC
+
+- [PR #1255 at 1c89731dd](https://github.com/PapiSalgueroM/ballpark-hero/commit/1c89731dd6381e61fcbe36f15df3d6f316710fca) had 38 runs, 21 queued, 9 failed, 6 in progress, 2 passed.
+- [PR #1256 at 8601eff60](https://github.com/PapiSalgueroM/ballpark-hero/commit/8601eff605adf911951427dfff8bb40947a45469) had 39 runs, 16 queued, 11 pending, 5 failed, 2 passed, 5 in progress.
+
+Each result belongs to its listed commit. Pending jobs and local passes do not establish a hosted pass. See the [US replay investigation](US-CAREER-REPLAY.md) for both generations.
+
+| Workflow | #1255 | #1256 | Investigation |
+| --- | --- | --- | --- |
+| Boxing show cash forecast | No run | [pending](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782472053) |  |
+| Buzzer contest recap verification | [failure](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782438646) | [in progress](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782472278) | The match-screen bundle read copied TSX as raw bytes. Normalize CRLF at the reader and keep the source-byte guard and anchor detector. |
+| Cage Clash verification | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782438879) | [failure](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782471813) | The match-screen bundle read copied TSX as raw bytes. Normalize CRLF at the reader and keep the source-byte guard and anchor detector. |
+| Career Agent Destination Brief | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782438538) | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782472189) |  |
+| Career Press and Market decisions | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782438649) | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782471907) |  |
+| Career appearance verification | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782438633) | [pending](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782472022) |  |
+| Career decision outcome verification | [failure](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782438533) | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782472398) | The match-screen bundle read copied TSX as raw bytes. Normalize CRLF at the reader and keep the source-byte guard and anchor detector. The separate private inbox cap failure is the intended negative control. |
+| Career entry guide verification | [failure](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782438620) | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782472231) | The match-screen bundle read copied TSX as raw bytes. Normalize CRLF at the reader and keep the source-byte guard and anchor detector. |
+| Career gameplay programmes | [in progress](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782438969) | [in progress](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782471910) |  |
+| Career practice lifecycle | [in progress](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782438972) | [pending](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782471807) |  |
+| Career season review verification | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782439196) | [pending](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782472227) |  |
+| Club Manager quick sim substitutions | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782438753) | [pending](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782471875) |  |
+| Club Manager world roster continuity | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782438931) | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782472349) |  |
+| Four career practice verification | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782439054) | [pending](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782471863) |  |
+| Four career prospect verification | [in progress](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782438609) | [pending](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782472328) |  |
+| Game desktop side rails | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782438783) | [in progress](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782472194) |  |
+| Game picks verification | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782438648) | [pending](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782471846) |  |
+| Home launch deck verification | [in progress](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782438522) | [failure](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782472135) | A pending fetch outlived its page and an empty frame attempted to read storage. Apply the scoped route and teardown changes from the feedback branch, including the back and forward checks. |
+| Home search failure recovery | [failure](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782438655) | [failure](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782472271) | #1255 hit an HTTP 403 in the Ubuntu 26.04 Microsoft feed before Chromium could install. Pin 24.04. #1256 failed on the same match-screen CRLF issue as the guide. |
+| Large number display | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782439198) | [failure](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782471919) | The match-screen bundle read copied TSX as raw bytes. Normalize CRLF at the reader and keep the source-byte guard and anchor detector. |
+| MMA promotion verification | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782439041) | [pending](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782472250) |  |
+| Manager World Save Size Diagnostic | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782438866) | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782472380) |  |
+| Manager appeal isolation | [failure](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782438638) | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782472000) | The match-screen bundle read copied TSX as raw bytes. Normalize CRLF at the reader and keep the source-byte guard and anchor detector. |
+| Manager genuine press coverage | [in progress](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782438577) | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782471779) |  |
+| Manager match plans | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782438756) | [pending](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782472136) |  |
+| Manager world browser | [failure](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782438521) | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782472204) | The match-screen bundle read copied TSX as raw bytes. Normalize CRLF at the reader and keep the source-byte guard and anchor detector. |
+| NBA shared season | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782438765) | No run |  |
+| NHL waiver verification | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782438673) | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782472243) |  |
+| Rugby League review verification | [failure](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782438814) | [pending](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782471906) | The match-screen bundle read copied TSX as raw bytes. Normalize CRLF at the reader and keep the source-byte guard and anchor detector. |
+| Soccer Agent Review | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782438993) | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782472280) |  |
+| Soccer Farewell Season | [in progress](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782438915) | [in progress](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782471891) |  |
+| Soccer International Return | [failure](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782438651) | [failure](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782471966) | The v1 header came after the new return field, so the old oracle waited for impossible bytes. Replaying all 12 saved confirmations per branch matched 24 of 24 exactly after fixing property order. Keep the seven-second limit. |
+| Soccer Results Layout | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782438553) | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782471908) |  |
+| Soccer career hub grid | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782439038) | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782472201) |  |
+| Soccer career save retry | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782438715) | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782471991) |  |
+| Soccer offer review | [failure](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782438736) | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782472270) | The match-screen bundle read copied TSX as raw bytes. Normalize CRLF at the reader and keep the source-byte guard and anchor detector. |
+| Soccer veteran contract talks | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782438775) | [in progress](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782472167) |  |
+| Soccer veteran transfer terms | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782438623) | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782472175) |  |
+| Sport hub experience verification | No run | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782471821) |  |
+| US career save recovery | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782438963) | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50782472159) |  |
+
 ## 21 December 2026, 10:38 UTC
 
 - [PR #1255 at bfe803dc9](https://github.com/PapiSalgueroM/ballpark-hero/commit/bfe803dc90031ed0613f96840d78021109a07c5a) had 38 runs, 6 queued, 9 in progress, 8 failed, 15 passed.

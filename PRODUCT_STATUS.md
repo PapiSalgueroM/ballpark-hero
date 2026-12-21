@@ -17,13 +17,25 @@ Run `python3 scripts/sportStatus.py --check` each batch. The [count](scripts/spo
 
 Verified requires all eleven section 34.6 checks, including release evidence for the actual report. Soccer must also meet chapter 19 and sections 34.2 through 34.4. Basketball needs chapter 22 and X035 through X041. Pro football needs chapter 20 and X042 through X049. College football needs chapter 21 and X050 through X053.
 
-**Next action** Recheck both new GitHub heads and trace the two extra random draws in the Press and Market opening against the actual browser calls. Reproduce the career branch losing the slot after slash-only navigation and the desktop results layout with rail space reserved. Run the full search suite and all programme faults together at the original limits. Close the remaining Hub failures before starting soccer acceptance.
+**Next action** Inspect both new GitHub runs for the shared match-screen anchor, then compare the 54 Press and Market journeys and the 12-case soccer save suites to their original draw and byte assertions. Check slash-only ad navigation in the full hosted layout suite and run all programme faults together. Keep soccer acceptance and publication evidence open until Step 0 clears.
 
 ## Hosted CI repair
 
 See the [workflow and job inventory](docs/HOSTED-CI.md) and the [US career replay investigation](docs/US-CAREER-REPLAY.md). The original reference remains in force. Both branches still have failing checks. Counts above are unchanged.
 
 ### Latest local checks
+
+#### 21 December, batch 7
+
+- [x] Ran all 18 feedback test files together, including career programmes, dilemma reach, dilemma saves and both Club Manager searches. All 353 tests passed with their existing budgets. Pagination across 101 players took 2.67 seconds. The run used the CI worker count with the heavy simulation jobs paused.
+- [x] Replayed all 16 league finishes on both branches. The pre-train hashes, independent draw vectors, historical attributed hashes and complete integrated saves matched. The historical release used 497 clubs and the integrated one 539. No reference was rewritten.
+- [x] Compared the revised Chromium oracle to 31 hosted Press and Market saves, two additional local press answers and all 24 hosted International Return confirmations across the two branches. All 57 matched byte for byte. The v1 header is removed for play and appended after new fields on write.
+- [x] Located both extra free agency draws after draw 45 in the shipped Supabase client's local storage test. Load that exact asset before the seeded action and assert that it leaves the career unchanged. The real activity recorder and unfiltered comparison remain active.
+- [x] Reproduced a loss of all three ad units after a trailing slash on both local builds. A new test failed alone among 70 recovery cases before fixing backup clearance for equivalent URLs. After the fix both branches passed all 70 recovery tests and ten inventory tests. The new test also checks a switch to a different slot with a retained backup.
+- [x] Both branches passed all seven transfer groups. On the engine branch all 32 loans returned improved players and eight options were exercised. No blocked player received a bid in 120 windows. Listed players drew bids in 117 of 120 careers.
+- [ ] The first mobile smoke test passed the calm and fulfilled press choices, extension and decline. Free agency encountered a detached cookie banner while it was moving to the rules dialog. Check the settled dialog host on the next combined run.
+- [ ] Confirm both fresh hosted runs. Verify the complete mobile and desktop journeys with the shipped fonts, the fixed and inline desktop dock, all negative controls, and the full awards and brand simulations. The local comparisons above cover only part of those gates.
+- [x] Applied the source detector to the original match-screen reader and reproduced the CRLF failure on each branch. All nine changed simulation and browser drivers on the feedback branch and ten on the engine branch passed the same detector against their own source trees. The full scan is tracked separately.
 
 #### 21 December, batch 6
 
