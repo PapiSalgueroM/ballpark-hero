@@ -42,11 +42,13 @@ import { uclTieOutcome } from '@/lib/uclTieRule';
 /* Round 972: the first stage before the knockouts, and the cup a club outside
    Europe plays instead of the Champions League. Never imports this engine. */
 import {
-  uclProbit, poissonGoals, UCL_BASE_LAMBDA, UCL_HOME_EDGE, clubCupFor, CONTINENTAL_LADDER,
+  uclProbit, poissonGoals, UCL_BASE_LAMBDA, UCL_HOME_EDGE, CONTINENTAL_LADDER,
   CONTINENTAL_SIMPLIFIED, continentalOpponents, firstStageShape, firstStageOpponentCount,
   firstStageTarget, solveStageStrength, playFirstStage, isFirstStageResult, leadingUclRivalGoals,
   type ClubCupId, type FirstStageResult, type FirstStageShape,
 } from './soccerCareerContinental';
+import { canEnterEuropeanCup, clubCupEntry, currentCupClub } from './soccerCareerCupEntry';
+export { playedLeagueChampionsLeagueEntry } from './soccerCareerCupEntry';
 /* Round 1013: the clubs generated from Club Manager's four leagues. The file
    imports nothing, so Club Manager never enters this page's bundle. */
 import { CAREER_CLUB_POOL, CAREER_POOL_SINCE } from '@/data/soccerCareerClubPool';
@@ -207,7 +209,7 @@ import type {
 } from "./soccerInternational";
 /* Round 1042: the squad picker and the national team pools it reads live in their own file, so
    only this game downloads them. */
-import { pickSquad, runInternationalSummer } from "./soccerInternationalSquads";
+import { pickSquad, runInternationalSummer, spectatorSummer } from "./soccerInternationalSquads";
 import { readNationsLeagueCampaign, nationsLeagueCampaign, wonNationsLeague, type NationsLeagueCampaign, type NationsLeagueDevelopment } from "./soccerNationsLeague";
 import { readClubWorldCup, clubWorldCup2025Campaign, clubWorldCupSeasonStats, wonClubWorldCup, type ClubWorldCupCampaign } from './soccerClubWorldCup';
 
@@ -5466,7 +5468,7 @@ export function acceptOffer(prev: CareerState, offer: ContractOffer, clubDirecte
 */
 
 /* ─── International call-up check ─── */
-function internationalCallUpFloor(state: CareerState): number | undefined {
+export function internationalCallUpFloor(state: Pick<CareerState, 'intStats' | 'age' | 'currentClubTier'>): number | undefined {
   if (!state.intStats.isRetired && state.age >= 18 && state.age <= 33) return state.currentClubTier <= 2 ? 70 : 72;
 }
 
@@ -5538,7 +5540,9 @@ function runTournamentSummer(s: CareerState, season: SeasonRecord, year: number,
   const fmt = tournamentForYear(s.nationality, year);
   if (!fmt) return;
   const eligible = !out && s.internationalCareer && !s.intStats.isRetired && !s.retired;
-  const t = runInternationalSummer(s.nationality, year, eligible ? playerFormOf(s, season, firstInternationalSeason) : null);
+  const t = out && (season.club === 'BANNED' || season.club === 'PRISON')
+    ? spectatorSummer(s.nationality, year, keyedRng(`summer-away|${s.playerName}|${s.nationality}|${s.era}|${year}`))
+    : runInternationalSummer(s.nationality, year, eligible ? playerFormOf(s, season, firstInternationalSeason) : null);
   if (!t) return;
 
   s.lastTournament = t;
@@ -5699,8 +5703,7 @@ export function advanceProSeason(prev: CareerState, clubs: ClubData[], inSeasonR
       }];
       recordSoccerHistoricalArrivals(s, s.seasons[s.seasons.length - 1].year);
       s.pendingSummary = s.seasons[s.seasons.length - 1];
-      const nationsLeague = nationsLeagueForSeason(s, s.pendingSummary.year, true);
-      if (nationsLeague) s.pendingSummary.nationsLeague = nationsLeague;
+      runTournamentSummer(s, s.pendingSummary, s.pendingSummary.year, true);
       settleReducedRole(s, s.pendingSummary);
       interruptSoccerProgramme(s, s.pendingSummary);
       settleSoccerPress(s, s.pendingSummary);
@@ -5736,8 +5739,7 @@ export function advanceProSeason(prev: CareerState, clubs: ClubData[], inSeasonR
     }];
     recordSoccerHistoricalArrivals(s, s.seasons[s.seasons.length - 1].year);
     s.pendingSummary = s.seasons[s.seasons.length - 1];
-    const nationsLeague = nationsLeagueForSeason(s, s.pendingSummary.year, true);
-    if (nationsLeague) s.pendingSummary.nationsLeague = nationsLeague;
+    runTournamentSummer(s, s.pendingSummary, s.pendingSummary.year, true);
     settleReducedRole(s, s.pendingSummary);
     interruptSoccerProgramme(s, s.pendingSummary);
     settleSoccerPress(s, s.pendingSummary);
@@ -6354,7 +6356,7 @@ export function advanceCareerPlayedLeague(prev: CareerState, clubs: ClubData[], 
 export function canOfferContinentalFinal(career: CareerState): boolean {
   return career.phase === 'playing' && !career.retired && career.pendingContinentalFinal === undefined
     && !career.pendingRehab && !career.prisonSeasons && (career.matchFixBanned ?? 0) <= 1
-    && career.currentClubTier <= 2 && clubCupFor(career.currentClubCountry, nextShieldYear(career))?.cup === 'ucl';
+    && canEnterEuropeanCup(career, nextShieldYear(career));
 }
 
 function continentalFinalSeed(career: CareerState): number {
@@ -8050,31 +8052,18 @@ function uclLegGoals(lambda: number): number {
 
 /* Exported for scripts/simSoccerCareerUcl.mjs, which measures this against the
    model it replaced and fails if the balance moved. */
-export function playedLeagueChampionsLeagueEntry(state: CareerState, year: number): boolean | null {
-  const prior = state.seasons[state.seasons.length - 1];
-  if (!prior || prior.year !== year - 1 || !prior.playedLeague) return null;
-  const league = readCareerPlayedLeague(prior);
-  const order = league && league.league === 'Premier League' ? playedLeagueFinalOrder(league) : null;
-  if (!order) return null;
-  const own = clubKeyOf(state.currentClub);
-  const rank = order.findIndex(club => clubKeyOf(club) === own);
-  if (prior.championsLeague && prior.clubCupRun?.qualified && prior.clubCupRun.result === 'Winner' && clubKeyOf(prior.club) === own) return true;
-  if (rank >= 0) return rank < 4;
-  return state.currentLeague === 'Premier League' || state.currentLeague === 'Championship' ? false : null;
-}
-
 export function simulateUCL(state: CareerState, season: SeasonRecord): UCLResult {
   const tier = state.currentClubTier;
   const notIn: UCLResult = { qualified: false, matches: [], result: "N/A", playerGoals: 0, isTopScorer: false };
   const uclYear = state.seasons.length > 0 ? state.seasons[state.seasons.length - 1].year + 1 : 2024;
-  const playedEntry = playedLeagueChampionsLeagueEntry(state, uclYear);
-  if (playedEntry === false || (playedEntry === null && tier > 2)) return notIn;
+  const entry = clubCupEntry(state, uclYear, currentCupClub(state));
+  if (entry.status === 'out') return notIn;
   /* Round 972: the club's confederation picks the cup. Before this round the
      gate read the tier alone, so a tier 1 or 2 club anywhere in the world
      played the Champions League, and Boca Juniors or LA Galaxy could win it.
      A club with no cup this game models (no such club is above tier 4 today)
      plays none. */
-  const cupFor = clubCupFor(state.currentClubCountry ?? "", uclYear);
+  const cupFor = entry.cup;
   if (!cupFor) return notIn;
   const isUcl = cupFor.cup === "ucl";
   const period = periodFor(uclYear);
@@ -8109,7 +8098,7 @@ export function simulateUCL(state: CareerState, season: SeasonRecord): UCLResult
   const passTarget = hasFirstStage ? firstStageTarget(targetAt(0), reachKnockout) : 1;
   const qualChance = reachKnockout / passTarget;
   const qualificationRoll = Math.random();
-  if (playedEntry === null && qualificationRoll > qualChance) return notIn;
+  if (entry.status === 'draw' && qualificationRoll > qualChance) return notIn;
 
   /* The ladder the competition really ran that season. Round 546 read it off
      uclFormatHistory; since Round 972 soccerCareerContinental.ts derives it

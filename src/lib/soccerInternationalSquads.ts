@@ -250,6 +250,31 @@ function buildStartingXi(
   };
 }
 
+function rivalStrength(strength: number, index: number, roll: number): number {
+  return 0.65 * strength + 28.6 - index * 1.4 + (roll * 4 - 2);
+}
+
+function selectionScore(form: PlayerForm) {
+  const rating = clamp((form.lastRating - 6.9) * 4, -6, 6);
+  const goals = clamp(form.lastGoals * 0.12, 0, 4);
+  const age = form.age >= 36 ? 5 : form.age >= 34 ? 2.5 : 0;
+  const captain = form.isCaptain ? 3 : 0;
+  return { rating, goals, age, captain, score: form.overall + (rating + goals) + captain - age };
+}
+
+/** Show the range over all possible rival rolls, with the player's form
+ * held constant. A forecast must not roll the actual summer or team sheet. */
+export function squadOutlook(nation: string, form: PlayerForm) {
+  const strength = nationStrength(nation);
+  const group = positionGroup(form.position);
+  const places = SQUAD_PLACES[group];
+  const scores = selectionScore(form);
+  const best = rivalStrength(strength, places - 1, 0);
+  const worst = rivalStrength(strength, places - 1, 1);
+  const status = scores.score >= worst ? 'above' : scores.score < best ? 'below' : 'close';
+  return { ...scores, places, group, low: best, high: worst, status } as const;
+}
+
 /**
  * Being left out of a squad is one of the most real things in football, so it
  * is decided the way a manager decides it: your rating and your form against
@@ -266,11 +291,10 @@ export function pickSquad(nation: string, form: PlayerForm | null, year?: number
      still has a 70 rated best player. This maps one onto the other, so a
      nation's first choice runs from about 88 at the top of the world down to
      about 70 at the bottom, and each name after that is a step weaker. */
-  const poolTop = 0.65 * str + 28.6;
   const poolSize = places * 2 + 2;
   const rivals: number[] = [];
   for (let i = 0; i < poolSize - 1; i++) {
-    rivals.push(poolTop - i * 1.4 + (random() * 4 - 2));
+    rivals.push(rivalStrength(str, i, random()));
   }
   if (!form) {
     return {
@@ -284,12 +308,7 @@ export function pickSquad(nation: string, form: PlayerForm | null, year?: number
   }
   // Form is the last club season: a rating above 7.0 and goals both help, and
   // a bad year genuinely costs you your place.
-  const formBonus = clamp((form.lastRating - 6.9) * 4, -6, 6)
-    + clamp(form.lastGoals * 0.12, 0, 4);
-  // Managers are loyal to a captain and wary of a body that is going.
-  const agePenalty = form.age >= 36 ? 5 : form.age >= 34 ? 2.5 : 0;
-  const captainBonus = form.isCaptain ? 3 : 0;
-  const myScore = form.overall + formBonus + captainBonus - agePenalty;
+  const myScore = selectionScore(form).score;
   const better = rivals.filter(r => r > myScore).length;
   const myRank = better + 1;
   const cut = [...rivals].sort((a, b) => b - a)[places - 1] ?? 0;
@@ -325,4 +344,14 @@ export function runInternationalSummer(
   const qualifying = runQualifying(nation, fmt, form);
   const squad = qualifying.qualified ? pickSquad(nation, form, year) : null;
   return simulateTournament(nation, fmt, year, qualifying, squad, form);
+}
+
+/** A season away from football still has a tournament. Keep these added
+ * spectator results off the player's stream so the comeback is unchanged. */
+export function spectatorSummer(nation: string, year: number, random: () => number): IntlTournament | null {
+  const fmt = tournamentForYear(nation, year);
+  if (!fmt) return null;
+  const qualifying = runQualifying(nation, fmt, null, 0, random);
+  const squad = qualifying.qualified ? pickSquad(nation, null, year, random) : null;
+  return simulateTournament(nation, fmt, year, qualifying, squad, null, undefined, 0, { random, played: [] });
 }

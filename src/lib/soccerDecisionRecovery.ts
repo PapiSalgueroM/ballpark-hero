@@ -1,4 +1,5 @@
 import { kLeagueMember } from '@/data/kLeague2026';
+import { tournamentReport } from './soccerTournamentReport';
 import { adjustClubsForYear } from './careerEras';
 import { validChanceWheel } from './careerChanceWheel';
 import { keyedRng } from './keyedRng';
@@ -104,6 +105,7 @@ export function soccerProgressReport(career: CareerState, save: 'ready' | 'moved
     phase: career.phase, year: career.seasons.at(-1)?.year ?? null, save, clubsReady,
     queuedEvents: career.pendingEvents.length, firstOffers: career.pendingOffers.length,
     pendingMatch: !!career.pendingPlayedLeague, recovery: emptyDecision(career),
+    ...tournamentReport(career),
     ...(window && {
       transfer: remaining === null ? 'available' : remaining.length ? 'partial' : 'missing',
       damagedLoans: optionalLoans(career).damaged,

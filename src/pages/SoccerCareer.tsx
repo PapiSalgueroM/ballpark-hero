@@ -1,5 +1,6 @@
 import { OverallBreakdown } from "@/components/soccer-career/OverallBreakdown";
-import { CupScoringReport } from '@/components/soccer-career/CupScoringReport';
+import { ClubCupReport } from '@/components/soccer-career/ClubCupReport';
+import { LastSummer, OfferCupRoute, TournamentRoutes } from '@/components/soccer-career/TournamentRoutes';
 import { SoccerTransferNoticeTarget } from "@/components/BrokenSaveRestore";
 import { SoccerCareerFrame } from "@/components/soccer-career/SoccerCareerFrame";
 import { CentreMountBoundary, keepTabInside, completedRecordsStorage, SaveMovedNotice, useSoccerPastCareers } from "@/components/soccer-career/SoccerCareerOverlays";
@@ -61,7 +62,6 @@ import {
   acceptLoan, projectLeagueApps,
   nextSeasonYear, managerNextSeasonYear,
 } from "@/lib/soccerCareerEngine";
-import type { FirstStageStage } from "@/lib/soccerCareerContinental";
 import { DugoutTableBlock } from "@/components/soccer-career/DugoutTableBlock";
 import { loadOwnerTail, ownerTail } from "@/lib/soccerOwnerGate";
 import { careerBeforeBallonDorReveal, revealBallonDorResult, ballonDorAwaitingReveal } from "@/lib/soccerAwardReveal";
@@ -317,72 +317,6 @@ export function CareerStatsCard({ career, totals, onDerbyHistory }: { career: Pi
   </div>;
 }
 
-/* ─── Round 972: the first stage on the cup card ───
-   The group stage (or the league phase) that now comes before the knockouts:
-   where my club finished, the table of four, and the nights behind a fold so
-   the card stays a small tile. Highlighting reads the stage's own row, not the
-   current club, because the card can outlive a summer move. */
-const stageOrdinal = (n: number): string => {
-  const v = n % 100;
-  const suffix = v >= 11 && v <= 13 ? "th" : n % 10 === 1 ? "st" : n % 10 === 2 ? "nd" : n % 10 === 3 ? "rd" : "th";
-  return `${n}${suffix}`;
-};
-
-function FirstStageBlock({ stage }: { stage: FirstStageStage }) {
-  const mine = stage.myRow.club;
-  return (
-    <div className="space-y-1">
-      <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-muted-foreground">
-        <span>{stage.label}</span>
-        <span className="font-bold text-foreground">{stageOrdinal(stage.position)} of {stage.of}</span>
-      </div>
-      {stage.table ? (
-        <div className="rounded-lg bg-muted/20 px-2 py-1">
-          {stage.table.map((r, i) => (
-            <div key={r.club} className={`flex items-center text-[11px] py-0.5 ${r.club === mine ? "font-bold text-foreground" : "text-muted-foreground"}`}>
-              <span className="w-4 shrink-0">{i + 1}</span>
-              <span className="flex-1 truncate">{r.club}</span>
-              <span className="w-12 text-right shrink-0">{r.w}-{r.d}-{r.l}</span>
-              <span className="w-8 text-right shrink-0">{r.gf - r.ga > 0 ? "+" : ""}{r.gf - r.ga}</span>
-              <span className="w-8 text-right shrink-0">{r.pts}</span>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div className="rounded-lg bg-muted/20 px-3 py-1.5 text-[11px] text-muted-foreground">
-          <span className="font-bold text-foreground">{stage.myRow.w}-{stage.myRow.d}-{stage.myRow.l}, {stage.myRow.pts} pts</span>
-          {stage.cutoffs && <> · 8th had {stage.cutoffs.direct} pts, 24th had {stage.cutoffs.playoff}</>}
-        </div>
-      )}
-      <details className="text-[11px]">
-        <summary className="cursor-pointer text-muted-foreground">All {stage.games.length} games</summary>
-        <div className="space-y-0.5 pt-1">
-          {stage.games.map(g => (
-            <div key={g.matchday} className="flex items-center justify-between bg-muted/10 rounded px-2 py-0.5">
-              <span className="text-[10px] text-muted-foreground w-9 shrink-0">MD{g.matchday}</span>
-              <span className="truncate flex-1">{g.home ? "vs" : "at"} {g.opponent}</span>
-              <span className="font-black shrink-0 mx-2">{g.goalsFor}-{g.goalsAgainst}</span>
-              <span className={`text-[10px] w-3 shrink-0 ${g.goalsFor > g.goalsAgainst ? "text-emerald-400" : g.goalsFor < g.goalsAgainst ? "text-red-400" : "text-muted-foreground"}`}>
-                {g.goalsFor > g.goalsAgainst ? "W" : g.goalsFor < g.goalsAgainst ? "L" : "D"}
-              </span>
-            </div>
-          ))}
-        </div>
-      </details>
-      {stage.runnerUpOut && (
-        <div className="text-[10px] text-center text-muted-foreground">Second, but not one of the two best runners-up, so out.</div>
-      )}
-      <div className="text-[10px] text-muted-foreground">{stage.footnote}</div>
-    </div>
-  );
-}
-
-/** What the card says when the run ended before the knockouts. */
-const cupResultLabel = (result: string): string =>
-  result === "Group Stage" ? "Out in the group stage" :
-  result === "League Phase" ? "Out in the league phase" :
-  result === "Play-off" ? "Out in the knockout play-off" : result;
-
 /* ─── Timeline Entry ─── */
 function TimelineEntry({ season, goals, position, isCurrent, isLast, shieldWin = false, germanSupercupWin = false }: { season: SeasonRecord; goals: number; position: string; isCurrent: boolean; isLast: boolean; shieldWin?: boolean; germanSupercupWin?: boolean }) {
   const label = season.type === "youth" ? "A" : season.type === "retired" ? "R" : null;
@@ -522,6 +456,7 @@ function OfferCard({ offer, onAccept, career }: { offer: ContractOffer; onAccept
       {review.wageDelta !== null && review.wageDelta < 0 && <div className="text-xs text-amber-400">Lower weekly wage than your current deal</div>}
       {review.loyaltyQuote && <p data-loyalty-offer className="text-xs text-emerald-400">Loyalty deal: {moneyLine('€' + review.loyaltyQuote.bonusEuros.toLocaleString('en-US'))} after {review.loyaltyQuote.years} recorded contract seasons. Leaving early forfeits it.</p>}
       {review.loyaltyForfeitEuros && <p data-loyalty-forfeit className="text-xs text-amber-400">A permanent move here forfeits {moneyLine('€' + review.loyaltyForfeitEuros.toLocaleString('en-US'))} of unpaid loyalty pay.</p>}
+      <OfferCupRoute career={career} club={offer.club} />
       {career && <OfferFitLine offer={offer} career={career} />}
       <Suspense fallback={<div role="status" data-offer-review-loading className="flex h-11 items-center justify-center rounded-lg border border-border text-sm text-muted-foreground">Opening contract review...</div>}>
         <SoccerOfferReview club={offer.club.name} review={review} onAccept={onAccept} placementTerms={placementTerms} />
@@ -2090,6 +2025,7 @@ function TransferWindowCard({ situation, career, clubs, onCareer, onAcceptOffer,
         <p className="text-xs text-muted-foreground mt-2">
           Projected at {career.currentClub} next season: <span className="font-bold text-foreground">about {projHere.min} to {projHere.max} league games</span>
         </p>
+        <div className="mt-2"><OfferCupRoute career={career} /></div>
         <p className="mt-2 text-xs font-semibold">Finish this transfer window to unlock Next Season.</p>
         <Button type="button" variant="link" className="min-h-11 h-auto whitespace-normal text-xs font-bold" onClick={() => {
           choices.current?.focus({ preventScroll: true });
@@ -2141,6 +2077,7 @@ function TransferWindowCard({ situation, career, clubs, onCareer, onAcceptOffer,
                     <div className="text-muted-foreground">league games</div>
                   </div>
                 </div>
+                <OfferCupRoute career={career} club={offer.club} />
                 <Button onClick={() => onAcceptLoan(offer)} className="w-full h-9 text-sm bg-sky-500 hover:bg-sky-400 text-black">
                   Go on loan 🛫
                 </Button>
@@ -2224,6 +2161,7 @@ function TransferWindowCard({ situation, career, clubs, onCareer, onAcceptOffer,
                     <div className="text-muted-foreground">league games</div>
                   </div>
                 </div>
+                <OfferCupRoute career={career} club={offer.club} />
                 <Button onClick={() => onAcceptLoan(offer)} className="w-full h-9 text-sm bg-sky-500 hover:bg-sky-400 text-black">
                   Go on loan 🛫
                 </Button>
@@ -2591,6 +2529,7 @@ function InternationalStatsPanel({ career, onRetire, onReturn }: { career: Caree
           {(is.squadSnubs ?? 0) > 0 && <span>📋 Left out of {is.squadSnubs} squad{is.squadSnubs === 1 ? "" : "s"}</span>}
         </div>
       )}
+      <LastSummer career={career} />
       <InternationalHistoryTile
         history={career.intlHistory ?? []}
         nation={career.nationality}
@@ -4046,6 +3985,7 @@ function GameScreen({ career, clubs, resumeGame, onRecoverDecision, onNextSeason
 
       {/* Main panels */}
       {canOfferShieldKick(career) && <ShieldKickOffer german={openingKickCompetition(career) === 'german-supercup'} onStart={onPlayShieldKick} />}
+      <TournamentRoutes career={career} />
       {canOfferContinentalFinal(career) && <ContinentalFinalOffer onStart={onPlayContinentalFinal} />}
       {playedLeagueAvailable && !playedLeaguePreferred && <PlayedLeagueOffer league="Premier League" roundCount={38}
         disabled={playedLeagueDisabled} showBook={career.playedLeagueBook === PLAYED_PREMIER_BOOK_V1}
@@ -4528,84 +4468,7 @@ function GameScreen({ career, clubs, resumeGame, onRecoverDecision, onNextSeason
             {seasonTools}
           </>}
 
-          {/* UCL Result (latest) */}
-          {career.lastUCLResult && career.lastUCLResult.qualified && (
-            <div className="bg-card border border-border rounded-xl p-4 space-y-2">
-              {/* Round 972: named by the club's confederation and season, so a
-                  club in Brazil plays the Copa Libertadores and 1990-91 is the
-                  European Cup. A result saved before this round has no name
-                  and was always the Champions League. */}
-              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">⭐ {career.lastUCLResult.competition ?? "Champions League"}</span>
-              <div className="text-xs text-muted-foreground text-center font-semibold">
-                {career.lastUCLResult.result === "Winner" ? "🏆 WINNER!" : cupResultLabel(career.lastUCLResult.result)}
-                {career.lastUCLResult.isTopScorer && " · 👟 Top Scorer"}
-              </div>
-              {career.lastUCLResult.firstStage?.stages.map((stage, i) => (
-                <FirstStageBlock key={i} stage={stage} />
-              ))}
-              {career.lastUCLResult.firstStage && career.lastUCLResult.matches.length > 0 && (
-                <div className="text-[10px] uppercase tracking-wider text-muted-foreground pt-1">Knockouts</div>
-              )}
-              <div className="space-y-1">
-                {/* Round 546: a tie is two legs now, so each leg is its own row
-                    and the deciding one carries the aggregate and how it was
-                    settled. The W or L sits on the deciding leg only, because a
-                    first leg does not win or lose anything. */}
-                {/* Round 563, from a player's report asking for second legs in
-                    the Champions League. They were already here, since Round
-                    546, and that is the point: a tie showed as two loose
-                    scorelines with a W on the second, and the aggregate that
-                    makes them ONE tie was printed only when something other
-                    than the aggregate settled it. So a normal two legged tie,
-                    which is most of them, never said it was a tie at all and
-                    the reader had to add the legs up. The aggregate now sits
-                    under its own deciding leg, where it belongs, for every two
-                    legged tie. A one legged final still shows none, because
-                    there is nothing to aggregate. */}
-                {career.lastUCLResult.matches.map((m, i) => {
-                  const twoLegged = m.leg === 2 && m.aggFor !== undefined;
-                  return (
-                    <Fragment key={i}>
-                      <div className="flex items-center justify-between text-xs bg-muted/20 rounded-lg px-3 py-1.5">
-                        <span className="text-[10px] text-muted-foreground w-16 shrink-0">
-                          {m.round === "PO" ? "Play-off" : m.round}{twoLegged ? " L2" : m.leg === 1 && m.aggFor === undefined ? " L1" : ""}
-                        </span>
-                        <span className="font-semibold text-foreground truncate">{m.home ? career.currentClub : m.opponent}</span>
-                        <span className="font-black mx-2 shrink-0">{m.home ? m.goalsFor : m.goalsAgainst} - {m.home ? m.goalsAgainst : m.goalsFor}</span>
-                        <span className="text-muted-foreground truncate">{m.home ? m.opponent : career.currentClub}</span>
-                        <span className={`text-[10px] ml-1 shrink-0 ${m.decidedBy === undefined ? "text-muted-foreground" : m.won ? "text-emerald-400" : "text-red-400"}`}>
-                          {m.decidedBy === undefined ? "" : m.won ? "W" : "L"}
-                        </span>
-                      </div>
-                      {twoLegged && (
-                        <div className="text-[10px] text-center text-muted-foreground">
-                          {m.aggFor}-{m.aggAgainst} on aggregate{
-                            m.decidedBy === 'awayGoals' ? (m.afterExtraTime ? ', settled on away goals after extra time' : ', settled on away goals') :
-                            m.decidedBy === 'extraTime' ? ', settled in extra time' :
-                            m.decidedBy === 'penalties' ? `, ${m.pensFor}-${m.pensAgainst} on penalties` : ''
-                          }
-                        </div>
-                      )}
-                    </Fragment>
-                  );
-                })}
-              </div>
-              {career.lastUCLResult.playerGoals > 0 && (
-                <div className="text-[10px] text-center text-muted-foreground">
-                  ⚽ {career.lastUCLResult.playerGoals} goal{career.lastUCLResult.playerGoals > 1 ? "s" : ""} in tournament
-                </div>
-              )}
-              {career.lastUCLResult.leadingRivalGoals !== undefined && (
-                <div className="text-[10px] text-center text-muted-foreground">
-                  Simulated leading rival · {career.lastUCLResult.leadingRivalGoals} goal{career.lastUCLResult.leadingRivalGoals === 1 ? "" : "s"}
-                </div>
-              )}
-              <CupScoringReport career={career} />
-              {career.lastUCLResult.simplified && (
-                <div className="text-[10px] text-muted-foreground">{career.lastUCLResult.simplified}</div>
-              )}
-            </div>
-          )}
+          <ClubCupReport career={career} />
 
           {/* Awards */}
           {(visibleCareer.awards.length > 0 || derbyHeroSeasons(career.seasons) > 0) && (

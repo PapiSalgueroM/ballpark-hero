@@ -827,13 +827,13 @@ function sortTable(table: IntlTableRow[]): IntlTableRow[] {
  */
 export function runQualifying(
   nation: string, fmt: TournamentFormat, form: PlayerForm | null,
-  managerTempo = 0,
+  managerTempo = 0, random = Math.random,
 ): QualifyingCampaign {
   const conf = confederationOf(nation);
   // Every CONMEBOL side plays the Copa América, so there is nothing to
   // qualify for. Same idea for the OFC's eight nation Nations Cup.
   const automatic = fmt.kind === 'Continental' && fmt.finalists >= CONFED_MEMBERS[conf];
-  const group = drawQualifyingGroup(nation, conf);
+  const group = drawQualifyingGroup(nation, conf, random);
   const table = blankTable(group);
   const lift = playerLift(form);
   for (let i = 0; i < group.length; i++) {
@@ -845,7 +845,7 @@ export function runQualifying(
       const tempo = matchTempo(nation, home, away, managerTempo);
       const r = simMatch(
         nationStrength(home) + 3, nationStrength(away), false,
-        (home === nation ? lift : 0) + tempo, (away === nation ? lift : 0) + tempo,
+        (home === nation ? lift : 0) + tempo, (away === nation ? lift : 0) + tempo, random,
       );
       applyResult(table, home, away, r.a, r.b);
     }

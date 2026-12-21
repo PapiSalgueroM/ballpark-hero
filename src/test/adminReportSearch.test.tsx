@@ -80,6 +80,30 @@ function openQueue(entry = '/admin/reports') {
 }
 
 describe('admin report queue', () => {
+  it('finds a missed qualifier separately from a lost final or a national selection decision', async () => {
+    const example = (id: string, tournaments?: Record<string, unknown>) => ({
+      ...scoring, game_type: 'soccer-career', id, description: 'Tournament report ' + id,
+      game_context: { path: '/soccer-career', soccerProgress: { phase: 'playing', year: 2030, tournaments } },
+    });
+    const first = example('one', { cup: 'final', legs: 7, goals: 0, summer: 'qualifying', summerYear: 2030 });
+    const second = example('two', { cup: 'missed', summer: 'squad', summerYear: 2030 });
+    const third = example('three', { cup: 'constructor', summer: 'arbitrary text', summerYear: 2030 });
+    serve([first, second, third]);
+    openQueue();
+    await screen.findByText(third.description, {}, { timeout: 10000 });
+    const search = screen.getByRole('searchbox', { name: 'Search reports' });
+    for (const term of ['"lost final"', '"country missed qualification"', '"0 cup goals"']) {
+      fireEvent.change(search, { target: { value: term } });
+      expect(screen.getByText(first.description)).toBeVisible();
+      expect(screen.queryByText(second.description)).toBeNull();
+      expect(screen.queryByText(third.description)).toBeNull();
+    }
+    fireEvent.change(search, { target: { value: '"left out of squad"' } });
+    expect(screen.getByText(second.description)).toBeVisible();
+    expect(screen.queryByText(first.description)).toBeNull();
+    expect(db.write).not.toHaveBeenCalled();
+  });
+
   it('finds a specific award score and rank without mixing dates, other finalists or reports with details off', async () => {
     const comparison = (rank: number) => ({
       ...scoring, game_type: 'soccer-career', id: 'ballot-' + rank, description: 'Review request ' + rank,

@@ -1,5 +1,6 @@
 import { soccerCareerPhaseLabel } from './soccerCareerPhase';
 import { ballotSummary } from './soccerBallotComparison';
+import { tournamentReportSummary } from './soccerTournamentReport';
 
 // Only these codes can be shown. Never pass a button label, selection,
 // action arguments or an engine result through the report.
@@ -55,6 +56,7 @@ export function soccerProgressSummary(game: string, context: unknown) {
   if (p.save === 'loading') details.push('Save check pending');
   if (p.clubsReady === false) details.push('Club data pending');
   if (p.pendingMatch === true) details.push('League match pending');
+  details.push(...tournamentReportSummary(p.tournaments));
   if (p.phase === 'red_card_appeal_result') {
     if (p.appeal === 'recoverable') details.push('Missing ruling with a saved draw');
     if (p.appeal === 'unknown') details.push('Appeal ruling could not be verified');

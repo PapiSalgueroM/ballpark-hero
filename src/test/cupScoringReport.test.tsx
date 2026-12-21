@@ -4,6 +4,30 @@ import { CupScoringReport } from '@/components/soccer-career/CupScoringReport';
 import { cupSeason, clubCampaign, firstStageCampaign, neutralFinalCampaign } from './fixtures/soccerSeasonCompetitions1173';
 
 afterEach(cleanup);
+it('totals only the chosen competition through that season and identifies partial assist coverage', () => {
+  const seasons = [2023, 2024, 2025, 2026, 2027, 2028].map(year => ({
+    ...cupSeason, year, assists: year === 2023 ? 0 : 5,
+    clubCupRun: { ...neutralFinalCampaign, seasonYear: year, cup: year === 2026 ? 'caf' as const : 'ucl' as const,
+      playerAssists: year === 2024 ? undefined : year === 2025 ? 2 : 1 },
+  }));
+  render(<CupScoringReport career={{ seasons, lastUCLResult: seasons.at(-1)!.clubCupRun }} row={seasons[4]} />);
+  const report = screen.getByRole('region', { name: 'Cup scoring breakdown' });
+  expect(report).toHaveTextContent('4 recorded campaigns through 2027/28');
+  expect(report).toHaveTextContent('4 goals · 1 assist in 1 of 4 campaigns with assist data');
+  expect(report).toHaveTextContent('Scored in 1 of 1 club game · 1 assist');
+  expect(report).toHaveTextContent('Scored in 1 of 1 club game · Assists not recorded');
+  expect(report).not.toHaveTextContent(/2026\/27|2028\/29/);
+});
+
+it('distinguishes an actual zero from an absent or impossible assist total', () => {
+  const career = { lastUCLResult: { ...neutralFinalCampaign, playerAssists: 0 }, seasons: [cupSeason] };
+  const { container, rerender } = render(<CupScoringReport career={career} />);
+  expect(container).toHaveTextContent('0 assists');
+  rerender(<CupScoringReport career={{ ...career, lastUCLResult: { ...neutralFinalCampaign, playerAssists: 2 } }} />);
+  expect(container).toHaveTextContent('Assists not recorded');
+  expect(container).not.toHaveTextContent('0 assists');
+});
+
 it('compares only earlier confirmed campaigns in the same competition across transfers', () => {
   const latest = { ...clubCampaign, firstStage: firstStageCampaign.firstStage };
   const career = { lastUCLResult: latest, seasons: [

@@ -680,5 +680,38 @@
     "state": "Partial",
     "evidence": "src/lib/clubManagerReportAge.test.ts",
     "detail": "At the end of the season, review each expiring contract. A 2010 Barcelona simulation kept Messi after renewal. His unrenewed contract led to free agency at age 23. Check other sports and negotiation paths."
+  },
+  {
+    "ids": [
+      "D43.5"
+    ],
+    "state": "Partial",
+    "evidence": "scripts/qa/careerCupDefenceAudit.mjs",
+    "detail": "Soccer Career checks the prior European final, the played Premier League table and recorded top-flight champions. The current team, transfers and loans use the same rules. Across 600 ten-season paths, 497 holders entered, including 62 otherwise excluded by the draw. Only the played English top flight supplies a full order. Other leagues, editions, associations and qualification paths still need coverage."
+  },
+  {
+    "ids": [
+      "D21.1"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/soccerTournamentRoutes.test.tsx",
+    "detail": "The first senior call-up preview uses the selection age window and the club tier in the career. Retirement and full seasons away have distinct messages. Youth call-ups remain separate. Verify dual eligibility and national-team restrictions across the other careers."
+  },
+  {
+    "ids": [
+      "D21.2"
+    ],
+    "state": "Partial",
+    "evidence": "src/components/soccer-career/TournamentRoutes.tsx",
+    "detail": "A squad preview compares projected selection scores with the possible cutoff range in the player’s position group. Test other club goal and rating totals without drawing a new squad. Actual form, captaincy and age still determine final selection. Check player movement through longer international windows and across sports."
+  },
+  {
+    "ids": [
+      "D21.5",
+      "X033.7"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/soccerTournamentRoutes.test.tsx",
+    "detail": "A missed qualifying group, a squad omission, an unused player and an unavailable player now have separate explanations. A full season away still records international finals without adding a cap or a trophy. Verify calendar overlaps and histories for all national competitions and eras."
   }
 ]

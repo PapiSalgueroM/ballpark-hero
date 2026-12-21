@@ -52,6 +52,14 @@ export function savedClubCampaignScoring(run: UCLResult): { goals: number; maxAs
   return Number.isSafeInteger(goals) && goals === run.playerGoals ? { goals, maxAssists } : null;
 }
 
+/** A missing count is different from a season with no assists. A cup
+ * assist needs a teammate's goal and must fit in the annual record. */
+export function savedClubCampaignAssists(run: UCLResult, season: SeasonRecord, scoring: { maxAssists: number }): number | null {
+  const value = run.playerAssists;
+  return value !== undefined && Number.isSafeInteger(value) && value >= 0 && value <= scoring.maxAssists
+    && Number.isSafeInteger(season.assists) && value <= season.assists ? value : null;
+}
+
 const ROUND_NAMES: Record<string, string> = { R16: 'Round of 16', QF: 'Quarter-final', SF: 'Semi-final', Final: 'Final', PO: 'Play-off' };
 const roundName = (round: string) => ROUND_NAMES[round] ?? round;
 

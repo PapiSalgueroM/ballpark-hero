@@ -1,6 +1,6 @@
 import type { CareerState, SeasonRecord } from './soccerCareerEngine';
 import { readCupRun } from './soccerCareerCup';
-import { savedClubCampaign, savedClubCampaignScoring } from './soccerSeasonCompetitions';
+import { savedClubCampaign, savedClubCampaignAssists, savedClubCampaignScoring } from './soccerSeasonCompetitions';
 import { recordedClubGoals } from './soccerCareerClubGoals';
 import { readClubWorldCup } from './soccerClubWorldCup';
 import { readNationsLeagueCampaign } from './soccerNationsLeague';
@@ -143,7 +143,7 @@ export function careerCompetitionRecords(career: Pick<CareerState, 'seasons' | '
     const run = savedClubCampaign(career, season);
     const scoring = run && savedClubCampaignScoring(run);
     if (run && scoring) {
-      const assists = count(run.playerAssists) && run.playerAssists <= scoring.maxAssists && run.playerAssists <= season.assists ? run.playerAssists : null;
+      const assists = savedClubCampaignAssists(run, season, scoring);
       add(club, run.competition ?? 'Champions League', {
         year: season.year, season: true, team: season.club, result: run.result, topScorer: run.isTopScorer,
         goals: scoring.goals, apps: null, assists,
