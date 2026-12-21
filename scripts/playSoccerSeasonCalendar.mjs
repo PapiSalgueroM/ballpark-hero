@@ -56,7 +56,7 @@ try {
       const consent = page.getByRole('region', { name: 'Cookie choices', exact: true });
       await consent.waitFor();
       row.consent = { text: await consent.textContent(), beforeSha256: sha(before) };
-      await answerConsent(page);
+      assert.equal(await answerConsent(page, { visibleBanner: consent }), 'rejected');
       await consent.waitFor({ state: 'hidden' });
       check(await storedConsent(page) === 'rejected', 'Actual Essential only action records the consent choice');
       const afterConsent = await bytes(); row.consent.afterSha256 = sha(afterConsent);

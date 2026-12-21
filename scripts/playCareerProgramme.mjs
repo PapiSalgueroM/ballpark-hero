@@ -60,7 +60,7 @@ try{for(const width of[320,390,1280])for(const fixture of fixtures){const id=wid
       }
       cookieLayout=await measure('cookie-choice',consent);
       check(cookieFailures(cookieLayout).length===0,'Every actual consent button is painted and unclipped before the pointer choice');
-      await answerConsent(page);
+      assert.equal(await answerConsent(page, { visibleBanner: consent }), 'rejected');
     }
     catch(error){row.consentFailure=await consent.evaluate(e=>{const rect=n=>{const r=n.getBoundingClientRect();return{x:r.x,y:r.y,width:r.width,height:r.height,top:r.top,bottom:r.bottom,left:r.left,right:r.right};};return{viewport:{width:innerWidth,height:innerHeight},fonts:document.fonts.status,region:rect(e),paragraph:[...e.querySelectorAll('p')].map(p=>({text:p.textContent,rect:rect(p),style:{flex:getComputedStyle(p).flex,minWidth:getComputedStyle(p).minWidth}})),buttons:[...e.querySelectorAll('button')].map(b=>{const r=rect(b),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return{text:b.textContent,rect:r,centerHit:hit?.outerHTML,painted:!!hit&&(hit===b||b.contains(hit))};})};}).catch(()=>null);throw error;}
     await consent.waitFor({state:'hidden'});
