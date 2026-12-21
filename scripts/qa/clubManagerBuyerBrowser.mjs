@@ -8,7 +8,9 @@ import { createRequire } from 'node:module';
 import { build } from 'esbuild';
 import { chromium } from '../lib/playwrightLoader.mjs';
 
-async function createFixture() {
+const modern = process.env.CM_TEST_FIT === '1';
+
+async function createFixture(useNewRules) {
   const folder = await mkdtemp(join(tmpdir(), 'cm-buyers-'));
   const outfile = join(folder, 'career.cjs');
   try {
@@ -16,8 +18,13 @@ async function createFixture() {
       stdin: { contents: `
         import { startCareer, findSaleBuyers, approachSaleBuyer, setTransferStatus, worldSeedOf, SAVE_KEY } from '@/lib/clubManager';
         import { buyerWillBid } from '@/lib/clubManagerBuyerFinder';
-        const career = startCareer('Brentford');
-        career.transferLog = [];
+        const previous = Math.random;
+        let seed = 1;
+        Math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+        const career = startCareer('Brentford', 'now', undefined, undefined, undefined, undefined,
+          ${useNewRules} ? { marketFit: true } : {});
+        Math.random = previous;
+        if (!career.marketFit) career.transferLog = [];
         career.incomingBids = [];
         const player = career.squad.find(p => !p.onLoan && p.position !== 'GK' && !career.xiIds.includes(p.id));
         for (const p of career.squad) {
@@ -45,11 +52,14 @@ async function createFixture() {
   }
 }
 
-const { key, save, name, id, listing, index, buyer, ask, net } = await createFixture();
+const mainFixture = await createFixture(modern);
+const legacyFixture = modern ? await createFixture(false) : mainFixture;
 const origin = 'http://127.0.0.1:' + Number(process.env.PORT || 4173);
 const browser = await chromium.launch({ timeout: 180000 });
 try {
   for (const width of [320, 360, 1366]) {
+    const checkLegacy = modern && width === 360;
+    const { key, save, name, id, listing, index, buyer, ask, net } = checkLegacy ? legacyFixture : mainFixture;
     const touch = width < 600;
     const context = await browser.newContext({ viewport: { width, height: 840 }, serviceWorkers: 'block',
       hasTouch: touch, reducedMotion: touch ? 'reduce' : 'no-preference' });
@@ -96,6 +106,33 @@ try {
     try {
       await resume();
       await sell();
+      if (checkLegacy) {
+        await press(button('Latest'));
+        await press(page.getByText('Recruitment rules · Keep or update'));
+        await press(button('Use new rules next summer'));
+        await button('Cancel recruitment update').waitFor();
+        const scheduled = await read();
+        assert.equal(scheduled.marketFit, undefined);
+        assert.equal(scheduled.marketFitNext, scheduled.season + 1);
+        await resume();
+        await sell();
+        await press(button('Latest'));
+        await press(page.getByText('Recruitment rules · Next summer'));
+        await press(button('Cancel recruitment update'));
+        await button('Use new rules next summer').waitFor();
+        assert.equal((await read()).marketFitNext, undefined);
+        await press(button('Sell'));
+        console.log(width, 'Old career retained its rules and could schedule, reload and cancel');
+      } else if (modern) {
+        await press(button('Latest'));
+        const summary = page.getByText('How clubs choose signings', { exact: true });
+        await press(summary);
+        const news = page.getByTestId('cm-transfer-news');
+        assert.match(await news.innerText(), /starting lineup|first-team place|understaffed position|young understudy/);
+        assert.ok(await news.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+        if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'buyer-news-' + width + '.png') });
+        await press(button('Sell'));
+      }
       const before = await read();
       await press(button('Transfer list').nth(listing));
       const open = button('Find buyers for ' + name);
@@ -111,6 +148,15 @@ try {
       for (let i = 0; i < Math.floor(index / 3); i++) await press(panel.getByRole('button', { name: 'Next', exact: true }));
       assert.deepEqual(await read(), listed);
       await shot('buyer-finder');
+      if (modern) {
+        const compare = panel.getByRole('button', { name: /^Compare prices at / }).nth(index % 3);
+        await press(compare);
+        await panel.getByText('Quick sale · Selected').waitFor();
+        await checkLayout();
+        if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'buyer-compare-' + width + '.png') });
+        await press(compare);
+        assert.deepEqual(await read(), listed);
+      }
       await press(panel.getByRole('button', { name: /^Approach / }).nth(index % 3));
       await panel.getByText(/Reply due/).waitFor();
       await checkLayout();
@@ -139,6 +185,12 @@ try {
       assert.equal(weekly.incomingBids[0].club, buyer);
       assert.equal(weekly.incomingBids[0].offer, ask);
       assert.ok(weekly.squad.some(p => p.id === id));
+      if (modern) {
+        const details = page.locator('[data-sale-bid]');
+        assert.ok((await details.innerText()).includes(name));
+        assert.ok(await details.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+        await page.getByText(/Keep .* to Former FC/).waitFor();
+      }
       await shot('buyer-offer');
       await press(button('Accept'));
       await panel.getByText(/no longer open/).waitFor();

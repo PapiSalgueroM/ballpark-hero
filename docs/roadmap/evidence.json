@@ -719,8 +719,8 @@
       "D32.1"
     ],
     "state": "Partial",
-    "evidence": "src/test/clubManagerBuyerFinder.test.tsx",
-    "detail": "Club Manager can shop one listed player to a chosen buyer each transfer week. The manager sees estimated interest, the price and net proceeds. A reply survives reload, can be refused and requires a separate decision before a sale. Multi-player packages, picks and other sports remain open."
+    "evidence": "scripts/qa/clubManagerBuyerBrowser.mjs",
+    "detail": "Shop one listed player each transfer week. A £14.6m offer for Keane Lewis-Potter in the browser test left £11.7m after a sell-on clause, with the balance and roster retained after reload. In 36 simulated summer windows per ruleset the new AI avoided eight budget overruns and two immediate resales seen in the earlier rules. Multi-player packages, picks and other sports are still open."
   },
   {
     "ids": [
@@ -735,8 +735,8 @@
       "D32.5"
     ],
     "state": "Partial",
-    "evidence": "src/components/club-manager/SaleBuyerFinder.tsx",
-    "detail": "Compare three asking prices and named buyers for a listed player. A bid must fit the budget after other purchases and reservations, the foreign player limit, the squad floor and contract clauses. Multiple assets, draft rights and side-by-side trade packages are still open."
+    "evidence": "src/test/clubManagerBuyerFinder.test.tsx",
+    "detail": "Compare three asking prices at the same club. See interest, sell-on deductions and net fees with or without a summer buyback. Refused fees identify a clause or budget limit. Recheck the option, player registration and terms on acceptance. Multi-asset trades and draft rights remain open."
   },
   {
     "ids": [

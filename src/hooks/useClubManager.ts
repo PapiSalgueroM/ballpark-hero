@@ -85,6 +85,7 @@ export function phaseFor(c: CareerState): CMPhase {
 export type HubTab = 'overview' | 'squad' | 'tactics' | 'table' | 'transfers';
 
 const CAREER_RULES = {
+  marketFit: true,
   championshipPlayoffs: true, bundesligaPlayoff: true, frenchPlayoffs: true, spanishPlayoffs: true, inSeasonRatings: true, worldRatingTiming: true,
   opening2026Loans: true, opening2026Transfers: true, premierLeagueScoring: PREMIER_LEAGUE_SCORING_2026_V1,
   premierLeagueAvailability: PREMIER_LEAGUE_AVAILABILITY_2026_V1,

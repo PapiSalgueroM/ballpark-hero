@@ -7,6 +7,8 @@ import { clubPlayerSearch, type ClubSearchTarget } from '@/lib/clubPlayerSearch'
 import { PlayerSearchRecords } from './PlayerSearchRecords';
 import { SaleBuyerFinder, type OpenBuyerFinder, type SaleCommit } from './SaleBuyerFinder';
 import { readSaleApproach } from '@/lib/clubManagerBuyerFinder';
+import { recruitmentLabels, recruitmentScheduled, scheduleRecruitment, usesMarketFit } from '@/lib/clubManagerMarketFit';
+import { saleProceeds } from '@/lib/clubManagerBuybacks';
 import { playerRecords } from '@/lib/clubManagerPlayerRecords';
 import { usePlayerSearchReport } from './usePlayerSearchReport';
 import { cn } from '@/lib/utils';
@@ -208,6 +210,8 @@ export function TransferScreen({
   }, [initialSell]);
   const openBuyerFinder = useRef<OpenBuyerFinder>(null);
   const saleContact = readSaleApproach(career);
+  const [rulesSaveFailed, setRulesSaveFailed] = useState(false);
+  const scheduled = recruitmentScheduled(career);
   const termsHeading = useRef<HTMLSpanElement>(null);
   const buybackTermsId = neg?.status === 'open' && neg.phase === 'terms' ? neg.buybackId : undefined;
   const revealBuyback = buybackTermsId !== undefined && openingBuyback.current === buybackTermsId;
@@ -1260,11 +1264,12 @@ export function TransferScreen({
                 const refusal = p ? squadDepartureRefusal(career, p, b.relegationExit) ?? incomingBidRegistrationRefusal(career, b, p)
                   : 'He has already left your squad.';
                 const buyback = refusal ? null : buybackSaleTerms(career, b.playerId);
+                const payout = p?.sellOnOwed && !b.loan ? saleProceeds(b.offer, p.sellOnOwed.pct) : null;
                 return (
                   <div key={b.playerId} className={buyback ? 'space-y-1' : undefined}>
-                    <div className={cn('flex items-center gap-2', b.clauseMet && 'rounded-lg border border-red-500/40 bg-red-500/5 px-2 py-1.5')}>
-                      <div className="flex-1 min-w-0 text-xs text-foreground">
-                        <div className={b.relegationExit ? 'break-words' : 'truncate'}>
+                    <div className={cn('flex flex-wrap items-center gap-2', b.clauseMet && 'rounded-lg border border-red-500/40 bg-red-500/5 px-2 py-1.5')}>
+                      <div className="min-w-0 basis-full text-xs leading-relaxed text-foreground [overflow-wrap:anywhere] sm:flex-1">
+                        <div data-sale-bid={b.playerId}>
                           <span className="font-bold">{b.club}</span>
                           {b.clauseMet ? ' trigger the ' : b.loan ? ' want ' : ' bid '}
                           <span className="font-bold text-gold">{money(b.offer)}</span>
@@ -1273,6 +1278,9 @@ export function TransferScreen({
                           {b.loan && <span className="text-[9px] text-sky-400 ml-1">(season loan)</span>}
                           {b.status === 'improved' && <span className="text-[9px] text-emerald-400 ml-1">(improved, final)</span>}
                         </div>
+                        {payout && payout.cut > 0 && <p className="font-bold">
+                          Keep {money(payout.netFee)} · {money(payout.cut)} to {p?.sellOnOwed?.club}
+                        </p>}
                         {/* Round 193: a met clause is not a negotiation. */}
                         {p && b.loan && <div className="text-[10px] text-muted-foreground">The host can buy him for {money(loanOutTermsFor(sellValue(p), b.offer).optionFee)}.</div>}
                         {p && europeanPlaces && <div className="text-xs text-muted-foreground">{uclDepartureOutlook(career, p.id)}</div>}
@@ -1280,15 +1288,17 @@ export function TransferScreen({
                         {b.relegationExit ? <p data-cm-rider-bid={b.playerId} className="text-xs text-muted-foreground">
                           Relegation opened this fixed fee for the summer. {refusal ? 'Squad and registration rules still apply.' : 'Agree the sale now or it goes through on deadline day.'}
                         </p> : b.clauseMet && !refusal && (
-                          <div className="text-[9px] text-red-400 truncate">You signed this exit door at his renewal. It cannot be rejected, and it executes itself on deadline day.</div>
+                          <div className="text-xs text-red-400">The release clause prevents rejection. The transfer goes through on deadline day.</div>
                         )}
                         {b.rival && (
-                          <div className="text-[9px] text-emerald-400 truncate">
+                          <div className="text-xs text-emerald-400">
                             {b.rival} are in the race too, which is why the number is that high.
                           </div>
                         )}
-                        {b.fromListing && !b.rival && (
-                          <div className="text-[9px] text-muted-foreground truncate">They know he is listed, so this is a market price.</div>
+                        {b.fromListing && !b.rival && !b.clauseMet && (
+                          <div className="text-xs text-muted-foreground">{saleContact?.result === 'bid' && saleContact.playerId === b.playerId
+                            ? b.status === 'improved' ? 'Final counteroffer' : 'Your asking price was met.'
+                            : 'They know he is listed, so this is a market price.'}</div>
                         )}
                       </div>
                       <button
@@ -1296,16 +1306,15 @@ export function TransferScreen({
                         disabled={!!refusal}
                         aria-describedby={refusal ? `cm-bid-refusal-${b.playerId}` : undefined}
                         title={refusal ?? (b.clauseMet ? 'Shake his hand now instead of on deadline day' : 'Accept the bid')}
-                        className={cn('shrink-0 px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all',
-                          (buyback || b.relegationExit) && 'min-h-11 min-w-11', !refusal ? 'bg-emerald-600 text-black hover:opacity-90' : 'bg-secondary text-muted-foreground cursor-not-allowed')}
+                        className={cn('min-h-11 min-w-11 flex-1 rounded-lg px-3 py-1 text-xs font-bold transition-all sm:flex-none',
+                          !refusal ? 'bg-emerald-600 text-black hover:opacity-90' : 'bg-secondary text-muted-foreground cursor-not-allowed')}
                       >
                         {b.clauseMet ? 'Let him go' : 'Accept'}
                       </button>
                       {!b.clauseMet && (
                         <button
                           onClick={() => onRejectBid(b.playerId)}
-                          className={cn('shrink-0 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-secondary text-foreground hover:bg-secondary/70 transition-all',
-                            buyback && 'min-h-11 min-w-11')}
+                          className="min-h-11 min-w-11 flex-1 rounded-lg bg-secondary px-3 py-1 text-xs font-bold text-foreground transition-all hover:bg-secondary/70 sm:flex-none"
                         >
                           Reject
                         </button>
@@ -1516,6 +1525,23 @@ export function TransferScreen({
 
       {mode === 'news' && (
         <div className="space-y-2">
+          {(usesMarketFit(career) || onCommitSale) && <details className="rounded-lg border border-border bg-card px-3 text-xs">
+            <summary className="min-h-11 cursor-pointer py-3 font-semibold">{usesMarketFit(career) ? 'How clubs choose signings'
+              : scheduled ? 'Recruitment rules · Next summer' : 'Recruitment rules · Keep or update'}</summary>
+            <p className="pb-3 leading-relaxed text-muted-foreground">Other clubs look for a role in the squad and check what they can still spend.
+              They avoid buying from their main rival or moving a recent permanent signing again in his first two seasons.
+              Established players under 32 resist a step down in club stature. Loans, contract clauses and your own negotiations have separate rules.</p>
+            {!usesMarketFit(career) && onCommitSale && <div className="space-y-2 pb-3">
+              <p role="status" className="leading-relaxed">{scheduled
+                ? `These rules will take effect in summer of season ${career.season + 1}. You can cancel until then.`
+                : 'Your save still uses the earlier rules. You can adopt these changes permanently next summer. Current deals stay as agreed.'}</p>
+              <button type="button" className="min-h-11 rounded-lg border border-primary/40 bg-primary/10 px-3 font-bold text-primary"
+                onClick={() => setRulesSaveFailed(!onCommitSale(now => now === career ? scheduleRecruitment(now, !scheduled) : null))}>
+                {scheduled ? 'Cancel recruitment update' : 'Use new rules next summer'}
+              </button>
+              {rulesSaveFailed && <p role="alert">Could not save your choice. Check the active career and try again.</p>}
+            </div>}
+          </details>}
           <div className="flex gap-1.5">
             <button
               onClick={() => { setNewsClub('all'); setNewsPage(0); }}
@@ -1555,10 +1581,12 @@ export function TransferScreen({
             {newsRows.map((n, i) => (
               <div key={i} className="flex items-center gap-2 py-1.5 border-b border-border/30 last:border-0 text-xs">
                 <span className="shrink-0 text-[9px] text-muted-foreground w-8">S{n.season}</span>
-                <div className="flex-1 min-w-0 text-foreground truncate">
+                <div className="flex-1 min-w-0 text-foreground [overflow-wrap:anywhere]">
                   <span className="font-bold">{n.name}</span>
                   <span className="text-muted-foreground"> · {n.from} to {n.to}</span>
                   {n.loan && <span className="text-[9px] text-muted-foreground ml-1">(loan)</span>}
+                  {n.recruitment && Object.prototype.hasOwnProperty.call(recruitmentLabels, n.recruitment)
+                    && <span className="mt-0.5 block text-[11px] text-primary">{recruitmentLabels[n.recruitment]}</span>}
                 </div>
                 <span className="shrink-0 font-bold text-gold">{money(n.fee)}</span>
               </div>

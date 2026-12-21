@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  SAVE_KEY, acceptBid, approachSaleBuyer, buyerPool, findSaleBuyers, generateIncomingBids, loadCareer, moneyIn,
+  SAVE_KEY, acceptBid, approachSaleBuyer, buyerPool, buybackSaleTerms, compareSaleTerms, findSaleBuyers, generateIncomingBids, loadCareer, moneyIn,
   playNextEntry, rejectBid, saveCareer, sellValue, setTransferStatus, startCareer, worldSeedOf, type CareerState,
 } from '@/lib/clubManager';
 import { askingFee, buyerInterest, buyerWillBid, readSaleApproach, type AskingPrice } from '@/lib/clubManagerBuyerFinder';
@@ -149,6 +149,37 @@ describe('Choosing a buyer for a transfer-listed player', () => {
     expect(refused.incomingBids).toEqual([]);
   });
 
+  it('quotes a real buyback and the sell-on share without reserving the player or cash', () => {
+    const { next, id, buyer, report } = contact();
+    const listed = { ...next, saleApproach: undefined };
+    const original = JSON.stringify(listed);
+    const rows = compareSaleTerms(listed, id, buyer.club);
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toMatchObject({ fee: report.fee, netFee: report.netFee, chance: buyer.chance, price: 'quick' });
+    expect(JSON.stringify(listed)).toBe(original);
+    const offered = reply(next);
+    expect(rows[0].option).toBeTruthy();
+    expect(rows[0].option).toEqual(buybackSaleTerms(offered, id));
+    const sold = acceptBid(offered, id, 'buyback')!;
+    expect(sold.budget).toBeCloseTo(listed.budget + rows[0].option!.netSaleFee);
+    expect(sold.buybackOptions?.at(-1)).toMatchObject(rows[0].option!);
+    expect(compareSaleTerms(offered, id, buyer.club)).toEqual([]);
+  });
+
+  it('shows the same chance at the minimum fee and does not offer buybacks on a blocked fee', () => {
+    const { career, id } = fixture();
+    const player = career.squad.find(p => p.id === id)!;
+    const club = findSaleBuyers(career, id, 'value')!.buyers[0].club;
+    player.releaseClause = sellValue(player);
+    const quotes = compareSaleTerms(career, id, club);
+    expect(quotes[1]).toMatchObject({ option: null, chance: null, refusal: 'Reaches a contract clause' });
+    delete player.releaseClause;
+    player.value = 0.2;
+    const cheap = compareSaleTerms(career, id, club);
+    expect(cheap.map(r => r.fee)).toEqual([0.3, 0.3, 0.3]);
+    expect(new Set(cheap.map(r => r.chance)).size).toBe(1);
+  });
+
   it('can decline, locks just one contact this week and lets the manager try again next week', () => {
     const { next, id, buyer, report } = contact(false, 'premium');
     expect(approachSaleBuyer(next, id, buyer.club, 'premium', report.fee)).toBeNull();
@@ -232,6 +263,11 @@ it('selects a player from Sell, compares prices, pages through clubs and recover
   fireEvent.click(panel.getByRole('button', { name: /Quick sale/ }));
   expect(panel.getByText('Keep ' + moneyIn(state)(report.netFee))).toBeVisible();
   expect(panel.getByText(/to Former FC/)).toBeVisible();
+  const compare = panel.getAllByRole('button', { name: /Compare prices at/ })[0];
+  fireEvent.click(compare);
+  expect(panel.getByText('Quick sale · Selected')).toBeVisible();
+  expect(compare).toHaveAttribute('aria-expanded', 'true');
+  fireEvent.click(compare);
   fireEvent.click(panel.getByRole('button', { name: 'Next' }));
   const approach = () => panel.getAllByRole('button', { name: /^Approach / })[0];
   expect(approach().getAttribute('aria-label')).toContain(report.buyers[3].club);

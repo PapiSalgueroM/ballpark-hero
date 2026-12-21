@@ -1,6 +1,6 @@
 import { useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { ArrowRight, Search } from 'lucide-react';
-import { approachSaleBuyer, findSaleBuyers, moneyIn, sellValue, type CareerState } from '@/lib/clubManager';
+import { approachSaleBuyer, compareSaleTerms, findSaleBuyers, moneyIn, sellValue, type CareerState } from '@/lib/clubManager';
 import { askingPrices, readSaleApproach, type AskingPrice, type SaleApproach } from '@/lib/clubManagerBuyerFinder';
 
 export type SaleCommit = (make: (current: CareerState) => CareerState | null) => boolean;
@@ -9,17 +9,43 @@ const answers: Record<SaleApproach['result'], string> = {
   pending: 'Reply due after the next transfer week. Taking the player off the list cancels this approach.',
   bid: 'The buyer made an offer. An open bid still needs your decision.',
   declined: 'The buyer declined. Try a lower price or another club.',
-  unavailable: 'The deal no longer meets the squad, registration, clause or budget rules.',
+  unavailable: 'The destination, squad, registration, contract or budget no longer allows this deal.',
   other: 'An incoming bid arrived first. Check your offers before approaching another club.',
   cancelled: 'Approach cancelled. You can contact another buyer next transfer week.',
 };
 
 export type OpenBuyerFinder = (playerId: string) => void;
 
+function PriceComparison({ career, id, club, selected }: {
+  career: CareerState; id: string; club: string; selected: AskingPrice;
+}) {
+  const [open, setOpen] = useState(false);
+  const rows = useMemo(() => open ? compareSaleTerms(career, id, club) : [], [career, id, club, open]);
+  const money = moneyIn(career);
+  return <div>
+    <button type="button" aria-expanded={open} aria-label={`Compare prices at ${club}`}
+      className="min-h-11 w-full text-left text-xs font-bold text-primary underline underline-offset-4"
+      onClick={() => setOpen(previous => !previous)}>{open ? 'Hide comparison' : 'Compare prices'}</button>
+    {open && <div className="space-y-1.5 pb-2 leading-relaxed">
+      {rows.map(row => <div key={row.price} className={`rounded-lg border p-2 tabular-nums ${row.price === selected ? 'border-primary/60 bg-primary/5' : 'border-border'}`}>
+        <p className="flex flex-wrap justify-between gap-1 font-bold">
+          <span>{priceLabels[row.price]}{selected === row.price && ' · Selected'}</span>
+          {row.chance !== null && <span>{row.chance}%</span>}
+        </p>
+        <p>{money(row.fee)} · {row.refusal ?? `Keep ${money(row.netFee)}`}</p>
+        {row.option && <p className="text-muted-foreground">With buyback, keep {money(row.option.netSaleFee)}.
+          Reopen personal terms for {money(row.option.price)} in the summer of season {row.option.availableSeason} only.</p>}
+      </div>)}
+      <p className="text-muted-foreground">Select the price above before contacting the club. Options are checked again when a bid arrives.</p>
+    </div>}
+  </div>;
+}
+
 export function SaleBuyerFinder({ career, commit, openRef }: {
   career: CareerState; commit: SaleCommit; openRef?: Ref<OpenBuyerFinder>;
 }) {
   const listed = career.squad.filter(p => p.transferStatus === 'listed' && !p.onLoan);
+  const canAsk = listed.find(p => !career.incomingBids?.some(b => b.playerId === p.id));
   const contact = readSaleApproach(career);
   const [selected, setSelected] = useState('');
   const [price, setPrice] = useState<AskingPrice>('value');
@@ -43,7 +69,7 @@ export function SaleBuyerFinder({ career, commit, openRef }: {
       panel.current?.scrollIntoView?.({ block: 'start' });
     });
   }, []);
-  if (!listed.length && !contact) return null;
+  if (!canAsk && !contact) return null;
   const money = moneyIn(career);
   const last = Math.max(0, Math.ceil((report?.buyers.length ?? 0) / 3) - 1);
   const index = Math.min(last, page);
@@ -69,10 +95,10 @@ export function SaleBuyerFinder({ career, commit, openRef }: {
       <p className="font-bold">{contact.playerName} → {contact.buyer} · {money(contact.fee)}</p>
       <p className="leading-relaxed">{offerSettled ? 'The offer is no longer open.' : answers[contact.result]}</p>
     </div>}
-    {!locked && listed.length > 0 && (career.transferWindow === null || (career.windowWeeksLeft ?? 0) < 2 ?
+    {!locked && canAsk && (career.transferWindow === null || (career.windowWeeksLeft ?? 0) < 2 ?
       <p className="leading-relaxed text-muted-foreground">No weekly bid rounds left. Keep players listed for the next transfer window.</p>
       : !player ? <button type="button" ref={trigger} className="flex min-h-11 w-full items-center justify-between rounded-lg bg-primary/10 px-3 text-left font-bold text-primary"
-        onClick={() => select((listed.find(p => !career.incomingBids?.some(b => b.playerId === p.id)) ?? listed[0]).id)}>
+        onClick={() => select(canAsk.id)}>
         Find buyers <ArrowRight aria-hidden className="h-4 w-4" />
       </button> : <>
         <label className="block space-y-1 font-semibold">Listed player
@@ -95,6 +121,7 @@ export function SaleBuyerFinder({ career, commit, openRef }: {
             </div>
             {report.cut > 0 && <p>{money(report.cut)} to {player.sellOnOwed?.club} under the sell-on clause</p>}
             <p className="text-muted-foreground">{report.refusal ?? `${report.buyers.length} possible buyers · ${report.overBudget} over budget · ${report.noSlot} without a foreign slot`}</p>
+            {report.unsuitable > 0 && <p className="text-muted-foreground">{report.unsuitable} ruled out by rivalry or a drop in club stature.</p>}
           </div>
           {!report.refusal && (report.buyers.length === 0
             ? <p>{price === 'quick' ? 'Leave him listed for fresh interest or consider a loan.' : 'Lower the asking price to check for more buyers.'}</p>
@@ -109,6 +136,7 @@ export function SaleBuyerFinder({ career, commit, openRef }: {
                     <div className="h-full rounded-full bg-primary" style={{ width: buyer.chance + '%' }} />
                   </div>
                   <p className="text-muted-foreground">{buyer.role}{buyer.benchmark !== null && ` · ${buyer.depth} at ${player.position} · Benchmark ${buyer.benchmark} OVR`}</p>
+                  <PriceComparison key={player.id} career={career} id={player.id} club={buyer.club} selected={price} />
                   <button type="button" aria-label={`Approach ${buyer.club} for ${player.name} at ${money(report.fee)}`}
                     className="min-h-11 w-full rounded-lg border border-primary/40 bg-primary/10 font-bold text-primary" onClick={() => ask(buyer.club)}>
                     Approach for {money(report.fee)}
