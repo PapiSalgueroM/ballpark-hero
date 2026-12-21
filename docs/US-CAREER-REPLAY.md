@@ -1,6 +1,10 @@
 # US career replay investigation
 
-The historical comparison is still red. No fixture was regenerated. The checked-in [recording](../scripts/data/usBoardFixture.json) has SHA-256 `edd7319e8a070e45d31a0c97eb990d605226050be25fdc15f8b43ecb84d50b15`. Its header identifies source revision `6d109b351feb41032e56807e681ceb81af5e70ce`. Use the recording from this branch when replaying the older source. The fixture that existed inside that older revision predates this recording.
+The [original recording](../scripts/data/usBoardFixture.json) is unchanged. Its SHA-256 is `edd7319e8a070e45d31a0c97eb990d605226050be25fdc15f8b43ecb84d50b15`. Its header identifies source revision `6d109b351feb41032e56807e681ceb81af5e70ce`. The fixture inside that revision predates the recording.
+
+Run `node scripts/simUsBoardParity.mjs` with the full Git history. The [loader](../scripts/lib/usBoardHistoricalReplay.mjs) checks the source tree and both recording hashes. It runs the historical walker on the original code and all 5,518 observations. A separate run checks the current game against [5,533 observations](../scripts/data/usBoardReviewed.json) recorded on feedback revision `4e174104597b12c69b545cc23c404687cccff89e` after the investigation below. Both use the exact same 76 old saves. The second file cannot supply replacement inputs. Each run requires all four sports and zero differences. Both retain the earlier coaching panel projection.
+
+Directly comparing the two generations still produces the changes described here. These observations apply only to the feedback branch. The career engine branch has a different market and no equivalent champion record.
 
 ## What was compared
 
@@ -34,7 +38,7 @@ The walker treated every non-retirement alert as a restart. Confirming an offer 
 
 The career-engine branch also has a counteroffer inside a closed details panel. Its hidden button entered the candidate list before Sign, Ask and Decline, changing NHL step 50. The walker now respects collapsed panels, including nested summaries. This is separate from the step 12 saved championship.
 
-## Remaining comparison
+## The one-year rule and the isolated control
 
 With the original News choices restored and the real signing dialog exercised, the first game draw differences on the feedback branch moved to NFL 116 and NBA 207. Both follow a one-year signing, Minnesota in 2036 and Milwaukee in 2041. The old game offered an immediate extension. The [current rule](../src/lib/usCareerExtension.ts) recognizes the newly signed year, team and salary, then plays that year. NFL moves from 462 to 484 draws and NBA from 834 to 875 while the old board waits. These are different actions by the simulation. Keep the fix that prevents renegotiation before the first game.
 
@@ -87,4 +91,30 @@ A second run captured the full markup of each step. Its saved sport objects and 
 | Training effect wording | 0 | 9 | 1 | 0 |
 | Total | 367 | 469 | 466 | 413 |
 
-Keep the complete historical comparisons. Verify the current one-year signing branches and check all changes within each screen before considering a new reference. A matching action sequence can still hide a changed screen or a bad write.
+## Checks within screens and after signing
+
+I compared the complete markup as sequences of tags and text, with no filtering of common tokens. The 1,715 screens above contained 3,798 changed sections, counting adjacent edits together. NFL had 988, NBA 1,008, MLB 1,003 and NHL 799. Here is what also changed beyond the first edit.
+
+- The creator wraps its controls and card labels. Retirement buttons now declare their type. Restart and confirmation overlays signal when to keep ads out of the way.
+- Each News screen has three tab selection attributes and a close control. The empty feed adds a status role and a place for actions. Dismissal is available when there are headlines. On NFL step 321 the old panel reopened on Rival, showing Dominic Amaro. The new panel opened on Paper. SocialGram at 322 and Paper at 323 still showed the chosen tab. Injury explanations added a line, shifted the animation delay for subsequent lines and sometimes raised the tile count. At the six-line cap the oldest line dropped off. The stored headlines stayed the same.
+- Named champions, expiry notices, requests, rest plans, batting choices, franchise selection and training wording also appear lower down those screens. Training distinguishes the maximum effect from an automatic offseason gain.
+- The suspended starts change the amounts in Bank, its interest, transfers, confirmation messages and available deposits. In MLB seed 9912 the vault held $5.30M instead of $9.25M. Two investments requiring $9M became disabled and showed their thresholds at step 37. All the changed money and disabled controls traced to those suspended starts.
+
+I checked every step carrying a one-year signing in the current walk. Each matched the saved year, team and salary, with one year left and no active extension. Where the walk continued, the next season used the offer's salary and club exactly once, advanced the year and cleared the marker. The final three short walks ended with the offer still signed.
+
+| Sport and seed | Signing step | Team and year | Salary | Season played at step | Draws before and after |
+| --- | ---: | --- | ---: | ---: | --- |
+| NFL 9001 | 115 | MIN 2036 | $23.4M | 116 | 462 to 484 |
+| NFL 9001 | 125 | MIN 2037 | $17.4M | 126 | 527 to 560 |
+| NFL 9001 | 173 | MIN 2041 | $1.8M | 176 | 711 to 747 |
+| NFL 9001 | 183 | BAL 2042 | $0.4M | 184 | 782 to 803 |
+| NFL 10112 | 47 | NE 2034 | $21.1M | 51 | 155 to 194 |
+| NBA 9002 | 206 | MIL 2041 | $18.3M | 207 | 834 to 875 |
+| MLB 10821 | 12 | SDP 2037 | $18.5M | 16 | 3 to 29 |
+| NBA 10820 | 59 | CLE 2038 | $36.7M | End | 302 |
+| MLB 9912 | 54 | KCR 2037 | $17.5M | End | 188 |
+| MLB 10821 | 41 | COL 2040 | $8.4M | End | 199 |
+
+The [mount and reload tests](../src/test/usCareerMarketSecondTab.test.tsx) exercise all four sports, including NHL where this seed produced no one-year signing. They check the exact saved quote, the first played year after reopening, and eligibility if any identifying term changes or a legacy save lacks the marker.
+
+The extra seasons played instead of negotiating change the later random stream. In the NFL long walk extension visits went from 11 to 6 and free agency from 13 to 14. In NBA they went from 9 to 7 and 10 to 12 respectively. Both long walks still played 24 seasons. The NBA walker answered each retirement prompt once, and the NFL walker twice. The new NFL coaching path lasted 20 seasons instead of 11 and the NBA one 16 instead of five. MLB and NHL kept all coverage counts. The current capture has 5,533 observations and the same 76 fixed saves, including all three wheel results. The independent historical check still requires all 5,518 original observations.

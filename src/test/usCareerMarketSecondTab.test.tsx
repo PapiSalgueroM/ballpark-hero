@@ -28,6 +28,7 @@ import { NHL_CAREER_SPORT } from '@/lib/nhlCareerSport';
 import { defaultAppearance } from '@/lib/soccerCareerAppearance';
 import type { UsCareerSport } from '@/lib/usCareerSport';
 import { openMarketExtension, openMarketFreeAgency } from '@/lib/usCareerMarket';
+import { extensionDue } from '@/lib/usCareerExtension';
 
 const SPORTS: [string, () => UsCareerSport][] = [['nfl', () => NFL_CAREER_SPORT], ['nba', () => NBA_CAREER_SPORT], ['mlb', () => MLB_CAREER_SPORT], ['nhl', () => NHL_CAREER_SPORT]];
 function makeCareer(sport: UsCareerSport, years: number) {
@@ -51,6 +52,44 @@ beforeEach(() => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+describe('one-year offers after a real board reload', () => {
+  it.each(SPORTS)('%s spends the signed year before discussing an extension', (_slug, binding) => {
+    const sport = binding(), c = makeCareer(sport, 0);
+    const market = sport.buildFaWindow(c, 80, () => 0.6);
+    // A regular short offer. A farewell market would bypass the extension check on its own.
+    const offer = { ...market.offers[0], years: 1 };
+    market.offers[0] = offer;
+    const contractTalk = openMarketFreeAgency(c, sport.slug, market);
+    const before = JSON.stringify({ c, phase: 'freeagency', teamQuality: 80, coach: null, contractTalk });
+    localStorage.setItem(sport.saveKey, before);
+    countDraws(0.6);
+    const first = mount(sport);
+    fireEvent.click(q(first, '[data-fa-sign="0"]')!);
+    if (sport.slug === 'nba' || sport.slug === 'nfl') {
+      expect(localStorage.getItem(sport.saveKey)).toBe(before);
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm signing' }));
+    }
+    const signed = localStorage.getItem(sport.saveKey)!;
+    const { c: active } = JSON.parse(signed);
+    const deal = { year: c.year, team: offer.team, salary: offer.salary };
+    expect(active).toMatchObject({ ...deal, contractYears: 1, oneYearSigning: deal, seasons: [] });
+    expect(talkOn(sport)).toBeFalsy();
+    expect(extensionDue(active)).toBe(false);
+    for (const change of [{ year: c.year + 1 }, { team: 'OTHER' }, { salary: offer.salary + 1 }, { oneYearSigning: undefined }]) {
+      expect(extensionDue({ ...active, ...change })).toBe(true);
+    }
+    first.unmount();
+    mount(sport);
+    expect(localStorage.getItem(sport.saveKey)).toBe(signed);
+    fireEvent.click(screen.getByText(/^Play the \d+ season$/, { selector: 'button' }));
+    const after = JSON.parse(localStorage.getItem(sport.saveKey)!);
+    expect(after.c.seasons).toHaveLength(1);
+    expect(after.c.seasons[0]).toMatchObject(deal);
+    expect(after.c.year).toBe(c.year + 1);
+    expect(after.c.oneYearSigning).toBeUndefined();
+  });
+});
 
 describe('a saved contract talk in two tabs', () => {
   it.each(SPORTS)('%s free agency: the second tab cannot push again, and takes the saved wheel', (_slug, binding) => {

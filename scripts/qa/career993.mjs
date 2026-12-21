@@ -154,10 +154,14 @@ try {
     // reload at that point cancels real JS requests. Wait for the mounted
     // component to receive the module on both sides of this transition.
     const draftReady = () => page.locator('[data-prospect-phase="draft"][data-prospect-night-ready="true"]').waitFor();
+    // The document can finish loading while Suspense is still showing the
+    // route loader. Start the control checks only after the game has mounted.
+    const routeMounted = () => page.waitForFunction(() => !!document.querySelector('[data-playable-route]'));
     const reload = async phase => {
       if (phase === 'draft') await draftReady();
       const bytes = await readSave(page, sport.saveKey);
       await page.reload({ waitUntil: 'domcontentloaded' });
+      await routeMounted();
       await page.locator(`[data-prospect-phase="${phase}"]`).waitFor();
       if (phase === 'draft') await draftReady();
       await page.evaluate(() => document.fonts.ready);
@@ -170,6 +174,7 @@ try {
     };
     try {
       await page.goto(`${BASE}${result.route}`, { waitUntil: 'load' });
+      await routeMounted();
       const begin = page.locator('[data-career-prospect-entry]').getByRole('button', { name: 'Play your road to the draft', exact: true });
       await begin.waitFor(); await page.evaluate(() => document.fonts.ready);
       await page.getByRole('textbox', { name: 'Your player name', exact: true }).fill('Native Prospect');
@@ -198,7 +203,18 @@ try {
         const state = expected.prospect.state;
         if (state.phase === 'season') {
           expected.prospect = { ...expected.prospect, state: M.preDraftPlaySeason(desc, state) };
-          await activate(page.getByRole('button', { name: state.seasonsDone === 0 ? 'Play your first season' : 'Play the next season', exact: true }), touch);
+          const playSeason = page.getByRole('button', { name: state.seasonsDone === 0 ? 'Play your first season' : 'Play the next season', exact: true });
+          if (touch && sport.slug === 'nfl' && state.seasonsDone === 0) {
+            // Exercise the same real input position in the healthy run and
+            // the control. If Play starts in the middle of the screen the
+            // choice can already fit even when its reveal hook is disabled.
+            // Never scroll after playing or while inspecting the new choice.
+            await frames(page);
+            await playSeason.evaluate(el => el.scrollIntoView({ block: 'end', behavior: 'instant' }));
+            const gap = await playSeason.evaluate(el => innerHeight - el.getBoundingClientRect().bottom);
+            assert(Math.abs(gap) <= 2, 'Play starts fully visible at the lower viewport edge');
+          }
+          await activate(playSeason, touch);
         } else {
           const choice = M.preDraftChoicePool(desc).find(c => c.id === state.pendingChoice);
           const option = page.getByTestId('pre-draft-choice').getByRole('button').first();
@@ -247,7 +263,7 @@ try {
       assert((await archive.innerText()).includes(`rated ${outcome.ratingAfter}`), 'The archive lost the earned entry rating');
       await inspect('scout-archive');
       assert.equal(await readSave(page, sport.saveKey), before, 'Viewing the scout archive changed the career save');
-      await page.reload({ waitUntil: 'load' }); await play.waitFor();
+      await page.reload({ waitUntil: 'load' }); await routeMounted(); await play.waitFor();
       assert.equal(await readSave(page, sport.saveKey), before, 'Pro-career reload changed its save');
       const firstYear = expected.c.year, entryRating = expected.c.ovr;
       const advanced = structuredClone(expected.c);

@@ -17,7 +17,7 @@ Run `python3 scripts/sportStatus.py --check` each batch. The [count](scripts/spo
 
 Verified requires all eleven section 34.6 checks, including release evidence for the actual report. Soccer must also meet chapter 19 and sections 34.2 through 34.4. Basketball needs chapter 22 and X035 through X041. Pro football needs chapter 20 and X042 through X049. College football needs chapter 21 and X050 through X053.
 
-**Next action** Check both PR heads in Actions, starting with the original US board replay and Soccer Offer Review. Trace the first Cremonese 1991-92 league mismatch against the independent ledger. Compare every field of the first current inactive season against the retained pair. Keep the original US recording while testing current one-year signings and the remaining changes within each screen. Soccer stays first after CI.
+**Next action** Trace seed 7777 from the last identical season into Newcastle 2032 in the full league run. Compare the pinned Offer Review source as well as main. Isolate qualification, the ballot and rival history in the three inactive-season proofs, then recheck the exact PR heads in Actions. Soccer stays first after CI.
 
 ## Hosted CI repair
 
@@ -25,8 +25,15 @@ See the [workflow and job inventory](docs/HOSTED-CI.md) and the [US career repla
 
 ### Latest local checks
 
+- [x] Removed 194 false historical matches involving French and Italian clubs. The 10,728 identity checks, 216 historical seasons and 40 careers through retirement passed locally. The independent modern comparison still diverges. Hosted Offer Review passed the nine native journeys on the feedback branch.
+- [x] Traced the 87 changed fields and array lengths in the first International Return pair, Eredivisie age 19, seed 101. The draws match. Two qualification records, the ballot and resulting ranks, and the rival's last season differ. The full equality gate remains open.
+- [x] Ran the 720 veteran talk cases and seven controls. Keeping the earned rating on a non-skill choice accounts for the change in contract value. The separate veteran transfer terms run still needs investigation.
+- [x] Both branches passed the combined 93 tests at their original deadlines. Stat-reward setup now builds the instrumented module before the timed cases. Six draft journeys and two scrolling controls passed together. The career branch also passed 24 decision walks and four clipping controls.
+- [x] Replayed the original 5,518 US observations and 5,533 current observations separately on the feedback branch. Both passed. Both use all 76 original saves. The four floor controls fired. The career branch has different gameplay and cannot use those new expectations.
+- [ ] Confirm the two complete replays together and the desktop placements on both PRs. Check every hosted control and the first failed step before counting a workflow as fixed.
+
 - [x] The [three historical soccer suites](scripts/qa/compareSoccerHistory.mjs) matched 378 full state and random draw pairs across 25 groups. All 19 deliberate faults fired. This diagnostic uses the recorded league inputs and is separate from the failing current inactive-season comparisons.
-- [x] Classified the first markup change on each of the 1,715 changed US screens in the controlled replay. The historical source reproduced the fixture again. Later differences on those screens and the current one-year decisions remain open.
+- [x] Classified the changes across 1,715 US screens in the controlled replay. Traced all ten one-year deals and tested the signed year after reopening a career in each sport.
 - [x] Fixed the substitute list when a fit goalkeeper is on the bench. The full tactics run passed, including 1,122 lineup checks. The manager decision simulation passed 2,212 answers. All 24 original appeal comparisons and three generated-position pairs matched. The six historical differences were reproduced and 20 deliberately broken copies failed.
 - [x] The original hosted signing log contained the single signed career and a separate time receipt. Verified the exact save, order, visit, clock and receipt against that evidence. Six corrupted logs failed. The current end-to-end route and all league checks still need hosted confirmation.
 - [x] All 62 career, event and scrolling tests passed in one career-branch run with the original deadlines. All four native event and boxing-save journeys passed, with seven effective controls. This is a clipping fix only. No feature scope was added.

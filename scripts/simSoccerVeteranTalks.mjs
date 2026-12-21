@@ -47,7 +47,13 @@ function oracleSource(source, patches) {
 const signature = 'export function soccerWageDemand(career: ExtensionCareer) {';
 const faultDefinitions = [
   { id: 'policy', file: CONTRACTS, from: "  const weeklyWage = Math.max(career.weeklyWage, soccerExtensionQuote(career, 'renewal').weeklyWage);", to: '  const weeklyWage = Math.round(career.weeklyWage * 1.2);', failures: ['projection', 'copies', 'policy'] },
-  { id: 'apps', file: CONTRACTS, from: '  const elite = career.overall >= 90 && form !== undefined && form >= 8 && (last?.apps ?? 0) >= 20;', to: '  const elite = career.overall >= 90 && form !== undefined && form >= 8 && (last?.apps ?? 0) >= 0;', failures: ['projection', 'copies', 'policy'] },
+  // An eligibility fault in the shared quote now affects transfer bids as
+  // well. Retain that fault and separately break the 20-game check for the
+  // wage choice alone, keeping its original exact list of failed groups.
+  { id: 'apps', file: CONTRACTS, from: signature,
+    to: signature + '\n  career = { ...career, seasons: career.seasons.map(row => ({ ...row, apps: Math.max(20, row.apps ?? 0) })) };',
+    failures: ['projection', 'copies', 'policy'] },
+  { id: 'shared-apps', file: CONTRACTS, from: '  const elite = career.overall >= 90 && form !== undefined && form >= 8 && (last?.apps ?? 0) >= 20;', to: '  const elite = career.overall >= 90 && form !== undefined && form >= 8 && (last?.apps ?? 0) >= 0;', failures: ['projection', 'copies', 'policy', 'other-choices'] },
   { id: 'young-text', file: CONTRACTS, from: "    hit: '20% wage raise',", to: "    hit: 'Wrong young result',", failures: ['projection', 'young'] },
   { id: 'draw', file: CONTRACTS, from: signature, to: signature + '\n  Math.random();', failures: ['projection', 'copies', 'policy', 'young', 'other-choices', 'draws'] },
   { id: 'input-mutation', file: CONTRACTS, from: signature, to: signature + '\n  if (career.seasons.length) career.seasons[0].rating += 0.01;', failures: ['projection', 'copies', 'policy', 'young', 'other-choices'] },
@@ -55,7 +61,21 @@ const faultDefinitions = [
      drops only the wage demand refresh of event 16, so the control breaks exactly what it broke before. */
   { id: 'copy-text', file: CONTRACTS, from: '  return eventId === 16 && choiceIndex === 1 ? soccerWageDemand(career).consequence : SOCCER_LIFE_CONSEQUENCES[eventId]?.[choiceIndex] ?? saved;', to: '  return SOCCER_LIFE_CONSEQUENCES[eventId]?.[choiceIndex] ?? saved;', failures: ['copies'] },
 ];
-async function bundle(id, { baseline = false, observed = false, oracle = false, fault = null } = {}) {
+// Event 16 has no skill or position effects. A pay decision keeps the
+// incoming rating, including on a save made before the formula changed.
+// Apply that independent rule only on the original engine, before it builds
+// transfer offers. The original, unedited observations are still retained.
+function holdContractRating(source, patches) {
+  const from = '  s.pendingEvents = s.pendingEvents.slice(1);\n  s.overall = calcOverall(s, s.position);\n  // Show the appeal result';
+  const to = from.replace('calcOverall(s, s.position)', 'prev.overall');
+  const changed = replaceOnce(source, from, to, 'preserve event rating');
+  const restored = replaceOnce(changed, to, from, 'restore event rating');
+  assert.equal(restored, source);
+  patches.push({ name: 'preserve-contract-rating', file: ENGINE, from, to,
+    before: retain(source), after: retain(changed), restored: retain(restored) });
+  return changed;
+}
+async function bundle(id, { baseline = false, holdRating = false, observed = false, oracle = false, fault = null } = {}) {
   const dir = path.join(OUT, 'bundles', id);
   fs.mkdirSync(dir, { recursive: true });
   const entry = ['engine', 'contracts', 'wheel', 'currency'].map((name, index) => 'export * as ' + name + ' from ' + JSON.stringify(path.join(ROOT, [ENGINE, CONTRACTS, 'src/lib/careerChanceWheel.ts', 'src/lib/soccerCurrency.ts'][index]).replaceAll('\\', '/')) + ';').join('\n');
@@ -83,6 +103,10 @@ async function bundle(id, { baseline = false, observed = false, oracle = false, 
           patches.push({ name: fault.id, file: relative, from: fault.from, to: fault.to, before: retain(before), after: retain(served), restored: retain(restored) });
           faultApplied = true;
         }
+        if (holdRating && relative === ENGINE) {
+          assert(baseline, 'Only the frozen reference may supply the rating expectation');
+          served = holdContractRating(served, patches);
+        }
         if (oracle && relative === ENGINE) served = oracleSource(served, patches);
         loaded.push({ file: relative, raw: retain(raw), normalized: retain(canonical), served: retain(served), rawSha256: sha(raw), normalizedSha256: sha(canonical), servedSha256: sha(served) });
         return { contents: served, loader: relative.endsWith('.json') ? 'json' : relative.endsWith('.tsx') ? 'tsx' : 'ts', resolveDir: path.dirname(args.path) };
@@ -100,7 +124,7 @@ async function bundle(id, { baseline = false, observed = false, oracle = false, 
     return measured ? { file, kind: 'loaded-source', servedSha256: measured.servedSha256 }
       : { file, kind: 'dependency', raw: retain(fs.readFileSync(absolute)), sha256: sha(fs.readFileSync(absolute)) };
   });
-  const metadata = { id, baseline, observed, oracle, fault: fault?.id ?? null, entrySha256: sha(entry), compiledSha256: sha(code), loaded, inputs, patches, metafile: result.metafile };
+  const metadata = { id, baseline, holdRating, observed, oracle, fault: fault?.id ?? null, entrySha256: sha(entry), compiledSha256: sha(code), loaded, inputs, patches, metafile: result.metafile };
   write('bundles/' + id + '/receipt.json', metadata);
   fs.writeFileSync(path.join(dir, 'metafile.json'), json(result.metafile));
   return { id, code, metadata };
@@ -130,7 +154,8 @@ function scope(bundle) {
 }
 const bundles = [];
 for (const spec of [{ id: 'original-plain', baseline: true }, { id: 'original-observed', baseline: true, observed: true }, { id: 'current-plain' }, { id: 'healthy', observed: true },
-  { id: 'original-policy-oracle', baseline: true, oracle: true }, ...faultDefinitions.map(fault => ({ id: fault.id, observed: true, fault })), { id: 'undo', observed: true }]) bundles.push(await bundle(spec.id, spec));
+  { id: 'saved-rating', baseline: true, holdRating: true },
+  { id: 'original-policy-oracle', baseline: true, holdRating: true, oracle: true }, ...faultDefinitions.map(fault => ({ id: fault.id, observed: true, fault })), { id: 'undo', observed: true }]) bundles.push(await bundle(spec.id, spec));
 const healthyBundle = bundles.find(b => b.id === 'healthy'), undoBundle = bundles.find(b => b.id === 'undo');
 assert.equal(undoBundle.code, healthyBundle.code, 'complete compiled undo'); equal(undoBundle.metadata.loaded, healthyBundle.metadata.loaded, 'complete loaded source undo');
 assert.equal(bundles.find(b => b.id === 'original-plain').code, bundles.find(b => b.id === 'original-observed').code, 'original observation has no source edit');
@@ -187,7 +212,16 @@ const routeInputs = [];
 for (const spec of profiles) for (const seed of [1, 3, 15, 23]) for (const choice of [0, 1, 2]) for (const mode of ['live', 'reload']) for (const queue of ['following', 'terminal']) {
   const base = originals.get(spec.id), input = copy(base.state); input.pendingEvents = queue === 'following' ? [base.event, base.following] : [base.event];
   const id = [spec.id, seed, choice, mode, queue].join('/'), originalRow = action(A, 'action/' + id, input, seed, choice, mode), originalPlain = action(plainA, 'action/' + id, input, seed, choice, mode), currentPlain = action(plainB, 'action/' + id, input, seed, choice, mode), expected = action(oracle, 'action/' + id, input, seed, choice, mode);
-  routeInputs.push({ id, spec, seed, choice, mode, queue, input, originalRow, originalPlain, currentPlain, expected });
+  const preserved = action(scopes.get('saved-rating'), 'action/' + id, input, seed, choice, mode);
+  noError(preserved, id);
+  assert.equal(preserved.value.overall, spec.overall, id + ' original engine with stored rating');
+  // When another event follows there is no transfer, so only the stored
+  // rating can differ. Terminal cases must reproduce the entire offer tree.
+  if (queue === 'following') {
+    equal(preserved.value, { ...originalRow.value, overall: spec.overall }, id + ' only rating changed');
+    equal(preserved.draws, originalRow.draws, id + ' no draw for the rating');
+  }
+  routeInputs.push({ id, spec, seed, choice, mode, queue, input, originalRow, originalPlain, currentPlain, expected, preserved });
 }
 assert.equal(routeInputs.length, 720);
 const healthyRows = new Map(), healthyActionRows = new Map();
@@ -210,8 +244,25 @@ for (const arm of ['healthy', ...faultDefinitions.map(f => f.id), 'undo']) {
   for (const r of routeInputs) {
     const row = action(B, 'action/' + r.id, r.input, r.seed, r.choice, r.mode), group = r.choice !== 1 ? 'other-choices' : r.spec.age < 30 ? 'young' : 'policy'; counts[group]++; counts.draws++;
     whole.push({ id: 'action/' + r.id, group, refs: row.refs });
-    check(arm, group, r.id, () => { noError(row, r.id); const expected = group === 'policy' ? r.expected : r.originalRow; for (const key of ['value', 'inputAfter', 'argsAfter']) equal(row[key], expected[key], r.id + ' complete ' + key); if (r.queue === 'following') { assert.equal(row.value.pendingEvents[0].id, 2); assert.equal(row.value.phase, 'random_events'); } });
-    check(arm, 'draws', r.id, () => { noError(row, r.id); equal(row.draws, r.originalRow.draws, 'entire original/current action vector'); sameRows(r.originalRow, r.originalPlain, 'original transparent observation'); if (arm === 'healthy' || arm === 'undo') sameRows(row, r.currentPlain, 'current transparent observation'); });
+    check(arm, group, r.id, () => { noError(row, r.id); assert.equal(row.value.overall, r.spec.overall, r.id + ' wage choice leaves rating alone'); const expected = group === 'policy' ? r.expected : r.preserved; for (const key of ['value', 'inputAfter', 'argsAfter']) equal(row[key], expected[key], r.id + ' complete ' + key); if (r.queue === 'following') { assert.equal(row.value.pendingEvents[0].id, 2); assert.equal(row.value.phase, 'random_events'); } });
+    check(arm, 'draws', r.id, () => { noError(row, r.id); equal(row.draws, r.preserved.draws, 'entire stored-rating/current action vector'); sameRows(r.originalRow, r.originalPlain, 'original transparent observation'); if (arm === 'healthy' || arm === 'undo') sameRows(row, r.currentPlain, 'current transparent observation'); });
+    if (arm === 'shared-apps' && group === 'other-choices') {
+      const clean = healthyActionRows.get('action/' + r.id);
+      for (const key of ['inputAfter', 'argsAfter', 'draws', 'error']) equal(row[key], clean[key], r.id + ' shared fault ' + key);
+      const affected = r.queue === 'terminal' && ['apps19', 'cameo2', 'missingApps'].includes(r.spec.id);
+      const expected = copy(clean.value);
+      if (affected) {
+        const offers = ({ transferSituation: t }) => t.type === 'bidding_war' ? [t.offerA, t.offerB] : t.offers ?? [t.offer];
+        const faulty = offers(row.value);
+        const base = offers(expected);
+        assert(base.length && base.length === faulty.length, r.id + ' same interested clubs');
+        for (const [i, offer] of base.entries()) {
+          assert(faulty[i].wage > offer.wage, r.id + ' unintended transfer raise');
+          offer.wage = faulty[i].wage;
+        }
+      }
+      equal(row.value, expected, r.id + ' shared fault can only change offer wages');
+    }
     if (arm === 'healthy') healthyActionRows.set('action/' + r.id, row);
   }
   for (const result of [true, false]) {
@@ -243,6 +294,8 @@ const report = { head, tree: git('rev-parse', 'HEAD^{tree}').toString().trim(), 
   scope: 'Declared altered recorded saves, actual catalog and event handlers, terminal transfer continuation and following genuine catalog event. No natural season picker frequency or live deployment claim.' };
 write('report.json', report); write('logical-ledger.json', ledger); write('objects.json', [...objects.values()]);
 for (const arm of arms) { const fault = faultDefinitions.find(f => f.id === arm.id); equal(arm.failedGroups, fault?.failures ?? [], arm.id + ' exact intended failure groups'); }
+assert.equal(failures.filter(f => f.arm === 'shared-apps' && f.group === 'other-choices').length, 48,
+  'Three ineligible profiles, four seeds, two other choices and two entry modes on terminal cards');
 assert.ok(failures.every(f => f.name === 'AssertionError'), 'only actual assertion failures');
 for (const fault of faultDefinitions) assert.ok(failures.some(f => f.arm === fault.id), fault.id + ' effective');
 assert.ok(browserFixtures.some(fixture => fixture.expected.chanceWheel.result), 'declared cohort actual hit');
@@ -251,7 +304,7 @@ assert.ok(routeInputs.some(r => r.choice === 1 && !healthyActionRows.get('action
 const total = fs.readdirSync(OUT, { recursive: true }).filter(file => fs.statSync(path.join(OUT, file)).isFile()).reduce((sum, file) => sum + fs.statSync(path.join(OUT, file)).size, 0);
 assert.ok(total < 430000000, 'complete proof retained under430M');
 console.log('ok   720 declared event actions per arm, every full save and draw retained');
-console.log('ok   seven healthy groups and six effective actual-source faults with exact maps');
+console.log('ok   seven healthy groups and seven effective actual-source faults with exact maps');
 console.log('ok   complete young/other-choice/history holds, live/reload and actual terminal flows');
 console.log('ok   whole source and compiled undo, startup vectors separately retained');
 console.log('ok   five production browser fixtures including USD, all raw amounts remain EUR');

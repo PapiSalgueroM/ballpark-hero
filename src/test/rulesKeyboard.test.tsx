@@ -26,7 +26,10 @@ describe('first visit to the idle games', () => {
     const dialog = await view.findByRole('dialog');
     const close = within(dialog).getByRole('button', { name: 'Close the rules' });
     const play = within(dialog).getByRole('button', { name: label });
-    const trigger = view.getByRole('button', { name: /How it works/i });
+    // Scope the accessible-name query to the controls beside the rules link.
+    // The arena contains a large list of unrelated upgrade buttons.
+    const toolbar = view.getByText(/How it works/i, { selector: 'button' }).parentElement!;
+    const trigger = within(toolbar).getByRole('button', { name: /How it works/i });
     expect(dialog).toHaveFocus();
     fireEvent.keyDown(dialog, { key: 'Tab' });
     expect(close).toHaveFocus();

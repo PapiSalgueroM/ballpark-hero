@@ -59,7 +59,10 @@ jobs:
           reviewed=5d7bc586c71f177a710721c98ca9d6bd13313d40
           test "$(git rev-parse "$reviewed^{tree}")" = 1a5368e0229b754ce7f494119946eb63524b9e02
           git diff --exit-code f3c32fcb7937b80f5be3ac67152c781dd4cc4a8c "$reviewed" -- src package.json package-lock.json scripts/lib ':!src/lib/soccerCareerEngine.ts' ':!src/lib/soccerCareerContracts.ts' ':!src/pages/SoccerCareer.tsx'
-          test "$(git rev-parse HEAD:scripts/simSoccerVeteranTalks.mjs)" = 35079bac2fe47256d025823a86faa15da131561a
+          historical=261aa2f49df5ecc61fdd2b2a5ff37f2d413b5c9c
+          test "$(git rev-parse "$historical^{tree}")" = f978b9e9d77f23591a34aabfe8735e5a09d487f0
+          test "$(git rev-parse "$historical:scripts/simSoccerVeteranTalks.mjs")" = 35079bac2fe47256d025823a86faa15da131561a
+          test "$(git rev-parse HEAD:scripts/simSoccerVeteranTalks.mjs)" = 2a349d87cad1463fd1f4d7fa6e90076a8e09ac42
           git diff --exit-code HEAD -- src package.json package-lock.json scripts/lib scripts/simSoccerVeteranTalks.mjs
           git diff --no-renames --raw --no-abbrev "$reviewed" HEAD -- src package.json package-lock.json scripts/lib > career-veteran-talks-artifacts/integrated-changes.log
           git rev-parse HEAD > career-veteran-talks-artifacts/source-head.txt
@@ -96,6 +99,29 @@ jobs:
           node --input-type=module - <<'JS'
           import fs from 'node:fs';import assert from 'node:assert/strict';const result=JSON.parse(fs.readFileSync('career-veteran-talks-artifacts/wheel-units.json','utf8'));const rows=result.testResults.flatMap(file=>file.assertionResults);assert(rows.length>0);assert(rows.every(row=>row.status==='passed'));assert.equal(result.numFailedTests,0);console.log('PASS every actual saved-wheel unit:'+rows.length);
           JS
+      - name: Original Release BF gameplay proof with all historical assertions
+        run: |
+          historical=261aa2f49df5ecc61fdd2b2a5ff37f2d413b5c9c
+          original="$RUNNER_TEMP/veteran-talks-history"
+          git clone --shared --no-checkout "$PWD" "$original"
+          git -C "$original" checkout --detach "$historical"
+          test "$(git -C "$original" rev-parse HEAD)" = "$historical"
+          ln -s "$PWD/node_modules" "$original/node_modules"
+          export SOCCER_VETERAN_TALKS_OUT="$GITHUB_WORKSPACE/career-veteran-talks-history"
+          export NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs"
+          cd "$original"
+          node scripts/simSoccerVeteranTalks.mjs 2>&1 | tee "$RUNNER_TEMP/veteran-history.log"
+          git diff --exit-code HEAD -- src scripts
+      - name: Retain original gameplay comparison
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: career-veteran-talks-history-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            career-veteran-talks-history/
+            ${{ runner.temp }}/veteran-history.log
+          retention-days: 5
+          if-no-files-found: error
       - name: Actual veteran method preflight, no final build credit
         run: |
           SOCCER_VETERAN_TALKS_OUT=career-veteran-talks-preflight-artifacts NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/simSoccerVeteranTalks.mjs 2>&1 | tee career-veteran-talks-artifacts/preflight-proof.log
