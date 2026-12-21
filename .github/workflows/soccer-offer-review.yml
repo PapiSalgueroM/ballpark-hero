@@ -155,6 +155,25 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           failed=0
+          # Verify the original league comparison on the sources from this
+          # review, then exercise the actual integrated season rules. The two
+          # releases have different ballots, calendar entries and cup records.
+          test "$SIM_LEAGUE_SEASONS_BASE" = 94b9490dde4cc2b4d59c4551a1aa9d31eb0806d8
+          historical="$RUNNER_TEMP/soccer-offer-review-league"
+          git clone --shared --no-checkout "$PWD" "$historical"
+          git -C "$historical" checkout --detach 9c9db224bb1d75f307fb7e83c671d1b00b1f26a0
+          test "$(git -C "$historical" rev-parse HEAD)" = 9c9db224bb1d75f307fb7e83c671d1b00b1f26a0
+          ln -s "$PWD/node_modules" "$historical/node_modules"
+          export SIM_OFFLINE_RECEIPT="$PWD/soccer-offer-review-artifacts/transport.log"
+          (
+            cd "$historical" || exit 1
+            NODE_OPTIONS="--require=$GITHUB_WORKSPACE/scripts/lib/offlineTransport.cjs" node scripts/simCareerLeagueSeasons.mjs
+          ) 2>&1 | tee soccer-offer-review-artifacts/league-history.log || failed=1
+          git -C "$historical" diff --exit-code HEAD -- src scripts
+          current="$(SOCCER_SEASON_PROOF=integrated node --input-type=module -e "import { seasonReference } from './scripts/qa/soccerSeasonReference.mjs'; console.log(seasonReference())")"
+          test -n "$current"
+          export SIM_LEAGUE_SEASONS_BASE="$current"
+          export SIM_LEAGUE_SEASONS_ARTIFACTS="$PWD/soccer-offer-review-artifacts/league-current"
           for harness in simCareerLife simLoanSpell simClubSquads simCareerLeagueSeasons simSoccerCareerSaveRecovery simSoccerCurrency; do
             ONLY="$harness" node scripts/runAllSims.mjs --browser 2>&1 | tee "soccer-offer-review-artifacts/$harness.log" || failed=1
           done

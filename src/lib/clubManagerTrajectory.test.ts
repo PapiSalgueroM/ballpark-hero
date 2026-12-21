@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import assert from 'node:assert/strict';
 import { advanceClubManagerTrajectory, type ClubManagerTrajectoryContext } from '@/lib/clubManagerTrajectory';
 import { ageDriftBand, declineScale, projectedWorldFor, projectedWorld, projectedRoster, projectedXIAvg, rawCurveValue, type ProjectedPlayer } from '@/lib/clubManagerEras';
 import { CM_WORLD_ROSTERS } from '@/data/clubManagerWorldRosters';
@@ -41,9 +42,9 @@ describe('Club Manager save-bound player trajectories', () => {
     }
     for (const { player } of pool) {
       const before = JSON.stringify(player);
-      expect(advanceClubManagerTrajectory(player, context(player, 31, 0))).toBe(player);
-      expect(JSON.stringify(player)).toBe(before);
-      expect(Object.prototype.hasOwnProperty.call(player, 'potential')).toBe(false);
+      assert.equal(advanceClubManagerTrajectory(player, context(player, 31, 0)), player);
+      assert.equal(JSON.stringify(player), before);
+      assert.equal(Object.prototype.hasOwnProperty.call(player, 'potential'), false);
     }
     console.log(`TRAJECTORY original source rows held: ${pool.length}`);
   });
@@ -125,7 +126,7 @@ describe('Club Manager save-bound player trajectories', () => {
     const expected = new Map(pool.map(({ player, identity }) => [identity, project(player, 77, identity, 5)]));
     for (const { player, identity } of [...pool].reverse()) {
       const loaded = JSON.parse(JSON.stringify(player)) as ProjectedPlayer;
-      expect(project(loaded, 77, identity, 5)).toEqual(expected.get(identity));
+      assert.deepEqual(project(loaded, 77, identity, 5), expected.get(identity), identity);
     }
   });
 
@@ -168,15 +169,18 @@ describe('Club Manager save-bound player trajectories', () => {
           const next = advanceClubManagerTrajectory(held, context(held, seed, year, identity));
           const [low, high] = ageDriftBand(held.a + 1);
           const minimum = (low < 0 ? Math.round(low * declineScale(held.p, held.r)) : 0) - 3;
-          expect(next.a).toBe(player.a + year);
-          expect(next.r - held.r).toBeGreaterThanOrEqual(minimum);
-          expect(next.r - held.r).toBeLessThanOrEqual(Math.max(0, high) + 3);
-          expect(Number.isInteger(next.r)).toBe(true);
-          expect(next.r).toBeGreaterThanOrEqual(40);
-          expect(next.r).toBeLessThanOrEqual(99);
-          expect(next.potential).toBeGreaterThanOrEqual(next.r);
-          expect(next.potential).toBeLessThanOrEqual(99);
-          expect(next).toEqual({ ...held, a: next.a, r: next.r, potential: next.potential });
+          // Over a million checks per run. Keep every player and assertion
+          // without constructing a Vitest matcher for each individual field.
+          const where = `${identity}, seed ${seed}, year ${year}`;
+          assert.equal(next.a, player.a + year, where);
+          assert.ok(next.r - held.r >= minimum, where);
+          assert.ok(next.r - held.r <= Math.max(0, high) + 3, where);
+          assert.equal(Number.isInteger(next.r), true, where);
+          assert.ok(next.r >= 40, where);
+          assert.ok(next.r <= 99, where);
+          assert.ok(typeof next.potential === 'number' && next.potential >= next.r, where);
+          assert.ok(next.potential <= 99, where);
+          assert.deepEqual(next, { ...held, a: next.a, r: next.r, potential: next.potential }, where);
           held = next;
         }
       }

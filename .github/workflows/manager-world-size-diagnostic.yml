@@ -27,6 +27,48 @@ concurrency:
   group: manager-world-size-diagnostic-${{ github.ref }}
   cancel-in-progress: false
 jobs:
+  original-world:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    env:
+      SIM_NETWORK: offline
+      TZ: UTC
+      MANAGER_WORLD_CONTINUITY_ARTIFACTS: manager-world-continuity-artifacts/outcomes
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: c176be815dc4af57dfd7185a485e28357aa0d41e
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Verify the recorded release and install its dependencies
+        run: |
+          test "$(git rev-parse HEAD)" = c176be815dc4af57dfd7185a485e28357aa0d41e
+          test "$(git rev-parse 'HEAD^{tree}')" = ed8df22d172568a61506fc9448414a5c86f58e80
+          mkdir -p manager-world-continuity-artifacts
+          git rev-parse HEAD > manager-world-continuity-artifacts/source-head.txt
+          git rev-parse 'HEAD^{tree}' > manager-world-continuity-artifacts/source-tree.txt
+          npm ci
+      - name: Keep the independent AX engine and original complete save comparisons
+        run: |
+          test "$(git rev-parse 'b6eb78e799b12c851e4e8e583e9e926aed117f1c^{tree}')" = df728482ceb7551f0b33c89f85f0c3f1a0d88c07
+          NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/simManagerWorldContinuity.mjs
+      - name: Check original sources after replay
+        if: always()
+        run: git diff --exit-code HEAD -- src scripts .github/workflows package.json package-lock.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: original-world-evidence
+          path: manager-world-continuity-artifacts/
+          retention-days: 5
+
   diagnostic:
     runs-on: ubuntu-latest
     timeout-minutes: 150
@@ -71,7 +113,7 @@ jobs:
         run: NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/qa/managerWorldSizeDiagnostic.mjs 2>&1 | tee manager-world-size-diagnostics/diagnostic.log
       - name: Diagnostic-only healthy world outcomes, no final build credit
         if: ${{ !cancelled() }}
-        run: MANAGER_WORLD_CONTINUITY_ARTIFACTS=manager-world-size-diagnostics/world-preflight NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/simManagerWorldContinuity.mjs 2>&1 | tee manager-world-size-diagnostics/world-preflight.log
+        run: MANAGER_WORLD_PROOF=integrated MANAGER_WORLD_CONTINUITY_ARTIFACTS=manager-world-size-diagnostics/world-preflight NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/simManagerWorldContinuity.mjs 2>&1 | tee manager-world-size-diagnostics/world-preflight.log
       - name: Diagnostic sources and installed packages held
         if: ${{ !cancelled() }}
         run: |

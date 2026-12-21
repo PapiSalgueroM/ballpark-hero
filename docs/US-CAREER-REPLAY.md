@@ -118,3 +118,7 @@ I checked every step carrying a one-year signing in the current walk. Each match
 The [mount and reload tests](../src/test/usCareerMarketSecondTab.test.tsx) exercise all four sports, including NHL where this seed produced no one-year signing. They check the exact saved quote, the first played year after reopening, and eligibility if any identifying term changes or a legacy save lacks the marker.
 
 The extra seasons played instead of negotiating change the later random stream. In the NFL long walk extension visits went from 11 to 6 and free agency from 13 to 14. In NBA they went from 9 to 7 and 10 to 12 respectively. Both long walks still played 24 seasons. The NBA walker answered each retirement prompt once, and the NFL walker twice. The new NFL coaching path lasted 20 seasons instead of 11 and the NBA one 16 instead of five. MLB and NHL kept all coverage counts. The current capture has 5,533 observations and the same 76 fixed saves, including all three wheel results. The independent historical check still requires all 5,518 original observations.
+
+## Independent engine branch check
+
+At `f03ad22e1f77bc268da0ccc653a00c5fbbe38dd0` the separate soccer engine branch followed all 5,518 historical steps with the same phases and game draw counts. It retained the playoff additions at NFL 10 and NBA 20 and had identical saves at MLB 10 and NHL 12. The first changed saves in those two sports were pending rivalry results at 53 and 18. That branch has no champion field. Its recording cannot be used on the feedback branch.

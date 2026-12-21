@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { compressToUTF16 } from 'lz-string';
 const codecCalls = vi.hoisted(() => ({ decompress: 0 }));
 vi.mock('lz-string', async importActual => {
@@ -362,9 +362,13 @@ function applyAndJoin(c: CareerState, destination: string): CareerState {
 }
 
 describe('actual world roster continuity through manager callbacks', () => {
-  it('keeps the fresh world seed and complete constructor draw vector stable across other careers and clocks', async () => {
-    await ensureEraRosters('era2010');
-    const clock = vi.spyOn(Date, 'now').mockReturnValue(1791633600000);
+  // Keep the original three seeded comparisons, including the intervening
+  // career, but give each scenario its own clock, fixture and assertion.
+  describe.each([
+    { club: 'Everton', era: 'now', seed: 311, manager: undefined },
+    { club: 'Lincoln City', era: 'now', seed: 312, manager: { name: 'Harness Manager', nationality: 'England', background: 'coachingBadges', style: 'counter' } as CareerState['manager'] },
+    { club: 'Barcelona', era: 'era2010', seed: 313, manager: undefined },
+  ])('$club $era', ({ club, era, seed, manager }) => {
     const run = (club: string, era: string, seed: number, manager?: CareerState['manager']) => {
       let a = seed >>> 0; const draws: number[] = [];
       const random = vi.spyOn(Math, 'random').mockImplementation(() => {
@@ -377,39 +381,45 @@ describe('actual world roster continuity through manager callbacks', () => {
       try { return { value: startCareer(club, era, undefined, manager), draws }; }
       finally { random.mockRestore(); }
     };
-    try {
-      const fixtures = [
-        { club: 'Everton', era: 'now' },
-        { club: 'Lincoln City', era: 'now', manager: { name: 'Harness Manager', nationality: 'England', background: 'coachingBadges', style: 'counter' } as CareerState['manager'] },
-        { club: 'Barcelona', era: 'era2010' },
-      ];
-      for (const [index, fixture] of fixtures.entries()) {
-        clock.mockReturnValue(1791633600000);
-        const first = run(fixture.club, fixture.era, 311 + index, fixture.manager);
+    let first: ReturnType<typeof run>;
+    beforeAll(async () => {
+      await ensureEraRosters('era2010');
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(1791633600000);
+      try {
+        first = run(club, era, seed, manager);
         run('Real Madrid', 'now', 7301);
-        clock.mockReturnValue(1791720000000);
-        const interleaved = run(fixture.club, fixture.era, 311 + index, fixture.manager);
+      } finally { clock.mockRestore(); }
+    });
+    it('keeps the fresh world seed and complete constructor draw vector stable across other careers and clocks', () => {
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(1791720000000);
+      try {
+        const interleaved = run(club, era, seed, manager);
         expect(interleaved.draws).toEqual(first.draws);
         expect(interleaved.value.worldSeed).toBe(first.value.worldSeed);
         expect(interleaved.value.academy!.candidates.map(p => p.id)).not.toEqual(first.value.academy!.candidates.map(p => p.id));
-      }
-    } finally { clock.mockRestore(); }
+      } finally { clock.mockRestore(); }
+    });
   });
-  it('records a first purchase from the actual seeded future market', () => {
-    const future = withRoll(0.6, () => startNextSeason(realCareer(), 'Liverpool'));
-    const c = { ...future, budget: 9999, wageCap: 9999 };
-    const offer = buildMarket(c).find(p => p.club === 'Arsenal' && p.worldRosterKey && p.age < 27 && p.position !== 'GK')!;
-    expect(offer).toBeDefined();
-    const before = structuredClone(c);
-    const signed = buyPlayer(c, offer)!; expect(signed).not.toBeNull();
-    const p = signed.squad.find(x => x.name === offer.name)!;
-    const record = readWorldRoster(signed)!.records.find(x => x.key === offer.worldRosterKey)!;
-    expect(record).toBeDefined(); expect(record.owner).toBe(c.clubName);
-    expect(record.origin).toEqual({ club: offer.club, name: offer.name, position: offer.position,
-      birthYear: 2027 - offer.age, since: offer.worldRosterSince });
-    expect(record.player).toEqual(p); expect(p.worldRosterKey).toBe(offer.worldRosterKey);
-    expect(worldRosterFor(signed, offer.club).some(x => x.worldRosterKey === p.worldRosterKey)).toBe(false);
-    expect(c).toEqual(before);
+  describe('next summer', () => {
+    let c: CareerState;
+    beforeAll(() => {
+      const future = withRoll(0.6, () => startNextSeason(realCareer(), 'Liverpool'));
+      c = { ...future, budget: 9999, wageCap: 9999 };
+    });
+    it('records a first purchase from the actual seeded future market', () => {
+      const offer = buildMarket(c).find(p => p.club === 'Arsenal' && p.worldRosterKey && p.age < 27 && p.position !== 'GK')!;
+      expect(offer).toBeDefined();
+      const before = structuredClone(c);
+      const signed = buyPlayer(c, offer)!; expect(signed).not.toBeNull();
+      const p = signed.squad.find(x => x.name === offer.name)!;
+      const record = readWorldRoster(signed)!.records.find(x => x.key === offer.worldRosterKey)!;
+      expect(record).toBeDefined(); expect(record.owner).toBe(c.clubName);
+      expect(record.origin).toEqual({ club: offer.club, name: offer.name, position: offer.position,
+        birthYear: 2027 - offer.age, since: offer.worldRosterSince });
+      expect(record.player).toEqual(p); expect(p.worldRosterKey).toBe(offer.worldRosterKey);
+      expect(worldRosterFor(signed, offer.club).some(x => x.worldRosterKey === p.worldRosterKey)).toBe(false);
+      expect(c).toEqual(before);
+    });
   });
 
   it('preserves an already higher seeded rating without raising the inherited growth ceiling', () => {

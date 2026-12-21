@@ -61,6 +61,19 @@ async function open(page, path) {
 }
 
 async function requested(page, previous = 0, sameVisit = false) {
+  // A first-visit rules dialog suspends public inventory. Enter the actual
+  // game before scrolling or counting requests. Never dismiss consent here.
+  if (!sameVisit) {
+    await page.waitForFunction(() => !document.querySelector('[data-game-help-pending], [data-seo-content="loading"]') &&
+      document.querySelector('[role="dialog"]:not([aria-hidden="true"]), [data-public-footer-ad]'));
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const dialog = page.getByRole('dialog').first();
+    if (await dialog.isVisible()) {
+      assert(await page.locator('[data-playable-route]').count(), 'Unexpected dialog outside game');
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'hidden' });
+    }
+  }
   // The slash-only history update retains the unit we already scrolled to.
   if (!sameVisit) await approachHubAd(page, false, true);
   await page.waitForFunction(() => document.querySelector('[data-public-footer-ad] ins.adsbygoogle') && window.__fixturePublisherLoads === 1);
@@ -107,16 +120,29 @@ async function measure(page) {
     let projectedControlGap = null;
     let boundedGame = false;
     if (playable && tracks[0]?.width >= 120 && tracks[1].width >= 120) {
-      const targets = [...frame.querySelectorAll(actionable + ', [contenteditable="true"], canvas, [role="grid"], form, table')]
-        .filter(el => !el.closest('[data-site-chrome], [data-seo-content]') && el.checkVisibility({ visibilityProperty: true }))
+      const targets = [...frame.querySelectorAll(actionable + ', [contenteditable="true"], canvas, [role="grid"], form, table, [role="application"], video, svg[viewBox], [draggable="true"], [tabindex]:not([tabindex="-1"]), .cursor-pointer, [data-cm-pitch], [data-drill-board], [data-first-touch-board], [data-through-ball-board], [data-soccer-moment-board], [data-rail-play-board], [class*="aspect-"]')]
+        .filter(el => !el.closest('[data-site-chrome], [data-dukb-manual-ad]') && el.checkVisibility({ visibilityProperty: true }))
         .map(box).filter(r => r.width > 1 && r.height > 1);
       const playArea = box(main);
       const envelopes = [...frame.querySelectorAll('[data-game-play-area], .mx-auto[class*="max-w-"]')]
         .filter(el => !el.closest('[data-site-chrome], [data-seo-content]')).map(box).filter(r => r.width > 1);
       if (playArea.width > 1 && playArea.width < frame.clientWidth - 1) envelopes.push(playArea);
       boundedGame = envelopes.length > 0;
-      if (targets.length) targets.push(...envelopes);
-      if (targets.length) projectedControlGap = Math.min(...targets.map(r => Math.min(r.left - tracks[0].right, tracks[1].left - r.right)));
+      const sides = modules.filter(ad => ad.role === 'left' || ad.role === 'right');
+      if (targets.length && sides.length) {
+        // A game page wrapper also contains the whole article and footer.
+        // Its width bounds the column. The board and every interactive
+        // descendant determine the actual distance to the two creatives.
+        // Rails may start below a wide control. Measure every control against
+        // both actual ad boxes, including controls outside the viewport.
+        projectedControlGap = Math.min(...targets.flatMap(r => sides.map(ad => Math.hypot(
+          Math.max(0, r.left - ad.right, ad.left - r.right),
+          Math.max(0, r.top - ad.bottom, ad.top - r.bottom),
+        ))));
+      } else if (targets.length) {
+        // With no placement, retain the original full-column eligibility check.
+        projectedControlGap = Math.min(...[...targets, ...envelopes].map(r => Math.min(r.left - tracks[0].right, tracks[1].left - r.right)));
+      }
     }
     const nav = frame.querySelector('nav[data-site-chrome]');
     const collisions = [];

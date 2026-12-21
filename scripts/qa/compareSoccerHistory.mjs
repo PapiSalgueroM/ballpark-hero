@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,8 +21,10 @@ const cases = [
   ['AgentReview', 'agent-review', 120, 8, 7],
   ['Farewell', 'farewell', 168, 9, 6],
 ];
-const selected = cases.filter(([name]) => process.argv.length === 2 || process.argv.slice(2).includes(name));
-assert(selected.length && (process.argv.length === 2 || selected.length === process.argv.length - 2),
+const retain = process.argv.includes('--retain');
+const names = process.argv.slice(2).filter(arg => arg !== '--retain');
+const selected = cases.filter(([name]) => !names.length || names.includes(name));
+assert(selected.length && (!names.length || selected.length === names.length),
   'Use InternationalReturn, AgentReview, Farewell or no arguments for all three');
 const dir = mkdtempSync(join(tmpdir(), 'soccer-history-'));
 console.log('Historical comparison only. Evidence directory:', dir);
@@ -51,7 +53,8 @@ for (const [name, slug, pairs, groups, controls] of selected) {
   const script = 'scripts/simSoccer' + name + '.mjs';
   execFileSync(process.execPath, [script], {
     cwd: dir, stdio: 'inherit',
-    env: { ...process.env, GIT_DIR: ref('--absolute-git-dir'), GIT_WORK_TREE: dir, SIM_NETWORK: 'offline' },
+    env: { ...process.env, GIT_DIR: ref('--absolute-git-dir'), GIT_WORK_TREE: dir,
+      SIM_NETWORK: 'offline', SOCCER_SEASON_PROOF: '' },
   });
   const result = readFileSync(join(dir, 'soccer-' + slug + '-artifacts', 'outcomes.json'));
   const report = JSON.parse(result);
@@ -65,5 +68,11 @@ for (const [name, slug, pairs, groups, controls] of selected) {
   assert.deepEqual(report.sourceBefore, report.sourceAfter);
   summary.reports.push({ name, pairs, groups, controls, script: sha(readFileSync(join(root, script))), result: sha(result) });
   writeFileSync(join(dir, 'historical-only.json'), JSON.stringify(summary, null, 2));
+  if (retain) {
+    const folder = 'soccer-' + slug + '-artifacts';
+    const destination = join(root, folder, 'history');
+    cpSync(join(dir, folder), destination, { recursive: true, errorOnExist: true, force: false });
+    writeFileSync(join(destination, 'revisions.json'), JSON.stringify(summary, null, 2), { flag: 'wx' });
+  }
 }
 console.log('Historical diagnostics complete. The current game requires its own independent run.');

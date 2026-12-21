@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { cleanup, fireEvent, render, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ContractsCard } from '@/components/club-manager/ContractsCard';
 import {
   answerMessage, startCareer, moneyIn, wageBill, wageCapFrom, renewalTerms, renewalTermsWithClause,
@@ -13,8 +13,13 @@ const termsFor = { plain: renewalTerms, clause: renewalTermsWithClause };
 
 /* Existing real career players, with controlled simulation contract boundaries.
    No player, roster, historical statistic or sports record is generated here. */
+let opening: CareerState;
+beforeAll(() => { opening = startCareer('Brentford'); });
+
 function fixture(): { id: string; career: CareerState } {
-  const base = startCareer('Brentford');
+  // All cases exercise the same contract boundaries. Isolate every writable
+  // field, including the nested roster and inbox, from the other cases.
+  const base = structuredClone(opening);
   const target = base.squad.find(p => !p.onLoan && !p.isYouth && p.age >= 20 && p.age <= 29)!;
   expect(target).toBeDefined();
   return {

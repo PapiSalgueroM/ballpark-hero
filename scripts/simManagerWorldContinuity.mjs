@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { BASE, BASE_TREE, HEAD, TREE, ROOT, clone, sha, sourceHashes, writeEvidence, uniquePatch, tape, loadEngine } from './qa/managerWorldContinuityKit.mjs';
+import { integrated, BASE, BASE_TREE, HEAD, TREE, ROOT, clone, sha, sourceHashes, writeEvidence, uniquePatch, tape, loadEngine } from './qa/managerWorldContinuityKit.mjs';
 import { PRE_AZ_ANCHOR, PRE_AZ_RULE } from './lib/cmOwnClubMarket1339.mjs';
 import { withoutAiMoves } from './lib/cmNoAiMoves1344.mjs';
 import { withoutAdoption } from './lib/cmNoAdoption1508.mjs';
@@ -20,7 +20,7 @@ import { worldReadsAge1600, curve1Files1600 } from './lib/cmCurve1World1600.mjs'
    has (r1600-h5b to r1600-h5h: the run step killed, nothing published). With the data files alone the modern
    inputs of the inactive group played exactly as main's engine and the era ones did not (r1600-h5k); with the
    switch too, see the proof named in the round's report. */
-const CURVE1_1600 = worldReadsAge1600(ROOT) ? (f => ({ 'src/lib/clubManagerEras.ts': f.clubManagerEras, 'src/data/clubManagerRosters.ts': f.clubManagerRosters,
+const CURVE1_1600 = !integrated && worldReadsAge1600(ROOT) ? (f => ({ 'src/lib/clubManagerEras.ts': f.clubManagerEras, 'src/data/clubManagerRosters.ts': f.clubManagerRosters,
   'src/data/clubManagerALeague2026.ts': f.clubManagerALeague2026, 'src/data/clubManagerRussia2026.ts': f.clubManagerRussia2026,
   'src/data/clubManagerFreeAgents2026.ts': f.clubManagerFreeAgents2026 }))(curve1Files1600(ROOT)) : {};
 
@@ -152,6 +152,7 @@ async function arm(control) {
      inactive input is a start the rule never moves (the start moment ranks every own club man past 1150, Round
      1339's section 5), not a byte for byte old save. */
   const A = await loadEngine({ original: true, label: `${control || 'healthy'}-original`, patch: (file, source, receipts) =>
+    integrated ? withoutAiMoves(source, file) :
     file === CORE ? uniquePatch(source, PRE_AZ_ANCHOR, PRE_AZ_RULE, file, receipts) : source });
   const defect = CONTROLS[control];
   /* Round 1344, the bridge for this kit pinned to an old engine: since that round a seeded career records every deal
@@ -164,7 +165,10 @@ async function arm(control) {
        Round 1520: and made up men's countries, the board's count of them and the marks that travel with them
        (scripts/lib/cmNoMadeUpNations1520.mjs, fail closed), which the pinned engine never had; simCmMadeUpNations
        section 7 proves that cut plays as its base. */
-    const bridged = withoutMadeUpNations(withoutAdoption(withoutAiMoves(CURVE1_1600[file] ?? source, file), file), file);
+    // Both integrated engines already know the ownership ledger. Keep the
+    // original isolation of AI trades so a player purchase is the first entry.
+    // The modern pair uses the shipped ages, countries and competition rules.
+    const bridged = integrated ? withoutAiMoves(source, file) : withoutMadeUpNations(withoutAdoption(withoutAiMoves(CURVE1_1600[file] ?? source, file), file), file);
     return defect && file === defect.file ? uniquePatch(bridged, defect.from, defect.to, file, receipts) : bridged;
   } });
   const originalEngine = A; const currentEngine = B;
@@ -188,10 +192,20 @@ async function arm(control) {
         const prep = await A.fresh(label + '-prep');
         const original = await A.fresh(label + '-original'); const candidate = await B.fresh(label + '-current');
         const preparation = tape(seed, () => prep.cm.startCareer(club, era));
-        const base = preparation.value;
+        const base = clone(preparation.value);
+        // Construct the same absent and malformed inputs on both arms. Never
+        // remove fields from the results, serialized saves or random tapes.
+        if (integrated) {
+          assert.ok(Number.isSafeInteger(base.worldSeed));
+          delete base.worldSeed;
+          if (base.worldRoster) {
+            assert.deepEqual(base.worldRoster, { version: 1, eraId: era, records: [], curve: 2 });
+            delete base.worldRoster;
+          }
+        }
         const input = malformed ? { ...base, worldRoster: { version: 9, records: ['held invalid data'] }, worldSeed: -1 } : base;
         const old = tape(seed + 1, () => neutral(original, input));
-        const current = tape(seed + 1, () => neutral(candidate, input, true));
+        const current = tape(seed + 1, () => neutral(candidate, input, !integrated));
         observations.push({ club, era, seed, malformed, scopes: { preparation: label + '-prep', original: label + '-original', current: label + '-current' },
           preparation: clone(preparation), input: clone(input), original: clone(old), current: clone(current) });
         equal(current.value, old.value, 'Entire inactive AR result and saved bytes match');
@@ -227,8 +241,9 @@ async function arm(control) {
          Round 1502: and a club outside the Champions League opens the one it watches (worldComps), which the pinned
          engine does not know either and which draws nothing (the draws are compared below): the key comes off the
          current arm before the comparison, never off the career it plays on. */
-      const currentAsPinned = { ...current.value, boardConfidence: 60 };
-      delete currentAsPinned.worldComps;
+      const currentAsPinned = integrated ? current.value : { ...current.value, boardConfidence: 60 };
+      if (!integrated) delete currentAsPinned.worldComps;
+      else equal(current.value, original.value, 'Integrated constructors agree on every field, including seed');
       equal(currentAsPinned, { ...original.value, worldSeed: current.value.worldSeed }, 'Fresh constructor changes only the declared held seed');
       equal(current.draws, original.draws, 'Fresh seed uses no extra global draw'); equal(again, current, 'Fresh seed and whole constructor replay exactly');
       assert.equal(row.clock.restored, row.clock.before, 'Each VM clock is restored after the interleaved witness');
@@ -269,6 +284,11 @@ async function arm(control) {
     const expected = { ...original.value, squad: original.value.squad.map(player => player.id === oldPlayer.id ? expectedPlayer : player),
       worldRoster: { version: 1, eraId: 'now', records: [{ key, origin: { club: offer.club, name: p.name, position: p.position, birthYear: 2026 - p.age, since: 0 }, owner: c.clubName, status: 'owned', year: 2026, player: expectedPlayer }] } };
     frames.push({ label: 'independent-original-buy', output: clone(original), expected: clone(expected) });
+    if (integrated) {
+      equal(c.worldRoster, { version: 1, eraId: 'now', records: [], curve: 2 }, 'Modern start retains the age curve');
+      expected.worldRoster.curve = 2;
+      equal(original.value, expected, 'The independent purchase retains its age curve and exact ownership record');
+    }
     equal(signed, expected, 'Actual buy preserves every original field except the declared ownership metadata');
     const destination = B.cm.applyTargets(signed).find(t => t.club !== offer.club && t.club !== c.clubName).club;
     const away = join(B, signed, destination, frames); const departing = signedPlayer(away.departed, p.name);
@@ -319,7 +339,10 @@ async function arm(control) {
     const offer = B.cm.buildMarket(c).find(p => p.age <= 23 && p.rating <= 84 && (p.value ?? p.price) <= 25 && p.position !== 'GK');
     assert.ok(offer, 'Actual market supplies a loan-eligible prospect');
     const loaned = frame(frames, 'actual-loan-in', c, () => B.cm.loanIn(c, offer)); assert.ok(loaned);
-    assert.equal(loaned.worldRoster, undefined, 'Temporary loan does not claim permanent ownership');
+    if (integrated) {
+      equal(c.worldRoster, { version: 1, eraId: 'now', records: [], curve: 2 }, 'Modern start has no owner records');
+      equal(loaned.worldRoster, c.worldRoster, 'Temporary loan does not claim permanent ownership');
+    } else assert.equal(loaned.worldRoster, undefined, 'Temporary loan does not claim permanent ownership');
     const p = signedPlayer(loaned, offer.name); assert.equal(p.onLoan, true);
     const destination = offer.club === 'Liverpool' ? 'Manchester City' : 'Liverpool';
     const temporaryReturn = frame(frames, 'actual-temporary-loan-return', loaned, () => B.cm.startNextSeason(loaned, destination), 7101);
@@ -334,7 +357,11 @@ async function arm(control) {
     const prospect = parent.squad.find(x => x.rating >= 80 && x.age < 27 && x.position !== 'GK' && x.contractYears >= 2);
     assert.ok(prospect, 'Actual parent squad supplies an option-eligible outgoing loan');
     const outgoing = frame(frames, 'actual-outgoing-loan', parent, () => B.cm.loanOutPlayer(parent, prospect.id, 'Chelsea', 1), 7301);
-    assert.ok(outgoing); assert.equal(outgoing.worldRoster, undefined, 'Outgoing temporary loan creates no permanent ownership');
+    assert.ok(outgoing);
+    if (integrated) {
+      equal(parent.worldRoster, { version: 1, eraId: 'now', records: [], curve: 2 }, 'Parent has no owner records before loan');
+      equal(outgoing.worldRoster, parent.worldRoster, 'Outgoing temporary loan creates no permanent ownership');
+    } else assert.equal(outgoing.worldRoster, undefined, 'Outgoing temporary loan creates no permanent ownership');
     const terms = outgoing.loanedOut.find(x => x.player.id === prospect.id); assert.ok(terms?.optionFee);
     const exercised = frame(frames, 'actual-borrower-exercises-option', outgoing, () => B.cm.startNextSeason(outgoing, 'Liverpool'), 7401, 0.1);
     const permanent = B.ledger.readWorldRoster(exercised)?.records.find(x => x.player.name === prospect.name);
@@ -549,7 +576,7 @@ try {
   fs.writeFileSync(path.join(OUT, 'controls.json'), JSON.stringify({ head: HEAD, tree: TREE, base: BASE, baseTree: BASE_TREE,
     controls: results.map(r => ({ control: r.control, status: r.status, failedGroups: r.failures.map(f => f.id), counts: r.counts, sourceHeld: r.sourceHeld })), sourceBefore: before, sourceAfter: after }, null, 2));
   console.log(`Manager world continuity: ${results.length} arms, eleven complete groups per arm`);
-  console.log('Independent original engine (b6eb78e7) inactive saves and full draw vectors held in every arm');
+  console.log('Independent engine (' + BASE + ') inactive saves and full draw vectors held in every arm');
   console.log('Completed transactions, original source identity and actual callback receipts retained');
   console.log('Private world variation is measured, no historical fixture was re-recorded');
 } catch (error) { console.error(error.stack); process.exitCode = 1; }

@@ -143,15 +143,23 @@ jobs:
             return [source.role, bytes.toString('utf8')];
           }));
           const original = fs.readFileSync('src/lib/clubManager.ts', 'utf8').replaceAll('\r\n', '\n');
-          const before = '  if (!order) return { won: Math.random() < clamp(0.5 + (mine - oppS) * 0.012 + shootoutTakerEdge(taker), 0.2, 0.8) };\n';
-          const after = '  if (!order) { Math.random(); return { won: Math.random() < clamp(0.5 + (mine - oppS) * 0.012 + shootoutTakerEdge(taker), 0.2, 0.8) }; }\n';
+          const before = '  const roll = order ? null : Math.random();\n';
+          const after = '  const roll = order ? null : (Math.random(), Math.random());\n';
           assert.equal(original.split(before).length - 1, 1);
           assert.equal(copies.candidate, original.replace(before, after));
           assert.equal(hash(original), fault.mutation.beforeHash);
           assert.equal(hash(copies.candidate), fault.mutation.afterHash);
-          const coach = 'export function coachQuickMatch(career: CareerState): CareerState {\n';
+          const coach = 'export function coachQuickMatch(career: CareerState, order?: BenchOrder): CareerState {\n';
           assert.equal(copies.candidate.split(coach).length - 1, 1);
-          assert.equal(copies.historical, copies.candidate.replace(coach, coach + '  return career;\n'));
+          // Require the exact coaching edit before restoring the older league rules.
+          const coachOnly = fs.readFileSync(`${dir}/${fault.coachOnly.copy}`, 'utf8');
+          assert.equal(hash(coachOnly), fault.coachOnly.hash);
+          assert.equal(coachOnly, copies.candidate.replace(coach, coach + '  return career;\n'));
+          // The actual historical copy must still contain the single injected draw.
+          // Undoing just that change must reproduce the whole normal module.
+          assert.equal(copies.historical.split(after).length - 1, 1);
+          const normalSource = normal.executedSources.find(row => row.role === 'historical');
+          assert.equal(hash(copies.historical.replace(after, before)), normalSource.hash);
           assert.equal(hash(copies.baseline428), normal.baselineSourceHash);
           console.log(`CONTROL FIRED: unsetpath changed ${changed} candidate rows, only sections 4 and 5 failed, all actual-main baselines and source bytes held`);
           NODE

@@ -50,6 +50,18 @@ jobs:
       - name: Retain exact candidate and install remote dependencies
         run: |
           mkdir -p soccer-hub-grid-artifacts/dependencies soccer-hub-grid-artifacts/regressions
+          # Hold PR 179 to its reviewed scope, then hold all those paths
+          # byte for byte while exercising the current application.
+          base=6f57ce7818f152b4efdc75027d267c49927a2d8b
+          reviewed=add3682ff0eba350caa7e79e4b72938723752383
+          test "$(git rev-parse "$base^{tree}")" = a4ac8d4fa3d4dc301ba976ebec716a1507dff440
+          test "$(git rev-parse "$reviewed^{tree}")" = 2dd3c0d1b538588bfee220a961a4c57d9051ec81
+          test "$(git rev-parse 0eaa8a6973514c0a8552afcdab04a237f3ed6163^2)" = "$reviewed"
+          rules=(src/lib src/data src/hooks src/test src/integrations src/types scripts/fixtures package.json package-lock.json)
+          git diff --exit-code "$base" "$reviewed" -- "${rules[@]}"
+          git diff --raw --no-renames --no-abbrev "$reviewed" HEAD -- "${rules[@]}" > soccer-hub-grid-artifacts/integrated-rules.log
+          git diff --exit-code HEAD -- "${rules[@]}"
+          git ls-files -z -- "${rules[@]}" | xargs -0 sha256sum -- > soccer-hub-grid-artifacts/rules-before.sha256
           git rev-parse HEAD > soccer-hub-grid-artifacts/source-head.txt
           git rev-parse 'HEAD^{tree}' > soccer-hub-grid-artifacts/source-tree.txt
           printf '%s\n' '${{ github.run_id }}' '${{ github.run_attempt }}' '${{ github.job }}' > soccer-hub-grid-artifacts/run.txt
@@ -241,6 +253,25 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           failed=0
+          # Verify the original league comparison on the sources from this
+          # review, then exercise the actual integrated season rules. The two
+          # releases have different ballots, calendar entries and cup records.
+          test "$SIM_LEAGUE_SEASONS_BASE" = 6f57ce7818f152b4efdc75027d267c49927a2d8b
+          historical="$RUNNER_TEMP/soccer-hub-grid-league"
+          git clone --shared --no-checkout "$PWD" "$historical"
+          git -C "$historical" checkout --detach add3682ff0eba350caa7e79e4b72938723752383
+          test "$(git -C "$historical" rev-parse HEAD)" = add3682ff0eba350caa7e79e4b72938723752383
+          ln -s "$PWD/node_modules" "$historical/node_modules"
+          export SIM_OFFLINE_RECEIPT="$PWD/soccer-hub-grid-artifacts/transport.log"
+          (
+            cd "$historical" || exit 1
+            NODE_OPTIONS="--require=$GITHUB_WORKSPACE/scripts/lib/offlineTransport.cjs" node scripts/simCareerLeagueSeasons.mjs
+          ) 2>&1 | tee soccer-hub-grid-artifacts/league-history.log || failed=1
+          git -C "$historical" diff --exit-code HEAD -- src scripts
+          current="$(SOCCER_SEASON_PROOF=integrated node --input-type=module -e "import { seasonReference } from './scripts/qa/soccerSeasonReference.mjs'; console.log(seasonReference())")"
+          test -n "$current"
+          export SIM_LEAGUE_SEASONS_BASE="$current"
+          export SIM_LEAGUE_SEASONS_ARTIFACTS="$PWD/soccer-hub-grid-artifacts/league-current"
           for harness in simRevealScroll simSoccerCareer simSoccerCareerUcl simSoccerCareerSaveRecovery simCareerAcademy simCareerAwardsNight simCareerCleanSheets simCareerClubPool simCareerContinental simCareerDerbies simCareerDilemmaReach simCareerDilemmaTruth simCareerDomesticCup simCareerDrills simCareerEngaged simCareerEras simCareerFacts simCareerInbox simCareerInboxBeats simCareerKeepPlaying simCareerLeagueFinish simCareerLeagueSeasons simCareerLife simCareerLifeCooldowns simCareerMoneyAfterRetirement simCareerNoDeadEnd simCareerParity simCareerPositionRatings simCareerRivalryEvents simCareerSeasonRatings simCareerSocialBrands simCareerStory simCareerTraining simSeasonCentreNeutral simSeasonCentreTable simSeasonCentreAgreement; do
             if [[ "$harness" == simRevealScroll ]]; then
               REVEAL_FIXTURE_REPORT="$PWD/soccer-hub-grid-artifacts/reveal-runner" NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs --require=$PWD/scripts/qa/revealScrollOffline1089.cjs" ONLY="$harness" node scripts/runAllSims.mjs --browser 2>&1 | tee "soccer-hub-grid-artifacts/regressions/$harness.log" || failed=1
@@ -270,7 +301,7 @@ jobs:
       - name: Original engine data fixtures tests and installed versions held
         if: ${{ !cancelled() }}
         run: |
-          git diff --exit-code 6f57ce7818f152b4efdc75027d267c49927a2d8b HEAD -- src/lib src/data src/hooks src/test src/integrations src/types scripts/fixtures package.json package-lock.json
+          sha256sum --check --quiet soccer-hub-grid-artifacts/rules-before.sha256
           git diff --exit-code HEAD -- src scripts .github/workflows/soccer-hub-grid.yml
           cmp package.json soccer-hub-grid-artifacts/dependencies/package.json
           cmp package-lock.json soccer-hub-grid-artifacts/dependencies/package-lock.json
