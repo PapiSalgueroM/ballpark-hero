@@ -1,3 +1,5 @@
+import { templateSheets } from '../lib/templateFonts.mjs';
+import { captureShippedFonts } from '../lib/captureShippedFonts.mjs';
 /* Real built-game input and clock. No injected fight state or application test API. */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -14,7 +16,7 @@ fs.mkdirSync(OUT, { recursive: true }); assert(fs.existsSync(path.join(ROOT, 'di
 const sourceBytes = ['src/lib/cageClash.ts', 'src/lib/cagePractice.ts', 'src/lib/cageCircuit.ts', 'src/hooks/useCageClash.ts',
   'src/components/cage-clash/CageClashBoard.tsx', 'src/components/cage-clash/CageClashCanvas.tsx', 'src/components/cage-clash/CagePracticeFeedback.tsx']
   .map(file => ({ file, bytes: fs.readFileSync(path.join(ROOT, file)) }));
-const fontLinks = [...fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').matchAll(/<link\s+href="(https:\/\/fonts\.googleapis\.com\/[^\"]+)"\s+rel="stylesheet"/g)].map(m => new URL(m[1]).href);
+const fontLinks = templateSheets(ROOT, [...fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').matchAll(/<link\s+href="(https:\/\/fonts\.googleapis\.com\/[^\"]+)"\s+rel="stylesheet"/g)].map(m => new URL(m[1]).href));
 assert.equal(fontLinks.length, 1, 'Fonts use the actual template stylesheet');
 const profiles = [
   { width: 1280, height: 720, input: 'keyboard', theme: 'light', reduced: true },
@@ -180,6 +182,7 @@ try {
     });
     await context.routeWebSocket('**/*', socket => socket.close());
     const page = await context.newPage(); page.setDefaultTimeout(15000);
+    const verifyFonts = fontLinks[0].startsWith('/') ? captureShippedFonts(page, BASE) : null;
     page.on('pageerror', error => row.errors.push(String(error))); page.on('console', message => { if (message.type() === 'error') row.errors.push(message.text()); });
     page.on('requestfailed', request => { if (request.url().startsWith(BASE)) row.assetErrors.push(`${request.url()}: ${request.failure()?.errorText}`); });
     page.on('response', response => { if (response.url().startsWith(BASE) && response.status() >= 400) row.assetErrors.push(`${response.status()} ${response.url()}`); });
@@ -504,6 +507,7 @@ try {
         }
         return faces;
       });
+      if (verifyFonts) row.fontReceipts = await verifyFonts();
       assert.equal(row.fonts.length, 8); assert(row.fonts.every(face => face.loaded), 'All eight actual site font faces load before native geometry');
       assert.equal(await page.locator('html').evaluate(el => el.classList.contains('light')), profile.theme === 'light');
       assert.equal(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches), profile.reduced);

@@ -120,7 +120,11 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.assets.outcome == 'success' }}
         run: |
           set +e
-          NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" xvfb-run -a timeout --verbose --signal=TERM --kill-after=15s 30s node scripts/playHomeSearchRecovery1088.mjs --deadline-control 2>&1 | tee home-search-recovery-artifacts/deadline-control.log
+          # Give Xvfb its own file outside the temporary directory it removes
+          # on TERM, so its cleanup cannot overwrite the deadline exit status.
+          auth_file=$(mktemp "$RUNNER_TEMP/home-search-xauth.XXXXXXXX")
+          test -f "$auth_file" || exit 1
+          NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" xvfb-run -a --auth-file="$auth_file" timeout --verbose --signal=TERM --kill-after=15s 30s node scripts/playHomeSearchRecovery1088.mjs --deadline-control 2>&1 | tee home-search-recovery-artifacts/deadline-control.log
           result=${PIPESTATUS[0]}
           set -e
           printf '%s\n' "$result" > home-search-recovery-artifacts/deadline-control-exit.txt
@@ -156,7 +160,11 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.assets.outcome == 'success' }}
         run: |
           set +e
-          NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" xvfb-run -a timeout --verbose --signal=TERM --kill-after=15s 8m node scripts/playHomeSearchRecovery1088.mjs 2>&1 | tee home-search-recovery-artifacts/native.log
+          # Give Xvfb its own file outside the temporary directory it removes
+          # on TERM, so its cleanup cannot overwrite the deadline exit status.
+          auth_file=$(mktemp "$RUNNER_TEMP/home-search-xauth.XXXXXXXX")
+          test -f "$auth_file" || exit 1
+          NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" xvfb-run -a --auth-file="$auth_file" timeout --verbose --signal=TERM --kill-after=15s 8m node scripts/playHomeSearchRecovery1088.mjs 2>&1 | tee home-search-recovery-artifacts/native.log
           result=${PIPESTATUS[0]}
           set -e
           printf '%s\n' "$result" > home-search-recovery-artifacts/native-exit.txt

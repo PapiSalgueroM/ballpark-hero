@@ -85,6 +85,35 @@ const EDITS = [
 ];
 export const DECK_FAIR_ADDITIONS = EDITS.map(row => row.name);
 
+// The milestone story now runs after the newspaper is assembled. Undo the
+// same sorting and event rules, leaving later consumers of the keyed stream
+// and the player's identity intact.
+function playedSeasonRows(source) {
+  const development = "import { careerDevelopmentEffects, settleCareerDevelopment, type CareerDevelopment, type DevelopmentSeasonRecord } from './soccerCareerDevelopment';\n";
+  const extra = source.includes(development) ? development : '';
+  const milestone = '  return personalGoalMilestoneNews(out, s, season, NEWSPAPERS[0]);';
+  return EDITS.map(row => {
+    const { from, to } = row;
+    switch (row.name) {
+      case 'imports':
+        return { ...row, from: from.slice(0, -1) + extra + '\n',
+          to: to.slice(0, -1) + 'import { keyedRng } from "./keyedRng";\n' + extra + '\n' };
+      case 'weighted-paper':
+        return { ...row, from: from.replace(milestone, '  return out;'), to: to.replace(milestone, '  return out;') };
+      case 'cards-17-to-22':
+        return { ...row, from: from.replace("the season's finish calls up whoever shouldGetCallUp says has", 'the normal season step calls up whoever has') };
+      case 'deck-helpers-and-gate': {
+        const start = from.indexOf('export function soccerDeckIdentity(');
+        const end = from.indexOf('\n}', start);
+        assert(start > 0 && end > start);
+        return { ...row, from: from.replace("the season's finish already calls up whoever shouldGetCallUp says has", 'the normal season step already calls up whoever has'),
+          to: '\n' + from.slice(start, end + 2) + '\n' + to };
+      }
+      default: return row;
+    }
+  });
+}
+
 /** The same edits as patch rows ({ id, addition, file, from, to }), in the order they must be applied. */
 export function deckFairPatches() {
   return EDITS.map(row => ({ id: `deck-fair-${row.name}`, addition: row.name, file: DECK_FAIR_FILE, from: row.from, to: row.to }));
@@ -97,7 +126,8 @@ export function deckFairPatches() {
 export function inverseDeckFair(relative, source, receipt = []) {
   if (relative !== DECK_FAIR_FILE) return source;
   let out = source.split('\r\n').join('\n');
-  for (const row of EDITS) {
+  const rows = out.includes('personalGoalMilestoneNews(annualNews,') ? playedSeasonRows(out) : EDITS;
+  for (const row of rows) {
     assert.equal(out.split(row.from).length, 2, `the ${row.name} row of Round 1327's inverse must be in ${DECK_FAIR_FILE} exactly once at its turn`);
     out = out.replace(row.from, () => row.to);
     receipt.push({ addition: row.name, file: DECK_FAIR_FILE });

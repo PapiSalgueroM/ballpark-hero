@@ -60,8 +60,8 @@
  *   gates banked so far, which are a noisier estimate of the same number)
  *   times the home games the
  *   fixture list is certain of, travel for the away trips it is certain of.
- *   Certain means league fixtures plus the one cup or European tie already
- *   drawn; later rounds depend on results nobody has yet and are left out,
+ *   Include a guaranteed tie while the opponent is still in a play-off.
+ *   Later rounds that depend on future results are left out,
  *   which the screen says. scripts/simClubManagerFinances.mjs measures how
  *   far the projection at week N lands from the season's closed ledger.
  */
@@ -69,6 +69,7 @@ import type { CareerState, Competition, SponsorOffer } from '@/lib/clubManager';
 import {
   CROWD_BANDS, CROWD_CAP, CUSTOM_CROWD_FLOOR,
   TICKET_TIERS, clubDefFor, eraClubDefFor, fixtureFor, gatePricePerFan, isHistoricEra,
+  evalWorldComp, uclParticipant, uelParticipant,
   money, severanceBill, signSponsorWith, sponsorOffers, wageBill, WAGE_ROOM_STEP, boughtWageRoomOf,
 } from '@/lib/clubManager';
 import { facilityLevel, facilitiesOf, stadiumConcessionMult } from '@/lib/clubManagerFacilities';
@@ -85,6 +86,7 @@ import { gateEdge } from '@/lib/clubManagerXp';
 import { fanMeter } from '@/lib/clubManagerMeters';
 /* Round 1593: the weeks a season charges (a night is never one); worldNights.ts imports nothing from the engine. */
 import { tickingWeeksLeft } from '@/lib/worldNights';
+import { LEAGUE_PHASE_SHAPES, UCL_LEAGUE } from '@/lib/uclLeaguePhase';
 
 export type ConcessionTier = 0 | 1 | 2;
 
@@ -391,11 +393,15 @@ export function staffWagesWeekly(state: CareerState): number {
   return Math.round(k * (eraHistOf(state) ? ERA_MONEY : 1)) + staffPayrollWeekly(state);
 }
 
+function europeanTrip(competition: Competition): boolean {
+  return competition === 'uclGroup' || competition === 'uclKo' || competition === 'uel';
+}
+
 /** One away trip in millions: dearer for a bigger club, dearer again for Europe. */
 export function travelCost(state: CareerState, competition: Competition): number {
   const base = [0.12, 0.09, 0.06, 0.04][careerTier(state) - 1] ?? 0.04;
   /* Round 1593: a Europa League trip is a European one. */
-  const europe = competition === 'uclGroup' || competition === 'uclKo' || competition === 'uel' ? 2.5 : 1;
+  const europe = europeanTrip(competition) ? 2.5 : 1;
   return round3(base * europe * (eraHistOf(state) ? ERA_MONEY : 1));
 }
 
@@ -486,7 +492,40 @@ export function certainFixturesLeft(state: CareerState): { home: number; away: n
     const fx = fixtureFor(state, entry);
     if (!fx) continue;
     if (fx.home === true) home += 1;
-    else if (fx.home === false) { away += 1; if (entry.type === 'uclGroup' || entry.type === 'uclKo' || entry.type === 'uel') euroAway += 1; }
+    else if (fx.home === false) {
+      away += 1;
+      // A modern uclNight resolves to a league or knockout fixture. Match
+      // the competition charged by noteAwayTrip when the game is played.
+      if (europeanTrip(fx.competition)) euroAway += 1;
+    }
+  }
+  // A club can clinch a two-leg tie before it knows the round or opponent.
+  // Count one home and one away only if every possible route has both.
+  for (const comp of ['ucl', 'uel'] as const) {
+    if (!(comp === 'ucl' ? uclParticipant(state) : uelParticipant(state))) continue;
+    const shape = LEAGUE_PHASE_SHAPES[comp];
+    const result = evalWorldComp(state, comp);
+    if (!result?.table || result.f !== 'l36' || result.table.length !== shape.clubs) continue;
+    const place = result.table.findIndex(row => row.club === state.clubName);
+    if (place < 0) continue;
+    const pendingPair = (stage: 'R16' | 'PO') => {
+      const legs = result.nights.flatMap((night, n) => night.stage === stage ? [n] : []);
+      return legs.length === 2 && legs.every(n =>
+        n >= result.nightsDone && !result.nights[n].fixtures.length && !state.worldComps?.[comp]?.mine?.[n] &&
+        state.calendar.some((entry, i) => i >= state.week && entry.night?.k === comp && entry.night.n === n)
+      );
+    };
+    if (result.nightsDone < shape.games) {
+      // Assume every rival wins every remaining match and every tiebreak.
+      const points = result.table[place].pts;
+      const challengers = result.table.filter(row => row.club !== state.clubName &&
+        row.pts + (shape.games - row.w - row.d - row.l) * UCL_LEAGUE.winPoints >= points);
+      if (challengers.length >= shape.playoffTo || !pendingPair('PO')) continue;
+    } else if (place >= shape.direct) continue; // The play-off draw is already in fixtureFor.
+    if (!pendingPair('R16')) continue;
+    home++;
+    away++;
+    euroAway++;
   }
   return { home, away, euroAway };
 }
@@ -625,7 +664,7 @@ export function projectFinances(state: CareerState): FinanceProjection {
     resultActual: round2(incomeActual - spendActual),
     resultProjected: round2(incomeProjected - spendProjected),
     possibleBonus: state.sponsor?.bonus ?? 0,
-    caveat: 'Counts league fixtures and the one cup or European tie already drawn. Later rounds depend on results and are left out, and so are deals you have not done.',
+    caveat: 'Counts confirmed games, including European ties where you’re waiting for an opponent. Later rounds and future deals are left out.',
   };
 }
 

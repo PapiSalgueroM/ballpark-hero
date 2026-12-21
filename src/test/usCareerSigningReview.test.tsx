@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
@@ -53,6 +53,13 @@ function sign(view: View, index = 1) {
   return within(card).getByRole('button', { name: 'Sign' });
 }
 
+// Radix portals the review into body. Walking every button in the market
+// repeatedly makes jsdom compute styles for every offer on each mutation.
+function reviewButton(view: View, name: string) {
+  const dialog = view.baseElement.querySelector<HTMLElement>('[data-fa-sign-review]');
+  return within(dialog ?? view.baseElement).queryByRole('button', { name });
+}
+
 function observeWrites() {
   const writes: { key: string; value: string }[] = [];
   const actual = Storage.prototype.setItem;
@@ -88,7 +95,7 @@ describe('US free agency signing review', () => {
       const view = mount(input.sport);
       fireEvent.click(sign(view));
       const opening = { bytes: localStorage.getItem(input.sport.saveKey), writes: [...writes.writes], tape: [...draws.tape], campCalls: camp.mock.calls.length };
-      const back = within(view.baseElement).queryByRole('button', { name: 'Back to offers' });
+      const back = reviewButton(view, 'Back to offers');
       const reviewText = view.baseElement.querySelector('[data-fa-sign-review]')?.textContent ?? null;
       if (back) fireEvent.click(back);
       const row = { sport: input.sport.slug, before: input.bytes, offer: input.offer, opening, reviewText, backAvailable: !!back,
@@ -112,8 +119,7 @@ describe('US free agency signing review', () => {
     }
   });
 
-  it('refuses replaced withdrawn missing and mutated quotes instead of signing a reused offer index', () => {
-    const input = fixture(NBA_CAREER_SPORT);
+  describe('refuses replaced withdrawn missing and mutated quotes instead of signing a reused offer index', () => {
     const mutations: [string, (w: FaWindow) => FaWindow][] = [
       ['new-window', w => structuredClone(w)],
       ['refreshed-window-same-offer', w => ({ ...w })],
@@ -126,8 +132,14 @@ describe('US free agency signing review', () => {
       ['withdrawn', w => { w.offers[1].gone = true; w.offers[1].pushed = true; return w; }],
       ['missing', w => { w.offers.splice(1); return w; }],
     ];
-    if (!input.window.offers[2]) throw new Error('Fixture needs two outside offers for index reuse');
-    const rows = mutations.map(([kind, mutate]) => {
+    // Give every distinct stale quote its own mount, spies and failure report.
+    const rows = new Map<string, unknown>();
+    afterAll(() => {
+      if (rows.size === mutations.length) raw('stale-quotes', { rows: mutations.map(([kind]) => rows.get(kind)) });
+    });
+    it.each(mutations)('%s', (kind, mutate) => {
+      const input = fixture(NBA_CAREER_SPORT);
+      if (!input.window.offers[2]) throw new Error('Fixture needs two outside offers for index reuse');
       const w = structuredClone(input.window), onSign = vi.fn(), onPush = vi.fn();
       const writes = observeWrites(), draws = observeDraws();
       const props = { sportNoun: 'franchise', talkLine: null, onSign, onPush, reviewSigning: true };
@@ -136,19 +148,16 @@ describe('US free agency signing review', () => {
       const callsAtReview = onSign.mock.calls.map(args => [...args]);
       const next = mutate(w), nextBefore = structuredClone(next);
       view.rerender(<FreeAgencyPanel window={next} {...props} />);
-      const confirm = within(view.baseElement).queryByRole('button', { name: 'Confirm signing' });
+      const confirm = reviewButton(view, 'Confirm signing');
       if (confirm) fireEvent.click(confirm);
       const row = { kind, callsAtReview, calls: onSign.mock.calls.map(args => [...args]), pushes: onPush.mock.calls.length,
         writes: [...writes.writes], tape: [...draws.tape], inputHeld: JSON.stringify(next) === JSON.stringify(nextBefore) };
       view.unmount(); writes.spy.mockRestore(); draws.spy.mockRestore();
-      return row;
-    });
-    raw('stale-quotes', { rows });
-    for (const row of rows) {
+      rows.set(kind, row);
       expect(row.calls, 'US_FA_STALE_QUOTE_REFUSED').toEqual([]);
       expect(row.callsAtReview).toEqual([]); expect(row.pushes).toBe(0);
       expect(row.writes).toEqual([]); expect(row.tape).toEqual([]); expect(row.inputHeld).toBe(true);
-    }
+    });
   });
 
   it('NBA and NFL Confirm commit exactly the original full signing result and draw tape once', () => {
@@ -161,7 +170,7 @@ describe('US free agency signing review', () => {
       const view = mount(input.sport);
       fireEvent.click(sign(view));
       const opening = localStorage.getItem(input.sport.saveKey);
-      const confirm = within(view.baseElement).queryByRole('button', { name: 'Confirm signing' });
+      const confirm = reviewButton(view, 'Confirm signing');
       if (confirm) act(() => { fireEvent.click(confirm); fireEvent.click(confirm); });
       signedResults.push({ sport: input.sport.slug, saved: JSON.parse(localStorage.getItem(input.sport.saveKey) ?? 'null'), tape: [...draws.tape] });
       observations.push({ sport: input.sport.slug, before: input.bytes, opening, hadConfirm: !!confirm,

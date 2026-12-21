@@ -123,6 +123,7 @@ import { NBA_CAREER_SPORT } from '@/lib/nbaCareerSport';
 import { MLB_CAREER_SPORT } from '@/lib/mlbCareerSport';
 import { NHL_CAREER_SPORT } from '@/lib/nhlCareerSport';
 import type { UsCareerSport } from '@/lib/usCareerSport';
+import { visibleReplayChoice } from './visibleReplayChoice';
 
 /* Round 1038: each binding on the one card knob. Built once per binding (the
    board restores whenever its sport object changes), and lazily, so nothing
@@ -255,7 +256,7 @@ function fieldHashes(save: Save | null): Record<string, string> {
 /* ------------------------------ the walker ------------------------------ */
 
 const enabledButtons = (root: ParentNode): HTMLButtonElement[] =>
-  [...root.querySelectorAll('button')].filter(b => !b.disabled && !b.closest('section[data-career-practice], section[data-career-prospect-entry], [data-career-review-opener], [data-season-centre-entry], section[data-us-programme-panel], [data-market-compare-open], [data-coach-retire], [data-dirty-money-desk], [data-career-start-over], [data-career-market-retire]')) as HTMLButtonElement[];
+  [...root.querySelectorAll('button')].filter(b => !b.disabled && visibleReplayChoice(b) && !b.closest('section[data-career-practice], section[data-career-prospect-entry], [data-career-review-opener], [data-season-centre-entry], section[data-us-programme-panel], [data-market-compare-open], [data-coach-retire], [data-dirty-money-desk], [data-career-start-over], [data-career-market-retire]')) as HTMLButtonElement[];
 const labelOf = (b: Element) => squash(b.textContent ?? '').slice(0, 60) || `(${b.getAttribute('aria-label') ?? 'button'})`;
 const byText = (root: ParentNode, re: RegExp) => enabledButtons(root).find(b => re.test(squash(b.textContent ?? '')));
 
@@ -330,8 +331,32 @@ class Walker {
 
   async click(b: HTMLElement, tag = '') {
     const label = `${tag}${labelOf(b)}`;
+    // A reviewed signing is one historical choice. The first click opens
+    // the quote and the second commits it. It never starts a new career.
+    const quoteIndex = b.getAttribute('data-fa-sign');
+    const review = quoteIndex !== null && /^(nfl|nba)-/.test(this.saveKey);
+    const before = review ? readSave(this.saveKey) : null;
     fireEvent.click(b);
     await flush();
+    if (before) {
+      const dialog = document.body.querySelector('[role="alertdialog"][data-fa-sign-review]');
+      const talk = before.save?.contractTalk as { kind: string; window: { offers: {
+        team: string; label: string; salary: number; years: number; quality: number; gone: boolean;
+      }[] } } | undefined;
+      const offer = talk?.kind === 'freeagency' && talk.window.offers[Number(quoteIndex)];
+      if (!dialog || !offer || offer.gone) throw new Error('Expected review of a live free agent offer');
+      expect(this.rawSave()).toBe(before.raw);
+      expect(dialog.querySelector('h2')?.textContent).toBe(`Sign with ${offer.label}?`);
+      const confirm = byText(dialog, /^Confirm signing$/);
+      if (!confirm) throw new Error('Signing confirmation is unavailable');
+      fireEvent.click(confirm);
+      await flush();
+      const signed = this.save();
+      expect(signed).toMatchObject({ phase: 'season', teamQuality: offer.quality,
+        c: { team: offer.team, salary: offer.salary, contractYears: offer.years, seasons: before.save?.c?.seasons } });
+      expect(signed?.contractTalk).toBeUndefined();
+      expect(document.body.querySelector('[data-fa-sign-review]')).toBeNull();
+    }
     this.record(label);
   }
 
@@ -349,6 +374,7 @@ class Walker {
     if (dialog) {
       const title = squash(dialog.querySelector('h2')?.textContent ?? '');
       const retiring = title.startsWith('Retire');
+      if (!retiring && title !== 'Start a new career?') throw new Error(`Unrecognized career confirmation: ${title}`);
       const buttons = enabledButtons(dialog);
       /* The first time each question is asked the answer is no, so the cancel
          path and the confirm path are both on the record. */

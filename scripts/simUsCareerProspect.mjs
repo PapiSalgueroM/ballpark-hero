@@ -20,6 +20,7 @@ const CHOICE = 'choices apply the displayed consequences and reject invalid opti
 const SHOWCASE = 'rules reopen and showcase approaches pay their displayed stock moves';
 const HISTORICAL = 'historical completed outcomes survive reload and remain the career archive';
 const entry = '{ ...outcome, pot: state.pot, health: outcome.devSeasons.length ? 100 : state.health, prospect: state }';
+const camp = 'const campNote = rotation?.held(c) ? rotation.annual(c, teamQuality, Math.random) : sport.campBattle(c, teamQuality, Math.random);';
 const controls = {
   save: { file: BOARD, from: "saveValue(JSON.stringify({ c: null, phase: 'prospect', teamQuality: null, coach: null, prospect: next } satisfies SaveShape));", to: 'void sport.saveKey;', test: JOURNEY },
   restore: { file: BOARD, from: 'const pending = loadUsCareerProspect(sport, s.prospect);', to: 'const pending = null;', test: JOURNEY },
@@ -29,7 +30,7 @@ const controls = {
   invalid: { file: ENGINE, from: 'if (!card || !option || !Number.isInteger(optionIndex)) return prev;', to: 'if (!card || !option || !Number.isInteger(optionIndex)) return { ...prev };', test: CHOICE },
   showcase: { file: ENGINE, from: 'const move = preDraftShowcaseMove(s.stock, SHOWCASE_DELTAS[approach][grade]);\n    s.stock += move;', to: 'const move = preDraftShowcaseMove(s.stock, SHOWCASE_DELTAS[approach][grade]);\n    s.stock += 0;', test: SHOWCASE },
   undrafted: { file: BOARD, from: entry, to: entry.replace('...outcome,', '...outcome, pick: outcome.pick ?? 1,'), test: 'an actual undrafted outcome becomes a camp signing without top-pick rewards' },
-  archive: { file: BOARD, from: 'const campNote = sport.campBattle(c, teamQuality, Math.random);', to: 'delete c.prospect;\n    const campNote = sport.campBattle(c, teamQuality, Math.random);', test: JOURNEY },
+  archive: { file: BOARD, from: camp, to: 'delete c.prospect;\n    ' + camp, test: JOURNEY },
   corrupt: { file: 'src/lib/usCareerProspect.ts', from: 'const state = loadPreDraft(p.state, desc);', to: 'const state = p.state;', test: 'rejects corrupt nested journey saves without changing storage' },
   outcome: { file: ENGINE, from: "if (s.phase === 'done' && s.draft) {", to: 'if (false) {', test: 'rejects corrupt nested journey saves without changing storage' },
   back: {

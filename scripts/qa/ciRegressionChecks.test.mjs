@@ -1,0 +1,137 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { transformSync } from 'esbuild';
+import { inverseAwardGenerations, AWARD_GENERATIONS_ADDITIONS } from '../lib/careerAwardGenerations1318.mjs';
+import { inverseDeckFair, DECK_FAIR_ADDITIONS } from '../lib/careerDeckFair1327.mjs';
+import { inverseSoccerDeck, soccerDeckReceiptProblem } from '../lib/careerSoccerDeck1334.mjs';
+import { captureShippedFonts, shippedFontSources } from '../lib/captureShippedFonts.mjs';
+import { localTemplateFonts, matchesFontWeight, templateSheets } from '../lib/templateFonts.mjs';
+import { inverseWorldTruth, worldTruthPatches, worldTruthReceiptProblem } from '../lib/careerWorldTruth1329.mjs';
+
+test('the local template cannot mask a second sheet, a changed declaration or a corrupt cache', t => {
+  const sheets = templateSheets('.', []);
+  assert.deepEqual(sheets, ['/src/assets/fonts/fonts.css']);
+  assert.equal(templateSheets('.', ['https://fonts.googleapis.com/css']).length, 2);
+  const dir = mkdtempSync(join(tmpdir(), 'template-fonts-'));
+  t.after(() => rmSync(dir, { recursive: true }));
+  const cache = join(dir, 'manifest.json');
+  const check = prepare => localTemplateFonts('.', sheets[0], cache, prepare);
+  assert(check(true));
+  assert(check(false));
+  const entries = JSON.parse(readFileSync(cache));
+  assert.equal(entries.length, shippedFontSources().length + 1);
+  writeFileSync(cache, JSON.stringify(entries.slice(1)));
+  assert.throws(() => check(false), /Font manifest/);
+  writeFileSync(cache, JSON.stringify(entries));
+  writeFileSync(join(dir, entries[1].file), 'truncated');
+  assert.throws(() => check(false), /woff2/);
+});
+
+test('historical engine edits are unique, ordered and leave played-season consumers intact', () => {
+  const file = 'src/lib/soccerCareerEngine.ts';
+  const input = readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
+  const deck = [], fair = [], awards = [];
+  const withoutDeck = inverseSoccerDeck(file, input, deck);
+  assert.equal(soccerDeckReceiptProblem(deck), '');
+  assert.equal(deck.length, 36);
+  const world = inverseWorldTruth(file, withoutDeck);
+  const lottery = inverseDeckFair(file, world, fair);
+  const result = inverseAwardGenerations(file, lottery, awards);
+  for (const [receipt, expected, count] of [[fair, DECK_FAIR_ADDITIONS, 16], [awards, AWARD_GENERATIONS_ADDITIONS, 14]]) {
+    assert.equal(receipt.length, count);
+    assert.deepEqual(receipt, expected.map(addition => ({ addition, file })));
+  }
+  assert.doesNotMatch(result, /\b(soccerAwardWon|soccerMoraleRating|reconcileRetirement|dressingRoomApps|RATING_PER_OVERALL)\b/);
+  assert.match(result, /export function soccerDeckIdentity\(/);
+  assert.match(result, /import { keyedRng }/);
+  assert.match(result, /performance\?: BallotPerformance/);
+  transformSync(result, { loader: 'ts' });
+  const marker = '  reconcileRetirement(s);\n  if (s.careerProjects !== undefined) {';
+  for (const broken of [input.replace(marker, ''), input + marker]) {
+    assert.throws(() => inverseSoccerDeck(file, broken), /engine-3/);
+  }
+  assert.throws(() => inverseDeckFair(file, world.replace('import { keyedRng }', '')), /imports/);
+  assert.throws(() => inverseAwardGenerations(file, lottery.replace('  defensiveEntries?: BallonDefender[];', '')), /award-generations/);
+});
+
+// These are the unmodified historical inverses' outputs. Neither later
+// engine edits nor a different phone layout may change an older comparison.
+test('the two historical engines and feeds retain their exact bytes and receipts', () => {
+  const phone = '3a8b55c1aebcdd1a94fb0f010a7e02373bca907eade7cb3ec015369c197fc0f0';
+  const revisions = [
+    ['c176be815dc4af57dfd7185a485e28357aa0d41e', '1bb0385d5b0022f0ef7ed4c6cc687cd680b92dbec30864a1119f5c082965f2c9'],
+    ['6d109b351feb41032e56807e681ceb81af5e70ce', 'dc9bc353e39a64ecd61129da6712ebfaf98509b12ef28cd908108d70ef194b97'],
+  ];
+  for (const [revision, engine] of revisions) {
+    for (const [file, expected, count] of [['src/lib/soccerCareerEngine.ts', engine, 71], ['src/lib/soccerPhone.ts', phone, 11]]) {
+      const original = execFileSync('git', ['show', revision + ':' + file], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
+      const receipt = [];
+      let source = original;
+      for (const undo of [inverseSoccerDeck, inverseWorldTruth, inverseDeckFair, inverseAwardGenerations]) {
+        source = undo(file, source, receipt);
+      }
+      assert.equal(receipt.length, count, revision + ':' + file);
+      assert.equal(createHash('sha256').update(source).digest('hex'), expected, revision + ':' + file);
+    }
+  }
+});
+
+test('the variable range applies only to shipped faces and requested weights', () => {
+  for (const weight of [400, 500, 600, 700]) {
+    assert(matchesFontWeight(String(weight), weight, false));
+    assert(matchesFontWeight('400 700', weight, true));
+    assert(!matchesFontWeight('400 700', weight, false));
+    assert(!matchesFontWeight('300 600', weight, true));
+    assert(!matchesFontWeight('800', weight, true));
+  }
+  assert(!matchesFontWeight('400 700', 800, true));
+});
+
+test('a loaded family cannot hide a wrong font MIME, body or missing second family', async () => {
+  const origin = 'http://127.0.0.1:1212';
+  const inspect = async (prefixes, mime, corrupt) => {
+    let respond;
+    const verify = captureShippedFonts({
+      on: (name, listener) => { assert.equal(name, 'response'); respond = listener; },
+      evaluate: async () => [true, true],
+    }, origin);
+    for (const prefix of prefixes) {
+      const { name } = shippedFontSources().find(row => row.name.startsWith(prefix));
+      respond({
+        url: () => origin + '/assets/' + name + '-built.woff2',
+        status: () => 200,
+        headers: () => ({ 'content-type': mime }),
+        request: () => ({ resourceType: () => 'font' }),
+        body: async () => corrupt ? Buffer.from('wrong') : readFileSync('src/assets/fonts/' + name + '.woff2'),
+      });
+    }
+    return verify();
+  };
+  const both = ['inter-', 'space-grotesk-'];
+  assert.equal((await inspect(both, 'font/woff2')).length, 2);
+  await assert.rejects(inspect(both, 'text/plain'), /MIME/);
+  await assert.rejects(inspect(both, 'font/woff2', true), /WOFF2 bytes/);
+  await assert.rejects(inspect(['inter-'], 'font/woff2'), /Both shipped/);
+});
+
+test('the feed inverse keeps each champion binding and rejects missing or mixed layouts', () => {
+  const file = 'src/lib/soccerPhone.ts';
+  const current = readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
+  const { from, to } = worldTruthPatches().find(row => row.addition === 'phone-10');
+  const earlier = from.replaceAll('world.ucl', 'ucl');
+  for (const [input, expected] of [[current, to], [current.replace(from, earlier), to.replaceAll('world.ucl', 'ucl')]]) {
+    const receipt = [];
+    const output = inverseWorldTruth(file, input, receipt);
+    assert.equal(worldTruthReceiptProblem(receipt, [file]), '');
+    assert.equal(output.split(expected).length, 2);
+    assert.equal(receipt.filter(row => row.addition === 'phone-10').length, 1);
+  }
+  for (const broken of [current.replace(from, ''), current + from, current + earlier]) {
+    assert.throws(() => inverseWorldTruth(file, broken), /phone-10/);
+  }
+});

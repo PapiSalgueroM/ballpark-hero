@@ -73,9 +73,12 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   static getDerivedStateFromError() { return { failed: true }; }
   render() { return this.state.failed ? <p>TEST: route crashed</p> : this.props.children; }
 }
+// Read the recorded world once. Each test still repairs its own fresh copy
+// with the pinned clock and random stream installed.
+const carrier = JSON.parse(readFileSync(resolve(process.cwd(), 'scripts/data/careerLeagueWorldSaves1100.json'), 'utf8'));
+const recorded = carrier.saves.find((saved: { id: string }) => saved.id === 'ere').state as E.CareerState;
 function senior(): E.CareerState {
-  const carrier = JSON.parse(readFileSync(resolve(process.cwd(), 'scripts/data/careerLeagueWorldSaves1100.json'), 'utf8'));
-  const career = copy(carrier.saves.find((saved: { id: string }) => saved.id === 'ere').state) as E.CareerState;
+  const career = copy(recorded);
   career.playerName = 'Agent Tester'; career.age = 34; career.overall = 82; career.peakOverall = 82;
   career.phase = 'playing'; career.retired = false; career.retirementSuggested = true; career.agentId = 'cousin';
   career.seasons[career.seasons.length - 1] = { ...career.seasons[career.seasons.length - 1], age: 34, ovr: 82 };
@@ -88,7 +91,9 @@ function mount(saved: E.CareerState) {
   expect(isSoccerCareerSave(saved)).toBe(true);
   localStorage.setItem(KEY, JSON.stringify(saved)); localStorage.setItem(OTHER, 'held other career');
   const view = render(<HelmetProvider><MemoryRouter><Boundary><SoccerCareer /></Boundary></MemoryRouter></HelmetProvider>);
-  expect(view.queryByText('TEST: route crashed')).toBeNull(); expect(view.queryByText('Create Your Player')).toBeNull();
+  const pageText = view.container.textContent;
+  expect(pageText).not.toContain('TEST: route crashed');
+  expect(pageText).not.toContain('Create Your Player');
   expect(localStorage.getItem(OTHER)).toBe('held other career'); return view;
 }
 function tape(seed = 12345) {
@@ -124,27 +129,35 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('Soccer agent review real page actions', () => {
-  it('executes the real agent mutation once for two captured same-render page callbacks', () => {
-    const view = mount(senior()), before = read(), expected = copy(R.changeCareerAgent(copy(before), 'shark'));
-    const mutation = vi.spyOn(R, 'changeCareerAgent'), values = tape(), callback = pageAction.change;
-    expect(callback).toBeTypeOf('function'); act(() => { callback!('shark'); callback!('shark'); });
-    // Identical zero-draw saves alone would not detect a repeated helper call.
-    expect(mutation).toHaveBeenCalledTimes(1); expect(values).toEqual([]); expect(read()).toEqual(expected);
-    heldTerms(before, read(), 'shark'); expect(view.container.querySelector('[data-agent-review-status]')).toBeVisible();
-    expect(localStorage.getItem(OTHER)).toBe('held other career');
-  });
-  it('uses the actual choices and review once for two captured confirmation clicks', () => {
-    mount(senior()); const before = read(), expected = copy(R.changeCareerAgent(copy(before), 'self'));
-    const mutation = vi.spyOn(R, 'changeCareerAgent'), values = tape(), dialog = openDialog();
-    expect(dialog.querySelector('[data-agent-review-choices]')).toBeNull();
-    fireEvent.click(dialog.querySelector('[data-agent-review-choices-open]')!);
-    fireEvent.click(dialog.querySelector('[data-agent-review-choice="self"]')!);
-    fireEvent.click(dialog.querySelector('[data-agent-review-review-open]')!);
-    const confirm = dialog.querySelector<HTMLButtonElement>('[data-agent-review-confirm]'); expect(confirm).toBeEnabled();
-    act(() => { fireEvent.click(confirm!); fireEvent.click(confirm!); });
-    expect(mutation).toHaveBeenCalledTimes(1); expect(read()).toEqual(expected); heldTerms(before, read(), 'self');
-    expect(values).toEqual([]); expect(document.querySelector('[data-agent-review-dialog]')).toBeNull();
-    expect(localStorage.getItem(OTHER)).toBe('held other career');
+  describe('changing an active agent', () => {
+    let view: ReturnType<typeof mount>;
+    beforeEach(() => {
+      view = mount(senior());
+    }, 5000);
+
+    it('executes the real agent mutation once for two captured same-render page callbacks', () => {
+      const before = read(), expected = copy(R.changeCareerAgent(copy(before), 'shark'));
+      const mutation = vi.spyOn(R, 'changeCareerAgent'), values = tape(), callback = pageAction.change;
+      expect(callback).toBeTypeOf('function'); act(() => { callback!('shark'); callback!('shark'); });
+      // Identical zero-draw saves alone would not detect a repeated helper call.
+      const saved = read();
+      expect(mutation).toHaveBeenCalledTimes(1); expect(values).toEqual([]); expect(saved).toEqual(expected);
+      heldTerms(before, saved, 'shark'); expect(view.container.querySelector('[data-agent-review-status]')).toBeVisible();
+      expect(localStorage.getItem(OTHER)).toBe('held other career');
+    });
+    it('uses the actual choices and review once for two captured confirmation clicks', () => {
+      const before = read(), expected = copy(R.changeCareerAgent(copy(before), 'self'));
+      const mutation = vi.spyOn(R, 'changeCareerAgent'), values = tape(), dialog = openDialog();
+      expect(dialog.querySelector('[data-agent-review-choices]')).toBeNull();
+      fireEvent.click(dialog.querySelector('[data-agent-review-choices-open]')!);
+      fireEvent.click(dialog.querySelector('[data-agent-review-choice="self"]')!);
+      fireEvent.click(dialog.querySelector('[data-agent-review-review-open]')!);
+      const confirm = dialog.querySelector<HTMLButtonElement>('[data-agent-review-confirm]'); expect(confirm).toBeEnabled();
+      act(() => { fireEvent.click(confirm!); fireEvent.click(confirm!); });
+      expect(mutation).toHaveBeenCalledTimes(1); expect(read()).toEqual(expected); heldTerms(before, read(), 'self');
+      expect(values).toEqual([]); expect(document.querySelector('[data-agent-review-dialog]')).toBeNull();
+      expect(localStorage.getItem(OTHER)).toBe('held other career');
+    });
   });
   it('holds the complete changed save and read-only saved help across reload without invoking the mutation', () => {
     const saved = R.changeCareerAgent(senior(), 'self'), values = tape(), mutation = vi.spyOn(R, 'changeCareerAgent');
