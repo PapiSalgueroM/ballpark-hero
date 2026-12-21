@@ -486,7 +486,7 @@
     ],
     "state": "Partial",
     "evidence": "src/test/clubManagerTransferBank.test.tsx",
-    "detail": "Club Manager retains sale proceeds and adjusts the summer grant. Its opening statement separates loan option income and transfer add-ons even when later news hides both. Reload preserved the balance and precise amounts. Other revenue lines and daily, weekly and monthly forecasts need separate checks."
+    "detail": "Club Manager retains sale proceeds and adjusts the summer grant. Its opening statement separates loan option income and transfer add-ons even when later news hides both. Reload preserved the balance and precise amounts. Other revenue lines and daily, weekly and monthly forecasts need separate checks. A second club can cofund a lease or coaching agreement. The projection and final ledger record the parent payment separately from the purchase. Foundry Vale keeps its own season accounts."
   },
   {
     "ids": [
@@ -550,7 +550,7 @@
     ],
     "state": "Partial",
     "evidence": "src/test/clubManagerLoanPlanMounted.test.tsx",
-    "detail": "The parent club can save a weekly review, read it again and recall the right player. The review keeps the rating and its change. Actual minutes at the host club remain unverified."
+    "detail": "The parent club can save a weekly review and recall an eligible player. The second club shows each match, opponent, score and minutes. Its season account keeps starts, substitute appearances, total minutes and the last observed rating. Exact minutes elsewhere still need checking."
   },
   {
     "ids": [
@@ -745,5 +745,21 @@
     "state": "Partial",
     "evidence": "src/lib/clubManagerCalendar.ts",
     "detail": "Fast-forward pauses once on the requested buyer response. A rival bid can arrive before that reply. The match report still opens, and Home leads to Sell to review the outcome. Automatic rival bids and the calendars of other sports need separate review."
+  },
+  {
+    "ids": [
+      "D28.2"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerSeniorProjects.test.tsx",
+    "detail": "At Foundry Vale a preseason agreement leases 8,000 extra seats for four seasons. Attendance follows the previous result. The account lists gates and the board share. Verify permanent construction, access pricing and the separate parent stadium."
+  },
+  {
+    "ids": [
+      "D35.2"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerSeniorProjects.test.tsx",
+    "detail": "A four-season development agreement guarantees ten starts of at least 70 minutes to the one assigned prospect per year. The summer point requires 900 minutes and room below both 85 and the player’s potential. Negotiating promises with an outside loan club remains separate."
   }
 ]

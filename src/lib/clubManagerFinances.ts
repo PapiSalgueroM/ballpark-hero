@@ -72,7 +72,7 @@ import {
   money, severanceBill, signSponsorWith, sponsorOffers, wageBill, WAGE_ROOM_STEP, boughtWageRoomOf,
 } from '@/lib/clubManager';
 import { facilityLevel, facilitiesOf, stadiumConcessionMult } from '@/lib/clubManagerFacilities';
-import { seniorClubSpend } from '@/lib/clubManagerSecondClub';
+import { seniorClubSpend, seniorProjectSpend } from '@/lib/clubManagerSecondClub';
 import { seasonAppearanceFeeSpend } from '@/lib/clubManagerAppearanceFees';
 import { seasonTransferInstalmentSpend, transferInstalmentDesk } from '@/lib/clubManagerTransferInstalments';
 /* Round 471: the four staff posts pay a wage every week and cost fees when
@@ -608,11 +608,13 @@ export function projectFinances(state: CareerState): FinanceProjection {
   });
   const roomSpend = wageRoomSpend(state);
   const acquisition = seniorClubSpend(state);
+  const project = seniorProjectSpend(state);
   const youth = youthProgrammeSpend(s);
   const hearing = hearingSpend(s);
   if (hearing) spend.push({ id: 'hearing', label: 'Financial hearing', actual: hearing, projected: hearing, kitty: true });
   if (youth) spend.push({ id: 'youthProgramme', label: 'U21 programme', actual: youth, projected: youth, kitty: true });
   if (acquisition) spend.push({ id: 'secondClub', label: 'Second club purchase', actual: acquisition, projected: acquisition, kitty: true });
+  if (project) spend.push({ id: 'secondClubProject', label: 'Second club project', actual: project, projected: project, kitty: true });
   if (roomSpend > 0) spend.push({ id: 'wageRoom', label: 'Extra wage room', actual: roomSpend, projected: roomSpend, kitty: true });
   const sum = (lines: ProjectionLine[], k: 'actual' | 'projected') => round2(lines.reduce((n, l) => n + l[k], 0));
   const incomeActual = sum(income, 'actual');
@@ -651,7 +653,7 @@ export function closeLedger(state: CareerState): ClosedLedger {
   const retail = readShirtSales(s.shirts);
   const income = round2(s.tickets + s.concessions + s.sponsor + transferIn + (retail ? retail.paidPence / SHIRT_PENCE_PER_M : 0));
   const spend = round2(s.playerWages + s.staffWages + s.travel + transferOut + facilities + staffFees + wageRoomSpend(state) + seniorClubSpend(state)
-    + youthProgrammeSpend(s) + hearingSpend(s));
+    + seniorProjectSpend(state) + youthProgrammeSpend(s) + hearingSpend(s));
   return { ...s, shirts: retail, transferIn, transferOut, facilities, staffFees, income, spend, result: round2(income - spend) };
 }
 

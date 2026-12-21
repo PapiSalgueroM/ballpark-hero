@@ -5,7 +5,7 @@ import { closeGlobalCups, type CupSeries } from '@/lib/clubManagerCupSeries';
 import { canRegisterUcl, lockUclList, uclMatchIds, uclMatchSelection, uclNeedsCover, type UclRegistration } from '@/lib/clubManagerUclRegistration';
 import { playYouthFixture, restoreYouthTeam } from '@/lib/clubManagerYouthTeam';
 import { recordMentoringMatch, restoreMentoring, type AcademyMentoring } from '@/lib/clubManagerMentoring';
-import { closeSeniorSeason, type SeniorClub } from '@/lib/clubManagerSecondClub';
+import { closeSeniorSeason, seniorCoachingPoint, type SeniorClub } from '@/lib/clubManagerSecondClub';
 import { foldSpecialLatin } from '@/lib/nameFold';
 import { nameModerationError } from '@/lib/nameModeration';
 import { realLeagueFixtureKeyForStart, realLeagueFixturePairs, realLeagueFixtureCoverage } from '@/lib/clubManagerFixtures';
@@ -14316,6 +14316,10 @@ function returnLoanedPlayers(career: CareerState): {
          from here because it names a season that is over. */
       loanOutSeason: undefined,
     };
+    if (l.season === career.season && seniorCoachingPoint(career, grown, l.club)) {
+      grown.rating++;
+      if (grown.value !== undefined) grown.value = Math.max(0.2, Math.round(grown.value * 12) / 10);
+    }
     /* Round 508: they only take the option up if the season was worth taking it
        up for. A boy who grew is one they want to keep; one who did not simply
        comes home. A loan filed before Round 508 has no option and always comes
