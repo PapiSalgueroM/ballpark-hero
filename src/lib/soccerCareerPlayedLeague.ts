@@ -6,6 +6,9 @@ import { playedPremierCalendar } from './soccerCareerPlayedLeagueCalendar';
 import { validBookManifest, type PlayedBookManifest, type PlayedLeagueBookView } from './soccerCareerPlayedLeagueBook';
 import { readPlayedBookProjection } from './soccerCareerPlayedLeagueBookView';
 import { playedPremierMatchClock } from './soccerCareerPremierMatchClock';
+import {
+  playLiveDuels, type LiveCall, type LiveMatch, type LiveMatchAction, type LivePlay, type LiveSession, type LiveStop,
+} from './soccerCareerLiveMatch';
 import { premierClubEstimates, premierMatchRates, validPremierStrength, type PremierClubEstimate, type PremierStrength } from './soccerCareerPremierStrength';
 import {
   choosePreparedAppearance, PLAYED_LEAGUE_PREPARATION, PLAYER_PREPARATION_ROUNDS, PLAYER_PREPARATION_TRUST_LIMIT,
@@ -57,6 +60,7 @@ export interface PlayedLeagueRoundRecord {
   scores: Score[];
   appearance: PlayedLeagueAppearance | null;
   goals: PlayedLeagueGoalEvent[];
+  liveCalls?: LiveCall[];
 }
 
 export interface PlayedLeagueMoment {
@@ -163,6 +167,7 @@ export interface PlayedLeaguePreparationView {
 }
 
 export interface PlayedLeague extends PlayedLeagueInput {
+  inPlay?: LiveSession;
   version: 1 | 2;
   edition: string;
   rounds: PlayedLeagueRoundRecord[];
@@ -199,11 +204,14 @@ export interface PlayedLeagueFixture {
   appearance?: PlayedLeagueAppearance | null;
   goals?: PlayedLeagueGoalEvent[];
   defense?: PlayedLeagueDefenseReceipt;
+  plays?: LivePlay[];
 }
 
 export interface PlayedLeagueStats { apps: number; starts: number; goals: number; assists: number; cleanSheets: number }
 
 export interface PlayedLeagueView {
+  live?: LiveMatch;
+  position: string;
   league: PlayedLeagueName;
   year: number;
   club: string;
@@ -231,7 +239,9 @@ export interface PlayedLeagueView {
 
 const FORMAT = {
   'Premier League': { clubs: 20, qualifiedPlaces: 4, relegationPlaces: 3, promotionPlaces: 0, cutoffs: [1, 4, 17] },
-  Championship: { clubs: 24, qualifiedPlaces: 0, relegationPlaces: 3, promotionPlaces: 2, cutoffs: [1, 2, 8, 21] },
+  // The saved world has two English divisions. Third and fourth get
+  // semifinal byes and fifth and sixth host the first playoff round.
+  Championship: { clubs: 24, qualifiedPlaces: 0, relegationPlaces: 0, promotionPlaces: 2, cutoffs: [1, 2, 4, 6, 8] },
 } as const;
 const CHANCE_MINUTE = 82;
 const KEEPS_SHEETS = new Set(['GK', 'CB', 'LB', 'RB']);
@@ -729,7 +739,32 @@ function validRound(league: PlayedLeague, row: PlayedLeagueRoundRecord, round: n
     priorMinute = event.minute;
     counted[event.side === 'home' ? 0 : 1]++;
   }
-  return sameScore(score, counted);
+  if (!sameScore(score, counted)) return false;
+  if (row.liveCalls !== undefined) {
+    if (league.receipt?.round === round || (Array.isArray(league.defenseReceipts)
+      && league.defenseReceipts.some(receipt => receipt?.round === round))) return false;
+    if (!(league.preparation && round <= PLAYER_PREPARATION_ROUNDS)) {
+      const base = drawRound(league, round, roundAt(league, round, calendar));
+      if (!validLiveRound(league, row, base, round, own)) return false;
+    }
+  }
+  return true;
+}
+
+function liveFixture(league: PlayedLeague, round: number, match: number) {
+  return `${league.edition}-week-${round}-${match}`;
+}
+
+function validLiveRound(league: PlayedLeague, row: PlayedLeagueRoundRecord, base: PlayedLeagueRoundRecord,
+  round: number, own: { index: number; home: boolean }): boolean {
+  if (!Array.isArray(row.liveCalls) || !row.liveCalls.length) return false;
+  const result = playLiveDuels(base, own, league.player.position, liveFixture(league, round, own.index), row.liveCalls);
+  if (!result || result.stop) return false;
+  const expected = result.row;
+  return sameAppearance(row.appearance, expected.appearance)
+    && row.scores.every((score, i) => sameScore(score, expected.scores[i]))
+    && row.goals.length === expected.goals.length
+    && row.goals.every((g, i) => g.minute === expected.goals[i].minute && g.side === expected.goals[i].side && g.credit === expected.goals[i].credit);
 }
 
 function validGoalReceipt(league: PlayedLeague, receipt: PlayedLeagueGoalReceipt, calendar: readonly Pair[]): boolean {
@@ -837,6 +872,11 @@ function validPreparation(league: PlayedLeague, calendar: readonly Pair[]): bool
     if (held.minutes !== drawn.minutes || held.trustBefore !== drawn.trustBefore || held.trustAfter !== drawn.trustAfter) return false;
     const stored = league.rounds[index];
     const expected = drawPreparedRound(league, brief, roundAt(league, index + 1, calendar));
+    if (stored.liveCalls !== undefined) {
+      if (!validLiveRound(league, stored, expected, index + 1, ownFixture(league, index + 1, calendar))) return false;
+      previous = drawn;
+      continue;
+    }
     if (!sameAppearance(stored.appearance, expected.appearance) || stored.goals.length !== expected.goals.length
       || !stored.scores.every((score, slot) => sameScore(score, expected.scores[slot]))
       || !stored.goals.every((goal, slot) => {
@@ -866,6 +906,7 @@ export function readPlayedLeague(raw: unknown): PlayedLeague | null {
   }
   if (!validDefensiveBreaks(league)) return null;
   if (league.receipt !== undefined && (!league.receipt || !validGoalReceipt(league, league.receipt, calendar))) return null;
+  if (league.inPlay !== undefined && !liveRound(league, league.inPlay)) return null;
   // A held late chance must be the first one earned, and no committed week may silently pass it.
   const recordedChanceRound = league.pending?.round ?? league.receipt?.round;
   const mustBeClearThrough = recordedChanceRound === undefined ? league.rounds.length : recordedChanceRound - 1;
@@ -901,11 +942,16 @@ export function resolvePlayedLeaguePreparation(ledger: PlayedLeague, id: string,
 
 export function advancePlayedLeague(ledger: PlayedLeague): PlayedLeague {
   const league = readPlayedLeague(ledger);
-  if (!league || league.pending || league.rounds.length >= roundCount(league)) return ledger;
+  if (!league || league.inPlay) return ledger;
+  return advanceReadyRound(league);
+}
+
+function advanceReadyRound(league: PlayedLeague): PlayedLeague {
+  if (league.pending || league.rounds.length >= roundCount(league)) return league;
   const round = league.rounds.length + 1;
   if (league.preparation && round <= PLAYER_PREPARATION_ROUNDS) {
     const { current, ...chapter } = league.preparation;
-    if (!current || (current.moment && !current.decision)) return ledger;
+    if (!current || (current.moment && !current.decision)) return league;
     const receipt = preparationReceipt(current, chapter.rounds.at(-1));
     return { ...league, rounds: [...league.rounds, drawPreparedRound(league, current)],
       preparation: { ...chapter, rounds: [...chapter.rounds, receipt] } };
@@ -948,6 +994,96 @@ export function settlePlayedLeagueTiebreak(ledger: PlayedLeague, id: string): Pl
   return { ...league, tiebreaks: [...settled, playNeutralTiebreak(league, next)] };
 }
 
+function keyPlay(goal?: PlayedLeagueGoalReceipt, defense?: PlayedLeagueDefenseReceipt): LivePlay[] {
+  if (goal) return [{ minute: goal.minute, points: goal.outcome === 'saved' ? -2 : 0,
+    label: goal.outcome === 'saved' ? 'The keeper saves your shot.' : goal.outcome === 'goal' ? 'You beat the keeper.' : 'You let play continue.' }];
+  if (defense) return [{ minute: defense.minute, points: defense.outcome === 'stopped' ? 7 : defense.outcome === 'conceded' ? -2 : 0,
+    label: defense.outcome === 'stopped' ? 'You stop the break.' : defense.outcome === 'conceded' ? 'The attacker beats you.' : 'You let play continue.' }];
+  return [];
+}
+
+/** Project only this match, up to the next unanswered decision. The table and
+ * other fixtures stay on the last committed week until the whistle. */
+function liveRound(source: PlayedLeague, session: LiveSession): { view: LiveMatch; settled: PlayedLeague | null } | null {
+  if (!session || !Array.isArray(session.calls) || session.calls.length > 2
+    || source.pending || source.rounds.length >= roundCount(source)) return null;
+  const { inPlay: _held, ...league } = source;
+  const round = league.rounds.length + 1;
+  const own = ownFixture(league, round);
+  const fixture = liveFixture(league, round, own.index);
+  if (fixture !== session.fixture) return null;
+  const opponent = league.members[roundAt(league, round)[own.index][own.home ? 1 : 0]].club;
+  const next = advanceReadyRound(league);
+  if (next === league) return null;
+  const calls = session.calls;
+  const position = league.player.position;
+  let row: PlayedLeagueRoundRecord;
+  let stop: LiveStop | null = null;
+  let plays: LivePlay[] = [];
+  let settled: PlayedLeague | null = null;
+  if (next.pending) {
+    // Preserve the existing earned chance and its receipt, including the
+    // precise order of multiple goals in the minute before a defensive stop.
+    if (calls.length > 1) return null;
+    if (next.pending.kind === 'defense') {
+      const attack = defensiveBreak(league, round);
+      if (!attack) return null;
+      if (!calls.length) {
+        stop = { ...attack.moment, kind: 'break' };
+        row = { ...attack.row, goals: attack.row.goals.slice(0, attack.goalIndex) };
+      } else {
+        const result = resolveBreak(attack, calls[0] as PlayedLeagueDefenseChoice);
+        if (!result) return null;
+        row = result.row;
+        plays = keyPlay(undefined, result.receipt);
+        settled = { ...league, rounds: [...league.rounds, row], defenseReceipts: [...(league.defenseReceipts ?? []), result.receipt] };
+      }
+    } else {
+      const moment = possibleMoment(league, round);
+      if (!moment) return null;
+      if (!calls.length) {
+        stop = { ...moment, kind: 'shot' };
+        row = drawRound(league, round);
+      } else {
+        if (!isChoice(calls[0])) return null;
+        const result = resolveMoment(league, moment, calls[0]);
+        row = result.row;
+        plays = keyPlay(result.receipt);
+        settled = { ...league, rounds: [...league.rounds, row], receipt: result.receipt };
+      }
+    }
+  } else {
+    const result = playLiveDuels(next.rounds[round - 1], own, position, fixture, calls);
+    if (!result) return null;
+    ({ row, plays, stop } = result);
+    if (!stop) {
+      if (calls.length) row.liveCalls = [...calls];
+      settled = { ...next, rounds: [...league.rounds, row] };
+    }
+  }
+  const before = stop?.kind === 'duel' ? stop.minute : undefined;
+  const goals = before === undefined ? row.goals : row.goals.filter(g => g.minute < before);
+  return { settled, view: { fixture, round, opponent, home: own.home, position, appearance: row.appearance,
+    startMinute: plays.at(-1)?.minute ?? 0, goals, plays, stop } };
+}
+
+export function playLeagueMinutes(ledger: PlayedLeague, action: LiveMatchAction): PlayedLeague {
+  const league = readPlayedLeague(ledger);
+  if (!league) return ledger;
+  if (action.kind === 'kickoff') {
+    if (league.inPlay) return ledger;
+    const inPlay = { fixture: action.fixture, calls: [] };
+    return liveRound(league, inPlay) ? { ...league, inPlay } : ledger;
+  }
+  const current = league.inPlay;
+  const match = current && liveRound(league, current);
+  if (!match || !current) return ledger;
+  if (action.kind === 'whistle') return current.fixture === action.fixture && match.settled ? match.settled : ledger;
+  if (!match.view.stop || match.view.stop.id !== action.id) return ledger;
+  const inPlay = { ...current, calls: [...current.calls, action.choice] };
+  return liveRound(league, inPlay) ? { ...league, inPlay } : ledger;
+}
+
 function fixturesOf(league: PlayedLeague) {
   const calendar = calendarOf(league);
   const dates = league.book ? bookCalendar(league)?.dates : undefined;
@@ -956,12 +1092,21 @@ function fixturesOf(league: PlayedLeague) {
     const round = index + 1;
     const held = league.rounds[index];
     const defense = league.defenseReceipts?.find(receipt => receipt.round === round);
+    let plays = keyPlay(league.receipt?.round === round ? league.receipt : undefined, defense);
+    if (held?.liveCalls) {
+      const pairings = roundAt(league, round, calendar);
+      const own = ownFixture(league, round, calendar);
+      const brief = league.preparation?.rounds[index];
+      const base = brief ? drawPreparedRound(league, brief, pairings) : drawRound(league, round, pairings);
+      plays = playLiveDuels(base, own, league.player.position, liveFixture(league, round, own.index), held.liveCalls)?.plays ?? [];
+    }
     const matches = roundAt(league, round, calendar).map(([home, away], match): PlayedLeagueFixture => ({
-      id: `${league.edition}-week-${round}-${match}`, round, home: league.members[home].club, away: league.members[away].club,
+      id: liveFixture(league, round, match), round, home: league.members[home].club, away: league.members[away].club,
       homeGoals: held?.scores[match][0] ?? null, awayGoals: held?.scores[match][1] ?? null,
       ...(dates ? { date: dates[index] } : {}),
       ...(held && (home === mine || away === mine) ? { appearance: held.appearance, goals: held.goals } : {}),
       ...(defense && (home === mine || away === mine) ? { defense } : {}),
+      ...(plays.length && (home === mine || away === mine) ? { plays } : {}),
     }));
     return { round, matches };
   });
@@ -1048,6 +1193,8 @@ export function playedLeagueView(ledger: PlayedLeague): PlayedLeagueView | null 
   const opponent = estimates?.find(entry => entry.club === (nextOwn?.home === league.club ? nextOwn.away : nextOwn?.home));
   return {
     league: league.league, year: league.year, club: league.club, totalRounds, roundsPlayed,
+    position: league.player.position,
+    ...(league.inPlay ? { live: liveRound(league, league.inPlay)!.view } : {}),
     state: defensePending ? 'defense' : pending ? 'goal' : tiebreak ? 'tiebreak' : roundsPlayed === totalRounds ? 'finished' : 'playing',
     table, rounds, nextOwn,
     pending, defensePending, defenseReceipts: league.defenseReceipts ?? [], tiebreak, tiebreakResults, receipt: league.receipt ?? null, stats: leagueStats(league),

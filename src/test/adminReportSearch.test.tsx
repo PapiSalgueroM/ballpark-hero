@@ -135,6 +135,26 @@ describe('admin report queue', () => {
     expect(db.write).not.toHaveBeenCalled();
   });
 
+  it('finds a failed live match write by its last action without displaying decisions or scores', async () => {
+    const steps = { kickoff: 'Start 90 minutes', matchCall: 'Answer a match decision', whistle: 'Confirm match result' };
+    const reports = Object.keys(steps).map(lastStep => ({ ...scoring, id: lastStep, game_type: 'soccer-career',
+      description: 'Waiting on ' + lastStep, game_context: { path: '/soccer-career', soccerProgress: {
+        phase: 'played_league', pendingMatch: true, save: 'write failed', lastStep, choice: 'Private move', score: 'Private result',
+      } } }));
+    serve(reports);
+    openQueue();
+    const search = await screen.findByRole('searchbox', { name: 'Search reports' }, { timeout: 10000 });
+    for (const [key, label] of Object.entries(steps)) {
+      fireEvent.change(search, { target: { value: label } });
+      expect(await screen.findByText('Waiting on ' + key)).toBeVisible();
+      const summary = screen.getByRole('region', { name: 'Soccer Career progress' });
+      expect(summary).toHaveTextContent('Save write failed · League match pending');
+      expect(summary).toHaveTextContent('Last step attempted · ' + label);
+      expect(summary).not.toHaveTextContent('Private');
+    }
+    expect(db.write).not.toHaveBeenCalled();
+  });
+
   it('finds stalled careers by readable symptoms and keeps unrelated, unknown or absent details out of the summary', async () => {
     const context = { path: '/soccer-career', soccerProgress: {
       phase: 'red_card_appeal_result', year: 2012, save: 'backup failed', appeal: 'recoverable', queuedEvents: 1,

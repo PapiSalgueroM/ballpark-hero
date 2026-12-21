@@ -77,7 +77,7 @@ function previewLeague(career: CareerState) {
         venue: next.home === current.club ? 'Home' : 'Away',
         date: next.date,
         round: next.round, year: current.year,
-        interrupted: current.state === 'goal' || current.state === 'defense',
+        interrupted: !!current.live || current.state === 'goal' || current.state === 'defense',
       },
     };
   }

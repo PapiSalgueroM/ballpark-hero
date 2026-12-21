@@ -4,8 +4,9 @@ import {
   readCareerPlayedLeague, readPendingPlayedLeague, repairCareer, type CareerState, type PlayedCareerAction,
 } from '@/lib/soccerCareerEngine';
 import { PLAYED_LEAGUE_PREPARATION } from '@/lib/soccerCareerMatchPreparation';
-import { PLAYED_PREMIER_BOOK_V1 } from '@/lib/soccerCareerPlayedLeagueBook';
-import { playedLeagueView, PLAYED_PREMIER_SCORING_2026_V1 } from '@/lib/soccerCareerPlayedLeague';
+import { PLAYED_PREMIER_BOOK_V1, PLAYED_PREMIER_DEPTH_V2 } from '@/lib/soccerCareerPlayedLeagueBook';
+import { playedLeagueView, PLAYED_PREMIER_SCORING_2026_V1, PLAYED_PREMIER_SCORING_2026_V2 } from '@/lib/soccerCareerPlayedLeague';
+import { PREMIER_STRENGTH_V1 } from '@/lib/soccerCareerPremierStrength';
 import { isSoccerCareerSave, parseSoccerCareerSave, serializeSoccerCareerSave } from '@/lib/soccerCareerSave';
 
 const clubs = FALLBACK_CLUBS;
@@ -45,6 +46,62 @@ beforeAll(() => {
 function begin(career: CareerState) {
   return seeded(seasonSeed, () => advanceProSeason(reload(career), clubs, true, false, false, true));
 }
+
+it('carries a full live campaign through prepared weeks, the match book, player totals and the season archive', () => {
+  let current = reload(begin({ ...signed, playedLeaguePreparation: PLAYED_LEAGUE_PREPARATION,
+    playedLeagueBook: PLAYED_PREMIER_BOOK_V1, playedLeagueDepth: PLAYED_PREMIER_DEPTH_V2,
+    playedLeagueScoring: PLAYED_PREMIER_SCORING_2026_V2, playedPremierStrength: PREMIER_STRENGTH_V1,
+  }).value);
+  const baseline = current.pendingPlayedLeague!.baseline;
+  const step = (action: PlayedCareerAction) => {
+    const next = advanceCareerPlayedLeague(current, clubs, action);
+    expect(next).not.toBe(current);
+    current = reload(next);
+    return readPendingPlayedLeague(current)!;
+  };
+  let decisions = 0;
+  const original = current;
+  let view = readPendingPlayedLeague(current)!;
+  for (let round = 1; round <= 38; round++) {
+    if (view.preparation?.phase === 'choose') {
+      view = step({ kind: 'prepare', choice: 'train' });
+      const moment = view.preparation?.current?.moment;
+      if (moment) view = step({ kind: 'preparation-decision', id: moment.id, choice: moment.choices[0] });
+    }
+    const fixture = view.nextOwn!.id;
+    view = step({ kind: 'kickoff', fixture });
+    expect(advanceCareerPlayedLeague(current, clubs, { kind: 'next-decision' })).toBe(current);
+    expect(advanceCareerPlayedLeague(current, clubs, { kind: 'finish' })).toBe(current);
+    while (view.live!.stop) {
+      const stop = view.live!.stop;
+      view = step({ kind: 'match-call', id: stop.id, choice: stop.kind === 'shot' ? 'centre'
+        : stop.kind === 'break' ? 'fast' : round % 2 === 0 ? 'commit' : 'support' });
+      decisions++;
+    }
+    const live = view.live!;
+    expect(view.roundsPlayed).toBe(round - 1);
+    view = step({ kind: 'whistle', fixture });
+    expect(view.roundsPlayed).toBe(round);
+    expect(view.rounds[round - 1].matches.find(m => m.id === fixture)?.goals).toEqual(live.goals);
+    if (round === 1 || round === 38) {
+      const book = view.book!.fixture(fixture)!;
+      expect(book.goals.map(g => g.minute)).toEqual(live.goals.map(g => g.minute));
+      expect(book.halfTime).toEqual(['home', 'away'].map(side => live.goals.filter(g => g.side === side && g.minute <= 45).length));
+      expect(view.book!.leaders().matches).toBe(10 * round);
+    }
+  }
+  expect(decisions).toBeGreaterThan(5);
+  while (view.tiebreak) view = step({ kind: 'tiebreak', id: view.tiebreak.id });
+  const saved = reload(seeded(19, () => advanceCareerPlayedLeague(current, clubs, { kind: 'finish' })).value);
+  const row = saved.seasons.at(-1)!;
+  expect(row.leagueApps).toBe(view.stats.apps);
+  expect(row.goals).toBe(baseline.otherGoals + view.stats.goals);
+  expect(row.assists).toBe(baseline.otherAssists + view.stats.assists);
+  expect(row.leagueFinish).toBe(view.ownPlace);
+  expect(saved.contractYearsLeft).toBe(Math.max(0, original.contractYearsLeft - 1));
+  expect(playedLeagueView(readCareerPlayedLeague(row)!)!.rounds).toEqual(view.rounds);
+  expect(advanceCareerPlayedLeague(saved, clubs, { kind: 'finish' })).toBe(saved);
+}, 120000);
 
 it('opens a saved preparation chapter only in a flagged played season and waits for a choice', () => {
   const ordinary = begin(signed);

@@ -37,7 +37,7 @@ import {
   canOfferShieldKick, openingKickCompetition, canRecoverPendingShieldKick, readPendingShieldKick, resolvePendingShieldKick,
   canOfferContinentalFinal, canRecoverPendingContinentalFinal, readPendingContinentalFinal,
   resolvePendingContinentalFinal, readContinentalFinalKick,
-  advanceCareerPlayedLeague, canOfferPlayedLeague, readPendingPlayedLeague, type PlayedCareerAction,
+  advanceCareerPlayedLeague, canOfferPlayedLeague, careerPlayedDivision, readPendingPlayedLeague, type PlayedCareerAction,
   setCupFirstRotation,
   dismissSummary, stayAtClub, signExtension, requestTransferDecision, applyEventChoice,
   dismissDebut, dismissWorldCup, retireFromInternational, dismissRivalryEvent,
@@ -1015,6 +1015,13 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
   // on this visit. This is transient and independent of the player's save.
   const lastStep = useRef<SoccerProgressStep | null>(null);
   const [admittedSave, setAdmittedSave] = useState(false);
+  const retryLeagueSave = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (playedLeague && saveFailed && !saveMoved) {
+      retryLeagueSave.current?.focus({ preventScroll: true });
+      retryLeagueSave.current?.scrollIntoView?.({ block: 'center' });
+    }
+  }, [playedLeague, saveFailed, saveMoved]);
   useLayoutEffect(() => {
     if (!career) return;
     return registerSoccerProgressReport(() => ({
@@ -1177,7 +1184,8 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     const saved = acknowledgedCareer.current;
     if (!saved || saved.career !== career) return;
     if (!sourceIsCurrent(saved)) { setRawMoved(true); return; }
-    lastStep.current = 'leagueStep';
+    lastStep.current = action.kind === 'kickoff' ? 'kickoff' : action.kind === 'match-call' ? 'matchCall'
+      : action.kind === 'whistle' ? 'whistle' : 'leagueStep';
     const next = advanceCareerPlayedLeague(career, clubs, action);
     if (next === career) return;
     matchDecisionPress.current = career;
@@ -1742,7 +1750,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
               <p className="flex-1">{migrationCopyFailed
                 ? 'We couldn’t keep a backup before updating this career. Your original save is still here. Free up some space, then try again.'
                 : 'Your latest progress could not be saved. Keep this tab open, then try again.'}</p>
-              <Button variant="outline" className="mt-2 min-h-11 shrink-0 sm:mt-0" onClick={saveCurrentCareer}>Retry save</Button>
+              <Button ref={retryLeagueSave} variant="outline" className="mt-2 min-h-11 shrink-0 sm:mt-0" onClick={saveCurrentCareer}>Retry save</Button>
             </div>
           )}
           {restoredSave.unsupported && (
@@ -1821,6 +1829,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
               disabled={saveMoved || saveFailed || !admittedSave} onResolve={handleResolveContinentalFinal} />
           ) : career.phase === 'played_league' ? (
             playedLeague ? <PlayedLeagueSeason view={playedLeague} disabled={saveMoved || saveFailed || !admittedSave}
+              onLive={handlePlayedLeagueAction}
               onAdvance={() => handlePlayedLeagueAction({ kind: 'round' })}
               onNextDecision={() => handlePlayedLeagueAction({ kind: 'next-decision' })}
               onPrepare={choice => handlePlayedLeagueAction({ kind: 'prepare', choice })}
@@ -3698,8 +3707,9 @@ function GameScreen({ career, clubs, resumeGame, onRecoverDecision, onNextSeason
      pressed, so the overlay opens on exactly the row that press added;
      watchRow is a season opened from the summary card. Page state only. */
   const [centreFor, setCentreFor] = useState<number | null>(null);
-  const playedLeagueAvailable = canOfferPlayedLeague(career, clubs);
-  const playedLeaguePreferred = playedLeagueAvailable && career.preferPlayedLeague === true;
+  const playedDivision = careerPlayedDivision(career, clubs);
+  const premier = playedDivision === 'Premier League';
+  const playedLeaguePreferred = !!playedDivision && career.preferPlayedLeague === true;
   const [watchRow, setWatchRow] = useState<SeasonRecord | null>(null);
   /* Round 1046: the list of seasons he can watch again, opened from Latest Events */
   const [replaysOpen, setReplaysOpen] = useState(false);
@@ -3987,12 +3997,12 @@ function GameScreen({ career, clubs, resumeGame, onRecoverDecision, onNextSeason
       {canOfferShieldKick(career) && <ShieldKickOffer german={openingKickCompetition(career) === 'german-supercup'} onStart={onPlayShieldKick} />}
       <TournamentRoutes career={career} />
       {canOfferContinentalFinal(career) && <ContinentalFinalOffer onStart={onPlayContinentalFinal} />}
-      {playedLeagueAvailable && !playedLeaguePreferred && <PlayedLeagueOffer league="Premier League" roundCount={38}
-        disabled={playedLeagueDisabled} showBook={career.playedLeagueBook === PLAYED_PREMIER_BOOK_V1}
-        showDepth={isPlayedPremierDepth(career.playedLeagueDepth)}
-        showPromotion={career.championshipPromotionRules === CHAMPIONSHIP_PROMOTION_2026}
-        showClubEstimates={career.playedPremierStrength === PREMIER_STRENGTH_V1}
-        showPreparation={career.playedLeaguePreparation === PLAYED_LEAGUE_PREPARATION && !career.playedLeagueCareer}
+      {playedDivision && !playedLeaguePreferred && <PlayedLeagueOffer league={playedDivision} roundCount={premier ? 38 : 46}
+        disabled={playedLeagueDisabled} showBook={premier && career.playedLeagueBook === PLAYED_PREMIER_BOOK_V1}
+        showDepth={premier && isPlayedPremierDepth(career.playedLeagueDepth)}
+        showPromotion={!premier || career.championshipPromotionRules === CHAMPIONSHIP_PROMOTION_2026}
+        showClubEstimates={premier && career.playedPremierStrength === PREMIER_STRENGTH_V1}
+        showPreparation={premier && career.playedLeaguePreparation === PLAYED_LEAGUE_PREPARATION && !career.playedLeagueCareer}
         onStart={onPlayPlayedLeague} />}
       {(career.phase === "playing" || (career.phase !== "retirement_suggestion" && readSoccerFarewell(career))) && <FarewellSeasonCard career={career} onAnnounce={onAnnounceFarewell} />}
       <div data-career-panels="" className="grid grid-cols-1 md:grid-cols-[260px_1fr] gap-3">

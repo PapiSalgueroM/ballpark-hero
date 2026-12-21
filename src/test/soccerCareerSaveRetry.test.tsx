@@ -115,7 +115,14 @@ async function bankSprint(view: ReturnType<typeof render>) {
   await openTraining(view);
   fireEvent.click(view.getByRole('button', { name: /Sprint Burst/ }));
   fireEvent.click(view.getByRole('button', { name: /Tap to start the 5 second sprint/ }));
-  for (let i = 0; i < 25; i++) fireEvent.click(view.getByRole('button', { name: /GO GO GO/ }));
+  // The running track stays mounted. Check the count on every tap without
+  // recalculating accessible names for the entire career screen 25 times.
+  const track = view.getByRole('button', { name: /GO GO GO/ });
+  for (let i = 1; i <= 25; i++) {
+    fireEvent.click(track);
+    expect(track).toBeInTheDocument();
+    expect(track).toHaveTextContent(new RegExp('\\b' + i + 'GO GO GO'));
+  }
   act(() => { vi.advanceTimersByTime(5000); });
   expect(view.container.querySelector('[data-training-score]')).toHaveTextContent('80');
   fireEvent.click(view.getByRole('button', { name: 'Bank the session' }));

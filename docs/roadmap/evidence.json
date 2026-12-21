@@ -9,11 +9,27 @@
   },
   {
     "ids": [
+      "D39.6"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/soccerCareerLiveMatch.test.tsx",
+    "detail": "Choose Play 90 minutes in a played Premier League or modern Championship match in Soccer Career. Switch between 1×, 2× and 4×, pause and jump to an event. Confirm at full time. Test the other competitions and sports."
+  },
+  {
+    "ids": [
+      "D42.3"
+    ],
+    "state": "Partial",
+    "evidence": "scripts/qa/liveLeagueBrowser.mjs",
+    "detail": "In Soccer Career, compare the final live score, goals and assists with the saved fixture after reloading. Open the match rating to review your choices. Verify shot totals, possession and corners separately."
+  },
+  {
+    "ids": [
       "D40.5"
     ],
     "state": "Partial",
     "evidence": "src/test/soccerLiveRating.test.tsx",
-    "detail": "Soccer Career estimates match grades from visible events until the final whistle. Your stats tracks minutes, goals, assists, cards, own goals and the score during the appearance. Shot and possession data, cup playback and other sports remain open."
+    "detail": "In Soccer Career league replay, Your stats tracks minutes, goals, assists, cards, own goals and the score during the appearance. Play 90 minutes uses on-pitch events, decisions and eligible clean sheets to rate the player. Shot and possession data, cup playback and other sports remain open."
   },
   {
     "ids": [
@@ -302,7 +318,7 @@
     ],
     "state": "Partial",
     "evidence": "src/test/clubManagerSpanishPlayoffs.test.ts",
-    "detail": "In new Spanish Club Manager starts the top two in Segunda go up directly. Two semifinals and a final settle the third place. The draw, scores and aggregate survive reload. The review and next league use the actual winner. Other playoff formats remain open."
+    "detail": "In new Spanish Club Manager starts the top two in Segunda go up directly. Two semifinals and a final settle the third place. The draw, scores and aggregate survive reload. The review and next league use the actual winner. In Soccer Career, promotion gaps follow the Championship table. Play 46 matchdays, send third through eighth to the bracket and verify all three arrivals in the Premier League after reloading. Older careers retain their rules. Other playoff formats remain open."
   },
   {
     "ids": [
@@ -346,7 +362,7 @@
     ],
     "state": "Partial",
     "evidence": "src/test/soccerEventSteps.test.tsx",
-    "detail": "Soccer Career league playback can start paused. Step to the next event minute, stopping before an unresolved decision. The same minute can contain several events. Check more competitions and sports."
+    "detail": "Soccer Career league playback can start paused. Step to the next event minute, stopping before an unresolved decision. The same minute can contain several events. Play 90 minutes also waits for a half-time restart and saves each decision before play continues. Check more competitions and sports."
   },
   {
     "ids": [
@@ -687,7 +703,7 @@
     ],
     "state": "Partial",
     "evidence": "scripts/qa/careerCupDefenceAudit.mjs",
-    "detail": "Soccer Career checks the prior European final, the played Premier League table and recorded top-flight champions. The current team, transfers and loans use the same rules. Across 600 ten-season paths, 497 holders entered, including 62 otherwise excluded by the draw. Only the played English top flight supplies a full order. A separate Club Manager audit followed English champions, FA Cup winners and a runner-up after a double into the Community Shield. Two 2029 Club World Cup draws retained 63 matches each on reload. Other leagues, editions, associations and qualification paths still need coverage."
+    "detail": "Soccer Career checks the prior European final, the played Premier League table and recorded top-flight champions. The current team, transfers and loans use the same rules. Across 600 ten-season paths, 497 holders entered, including 62 otherwise excluded by the draw. Only the played English top flight supplies a full order for European qualification. A separate Club Manager audit followed English champions, FA Cup winners and a runner-up after a double into the Community Shield. Two 2029 Club World Cup draws retained 63 matches each on reload. Other leagues, editions, associations and qualification paths still need coverage."
   },
   {
     "ids": [

@@ -7,6 +7,7 @@ import { tournamentReportSummary } from './soccerTournamentReport';
 const steps = {
   fast: 'Advance season', league: 'Start league', continental: 'Start continental final', shield: 'Start opening cup penalty',
   leagueStep: 'Continue league', finalStep: 'Continue continental final', shieldStep: 'Continue opening cup penalty',
+  kickoff: 'Start 90 minutes', matchCall: 'Answer a match decision', whistle: 'Confirm match result',
   recover: 'Recover a decision', event: 'Answer an event', appeal: 'Continue after an appeal',
   cardLoading: 'Load an event card', cardLate: 'Event card timed out', cardFailed: 'Event card failed to load',
   contract: 'Accept a contract', loan: 'Accept a loan', extend: 'Extend contract', request: 'Request transfer',

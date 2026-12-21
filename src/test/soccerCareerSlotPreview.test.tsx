@@ -58,6 +58,29 @@ it('reads only the next dated fixture from an unplayed league without drawing a 
   expect(serializeSoccerCareerSave(career, 1)).toBe(raw);
 });
 
+it('labels live play as interrupted without exposing a goal, score or choice, including before confirmation', async () => {
+  const opening = seeded(1388345438, () => advanceProSeason(signed, clubs, true, false, false, true));
+  const next = readPendingPlayedLeague(opening)!.nextOwn!;
+  let current = advanceCareerPlayedLeague(opening, clubs, { kind: 'kickoff', fixture: next.id });
+  const before = inspectCareerSlot(serializeSoccerCareerSave(current, 1))!;
+  expect(before.fixture).toMatchObject({ interrupted: true, round: 1 });
+  expect(before.last).toBeNull();
+  for (let i = 0; i < 2; i++) {
+    const stop = readPendingPlayedLeague(current)!.live!.stop;
+    if (!stop) break;
+    current = advanceCareerPlayedLeague(current, clubs, { kind: 'match-call', id: stop.id, choice: 'fast' });
+  }
+  expect(readPendingPlayedLeague(current)!.live!.stop).toBeNull();
+  const raw = serializeSoccerCareerSave(current, 1);
+  expect(inspectCareerSlot(raw)).toEqual(before);
+  localStorage.setItem(slots[0].saveKey, raw);
+  render(<MemoryRouter><SoccerCareerSlots slots={slots} backPath="/soccer-career" /></MemoryRouter>);
+  fireEvent.click(screen.getByRole('button', { name: 'Career details for slot 1' }));
+  expect(await screen.findByText('Match in progress', {}, { timeout: 15000 })).toBeVisible();
+  expect(screen.queryByText('Last league match')).toBeNull();
+  expect(localStorage.getItem(slots[0].saveKey)).toBe(raw);
+});
+
 it('shows the completed score and never invents a date for an undated older match', () => {
   const opening = seeded(1388345438, () => advanceProSeason(signed, clubs, true, false, false, true));
   let career = advanceCareerPlayedLeague(opening, clubs, { kind: 'round' });
