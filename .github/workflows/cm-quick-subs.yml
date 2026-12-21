@@ -5,6 +5,10 @@ on:
     paths:
       - .github/workflows/cm-quick-subs.yml
       - src/lib/clubManager.ts
+      - src/lib/clubManagerFinances.ts
+      - src/test/clubManagerTravelForecast.test.ts
+      - src/test/clubManagerHubLines.test.ts
+      - scripts/simClubManagerFinances.mjs
       - src/hooks/useClubManager.ts
       - src/pages/ClubManager.tsx
       - src/components/club-manager/**
@@ -45,7 +49,6 @@ jobs:
       CM_QUICK_SUBS_ARTIFACTS: cm-quick-subs-artifacts/outcomes
       CM_QUICK_SUBS_NATIVE_ARTIFACTS: cm-quick-subs-artifacts/native
       FREE_KICK_FONT_CACHE: cm-quick-subs-artifacts/font-cache
-      CM_SLOTS_ARTIFACTS: cm-quick-subs-artifacts/slots
       CM_SHOOTOUT_ARTIFACTS: cm-quick-subs-artifacts/shootout
     steps:
       - uses: actions/checkout@v4
@@ -81,7 +84,10 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           failed=0
-          for harness in simClubManager simClubManagerCalendar simClubManagerScore simClubManagerSave simClubManagerSlots simClubManagerMeters simClubManagerFacilities simClubManagerStaff simClubManagerFinances simMatchDetail simMatchScreen simLiveMatch simHalftime simCmStoppageTime simCmMatchCentre simCmShootoutOrder simNoDoubleRecord simScoringCoverage simScoreShown simHarnessAnchors; do
+          NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node node_modules/vitest/vitest.mjs run \
+            src/test/clubManagerTravelForecast.test.ts src/test/clubManagerHubLines.test.ts \
+            --maxWorkers=1 --no-file-parallelism 2>&1 | tee cm-quick-subs-artifacts/forecasts.log || failed=1
+          for harness in simClubManager simClubManagerCalendar simClubManagerScore simClubManagerSave simClubManagerMeters simClubManagerFacilities simClubManagerStaff simClubManagerFinances simMatchDetail simMatchScreen simLiveMatch simCmStoppageTime simCmMatchCentre simCmShootoutOrder simNoDoubleRecord simScoringCoverage simScoreShown simHarnessAnchors; do
             ONLY="$harness" node scripts/runAllSims.mjs 2>&1 | tee "cm-quick-subs-artifacts/$harness.log" || failed=1
           done
           for control in noclock bareposs them ragged flat twoengines; do
@@ -163,23 +169,6 @@ jobs:
           assert.equal(hash(copies.baseline428), normal.baselineSourceHash);
           console.log(`CONTROL FIRED: unsetpath changed ${changed} candidate rows, only sections 4 and 5 failed, all actual-main baselines and source bytes held`);
           NODE
-      - name: Saved slots keep their corruption checks
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: |
-          failed=0
-          for control in nopark dupe norollback oldversion leanmore decisioncontent; do
-            set +e
-            SLOTS_CONTROL="$control" NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/simClubManagerSlots.mjs 2>&1 | tee "cm-quick-subs-artifacts/slot-$control.log"
-            status=${PIPESTATUS[0]}
-            set -e
-            if [ "$status" -ne 1 ] || ! grep -q "CONTROL FIRED: SLOTS_CONTROL=$control" "cm-quick-subs-artifacts/slot-$control.log"; then failed=1; fi
-            if [ "$control" = decisioncontent ]; then
-              node -e "const fs=require('fs'),r=JSON.parse(fs.readFileSync(process.argv[1])); if(!r.passed || r.sources.some(s=>!s.held)) process.exit(1)" cm-quick-subs-artifacts/slots/decisioncontent-control.json || failed=1
-            else
-              node -e "const fs=require('fs'),r=JSON.parse(fs.readFileSync(process.argv[1])); if(r.runtimeErrors.length || r.sources.some(s=>!s.held)) process.exit(1)" "cm-quick-subs-artifacts/slots/$control-report.json" || failed=1
-            fi
-          done
-          exit "$failed"
       - name: Every built page and search reader
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
@@ -211,5 +200,66 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: cm-quick-subs-${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 7
+          path: cm-quick-subs-artifacts/
+
+  # The halftime distribution and slot corruption replays run in Node.
+  # Keep the full histories and the original deadline on a separate runner.
+  career-replays:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      SIM_NETWORK: offline
+      CM_SLOTS_ARTIFACTS: cm-quick-subs-artifacts/slots
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install replay dependencies
+        id: install
+        run: |
+          mkdir -p cm-quick-subs-artifacts
+          git rev-parse HEAD > cm-quick-subs-artifacts/source-head.txt
+          git rev-parse HEAD^{tree} > cm-quick-subs-artifacts/source-tree.txt
+          npm ci
+      - name: Season distributions and saved slots
+        run: |
+          failed=0
+          for harness in simClubManagerSlots simHalftime; do
+            ONLY="$harness" node scripts/runAllSims.mjs 2>&1 | tee "cm-quick-subs-artifacts/$harness.log" || failed=1
+          done
+          exit "$failed"
+      - name: Saved slots keep their corruption checks
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          failed=0
+          for control in nopark dupe norollback oldversion leanmore decisioncontent; do
+            set +e
+            SLOTS_CONTROL="$control" NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/simClubManagerSlots.mjs 2>&1 | tee "cm-quick-subs-artifacts/slot-$control.log"
+            status=${PIPESTATUS[0]}
+            set -e
+            if [ "$status" -ne 1 ] || ! grep -q "CONTROL FIRED: SLOTS_CONTROL=$control" "cm-quick-subs-artifacts/slot-$control.log"; then failed=1; fi
+            if [ "$control" = decisioncontent ]; then
+              node -e "const fs=require('fs'),r=JSON.parse(fs.readFileSync(process.argv[1])); if(!r.passed || r.sources.some(s=>!s.held)) process.exit(1)" cm-quick-subs-artifacts/slots/decisioncontent-control.json || failed=1
+            else
+              node -e "const fs=require('fs'),r=JSON.parse(fs.readFileSync(process.argv[1])); if(r.runtimeErrors.length || r.sources.some(s=>!s.held)) process.exit(1)" "cm-quick-subs-artifacts/slots/$control-report.json" || failed=1
+            fi
+          done
+          exit "$failed"
+      - name: Preserve reviewed source bytes
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: git diff --exit-code HEAD -- src/lib/clubManager.ts src/hooks/useClubManager.ts src/pages/ClubManager.tsx src/components/club-manager src/data/gameContent/clubManagement.ts src/pages/WhatsNew.tsx scripts/simCmQuickSubs.mjs scripts/playCmQuickSubs.mjs scripts/simMatchScreen.mjs scripts/simLiveMatch.mjs scripts/simHalftime.mjs scripts/simMatchDetail.mjs scripts/simCmStoppageTime.mjs scripts/simCmMatchCentre.mjs scripts/simCmShootoutOrder.mjs scripts/simClubManagerSlots.mjs
+      - name: Preserve verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cm-quick-subs-replays-${{ github.run_id }}-${{ github.run_attempt }}
           retention-days: 7
           path: cm-quick-subs-artifacts/

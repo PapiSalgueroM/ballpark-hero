@@ -105,7 +105,7 @@ try{for(const width of [320,390,1280])for(const fixture of fixtures){const id=wi
   row.fontsUsed=row.fontResponses.map(asset=>asset.url);
   const consent=page.getByRole('region',{name:'Cookie choices',exact:true});await consent.waitFor();await consent.scrollIntoViewIfNeeded();
   const cookie=await measure('actual-cookie-choice',consent,['[aria-label="Cookie choices"] button:first-of-type','[aria-label="Cookie choices"] button:last-of-type']);
-  await answerConsent(page,{press:activate});await consent.waitFor({state:'hidden'});
+  assert.equal(await answerConsent(page,{press:activate,visibleBanner:consent}),'rejected');await consent.waitFor({state:'hidden'});
   check(await storedConsent(page)==='rejected','Actual essential-only consent saved');
   // The original input remains unversioned. Wait for the first write
   // from the mounted game, then check every byte against the oracle.

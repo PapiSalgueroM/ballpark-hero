@@ -6,6 +6,57 @@ import { keyedRng } from '@/lib/keyedRng';
 afterEach(() => vi.restoreAllMocks());
 
 describe('Club Manager travel forecast', () => {
+  it.each([
+    ['WWWLLLL', false],
+    ['WWWDDLL', true],
+  ] as const)('prices a possible tie separately before the last league game (%s)', (form, drawEnough) => {
+    const rng = vi.spyOn(Math, 'random').mockImplementation(keyedRng('travel-schedule'));
+    const state = startCareer('Manchester City');
+    const initial = state.worldComps!.ucl!;
+    const games = evalWorldComp(state, 'ucl')!.nights.slice(0, 8);
+    const results = (text: string) => Object.fromEntries(games.slice(0, text.length).map((night, i) => {
+      const home = night.fixtures.some(f => f.home === state.clubName);
+      if (text[i] === 'D') return [i, { h: 1, a: 1 }];
+      return [i, home === (text[i] === 'W') ? { h: 3, a: 0 } : { h: 0, a: 3 }];
+    }));
+    const at = (n: number) => state.calendar.findIndex(entry => entry.night?.k === 'ucl' && entry.night.n === n);
+    state.worldComps!.ucl = { ...initial, mine: results(form) };
+    state.week = at(7);
+    const table = evalWorldComp(state, 'ucl')!.table!;
+    expect(table).toHaveLength(36);
+    const share = table.reduce((n, row) => n + row.w + (drawEnough ? row.d : 0), 0) / (36 * 7);
+    const before = JSON.stringify(state);
+    rng.mockClear();
+    const p = projectFinances(state);
+    expect(rng).not.toHaveBeenCalled();
+    expect(JSON.stringify(state)).toBe(before);
+    const gate = p.income.find(row => row.id === 'possibleGate')!;
+    const trip = p.spend.find(row => row.id === 'possibleTrip')!;
+    expect(gate).toMatchObject({ actual: 0, kitty: true });
+    expect(trip).toMatchObject({ actual: 0, kitty: false });
+    expect(p.caveat).toContain(drawEnough ? 'win or draw' : 'A win puts you through');
+    const gates = p.income.filter(row => ['tickets', 'concessions'].includes(row.id));
+    const perHome = gates.reduce((n, row) => n + row.projected - row.actual, 0) / p.homeGamesLeft;
+    expect(Math.abs(gate.projected - perHome * share)).toBeLessThan(0.01);
+    expect(trip.projected).toBeCloseTo(travelCost(state, 'uclGroup') * share, 2);
+    const known = certainFixturesLeft(state);
+    expect(p.homeGamesLeft).toBe(known.home);
+    expect(p.awayTripsLeft).toBe(known.away);
+    const broken = { ...state, calendar: state.calendar.filter((_, i) => i !== at(10)) };
+    for (const other of [broken, { ...state, week: at(8) }]) {
+      expect(projectFinances(other).income.some(line => line.id === 'possibleGate')).toBe(false);
+      expect(projectFinances(other).spend.some(line => line.id === 'possibleTrip')).toBe(false);
+    }
+    state.worldComps!.ucl = { ...initial, mine: results(form + 'W') };
+    state.week = at(8);
+    const settled = projectFinances(state);
+    expect(settled.income.some(line => line.id === 'possibleGate')).toBe(false);
+    expect(settled.spend.some(line => line.id === 'possibleTrip')).toBe(false);
+    expect(certainFixturesLeft(state).euroAway).toBe(1);
+    expect(settled.incomeActual).toBe(p.incomeActual);
+    expect(settled.spendActual).toBe(p.spendActual);
+  });
+
   it.each([true, false])('counts an earned two-leg tie once, including before its draw (qualified %s)', wins => {
     vi.spyOn(Math, 'random').mockImplementation(keyedRng('travel-schedule'));
     const state = startCareer('Manchester City');
