@@ -196,6 +196,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { createGzip } from 'node:zlib';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
@@ -508,7 +509,20 @@ async function attributedAwardsBundle(ROOT) {
   fs.writeFileSync(path.join(ARTIFACTS, 'historical-engine.ts'), authored);
   fs.writeFileSync(path.join(ARTIFACTS, 'controlled-engine.ts'), controlled);
   fs.writeFileSync(path.join(ARTIFACTS, 'attributed-engine.ts'), inverse);
-  return bundleAwardsNight(ROOT, { patches: [...worldTruthWhole, ...TRAIN_OUT.filter(p => p.file !== file), ...patches.filter(p => p.file !== file), { file, from: authored, to: inverse }, { file: NEXT_TEN_WHEEL_FILE, from: wheelAuthored, to: wheelInverse }, { file: VETERAN_PAY_FILE, from: contractsAuthored, to: contractsInverse }, ...chainWhole] });
+  // The pre-development replay drew opponents and offers from 271
+  // generated clubs. The later 308-club table changes those saved identities
+  // even when every draw is identical. Change only this historical bundle.
+  const poolFile = 'src/data/soccerCareerClubPool.ts';
+  const from = fs.readFileSync(path.join(ROOT, poolFile), 'utf8').replaceAll('\r\n', '\n');
+  const to = execFileSync('git', ['show', proof.base.head + ':' + poolFile],
+    { cwd: ROOT, encoding: 'utf8' }).replaceAll('\r\n', '\n');
+  const digest = text => createHash('sha256').update(text).digest('hex');
+  const originalPool = proof.originalSources.find(row => row.relative === poolFile);
+  assert.equal(originalPool?.head, proof.base.head, 'The frozen original loaded its club table');
+  assert.equal(digest(to), originalPool.sha256, 'The historical bundle uses the exact original opponents and offers');
+  assert.notEqual(digest(from), digest(to), 'The two recorded pools must be distinct');
+  proof.clubTable = { file: poolFile, head: proof.base.head, before: digest(from), after: digest(to) };
+  return bundleAwardsNight(ROOT, { patches: [{ file: poolFile, from, to }, ...worldTruthWhole, ...TRAIN_OUT.filter(p => p.file !== file), ...patches.filter(p => p.file !== file), { file, from: authored, to: inverse }, { file: NEXT_TEN_WHEEL_FILE, from: wheelAuthored, to: wheelInverse }, { file: VETERAN_PAY_FILE, from: contractsAuthored, to: contractsInverse }, ...chainWhole] });
 }
 
 /* Observe assignments of the probe's existing seeded generators. A wrapper

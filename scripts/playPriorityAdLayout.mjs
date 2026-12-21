@@ -253,6 +253,8 @@ async function navigation() {
     const home = await requested(page);
     await page.locator('a[href="/soccer-career"]:visible').first().click();
     await page.waitForURL(url => url.pathname === '/soccer-career');
+    await page.locator('[data-home-content]').waitFor({ state: 'detached' });
+    await page.locator('[data-playable-route]').waitFor({ state: 'attached' });
     const game = await requested(page, home);
     // React Router also receives equivalent slash spellings from browser history.
     await page.evaluate(() => {
@@ -262,6 +264,10 @@ async function navigation() {
     await requested(page, home, true);
     await page.goBack();
     await page.waitForURL(url => url.pathname === '/');
+    // History changes before React replaces the prior footer. Measure
+    // Home only after both its board and the new footer are mounted.
+    await page.locator('[data-home-content]').waitFor({ state: 'attached' });
+    await page.locator('[data-playable-route]').waitFor({ state: 'detached' });
     const back = await requested(page, home + game);
     console.log('Home, game and Back: one publisher per document, slot requests ' + [home, game, back].join(', '));
   } finally { await ctx.close(); }

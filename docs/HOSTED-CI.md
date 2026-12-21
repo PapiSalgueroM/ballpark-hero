@@ -1,5 +1,55 @@
 # Hosted workflow review
 
+## 21 December 2026, 12:02 UTC
+
+- [PR #1255 at a8598e57c](https://github.com/PapiSalgueroM/ballpark-hero/commit/a8598e57c366589178ffa97202cb1a6f8e841c7e) had 38 runs, 21 queued, 2 pending, 8 in progress, 5 passed, 2 failed.
+- [PR #1256 at c6de47fa3](https://github.com/PapiSalgueroM/ballpark-hero/commit/c6de47fa3724ee01ba44308e2f81760f7c9fcc90) had 39 runs, 28 queued, 5 passed, 3 in progress, 3 failed.
+
+Each result belongs to its listed commit. Pending jobs and local passes do not establish a hosted pass. See the [US replay investigation](US-CAREER-REPLAY.md) for both generations.
+
+| Workflow | #1255 | #1256 | Investigation |
+| --- | --- | --- | --- |
+| Boxing show cash forecast | No run | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788359565) |  |
+| Buzzer contest recap verification | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788304969) | [in progress](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788359353) |  |
+| Cage Clash verification | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788305127) | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788359573) |  |
+| Career Agent Destination Brief | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788305142) | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788358748) |  |
+| Career Press and Market decisions | [in progress](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788304560) | [failure](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788358718) | On #1256, 33 of 54 paths passed. In 12 paths the 320px guide covered the consent buttons. Scroll the button row into view before measuring both targets. In nine soccer paths only the leading two ballot scores differed. The optimized bundle removed the unused rival draws. Check the draw values in the game so the build keeps the random sequence. Preserve all save and draw checks. |
+| Career appearance verification | [pending](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788304988) | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788359581) |  |
+| Career decision outcome verification | [in progress](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788304754) | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788359430) |  |
+| Career entry guide verification | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788304675) | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788359371) |  |
+| Career gameplay programmes | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788304666) | [failure](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788359432) | The original copied set-piece fault hit a null plan before its assertion. The US copy also lacked three imports, and an absent bonus result caused a TypeError. Resolve the real dependencies and assert the initial data. The separate cup stream control intentionally changed 2,313 draws and failed section 1 as required. |
+| Career practice lifecycle | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788304616) | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788359660) |  |
+| Career season review verification | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788305095) | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788359584) |  |
+| Club Manager quick sim substitutions | [in progress](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788304961) | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788359382) |  |
+| Club Manager world roster continuity | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788305018) | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788358709) |  |
+| Four career practice verification | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788304519) | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788359574) |  |
+| Four career prospect verification | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788304515) | [in progress](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788359465) |  |
+| Game desktop side rails | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788305121) | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788359547) | Both prior local builds removed the backup marker on an equivalent slash address. The feedback build now keeps the same three placements, with the Back test waiting for Home to replace the game before checking its fresh footer. |
+| Game picks verification | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788304932) | [in progress](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788359377) |  |
+| Home launch deck verification | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788305098) | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788359311) |  |
+| Home search failure recovery | [in progress](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788304916) | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788359367) |  |
+| Large number display | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788305184) | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788359340) |  |
+| MMA promotion verification | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788304596) | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788359386) |  |
+| Manager World Save Size Diagnostic | [pending](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788305067) | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788359560) |  |
+| Manager appeal isolation | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788305152) | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788359471) |  |
+| Manager genuine press coverage | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788304977) | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788359333) | The older engine branch compared all later features with a single original PR. Run its original tree and integrated checks separately. Both current press sections and the original section have the same hash. |
+| Manager match plans | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788304599) | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788359210) |  |
+| Manager world browser | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788305020) | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788358867) |  |
+| NBA shared season | [in progress](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788304634) | No run |  |
+| NHL waiver verification | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788304631) | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788359303) |  |
+| Rugby League review verification | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788304983) | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788359095) |  |
+| Soccer Agent Review | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788304587) | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788359437) |  |
+| Soccer Farewell Season | [failure](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788305097) | [failure](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788359650) | The app enables in-season ratings at announcement time. The oracle omitted that field. Matching the action call reproduced all 36 confirmation saves across the two branches including the resumed suggestion year. The full farewell journeys still need a hosted pass. |
+| Soccer International Return | [failure](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788304780) | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788359627) | The first action now passes. The next-season oracle omitted the in-season rating option used by the live page. After passing the same option, all 12 hosted season saves matched byte for byte. Original timeout and assertions retained. |
+| Soccer Results Layout | [in progress](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788304859) | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788358692) |  |
+| Soccer career hub grid | [in progress](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788305024) | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788359665) | Every historical draw matched. In 355 of 10,553 saves the club pool changed a cup opponent or a transfer offer. Load the exact original generated table for the attributed replay only. A full rerun remains open. |
+| Soccer career save retry | [in progress](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788304966) | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788359423) |  |
+| Soccer offer review | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788304699) | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788359722) |  |
+| Soccer veteran contract talks | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788304945) | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788359447) |  |
+| Soccer veteran transfer terms | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788305069) | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788358803) |  |
+| Sport hub experience verification | No run | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788358739) |  |
+| US career save recovery | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788304950) | [queued](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50788359234) |  |
+
 ## 21 December 2026, 11:13 UTC
 
 - [PR #1255 at 1c89731dd](https://github.com/PapiSalgueroM/ballpark-hero/commit/1c89731dd6381e61fcbe36f15df3d6f316710fca) had 38 runs, 21 queued, 9 failed, 6 in progress, 2 passed.

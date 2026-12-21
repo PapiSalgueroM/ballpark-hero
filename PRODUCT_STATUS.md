@@ -17,13 +17,29 @@ Run `python3 scripts/sportStatus.py --check` each batch. The [count](scripts/spo
 
 Verified requires all eleven section 34.6 checks, including release evidence for the actual report. Soccer must also meet chapter 19 and sections 34.2 through 34.4. Basketball needs chapter 22 and X035 through X041. Pro football needs chapter 20 and X042 through X049. College football needs chapter 21 and X050 through X053.
 
-**Next action** Inspect both new GitHub runs for the shared match-screen anchor, then compare the 54 Press and Market journeys and the 12-case soccer save suites to their original draw and byte assertions. Check slash-only ad navigation in the full hosted layout suite and run all programme faults together. Keep soccer acceptance and publication evidence open until Step 0 clears.
+**Next action** Check the new GitHub heads. Compare saved bytes and draw logs for the remaining farewell, international and market failures. Finish the 54 Press and Market journeys, the desktop ad matrix, the corrected historical awards replay and the brand replay. Resolve every hosted failure before moving to soccer acceptance.
 
 ## Hosted CI repair
 
 See the [workflow and job inventory](docs/HOSTED-CI.md) and the [US career replay investigation](docs/US-CAREER-REPLAY.md). The original reference remains in force. Both branches still have failing checks. Counts above are unchanged.
 
 ### Latest local checks
+
+#### 21 December, batch 8
+
+- [x] The full feedback source scan parsed 1,122 drivers, found 285 with multiline source matches and checked 376 normalized reads. The old match-screen read failed in the negative check on each branch.
+- [x] Keep Playing on the feedback branch passed 1,503 checks. All 22 older careers with gaps kept their existing rows. The engine branch also passed the scoring-record suite.
+- [x] Rebuilt the feedback app. In the local Home to Soccer Career to Back journey with publisher traffic blocked, each page had three eligible units. Adding a trailing slash kept the game at six cumulative requests. Back reached nine. On return the Home footer had no unit before scrolling.
+- [x] Replayed all 36 farewell announcements across both branches and 12 International Return seasons from the feedback branch in Chromium using the hosted artifacts. All 48 saves matched exactly with the in-season rating settings used by the actual app. Keep the first-load, confirmation, next-year and later career checks separate.
+- [x] Four delayed-response checks on each branch finished all eight requests before disposal. Both consent choices returned focus to the reading region at 320, 390 and 1280 pixels with the expected stored choices in a component browser test.
+- [ ] The seven-path market diagnostic on the earlier build passed six journeys. One extension path timed out waiting for guide focus. Editing the consent component during that diagnostic also triggered the source guard. Run the whole unchanged build through all 54 journeys.
+- [x] Both branches ran the same six files together. Each passed 229 tests with the existing budgets. The first help test had taken 5.79 seconds before waiting for the portal to attach. It took 0.91 and 1.03 seconds with the new setup. The two long career simulations were paused while these files ran and resumed afterward.
+- [x] Reinstalled the locked packages after starting a setup command during local verification. The setup interrupted a programme fault pass and two career checks. The package files did not change. Both branches then passed all 229 tests together again. The three simulation checks need a clean completion.
+- [x] On both branches the exact manager press sample and thresholds matched the original. Both retained the veteran driver hashes and the fourteen added lines. The original US replay hash is unchanged.
+- [x] All 10,553 saved steps were compared in the engine awards run. All differences across 355 steps were cup opponents or transfer offer clubs. The older awards replay now loads the exact generated club table from its original commit and checks its hash. The integrated game still uses its full pool.
+- [x] The combined feedback run caught all 21 deliberate faults with real assertions. Ten soccer and six US decisions, two interface changes and three wheel changes failed as intended. The test copies now load the original dependencies. The saved corner duty and bonus decision are asserted before reading them.
+- [ ] Run all 54 market paths after the small-screen and rival draw fixes. Check the optimized code, saved ballot and random draws. Run the complete awards comparison with its original club pool, including the original, current and integrated comparisons.
+- [ ] Confirm the full hosted workflows. All original time budgets remain unchanged.
 
 #### 21 December, batch 7
 
@@ -729,7 +745,8 @@ The following suites cover 315 distinct Vitest cases in 30 files across the two 
 
 ## Release and next work
 
-1. Keep the admin backlog first. Verify relay delivery and privacy on a nonproduction deployment. Apply `20261220092801_admin_report_review.sql`, `20261220105501_report_reopen.sql` and `20261220113001_report_references.sql` in that order in a test database. Exercise administrator and ordinary account access and repeat reopens. Use the pre-migration UI if the new schema is unavailable.
-2. Continue Soccer Career with award fairness, save recovery, cup playback, player development and match decisions, then Club Manager with board goals, contract costs, form history, squad decisions and historical data.
-3. Improve shared navigation, accessibility, performance and visual identity while preserving URLs and existing ad, analytics and consent paths. Prove a complete player and management career in one additional sport before extending shared systems across the portfolio. Retain each quick game's pace.
-4. Follow [project release notes](docs/PROJECT-STATE.md) for the pending functions, score migrations and daily game cutover. Historical Soccer Career rescaling requires the exact UTC publication time of Release D. A Git commit time is insufficient. Leave scores and stored careers intact pending that check. No production rollout is authorized by a local pass.
+1. Resolve every hosted failure on both current commits before starting soccer acceptance. Preserve historical comparisons, negative controls and existing test limits.
+2. Keep the original player reports open for published verification. Check relay delivery and privacy on a nonproduction deployment. Only with explicit approval, apply `20261220092801_admin_report_review.sql`, `20261220105501_report_reopen.sql` and `20261220113001_report_references.sql` in that order in a test database. Exercise administrator and ordinary account access and repeat reopens. Use the pre-migration UI if the new schema is unavailable.
+3. Finish Soccer Career and Club Manager under chapter 19 and sections 34.2 through 34.6. Check live leagues outside the top two English divisions, playable cup matches, long careers, award fairness, historical data, save recovery and the remaining tracker rows.
+4. Extract only saves, clock, events and rule checks needed for basketball. After soccer clears every gate, finish basketball, pro football and college football in order. Preserve existing URLs, ads, analytics, consent and saves. Keep new features in other sports and the life layer on hold.
+5. Follow [project release notes](docs/PROJECT-STATE.md) for the pending functions, score migrations and daily game cutover. Historical Soccer Career rescaling requires the exact UTC publication time of Release D. A Git commit time is insufficient. Leave scores and stored careers intact pending that check. No production rollout is authorized by a local pass.

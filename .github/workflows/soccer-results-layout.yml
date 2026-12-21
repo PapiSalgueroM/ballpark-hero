@@ -2,6 +2,7 @@ name: Soccer Results Layout
 on:
   pull_request:
     paths:
+      - scripts/lib/closeCareerContext.mjs
       - .github/workflows/soccer-results-layout.yml
       - src/pages/SoccerCareer.tsx
       - src/components/soccer-career/InternationalPanel.tsx

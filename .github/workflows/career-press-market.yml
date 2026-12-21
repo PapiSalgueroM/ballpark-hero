@@ -15,6 +15,9 @@ on:
       - src/components/us-career/Market*
       - src/test/usCareerMarket*
       - scripts/*CareerPressMarket.mjs
+      - scripts/lib/closeCareerContext.mjs
+      - scripts/lib/prepareCareerActivity.mjs
+      - scripts/qa/checkCareerContextClose.mjs
       - scripts/qa/careerPressMarketKit.mjs
       - scripts/qa/soccerSeasonReference.mjs
       - scripts/qa/checkCareerPressMarket.mjs
@@ -98,6 +101,12 @@ jobs:
         run: |
           NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/simCareerPressMarket.mjs 2>&1 | tee career-press-market-artifacts/outcomes.log
           node scripts/qa/checkCareerPressMarket.mjs outcomes
+      - name: Check a delayed local response during browser shutdown
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 3
+        run: |
+          set -euo pipefail
+          node scripts/qa/checkCareerContextClose.mjs 2>&1 | tee career-press-market-artifacts/context-close.log
       - name: Actual production Press and contract journeys
         if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.outcomes.outcome == 'success' }}
         run: |
