@@ -2,6 +2,23 @@
 
 Updated 21 December 2026. Work is in progress on [player feedback and careers](https://github.com/PapiSalgueroM/ballpark-hero/pull/1255) and [the career engine](https://github.com/PapiSalgueroM/ballpark-hero/pull/1256). No production release, migration or change to a live report is included in this checkpoint.
 
+## Current order and sport counts
+
+Hosted CI comes first. Then finish soccer, basketball, pro football and college football in that order. Work on other sports and the life layer is limited to bug fixes and blockers for these sports. No release, migration or destructive changes without owner approval.
+
+| Sport | Verified | Partial | Review | Missing |
+| --- | ---: | ---: | ---: | ---: |
+| Soccer | 0 | 122 | 701 | 0 |
+| Basketball | 0 | 11 | 789 | 0 |
+| Pro football | 0 | 11 | 798 | 0 |
+| College football | 0 | 9 | 744 | 0 |
+
+Run `python3 scripts/sportStatus.py --check` each batch. The [count](scripts/sportStatus.py) includes common December rows in each sport and the sport's own D and X groups. Consolidated rows count once per sport. These totals overlap. Shared admin evidence applies across sports. Local tests count as Partial. Unexamined rows stay in Review until checked, so zero confirmed Missing rows does not establish full coverage. The linked August requirements and chapter acceptance criteria remain mandatory.
+
+Verified requires all eleven section 34.6 checks, including release evidence for the actual report. Soccer must also meet chapter 19 and sections 34.2 through 34.4. Basketball needs chapter 22 and X035 through X041. Pro football needs chapter 20 and X042 through X049. College football needs chapter 21 and X050 through X053.
+
+**Next action** Capture the new hosted jobs for the feedback branch and the current career branch. Trace each US replay against the immutable original and record the first differing fields, decision and subsequent path length for NFL 10, NBA 20, MLB 10 and NHL 12. Preserve the existing baselines, assertions and failing history. Diagnose each remaining workflow against the commit it ran.
+
 ## Product scope and evidence
 
 The [combined roadmap](docs/IMPLEMENTATION-ROADMAP.md) uses December as the primary specification. Preserve all additional requirements and examples in [August](docs/MASTER-BUILD-SPEC-2026-08.md). The [previous checklist](docs/MASTER-PROGRESS.md) retains earlier assessments. Verify each one against the running product and the current code before counting it as complete.
@@ -43,6 +60,36 @@ The separate review of all 219 open reports records 57 proposed changes, 50 with
 - [x] **Linked duplicates** keep both submissions, notes and private threads. Search for an original across games, confirm the link and follow it from either report. The database rejects cycles and chains. Reopening detaches the link and logs the change. Existing unlinked duplicates stay intact.
 - [x] **Build verification** records the release or commit entered by a reviewer. Search finds the label. A new fix, reopening or withdrawn verification clears the current label and retains the private history. Older verifications have no inferred label. The field cannot authenticate which build ran in a browser.
 - [ ] Reproduce outstanding device, progression, competition, player data and rejected answer cases. Verify individual fixes against a published build. Check duplicate handling and release labels with a real team on a staging deployment. Reconcile remaining reports with verified data sources. Keep raw messages, contact details and report links private.
+
+## Former clubs and the Golden Boot
+
+- [x] The [live match simulation](scripts/simLiveMatch.mjs) now captures the opponent before signing a player in the selected year. Moving a career forward three years for generated squads can change its next cup tie. In the first run Napoli was facing Monza while the test was signing a Real Madrid player. Both the preview and the match reports must keep the correct pairing.
+- [x] Eight test signings had earlier goals on the rival club’s books. Before kickoff and after both live and quick play, each prior total stayed unchanged. Full boards kept the old goals where earned. Estimated rivals and fresh scorer races excluded the new signing. The simulator checked 41 generated fixtures with 23 real and 18 generated players, plus two real openers. One opponent had no roster.
+- [x] The unmodified engine passed all ten sections. Two copied faults failed only the transfer checks. Giving an earlier stint an extra goal showed four for Arsenal where three were recorded. Emptying the squad name check let a player appear for the former club again. The engine source matched before and after each test.
+- [ ] This test puts players directly into a squad. Check completed deals in the transfer market and the published save from the original report. The previous Quick Sim workflow also reported differences in match controls and a missing historical shootout artifact.
+
+## Club Manager payroll checks
+
+- [x] The [staff](scripts/simClubManagerStaff.mjs) and [finance](scripts/simClubManagerFinances.mjs) checks now count regular weeks on the calendar independently of the ledger. Additional tournament nights can generate gate receipts or travel costs within a week. They do not create another salary payment. The game’s payment rules are unchanged.
+- [x] All eight staff checks passed. The simulation covered 857 starting clubs. Napoli played through 71 entries including 17 extra nights. Its 54 payments totaled £7.236m, matching the staff contracts. An older save without staff data completed a season, and 13 damaged staff records were repaired.
+- [x] All 383 weekly projections and eight closed ledgers reconciled. Seven managers reached the last day and the final projections matched the accounts. One was dismissed early. The cash changes for Real Madrid, Manchester City, Brentford and Napoli agreed with the amounts paid to or from the transfer budget.
+- [x] In the separate forecast sample, 33 of 36 seasons reached the final day. All 33 offered a gate comparison at payroll weeks two and five. The 90th percentile change was 0.4% against a 1% limit. Nine damaged books were repaired and a legacy save charged 54 weeks, 21 gates and 20 trips.
+- [x] A separate attendance comparison covered 28 seasons with two skipped. The expected crowd differed from actual attendance by 1.6% at the median absolute error and 4.5% at the 90th percentile.
+- [ ] Three accuracy checks still fail. Median absolute spending errors at weeks five and 15 were 0.645% and 0.559% against a 0.5% limit. Week 30 income error reached 10.303% at the 90th percentile against a 10% limit. All original thresholds remain in force. The tests sampled 33 forecasts in week five, 27 in week 15 and 33 in week 30.
+- [x] Replayed those 93 forecasts locally by line item. Every player wage estimate came within £10,000 of the final figure. Week five travel was low in 31 of 33 seasons. Staff costs were high by more than £10,000 in 16. For Manchester City on stream 1010 the desk counted 24 home and 23 away fixtures. The club finished with 27 home and 26 away. Staff fell from £181,000 per week to £137,000. The £940,000 staff overestimate partly offset £1.44m of extra travel.
+- [ ] Account for uncertainty in later draws and staff departures. Preserve the separate cost of confirmed fixtures, explain any estimates and verify results against additional seasons. The estimates must never pay out money or charge a trip before the game.
+
+## Practice rewards and season history
+
+- [x] [Career Log](src/components/us-career/CareerSeasonReview.tsx) brings a saved season's awards and team result into view when the overview fits. A player with a long history still sees the heading. Other games keep their previous scroll behavior. A prior browser report showed the NBA awards ending at 744 pixels on a 720 pixel display and the retired NFL awards ending at 908 on an 844 pixel display.
+- [x] The old [scroll simulation](scripts/simRevealScroll.mjs) could mistake “Your next season” for a button on a contract screen and count privacy controls as gameplay. The test now waits for an enabled Next Year button, verifies each of three saved academy years and checks the move into first contracts. It waits for animation frames and five stable scroll readings. The local 390 by 844 run blocked external requests. Of 50 presses across five games, eight restored a hidden or partly visible panel. Each ended 12 pixels below the top. The middle academy year kept the page still. Copied faults suppressing storage and scrolling both failed as expected.
+- [x] All 25 existing season review tests passed. The six [visibility checks](src/test/careerReviewVisibility.test.tsx) cover a partially visible card, a long panel, the default behavior, reduced motion, a fixed action bar and unmount. The first run used a browser rectangle constructor unavailable in the test environment. The replacement supplies the same measured dimensions.
+- [x] [Season review verification](scripts/qa/careerSeasonReview1008.mjs) now checks the NFL fixture's saved 4123 passing yards and the displayed 4,123. A national team invitation can precede the NBA summer event. The 320 pixel test declined the 2035 invitation, verified the existing season and queue, opened the Career Log, returned to the same choice and finished all three decisions. The career retained four seasons and recorded one activity.
+- [x] All 16 NBA, NFL, MLB and NHL browser cases passed across touch, mouse and keyboard. The 390 pixel MLB test initially timed out opening Career Log and passed alone on the same build with the same 15 second limit. The 380 steps included 52 saved overviews. All 52 kept the Back button and last award in view. The NBA example ended at 707 pixels after a 37 pixel scroll. The retired NFL example ended at 583 pixels. Four deliberate layout faults were detected. No review submitted a score. External requests were intercepted locally.
+- [x] Both TypeScript 5.8 and the native compiler passed for the combined changes. The native check included 284 files and their dependencies. TypeScript 5.8 also passed separately for the final visibility test and hook. The duplicate full check was stopped after that. Lint found no warnings in the five checked files. The production build and page checks passed again.
+- [x] Across five suites, 86 tests passed for season rewards, free practice, pause, resume, focus and cancellation. Soccer Career, NBA and NFL allow another run after banking. MLB and NHL still lock the session.
+- [x] The [practice test](scripts/qa/careerPractice1076.mjs) reopens a banked session, earns another 80 with 25 more taps and verifies that the second effort cannot be banked. All nine combinations of sport and input passed using a local Chromium copy with a virtual display. The run used touch at 320 and 390 pixels and keyboard input at 1,280 pixels. Each case recorded one reward callback. All 27 changes to the size or position of a control or feedback were caught and reversed. The mounted test keeps its own state in memory. The separate career board tests check saved data.
+- [ ] Verify the hosted runs and released site. The practice workflow also compares game files with the historical commit `eeedbf433`. The previous revision failed that comparison. The historical check is unchanged.
 
 ## Soccer Career live league matches
 

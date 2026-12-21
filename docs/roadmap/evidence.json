@@ -210,7 +210,7 @@
     ],
     "state": "Partial",
     "evidence": "src/test/soccerBallonHistory.test.tsx",
-    "detail": "The Soccer Career Trophy Cabinet preserves completed votes for winners, other finalists and missed shortlists. Old results stay intact without inventing missing nominees. Tests include 31 seasons and both save formats. In 96 careers all 1,825 ballots and ten finalists per ballot matched after a compact save and reload. A separate score calculation verified 720 votes including 29 fourth places. All six players who led every rival in goals, assists and title count won. Reconcile the other awards and retirement totals. Players can test extra goals and assists while holding position score and honours fixed. All 6,718 finalist comparisons produced the smallest whole increase needed to lead, including ties and role scores. No projection changes the saved finish."
+    "detail": "The Soccer Career Trophy Cabinet preserves completed votes for winners, other finalists and missed shortlists. Old results stay intact without inventing missing nominees. Tests include 31 seasons and both save formats. In 96 careers all 1,825 ballots and ten finalists per ballot matched after a compact save and reload. A separate score calculation verified 720 votes including 29 fourth places. All six players who led every rival in goals, assists and title count won. Reconcile the other awards and retirement totals. Players can test extra goals and assists while holding position score and honours fixed. All 6,718 finalist comparisons produced the smallest whole increase needed to lead, including ties and role scores. No projection changes the saved finish. In NBA, NFL, MLB and NHL My Career, open a season in Career Log to see its saved awards and team result together when the overview fits. Check active and retired careers."
   },
   {
     "ids": [
@@ -308,7 +308,7 @@
     ],
     "state": "Partial",
     "evidence": "src/test/usCareerFreePractice.test.tsx",
-    "detail": "After the season reward, NBA and NFL let players retry all four drills. Tests confirmed no extra reward, career write or change to the career random sequence. MLB and NHL currently close the drills. Verify weekly limits and the individual soccer drills separately."
+    "detail": "After the season reward, NBA and NFL let players retry all four drills. Soccer Career allows free runs of the four classic drills too. Tests covered another 80-point score, no extra reward, saved career integrity and random draws. MLB and NHL still close the drills. Verify weekly limits and the remaining position-specific drills."
   },
   {
     "ids": [

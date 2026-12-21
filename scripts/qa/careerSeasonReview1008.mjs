@@ -143,6 +143,12 @@ try {
   browser = await chromium.launch({ headless: true });
   for (const profile of profiles) for (const [sportIndex, slug] of ['nba', 'nfl', 'mlb', 'nhl'].entries()) {
     const fixture = reviewFixtures.find(f => f.slug === slug && f.pos === profile.positions[sportIndex]);
+    const regular = { ...fixture.regular };
+    if (slug === 'nfl' && fixture.pos === 'QB') {
+      assert.equal(fixture.fields.passYds, 4123);
+      assert.equal(regular['Passing yards'], '4123');
+      regular['Passing yards'] = '4,123';
+    }
     const sport = reviewSports[slug], career = makeReviewCareer(fixture), bytes = reviewSave(career);
     const id = `${slug}-${fixture.pos}-${profile.width}-${profile.input}-${profile.theme}${profile.reduced ? '-reduced' : ''}`;
     const result = { id, route: `/${sport.gameSlug}`, viewport: { width: profile.width, height: profile.height }, steps: [], screenshots: [], pageErrors: [], consoleErrors: [], localFailures: [], fontFailures: [], fontRequests: [], scoreWrites: [], eventSetupWrites: [], outbound: [] };
@@ -253,7 +259,7 @@ try {
       const compareRegular = await inspect('compare-regular');
       assert(Math.abs(compareRegular.scrollY - compareOverview.scrollY) <= 2, 'Comparison tab changes do not jump the page');
       const preciseZero = { 'Batting average': '0.000', 'On base percentage': '0.000', ERA: '0.00', 'Save percentage': '0.000' };
-      const expectedRegular = side => Object.fromEntries(Object.entries(fixture.regular).map(([label, value]) => {
+      const expectedRegular = side => Object.fromEntries(Object.entries(regular).map(([label, value]) => {
         const [other, delta] = fixture.rateComparisons?.[label]?.[side] ?? [value, preciseZero[label] || '0'];
         return [label, side === 'earliest' ? [other, value, delta] : [value, other, delta]];
       }));
@@ -315,7 +321,7 @@ try {
       const highGames = await inspect('highs-games');
       assert(Math.abs(highGames.scrollY - highOverview.scrollY) <= 2, 'Changing the high metric does not jump the page');
       await activate(highs.locator(`[data-season-highs-stat="${positionHigh}"]`), profile.input);
-      assert.equal(await highs.locator('[data-season-highs-value]').textContent(), fixture.regular[positionHigh]);
+      assert.equal(await highs.locator('[data-season-highs-value]').textContent(), regular[positionHigh]);
       assert.equal(await highs.locator(`[data-season-highs-stat="${positionHigh}"]`).getAttribute('aria-pressed'), 'true');
       assert.deepEqual(await highSeason.locator('option').evaluateAll(options => options.map(option => ({ value: option.value, text: option.textContent }))), [
         { value: '2', text: '2033 (#3)' }, { value: '1', text: '2032 (#2)' }, { value: '0', text: '2030 (#1)' },
@@ -368,7 +374,7 @@ try {
         await page.keyboard.press('Tab');
         assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-season-tab')), 'Regular season');
         await page.keyboard.press('Enter'); await inspect('keyboard-regular');
-        assert.deepEqual(await stats(page), fixture.regular);
+        assert.deepEqual(await stats(page), regular);
         await page.keyboard.press('Tab');
         assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-season-tab')), 'Postseason');
         await page.keyboard.press('Shift+Tab');
@@ -394,7 +400,7 @@ try {
         checkGeometry(await measure(page), result.viewport, 'overflow-restored');
         report.controls.push({ name: 'horizontal-overflow', changed: overflow.scrollWidth, restored: (await measure(page)).scrollWidth });
       }
-      for (const [tab, expected] of [['Regular season', fixture.regular], ['Postseason', fixture.postseason]]) {
+      for (const [tab, expected] of [['Regular season', regular], ['Postseason', fixture.postseason]]) {
         await activate(button(tab), profile.input); await inspect(tab === 'Postseason' ? 'postseason' : 'regular');
         assert.deepEqual(await stats(page), expected);
         assert.equal(await button(tab).getAttribute('aria-pressed'), 'true');
@@ -435,7 +441,23 @@ try {
         playingEventSeason = true;
         await activate(page.getByRole('button', { name: /Play the 2034 season/ }), profile.input, 30);
         await activate(page.locator('[data-season-reveal]').getByRole('button', { name: 'Continue', exact: true }), profile.input, 30);
-        const pending = page.locator('[data-career-event]'); await pending.waitFor(); await activity; await settle(page);
+        await activity;
+        // The 2035 national team invitation can precede the pending Summer card.
+        // Answer it through the real board and check it kept the event intact.
+        const savedAfterSeason = JSON.parse((await protectedState(page)).storage[sport.saveKey]);
+        const call = sport.intl.pendingYear(savedAfterSeason.c);
+        if (call !== null) {
+          assert.equal(call, 2035);
+          await activate(page.locator('[data-intl-call] [data-intl-answer="rest"]'), profile.input);
+          await page.locator('[data-intl-call]').waitFor({ state: 'hidden' });
+          const rested = JSON.parse((await protectedState(page)).storage[sport.saveKey]);
+          assert.equal(rested.c.intl.summers.at(-1).year, call);
+          assert.equal(rested.c.intl.summers.at(-1).went, false);
+          assert.deepEqual(rested.c.summer, savedAfterSeason.c.summer);
+          assert.deepEqual(rested.c.seasons, savedAfterSeason.c.seasons);
+          result.rested = call;
+        }
+        const pending = page.locator('[data-career-event]'); await pending.waitFor(); await settle(page);
         playingEventSeason = false;
         assert.equal(result.eventSetupWrites.length, 1, 'Playing one real season records one existing activity');
         const activityBody = result.eventSetupWrites[0].body;
