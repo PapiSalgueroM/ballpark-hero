@@ -65,10 +65,12 @@ export function OverviewIntro({ summerBudget, summerContracts, retired, freeReti
     const validPayment = (n?: number) => n && Number.isFinite(n) && n > 0 ? n : 0;
     const sales = validPayment(summerBudget.loanOptionIncome);
     const paid = validPayment(summerBudget.addOnsPaid);
+    const prize = validPayment(summerBudget.preseasonPrize);
+    if (prize) budgetRows.push(['Preseason prize', '+' + format(prize)]);
     if (sales) budgetRows.push(['Loan options exercised', '+' + format(sales)]);
     if (paid) budgetRows.push(['Transfer add-ons paid', '-' + format(paid)]);
-    const rest = Math.round((adjustments - sales + paid) * 100) / 100;
-    if (rest) budgetRows.push([sales || paid ? 'Other summer adjustments' : 'Summer adjustments',
+    const rest = Math.round((adjustments - sales + paid - prize) * 100) / 100;
+    if (rest) budgetRows.push([sales || paid || prize ? 'Other summer adjustments' : 'Summer adjustments',
       (rest < 0 ? '-' : '+') + format(Math.abs(rest))]);
     budgetRows.push(['Opening budget', format(opening)]);
   }

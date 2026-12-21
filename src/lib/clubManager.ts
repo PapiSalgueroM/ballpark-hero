@@ -6,6 +6,7 @@ import { canRegisterUcl, lockUclList, uclMatchIds, uclMatchSelection, uclNeedsCo
 import { playYouthFixture, restoreYouthTeam } from '@/lib/clubManagerYouthTeam';
 import { recordMentoringMatch, restoreMentoring, type AcademyMentoring } from '@/lib/clubManagerMentoring';
 import { closeSeniorSeason, seniorCoachingPoint, type SeniorClub } from '@/lib/clubManagerSecondClub';
+import { summerCupIncome } from '@/lib/clubManagerSummerCup';
 import { foldSpecialLatin } from '@/lib/nameFold';
 import { nameModerationError } from '@/lib/nameModeration';
 import { realLeagueFixtureKeyForStart, realLeagueFixturePairs, realLeagueFixtureCoverage } from '@/lib/clubManagerFixtures';
@@ -4155,6 +4156,7 @@ export interface CareerState {
     /** Included in adjustments. Older statements only stored the net change. */
     loanOptionIncome?: number;
     addOnsPaid?: number;
+    preseasonPrize?: number;
   };
   /**
    * Round 135: the microphone. How the papers are treating you, the question
@@ -19169,6 +19171,13 @@ export function preseasonFriendlyScore(career: CareerState, opponent: string, me
   return simScore(xiAverageRating(career), oppStrengthVsMe(career, opponent), 0.2 + atk, -0.08 + def, 1, rng);
 }
 
+/** Two neutral games share the preseason format. Only the managed tie gets tactics and the difficulty adjustment. */
+export function preseasonNeutralScore(career: CareerState, left: string, right: string, mentality: Mentality, rng: () => number): [number, number] {
+  if (left !== career.clubName) return simScore(strengthOf(career, left), strengthOf(career, right), 0, 0, 1, rng);
+  const { atk, def } = MENT_MOD[mentality];
+  return simScore(xiAverageRating(career), oppStrengthVsMe(career, right), atk, def, 1, rng);
+}
+
 /** Quick AI-vs-AI league result (small home edge). */
 function simAiMatch(state: CareerState, home: string, away: string, scale = 1): [number, number] {
   return simScore(strengthOf(state, home), strengthOf(state, away), 0.2, -0.08, scale);
@@ -29377,6 +29386,11 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
      money lands in the new season's ledger. */
   rolloverFacilities(state, career, moving);
   rolloverBooks(state, career, moving);
+  const preseasonPrize = moving ? 0 : summerCupIncome(career);
+  if (preseasonPrize) {
+    state.budget = Math.round((state.budget + preseasonPrize) * 100) / 100;
+    noteSponsorIncome(state, preseasonPrize);
+  }
   if (readCornerTraining(state.cornerTraining)) delete state.cornerTraining;
   /* Round 471: and the staff, who belong to the club too. Stay and they
      carry a year better where there was room, with the matches reset; move
@@ -29592,6 +29606,7 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
     ...(squadReview ? { squadRank: squadReview.rank } : {}),
     ...(loanOptionIncome > 0 ? { loanOptionIncome } : {}),
     ...(addOnsPaid > 0 ? { addOnsPaid } : {}),
+    ...(preseasonPrize ? { preseasonPrize } : {}),
     adjustments: Math.round((state.budget - openingBeforeAdjustments) * 100) / 100,
     opening: state.budget,
   };

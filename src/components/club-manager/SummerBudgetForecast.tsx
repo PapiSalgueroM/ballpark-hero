@@ -9,13 +9,14 @@ type Offer = { cashNow: number; guaranteedNextSummer: number };
 type Quote = NonNullable<ReturnType<typeof summerFinanceQuote>>;
 
 const lines: [keyof Pick<Quote, 'closingCash' | 'carried' | 'allocation' | 'divisionSupport' | 'sponsorRenewal' | 'sponsorBonus' | 'appearancePaid'
-  | 'appearanceOutstanding' | 'guaranteesDue' | 'guaranteesPaid' | 'guaranteesOutstanding' | 'opening'>, string, boolean?][] = [
+  | 'preseasonPrize' | 'appearanceOutstanding' | 'guaranteesDue' | 'guaranteesPaid' | 'guaranteesOutstanding' | 'opening'>, string, boolean?][] = [
   ['closingCash', 'Closing cash'],
   ['carried', 'Cash carried'],
   ['allocation', 'Board top-up'],
   ['divisionSupport', 'Of which division support', true],
   ['sponsorRenewal', 'Sponsor payment', true],
   ['sponsorBonus', 'Sponsor bonus', true],
+  ['preseasonPrize', 'Preseason prize', true],
   ['appearancePaid', 'Appearance fees paid', true],
   ['appearanceOutstanding', 'Appearance fees still owed', true],
   ['guaranteesDue', 'Instalments due', true],

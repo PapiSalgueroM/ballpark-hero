@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PreseasonCup } from './PreseasonCup';
 import type { CareerState, Mentality } from '@/lib/clubManager';
 import {
   canArrangeOffseasonFriendlies, friendlyOpponentLeagues, OFFSEASON_INVITATION_LIMIT, offseasonFriendliesOf,
@@ -17,15 +18,15 @@ export function PreseasonFriendlyResults({ career }: { career: CareerState }) {
   const window = offseasonFriendliesOf(career);
   if (!window || window.afterSeason !== career.season - 1 || window.host !== career.clubName) return null;
   const played = window.invitations.filter((invite): invite is FriendlyResult => invite.status === 'played');
-  if (!played.length) return null;
-  return (
-    <details className={PANEL}>
+  return <>
+    {!!played.length && <details className={PANEL}>
       <summary className="min-h-11 cursor-pointer py-3 font-bold">Preseason friendly results</summary>
       <ul className="space-y-2 pb-3">
         {played.map(result => <li key={result.club}><FriendlyScore host={window.host} result={result} /></li>)}
       </ul>
-    </details>
-  );
+    </details>}
+    <PreseasonCup career={career} cup={window.cup} />
+  </>;
 }
 
 export function PreseasonFriendlies({ career, onAction }: {
@@ -38,7 +39,8 @@ export function PreseasonFriendlies({ career, onAction }: {
   const [refused, setRefused] = useState(false);
   if (!canArrangeOffseasonFriendlies(career)) return null;
   const window = offseasonFriendliesOf(career);
-  const invitations = window?.afterSeason === career.season && window.host === career.clubName ? window.invitations : [];
+  const current = window?.afterSeason === career.season && window.host === career.clubName ? window : null;
+  const invitations = current?.invitations ?? [];
   const contacted = new Set(invitations.map(invite => invite.club));
   const leagues = friendlyOpponentLeagues(career).map(league => ({
     ...league, clubs: league.clubs.filter(team => !contacted.has(team)).sort((a, b) => a.localeCompare(b)),
@@ -50,7 +52,7 @@ export function PreseasonFriendlies({ career, onAction }: {
     setRefused(!ok);
     if (ok) setClub('');
   };
-  return (
+  return <>
     <details className={PANEL} data-cm-preseason-friendlies>
       <summary className="min-h-11 cursor-pointer py-3 font-bold">Preseason friendlies</summary>
       <div className="space-y-3 pb-3">
@@ -112,5 +114,6 @@ export function PreseasonFriendlies({ career, onAction }: {
         )}
       </div>
     </details>
-  );
+    <PreseasonCup career={career} cup={current?.cup} onAction={onAction} />
+  </>;
 }

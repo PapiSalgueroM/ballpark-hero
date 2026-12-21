@@ -486,7 +486,7 @@
     ],
     "state": "Partial",
     "evidence": "src/test/clubManagerTransferBank.test.tsx",
-    "detail": "Club Manager retains sale proceeds and adjusts the summer grant. Its opening statement separates loan option income and transfer add-ons even when later news hides both. Reload preserved the balance and precise amounts. Other revenue lines and daily, weekly and monthly forecasts need separate checks. A second club can cofund a lease or coaching agreement. The projection and final ledger record the parent payment separately from the purchase. Foundry Vale keeps its own season accounts."
+    "detail": "Club Manager retains sale proceeds and adjusts the summer grant. Its opening statement separates loan option income and transfer add-ons even when later news hides both. Reload preserved the balance and precise amounts. Other revenue lines and daily, weekly and monthly forecasts need separate checks. A second club can cofund a lease or coaching agreement. The projection and final ledger record the parent payment separately from the purchase. Foundry Vale keeps its own season accounts. A completed preseason tournament can pay a sponsor prize. The projection, ledger and opening receipt agreed to the last £10,000 on current and legacy rules."
   },
   {
     "ids": [
@@ -687,7 +687,7 @@
     ],
     "state": "Partial",
     "evidence": "scripts/qa/careerCupDefenceAudit.mjs",
-    "detail": "Soccer Career checks the prior European final, the played Premier League table and recorded top-flight champions. The current team, transfers and loans use the same rules. Across 600 ten-season paths, 497 holders entered, including 62 otherwise excluded by the draw. Only the played English top flight supplies a full order. Other leagues, editions, associations and qualification paths still need coverage."
+    "detail": "Soccer Career checks the prior European final, the played Premier League table and recorded top-flight champions. The current team, transfers and loans use the same rules. Across 600 ten-season paths, 497 holders entered, including 62 otherwise excluded by the draw. Only the played English top flight supplies a full order. A separate Club Manager audit followed English champions, FA Cup winners and a runner-up after a double into the Community Shield. Two 2029 Club World Cup draws retained 63 matches each on reload. Other leagues, editions, associations and qualification paths still need coverage."
   },
   {
     "ids": [
@@ -761,5 +761,13 @@
     "state": "Partial",
     "evidence": "src/test/clubManagerSeniorProjects.test.tsx",
     "detail": "A four-season development agreement guarantees ten starts of at least 70 minutes to the one assigned prospect per year. The summer point requires 900 minutes and room below both 85 and the player’s potential. Negotiating promises with an outside loan club remains separate."
+  },
+  {
+    "ids": [
+      "D39.5"
+    ],
+    "state": "Partial",
+    "evidence": "scripts/qa/clubManagerSummerCupAudit.mjs",
+    "detail": "Choose a matched or top-seeded preseason field with different prize risks, then choose tactics before each neutral match. Switching from defensive to attacking changed the semifinal winner in 198 of 720 paired draws. The other semifinal stayed identical. Other sports and full-season risk decisions need separate review."
   }
 ]
