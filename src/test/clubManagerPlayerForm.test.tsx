@@ -80,6 +80,30 @@ it('lets elite veterans retain more ability while retirement and position still 
   expect(89 - star.rating).toBeLessThan(75 - summer(75).rating);
 });
 
+it('keeps veteran progression reproducible across saves and preserves the pre-seed curve', () => {
+  vi.spyOn(Math, 'random').mockReturnValue(0.92);
+  const start = startCareer('Everton');
+  const veteran = { ...start.squad[0], position: 'ST' as const, age: 36, rating: 90, potential: 95, contractYears: 4 };
+  const input = { ...start, worldSeed: 0, squad: [veteran, ...start.squad.slice(1)] };
+  const advance = (state: typeof start) => startNextSeason(state).squad.find(p => p.id === veteran.id)!;
+  expect(saveCareer(input)).toBe(true);
+  const loaded = loadCareer()!;
+  expect(loaded.worldSeed).toBe(0);
+  expect(loaded.squad[0]).toMatchObject({ age: 36, rating: 90 });
+  const saved = localStorage.getItem(SAVE_KEY);
+  expect(advance(loaded)).toMatchObject({ age: 37, rating: 88 });
+  expect(advance(input)).toMatchObject({ age: 37, rating: 88 });
+  expect(localStorage.getItem(SAVE_KEY)).toBe(saved);
+  for (const worldSeed of [undefined, -1]) {
+    expect(advance({ ...input, worldSeed })).toMatchObject({ age: 37, rating: 89 });
+  }
+  for (const pos of ['GK', 'ST', 'CB'] as const) {
+    expect(declineScale(pos, 78)).toBe(declineScale(pos, 78, 'legacy'));
+    expect(declineScale(pos, 90)).toBeGreaterThanOrEqual(declineScale(pos, 90, 'legacy'));
+  }
+  expect(declineScale('GK', 90)).toBe(declineScale('GK', 90, 'legacy'));
+});
+
 it('funds promotion to the Premier League and sets the new league target from squad strength', () => {
   vi.spyOn(Math, 'random').mockReturnValue(0.62);
   const start = career('Norwich City');

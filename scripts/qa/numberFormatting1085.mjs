@@ -7,6 +7,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:net';
 import { spawn } from 'node:child_process';
+import { setInterval as poll } from 'node:timers/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { noteNoIntlCareer } from '../lib/intlCallNote.mjs';
 
@@ -237,9 +238,30 @@ async function openCase(kind, profile) {
   return { page, context, row, before, stage, picture, navigate, inspect, activate, advance };
 }
 
+// Chromium can finish anchoring a newly opened panel after scrollIntoView
+// returns. The game clock is paused, so watch distinct browser frames on the
+// document timeline without running game timers or moving the page ourselves.
+async function settledPosition(locator) {
+  let frame, last, stable = 0;
+  for await (const _ of poll(16, null, { signal: AbortSignal.timeout(15000) })) {
+    const sample = await locator.evaluate(node => {
+      const { x, y, width, height } = node.getBoundingClientRect();
+      return { time: document.timeline.currentTime, position: [scrollX, scrollY, x, y, width, height] };
+    });
+    if (sample.time === null || sample.time === frame) continue;
+    frame = sample.time;
+    stable = last && last.every((value, i) => value === sample.position[i]) ? stable + 1 : 1;
+    last = sample.position;
+    if (stable === 4) return last[1];
+  }
+}
+
 async function fault(session, locator, name, wrong, expected, message) {
   const { page, row, stage, picture } = session;
+  const settledY = await settledPosition(locator);
   const beforeState = await stage(`${name}-before`), before = await geometry(locator, row.profile); checkGeometry(before); assert.equal(before.text, expected, message);
+  assert.equal(beforeState.scrollY, settledY, 'Scroll position held at the start of the control');
+  assert.equal(before.scrollY, beforeState.scrollY, 'Geometry and storage snapshots share a scroll position');
   const record = { caseId: row.id, name, mappedAssertion: message, before }; report.controls.push(record); save();
   await picture(`${name}-before`);
   try {

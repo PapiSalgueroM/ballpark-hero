@@ -25323,7 +25323,7 @@ function applyLeagueRatingChanges(state: CareerState, events: string[]): LeagueR
     const rng = keyedRng(`cm-rating|${worldSeedOf(state) ?? state.eraId}|${state.season}|${p.id}`);
     const [lo, hi] = ageDriftBand(p.age + 1);
     let drift = lo + Math.floor(rng() * (hi - lo + 1));
-    if (drift < 0) drift = Math.round(drift * declineScale(p.position, p.rating));
+    if (drift < 0) drift = Math.round(drift * declineScale(p.position, p.rating, worldSeedOf(state) === undefined ? 'legacy' : 'seeded'));
     if (onLoan && p.age <= 28) drift += p.age <= 21 ? 3 : p.age <= 24 ? 2 : 0.5;
     if (drift === 0) return p;
     const initialCredit = rng() * Math.sign(drift);
@@ -28143,7 +28143,7 @@ function agePlayer(p: CMPlayer, career: CareerState, random?: () => number, pres
   const [lo, hi] = ageDriftBand(age);
   let drift = random ? lo + Math.floor(random() * (hi - lo + 1)) : ri(lo, hi);
   if (preserveRating) drift = 0;
-  if (drift < 0) drift = Math.round(drift * declineScale(p.position, p.rating));
+  if (drift < 0) drift = Math.round(drift * declineScale(p.position, p.rating, worldSeedOf(career) === undefined ? 'legacy' : 'seeded'));
   const potential = p.potential ?? rollPotential(ceilingBase(p), p.age, random);
   if (drift > 0) {
     drift = Math.round(drift * recordedTraining(p, career).rate);

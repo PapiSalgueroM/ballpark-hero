@@ -184,8 +184,16 @@ const worldAt = y => {
    numbers, so a difference between the arms is the change and not the dice. */
 const seeded = s => { let x = (s >>> 0) || 1; return () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; }; };
 const REAL_RANDOM = Math.random;
-const setSeed = s => { Math.random = seeded(s); };
-const clearSeed = () => { Math.random = REAL_RANDOM; };
+const REAL_NOW = Date.now;
+const setSeed = s => {
+  // Intake and prospect IDs include Date.now(). Match injury and training
+  // streams can then read an ID. Keep distinct timestamps in each replay
+  // while making those inputs independent of the host and execution speed.
+  let tick = Date.UTC(CM_BASE_YEAR, 7, 1);
+  Date.now = () => tick++;
+  Math.random = seeded(s);
+};
+const clearSeed = () => { Math.random = REAL_RANDOM; Date.now = REAL_NOW; };
 
 /** One season played out, optionally sitting down with the expiring players. */
 function playSeason(state, { renew }) {

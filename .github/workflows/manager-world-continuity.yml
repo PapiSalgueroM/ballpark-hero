@@ -21,6 +21,9 @@ on:
       - src/lib/clubManagerWorldRoster.test.ts
       - src/lib/clubManagerTrajectory.ts
       - src/lib/clubManagerTrajectory.test.ts
+      - src/test/clubManagerPlayerForm.test.tsx
+      - src/test/clubManagerVeteran.test.tsx
+      - src/test/clubManagerLeagueRatingHistory.test.tsx
       - src/components/club-manager/ClubDetailScreen.tsx
       - scripts/simManagerWorldContinuity.mjs
       - scripts/qa/managerWorldContinuityKit.mjs
@@ -141,6 +144,11 @@ jobs:
       - name: Compare the same players across ages and reject a flat curve
         run: |
           NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/qa/checkManagerAgeCurve.mjs 2>&1 | tee manager-world-continuity-artifacts/age-curve.log
+      - name: Check form, veteran offers and saved rating history
+        run: |
+          NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node node_modules/vitest/vitest.mjs run \
+            src/test/clubManagerPlayerForm.test.tsx src/test/clubManagerVeteran.test.tsx src/test/clubManagerLeagueRatingHistory.test.tsx \
+            --maxWorkers=1 --minWorkers=1 --no-file-parallelism --reporter=default 2>&1 | tee manager-world-continuity-artifacts/ratings.log
       - name: Existing era and ageing outcomes
         if: ${{ !cancelled() }}
         run: |

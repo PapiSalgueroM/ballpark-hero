@@ -17,13 +17,28 @@ Run `python3 scripts/sportStatus.py --check` each batch. The [count](scripts/spo
 
 Verified requires all eleven section 34.6 checks, including release evidence for the actual report. Soccer must also meet chapter 19 and sections 34.2 through 34.4. Basketball needs chapter 22 and X035 through X041. Pro football needs chapter 20 and X042 through X049. College football needs chapter 21 and X050 through X053.
 
-**Next action** Check the new manager-era job for two cohorts and five gaps above 0.15, then inspect every Press and Market receipt on both new heads. Finish all remaining CI before soccer acceptance.
+**Next action** Read the new hosted ageing sample for both cohorts and the age 37 minimum, then check the number display controls and all remaining workflows. Begin soccer acceptance only after both branches pass.
 
 ## Hosted CI repair
 
-See the [workflow and job inventory](docs/HOSTED-CI.md) and the [US career replay investigation](docs/US-CAREER-REPLAY.md). The feedback revision had 36 passes and two failures. The engine revision failed Press and Market with four workflows left at this snapshot. The pending fixes require fresh hosted runs. No soccer row was promoted.
+See the [workflow and job inventory](docs/HOSTED-CI.md) and the [US career replay investigation](docs/US-CAREER-REPLAY.md). Both Press and Market and Soccer Career hub workflows passed. The feedback revision failed number display and its era job. Remaining workflows are shown at the time of review. Sport counts have not changed.
 
 ### Latest local checks
+
+#### 21 December, batch 13
+
+- [x] The previous engine commit passed all four summer jobs and the complete US replay. Both revisions passed all 137 Hall checks. Each pending workflow when the new engine commit was pushed was scoped to a single commit, with cancellation disabled.
+- [x] Finished a fresh local Hall run covering all four sports. The 24 seeds per sport each produced 2,000 new careers. None of the 192,000 rows came from a previous run. The 34 NFL, 34 NBA, 34 MLB and 35 NHL checks passed together.
+- [x] Verified the [new feedback Press and Market run](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50904371721) in GitHub Actions. All 54 journeys passed 1,941 checks. Rechecked all 225 complete saves, 252 reloads, 147 random sequences and 93 screenshot digests in artifact 17482118867. No failed asset or production page requests. The 186 layouts, 30 restorations and three controls were retained.
+- [x] The [engine Press and Market run](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50905418581) also passed. Its artifact 17486700776 independently held all 54 journeys, 1,941 checks, 225 save pairs, 252 byte-exact reloads, 147 random sequences and 93 screenshot hashes.
+- [x] The [feedback number display run](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50904372322/job/157132690501) captured zero scroll before Chromium finished positioning the season title. The before, altered and restored geometry all read six pixels. Require four stable browser frames before recording scroll, keep the paused game time, then assert exact equality before the fault and after restoration. Both branches passed six complete local routes and nine fault probes. A separate copy moved six pixels during setup, then six more inside the check. It accepted the first movement and failed the second.
+- [x] The [hosted era sample](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50904372679/job/157132692625) passed every gap and missed the 3.50 minimum loss at age 37, with 3.42 across 237 players. The local 480 seasons gave 3.48 across 249. I stopped that local run after the failure and retirement checks. GitHub completed all sections. Youth IDs include the clock and can feed later match decisions. Seeded simulations now replay timestamps as well as random inputs.
+- [x] In the feedback build the top outfield rating previously offset up to 64% of annual decline. Cap the reduction at 50% for seeded careers, with no change for keepers, players rated 78 or below, and older worlds without a valid seed. Future projections in seeded worlds can change. The saved ratings and retirement rules are unchanged. No change to the engine branch's separate ageing rule.
+- [x] Replayed all 20 seeded careers locally in groups of four, prior to pinning the clock. Across 480 club seasons the average outfield loss at age 37 reached 3.69, with gaps of 0.4209, 0.2816, 0.4976, 0.5884 and 0.6644. Recorded 726 retirements with median age 37. The split run only judged the ageing section.
+- [x] All 161 manager tests and the full feedback app type check passed. All 11 healthy world continuity groups against 588ac11c5 passed, including 24 inactive save comparisons, six constructors, 15 legacy worlds, two complete seasons and two storage reload pairs. Test zero as a real seed and retain the previous curve for absent or invalid seeds.
+- [x] Reran 12 consecutive seasons twice in independent processes on the feedback branch. The final identity, name, age, position and rating rows, retirements and both age tables were byte-identical with the replay clock. Three seasons had no new youth ID and could not exercise this case.
+- [x] The existing engine branch passed its hosted era job with 361 and 351 retirements and 4.09 points lost at age 37. Its model does not apply the feedback branch's elite retention adjustment. The number display workflow also passed there. Both branches retain the same browser and replay timing checks.
+- [ ] Recheck the revised feedback curve and both timing fixes against GitHub Actions. Local results alone do not clear the gate.
 
 #### 21 December, batch 12
 
