@@ -24,22 +24,75 @@
  *  - h2h survives into season two while resultLog resets
  * Run: node scripts/simMatchDetail.mjs
  */
-import { execSync } from 'node:child_process';
+import './lib/seedRandom.mjs';
+import { seeded } from './lib/cmVarFleet.mjs';
+import assert from 'node:assert/strict';
+import { build } from 'esbuild';
 import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const ENTRY = path.join(os.tmpdir(), 'cmDetailEntry.mjs');
-const BUNDLE = path.join(os.tmpdir(), 'cmDetail.bundle.mjs');
+const TEMP = fs.mkdtempSync(path.join(os.tmpdir(), 'cmDetail-'));
+const ENTRY = path.join(TEMP, 'cmDetailEntry.mjs');
+const BUNDLE = path.join(TEMP, 'cmDetail.bundle.mjs');
 
 fs.writeFileSync(ENTRY, `
 globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
 const mod = await import('${ROOT.replaceAll('\\', '/')}/src/lib/clubManager.ts');
 export const engine = mod;
 `);
-execSync(`"${ROOT}/node_modules/.bin/esbuild" "${ENTRY}" --bundle --format=esm --platform=node --outfile="${BUNDLE}" --log-level=error`, { stdio: 'inherit' });
+// An injury substitution inside added time replaces only future play. Keep
+// the first drawing for the board calculation and the later ones for the
+// prefix checks. Observe the in-memory test bundle, never the shipped game.
+const cuts = [];
+globalThis.captureAnnouncedTime = (live, period, board, to, p) => {
+  if (period === 'et') return;
+  const rows = [];
+  for (const [suffix, side, kind] of [
+    ['My', 'me', 'goal'], ['Opp', 'opp', 'goal'], ['Cards', 'me'], ['OppCards', 'opp'], ['Injuries', 'me', 'injury'],
+  ]) {
+    for (const line of live[period + suffix] ?? []) {
+      if (line.minute > to - 45 && line.minute <= to) {
+        rows.push({ minute: line.minute, plus: line.plus ?? 0, side, kind: kind ?? line.kind });
+      }
+    }
+  }
+  cuts.push({ period, board, to, p, rows });
+};
+let observed = 0;
+await build({
+  entryPoints: [ENTRY], bundle: true, format: 'esm', platform: 'node', outfile: BUNDLE,
+  plugins: [{ name: 'observe-announced-time', setup(b) {
+    b.onLoad({ filter: /[/\\]clubManager\.ts$/ }, ({ path: file }) => {
+      assert.equal(file, path.join(ROOT, 'src/lib/clubManager.ts'));
+      const code = fs.readFileSync(file, 'utf8'), marker = 'const stays = playedBy(to, p);';
+      assert.equal(code.split(marker).length, 2);
+      observed++;
+      return { loader: 'ts', contents: code.replace(marker, 'globalThis.captureAnnouncedTime(live, period, board, to, p); ' + marker) };
+    });
+  } }],
+});
+assert.equal(observed, 1, 'The original engine has one added-time adjustment point');
+
+function announcedStops(detail, changes) {
+  const original = {};
+  for (const { period, board, to, p, rows } of changes) {
+    assert.equal(detail.added[period], board, 'An announced board stays fixed after a change');
+    assert(p >= 0 && p < board && detail.timeline.some(e => e.kind === 'sub' && e.side === 'me' &&
+      e.minute === to && (e.plus ?? 0) === p), 'A real quick substitution triggered the new stretch');
+    const prefix = events => events.filter(e => e.minute > to - 45 && e.minute <= to &&
+      (e.minute < to || (e.plus ?? 0) <= p) && ['goal', 'yellow', 'red', 'injury'].includes(e.kind))
+      .map(e => [e.minute, e.plus ?? 0, e.kind, e.side]).sort();
+    assert.deepEqual(prefix(detail.timeline), prefix(rows), 'Played stoppages survive each substitution');
+    for (const event of [...rows, ...detail.timeline].filter(e => e.minute === to)) {
+      assert((event.plus ?? 0) <= board, 'The replacement play fits the announced time');
+    }
+    original[to] ??= rows;
+  }
+  return original;
+}
 
 const cm = (await import(pathToFileURL(BUNDLE).href)).engine;
 const {
@@ -279,6 +332,35 @@ if ((next.resultLog ?? []).length > 0) {
 }
 
 
+function checkBoard(d) {
+  /* The referee's board and the clock rows that carry it. Round 472 made
+     the board a count of what stopped the game rather than a free roll, so
+     this asks the stronger question: does the number on the board match the
+     half it was held up at the end of? The engine adds a base (1 in the
+     first half, 2 in the second), one minute per stoppage in that half
+     (goals either side, cards, injuries; halftime subs are not play
+     stoppages) and a roll of 0 to 1 or 0 to 2, then caps at 5 and 8. */
+  if (!d.added) fail('no stoppage time on the detail');
+  else {
+    const atAnnouncement = announcedStops(d, cuts);
+    const stops = (from, to) => (atAnnouncement[to] ?? d.timeline).filter(e =>
+      e.minute > from && e.minute <= to
+      && (e.kind === 'goal' || e.kind === 'yellow' || e.kind === 'red' || e.kind === 'injury')).length;
+    const h1Lo = Math.min(5, 1 + stops(0, 45));
+    const h2Lo = Math.min(8, 2 + stops(45, 90));
+    if (d.added.h1 < h1Lo || d.added.h1 > Math.min(5, h1Lo + 1)) {
+      fail(`h1 stoppage ${d.added.h1} for a half with ${stops(0, 45)} stoppages in it`);
+    }
+    if (d.added.h2 < h2Lo || d.added.h2 > Math.min(8, h2Lo + 2)) {
+      fail(`h2 stoppage ${d.added.h2} for a half with ${stops(45, 90)} stoppages in it`);
+    }
+    const ht = d.timeline.find(e => e.kind === 'halftime');
+    const ft = d.timeline.find(e => e.kind === 'fulltime');
+    if (!ht || !ht.text.includes(`+${d.added.h1}'`)) fail('half time row does not show its stoppage');
+    if (!ft || !ft.text.includes(`+${d.added.h2}'`)) fail('full time row does not show its stoppage');
+  }
+}
+
 /* ---------- 5. Round 169: assists, the clock and the crowd ---------- */
 console.log('5) Assists are real teammates, stoppage and attendance stay in band');
 {
@@ -288,6 +370,7 @@ console.log('5) Assists are real teammates, stoppage and attendance stay in band
   let guard = 0;
   while (matches < 25 && guard < 90) {
     guard += 1;
+    cuts.length = 0;
     const res = playNextEntry(s, { skipHalftime: true });
     s = res.state;
     if (res.kind !== 'match' || !res.report) continue;
@@ -315,31 +398,7 @@ console.log('5) Assists are real teammates, stoppage and attendance stay in band
         && e.minute === sc.minute && e.text === `${sc.name} (assist: ${sc.assist})`);
       if (!row) fail(`the timeline does not carry ${sc.name}'s assist`);
     }
-    /* The referee's board and the clock rows that carry it. Round 472 made
-       the board a count of what stopped the game rather than a free roll, so
-       this asks the stronger question: does the number on the board match the
-       half it was held up at the end of? The engine adds a base (1 in the
-       first half, 2 in the second), one minute per stoppage in that half
-       (goals either side, cards, injuries; halftime subs are not play
-       stoppages) and a roll of 0 to 1 or 0 to 2, then caps at 5 and 8. */
-    if (!d.added) fail('no stoppage time on the detail');
-    else {
-      const stops = (from, to) => d.timeline.filter(e =>
-        e.minute > from && e.minute <= to
-        && (e.kind === 'goal' || e.kind === 'yellow' || e.kind === 'red' || e.kind === 'injury')).length;
-      const h1Lo = Math.min(5, 1 + stops(0, 45));
-      const h2Lo = Math.min(8, 2 + stops(45, 90));
-      if (d.added.h1 < h1Lo || d.added.h1 > Math.min(5, h1Lo + 1)) {
-        fail(`h1 stoppage ${d.added.h1} for a half with ${stops(0, 45)} stoppages in it`);
-      }
-      if (d.added.h2 < h2Lo || d.added.h2 > Math.min(8, h2Lo + 2)) {
-        fail(`h2 stoppage ${d.added.h2} for a half with ${stops(45, 90)} stoppages in it`);
-      }
-      const ht = d.timeline.find(e => e.kind === 'halftime');
-      const ft = d.timeline.find(e => e.kind === 'fulltime');
-      if (!ht || !ht.text.includes(`+${d.added.h1}'`)) fail('half time row does not show its stoppage');
-      if (!ft || !ft.text.includes(`+${d.added.h2}'`)) fail('full time row does not show its stoppage');
-    }
+    checkBoard(d);
     // The crowd: banded, never an invented capacity for a real ground.
     if (d.attendance === undefined) fail('no attendance on the detail');
     else {
@@ -581,6 +640,42 @@ console.log('7) Two yellows is a red, and nobody leaves before his own last goal
   }
   console.log(`   ${matches} matches: ${secondYellows} second yellows (${(syRate * 100).toFixed(1)}%), ${straightReds} straight reds, ${(redRate * 100).toFixed(1)}% of matches ended a man short`);
 }
+
+// Changes at the end of either half can produce later goals. Seed 465
+// reproduces the hosted seven-minute board and six final stoppages.
+for (const [seed, count, period, to, p, board, goals] of [
+  [37, 6, 'h1', 45, 2, 4, [3]],
+  [39, 4, 'h2', 90, 1, 6, [2]],
+  [465, 18, 'h2', 90, 0, 7, [5, 7]],
+]) {
+  seeded(seed, () => {
+    let s = startCareer('Real Madrid'), seen = 0;
+    for (let i = 0; i < 90 && seen < count; i++) {
+      cuts.length = 0;
+      const res = playNextEntry(s, { skipHalftime: true });
+      s = res.state;
+      if (res.kind !== 'match' || !res.report) continue;
+      const d = res.report.detail;
+      checkBoard(d);
+      if (++seen !== count) continue;
+      assert.deepEqual(cuts.map(c => [c.period, c.to, c.p, c.board]), [[period, to, p, board]]);
+      assert.deepEqual(d.timeline.filter(e => e.kind === 'goal' && e.minute === to && e.plus > p).map(e => e.plus), goals);
+      if (seed === 465) {
+        assert.equal(cuts[0].rows.length, 4);
+        assert.equal(d.timeline.filter(e => e.minute > 45 && e.minute <= 90 &&
+          ['goal', 'yellow', 'red', 'injury'].includes(e.kind)).length, 6);
+      }
+      const injury = d.timeline.find(e => e.kind === 'injury' && e.minute === to && (e.plus ?? 0) === p);
+      assert(injury);
+      assert.throws(() => announcedStops({ ...d, added: { ...d.added, [period]: board + 1 } }, cuts), /announced board/);
+      assert.throws(() => announcedStops({ ...d, timeline: d.timeline.filter(e => e !== injury) }, cuts), /Played stoppages/);
+      assert.throws(() => announcedStops({ ...d, timeline: [...d.timeline, { ...injury, plus: board + 1 }] }, cuts), /replacement play/);
+      console.log(`   Change at ${p ? to + '+' + p : to}, scored at ${goals.map(n => to + '+' + n).join(' and ')}, unchanged +${board} board, three clock faults detected`);
+    }
+    assert.equal(seen, count, 'Reached the added-time substitution fixture');
+  });
+}
+delete globalThis.captureAnnouncedTime;
 
 if (failures > 0) {
   console.error(`simMatchDetail: ${failures} FAILURES`);

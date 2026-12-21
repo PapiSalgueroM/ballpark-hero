@@ -220,6 +220,7 @@ const replayOut = process.env.SIM_LEAGUE_SEASONS_ARTIFACTS ? path.resolve(proces
 if (replayOut) fs.mkdirSync(replayOut, { recursive: true });
 const sha = value => createHash('sha256').update(value).digest('hex');
 const heldSources = ['scripts/simCareerLeagueSeasons.mjs', 'src/lib/soccerCareerEngine.ts', 'src/lib/soccerCareerSelection.ts',
+  'src/pages/SoccerCareer.tsx', 'src/components/soccer-career/SoccerCareerCreator.tsx',
   'src/lib/soccerCareerPreparation.ts', 'src/lib/soccerCareerMentor.ts', 'src/lib/soccerPhone.ts', 'src/lib/clubManager.ts',
   'src/data/careerLeagueSeasons.ts', 'src/data/clubRivalries.ts', 'src/data/leagueFormat.ts', 'src/data/soccerCareerClubPool.ts',
   'src/lib/careerEras.ts', 'src/lib/soccerCareerDerby.ts', 'src/lib/soccerCareerLeague.ts',
@@ -1081,6 +1082,10 @@ if (baseRoot) {
 head('d', 'WIRING: the page prints a past season\'s league only through the lookup');
 const strip = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1').replace(/\{\s*\}/g, '{}');
 const page = strip(readSrc('src/pages/SoccerCareer.tsx'));
+const creator = strip(readSrc('src/components/soccer-career/SoccerCareerCreator.tsx'));
+ok(page.includes('<SoccerCareerCreator '), 'the page no longer mounts the academy creator');
+ok(creator.includes('support!.leagueSeasonLine(academyClub, ERAS.find(er => er.value === era)?.startYear ?? 2020)'),
+  'the academy lookup must use the selected era start year');
 const RAW = [
   ['offer.club.league}', 'an offer or loan card prints the club\'s saved label'],
   ['academyClub.league}', 'the academy card prints the saved label'],
@@ -1088,18 +1093,18 @@ const RAW = [
   ['${career.currentLeague} ·', 'the club card prints the saved label'],
   ['league={clubs.find(', 'the season summary takes today\'s label'],
 ];
-for (const [s, why] of RAW) ok(!page.includes(s), `${why} (${s})`);
+for (const [s, why] of RAW) ok(!page.includes(s) && !creator.includes(s), `${why} (${s})`);
 const NEED = [
   ['leagueSeasonLine(offer.club, nextSeasonYear(career))', 'the offer card'],
   ['leagueSeasonLine(club, nextSeasonYear(career))', 'the loan cards'],
-  ['leagueSeasonLine(academyClub,', 'the academy card'],
+  ['leagueSeasonLine(academyClub,', 'the academy card', creator],
   ['leagueSeasonLine({ name: o.club, league: o.league }, managerNextSeasonYear(career))', 'the dugout market'],
   ['clubCardLeague(career, currentSeason.year)', 'the club card'],
   ['leagueInYear({ name: career.currentClub, league: career.currentLeague }, year)', 'the club card\'s lookup'],
   ['leagueOf={finishLeague(', 'the season summary'],
   ['namedInLeague(crowned, league, season.year)', 'the summary\'s champion'],
 ];
-for (const [s, where] of NEED) ok(page.includes(s), `${where} no longer reads the lookup (${s})`);
+for (const [s, where, source = page] of NEED) ok(source.includes(s), `${where} no longer reads the lookup (${s})`);
 const loanUses = page.split('loanLeagueLine(offer.club, career)').length - 1;
 ok(loanUses === 2, `the loan line is used ${loanUses} times, 2 expected (both loan screens)`);
 console.log(`  ${RAW.length} raw label prints absent, ${NEED.length} lookups present, both loan screens wired`);

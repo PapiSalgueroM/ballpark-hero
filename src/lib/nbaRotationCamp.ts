@@ -3,6 +3,7 @@ import { keyedRng } from './keyedRng';
 import type { NbaCareerPos } from './nbaMyCareer';
 import type { UsCareerCore } from './usCareerSport';
 import { summerCareerKey } from './usCareerSummer';
+import { usCareerCampRating } from './usCareerDevelopment';
 
 type Role = 'starter' | 'backup';
 type Status = 'playing' | 'played' | 'simmed' | 'forfeit';
@@ -171,7 +172,7 @@ function campView(camp?: NbaRotationCamp): NbaRotationCampView | null {
 
 function sameCamp(c: Career, quality: number, camp: NbaRotationCamp): boolean {
   return camp.year === c.year && camp.team === c.team && camp.key === summerCareerKey(c) &&
-    camp.position === c.pos && camp.rating === c.ovr && camp.quality === quality;
+    camp.position === c.pos && camp.rating === usCareerCampRating(c, 'nba') && camp.quality === quality;
 }
 
 function inSeason(c: Career): boolean {
@@ -185,14 +186,16 @@ function view(c: Career, quality: number): NbaRotationCampView | null {
   return result && (c.role ?? 'starter') === (camp.applied ? result.roleAfter : result.roleBefore) ? result : null;
 }
 function available(c: Career, quality: number): boolean {
-  return c.rotationCamp === undefined && inSeason(c) && position(c.pos) && ratingInRange(quality) && ratingInRange(c.ovr) &&
-    c.ovr >= quality - 11 && c.ovr <= quality + 5;
+  const rating = usCareerCampRating(c, 'nba');
+  return c.rotationCamp === undefined && inSeason(c) && position(c.pos) && ratingInRange(quality) && ratingInRange(rating) &&
+    rating >= quality - 11 && rating <= quality + 5;
 }
 function open(c: Career, quality: number, rng: () => number): boolean {
   if (!available(c, quality) || !position(c.pos)) return false;
   const roleBefore = c.role ?? 'starter';
+  const rating = usCareerCampRating(c, 'nba');
   c.rotationCamp = { v: 1, key: summerCareerKey(c), year: c.year, team: c.team, position: c.pos, quality,
-    rating: c.ovr, roleBefore, ...drawRotationComparison(c.ovr, roleBefore, quality, rng), picks: [], status: 'playing' };
+    rating, roleBefore, ...drawRotationComparison(rating, roleBefore, quality, rng), picks: [], status: 'playing' };
   return true;
 }
 function choose(c: Career, quality: number, index: number, choiceId: string): boolean {

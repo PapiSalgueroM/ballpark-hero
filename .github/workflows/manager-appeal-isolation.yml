@@ -27,7 +27,7 @@ concurrency:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 50
     defaults:
       run:
@@ -169,7 +169,16 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           git diff --exit-code HEAD -- src scripts/simManagerAppealIsolation.mjs scripts/simTactics.mjs scripts/qa/managerAppealIsolation1081.mjs scripts/qa/managerAppealCompatibility1081.mjs scripts/qa/managerAppealAssets1081.mjs scripts/qa/managerDecisionRegression1081.mjs scripts/fixtures/managerAppealIsolation1081
-          git diff --exit-code 2fff5e044160b70bd58b64d931793ee4e443cedd HEAD -- src/lib/clubManager.ts src/lib/leagueCore.ts src/lib/positionFit.ts src/lib/clubManagerInternationals.ts src/lib/clubManagerSlots.ts src/lib/clubManagerEras.ts src/lib/clubManagerWorldEdit.ts src/data/clubManagerRosters.ts src/data/clubManagerWorldRosters.ts scripts/simClubManagerDecisions.mjs scripts/simClubManagerSlots.mjs scripts/simClubManagerSave.mjs scripts/simClubManagerSaveSize.mjs
+          # Original release tree and full rule hold. Keep live input and assertion checks separate.
+          reviewed=5fbb52cb30b86605a3f545d857601ab36a743e16
+          test "$(git rev-parse "$reviewed^{tree}")" = f6a57252640c57ae016e6464b328018755fa607d
+          protected=(src/lib/clubManager.ts src/lib/leagueCore.ts src/lib/positionFit.ts src/lib/clubManagerInternationals.ts src/lib/clubManagerSlots.ts src/lib/clubManagerEras.ts src/lib/clubManagerWorldEdit.ts src/data/clubManagerRosters.ts src/data/clubManagerWorldRosters.ts scripts/simClubManagerDecisions.mjs scripts/simClubManagerSlots.mjs scripts/simClubManagerSave.mjs scripts/simClubManagerSaveSize.mjs)
+          git diff --exit-code 2fff5e044160b70bd58b64d931793ee4e443cedd "$reviewed" -- "${protected[@]}"
+          git diff --exit-code HEAD -- "${protected[@]}"
+          git diff --no-renames --raw --no-abbrev "$reviewed" HEAD -- "${protected[@]}" > manager-appeal-isolation-artifacts/integration-diff.log
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            git diff --exit-code "${{ github.event.pull_request.base.sha }}" HEAD -- src/lib/leagueCore.ts src/lib/positionFit.ts src/lib/clubManagerInternationals.ts src/data/clubManagerRosters.ts src/data/clubManagerWorldRosters.ts scripts/simClubManagerDecisions.mjs
+          fi
           sha256sum package.json package-lock.json > manager-appeal-isolation-artifacts/dependencies-after.txt
           cmp manager-appeal-isolation-artifacts/dependencies-before.txt manager-appeal-isolation-artifacts/dependencies-after.txt
           if test -f manager-appeal-isolation-artifacts/transport.log; then

@@ -8,35 +8,31 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import { chromium } from './lib/playwrightLoader.mjs';
+import { captureShippedFonts, shippedFontSources } from './lib/captureShippedFonts.mjs';
 import { answerConsent, storedConsent } from './lib/answerConsent.mjs';
 
 assert(process.env.CI, 'Boxing browser checks run only in remote CI');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'boxing-show-forecast-artifacts/native');
 const CACHE = path.join(ROOT, 'boxing-show-forecast-artifacts/fonts');
+const timeout = Number(process.env.FIGHT_BROWSER_TIMEOUT_MS || 15000);
+assert(Number.isInteger(timeout) && timeout > 0 && timeout <= 120000);
 const hash = value => createHash('sha256').update(value).digest('hex');
 const clone = value => JSON.parse(JSON.stringify(value));
 const KEY = 'fight-promoter-save-v1';
 const configured = fs.readFileSync(path.join(ROOT, 'src/integrations/supabase/config.ts'), 'utf8').match(/^export const SUPABASE_URL = "([^"]+)";/m);
 assert(configured); const serviceOrigin = new URL(configured[1]).origin;
-const sheets = [...fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').matchAll(/<link\s+href="(https:\/\/fonts\.googleapis\.com\/[^\"]+)"\s+rel="stylesheet"/g)].map(row => new URL(row[1]).href);
-assert.equal(sheets.length, 1);
+const fontManifest = path.join(CACHE, 'shipped-fonts.json');
 if (process.argv.includes('--prefetch-fonts-only')) {
-  fs.mkdirSync(CACHE, { recursive: true }); const manifest = [];
-  async function download(url) {
-    assert(['https://fonts.googleapis.com', 'https://fonts.gstatic.com'].includes(new URL(url).origin));
-    const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(20000), headers: { 'User-Agent': 'Mozilla/5.0 Chrome/131.0.0.0 Safari/537.36' } });
-    assert(response.ok); const body = Buffer.from(await response.arrayBuffer()), file = hash(url);
-    fs.writeFileSync(path.join(CACHE, file), body); manifest.push({ url, file, contentType: response.headers.get('content-type'), sha256: hash(body), bytes: body.length }); return body.toString('utf8');
-  }
-  const css = await download(sheets[0]);
-  for (const url of [...new Set([...css.matchAll(/url\(\s*['"]?(https:\/\/[^)'"\s]+)/g)].map(row => row[1]))]) { assert.equal(new URL(url).origin, 'https://fonts.gstatic.com'); await download(url); }
-  assert(manifest.length > 1); fs.writeFileSync(path.join(CACHE, 'manifest.json'), JSON.stringify(manifest, null, 2)); process.exit(0);
+  assert.match(fs.readFileSync(path.join(ROOT, 'src/index.css'), 'utf8'), /@import\s+['"]\.\/assets\/fonts\/fonts\.css['"]/);
+  const sources = shippedFontSources();
+  fs.mkdirSync(CACHE, { recursive: true });
+  fs.writeFileSync(fontManifest, JSON.stringify(sources, null, 2));
+  console.log(`Recorded ${sources.length} shipped font hashes for offline verification`);
+  process.exit(0);
 }
+assert.deepEqual(JSON.parse(fs.readFileSync(fontManifest, 'utf8')), shippedFontSources(), 'The recorded site fonts have not changed');
 fs.mkdirSync(OUT, { recursive: true });
-const fonts = new Map(JSON.parse(fs.readFileSync(path.join(CACHE, 'manifest.json'))).map(row => {
-  const body = fs.readFileSync(path.join(CACHE, row.file)); assert.equal(hash(body), row.sha256); return [row.url, { ...row, body }];
-}));
 const files = ['src/components/fight-promoter/FightPromoterBoard.tsx', 'src/components/fight-promoter/BoxingShowForecast.tsx', 'src/lib/fightPromoter.ts', 'src/lib/fightCareer.ts', 'src/lib/mmaPromotion.ts', 'src/hooks/useMmaPromotion.ts', 'package.json', 'package-lock.json'];
 const hashes = () => Object.fromEntries(files.map(file => [file, hash(fs.readFileSync(path.join(ROOT, file)))]));
 const report = { complete: false, sourceBefore: hashes(), cases: [], controls: [], forwardedWrites: 0, limits: ['Four explicitly staged source-generated promotions, not whole campaigns.', 'One trusted show action per profile. No duplicate-input, blocked-save or naturally earned late-game coverage.', 'Native geometry covers the new forecast and help, not every existing boxing control.'] };
@@ -64,7 +60,12 @@ const BASE = `http://127.0.0.1:${port}`;
 const server = spawn(process.execPath, ['scripts/lib/hostLikeServer.mjs', 'dist', String(port)], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
 let serverLog = '', browser;
 server.stdout.on('data', data => { serverLog += data; }); server.stderr.on('data', data => { serverLog += data; });
-const ready = new Promise((resolve, reject) => { const timer = setTimeout(() => reject(new Error(serverLog)), 15000); server.once('error', reject); server.stdout.on('data', data => { if (String(data).includes('host-like server:')) { clearTimeout(timer); resolve(); } }); });
+const ready = new Promise((resolve, reject) => {
+  const timer = setTimeout(() => reject(new Error(`Boxing server timed out after ${timeout}ms: ${serverLog}`)), timeout);
+  server.once('error', error => { clearTimeout(timer); reject(error); });
+  server.once('exit', code => { clearTimeout(timer); reject(new Error(`Boxing server exited ${code}: ${serverLog}`)); });
+  server.stdout.on('data', data => { if (String(data).includes('host-like server:')) { clearTimeout(timer); resolve(); } });
+});
 const snapshot = page => page.evaluate(key => ({ storage: Object.fromEntries(Object.entries(localStorage).sort()), writes: structuredClone(window.__cashWrites), rng: window.__cashDraws, raw: localStorage.getItem(key), scrollY }), KEY);
 async function reading(page) {
   return page.locator('[data-boxing-forecast]').evaluate(node => ({ ...Object.fromEntries(['attendance', 'gate', 'purses', 'rent', 'profit', 'cash-after'].map(key => { const value = node.querySelector(`[data-boxing-${key}]`); return [key, { value: Number(value.getAttribute('data-value')), text: value.textContent }]; })), status: node.querySelector('[role="status"]')?.textContent ?? null }));
@@ -116,13 +117,21 @@ try {
     assert.equal(expected.state.money < 0, profile.boundary === 'negative'); assert.equal(expected.state.money === 0, profile.boundary === 'zero');
     row.fixture = { state, plan, bytes, expected, staging: 'Source-generated fighters and legal pair. Reputation35/100 and boundary cash are explicitly staged. Positive cases require actual revenue-share pay and profit.' }; save();
     const context = await browser.newContext({ viewport: { width: profile.width, height: profile.height }, hasTouch: profile.touch, reducedMotion: profile.reduced ? 'reduce' : 'no-preference' });
+    // The badge read and completion insert start independently. Bind both to
+    // the actual guest when the closing show starts, regardless of arrival order.
+    let closingPlayer;
     await context.route('**/*', async route => {
       const request = route.request(), url = new URL(request.url());
-      if (url.origin === BASE && ['GET', 'HEAD'].includes(request.method())) return route.continue();
-      if (request.method() === 'GET' && fonts.has(url.href)) { const font = fonts.get(url.href); row.responses.push({ url: url.href, sha256: hash(font.body), bytes: font.body.length }); return route.fulfill({ status: 200, contentType: font.contentType, body: font.body }); }
+      if (url.origin === BASE && ['GET', 'HEAD'].includes(request.method())) {
+        // The offline preload disallows Playwright's custom HTTP agent.
+        // Use guarded fetch for this owned static server only, rejecting redirects.
+        const response = await fetch(url.href, { method: request.method(), redirect: 'error' });
+        return route.fulfill({ status: response.status, contentType: response.headers.get('content-type') || 'application/octet-stream',
+          headers: { 'cache-control': 'no-store' }, body: Buffer.from(await response.arrayBuffer()) });
+      }
       if (request.method() === 'GET' && url.origin === serviceOrigin && url.pathname === '/rest/v1/live_scores') { row.responses.push({ url: url.href, handling: 'explicit local empty live board' }); return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }); }
       if (request.method() === 'POST' && url.origin === serviceOrigin && url.pathname === '/rest/v1/game_completions') { row.emulatedCompletionWrites.push({ url: url.href, body: request.postDataJSON(), handling: 'CI-local emulation, never forwarded' }); return route.fulfill({ status: 201, contentType: 'application/json', body: '[]' }); }
-      if (request.method() === 'GET' && url.origin === serviceOrigin && url.pathname === '/rest/v1/game_completions' && url.searchParams.size === 4 && url.searchParams.get('select') === 'game,completed_on' && url.searchParams.get('order') === 'completed_on.desc' && url.searchParams.get('limit') === '500' && row.emulatedCompletionWrites.some(write => url.searchParams.get('player_name') === `eq.${write.body.player_name}`)) { row.responses.push({ url: url.href, handling: 'CI-local empty badge history after the emulated completion, never forwarded' }); return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }); }
+      if (request.method() === 'GET' && url.origin === serviceOrigin && url.pathname === '/rest/v1/game_completions' && url.searchParams.size === 4 && url.searchParams.get('select') === 'game,completed_on' && url.searchParams.get('order') === 'completed_on.desc' && url.searchParams.get('limit') === '500' && closingPlayer && url.searchParams.get('player_name') === `eq.${closingPlayer}`) { row.responses.push({ url: url.href, handling: 'CI-local empty badge history for the closing player, never forwarded' }); return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }); }
       row.unexpectedRequests.push({ url: url.href, method: request.method(), type: request.resourceType() }); return route.abort('blockedbyclient');
     });
     await context.routeWebSocket('**/*', socket => socket.close());
@@ -132,7 +141,8 @@ try {
       window.__cashWrites = []; window.__cashDraws = 0; const random = Math.random; Math.random = () => { window.__cashDraws++; return random(); };
       for (const method of ['setItem', 'removeItem', 'clear']) { const original = Storage.prototype[method]; Storage.prototype[method] = function(...args) { if (this === localStorage) window.__cashWrites.push({ method, args }); return original.apply(this, args); }; }
     }, { bytes, key: KEY, theme: profile.theme });
-    const page = await context.newPage(); page.setDefaultTimeout(15000); page.on('pageerror', error => row.errors.push(String(error)));
+    const page = await context.newPage(); page.setDefaultTimeout(timeout); page.on('pageerror', error => row.errors.push(String(error)));
+    const verifyFonts = captureShippedFonts(page, BASE);
     const button = name => page.getByRole('button', { name, exact: true });
     const activate = async target => { if (profile.touch) await target.tap(); else { await target.focus(); await page.keyboard.press('Enter'); } };
     try {
@@ -140,6 +150,7 @@ try {
       row.consentBefore = await snapshot(page); assert.equal(await answerConsent(page, { press: activate }), 'rejected', 'The cookie banner was up and its reject button answered it'); row.consentAfter = await snapshot(page);
       assert.equal(await storedConsent(page), 'rejected', 'Trusted essential-only choice precedes the protected game preview');
       await page.evaluate(async () => { await document.fonts.ready; for (const family of ['Inter', 'Space Grotesk']) for (const weight of [400, 600]) { const list = await document.fonts.load(`${weight} 16px "${family}"`); if (!list.length || !list.every(f => f.status === 'loaded')) throw new Error('Required actual font unavailable'); } });
+      row.responses.push(...await verifyFonts());
       const held = await snapshot(page);
       if (plan.venueId !== 'hall') await activate(page.getByRole('button').filter({ has: page.getByText(engine.venueById(plan.venueId).name, { exact: true }) }));
       for (const id of pair) { const fighter = state.pool.find(f => f.id === id); await activate(page.getByRole('button').filter({ has: page.getByText(fighter.name, { exact: true }) })); }
@@ -199,7 +210,12 @@ try {
         await page.locator('[data-cash-cover-control]').evaluate(el => el.remove()); const uncovered = await geometry(page, '[data-boxing-forecast]'); assert.deepEqual(uncovered, beforeCover); visible(uncovered); report.controls.push({ name: 'actual-text-occlusion', changed: covered, restored: uncovered });
       }
       await page.screenshot({ path: path.join(OUT, `${profile.width}-forecast.png`) });
-      const beforeShow = await snapshot(page); await activate(button('Put the show on'));
+      const beforeShow = await snapshot(page);
+      if (profile.boundary === 'negative') {
+        closingPlayer = beforeShow.storage['dukb-guest-handle'];
+        assert(closingPlayer, 'Closing show has a guest handle');
+      }
+      await activate(button('Put the show on'));
       await page.waitForFunction(({ key, show }) => JSON.parse(localStorage.getItem(key)).st.show === show, { key: KEY, show: expected.state.show });
       const after = await snapshot(page); assert.deepEqual(JSON.parse(after.raw).st, expected.state, 'Trusted show commits the entire unchanged engine state including IDs and RNG');
       assert.equal(after.storage['dukb-mma-promoter-v1'], beforeShow.storage['dukb-mma-promoter-v1']); assert.equal(after.storage['cash-unrelated'], beforeShow.storage['cash-unrelated']);
@@ -207,6 +223,7 @@ try {
       if (profile.boundary === 'negative') {
         const deadline = Date.now() + 5000; while (!row.emulatedCompletionWrites.length && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 20));
         assert.equal(row.emulatedCompletionWrites.length, 1); assert.equal(row.emulatedCompletionWrites[0].body.game, 'fight-promoter'); assert.equal(row.emulatedCompletionWrites[0].body.score, engine.promoterVerdict(expected.state).score);
+        assert.equal(row.emulatedCompletionWrites[0].body.player_name, closingPlayer);
       } else assert.equal(row.emulatedCompletionWrites.length, 0);
       assert.deepEqual(row.unexpectedRequests, []); assert.deepEqual(row.errors, []); row.complete = true; save();
     } catch (error) { row.error = { name: error.name, message: error.message, stack: error.stack }; await page.screenshot({ path: path.join(OUT, `${profile.width}-failure.png`) }).catch(() => {}); save(); }

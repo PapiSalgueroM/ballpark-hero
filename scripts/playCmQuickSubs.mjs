@@ -120,10 +120,22 @@ try {
       page.on('response', response => { if (response.url().startsWith(BASE) && response.status() >= 400) row.assetErrors.push(response.url() + ': ' + response.status()); });
       const activate = async control => { row.inputs++; if (profile.touch) await control.tap(); else { await control.focus(); await control.press('Enter'); } };
       const saved = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)), KEY);
+      // DOMContentLoaded can precede both lazy imports and the saved-slot
+      // read. Keep the action deadline for the input itself, after checking
+      // that the manager frame and the correct saved team actually rendered.
+      const resumeButton = async () => {
+        await page.locator('[data-cm-surface]').waitFor({ state: 'attached' });
+        const slot = page.locator('[data-testid="cm-slot-1"]');
+        await slot.waitFor();
+        await slot.getByText(fixture.paused.clubName, { exact: true }).waitFor();
+        const resume = slot.getByRole('button', { name: 'Resume Career', exact: true });
+        assert.equal(await resume.getAttribute('data-cm-slot-open'), 'resume');
+        return resume;
+      };
       const readRows = () => page.locator('[data-cm-tl="sub"][data-cm-tl-side="me"]').evaluateAll(elements => elements.map(el => ({ clock: el.children[1].textContent.trim(), title: el.querySelector('[title]')?.getAttribute('title') ?? '', text: el.textContent })));
       try {
         await page.goto(`${BASE}/club-manager`, { waitUntil: 'domcontentloaded' });
-        await activate(page.locator('[data-testid="cm-slot-1"]').getByRole('button', { name: 'Resume Career', exact: true }));
+        await activate(await resumeButton());
         const quick = page.locator('[data-cm-way="quick"]'); await quick.waitFor();
         await page.evaluate(() => document.fonts.ready);
         const before = await saved();
@@ -218,7 +230,7 @@ try {
         await activate(page.getByRole('button', { name: /^Continue$/i }).first());
         await page.getByRole('heading', { name: 'FULL TIME', exact: true }).waitFor({ state: 'hidden' });
         await page.reload({ waitUntil: 'domcontentloaded' });
-        await page.locator('[data-testid="cm-slot-1"]').waitFor();
+        await resumeButton();
         assert.equal(hash(JSON.stringify(await saved())), row.savedHash, 'Leaving the report and reloading never settles again');
         row.localActivity = await page.evaluate(() => JSON.parse(localStorage.getItem('dukb-local-completions')));
         assert.deepEqual(row.localActivity, { date: '2026-10-06', slugs: ['club-manager'] }, 'One match records its existing distinct daily activity');

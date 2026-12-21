@@ -25,6 +25,10 @@ export interface SeoMeta {
 }
 
 export const SEO_META: Record<string, SeoMeta> = {
+  '/career-hub': {
+    title: 'Career Hub: Sports Career and Manager Games',
+    description: 'Play free sports career games as an athlete or manager. Choose from 16 competitions, develop skills, negotiate contracts and chase titles.',
+  },
   '/closing-time': {
     title: 'Closing Time: Basketball Clock Management Game',
     description: 'Coach both ends of three fourth quarters in this free basketball game. Read the coverage, manage the shot clock and use a timeout to set up a winning shot.',
@@ -251,7 +255,7 @@ export const SEO_META: Record<string, SeoMeta> = {
   },
   '/cfb-dynasty': {
     title: 'CFB Dynasty: College Football Program Sim',
-    description: 'Run a college football program with NIL recruiting, the transfer portal and conference title races. Play with 12 playoff teams in 2026 and 24 from 2027.',
+    description: 'Coach a college football team for free with NIL recruiting, the transfer portal and conference title races. Playoffs grow from 12 teams in 2026 to 24 in 2027.',
   },
   '/cbb-dynasty': {
     title: 'CBB Dynasty: College Basketball Program Sim',

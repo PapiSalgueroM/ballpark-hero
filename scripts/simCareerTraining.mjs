@@ -82,7 +82,7 @@ const CONTROLS = {
   promise: { section: 3, file: 'src/lib/careerTraining.ts', from: 'tier === 1 ? `Solid work. +1 ${stat}, up to your ceiling` :', to: 'tier === 1 ? `Solid work. +2 ${stat}, up to your ceiling` :' },
   skinstat: { section: 4, file: 'src/lib/nflCareerTraining.ts', from: "name: 'The 40', stat: RATING_STAT,", to: "name: 'The 40', stat: 'Speed'," },
   tell: { section: 5, file: ZONE, from: '}, 650);', to: '}, 700);', breaks: 'keeper tell tell tell tell tell seed 31' },
-  miss: { section: 5, file: ZONE, from: 'Math.random() < 0.12', to: 'Math.random() < 0.2', breaks: 'pens 01202 seed 3 ST' },
+  miss: { section: 5, file: ZONE, from: 'zone <= 2 && random() < 0.12', to: 'zone <= 2 && random() < 0.2', breaks: 'pens 01202 seed 3 ST' },
   window: { section: 5, file: 'src/components/career/drills/GateTapDrill.tsx', from: 'Math.max(650, 1400 - n * 100)', to: 'Math.max(650, 1300 - n * 100)', breaks: 'gates tttttttt seed 46 ST' },
   slip: { section: 5, file: 'src/components/career/drills/ConeRunDrill.tsx', from: 'mistakes * 8', to: 'mistakes * 9', breaks: 'cones five slips ST' },
 };

@@ -169,6 +169,7 @@ export const PATH_BUNDLE: Record<string, ContentBundle> = {
   '/minefield': 'world',
   '/mystery-box': 'world',
   '/olympics': 'world',
+  '/career-hub': 'world',
   '/rank-em': 'world',
   '/score-predictor': 'world',
   '/sports-millionaire': 'world',

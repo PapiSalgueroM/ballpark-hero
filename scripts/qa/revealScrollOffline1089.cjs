@@ -1,4 +1,4 @@
-/* CI-only finite response fixtures for the unchanged Reveal scroll harness. */
+/* CI-only finite response fixtures for the Reveal scroll harness. */
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
@@ -26,7 +26,8 @@ function list(value) {
   assert.equal(new Set(values).size, values.length); assert(values.length > 0 && values.length <= 80);
   return values;
 }
-function responseFor(u, method, body, rows, contracts) {
+function responseFor(u, method, body, rows, contracts, historicalDart = false) {
+  const dartOrder = historicalDart ? 'market_value_usd.desc,player_name.asc' : ORDER;
   assert.equal(u.origin, origin());
   if (u.pathname === '/rest/v1/game_completions') {
     assert.equal(method, 'POST'); keys(u, []);
@@ -52,11 +53,22 @@ function responseFor(u, method, body, rows, contracts) {
   let selected = rows, rule;
   if (select === DART && q.has('age')) {
     /* Round 1145: the pool is the top 2,000 in two pages of 1000 by the same order (it was one request of 900). */
-    keys(u, ['select', 'year', 'age', 'order', 'offset', 'limit']); assert.equal(q.get('year'), 'eq.2026'); assert.equal(q.get('age'), 'not.is.null'); assert.equal(q.get('order'), 'market_value_usd.desc,player_name.asc'); assert(['0', '1000'].includes(q.get('offset'))); assert.equal(q.get('limit'), '1000');
+    keys(u, ['select', 'year', 'age', 'order', 'offset', 'limit']); assert.equal(q.get('year'), 'eq.2026'); assert.equal(q.get('age'), 'not.is.null'); assert.equal(q.get('order'), dartOrder); assert(['0', '1000'].includes(q.get('offset'))); assert.equal(q.get('limit'), '1000');
     rule = 'baked-current-dart-pool';
   } else if (select === DART && q.has('nationality')) {
-    keys(u, ['select', 'year', 'nationality', 'order', 'limit', ...(q.has('position') ? ['position'] : [])]);
-    assert.equal(q.get('year'), 'eq.2026'); assert.equal(q.get('order'), 'market_value_usd.desc'); assert.equal(q.get('limit'), q.has('position') ? '12' : '120');
+    const required = ['select', 'year', 'nationality', 'order', 'limit', ...(q.has('position') ? ['position'] : [])];
+    keys(u, historicalDart ? required : [...required, 'offset']);
+    assert.equal(q.get('year'), 'eq.2026');
+    if (historicalDart) {
+      assert.equal(q.get('order'), 'market_value_usd.desc');
+      assert.equal(q.get('limit'), q.has('position') ? '12' : '120');
+    } else {
+      // Both map lookups use fetchAllRows. This 557-player fixture must
+      // finish on its first page, even before the country filter.
+      assert.equal(q.get('order'), ORDER);
+      assert.equal(q.get('offset'), '0');
+      assert.equal(q.get('limit'), '1000');
+    }
     const countries = list(q.get('nationality')); assert(contracts.countries.some(values => JSON.stringify(values) === JSON.stringify(countries)), 'Actual source country membership only'); selected = selected.filter(r => countries.includes(r.nationality));
     if (q.has('position')) { const positions = list(q.get('position')); assert(contracts.positions.some(values => JSON.stringify(values) === JSON.stringify(positions)), 'Actual source slot membership only'); selected = selected.filter(r => positions.includes(r.position)); }
     rule = 'baked-current-dart-country';
@@ -80,14 +92,39 @@ function responseFor(u, method, body, rows, contracts) {
 function checkContracts(rows, contracts) {
   const member = values => `in.(${values.map(value => /[,()]/.test(value) ? JSON.stringify(value) : value).join(',')})`;
   const url = (table, query) => { const u = new URL(`/rest/v1/${table}`, origin()); for (const [key, value] of query) u.searchParams.append(key, value); return u; };
-  const dart = url('player_market_values', Object.entries({ select: DART, year: 'eq.2026', age: 'not.is.null', order: 'market_value_usd.desc,player_name.asc', offset: '0', limit: '1000' }));
+  const dart = url('player_market_values', Object.entries({ select: DART, year: 'eq.2026', age: 'not.is.null', order: ORDER, offset: '0', limit: '1000' }));
+  // Retain the original two-page contract as a comparison. Only the current
+  // deterministic order is accepted by the browser's response handler.
+  const historicalOrder = 'market_value_usd.desc,player_name.asc';
+  for (const offset of ['0', '1000']) {
+    const historical = new URL(dart);
+    historical.searchParams.set('offset', offset);
+    historical.searchParams.set('order', historicalOrder);
+    const expected = responseFor(historical, 'GET', null, rows, contracts, true);
+    assert.throws(() => responseFor(historical, 'GET', null, rows, contracts), assert.AssertionError);
+    const page = new URL(historical);
+    page.searchParams.set('order', ORDER);
+    assert.deepEqual(responseFor(page, 'GET', null, rows, contracts), expected);
+  }
   const dartSecond = new URL(dart); dartSecond.searchParams.set('offset', '1000');
   assert.deepEqual(responseFor(dartSecond, 'GET', null, rows, contracts).value, [], 'The second pool page is past the end of this fixture');
   const current = url('player_market_values', Object.entries({ select: POOL, year: 'eq.2026', age: 'gt.0', market_value_usd: 'gt.0', order: ORDER, offset: '0', limit: '1000' }));
   const carried = new URL(current); carried.searchParams.set('year', 'eq.2025'); carried.searchParams.set('market_value_usd', 'gte.0');
   const countryNames = contracts.countries.find(values => values.includes(rows[0].nationality)), slotPositions = contracts.positions.find(values => values.includes(rows[0].position)); assert(countryNames && slotPositions);
-  const country = url('player_market_values', Object.entries({ select: DART, year: 'eq.2026', nationality: member(countryNames), order: 'market_value_usd.desc', limit: '120' }));
-  const slot = new URL(country); slot.searchParams.set('position', member(slotPositions)); slot.searchParams.set('limit', '12');
+  const country = url('player_market_values', Object.entries({ select: DART, year: 'eq.2026', nationality: member(countryNames), order: ORDER, offset: '0', limit: '1000' }));
+  const slot = new URL(country); slot.searchParams.set('position', member(slotPositions));
+  for (const [query, cap] of [[country, 120], [slot, 12]]) {
+    const old = new URL(query);
+    old.searchParams.delete('offset');
+    old.searchParams.set('order', 'market_value_usd.desc');
+    old.searchParams.set('limit', String(cap));
+    const legacy = responseFor(old, 'GET', null, rows, contracts, true);
+    const currentRows = responseFor(query, 'GET', null, rows, contracts).value;
+    assert.deepEqual(currentRows.slice(0, cap), legacy.value);
+    assert.equal(currentRows.length, rows.filter(row => countryNames.includes(row.nationality) &&
+      (query !== slot || slotPositions.includes(row.position))).length);
+    assert.throws(() => responseFor(old, 'GET', null, rows, contracts), assert.AssertionError);
+  }
   const history = url('player_market_values', Object.entries({ select: HISTORY, player_name: member([rows[0].player_name]), order: 'id.asc', offset: '0', limit: '1000' }));
   const live = url('live_scores', [['select', '*'], ['order', 'start_at.asc'], ['limit', '150'], ['start_at', 'gte.2026-10-07T00:00:00.000Z'], ['start_at', 'lte.2026-10-08T08:00:00.000Z']]);
   const completion = url('game_completions', []), body = JSON.stringify({ game: 'soccer-career', player_name: 'CI Fixture' });
@@ -104,6 +141,13 @@ function checkContracts(rows, contracts) {
   const badQuery = (target, key, value) => { const u = new URL(target); u.searchParams.set(key, value); return u; };
   const badOrigin = new URL(dart); badOrigin.hostname = 'invalid.example';
   const probes = [['origin', badOrigin, 'GET', null], ['method', dart, 'DELETE', null], ['GET body', dart, 'GET', '{}'], ['projection', badQuery(dart, 'select', '*'), 'GET', null], ['year', badQuery(dart, 'year', 'eq.2024'), 'GET', null], ['sort', badQuery(dart, 'order', 'id.asc'), 'GET', null], ['limit', badQuery(dart, 'limit', '901'), 'GET', null], ['range', badQuery(current, 'offset', '1'), 'GET', null], ['market filter', badQuery(current, 'market_value_usd', 'gte.0'), 'GET', null], ['country', badQuery(country, 'nationality', 'in.(Not a source country)'), 'GET', null], ['position', badQuery(slot, 'position', 'in.(Not a source position)'), 'GET', null], ['history name', badQuery(history, 'player_name', 'in.(Not a source player)'), 'GET', null], ['membership', badQuery(history, 'player_name', `in.(${rows[0].player_name},)`), 'GET', null], ['live bounds', badQuery(live, 'start_at', 'gte.2026-10-07T00:00:00.000Z'), 'GET', null], ['POST shape', completion, 'POST', JSON.stringify({ game: 'soccer-career', player_name: 'CI Fixture', unknown: true })]];
+  for (const [name, query] of [['country', country], ['slot', slot]]) {
+    const missing = new URL(query); missing.searchParams.delete('offset');
+    probes.push([name + ' missing offset', missing, 'GET', null],
+      [name + ' offset', badQuery(query, 'offset', '1'), 'GET', null],
+      [name + ' order', badQuery(query, 'order', historicalOrder), 'GET', null],
+      [name + ' limit', badQuery(query, 'limit', '999'), 'GET', null]);
+  }
   for (const [name, target, method, payload] of probes) {
     let failure; try { responseFor(target, method, payload, rows, contracts); } catch (error) { failure = { name: error.name, message: error.message }; }
     records.push({ name, request: target.href, method, failure, independentBaseline: responseFor(dart, 'GET', null, rows, contracts) });

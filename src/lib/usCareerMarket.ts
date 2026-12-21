@@ -1,3 +1,4 @@
+import { answerCounter, type CounterBid } from './usCareerCounter';
 import type { UsCareerCore } from './usCareerSport';
 import type { UsSport } from './usCareerToCoach';
 import { isFarewellSeason } from './careerRetirement';
@@ -7,6 +8,7 @@ import { faLeverage, faTotalValue, pushFaOffer, type FaWindow, type FaOffer, typ
 export interface MarketContext { sport: UsSport; year: number; team: string; contractYears: number; salary: number }
 export type MarketResult = 'raised' | 'held' | 'withdrawn';
 export interface MarketWheel {
+  counter?: true;
   probabilities: Record<MarketResult, number>;
   result: MarketResult;
   draws: number[];
@@ -70,7 +72,7 @@ function validWindow(v: unknown, team: string, farewell: boolean, contactTeams?:
   return incumbent === 1 && v.offers[0].incumbent === true && v.offers.some(o => !o.gone);
 }
 function validWheel(v: unknown): v is MarketWheel {
-  if (!object(v) || !text(v.label) || !(v.offerIndex === null || (Number.isSafeInteger(v.offerIndex) && (v.offerIndex as number) >= 0 && (v.offerIndex as number) <= 4)) || !object(v.probabilities) || !results.includes(v.result as MarketResult) || typeof v.seen !== 'boolean'
+  if (!object(v) || (v.counter !== undefined && v.counter !== true) || !text(v.label) || !(v.offerIndex === null || (Number.isSafeInteger(v.offerIndex) && (v.offerIndex as number) >= 0 && (v.offerIndex as number) <= 4)) || !object(v.probabilities) || !results.includes(v.result as MarketResult) || typeof v.seen !== 'boolean'
     || !Array.isArray(v.draws) || v.draws.length < 1 || v.draws.length > 3 || !v.draws.every(n => finite(n) && n >= 0 && n < 1)) return false;
   const p = v.probabilities;
   return results.every(k => finite(p[k]) && p[k] >= 0 && p[k] <= 1)
@@ -119,18 +121,35 @@ export function freeAgencyMarketProbabilities(w: FaWindow, index: number, a: FaP
   return { raised, held: 1 - raised - withdrawn, withdrawn };
 }
 /** Captures the existing engine draws. The presentation never makes another draw. */
-export function pushMarketExtension(saved: UsCareerMarketTalk, a: ExtPushArgs): UsCareerMarketTalk {
+export function pushMarketExtension(saved: UsCareerMarketTalk, a: ExtPushArgs, bid?: CounterBid): UsCareerMarketTalk {
   if (saved.kind !== 'extension' || saved.declined || saved.talk.pushed || !saved.talk.offer || (saved.wheel && !saved.wheel.seen)) return saved;
+  if (bid !== undefined) {
+    const old = saved.talk;
+    const answer = answerCounter(old.offer, bid, { leverage: extensionLeverage(a), maxYears: 5, canWalk: true }, old.label, null, a.rng);
+    if (!answer) return saved;
+    const pulled = answer.result === 'withdrawn';
+    const offer = pulled ? null : { ...old.offer, ...answer.terms,
+      line: answer.result === 'raised' ? 'The club accepted your terms.' : old.offer.line };
+    return { ...saved, talk: { ...old, pushed: true, pulled, offer, note: answer.reply }, reply: answer.reply, wheel: answer.wheel };
+  }
   const draws: number[] = [];
   const talk = pushExtension(saved.talk, { ...a, rng: () => { const n = a.rng(); draws.push(n); return n; } });
   const lev = extensionLeverage(a);
   const result: MarketResult = talk.pulled ? 'withdrawn' : lev >= 0.55 || (lev >= 0.35 && draws[0] < 0.55) ? 'raised' : 'held';
   return { ...saved, talk, reply: talk.note, wheel: { probabilities: extensionMarketProbabilities(a), result, draws, label: talk.label, offerIndex: null, seen: false } };
 }
-export function pushMarketFreeAgency(saved: UsCareerMarketTalk, index: number, a: FaPushArgs): UsCareerMarketTalk {
+export function pushMarketFreeAgency(saved: UsCareerMarketTalk, index: number, a: FaPushArgs, bid?: CounterBid): UsCareerMarketTalk {
   if (saved.kind !== 'freeagency' || (saved.wheel && !saved.wheel.seen)) return saved;
   const target = saved.window.offers[index];
   if (!target || target.pushed || target.gone) return saved;
+  if (bid !== undefined) {
+    const canWalk = !target.incumbent && saved.window.offers.filter(o => !o.gone).length > 1;
+    const answer = answerCounter(target, bid, { leverage: faLeverage(a), maxYears: a.maxYears ?? 5, canWalk }, target.label, index, a.rng);
+    if (!answer) return saved;
+    const offers = saved.window.offers.map((o,i) => i === index
+      ? { ...o, ...answer.terms, pushed: true, gone: answer.result === 'withdrawn' } : o);
+    return { ...saved, window: { ...saved.window, offers }, reply: answer.reply, wheel: answer.wheel };
+  }
   const draws: number[] = [];
   const resolved = pushFaOffer(saved.window, index, { ...a, rng: () => { const n = a.rng(); draws.push(n); return n; } });
   const result: MarketResult = draws[0] < faLeverage(a) ? 'raised' : resolved.window.offers[index].gone ? 'withdrawn' : 'held';

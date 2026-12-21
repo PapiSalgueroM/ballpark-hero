@@ -216,6 +216,7 @@ import { takeFresh } from "./careerEventDeck";
 import { keyedRng } from "./keyedRng";
 import { monthAwards, monthYear, tournamentWinnerShown } from "./soccerWorldTruth";
 import { personalGoalMilestone } from "./soccerCareerMilestone";
+import { careerDevelopmentEffects, settleCareerDevelopment, type CareerDevelopment, type DevelopmentSeasonRecord } from './soccerCareerDevelopment';
 /* Round 1334: the lazy soccer deck, reached only through its gate (src/lib/soccerDeckGate.ts says why); inert until loaded. */
 import { soccerDeckPending, soccerDeckSlot } from "./soccerDeckGate";
 
@@ -241,6 +242,7 @@ export interface SeasonRecord {
   /** Round 1180: the chosen personal target and its actual club season result. */
   ambition?: SeasonAmbitionResult;
   preparation?: PreparationResult;
+  development?: DevelopmentSeasonRecord;
   /** Round 1190: the recorded outcome of one manager's reduced selection plan. */
   reducedRole?: ReducedRoleResult;
   programme?: SoccerProgrammeReceipt;
@@ -1000,6 +1002,7 @@ export interface CareerState {
   /** Round 1180: one optional personal target for the next club season. */
   seasonAmbition?: CareerSeasonAmbition;
   seasonPreparation?: CareerPreparationPlan;
+  developmentTree?: CareerDevelopment;
   mentor?: CareerMentor;
   /** Round 1190: four fewer planned league games at this club next year. */
   reducedRole?: ReducedRolePlan;
@@ -2670,6 +2673,11 @@ export function getFlag(country: string): string { return FLAG_MAP[country] || "
 
 /* ─── Helpers ─── */
 const rand = (min: number, max: number) => Math.floor(Math.random() * (max - min + 1)) + min;
+// Old rival events still own these draws. A bare Math.random() call is
+// discarded by the production bundler, moving every later random outcome.
+function consumeRivalDraw() {
+  if (!Number.isFinite(Math.random())) throw new RangeError("Invalid rival draw");
+}
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 const pick = <T,>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
 /* Round 1013: the market's draw rule. Club Manager filled four leagues to
@@ -4229,7 +4237,7 @@ export function calcAppearances(overall: number, clubTier: number, age: number, 
      fragile, capped at six points so a career of shortcuts is a real
      handicap rather than a death sentence. */
   injuryChance += state?.rehabFragility ?? 0;
-  if (state) injuryChance += preparationInjuryDelta(state);
+  if (state) injuryChance += preparationInjuryDelta(state) + careerDevelopmentEffects(state).injuryDelta;
   injuryChance += programme?.injuryDelta ?? 0;
   injuryChance = clamp(injuryChance, 0.04, 0.42);
   const injuryRoll = rollSeasonInjury(injuryChance);
@@ -4426,23 +4434,25 @@ function generateSeasonStats(
   const { apps, leagueApps, served } = serveClubSuspension(appearance.apps, appearance.leagueApps, state.pendingSuspensionMatches);
   const { injured, injuryWeeks, injuryName, injurySevere } = appearance;
   const programme = programmeEffects(state);
+  const development = careerDevelopmentEffects(state);
   const goalRoll = !isGK ? Math.random() : undefined;
   const assistRoll = Math.random();
-  const goalMult = fx.goalMult * programme.goalMult;
-  const assistMult = fx.assistMult * programme.assistMult;
+  const goalMult = fx.goalMult * programme.goalMult * development.goalMult;
+  const assistMult = fx.assistMult * programme.assistMult * development.assistMult;
   const goalBonus = apps > 0 && state.divingActive && !isGK ? 2 : 0;
   /* A clean sheet belongs to the whole back line, not the keeper alone. This
      was gated on GK, so a defender's Clean Sheets tile read 0 for an entire
      career (a player reported it on 2026-09-23). The back line now draws the
      same share of the team's shutouts as the keeper does. */
   const keepsSheets = isGK || position === "CB" || position === "LB" || position === "RB";
-  const cleanSheets = keepsSheets ? clamp(Math.round(apps * rand(20, 45) / 100 * fx.cleanSheetMult * programme.cleanSheetMult), 0, apps) : 0;
+  const cleanSheets = keepsSheets ? clamp(Math.round(apps * rand(20, 45) / 100 * fx.cleanSheetMult * programme.cleanSheetMult * development.cleanSheetMult), 0, apps) : 0;
   const yellowCards = Math.round(rand(0, Math.min(8, Math.round(apps * 0.25))) * programme.yellowCardMult);
   const redCards = Math.random() < 0.08 * programme.redCardMult && apps > 0 ? 1 : 0;
   /* Round 1523: his morale is worth a tenth of a rating point a step, beside the build's own delta. */
   const ratingRoll = Math.random();
+  const ratingDelta = fx.ratingDelta + soccerMoraleRating(moraleAtPress(state)) + development.ratingDelta;
   const ratingAt = (ovr: number, goals: number, assists: number) => calcSeasonRating(position, apps, goals, assists, cleanSheets,
-    ovr, currentClubTier, fx.ratingDelta + soccerMoraleRating(moraleAtPress(state)), ratingRoll);
+    ovr, currentClubTier, ratingDelta, ratingRoll);
   let goals = calcGoals(position, apps, overall, goalMult, goalRoll) + goalBonus;
   let assists = calcAssists(position, apps, overall, assistMult, assistRoll);
   let rating = ratingAt(overall, goals, assists);
@@ -4540,7 +4550,7 @@ function generateSeasonStats(
     otherGoals: Math.min(goals, calcGoals(position, otherApps, effectiveOvr, goalMult, goalRoll)),
     otherAssists: Math.min(assists, calcAssists(position, otherApps, effectiveOvr, assistMult, assistRoll)),
     otherSheets: apps ? Math.round(cleanSheets * otherApps / apps) : 0,
-    ratingDelta: fx.ratingDelta + soccerMoraleRating(moraleAtPress(state)),
+    ratingDelta,
     ratingRoll,
   } : undefined;
   return { season, cupReview, leagueBaseline };
@@ -6366,6 +6376,10 @@ function playPendingProSeason(s: CareerState, clubs: ClubData[], offerShieldKick
 
 function continueProSeason(s: CareerState, clubs: ClubData[], worldClubs: ClubData[], season: SeasonRecord,
   cupReview: CupFirstReview | undefined, offerContinentalFinal: boolean): CareerState {
+  // Cup form and assists use the rating from the matches just played. A
+  // missing archived OVR must not switch them to next year's post-growth
+  // rating or turn off the knockout bonus for an otherwise identical season.
+  const cupOverall = season.ovr ?? (season.ratingPath ? seasonAverageOvr(season.ratingPath) : s.overall);
   const shieldMatch = season.extraCups?.[0];
   const germanMatch = season.germanSupercup;
   if (season.suspensionMatches) {
@@ -6444,6 +6458,7 @@ function continueProSeason(s: CareerState, clubs: ClubData[], worldClubs: ClubDa
       }
       if (shieldMatch?.player.apps === 1) shieldMatch.annualRating = injuryRow.apps > 0 ? injuryRow.rating : 0;
       Object.assign(injuryRow, communityShieldSeasonStats(injuryRow, shieldMatch));
+      settleCareerDevelopment(s, injuryRow);
       return s;
     }
   }
@@ -6560,7 +6575,7 @@ function continueProSeason(s: CareerState, clubs: ClubData[], worldClubs: ClubDa
   if (forcedRivalry) s.pendingRivalryEvent = forcedRivalry;
 
   // UCL Simulation
-  const uclResult = simulateUCL(s, season);
+  const uclResult = simulateUCL(s, { ...season, ovr: cupOverall });
   const draft: ProSeasonSettlement = { season, thisYear, firstInternationalSeason, firstCallUp, cupReview };
   if (offerContinentalFinal) {
     const seed = continentalFinalSeed(s);
@@ -6920,6 +6935,7 @@ function settleProSeason(
   if (s.events.length === 0) s.events.push(`⚽ Solid season at ${s.currentClub}`);
   settleCareerAmbition(s, season);
   settleCareerPreparation(s, season);
+  settleCareerDevelopment(s, season);
   Object.assign(s, recordMentorSeason(s, season));
   Object.assign(s, resolveCareerProject(s, season));
 
@@ -8662,8 +8678,8 @@ function calculateBallonDor(state: CareerState, season: SeasonRecord, year: numb
     const { goals: rivalGoals, assists: rivalAssists } = state.rival.lastSeason;
     if (!state.rival.retired) {
       // Keep later season events on their original random stream.
-      Math.random();
-      Math.random();
+      consumeRivalDraw();
+      consumeRivalDraw();
     }
     // The rival holds whatever his club won this season, nothing rolled
     const rivalTrophies = clubHonours(state.rival.club);
@@ -9199,7 +9215,11 @@ export function applyEventChoice(prev: CareerState, choiceIndex: number, clubs: 
   let s = followLoyaltyWage(prev, choice.apply({ ...prev }));
   s.lastEventId = event.id;
   s.pendingEvents = s.pendingEvents.slice(1);
-  s.overall = calcOverall(s, s.position);
+  // A message or morale choice must not reprice an older save made with a
+  // different rating formula. Recalculate only when a rating input changes.
+  if (s.position !== prev.position || DEVELOPMENT_STATS.some(key => s[key] !== prev[key])) {
+    s.overall = calcOverall(s, s.position);
+  }
   // Show the appeal result before any remaining event cards.
   if (s.phase === "red_card_appeal_result" as any) return s;
   if (s.pendingEvents.length > 0) {
@@ -9360,7 +9380,7 @@ function simulateRivalSeason(rival: RivalPlayer, clubs: ClubData[], year: number
   if (clubTier === 1 && r.overall >= 78 && Math.random() < 0.06) r.championsLeagues += 1;
   if (r.overall >= 80 && Math.random() < 0.04) r.worldCups += 1;
   // Consume the retired award roll to keep the season's random stream in order.
-  if (r.overall >= 88) Math.random();
+  if (r.overall >= 88) consumeRivalDraw();
   
   // International
   if (r.overall >= 72 && r.age <= 33) {

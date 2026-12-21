@@ -1,3 +1,5 @@
+import { templateSheets, localTemplateFonts, matchesFontWeight } from '../lib/templateFonts.mjs';
+import { captureShippedFonts } from '../lib/captureShippedFonts.mjs';
 /* Real mounted practice panels, trusted input and locally fulfilled transport. */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -11,10 +13,13 @@ const ARTIFACTS = path.join(ROOT, 'career-practice-lifecycle-artifacts');
 const OUT = path.join(ARTIFACTS, 'native');
 const CACHE = path.resolve(process.env.CAREER_PRACTICE_FONT_CACHE || path.join(ARTIFACTS, 'font-cache'));
 const digest = value => createHash('sha256').update(value).digest('hex');
-const sheets = [...fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').matchAll(/<link\s+href="(https:\/\/fonts\.googleapis\.com\/[^\"]+)"\s+rel="stylesheet"/g)].map(row => new URL(row[1]).href);
+const sheets = templateSheets(ROOT, [...fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').matchAll(/<link\s+href="(https:\/\/fonts\.googleapis\.com\/[^\"]+)"\s+rel="stylesheet"/g)].map(row => new URL(row[1]).href));
 assert.equal(sheets.length, 1, 'Read the actual template font stylesheet');
 assert(process.env.CI, 'Practice native execution runs only in remote CI');
-if (process.argv.includes('--prefetch-fonts-only')) {
+const prepare = process.argv.includes('--prefetch-fonts-only');
+const local = localTemplateFonts(ROOT, sheets[0], path.join(CACHE, 'manifest.json'), prepare);
+if (prepare) {
+  if (local) process.exit(0);
   fs.mkdirSync(CACHE, { recursive: true });
   const manifest = [];
   const download = async url => {
@@ -34,13 +39,13 @@ if (process.argv.includes('--prefetch-fonts-only')) {
   console.log(`Prepared ${manifest.length} career practice font dependencies.`);
   process.exit(0);
 }
-const fonts = new Map(JSON.parse(fs.readFileSync(path.join(CACHE, 'manifest.json'), 'utf8')).map(entry => {
+const fonts = local ? new Map() : new Map(JSON.parse(fs.readFileSync(path.join(CACHE, 'manifest.json'), 'utf8')).map(entry => {
   assert(['https://fonts.googleapis.com', 'https://fonts.gstatic.com'].includes(new URL(entry.url).origin));
   assert(/^[a-f0-9]{64}$/.test(entry.file));
   const body = fs.readFileSync(path.join(CACHE, entry.file)); assert.equal(digest(body), entry.sha256);
   return [entry.url, { body, contentType: entry.contentType }];
 }));
-assert(fonts.has(sheets[0]), 'Prefetch current fonts before the guarded native run');
+if (!local) assert(fonts.has(sheets[0]), 'Prefetch current fonts before the guarded native run');
 const sourceFiles = [
   'src/components/soccer-career/TrainingPanel.tsx', 'src/components/career/TrainingGround.tsx',
   'src/components/career/drills/ConeRunDrill.tsx', 'src/components/career/drills/BurstTapDrill.tsx',
@@ -91,7 +96,7 @@ function App() {
 }
 createRoot(document.getElementById('root')).render(<App />);`;
 fs.writeFileSync(path.join(temp, 'entry.tsx'), entry);
-fs.writeFileSync(path.join(temp, 'index.html'), `<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link href="${sheets[0]}" rel="stylesheet"></head><body><div id="root"></div><script type="module" src="./entry.tsx"></script></body></html>`);
+fs.writeFileSync(path.join(temp, 'index.html'), `<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">${local ? '' : '<link href="' + sheets[0] + '" rel="stylesheet">'}</head><body><div id="root"></div><script type="module" src="./entry.tsx"></script></body></html>`);
 report.fixture = { sha256: digest(entry), mode: 'Actual mounted panels and reducers; callbacks and in-memory state only', productionPersistence: false };
 const dist = path.join(temp, 'dist');
 let browser, server;
@@ -166,9 +171,14 @@ try {
       row.network.push({ method: request.method(), url: url.href, body: request.postData(), fulfilledLocally: true });
       if (fonts.has(url.href)) { const cached = fonts.get(url.href); row.fontResponses.push({ url: url.href, sha256: digest(cached.body), bytes: cached.body.length }); return route.fulfill({ status: 200, ...cached }); }
       const type = request.resourceType();
+      if (type === 'font') {
+        row.assetErrors.push('Undeclared external font ' + url.href);
+        return route.abort('blockedbyclient');
+      }
       return route.fulfill({ status: 200, contentType: type === 'stylesheet' ? 'text/css' : type === 'script' ? 'application/javascript' : 'application/json', body: ['stylesheet', 'script'].includes(type) ? '' : '[]' });
     });
     const page = await context.newPage(); page.setDefaultTimeout(15000); await nativeFocus(page);
+    const verifyFonts = local ? captureShippedFonts(page, BASE) : null;
     await page.clock.install({ time: new Date('2026-10-07T16:00:00Z') });
     await page.addInitScript(() => {
       window.__practiceEvents = []; window.__practiceWrites = [];
@@ -223,7 +233,8 @@ try {
         }
         return result;
       });
-      for (const font of row.loadedFonts) assert(font.faces.length > 0 && font.faces.every(face => face.status === 'loaded' && face.family.replaceAll('"', '') === font.family), `Loaded actual ${font.family} ${font.weight}`);
+      if (verifyFonts) row.fontResponses = await verifyFonts();
+      for (const font of row.loadedFonts) assert(font.faces.length > 0 && font.faces.every(face => face.status === 'loaded' && face.family.replaceAll('"', '') === font.family && matchesFontWeight(face.weight, font.weight, local)), `Loaded actual ${font.family} ${font.weight}`);
       await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
       await page.bringToFront(); assert(await page.evaluate(() => document.hasFocus()));
       await open(); await openShot(); await expectCount(1);
@@ -305,9 +316,25 @@ try {
       else { assert.deepEqual(banked.bank, reducers.bankTrainingRating(70, 90, 80)); assert.equal(banked.rating, 72); }
       row.bank = { callbacks: banked.callbacks, stateHash: digest(JSON.stringify(sport.id === 'soccer' ? banked.current : banked.bank)) };
       await screenshot('banked'); await activate(button('Back to your career')); await open();
-      assert(await dialog().getByText('Already trained this season', { exact: true }).isVisible());
-      assert.equal(await page.getByRole('button', { name: new RegExp(sport.burst) }).count(), 0, 'Banked session cannot be played and banked twice');
-      await tick(5000); assert.equal((await proof()).callbacks.length, 1);
+      const spent = sport.id === 'soccer' ? 'Already trained this season' : 'Practice only. No career boost.';
+      assert(await dialog().getByText(spent, { exact: true }).isVisible());
+      // All three panels offer free runs. Finish another reward-level effort
+      // and check both the action offered and the actual career state.
+      await openBurst(); await activate(page.getByRole('button', { name: /Tap to start/ }));
+      for (let i = 0; i < 25; i++) await activate(floor());
+      await tick(5000);
+      const replay = page.locator('[data-training-result]');
+      assert.equal(Number(await replay.locator('[data-training-score]').innerText()), 80);
+      assert(await replay.getByText('Practice only. No career boost.', { exact: true }).isVisible());
+      assert.equal(await button('Bank the session').count(), 0, 'A free run cannot be banked');
+      await screenshot('free-run'); await activate(button('Back to your career'));
+      await tick(5000);
+      const after = await proof();
+      assert.deepEqual(after.callbacks, banked.callbacks, 'The first earned score is the only callback');
+      assert.deepEqual(after.current, banked.current, 'The Soccer Career record is unchanged');
+      assert.deepEqual(after.bank, banked.bank, 'The earned practice record is unchanged');
+      assert.equal(after.rating, banked.rating, 'A second 80 cannot award another boost');
+      row.stages.push('free replay after reopening preserves the season reward and career');
       row.stages.push('uninterrupted earned session banks once through actual reducer');
       const retained = await page.evaluate(() => ({ events: window.__practiceEvents, writes: window.__practiceWrites })); row.events = retained.events; row.storageWrites = retained.writes;
       assert(row.events.some(event => event.type === 'blur' && event.target === 'window' && event.trusted && !event.focused), 'Retained trusted browser blur proves real focus loss');

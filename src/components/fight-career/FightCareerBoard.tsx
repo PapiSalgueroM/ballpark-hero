@@ -1,3 +1,4 @@
+import Sparring from './Sparring';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Swords, Dumbbell, Trophy, RotateCcw, ChevronLeft, Flame, HeartPulse } from 'lucide-react';
 import ShareButtons from '@/components/game/ShareButtons';
@@ -607,6 +608,7 @@ export default function FightCareerBoard() {
           )}
         </div>
         {remaining > 0 && <PurseTerms st={st} offer={offer} signed />}
+        <Sparring st={st} offer={offer} tactics={tactics} apply={setTactics} />
         <div className="space-y-3">
           {[0, 1, 2].map(i => (
             <div key={i}>

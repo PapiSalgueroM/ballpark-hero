@@ -1,4 +1,5 @@
 /* Actual built US career routes, transparent storage refusal and unchanged engine outcomes. */
+import { matchesFontWeight } from '../lib/templateFonts.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -6,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { createServer } from 'node:net';
 import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { captureShippedFonts, shippedFontSources } from '../lib/captureShippedFonts.mjs';
 
 assert(process.env.CI, 'US career recovery native verification runs only in remote CI');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -22,43 +24,27 @@ const profiles = [
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const clone = value => JSON.parse(JSON.stringify(value));
 const saveKey = slug => `${slug}-my-career-save-v1`;
-const fontSheets = [...fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').matchAll(/<link\s+href="(https:\/\/fonts\.googleapis\.com\/[^\"]+)"\s+rel="stylesheet"/g)].map(match => new URL(match[1]).href);
-assert.equal(fontSheets.length, 1, 'Native fonts bind the actual template stylesheet');
-
+// The build serves the exact WOFF2 payloads from src/assets/fonts on loopback.
+// Hold their manifest and re-read each payload on both sides of the native walk.
+const fontDir = path.join(ROOT, 'src/assets/fonts');
 if (process.argv.includes('--prefetch-fonts-only')) {
   fs.mkdirSync(path.dirname(CACHE), { recursive: true });
-  const manifest = [];
-  const fetchAsset = async url => {
-    assert(['https://fonts.googleapis.com', 'https://fonts.gstatic.com'].includes(new URL(url).origin));
-    const response = await fetch(url);
-    assert.equal(response.status, 200, `Actual font asset ${url}`);
-    const body = Buffer.from(await response.arrayBuffer()), file = digest(url);
-    fs.writeFileSync(path.join(path.dirname(CACHE), file), body);
-    manifest.push({ url, file, sha256: digest(body), contentType: response.headers.get('content-type') });
-    return body;
-  };
-  for (const sheet of fontSheets) {
-    const css = (await fetchAsset(sheet)).toString('utf8');
-    for (const url of new Set([...css.matchAll(/url\(['"]?(https:\/\/fonts\.gstatic\.com\/[^)'"\s]+)['"]?\)/g)].map(match => match[1]))) await fetchAsset(url);
-  }
-  assert(manifest.length > 1, 'Actual font payloads accompany the stylesheet');
+  const manifest = shippedFontSources();
   fs.writeFileSync(CACHE, JSON.stringify(manifest, null, 2));
-  console.log(`US career recovery: cached ${manifest.length} actual template font assets.`);
+  console.log(`Verified ${manifest.length} shipped font assets for US career recovery.`);
   process.exit(0);
 }
 
 fs.mkdirSync(OUT, { recursive: true });
 assert(fs.existsSync(path.join(ROOT, 'dist/index.html')), 'Build the actual app before native verification');
 const assetEntries = JSON.parse(fs.readFileSync(CACHE, 'utf8'));
-const assets = new Map(assetEntries.map(entry => {
-  assert(['https://fonts.googleapis.com', 'https://fonts.gstatic.com', 'https://flagcdn.com'].includes(new URL(entry.url).origin));
-  assert(/^[a-f0-9]{64}$/.test(entry.file), 'Cache files stay within the manifest directory');
-  const body = fs.readFileSync(path.join(path.dirname(CACHE), entry.file));
-  assert.equal(digest(body), entry.sha256, 'Actual cached asset bytes match the manifest');
-  return [entry.url, { body, contentType: entry.contentType }];
+assert.deepEqual(assetEntries, shippedFontSources(), 'Prepared fonts match the app sources');
+const assetPayloadHashes = () => Object.fromEntries(assetEntries.map(({ name, sha256 }) => {
+  const file = name + '.woff2';
+  const hash = digest(fs.readFileSync(path.join(fontDir, file)));
+  assert.equal(hash, sha256, 'Actual font bytes match the prepared manifest');
+  return [file, hash];
 }));
-assert(assets.has(fontSheets[0]));
-const assetPayloadHashes = () => Object.fromEntries(assetEntries.map(entry => [entry.file, digest(fs.readFileSync(path.join(path.dirname(CACHE), entry.file)))]));
 const serviceOrigin = new URL(fs.readFileSync(path.join(ROOT, 'src/integrations/supabase/config.ts'), 'utf8').match(/export const SUPABASE_URL = "([^"]+)";/)[1]).origin;
 const writeJSON = (file, value) => fs.writeFileSync(path.join(OUT, file), JSON.stringify(value, null, 2));
 function sourceHashes() {
@@ -71,11 +57,11 @@ function sourceHashes() {
     }
   };
   walk('src');
-  for (const file of ['index.html', 'package.json', 'package-lock.json', 'scripts/qa/usCareerSaveRecovery1084.mjs', 'scripts/lib/hostLikeServer.mjs', 'scripts/lib/playwrightLoader.mjs', 'scripts/lib/offlineTransport.cjs']) result[file] = digest(fs.readFileSync(path.join(ROOT, file)));
+  for (const file of ['index.html', 'package.json', 'package-lock.json', 'scripts/qa/usCareerSaveRecovery1084.mjs', 'scripts/lib/hostLikeServer.mjs', 'scripts/lib/captureShippedFonts.mjs', 'scripts/lib/playwrightLoader.mjs', 'scripts/lib/offlineTransport.cjs']) result[file] = digest(fs.readFileSync(path.join(ROOT, file)));
   return result;
 }
 function buildHashes() {
-  const files = ['dist/index.html', ...SLUGS.map(slug => `dist/${slug}-my-career/index.html`), ...fs.readdirSync(path.join(ROOT, 'dist/assets')).filter(name => /\.(?:js|css)$/.test(name)).map(name => `dist/assets/${name}`)];
+  const files = ['dist/index.html', ...SLUGS.map(slug => `dist/${slug}-my-career/index.html`), ...fs.readdirSync(path.join(ROOT, 'dist/assets')).filter(name => /\.(?:js|css|woff2)$/.test(name)).map(name => `dist/assets/${name}`)];
   return Object.fromEntries(files.filter(file => fs.existsSync(path.join(ROOT, file))).map(file => [file, digest(fs.readFileSync(path.join(ROOT, file)))]));
 }
 const report = {
@@ -229,7 +215,7 @@ async function loadedFonts(page) {
     }
     return rows;
   });
-  assert(rows.every(row => row.faces.length && row.faces.every(face => face.status === 'loaded' && face.family.replaceAll('"', '') === row.family && face.weight === String(row.weight))), 'All eight real template font faces are loaded');
+  assert(rows.every(row => row.faces.length && row.faces.every(face => face.status === 'loaded' && face.family.replaceAll('"', '') === row.family && matchesFontWeight(face.weight, row.weight, true))), 'All eight real template font faces are loaded');
   return rows;
 }
 async function activate(locator, profile) { if (profile.touch) await locator.tap(); else { await locator.focus(); await locator.press('Enter'); } }
@@ -318,10 +304,6 @@ async function openCase(slug, profile, kind, initial) {
       task.then(release, release); return task;
     }
     const receipt = { method: request.method(), origin: url.origin, path: url.pathname, query: url.search, type: request.resourceType(), handling: 'blocked' }; row.network.push(receipt);
-    if (request.method() === 'GET' && assets.has(url.href)) {
-      const asset = assets.get(url.href); receipt.handling = 'actual cached asset'; row.assetResponses.push({ url: url.href, sha256: digest(asset.body), bytes: asset.body.length });
-      return route.fulfill({ status: 200, ...asset });
-    }
     if (request.method() === 'GET' && url.origin === serviceOrigin && url.pathname === '/rest/v1/live_scores') {
       receipt.handling = 'explicit local empty live-board read'; return route.fulfill({ status: 200, contentType: 'application/json', headers: { date: new Date(NOW).toUTCString() }, body: '[]' });
     }
@@ -350,6 +332,7 @@ async function openCase(slug, profile, kind, initial) {
     }, true);
   }, { seed: SEED, now: NOW, key });
   const page = await context.newPage(); activePage = page; page.setDefaultTimeout(15000);
+  const verifyFonts = captureShippedFonts(page, BASE);
   page.on('pageerror', error => row.errors.push(String(error)));
   page.on('console', message => { if (message.type() === 'error') row.consoleErrors.push(message.text()); });
   page.on('requestfailed', request => { if (request.url().startsWith(BASE)) row.assetErrors.push(`${request.url()}: ${request.failure()?.errorText}`); });
@@ -370,7 +353,7 @@ async function openCase(slug, profile, kind, initial) {
     await settle(page); const value = await recoveryGeometry(page); row.recovery.push({ label, value }); await stage(label); await picture(label); checkRecovery(value, operation); return value;
   };
   await page.goto(`${BASE}/${slug}-my-career`, { waitUntil: 'networkidle' });
-  row.fonts = await loadedFonts(page); await settle(page);
+  row.fonts = await loadedFonts(page); row.assetResponses = await verifyFonts(); await settle(page);
   const initialState = await stage('loaded');
   assert.equal(initialState.storage[key], JSON.stringify(initial), 'Quiet route restore preserves original save bytes');
   assert.equal(await page.locator('[data-us-career-save-error]').count(), 0, 'Healthy restore has no failed-save warning');
@@ -423,7 +406,9 @@ async function recover(session, label, expected) {
   assert.equal(after.storage[row.key], intended.value, 'Successful Retry commits exact latest intended bytes'); quietRetry(before, after); await picture(label);
   row.preReload = after; save();
   await session.drain('before-reload'); session.phase('reloading');
-  await page.reload({ waitUntil: 'networkidle' }); row.reloadFonts = await loadedFonts(page); await settle(page);
+  const verifyReloadFonts = captureShippedFonts(page, BASE);
+  await page.reload({ waitUntil: 'networkidle' }); row.reloadFonts = await loadedFonts(page);
+  row.assetResponses.push(...await verifyReloadFonts()); await settle(page);
   await session.drain('after-reload'); session.phase('active-after-reload');
   const restored = await stage(`${label}-reloaded`);
   assert.equal(restored.storage[row.key], intended.value, 'Real reload restores the recovered save byte for byte');

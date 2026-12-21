@@ -397,6 +397,11 @@ describe("the leagues that are not one plain table (Round 1100)", () => {
   it("gives the dugout the league's real number of rows and never a verified size", () => {
     expect(oddFormatFor("Scottish Premiership", 2030)).toMatchObject({ clubs: 12, games: 33, shape: "split" });
     expect(oddFormatFor("Scottish Premiership", 2025)).toBeNull();
+    const korea = oddFormatFor("K League 1", 2026);
+    expect(korea).toMatchObject({ clubs: 12, games: 33, after: 5, shape: "split" });
+    expect(korea!.games + korea!.after!).toBe(38);
+    expect(oddFormatFor("K League 1", 2025)).toBeNull();
+    expect(oddFormatFor("K League 1", 2027)).toBeNull();
     expect(oddFormatFor("MLS", 2030)).toMatchObject({ clubs: 30, games: 34, shape: "conferences" });
     expect(oddFormatFor("Austrian Bundesliga", 2030)).toMatchObject({ clubs: 12, games: 22, shape: "split" });
     expect(oddFormatFor("Danish Superliga", 2030)).toBeNull();

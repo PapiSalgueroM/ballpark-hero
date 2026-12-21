@@ -15,7 +15,7 @@
  *      appearances, and the season after it is played.
  */
 import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from 'vitest';
-import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
 
@@ -149,6 +149,11 @@ async function stepOnce(root: HTMLElement): Promise<string> {
     const choices = card ? Array.from(card.querySelectorAll('button')) : [];
     if (choices.length > 0) target = choices[0] as HTMLButtonElement;
     else {
+      if (s.phase === 'ballon_dor' && root.querySelector('[data-award-result="waiting"]')) {
+        // The real ceremony withholds its actions until the last nominee lands.
+        await waitFor(() => expect(root.querySelector('[data-award-result="revealed"]')).toBeTruthy(),
+          { timeout: 10000, mutationObserverOptions: { attributes: true, subtree: true, attributeFilter: ['data-award-result'] } });
+      }
       const area = screenCard(root);
       const usable = area ? Array.from(area.querySelectorAll('button')).filter(b => !b.disabled && (b.textContent ?? '').trim()) : [];
       for (const p of PREFER) { target = usable.find(b => (b.textContent ?? '').trim().startsWith(p)) as HTMLButtonElement | undefined; if (target) break; }

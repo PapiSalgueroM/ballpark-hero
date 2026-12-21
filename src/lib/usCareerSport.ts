@@ -68,6 +68,7 @@ export interface UsCareerSeason {
 
 /** The part of a career every sport keeps, which is all the board reads by name. */
 export interface UsCareerCore {
+  development?: import('./usCareerDevelopment').UsCareerDevelopmentState;
   name: string;
   pos: string;
   team: string;

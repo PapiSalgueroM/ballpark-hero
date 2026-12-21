@@ -8,6 +8,7 @@ import type { CareerDraftEntry, PreDraftState } from './careerPreDraft';
  * retirement, legacy verdict. The player is fictional; the teams are real.
  */
 
+import { applyUsCareerDevelopmentStats, usCareerCampRating, type UsCareerDevelopmentState } from './usCareerDevelopment';
 import { MLB_TEAMS } from '@/data/conquestDataMlb';
 import { seasonSwing, swingNote, playoffDepthOf, clutchSwing, clutchNote } from './careerVariance';
 import { US_ENGINE_SEASON, seasonLength, toSlate, fullSeasonOf, postseasonRounds, postseasonRung, playoffRunGames } from './usSeasonShape';
@@ -188,6 +189,7 @@ export type MlbBullpenChoice = 'usual' | MlbBullpenRole;
 export const MLB_CLOSER_MIN_OVR = 80;
 
 export interface MlbCareerState {
+  development?: UsCareerDevelopmentState;
   name: string;
   pos: MlbCareerPos;
   archetype: MlbArchetype;
@@ -446,16 +448,17 @@ export function mlbCampBattle(c: MlbCareerState, teamQuality: number, rng: () =>
   if (c.pos === 'RP') { c.role = 'starter'; return null; }
   if (!c.role) c.role = 'starter'; /* pre-183 save repair */
   const incumbent = mlbIncumbentOvr(teamQuality, rng);
+  const campRating = usCareerCampRating(c, 'mlb');
   if (c.role === 'starter') {
-    if (c.ovr < incumbent - 5) {
+    if (campRating < incumbent - 5) {
       c.role = 'backup';
       c.morale = Math.max(20, c.morale - 10);
       return '🪑 The new man took your spot in spring. Bench role until you win it back.';
     }
     return null;
   }
-  const p = Math.max(0.05, Math.min(0.9, 0.1 + (c.ovr - incumbent) * 0.07));
-  if (c.ovr >= incumbent - 1 || rng() < p) {
+  const p = Math.max(0.05, Math.min(0.9, 0.1 + (campRating - incumbent) * 0.07));
+  if (campRating >= incumbent - 1 || rng() < p) {
     c.role = 'starter';
     c.morale = Math.min(100, c.morale + 10);
     return c.pos === 'SP'
@@ -686,6 +689,7 @@ export function simMlbSeason(
   const bullpenRole = mlbBullpenAssignment(c);
   if (c.bullpenAssignment) delete c.bullpenAssignment;
   const stats = drawMlbStatLine({ form, pos: c.pos, kind: bullpenRole ?? c.archetype.id, games: fullGames }, rng);
+  applyUsCareerDevelopmentStats(c, 'mlb', stats, fullGames);
   const drawnSaves = stats.saves ?? 0;
   fitMlbPitchingDecisions(stats, fullGames);
   Object.assign(full, stats);

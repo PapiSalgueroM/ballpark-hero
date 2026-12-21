@@ -114,6 +114,7 @@ function mutateOnce(rawText, before, after, what) {
    a career or a dynasty that runs season after season, a front office, a
    tycoon. They keep their own season screens, and this list says why. */
 const LEFT = {
+  '/career-hub': 'a directory of saved careers and ongoing jobs, each with its own seasons and decisions',
   '/budget-builder': 'a squad builder with no end state, the squad just saves',
   '/rebuild': 'a multi season club rebuild, it has season reviews, not one result',
   '/club-manager': 'a manager career; its season review mounts ResultScreen, but a sacking or a new season is not a run ending',
@@ -149,6 +150,8 @@ const LEFT = {
    follow up round. Each line says what the game draws today, read from its
    page or board; when one is wired it must leave this list or the fence fails. */
 const OWN_SURFACE = {
+  '/two-minute-drive': 'DriveRoom ends each possession with the verdict and a drive recap',
+  '/closing-time': 'ClosingTimeBoard lists the scores and outcomes of the three fourth quarters',
   '/nrl-team-manager': 'its own match centre champion panel and finals bracket with the Grand Final score',
   '/dart-draft': 'its own done panel in the page, the squad grade, the series score and the XI',
   '/who-am-i': 'its own won or lost panel in the page, the secret player and the guess rows',
@@ -220,6 +223,29 @@ function parsed(f) {
   return treeCache.get(f);
 }
 const rendersMoment = f => jsxTags(parsed(f)).some(t => t.tag === 'ResultScreen' || t.tag === 'ResultMoment');
+// These boards also run inside careers. Their standalone routes must still
+// render the result, report a completion and keep the score or verdict.
+function checkStandaloneResult(gp, entry) {
+  const drive = gp === '/two-minute-drive';
+  if (!drive && gp !== '/closing-time') return;
+  const board = drive ? 'TwoMinuteDriveBoard' : 'ClosingTimeBoard';
+  const spec = drive ? '@/components/nfl-my-career/TwoMinuteDrive' : '@/components/nba-my-career/NbaClosingTime';
+  const tree = parsed(entry);
+  const target = resolveSpec(spec, entry);
+  const opening = jsxTags(tree).find(t => t.tag === board);
+  const finish = opening?.node.attributes.properties.find(p => ts.isJsxAttribute(p) && p.name.getText(tree) === 'onFinish');
+  if (!target || !importsOf(tree).includes(spec) || !finish?.getText(tree).includes(`recordCompletion('${gp}'`)) {
+    fail('wiring', gp + ': standalone board or completion callback missing');
+    return;
+  }
+  const view = parsed(target);
+  const tokens = drive ? ['d.verdict', 'Drive won', 'Overtime forced', 'Drive lost']
+    : ['Closing set results', 'state.receipts.map', 'r.home', 'r.away', 'r.result'];
+  if (!jsxTags(view).some(({ tag, node }) => tag === (drive ? 'h4' : 'ol')
+    && tokens.every(token => node.parent.getText(view).includes(token)))) {
+    fail('wiring', gp + ': missing result panel in ' + rel(target));
+  }
+}
 function wired(entry) {
   const seen = new Set();
   const stack = [entry];
@@ -292,6 +318,7 @@ function wired(entry) {
       if (via && gp !== '/club-manager') fail('wiring', `${gp} is on LEFT but renders the moment through ${via}; take it off the list`);
     } else if (OWN_SURFACE[gp]) {
       ownCount += 1;
+      checkStandaloneResult(gp, entry);
       if (via) fail('wiring', `${gp} is on OWN_SURFACE but renders the moment through ${via}; it is wired now, take it off the list`);
     } else if (via) {
       wiredCount += 1;

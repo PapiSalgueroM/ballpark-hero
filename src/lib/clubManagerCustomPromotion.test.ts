@@ -3,8 +3,8 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   PYRAMIDS, REAL_LEAGUES, SAVE_KEY, applyTargets, careerLeagueOf, clubDefFor, ensureEraRosters,
-  finishSeason, leagueOf, leagueRounds, loadCareer, registerCustomClub, registerLeagueOverrides,
-  saveCareer, sortedLeagueTable, startCareer, startNextSeason, uclQualifiersFrom,
+  evalWorldComp, finishSeason, leagueOf, leagueRounds, loadCareer, registerCustomClub, registerLeagueOverrides,
+  saveCareer, sortedLeagueTable, startCareer, startNextSeason, uclParticipant, uclQualifiersFrom,
 } from './clubManager';
 import type { CareerState, CustomClubSpec, TableRow } from './clubManager';
 import { joinClubNow } from './clubManagerCalendar';
@@ -77,7 +77,11 @@ beforeEach(() => {
   vi.spyOn(Math, 'random').mockReturnValue(0.6);
   vi.spyOn(Date, 'now').mockReturnValue(1791979200000);
 });
-afterEach(() => { saveFence.release(SAVE_KEY); registerCustomClub(null); registerLeagueOverrides(null); vi.restoreAllMocks(); });
+afterEach(async () => {
+  saveFence.release(SAVE_KEY); registerCustomClub(null); registerLeagueOverrides(null); vi.restoreAllMocks();
+  // Give Vitest time to deliver worker updates between the synchronous season simulations.
+  await new Promise(resolve => setTimeout(resolve, 0));
+});
 
 describe('created clubs use the existing modern promotion slots', () => {
   it('promotes created champions in every configured pair while preserving all real clubs', () => {
@@ -208,26 +212,53 @@ describe('created clubs use the existing modern promotion slots', () => {
     for (const pair of PYRAMIDS.filter(row => row !== pyramidOf('premier'))) {
       const qualified = finishSeason(finished(created(pair.top))).state;
       expect(uclQualifiersFrom(qualified)).toContain(qualified.clubName);
-      for (const draw of [0.05, 0.2, 0.4, 0.6, 0.8, 0.95]) {
-        vi.mocked(Math.random).mockReturnValue(draw);
-        const next = startNextSeason(qualified);
-        expect(next.uclGroup?.opponents).toHaveLength(3);
-        const domestic = new Set(careerLeagueOf(next).clubs);
-        expect(next.uclGroup!.opponents.filter(name => domestic.has(name))).toEqual([]);
+      // The modern draw is keyed to the saved world seed, independent of Math.random.
+      for (const worldSeed of [5, 20, 40, 60, 80, 95]) {
+        const next = startNextSeason({ ...qualified, worldSeed });
+        expect(uclParticipant(next)).toBe(true);
+        expect(next.uclGroup).toBeNull();
+        const slice = next.worldComps!.ucl!;
+        expect(slice.f).toBe('l36');
+        expect(slice.me).toBe(qualified.clubName);
+        expect(slice.clubs).toHaveLength(36);
+        expect(new Set(slice.clubs).size).toBe(36);
+        expect(slice.clubs).not.toContain(qualified.customClub!.replacedClub);
+        const games = evalWorldComp(next, 'ucl')!.nights.slice(0, 8).map(night => {
+          const mine = night.fixtures.filter(f => f.home === next.clubName || f.away === next.clubName);
+          expect(mine).toHaveLength(1);
+          return mine[0];
+        });
+        const opponents = games.map(f => f.home === next.clubName ? f.away : f.home);
+        expect(new Set(opponents).size).toBe(8);
+        const domestic = new Set([...careerLeagueOf(next).clubs, ...clubs(next, pair.second)]);
+        expect(opponents.filter(name => domestic.has(name))).toEqual([]);
+        // One home and one away game against each of the four pots.
+        for (let i = 0; i < 36; i += 9) {
+          const pot = slice.clubs.slice(i, i + 9);
+          expect(games.filter(f => f.home === next.clubName && pot.includes(f.away))).toHaveLength(1);
+          expect(games.filter(f => f.away === next.clubName && pot.includes(f.home))).toHaveLength(1);
+        }
       }
     }
-  });
+  }, 180_000);
 
   it('restores the real proxy on summer departure and removes the departed name from Europe', () => {
     const top = rolled(created()), qualified = finishSeason(finished(top)).state;
     const proxy = qualified.customClub!.replacedClub;
     expect(uclQualifiersFrom(qualified)).toContain(qualified.clubName);
+    const history = copy(qualified.history);
+    const { w, d, l, gf, ga } = qualified.table.find(row => row.club === qualified.clubName)!;
     const moved = startNextSeason(qualified, 'Barcelona');
     expect(moved.customClub).toBeUndefined(); expect(moved.clubName).toBe('Barcelona'); realWorld(moved);
     expect(moved.uclField).toContain(proxy); expect(moved.uclField).not.toContain(qualified.clubName);
+    expect(moved.worldComps?.ucl?.clubs).toContain(proxy);
+    expect(moved.worldComps?.ucl?.clubs).not.toContain(qualified.clubName);
     expect(applyTargets(moved).some(row => row.club === proxy)).toBe(true);
     expect(leagueOf(proxy).id).toBe('premier');
-    expect(moved.history).toEqual(qualified.history);
+    expect(qualified.history).toEqual(history);
+    expect(history.map(row => row.club)).toEqual([qualified.clubName, qualified.clubName]);
+    // Only the just-completed season gains its final league record at rollover.
+    expect(moved.history).toEqual([history[0], { ...history[1], leagueRecord: { w, d, l, gf, ga } }]);
   });
 
   it('restores the real proxy when leaving a created European club during a season', () => {

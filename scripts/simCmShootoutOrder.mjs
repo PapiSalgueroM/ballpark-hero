@@ -456,10 +456,56 @@ function withRound1326WordsBack(text) {
   }
   return text;
 }
-function unmanagedSource(text) {
-  const source = withRound1326WordsBack(text);
-  const header = 'export function coachQuickMatch(career: CareerState, order?: BenchOrder): CareerState {\n';
-  if (source.split(header).length - 1 !== 1) abort('Historical no-coach arm needs one executable coach header');
+// This cup save predates the transfer bid budget, the later Champions
+// League final date, elapsed-day recovery and opponent rotation. Guard
+// the exact changed functions before restoring their old implementations.
+// The candidate still supplies the match, penalty, save and reload code.
+function legacyCup(source, original) {
+  const names = ['buyerPool', 'generateIncomingBids', 'buildCalendar', 'fitnessAfterWeek', 'pickOppSquad'];
+  const definition = (text, name) => {
+    const tag = 'function ' + name + '(';
+    if (text.split(tag).length !== 2) abort('Expected one declaration of ' + name);
+    const start = text.indexOf(tag);
+    const end = text.indexOf('\n}\n', start);
+    if (end < 0) abort('Unclosed declaration of ' + name);
+    return text.slice(start, end + 2);
+  };
+  const blocks = names.map(name => definition(source, name));
+  const digest = createHash('sha256').update(blocks.join('\n')).digest('hex');
+  if (digest !== 'a1b384f095b983f8e68135736da4f8814973e988754c84f73dd41e17c517c8d4') abort('Cup setup rules changed. Review their original and current sources.');
+
+  let text = source;
+  const replace = (from, to, count = 1) => {
+    if (from === to || text.split(from).length !== count + 1) abort('Cup setup expected ' + count + ' edits at ' + from.slice(0, 60));
+    text = text.split(from).join(to);
+  };
+  names.forEach((name, i) => replace(blocks[i], definition(original, name)));
+  // The original buyer list predates the K League. Keep its club order.
+  replace('return REAL_LEAGUES.flatMap(l => playableClubs(l.id).slice(0, 8).map(c => c.name))',
+    "return REAL_LEAGUES.filter(l => l.id !== 'kleague1').flatMap(l => playableClubs(l.id).slice(0, 8).map(c => c.name))");
+  // Only the isolated historical module uses the old cover selection.
+  replace('let legacyFullbackSelection = false;', 'let legacyFullbackSelection = true;');
+  // The old engine never created any of these three ledgers. Disable the
+  // writers in this copy. Never remove a field from a compared result.
+  replace('out.trainingExposure = { v: 1, club: state.clubName, season: state.season, counts };', 'void 0;');
+  replace('openChampionsLeagueScorers(state);', 'void 0;');
+  replace('state.domesticCupScorers = newCupScorerLedger();', 'void 0;', 3);
+  // Major injuries can replace a one-week knock with a dated absence,
+  // even when the score and the RNG cursor match (seed 782184).
+  replace('    ...(careerMatch && !state.worldRatingRunIn ? { majorInjuryRules: true as const } : {}),\n', '');
+  return text;
+}
+
+let coachingStep = null;
+function unmanagedSource(text, pinned = false) {
+  // The pinned blob predates the optional bench order.
+  const header = pinned
+    ? 'export function coachQuickMatch(career: CareerState): CareerState {\n'
+    : 'export function coachQuickMatch(career: CareerState, order?: BenchOrder): CareerState {\n';
+  if (text.split(header).length - 1 !== 1) abort('Historical no-coach arm needs one executable coach header');
+  const withoutCoach = text.replace(header, header + '  return career;\n');
+  if (!pinned && CONTROL) coachingStep = withoutCoach;
+  const source = withRound1326WordsBack(withoutCoach);
   /* Round 1146: and with no own goals. Since that round the engine now and
      then re-labels a goal the match already had as an own goal (a keyed tag,
      no draw), which moves who is credited and nothing else. The comparison
@@ -479,18 +525,19 @@ function unmanagedSource(text) {
      other change to the engine is still held to changing nothing. The fixture belongs to a frozen engine and
      is never taken again. */
   let coachless = '';
-  try { coachless = withoutWorldSeed(source.replace(header, header + '  return career;\n').replace(ownGoalCall, '')); }
+  try { coachless = withoutWorldSeed(source.replace(ownGoalCall, '')); }
   catch (e) { abort(`Historical arm needs the world seed block to take out: ${e.message}`); }
   return coachless;
 }
 if (!WRITE_FIXTURE) {
-  const coachless = unmanagedSource(readLF(enginePath));
-  fs.writeFileSync(historicalPath, coachless);
-  historicalEnginePath = historicalPath;
   const baselineRaw = execFileSync('git', ['show', `${BASELINE_REF}:src/lib/clubManager.ts`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
   const baselineGit = createHash('sha1').update(`blob ${Buffer.byteLength(baselineRaw)}\0`).update(baselineRaw).digest('hex');
   if (baselineGit !== BASELINE_GIT) abort('Pinned pre-feature main source does not match its exact Git blob');
-  const baselineSource = unmanagedSource(baselineRaw.split('\r\n').join('\n'));
+  const original = baselineRaw.replaceAll('\r\n', '\n');
+  const coachless = legacyCup(unmanagedSource(readLF(enginePath)), original);
+  fs.writeFileSync(historicalPath, coachless);
+  historicalEnginePath = historicalPath;
+  const baselineSource = unmanagedSource(original, true);
   fs.writeFileSync(baselinePath, baselineSource);
   baselineSourceHash = createHash('sha256').update(baselineSource).digest('hex');
   baselineEnginePath = baselinePath;
@@ -656,7 +703,18 @@ const pct = x => `${(x * 100).toFixed(1)}%`;
 const oldRules = engine => !WRITE_FIXTURE && (engine === historical || engine === baseline || (!!leagueOut && engine === leagueOut)
   || (!!curve1 && (engine === curve1.historical || engine === curve1.arm)));
 const reachCup = (engine, baseSeed = BASE_SEED) => withSeed(baseSeed, () => {
-  const start = engine.startCareer(CLUB);
+  // The stored cup was scheduled before both expandable worlds. A modern
+  // Real Madrid start inserts two league-phase nights before the cup and
+  // draws strengths for twelve more clubs. Use the engine's legacy options
+  // only for the candidate paired with that save. Leave the pin, fixture
+  // writer and ordinary current matches on their actual defaults.
+  const legacyWorld = oldRules(engine) && engine !== baseline;
+  const start = legacyWorld
+    ? engine.startCareer(CLUB, undefined, undefined, undefined, undefined, undefined, { kLeagueActive: false, noWorldComps: true })
+    : engine.startCareer(CLUB);
+  if (legacyWorld && (start.calendar.some(e => e.type === 'uclNight') || start.world?.kleague1)) {
+    abort('Historical cup setup retained a later competition');
+  }
   if (oldRules(engine)) start.matchRules = 'base';
   /* Release BI's join, Round 1335's bridge carried here (as that round wrote it into simCmUnseededWorld and
      simManagerWorldContinuity): a new career now opens at BOARD_FRESH, which startCareer cannot be told about,
@@ -1432,6 +1490,11 @@ await new Promise(resolve => setImmediate(resolve));
 baselineEvidence.runtimeErrors = runtimeErrors;
 baselineEvidence.failedSections = failedSections;
 baselineEvidence.mutation = mutation;
+if (coachingStep !== null) {
+  const copy = `${CONTROL}-coachOnly.engine.ts`;
+  fs.writeFileSync(path.join(evidenceDir, copy), coachingStep);
+  baselineEvidence.coachOnly = { copy, hash: createHash('sha256').update(coachingStep).digest('hex') };
+}
 baselineEvidence.executedSources = [['candidate', enginePath], ['historical', historicalEnginePath], ['baseline428', baselineEnginePath], ...(leagueOutEnginePath ? [['leagueout1052', leagueOutEnginePath]] : [])].map(([role, file]) => {
   const bytes = fs.readFileSync(file);
   const copy = CONTROL ? `${CONTROL}-${role}.engine.ts` : null;

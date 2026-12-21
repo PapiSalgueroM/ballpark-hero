@@ -18,7 +18,10 @@ const controls = {
   search: ['const needle = query.trim().toLocaleLowerCase();', "const needle = '';", [3, 4, 5]],
   reset: ["setLibrary('all', '');", "setLibrary('daily', '');", [4]],
   random: ['visible[Math.floor(Math.random() * visible.length)]', 'games[0]', [5]],
-  saves: ['const saved = games.filter(game => continuations[game.path]);', 'const saved = savedGames(window.localStorage).map(({ game }) => game);', [6]],
+  // Inject cross-sport links with the corresponding real save metadata.
+  // An incomplete link would crash React before the isolation assertion runs.
+  saves: ['const saved = games.filter(game => continuations[game.path]);',
+    'const saved = savedGames(window.localStorage).map(({ game }) => game); Object.assign(continuations, readContinuations(saved));', [6]],
   focus: ['searchRef.current?.focus({ preventScroll: true });', '', [3, 4], true],
 };
 const mode = process.env.HUB_EXPERIENCE_CONTROL || '';

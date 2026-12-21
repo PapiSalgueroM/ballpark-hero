@@ -76,12 +76,12 @@ import { AWARD_GENERATIONS_ADDITIONS, inverseAwardGenerations } from './lib/care
 /* Round 1327: the event deck draws on a keyed stream and the paper picks by weight, which moves every seeded
    career from its first deck or paper on. Both historical bundles take that out first, the newest change first:
    scripts/lib/careerDeckFair1327.mjs. */
-import { inverseDeckFair, deckFairPatches, DECK_FAIR_ADDITIONS } from './lib/careerDeckFair1327.mjs';
+import { inverseDeckFair, DECK_FAIR_ADDITIONS } from './lib/careerDeckFair1327.mjs';
 /* Round 1329: the world truth round (the month award, the phone's world, the quiz, the International panel) comes
    off first, in front of Round 1327, in both historical bundles: scripts/lib/careerWorldTruth1329.mjs. */
 import { inverseWorldTruth, worldTruthPatches, worldTruthOutPlugin, worldTruthReceiptProblem } from './lib/careerWorldTruth1329.mjs';
 /* Round 1334: the soccer deck's three engine lines come out first, in front of Round 1329 (scripts/lib/careerSoccerDeck1334.mjs), every row once, in order. */
-import { inverseSoccerDeck, soccerDeckPatches, soccerDeckReceiptProblem } from './lib/careerSoccerDeck1334.mjs';
+import { inverseSoccerDeck, soccerDeckReceiptProblem } from './lib/careerSoccerDeck1334.mjs';
 /* Release BF (Round BFH): the Soccer Career life chain (Rounds 1350 to 1363) deals more Life cards and holds some
    choices over a reload, so every historical career parts from its recording (the join's rBFg-gA: 16 careers moved,
    16 draw vectors differ). Its three changed engine inputs are read as at Release BE's head 4ae7a534 in the attributed
@@ -97,6 +97,7 @@ import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { soccerTrainOut, SOCCER_TRAIN_FILES, withoutTrainFields } from './lib/soccerTrain1178.mjs';
 
+import { withHubRelease } from './lib/careerHubRelease.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CONTROL = process.env.SIM_LEAGUE_FINISH_CONTROL || '';
 /* Release AQ: notitle reddens section 4 beside section 1 now, and has to.
@@ -118,7 +119,7 @@ const RECORD = process.argv.includes('--record');
 const ATTRIBUTION = process.env.SIM_LEAGUE_FINISH_ATTRIBUTION || '';
 if (ATTRIBUTION && (ATTRIBUTION !== 'train1178' || CONTROL || RECORD)) { console.error('SIM_LEAGUE_FINISH_ATTRIBUTION knows train1178 only, with no control and no --record beside it'); process.exit(2); }
 const ENGINE_REL = 'src/lib/soccerCareerEngine.ts';
-const trainOut = ATTRIBUTION ? bothOutPlugin() : null;
+const trainOut = ATTRIBUTION ? bothOutPlugin(ROOT) : null;
 const TMP = process.env.TEMP || process.env.TMP || os.tmpdir();
 const WORK = path.join(TMP, `sc-leaguefinish-${process.pid}`);
 fs.mkdirSync(WORK, { recursive: true });
@@ -136,8 +137,8 @@ const proof = { control: CONTROL, sourceBefore: sourceHashes(), sourceAfter: nul
 /* A control edits a COPY. The copies live outside src/lib, so their relative
    imports are pointed back at the real files, except the engine's import of
    the league module when the league module is the copy being mutated. */
-function mutate(file, anchor, replacement) {
-  const src = fs.readFileSync(`${ROOT}/src/lib/${file}`, 'utf8');
+function mutate(file, anchor, replacement, tree = ROOT) {
+  const src = fs.readFileSync(path.join(tree, 'src/lib', file), 'utf8');
   const n = src.split(anchor).length - 1;
   if (n !== 1) { console.error(`control ${CONTROL}: the anchor appears ${n} times in ${file}, refusing to run a dead control`); process.exit(2); }
   return src.replace(anchor, replacement);
@@ -152,6 +153,7 @@ const backToSrc = rel => path.posix.join(lib, rel);
 const relocate = (src, keep = '') => src
   .replace(/from (['"])(\.\.?\/[A-Za-z0-9_./-]+)\1/g, (m, q, rel) => rel === `./${keep}` ? m : `from ${q}${backToSrc(rel)}${q}`)
   .replace(/import\((['"])(\.\.?\/[A-Za-z0-9_./-]+)\1\)/g, (m, q, rel) => rel === `./${keep}` ? m : `import(${q}${backToSrc(rel)}${q})`);
+let authoredEngine = fs.readFileSync(path.join(ROOT, ENGINE_REL), 'utf8').replaceAll('\r\n', '\n');
 let enginePath = `${ROOT}/src/lib/soccerCareerEngine.ts`;
 if (CONTROL === 'notitle') {
   const league = mutate('soccerCareerLeague.ts', 'if (input.leagueTitle) return { leagueFinish: 1', 'if (false) return { leagueFinish: 1');
@@ -166,7 +168,16 @@ if (CONTROL === 'notitle') {
 } else if (CONTROL === 'eliteblind') {
   const engine = mutate('soccerCareerEngine.ts', 'const isElite = eliteInYear(ELITE_CLUBS, state.currentClub, seasonYear);', 'const isElite = ELITE_CLUBS.includes(state.currentClub);');
   enginePath = path.join(WORK, 'soccerCareerEngine.ts');
+  authoredEngine = engine.replaceAll('\r\n', '\n');
   fs.writeFileSync(enginePath, relocate(engine));
+}
+// Check the actual live copy before bundling it, regardless of which
+// release provides the historical inversion further down.
+{
+  const before = fs.readFileSync(enginePath, 'utf8').replaceAll('\r\n', '\n');
+  const raw = authoredEngine.replaceAll('\r\n', '\n');
+  const keep = CONTROL === 'stream' || CONTROL === 'notitle' ? 'soccerCareerLeague' : '';
+  assert.equal(before, enginePath === `${ROOT}/src/lib/soccerCareerEngine.ts` ? raw : relocate(raw, keep));
 }
 
 /* Same two stage entry with a localStorage stub as simCareerEngaged: the
@@ -195,7 +206,7 @@ async function originalEngine() {
 /* The optional attribution bundle shares the same copied league, including a
    stream defect. Only the two guarded development edits are reversed. */
 /* The wheel library as a historical bundle must load it: the real file, with the one line that stores the receipt out. */
-function wheelOutPlugin() {
+function wheelOutPlugin(ROOT) {
   const wheel = path.resolve(ROOT, NEXT_TEN_WHEEL_FILE).split(path.sep).join('/').toLowerCase();
   return { name: 'next-ten-wheel-out', setup(b) {
     b.onLoad({ filter: /careerChanceWheel\.ts$/ }, args => {
@@ -204,48 +215,62 @@ function wheelOutPlugin() {
     });
   } };
 }
-/* Round 1327's rows come off first. A control's copy of the engine has its imports pointed back at src/lib
-   (relocate), so the rows are read through the same relocation as the copy they are applied to. */
+// Run each inverse before relocating imports. A copied engine must still
+// carry the selected fault, including the league import for a league fault.
 /* Round 1329: the files of the eighth inverse that no other plugin of a historical bundle loads, and the receipt of
    the both out bundle's own loader. */
 const WORLD_TRUTH_REST = ['src/lib/soccerArcade.ts', 'src/components/soccer-career/InternationalPanel.tsx'];
 const bothWorldTruth = [];
 const bothSoccerDeck = [];
 function deckFairOut(text) {
-  const copied = enginePath !== `${ROOT}/src/lib/soccerCareerEngine.ts`;
-  const keep = CONTROL === 'stream' || CONTROL === 'notitle' ? 'soccerCareerLeague' : '';
-  let out = text;
-  for (const row of soccerDeckPatches()) {
-    const from = copied ? relocate(row.from, keep) : row.from, to = copied ? relocate(row.to, keep) : row.to;
-    assert.equal(out.split(from).length, 2, `${row.id} of Round 1334's inverse is in the engine exactly once at its turn`);
-    out = out.replace(from, () => to);
-  }
-  for (const row of worldTruthPatches().filter(r => r.file === ENGINE_REL)) {
-    const from = copied ? relocate(row.from, keep) : row.from, to = copied ? relocate(row.to, keep) : row.to;
-    assert.equal(out.split(from).length, 2, `${row.id} of Round 1329's inverse is in the engine exactly once at its turn`);
-    out = out.replace(from, () => to);
-    proof.worldTruthAttribution.push({ addition: row.addition, file: ENGINE_REL, bundle: 'attributed' });
-  }
-  for (const row of deckFairPatches()) {
-    const from = copied ? relocate(row.from, keep) : row.from, to = copied ? relocate(row.to, keep) : row.to;
-    assert.equal(out.split(from).length, 2, `${row.id} of Round 1327's inverse is in the engine exactly once at its turn`);
-    out = out.replace(from, () => to);
-    proof.deckFairAttribution.push({ addition: row.addition, file: ENGINE_REL, bundle: 'attributed' });
-  }
+  const deck = [], world = [], fair = [];
+  const out = inverseDeckFair(ENGINE_REL, inverseWorldTruth(ENGINE_REL,
+    inverseSoccerDeck(ENGINE_REL, text, deck), world), fair);
+  assert.equal(soccerDeckReceiptProblem(deck), '', 'All Round 1334 engine edits applied exactly once');
+  assert.deepEqual(world.map(row => row.addition), worldTruthPatches().filter(row => row.file === ENGINE_REL).map(row => row.addition));
+  assert.deepEqual(fair.map(row => row.addition), DECK_FAIR_ADDITIONS);
+  proof.worldTruthAttribution.push(...world.map(row => ({ ...row, bundle: 'attributed' })));
+  proof.deckFairAttribution.push(...fair.map(row => ({ ...row, bundle: 'attributed' })));
   return out;
 }
-async function attributionEngine() {
-  const before = fs.readFileSync(enginePath, 'utf8').replaceAll('\r\n', '\n');
-  const attributed = inverseCareerStoryRole(inverseCareerDevelopment(inverseAwardGenerations(ENGINE_REL, deckFairOut(before), proof.awardGenerationsAttribution), proof.attribution), proof.storyRoleAttribution);
+async function pinnedLeagueEngine(tree, label) {
+  const out = path.join(WORK, label + '.mjs');
+  await build({
+    stdin: { contents: 'globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };\n' +
+      'export * from "./src/lib/soccerCareerEngine.ts";', resolveDir: tree },
+    bundle: true, format: 'esm', platform: 'node', outfile: out,
+    alias: { '@': './src' }, absWorkingDir: tree, logLevel: 'error',
+  });
+  return import(pathToFileURL(out).href);
+}
+
+async function attributionEngine(ROOT, engine) {
+  const before = fs.readFileSync(path.join(ROOT, ENGINE_REL), 'utf8').replaceAll('\r\n', '\n');
+  const raw = CONTROL === 'eliteblind' ? mutate('soccerCareerEngine.ts',
+    'const isElite = eliteInYear(ELITE_CLUBS, state.currentClub, seasonYear);',
+    'const isElite = ELITE_CLUBS.includes(state.currentClub);', ROOT) : before;
+  const attributed = inverseCareerStoryRole(inverseCareerDevelopment(inverseAwardGenerations(ENGINE_REL, deckFairOut(raw), proof.awardGenerationsAttribution), proof.attribution), proof.storyRoleAttribution);
   assert.notEqual(attributed, before, 'Historical attribution changes its copied engine');
   assert.equal(proof.awardGenerationsAttribution.length, AWARD_GENERATIONS_ADDITIONS.length, 'The copied engine had the award generations of Rounds 1280 to 1282 and 1318 taken out, once for each row');
-  const file = path.join(WORK, 'attributedEngine.ts'), entry = path.join(WORK, 'attributedEntry.mjs'), out = path.join(WORK, 'attributedBundle.mjs'), veteranOut = [], worldTruthOut = [];
-  fs.writeFileSync(file, relocate(attributed, CONTROL === 'stream' || CONTROL === 'notitle' ? 'soccerCareerLeague' : ''));
-  fs.writeFileSync(entry, `globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };\nexport * from '${file.replaceAll('\\', '/')}';\n`);
+  const entry = path.join(WORK, 'attributedEntry.mjs'), out = path.join(WORK, 'attributedBundle.mjs'), veteranOut = [], worldTruthOut = [];
+  // Resolve all imports against the release being compared, including the
+  // league on which the named negative controls operate.
+  const leagueSource = CONTROL === 'stream' ? mutate('soccerCareerLeague.ts',
+    'const rng = forkRng(input.seedKey);', 'const rng = forkRng(input.seedKey); Math.random();', ROOT)
+    : CONTROL === 'notitle' ? mutate('soccerCareerLeague.ts', 'if (input.leagueTitle) return { leagueFinish: 1',
+      'if (false) return { leagueFinish: 1', ROOT) : null;
+  const historicalSource = { name: 'league-history', setup(b) {
+    b.onLoad({ filter: /soccerCareer(Engine|League)\.ts$/ }, ({ path: source }) => {
+      if (source === path.join(ROOT, ENGINE_REL)) return { contents: attributed, loader: 'ts' };
+      if (leagueSource && source === path.join(ROOT, 'src/lib/soccerCareerLeague.ts')) return { contents: leagueSource, loader: 'ts' };
+    });
+  } };
+  fs.writeFileSync(entry, 'globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };\n' +
+    'export * from ' + JSON.stringify(path.join(ROOT, ENGINE_REL)) + ';');
   /* Release BF: the contracts file reaches the veteran pay inverse at the chain's ref, the other two chain files load at it last. */
   const chain = lifeChain(ROOT, CHAIN_REF);
   await build({ entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', outfile: out,
-    logLevel: 'error', alias: { '@': './src' }, absWorkingDir: ROOT, plugins: [wheelOutPlugin(), veteranPayOutPlugin(ROOT, path, chain.fs, veteranOut), worldTruthOutPlugin(ROOT, path, chain.fs, worldTruthOut, [...WORLD_TRUTH_REST, 'src/lib/soccerPhone.ts']), chain.plugin] });
+    logLevel: 'error', alias: { '@': './src' }, absWorkingDir: ROOT, plugins: [historicalSource, wheelOutPlugin(ROOT), veteranPayOutPlugin(ROOT, path, chain.fs, veteranOut), worldTruthOutPlugin(ROOT, path, chain.fs, worldTruthOut, [...WORLD_TRUTH_REST, 'src/lib/soccerPhone.ts']), chain.plugin] });
   assert.equal(chain.problem(), '', 'The attributed bundle loaded the life chain\'s three engine inputs at its ref');
   proof.lifeChainAttribution.push({ bundle: 'attributed', ref: CHAIN_REF, served: chain.served });
   assert.equal(veteranOut.length, VETERAN_PAY_ADDITIONS.length, 'The attributed bundle loaded the contracts file with the veteran pay of Release AW taken out, once');
@@ -255,7 +280,8 @@ async function attributionEngine() {
   const attributedEngine = await import(pathToFileURL(out).href);
   assert.equal(JSON.stringify(attributedEngine.FALLBACK_CLUBS), JSON.stringify(engine.FALLBACK_CLUBS), 'Attribution keeps the complete club pool');
   fs.mkdirSync(ARTIFACTS, { recursive: true });
-  fs.writeFileSync(path.join(ARTIFACTS, 'currentEngine.ts'), before);
+  fs.writeFileSync(path.join(ARTIFACTS, 'historicalEngine.ts'), before);
+  fs.copyFileSync(enginePath, path.join(ARTIFACTS, 'currentEngine.ts'));
   fs.writeFileSync(path.join(ARTIFACTS, 'attributedEngine.ts'), attributed);
   return attributedEngine;
 }
@@ -268,7 +294,7 @@ async function attributionEngine() {
    list and the original's complete draw vectors reproduced. This plugin is that third bundle, and it is
    what SIM_LEAGUE_FINISH_ATTRIBUTION=train1178 bundles too, since the train alone no longer explains
    the whole move. */
-function bothOutPlugin() {
+function bothOutPlugin(ROOT) {
   const out = soccerTrainOut();
   const base = path.resolve(ROOT).split(path.sep).join('/').toLowerCase();
   return { seen: out.seen, plugin: { name: 'soccer-train-and-development-out', setup(b) {
@@ -291,14 +317,15 @@ function bothOutPlugin() {
   } } };
 }
 /* The real src tree with both taken out. Never the copied control engine or league. */
-async function bothOutEngine() {
+async function bothOutEngine(ROOT, engine) {
+  const lib = path.join(ROOT, 'src/lib/').replaceAll('\\', '/');
   const entry = path.join(WORK, 'bothOutEntry.mjs'), out = path.join(WORK, 'bothOutBundle.mjs');
   fs.writeFileSync(entry, `globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };\nexport * from '${lib}soccerCareerEngine.ts';\n`);
-  const both = bothOutPlugin(), veteranOut = [], chain = lifeChain(ROOT, CHAIN_REF);
+  const both = bothOutPlugin(ROOT), veteranOut = [], chain = lifeChain(ROOT, CHAIN_REF);
   bothWorldTruth.length = 0;
   bothSoccerDeck.length = 0;
   await build({ entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', outfile: out,
-    logLevel: 'error', alias: { '@': './src' }, absWorkingDir: ROOT, plugins: [wheelOutPlugin(), veteranPayOutPlugin(ROOT, path, chain.fs, veteranOut), both.plugin, worldTruthOutPlugin(ROOT, path, fs, bothWorldTruth, WORLD_TRUTH_REST), chain.plugin] });
+    logLevel: 'error', alias: { '@': './src' }, absWorkingDir: ROOT, plugins: [wheelOutPlugin(ROOT), veteranPayOutPlugin(ROOT, path, chain.fs, veteranOut), both.plugin, worldTruthOutPlugin(ROOT, path, fs, bothWorldTruth, WORLD_TRUTH_REST), chain.plugin] });
   assert.equal(chain.problem(), '', 'The historical bundle loaded the life chain\'s three engine inputs at its ref');
   proof.lifeChainAttribution.push({ bundle: 'both-out', ref: CHAIN_REF, served: chain.served });
   assert.equal(worldTruthReceiptProblem(bothWorldTruth), '', 'The historical bundle took Round 1329 out of every file it loaded, once, in order');
@@ -324,6 +351,7 @@ const POSITIONS = ['ST', 'CM', 'CB', 'GK', 'LW', 'CAM', 'RB', 'CDM'];
 /* simCareerCleanSheets' full phase switch: every pause the engine can raise
    between seasons is answered, an unknown one is nudged once. */
 function step(s, e = engine) {
+  const clubs = e.FALLBACK_CLUBS;
   switch (s.phase) {
     case 'youth': return e.advanceYouthYear(s, clubs);
     case 'contract_offer': { const offers = s.pendingOffers || []; return offers.length ? e.acceptOffer(s, offers[0]) : { ...s, phase: 'playing' }; }
@@ -356,6 +384,7 @@ function runCareer(seed, { era = '2020-24', startYear = 2020, proSeasons = 10, o
   const realRandom = Math.random, random = seeded(seed * 7919 + 13);
   Math.random = draws ? () => { const value = random(); draws.push(value); return value; } : random;
   try {
+    const clubs = engineModule.FALLBACK_CLUBS;
     const position = POSITIONS[seed % POSITIONS.length];
     let s = engineModule.initCareer(`Sim ${seed}`, nation, position, era, stats(ovr), ovr, startYear, clubs, null, 82);
     let guard = 0;
@@ -694,11 +723,27 @@ console.log('4) the unchanged historical digests hold directly or after guarded 
     for (const r of state.seasons || []) if (r.type === 'playing') { totalSeasons += 1; if (r.leagueFinish !== undefined) withFinish += 1; }
   }
   const direct = current.filter((row, i) => row.digest === BASELINE[i]).length;
-  const inverse = direct === DIGEST_SEEDS ? null : await attributionEngine();
+  proof.releases = [];
+  const integrated = await withHubRelease('integrated', proof.releases, dir => pinnedLeagueEngine(dir, 'integrated'));
+  assert.deepEqual(integrated.FALLBACK_CLUBS, engine.FALLBACK_CLUBS, 'Integrated club pool is intact');
+  for (let i = 1; i <= DIGEST_SEEDS; i++) {
+    const draws = [], state = runCareer(i, { engineModule: integrated, draws });
+    write(i + '-integrated-state.json', state);
+    write(i + '-integrated-draws.json', draws);
+    const row = current[i - 1];
+    if (JSON.stringify(state) !== JSON.stringify(row.state) || JSON.stringify(draws) !== JSON.stringify(row.draws)) {
+      fail('Integrated save or random draw mismatch for seed ' + i);
+    }
+  }
   const original = await originalEngine();
   /* Release AT: the original is older than the train, so its list is BEFORE_TRAIN_1178 and its draws
      are held against this tree with the train and the development edits both out (bothOutEngine). */
-  const historical = await bothOutEngine();
+  const { inverse, historical } = await withHubRelease('historical', proof.releases, async dir => {
+    const archived = await pinnedLeagueEngine(dir, 'archived');
+    const inverse = direct === DIGEST_SEEDS ? null : await attributionEngine(dir, archived);
+    const historical = await bothOutEngine(dir, archived);
+    return { inverse, historical };
+  });
   let historicalSame = 0;
   for (let i = 1; i <= DIGEST_SEEDS; i++) {
     const row = current[i - 1], draws = [], originalDraws = [], historicalDraws = [];

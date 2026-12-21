@@ -15,7 +15,7 @@ const temp=fs.mkdtempSync(path.join(parent,'soccer-farewell-page-'));
 assert.equal(path.dirname(temp),parent);assert(path.basename(temp).startsWith('soccer-farewell-page-'));
 const faults=[
  {id:'announcement-reentry',anchor:'farewellAnnouncement.current === career || ',replacement:'',failed:['resumes the already-aged suggestion exactly once for two captured page announcement callbacks']},
- {id:'advance-reentry',anchor:'if (farewellAdvance.current === career) return;',replacement:'if (false) return;',failed:['plays one complete final year and draw vector for two captured Next Season clicks','banks a genuine open moment and plays one final year for two captured asynchronous Next Season clicks']},
+ {id:'advance-reentry',anchor:'seasonAdvancePress.current === career || ',replacement:'',failed:['plays one complete final year and draw vector for two captured Next Season clicks','banks a genuine open moment and plays one final year for two captured asynchronous Next Season clicks']},
 ];
 const report={sourceBefore:before,sourceHash:sha(source),controls:[],scope:'Actual13 page cases, full engine/loader/component. Copied page guards independently bypass the component guard or open moments banking path.'};
 try{

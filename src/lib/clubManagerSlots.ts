@@ -214,19 +214,19 @@ export function switchSlot(slot: number, outgoing?: CareerState | null): boolean
 
 /** Delete one slot's career for good. The active slot's goes from SAVE_KEY
  *  (the caller clears the engine's registrations, see clearCareer). */
-export function deleteSlot(slot: number): void {
-  if (!isSlot(slot)) return;
-  const key = slot === activeSlot() ? SAVE_KEY : parkedKey(slot);
+export function deleteSlot(slot: number): boolean {
+  const active = activeResumeSlot();
+  if (!isSlot(slot) || active === null || saveFence.moved(SAVE_KEY)) return false;
+  const key = slot === active ? SAVE_KEY : parkedKey(slot);
   const remove = (): boolean => {
     try {
       localStorage.removeItem(key);
-      return true;
+      return localStorage.getItem(key) === null;
     } catch {
       return false;
     }
   };
   /* Round 1323: the active slot's career is fenced; a parked key only ever
      changes in a swap. */
-  if (key === SAVE_KEY) saveFence.write(SAVE_KEY, remove);
-  else remove();
+  return key === SAVE_KEY ? saveFence.write(SAVE_KEY, remove) === 'written' : remove();
 }

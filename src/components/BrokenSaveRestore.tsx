@@ -32,7 +32,7 @@ import { reopenGame, restoreNow, takeCopyTrouble, takeOutcome, type KeeperOutcom
  * way a backup goes on the player's word.
  *
  * Fixed to the bottom of the screen so its arrival never moves the page (the
- * no scroll rule), except beside Soccer Career transfer decisions. Only read
+ * no scroll rule), except alongside Soccer Career's transfer and career controls. Only read
  * after mount. A saved page never captures it, and every storage call goes
  * through the library, which never throws.
  *
@@ -75,7 +75,10 @@ function outcomeWords(o: KeeperOutcome): string {
 
 export const SoccerTransferNoticeTarget = createContext<RefCallback<HTMLDivElement> | undefined>(undefined);
 
-export function BrokenSaveRestore({ pathname, transferTarget }: { pathname: string; transferTarget?: HTMLDivElement | null }) {
+export function BrokenSaveRestore({ pathname: address, transferTarget }: { pathname: string; transferTarget?: HTMLDivElement | null }) {
+  // The same save keeps its clearance and any mounted ad slots when the
+  // browser adds a trailing slash. A different slot still needs a new check.
+  const pathname = address.replace(/^\/soccer-career\/(?=\?|$)/, '/soccer-career');
   const [checkedSoccerAddress, setCheckedSoccerAddress] = useState('');
   const [offer, setOffer] = useState<Offer | null>(null);
   const [failed, setFailed] = useState<'swap' | 'delete' | null>(null);

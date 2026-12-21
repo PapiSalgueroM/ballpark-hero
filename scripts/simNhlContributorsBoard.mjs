@@ -1,6 +1,7 @@
 /* Actual NHL Board with fictional saved teams, original selection/strength helpers and
    original completion hook. Copied controls change one asserted UI binding only. */
 import assert from 'node:assert/strict';
+import { stripVTControlCharacters } from 'node:util';
 import { mkdir, mkdtemp, readFile, writeFile, rm, rmdir } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
@@ -52,7 +53,7 @@ try {
     args.push('--testNamePattern', controls[control].test + '|' + independent);
   }
   const run = spawnSync(process.execPath, args, { cwd: root, env, encoding: 'utf8', timeout: 180000 });
-  const output = (run.stdout || '') + '\n' + (run.stderr || ''); process.stdout.write(output);
+  const output = stripVTControlCharacters((run.stdout || '') + '\n' + (run.stderr || '')); process.stdout.write(output);
   assert.ok(!run.error, String(run.error));
   assert.match(output, /nhlContributorsBoard\.test\.tsx/, 'Actual Board test file must execute');
   assert.doesNotMatch(output, /Failed to resolve import|Cannot find module|Failed to load url|No test files found|Unhandled Errors|Test timed out|RPC timeout/, 'Collection, resolver and timeout failures earn no credit');

@@ -1,3 +1,4 @@
+import { seasonReference } from './soccerSeasonReference.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -17,7 +18,7 @@ import { inverseWorldTruth, worldTruthReceiptProblem } from '../lib/careerWorldT
 import { inverseSoccerDeck, soccerDeckReceiptProblem } from '../lib/careerSoccerDeck1334.mjs';
 
 export const ROOT = process.cwd();
-export const BASE = 'c176be815dc4af57dfd7185a485e28357aa0d41e';
+export const BASE = seasonReference();
 export const NOW = 1791658800000;
 export const OUT = path.resolve('soccer-farewell-artifacts');
 export const KEY = 'soccerCareerSave';
@@ -40,6 +41,20 @@ export function seeded(seed, action) {
   try { return { value: action(), draws }; }
   finally { Math.random = oldRandom; Date.now = oldNow; }
 }
+// Compare the injury row three ways. The choice may add its measured
+// rating pair only. Retirement must then keep that entire row untouched.
+export function assertFarewellRehab(played, recovered, final, index, ratings) {
+  const original = played.seasons[index];
+  assert.equal(original.injurySevere, true);
+  assert.equal(Object.hasOwn(original, 'rehabOverall'), false);
+  const { rehabOverall, ...retained } = recovered.seasons[index];
+  assert.equal(JSON.stringify(retained), JSON.stringify(original),
+    'Rehab retains every original injury-year field, including pre-injury appearances');
+  assert.deepEqual(rehabOverall, ratings, 'Rehab saves the actual before and after ratings');
+  assert.equal(JSON.stringify(final.seasons[index]), JSON.stringify(recovered.seasons[index]),
+    'Retirement preserves the entire recovered row and both ratings');
+}
+
 export function sourceReceipt(files) {
   const result = [];
   for (const file of files) {

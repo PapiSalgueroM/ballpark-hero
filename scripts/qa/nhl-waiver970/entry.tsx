@@ -47,6 +47,9 @@ if (!sessionStorage.getItem('native970-seeded')) {
   },
   expectedRelease: (id: string) => {
     const save = JSON.parse(localStorage.getItem(KEY)!);
+    // The board enables in-season ratings on restore. Preserve the legacy
+    // input bytes and apply the same migration to the independent projection.
+    save.league.inSeasonRatings = true;
     const team = save.league.teams[save.myTeam], player = team.players.find((p: E.NhlGmPlayer) => p.id === id);
     if (!player) throw new Error('Expected real selected fixture player missing');
     const before = { roster: team.players.length, cap: E.nhlCapRoom(team, save.league.cap) };

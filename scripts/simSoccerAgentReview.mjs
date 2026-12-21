@@ -46,7 +46,7 @@ if(!process.env.SOCCER_AGENT_REVIEW_IMPORT_ONLY){
    {id:'lost-super-chance',file:'src/lib/soccerCareerEngine.ts',from:'const dreamChance = state.agentId === "super" ? 0.25 : 0.15;',to:'const dreamChance = 0;',groups:['original-offer-chances']},
   ];
   for(const fault of faults){const compiled=await bundleAgentReview({patches:[fault]}),actual=groups(compiled.value,O,fixtures,'fault-'+fault.id),failed=actual.filter(v=>!v.ok);assert.deepEqual(failed.map(v=>v.name),fault.groups);assert(failed.every(v=>v.assertion));assert.equal(actual.filter(v=>v.ok).length,8-fault.groups.length);report.controls.push({id:fault.id,expectedFailures:fault.groups,faults:compiled.faults,loaded:compiled.loaded,groups:actual});console.log('CONTROL FIRED '+fault.id+': '+fault.groups.join(', '));}
-  console.log('PASS original09df complete inactive saves/read tapes/advance vectors: '+report.neutral.length+'.');console.log('PASS actual agent review groups:'+report.groups.length+' and four actual future-year fixtures.');console.log('PASS original offer outputs, exact future signed wages and annual/transfer commissions.');
+  console.log('PASS ' + BASE + ' complete inactive saves/read tapes/advance vectors: '+report.neutral.length+'.');console.log('PASS actual agent review groups:'+report.groups.length+' and four actual future-year fixtures.');console.log('PASS original offer outputs, exact future signed wages and annual/transfer commissions.');
  }finally{report.sourceAfter=sourceReceipt(held);assert.deepEqual(report.sourceAfter,before);evidence('outcomes.json',report);}
  console.log('PASS agent review product and proof source bytes held.');
 }

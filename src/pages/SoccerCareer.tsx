@@ -105,6 +105,7 @@ import type { TrophyCategory } from "@/components/soccer-career/TrophyCabinet";
 import { CareerRecordsTile } from '@/components/soccer-career/CareerRecordsTile';
 import { SeasonAmbitionTile, SeasonAmbitionResult } from '@/components/soccer-career/SeasonAmbitionTile';
 import { PreseasonPlanTile, PreseasonPlanResult } from '@/components/soccer-career/PreseasonPlanTile';
+import { PlayerDevelopmentResult, PlayerDevelopmentTile } from '@/components/soccer-career/PlayerDevelopmentTile';
 import { CareerMentorTile } from '@/components/soccer-career/CareerMentorTile';
 import { coachingStartChoices, type CoachingStartQuote } from '@/lib/soccerCareerCoachingStart';
 import { useSoccerCoachingStart } from '@/hooks/useSoccerCoachingStart';
@@ -676,6 +677,7 @@ function SeasonSummaryCard({ season, position, onContinue, continueRef, appearan
       <SeasonCupExitLine season={season} />
       <SeasonAmbitionResult season={season} />
       <PreseasonPlanResult season={season} />
+      <PlayerDevelopmentResult season={season} position={position} />
       {typeof cornerReport === 'string' && <p data-corner-duty-result className="rounded-lg bg-muted/20 p-3 text-sm">{cornerReport}</p>}
       <CupFirstSeasonReview season={season} />
       <ShieldKickReview season={season} />
@@ -855,6 +857,11 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     }
   });
   const [career, setCareer] = useState<CareerState | null>(restoredSave.career);
+  const careerNow = useRef(career);
+  useLayoutEffect(() => {
+    careerNow.current = career;
+    return () => { careerNow.current = null; };
+  }, [career]);
   const expectedRaw = useRef(restoredSave.raw);
   const lastSavedCounts = useRef(savedSeasonCounts(restoredSave.career));
   const pendingMigration = useRef(restoredSave.needsMigration ?? false);
@@ -887,7 +894,6 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
   useCareerDock(mainRef, !!career, career?.phase);
   const internationalReturnAttempt = useRef<CareerState | null>(null);
   const farewellAnnouncement = useRef<CareerState | null>(null);
-  const farewellAdvance = useRef<CareerState | null>(null);
   const transferRequestInFlight = useRef<CareerState | null>(null);
 
   /* Score tracking on retirement. Round 644: the record is the legacy score
@@ -1113,39 +1119,49 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
      still moves on. The step is worked out once, outside the updater, and
      only lands on the career it was pressed on, so a second press in the
      gap cannot step twice. */
-  const stepWithMomentsBanked = (step: (c: CareerState) => CareerState) => {
+  const stepWithMomentsBanked = (step: (c: CareerState) => CareerState, canResume?: () => boolean) => {
     if (!career) return;
     const ledger = readSeasonMoments(career.seasonMoments);
     if (!ledger || ledger.banked || ledger.m.length === 0) { setCareer(step(career)); return; }
     import('@/lib/season/soccerMoments')
       .then(m => m.closeSeasonMoments, () => null)
       .then(close => {
+        if (canResume && !canResume()) return;
         const next = step(close ? close(career, clubs) : career);
         setCareer(prev => (prev === career ? next : prev));
       });
   };
 
   const matchDecisionPress = useRef<CareerState | null>(null);
+  const seasonAdvancePress = useRef<CareerState | null>(null);
+  const seasonSaveIsCurrent = () => {
+    if (saveMoved || checkSaveMoved()) return false;
+    try {
+      if (localStorage.getItem(saveKey) !== expectedRaw.current) {
+        setRawMoved(true);
+        return false;
+      }
+    } catch {
+      // A temporarily inaccessible save should still allow in-memory play and retry.
+    }
+    return true;
+  };
   const advanceSeason = (moment: 'fast' | 'shield' | 'continental' | 'league') => {
-    if (!career) return;
-    if (readSoccerFarewell(career)) {
-      if (farewellAdvance.current === career) return;
-      farewellAdvance.current = career;
-    }
-    if (career.phase === "youth") {
-      setCareer(advanceYouthYear(career, clubs, true));
-    } else if (career.phase === "playing") {
-      stepWithMomentsBanked(c => advanceProSeason(c, clubs, true, moment === 'shield', moment === 'continental', moment === 'league'));
-    }
-    /* Round 159: a played season counts as playing TODAY. The header's games
-       played, points and rank only ever moved at retirement, so a whole
-       evening deep in a career read as never having played (his screenshot,
-       2026-08-18, showed 0/107 mid save). Unscored on purpose: the scored
-       completion stays the retirement legacy, this one just marks the play.
-       Round 392: an activity ping rather than a completion, so a season no
-       longer writes a ranked row and a streak record (Round 301's shape). */
-    recordActivity('/soccer-career');
-    recordStreakDay('/soccer-career');
+    if (!career || (career.phase !== 'youth' && career.phase !== 'playing')
+      || careerNow.current !== career || seasonAdvancePress.current === career || !seasonSaveIsCurrent()) return false;
+    seasonAdvancePress.current = career;
+    const playSeason = (current: CareerState) => {
+      const next = current.phase === 'youth'
+        ? advanceYouthYear(current, clubs, true)
+        : advanceProSeason(current, clubs, true, moment === 'shield', moment === 'continental', moment === 'league');
+      // A played season marks activity. The retirement legacy supplies the ranked score.
+      recordActivity('/soccer-career');
+      recordStreakDay('/soccer-career');
+      return next;
+    };
+    if (career.phase === 'youth') setCareer(playSeason(career));
+    else stepWithMomentsBanked(playSeason, () => careerNow.current === career && seasonSaveIsCurrent());
+    return true;
   };
   const handleNextSeason = () => advanceSeason('fast');
   const handlePlayShieldKick = () => {
@@ -1294,8 +1310,6 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
      land), never the button's promise; no line means nothing landed.
      Every other card takes the path it always took. */
   const deckPress = useRef<{ at: CareerState | null; failed: boolean }>({ at: null, failed: false });
-  const careerNow = useRef(career);
-  careerNow.current = career;
   const answerEvent = (pressed: CareerState, choiceIndex: number) => {
     const event = pressed.pendingEvents[0];
     if (!event) return;
@@ -3477,7 +3491,7 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
   onAcademyFocus?: (focus: AcademyFocus | null) => void;
   /** Round 1047: the Season Centre's moments write through this. */
   onCareerPatch?: (fn: (prev: CareerState) => CareerState) => void;
-  onNextSeason: () => void;
+  onNextSeason: () => boolean;
   onPlayShieldKick: () => void;
   onPlayContinentalFinal: () => void;
   onPlayPlayedLeague: () => void;
@@ -3567,7 +3581,9 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
   const centreOpener = useRef<HTMLElement | null>(null);
   const centreReturnAction = useRef<HTMLButtonElement>(null);
   const returnCentreFocus = useRef(false);
-  const onWeekByWeek = () => { const at = career.seasons.length; onNextSeason(); setCentreFor(at); };
+  const onWeekByWeek = () => {
+    if (onNextSeason()) setCentreFor(career.seasons.length);
+  };
   /* Round 1046: where he stopped watching a season is kept in this browser only, never in the save. The Resume chip
      (and the rule for whose season a kept place is) loads only when a place is kept at all: one storage read here. */
   const [Chip, setChip] = useState<typeof import("@/components/soccer-career/SeasonResumeChip").default | null>(null);
@@ -3700,6 +3716,10 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
           </div>
         </div>
       </div>
+
+      {/* Keep recovery in the page during results, speeches and phone use.
+          The transfer window has its own notice beside the contract choices. */}
+      {career.phase !== "transfer_window" && <div ref={setTransferNoticeTarget} data-career-save-notice="" className="empty:hidden" />}
 
       {/* Finances Bar, always visible */}
       {!career.retired && (
@@ -4180,6 +4200,8 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
               {!nightHeld && <ChevronRight className="w-4 h-4 shrink-0 opacity-60" />}
             </button>
           </div>
+
+          {career.phase === "playing" && onCareerPatch && <PlayerDevelopmentTile career={career} onCareer={onCareerPatch} />}
 
           {/* Career totals, position-specific */}
           <CareerStatsCard career={career} totals={totals} onDerbyHistory={() => setDerbyHistoryOpen(true)} />

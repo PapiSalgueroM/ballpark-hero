@@ -117,9 +117,9 @@ const writeWrappers = () => {
 };
 const MUTATIONS = [
   { what: 'the NBA wrapper stops importing the shared board', slug: 'nba',
-    from: "import UsCareerBoard from '@/components/us-career/UsCareerBoard';", to: "import UsCareerBoard from './OldBoard';", names: 'does not import the shared board' },
+    from: "import UsCareerBoard, { type UsCareerStart } from '@/components/us-career/UsCareerBoard';", to: "import UsCareerBoard, { type UsCareerStart } from './OldBoard';", names: 'does not import the shared board' },
   { what: 'the MLB wrapper renders the board with the NBA binding', slug: 'mlb',
-    from: '<UsCareerBoard sport={MLB_CAREER_SPORT} />', to: '<UsCareerBoard sport={NBA_CAREER_SPORT} />', names: 'does not render the shared board with its own binding' },
+    from: '<UsCareerBoard sport={MLB_CAREER_SPORT} inSeasonRating />', to: '<UsCareerBoard sport={NBA_CAREER_SPORT} inSeasonRating />', names: 'does not render the shared board with its own binding' },
   { what: 'the NHL wrapper imports NFL code', slug: 'nhl',
     from: "import { NHL_CAREER_SPORT } from '@/lib/nhlCareerSport';", to: "import { NHL_CAREER_SPORT } from '@/lib/nhlCareerSport';\nimport { NFL_ERAS } from '@/lib/nflMyCareer';", names: 'imports NFL code' },
   { what: 'the NFL wrapper stops importing its own binding', slug: 'nfl',

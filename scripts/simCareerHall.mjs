@@ -507,7 +507,7 @@ const ENGINES = {
 // Round 1051: the engine's own career totals, its legacy tables and the award counts the legacy reads.
 const LEGACY_INPUT = {
   nfl: { totals: 'careerTotals', weights: 'NFL_LEGACY_WEIGHTS', awards: ['rings', 'mvps', 'allPros'] },
-  nba: { totals: 'nbaCareerTotals', weights: 'NBA_LEGACY_WEIGHTS', awards: ['rings', 'mvps', 'finalsMvps', 'allNbas'] },
+  nba: { weightsFile: 'nbaCareerHallRules.ts', totals: 'nbaCareerTotals', weights: 'NBA_LEGACY_WEIGHTS', awards: ['rings', 'mvps', 'finalsMvps', 'allNbas'] },
   mlb: { totals: 'mlbCareerTotals', weights: 'MLB_LEGACY_WEIGHTS', awards: ['rings', 'mvpCys', 'allStars'] },
   nhl: { totals: 'nhlCareerTotals', weights: 'NHL_LEGACY_WEIGHTS', awards: ['cups', 'harts', 'connSmythes', 'allStars'] },
 };
@@ -523,6 +523,10 @@ if (!SPORT) {
 }
 const E = ENGINES[SPORT];
 if (!E) { console.error(`usage: node scripts/simCareerHall.mjs <${Object.keys(ENGINES).join('|')}> [careers]`); process.exit(2); }
+
+// NBA re-exports the tables from a rules module. Read and perturb their
+// declaration there, but continue exercising the public engine binding.
+const weightsFile = LEGACY_INPUT[SPORT].weightsFile ?? E.file;
 
 /* Each control rewrites one string in one source file as it is bundled. The
    string must be there, or the control refuses to run: a control that
@@ -555,18 +559,18 @@ const CONTROLS = {
   jerseyignore: { file: 'careerHallOfFame.ts', from: 'sport.recordedJersey?.(c) ?? jerseyFor(', to: 'jerseyFor(' },
   eraunguarded: { file: 'HallOfFameCard.tsx', from: 'rec.firstClass >= rules.verifiedFromClass', to: 'true' },
   // Round 1051, sections 15 on. v1drift: the first award weight of the sport's calibration 1 table plus one.
-  below: { cur: true, file: `${SPORT}MyCareer.ts`, re: /(_LEGACY_V\d: LegacyWeights = \{\s+awards: \{ \w+: )(\d+)/, to: (m, a, n) => `${a}${Number(n) - 1}` },
+  below: { cur: true, file: weightsFile, re: /(_LEGACY_V\d: LegacyWeights = \{\s+awards: \{ \w+: )(\d+)/, to: (m, a, n) => `${a}${Number(n) - 1}` },
   nostandout: { file: 'careerHallOfFame.ts', from: 'LEGACY_GAME_RULES = { standoutTop: 300,', to: 'LEGACY_GAME_RULES = { standoutTop: 0,' },
   // One from mark halved (the first standout of the sport's table).
-  markdrift: { cur: true, file: `${SPORT}MyCareer.ts`, re: /(standout: \[\s+\{ stat: '\w+', from: )([\d.]+)/, to: (m, a, n) => `${a}${Number(n) / 2}` },
+  markdrift: { cur: true, file: weightsFile, re: /(standout: \[\s+\{ stat: '\w+', from: )([\d.]+)/, to: (m, a, n) => `${a}${Number(n) / 2}` },
   // Every to mark of the sport times 0.9.
-  todrift: { file: `${SPORT}MyCareer.ts`, re: /(, to: )([\d.]+)(, label: )/g, to: (m, a, n, b) => `${a}${Number(n) * 0.9}${b}` },
+  todrift: { file: weightsFile, re: /(, to: )([\d.]+)(, label: )/g, to: (m, a, n, b) => `${a}${Number(n) * 0.9}${b}` },
   // One to mark set to its from mark plus one.
-  noramp: { cur: true, file: `${SPORT}MyCareer.ts`, re: /(standout: \[\s+\{ stat: '\w+', from: )([\d.]+)(, to: )([\d.]+)/, to: (m, a, n, b) => `${a}${n}${b}${Number(n) + 1}` },
+  noramp: { cur: true, file: weightsFile, re: /(standout: \[\s+\{ stat: '\w+', from: )([\d.]+)(, to: )([\d.]+)/, to: (m, a, n, b) => `${a}${n}${b}${Number(n) + 1}` },
   // A family planted where the half rule gives none: a catcher's steals, a point guard's rebounds, a linebacker's sacks, a defenceman's goals.
-  catchersteals: { cur: true, file: `${SPORT}MyCareer.ts`, re: { mlb: /(\n    C: \{\s+terms: \[[^\n]*\],\s+standout: \[)/, nba: /(\n    PG: \{\s+terms: \[[^\n]*\],\s+standout: \[)/, nfl: /(\n    LB: \{\s+terms: \[[^\n]*\],\s+standout: \[)/, nhl: /(\n    D: \{\s+terms: \[[^\n]*\],\s+standout: \[)/ }[SPORT], to: (m, a) => `${a} { stat: '${{ mlb: 'sb', nba: 'reb', nfl: 'sacks', nhl: 'goals' }[SPORT]}', from: 30, to: 40, label: 'planted' },` },
+  catchersteals: { cur: true, file: weightsFile, re: { mlb: /(\n    C: \{\s+terms: \[[^\n]*\],\s+standout: \[)/, nba: /(\n    PG: \{\s+terms: \[[^\n]*\],\s+standout: \[)/, nfl: /(\n    LB: \{\s+terms: \[[^\n]*\],\s+standout: \[)/, nhl: /(\n    D: \{\s+terms: \[[^\n]*\],\s+standout: \[)/ }[SPORT], to: (m, a) => `${a} { stat: '${{ mlb: 'sb', nba: 'reb', nfl: 'sacks', nhl: 'goals' }[SPORT]}', from: 30, to: 40, label: 'planted' },` },
   // The base emptied at one position (football's tight end, baseball's reliever; basketball and hockey have no base).
-  nobase: { cur: true, file: `${SPORT}MyCareer.ts`, re: { nfl: /(\n    TE: \{\s+terms: \[)[^\n]*(\],)/, mlb: /(\n    RP: \{\s+terms: \[\{ stat: 'hr', per: 4 \}, \{ stat: 'rbi', per: 60 \})[^\n]*(\],)/ }[SPORT] ?? /a string that is in no file, so this control refuses to run here/, to: (m, a, b) => `${a}${b}` },
+  nobase: { cur: true, file: weightsFile, re: { nfl: /(\n    TE: \{\s+terms: \[)[^\n]*(\],)/, mlb: /(\n    RP: \{\s+terms: \[\{ stat: 'hr', per: 4 \}, \{ stat: 'rbi', per: 60 \})[^\n]*(\],)/ }[SPORT] ?? /a string that is in no file, so this control refuses to run here/, to: (m, a, b) => `${a}${b}` },
   // The example's push typed as a literal instead of read off the rule.
   examplelie: { file: 'careerHallOfFame.ts', from: 'const top = n.top ?? LEGACY_GAME_RULES.standoutTop;', to: 'const top = 250;' },
   // The card's line switched off.
@@ -580,20 +584,20 @@ const CONTROLS = {
   // Section 18, the other side of the band: the push switched off, so an anchor who is in on the push alone falls out (the same edit as nostandout, aimed at the anchors).
   standoutgone: { file: 'careerHallOfFame.ts', from: 'LEGACY_GAME_RULES = { standoutTop: 300,', to: 'LEGACY_GAME_RULES = { standoutTop: 0,' },
   // Section 18, the decisions themselves: one push the real anchors took out or cut is put back whole (football: the kicker's field goals planted again; baseball: the left fielder's steals back to the full size). It refuses in a sport whose anchors decided nothing.
-  decisionback: { cur: true, file: `${SPORT}MyCareer.ts`, re: { nfl: /(\n    K: \{\s+terms: \[\],)/, mlb: /(\{ stat: 'sb', from: [\d.]+, to: [\d.]+, label: 'steals'), top: \d+( \})/ }[SPORT] ?? /a string that is in no file, so this control refuses to run here/, to: (m, a, b) => (SPORT === 'nfl' ? `${a} standout: [{ stat: 'fgMade', from: 512, to: 564, label: 'field goals' }],` : `${a}${b}`) },
+  decisionback: { cur: true, file: weightsFile, re: { nfl: /(\n    K: \{\s+terms: \[\],)/, mlb: /(\{ stat: 'sb', from: [\d.]+, to: [\d.]+, label: 'steals'), top: \d+( \})/ }[SPORT] ?? /a string that is in no file, so this control refuses to run here/, to: (m, a, b) => (SPORT === 'nfl' ? `${a} standout: [{ stat: 'fgMade', from: 512, to: 564, label: 'field goals' }],` : `${a}${b}`) },
   // Section 18, the base's side of "the anchors may only make things smaller": the edge rusher's base five times its size (every per divided by five). Two real later men
   // the base alone reads later in the raw reading (out on 1) go first, so they are moved past their real ballot. Football only: no other sport holds a real never or later
   // man at a base position (the reliever's base is gone, basketball and hockey have none), and there it refuses.
-  basebig: { cur: true, file: `${SPORT}MyCareer.ts`, re: { nfl: /(\n    EDGE: \{\s+terms: \[\{ stat: 'sacks', per: )2\.5( \}, \{ stat: 'tackles', per: )41( \}, \{ stat: 'forcedFum', per: )1\.3( \}\],)/ }[SPORT] ?? /a string that is in no file, so this control refuses to run here/, to: (m, a, b, c, d) => `${a}0.5${b}8.2${c}0.26${d}` },
+  basebig: { cur: true, file: weightsFile, re: { nfl: /(\n    EDGE: \{\s+terms: \[\{ stat: 'sacks', per: )2\.5( \}, \{ stat: 'tackles', per: )41( \}, \{ stat: 'forcedFum', per: )1\.3( \}\],)/ }[SPORT] ?? /a string that is in no file, so this control refuses to run here/, to: (m, a, b, c, d) => `${a}0.5${b}8.2${c}0.26${d}` },
   // Section 19 (a), for every sport: a base term planted at a position the ledger gives none (a point guard's assists, a kicker's field goals, the reliever's saves back, a defenceman's assists).
   // Round 1530: the point guard's row has carried NBA_NEW_LINE_TERM since Round 1103 (03d52fb2), so the basketball string had stopped matching and the control refused; the assists now go after that term.
-  plantbase: { cur: true, file: `${SPORT}MyCareer.ts`, re: { nba: /(\n    PG: \{\s+terms: \[\{ stat: 'pts', per: 430 \}, NBA_NEW_LINE_TERM)(\],)/, nfl: /(\n    K: \{\s+terms: \[)(\],)/, mlb: /(\n    RP: \{ terms: \[\{ stat: 'hr', per: 4 \}, \{ stat: 'rbi', per: 60 \})(\] \},)/, nhl: /(\n    D: \{\s+terms: \[\{ stat: 'points', per: 18 \})(\],)/ }[SPORT], to: (m, a, b) => `${a}${SPORT === 'nfl' ? '' : ', '}{ stat: '${{ nba: 'ast', nfl: 'fgMade', mlb: 'saves', nhl: 'assists' }[SPORT]}', per: 8 }${b}` },
+  plantbase: { cur: true, file: weightsFile, re: { nba: /(\n    PG: \{\s+terms: \[\{ stat: 'pts', per: 430 \}, NBA_NEW_LINE_TERM)(\],)/, nfl: /(\n    K: \{\s+terms: \[)(\],)/, mlb: /(\n    RP: \{ terms: \[\{ stat: 'hr', per: 4 \}, \{ stat: 'rbi', per: 60 \})(\] \},)/, nhl: /(\n    D: \{\s+terms: \[\{ stat: 'points', per: 18 \})(\],)/ }[SPORT], to: (m, a, b) => `${a}${SPORT === 'nfl' ? '' : ', '}{ stat: '${{ nba: 'ast', nfl: 'fgMade', mlb: 'saves', nhl: 'assists' }[SPORT]}', per: 8 }${b}` },
   // Section 17 (d): every paying family added up instead of the best one taken.
   twofamilies: { file: 'careerHallOfFame.ts', from: 'if (credit > 0 && (!standout || credit > standout.credit)) standout = { stat: s.stat, label: s.label, total, credit };', to: 'if (credit > 0) standout = { stat: s.stat, label: s.label, total, credit: credit + (standout ? standout.credit : 0) };' },
   // Section 15 (d): one to mark of the calibration 2 table plus one (too small to move a recorded save: the recorded table itself must catch it).
-  v2drift: { file: `${SPORT}MyCareer.ts`, re: /(, to: )([\d.]+)(, label: )/, to: (m, a, n, b) => `${a}${Number(n) + 1}${b}` },
+  v2drift: { file: weightsFile, re: /(, to: )([\d.]+)(, label: )/, to: (m, a, n, b) => `${a}${Number(n) + 1}${b}` },
   // Section 15 (e), Round 1301: the same on the table of calibration 3 (the NHL's own table; elsewhere the calibration 2 table, which 3 reads).
-  v3drift: { cur: true, file: `${SPORT}MyCareer.ts`, re: /(, to: )([\d.]+)(, label: )/, to: (m, a, n, b) => `${a}${Number(n) + 1}${b}` },
+  v3drift: { cur: true, file: weightsFile, re: /(, to: )([\d.]+)(, label: )/, to: (m, a, n, b) => `${a}${Number(n) + 1}${b}` },
   // Section 17 (a), Round 1301, the NHL only (elsewhere it never reaches its file and refuses): the marks cut on the 82 game season put back, so a career retiring today is read on calibration 2 again.
   oldmarks: { file: 'nhlMyCareer.ts', from: '2: NHL_LEGACY_V2, 3: NHL_LEGACY_V3 };', to: '2: NHL_LEGACY_V2, 3: NHL_LEGACY_V2 };' },
   // Section 17 (a), Round 1301: every career total of the fleet times 1.02, and divided by it (done in memory where the fleet is read; the string below only has to be there).
@@ -604,13 +608,13 @@ const CONTROLS = {
   // Section 18 (c): the ballot draws its first call against the wrong side of the chance.
   ballotflip: { file: 'careerHallOfFame.ts', from: 'if (rng() >= firstBallotChance(cand.score, lines)) {', to: 'if (rng() >= 1 - firstBallotChance(cand.score, lines)) {' },
   // Section 19 (b): calibration 2 pays every season double, so the Hall fills past its ceiling.
-  seasonbig: { cur: true, file: `${SPORT}MyCareer.ts`, re: /(_LEGACY_V\d: LegacyWeights = \{\s+awards: \{[^}]*\},\s+season: )(\d+)/, to: (m, a, n) => `${a}${Number(n) * 2}` },
+  seasonbig: { cur: true, file: weightsFile, re: /(_LEGACY_V\d: LegacyWeights = \{\s+awards: \{[^}]*\},\s+season: )(\d+)/, to: (m, a, n) => `${a}${Number(n) * 2}` },
   // Sections 15 (c) and 20: the stamp writes nothing, so a career the loops retire is read on calibration 1.
   nostamp: { file: 'careerHallOfFame.ts', from: 'if (c.retired && c.hallCal === undefined) c.hallCal = HALL_CALIBRATION;', to: 'if (false) c.hallCal = HALL_CALIBRATION;' },
   // The ledger with one source host swapped for a wiki (done in memory where the ledger is read).
   anchorwiki: { file: 'careerHallOfFame.ts', from: 'export type HallCalibration = 1 | 2 | 3;', to: 'export type HallCalibration = 1 | 2 | 3;' },
   calflip: { file: 'careerHallOfFame.ts', from: 'return c.retired ? 1 : HALL_CALIBRATION;', to: 'return HALL_CALIBRATION;' },
-  v1drift: { file: `${SPORT}MyCareer.ts`, re: /(_LEGACY_V1: LegacyWeights = \{\s+awards: \{ \w+: )(\d+)/, to: (m, a, n) => `${a}${Number(n) + 1}` },
+  v1drift: { file: weightsFile, re: /(_LEGACY_V1: LegacyWeights = \{\s+awards: \{ \w+: )(\d+)/, to: (m, a, n) => `${a}${Number(n) + 1}` },
 };
 if (CONTROL && !CONTROLS[CONTROL]) { console.error(`unknown SIM_CONTROL ${CONTROL}`); process.exit(2); }
 /* Control basedrift (Round 1530, section 19 (a)): the base position it moves and by how much, in credit
@@ -626,10 +630,10 @@ if (CONTROL === 'basedrift' && !BASE_DRIFT[SPORT]) { console.error(`simCareerHal
    declaration and the control's string is looked for from there on, so in the
    NHL a mark of calibration 2 (which no career retiring today reads) is never
    the one that moves. */
-const SPORT_SRC = readFileSync(path.join(ROOT, 'src/lib', E.file), 'utf8');
+const SPORT_SRC = readFileSync(path.join(ROOT, 'src/lib', weightsFile), 'utf8');
 const CUR_TABLE = (SPORT_SRC.match(/_LEGACY_WEIGHTS: Record<HallCalibration, LegacyWeights> = \{([^}]*)\}/)?.[1] ?? '').split(',').map(s => s.split(':')[1]?.trim()).filter(Boolean).at(-1);
 const CUR_ANCHOR = `const ${CUR_TABLE}: LegacyWeights = {`;
-if (!CUR_TABLE || SPORT_SRC.split(CUR_ANCHOR).length !== 2) { console.error(`simCareerHall ${SPORT}: cannot find the table of today's calibration in ${E.file} (read "${CUR_TABLE}"), refusing to run`); process.exit(2); }
+if (!CUR_TABLE || SPORT_SRC.split(CUR_ANCHOR).length !== 2) { console.error(`simCareerHall ${SPORT}: cannot find the table of today's calibration in ${weightsFile} (read "${CUR_TABLE}"), refusing to run`); process.exit(2); }
 let controlFired = false;
 const controlPlugin = {
   name: 'control',
@@ -659,6 +663,7 @@ const entry = [
   `export { hallRecordFor, runHallBallot, firstBallotChance } from './src/lib/careerHallOfFame.ts';`,
   // Round 1051: the totals the legacy reads and the sport's tables, for sections 15 on.
   `export { ${LEGACY_INPUT[SPORT].totals} as TOTALS, ${LEGACY_INPUT[SPORT].weights} as WEIGHTS } from './src/lib/${E.file}';`,
+  `export { ${LEGACY_INPUT[SPORT].weights} as DECLARED_WEIGHTS } from './src/lib/${weightsFile}';`,
   `export { legacyRead, hallCalibrationOf, sanitizeHallCal, stampHallCalibration, HALL_CALIBRATION, LEGACY_GAME_RULES, hallVoterRulesFor, hallWeighLine } from './src/lib/careerHallOfFame.ts';`,
   `export { ${SPORT.toUpperCase()}_HALL_WORDS as WORDS } from './src/lib/${SPORT}CareerHall.ts';`,
   `export { formatNumber } from './src/lib/formatNumber.ts';`,
@@ -691,6 +696,10 @@ globalThis.localStorage ??= { getItem: k => (store.has(k) ? store.get(k) : null)
 const eng = await import(pathToFileURL(OUT).href);
 try { unlinkSync(OUT); } catch { /* the temp file is only a copy */ }
 if (CONTROL && !controlFired) { console.error(`control ${CONTROL} never reached its file, refusing to report`); process.exit(2); }
+if (eng.WEIGHTS !== eng.DECLARED_WEIGHTS) {
+  console.error(`simCareerHall ${SPORT}: ${E.file} does not expose the table under test in ${weightsFile}`);
+  process.exit(2);
+}
 const { HALL } = eng;
 
 /* Math.random draws are counted only while the Hall record and the speech are made. */

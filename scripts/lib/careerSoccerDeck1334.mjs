@@ -87,6 +87,8 @@ const EDITS = [...SOCCER_AWARDS_ROWS, ...SOCCER_OWNER_ROWS, ...SOCCER_MORALE_OWN
 export const SOCCER_DECK_FILES = Object.keys(SOCCER_DECK_SHA256);
 export const SOCCER_DECK_ADDITIONS = EDITS.map(row => row.name);
 
+import { playedSeasonEdits, restoreSavedRating } from './careerPlayedSeasonInverses.mjs';
+
 /** The rows as patches ({ id, addition, file, from, to }), for a harness that applies a list in order. */
 export function soccerDeckPatches() {
   return EDITS.map(row => ({ id: `soccer-deck-${row.name}`, addition: row.name, file: row.file, from: row.from, to: row.to }));
@@ -97,12 +99,13 @@ export function soccerDeckPatches() {
  * did not edit comes back as it was. `receipt` gains one row per edit made, for the harness's proof.
  */
 export function inverseSoccerDeck(relative, source, receipt = []) {
-  const rows = EDITS.filter(row => row.file === relative);
+  const rows = playedSeasonEdits(relative, source, EDITS).filter(row => row.file === relative);
   if (rows.length === 0) return source;
   let out = source.split('\r\n').join('\n');
   for (const row of rows) {
     assert.equal(out.split(row.from).length, 2, `the ${row.name} row of Round 1334's inverse must be in ${relative} exactly once at its turn`);
     out = out.replace(row.from, () => row.to);
+    out = restoreSavedRating(source, row, out);
     receipt.push({ addition: row.name, file: relative });
   }
   return out;

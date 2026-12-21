@@ -1,3 +1,5 @@
+import Matchmaker from '@/components/fight-promoter/Matchmaker';
+import { titleRestriction } from '@/components/fight-promoter/boxingTerms';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Ticket, Building2, Trophy, RotateCcw, Plus, X, Flame } from 'lucide-react';
 import ShareButtons from '@/components/game/ShareButtons';
@@ -225,6 +227,9 @@ export default function FightPromoterBoard() {
                 <span className="truncate">{b.a.name} vs {b.b.name}</span>
                 <span className="shrink-0 pl-2">{b.result.method}</span>
               </div>
+              <p className="text-muted-foreground">Scheduled for {b.rounds} rounds{b.title && (
+                b.result.winner === 'draw' ? ' · Title unclaimed' : ` · Show title won by ${b.result.winner === 'player' ? b.a.name : b.b.name}`
+              )}</p>
               <p className="text-muted-foreground">
                 {b.result.winner === 'draw' ? 'Drawn' : `${b.result.winner === 'player' ? b.a.name : b.b.name} wins`}
                 {b.result.method === 'KO' || b.result.method === 'TKO' ? ` in round ${b.result.endedRound}` : ''}
@@ -271,6 +276,9 @@ export default function FightPromoterBoard() {
         <HandOverRules />
       </div>
 
+      <Matchmaker st={st} card={card} book={bout => { setPicking(null); setCard([...card, bout]); }}
+        price={(id, amount) => { setVenueId(id); setPriceK(amount); }} />
+
       <div className="rounded-lg border bg-card p-4">
         <p className="mb-2 flex items-center gap-2 text-xs uppercase tracking-wide text-muted-foreground">
           <Building2 className="h-3 w-3" />The room
@@ -307,22 +315,36 @@ export default function FightPromoterBoard() {
       <div className="rounded-lg border bg-card p-4">
         <p className="mb-1 text-xs uppercase tracking-wide text-muted-foreground">Tonight's card</p>
         {card.length === 0 && <p className="text-sm text-muted-foreground">Nothing booked yet.</p>}
+        {card.length > 0 && <p className="mb-2 text-xs text-muted-foreground">
+          Longer fights can mean more damage. One 12-round title fight per show can raise appeal by up to 22 and costs 2.4 times the base purse before rounding. The title lasts one night.
+        </p>}
         <div className="space-y-1.5">
           {card.map((b, i) => {
             const a = st.pool.find(f => f.id === b.aId);
             const c = st.pool.find(f => f.id === b.bId);
             if (!a || !c) return null;
+            const restriction = !b.title && card.some(other => other.title)
+              ? 'This show already has a title fight.' : titleRestriction(a, c);
             return (
-              <div key={i} className="flex items-center justify-between gap-2 rounded-md border p-2 text-xs">
-                <div className="min-w-0">
-                  <p className="truncate font-semibold">{a.name} vs {c.name}</p>
-                  <p className="text-[11px] text-muted-foreground">
-                    appeal {appealOf(a, c, false).toFixed(0)} · purse {purseFor(a, c, false).toFixed(3)}m
-                    {Math.abs(ratingOf(a) - ratingOf(c)) > 12 ? ' · one sided' : ' · a real fight'}
-                  </p>
+              <div key={b.aId} className="space-y-1.5 rounded-md border p-2 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="min-w-0 break-words font-semibold">{a.name} vs {c.name}</p>
+                  <button onClick={() => setCard(card.filter((_, j) => j !== i))}
+                    aria-label={`Remove bout ${i + 1}`} className="h-11 w-11 shrink-0 rounded-md border"><X className="mx-auto h-4 w-4" /></button>
                 </div>
-                <button onClick={() => setCard(card.filter((_, j) => j !== i))}
-                  className="h-8 w-8 shrink-0 rounded-md border"><X className="mx-auto h-3 w-3" /></button>
+                <select className="min-h-11 w-full rounded-md border bg-background px-2 font-semibold"
+                  aria-label={`Bout ${i + 1} format`} value={b.rounds} onChange={event => {
+                    const rounds = Number(event.target.value);
+                    if (![6, 8, 10, 12].includes(rounds) || (rounds === 12 && restriction)) return;
+                    setCard(card.map((bout, j) => i === j ? { ...bout, rounds, title: rounds === 12 } : bout));
+                  }}>
+                  {[6, 8, 10].map(rounds => <option key={rounds} value={rounds}>{rounds} rounds</option>)}
+                  <option value={12} disabled={!!restriction}>12 rounds · Show title</option>
+                </select>
+                <p>Appeal {appealOf(a, c, b.title).toFixed(0)} · Purse {purseFor(a, c, b.title).toFixed(3)}m
+                  {Math.abs(ratingOf(a) - ratingOf(c)) > 12 ? ' · one sided' : ' · a real fight'}
+                </p>
+                {restriction && <p className="text-muted-foreground">Title unavailable. {restriction}</p>}
               </div>
             );
           })}

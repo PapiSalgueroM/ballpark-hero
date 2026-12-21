@@ -10,6 +10,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const self = fileURLToPath(import.meta.url), engine = 'src/lib/cageClash.ts', hook = 'src/hooks/useCageClash.ts';
 const testFile = 'src/test/cageClash.test.tsx';
 const titles = {
+  position: 'shows a clinch on its first tick between meter updates',
   seeded: 'replays the same seeded input sequence without mutating its starting fight',
   range: 'requires actual strike range and keeps movement inside the cage without overlapping fighters',
   guard: 'guard reduces the same landed strike and charges the defending fighter stamina',
@@ -34,6 +35,7 @@ const titles = {
   baseline: 'preserves the accepted promotion world and unrelated save bytes',
 };
 const controls = {
+  position: { file: hook, from: 'next.position !== current.position || ', to: '', test: titles.position },
   seeded: { file: engine, from: 'const rng = random(next.seed + next.tick * 7919);', to: 'const rng = random(1);', test: titles.seeded },
   range: { file: engine, from: "state.position === 'standing' && Math.abs(attacker.x - target.x) > range", to: 'false', test: titles.range },
   guard: { file: engine, from: 'damage *= .3;', to: 'damage *= 1;', test: titles.guard },

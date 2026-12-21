@@ -9,8 +9,11 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { chromium } from '../lib/playwrightLoader.mjs';
+import { captureShippedFonts } from '../lib/captureShippedFonts.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const timeout = Number(process.env.FIGHT_BROWSER_TIMEOUT_MS || 15000);
+assert(Number.isInteger(timeout) && timeout > 0 && timeout <= 120000);
 const OUT = path.resolve(process.env.MMA_PROMOTION_NATIVE_ARTIFACTS || path.join(ROOT, 'mma-promotion-artifacts/native'));
 fs.mkdirSync(OUT, { recursive: true });
 assert(fs.existsSync(path.join(ROOT, 'dist/index.html')), 'Build dist before the native promotion walk');
@@ -20,8 +23,6 @@ await build({ stdin: { contents: "export * as mma from './src/lib/mmaPromotion.t
 const requireEngine = createRequire(import.meta.url);
 const { mma, boxing } = requireEngine(bundle);
 const MMA_KEY = 'dukb-mma-promoter-v1', BOXING_KEY = 'fight-promoter-save-v1';
-const fontLinks = [...fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').matchAll(/<link\s+href="(https:\/\/fonts\.googleapis\.com\/[^\"]+)"\s+rel="stylesheet"/g)].map(match => new URL(match[1]).href);
-assert.equal(fontLinks.length, 1, 'Native fonts bind the actual template stylesheet');
 const profiles = [
   { width: 320, height: 780, input: 'touch', theme: 'dark', reduced: true },
   { width: 390, height: 844, input: 'touch', theme: 'light', reduced: false },
@@ -40,7 +41,7 @@ const server = spawn(process.execPath, ['scripts/lib/hostLikeServer.mjs', 'dist'
 let serverLog = '', browser;
 server.stdout.on('data', data => { serverLog += data; }); server.stderr.on('data', data => { serverLog += data; });
 const ready = new Promise((resolve, reject) => {
-  const timer = setTimeout(() => reject(new Error('Owned server did not start within 15 seconds')), 15000);
+  const timer = setTimeout(() => reject(new Error(`MMA server timed out after ${timeout}ms: ${serverLog}`)), timeout);
   server.once('error', error => { clearTimeout(timer); reject(error); });
   server.once('exit', code => { clearTimeout(timer); reject(new Error(`Owned server exited ${code}: ${serverLog}`)); });
   server.stdout.on('data', data => { if (String(data).includes('host-like server:')) { clearTimeout(timer); resolve(); } });
@@ -146,7 +147,7 @@ try {
   for (const profile of profiles) {
     const id = `${profile.width}-${profile.input}-${profile.theme}${profile.reduced ? '-reduced' : ''}`;
     const row = { id, steps: [], screenshots: [], recaps: [], pageErrors: [], consoleErrors: [], localFailures: [], fontFailures: [], outboundWrites: [] };
-    report.cases.push(row); const assets = new Set();
+    report.cases.push(row);
     const context = await browser.newContext({ viewport: { width: profile.width, height: profile.height }, hasTouch: profile.input === 'touch', isMobile: profile.input === 'touch',
       reducedMotion: profile.reduced ? 'reduce' : 'no-preference', colorScheme: profile.theme, serviceWorkers: 'block',
       storageState: { cookies: [], origins: [{ origin: BASE, localStorage: [
@@ -156,19 +157,12 @@ try {
     await context.route('**/*', async route => {
       const request = route.request(), url = new URL(request.url()); if (url.origin === BASE) return route.continue();
       if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method())) row.outboundWrites.push({ method: request.method(), path: url.pathname });
-      const stylesheet = request.method() === 'GET' && fontLinks.includes(url.href);
-      if (stylesheet || (request.method() === 'GET' && request.resourceType() === 'font' && assets.has(url.href))) {
-        try { const response = await route.fetch({ maxRedirects: 0 }); assert(response.status() >= 200 && response.status() < 300, 'Actual font request succeeds');
-          if (stylesheet) { const css = await response.text(); const urls = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/url\(\s*(['"]?)(https:\/\/[^)'"\s]+)\1\s*\)/g)].map(match => new URL(match[2]));
-            assert(urls.length > 0, 'Actual stylesheet declares fonts'); for (const asset of urls) { assert.equal(asset.origin, 'https://fonts.gstatic.com'); assets.add(asset.href); }
-            return route.fulfill({ response, body: css }); } return route.fulfill({ response });
-        } catch (error) { row.fontFailures.push(String(error)); return route.abort('blockedbyclient'); }
-      }
       if (request.resourceType() === 'font') { row.fontFailures.push(`Undeclared font ${url.href}`); return route.abort('blockedbyclient'); }
       return route.fulfill({ status: 200, contentType: request.resourceType() === 'stylesheet' ? 'text/css' : 'application/json', body: request.resourceType() === 'stylesheet' ? '' : '[]' });
     });
     await context.routeWebSocket('**/*', socket => socket.close());
-    const page = await context.newPage(); page.setDefaultTimeout(15000);
+    const page = await context.newPage(); page.setDefaultTimeout(timeout);
+    const verifyFonts = captureShippedFonts(page, BASE);
     await page.addInitScript(keys => {
       window.__mmaReadOnlyWrites = [];
       for (const method of ['setItem', 'removeItem', 'clear']) {
@@ -263,6 +257,7 @@ try {
       await page.goto(`${BASE}/fight-promoter`, { waitUntil: 'domcontentloaded' }); await button('Change sport').waitFor(); await activate(button('Change sport'), profile); await activate(button('MMA'), profile);
       assert.equal(await page.locator('html').evaluate(el => el.classList.contains('light')), profile.theme === 'light', 'The selected site theme is active');
       assert.equal(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches), profile.reduced, 'The requested motion preference is active');
+      row.fontResponses = await verifyFonts();
       await inspect('setup'); assert.match(await page.locator('[data-mma-screen="setup"]').innerText(), /[Ee]xample/);
       await page.getByLabel('Promotion name', { exact: true }).fill('Native MMA'); await activate(button('Start promotion'), profile); const hub = await inspect('dashboard');
       assert.equal(await page.evaluate(key => localStorage.getItem(key), BOXING_KEY), boxingBytes);
