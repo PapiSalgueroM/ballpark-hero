@@ -6,6 +6,14 @@
   display: none;
 }
 
+/* The fixed career dock lifts with translate. Keep pointer feedback on
+   transform so hovering cannot push a control back across the footer. */
+@media (1200px <= width < 1254px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .game [data-career-utility]:hover {
+    transform: translateY(-2px);
+  }
+}
+
 @media (min-width: 1280px), (min-width: 1254px) and (hover: hover) and (pointer: fine) {
   :global(#root):has(.frame[data-desktop-room]) {
     --game-ad-rail: 160px;

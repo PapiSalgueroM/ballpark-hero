@@ -32,7 +32,7 @@ const saveFailures=v=>v.actualBytes!==v.expectedBytes?['whole-save']:[],vectorFa
 const controls=[],browser=await pw.chromium.launch({headless:true});
 try{
  for(const [id,file] of [['original-utilities','src/pages/SoccerCareer.tsx'],['original-history','src/components/soccer-career/InternationalPanel.tsx']])controls.push(await originalLayout(id,file));
- const modes=[...[320,390,1280].map(width=>({id:'current',width,dir:'dist'})),...controls.map(c=>({...c,width:320}))];
+ const modes=[...[320,390,1200,1280].map(width=>({id:'current',width,dir:'dist'})),...controls.map(c=>({...c,width:320}))];
  for(const mode of modes){
   const id=mode.width+'-'+mode.id,height=mode.width===320?568:mode.width===390?844:900,row={id,width:mode.width,checks:[],shots:[],layouts:[],pairs:[],rng:[],reloads:[],bootstrap:[],restorations:[],history:[],errors:[],assetErrors:[],blocked:[],fontsUsed:[],phaseLayouts:[],legacyControls:[],servedAssets:[],scrolls:[]};report.cases.push(row);
   const port=await new Promise((resolve,reject)=>{const s=createServer();s.once('error',reject);s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>resolve(p));});}),base='http://127.0.0.1:'+port,host=spawn(process.execPath,['scripts/lib/hostLikeServer.mjs',mode.dir,String(port)],{stdio:['ignore','pipe','pipe']});
@@ -44,11 +44,15 @@ try{
   const check=(ok,label,group='unchanged')=>{row.checks.push({ok:!!ok,label,group});report.checks++;};
   const bytes=()=>page.evaluate(key=>localStorage.getItem(key),KEY);
   const bodyState=()=>page.evaluate(()=>({y:scrollY,declarations:Array.from(document.body.style).sort().map(name=>({name,value:document.body.style.getPropertyValue(name),priority:document.body.style.getPropertyPriority(name)})),overflow:getComputedStyle(document.body).overflow,pointerEvents:getComputedStyle(document.body).pointerEvents,marginRight:getComputedStyle(document.body).marginRight,position:getComputedStyle(document.body).position,lock:document.body.getAttribute('data-scroll-locked')}));
-  const activate=async locator=>{if(mode.width===1280){await locator.focus();await locator.press('Enter');}else await locator.tap();};
+  const activate=async locator=>{if(mode.width>=1200){await locator.focus();await locator.press('Enter');}else await locator.tap();};
   const center=async locator=>{const before=await bodyState();await locator.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));row.scrolls.push({target:await locator.evaluate(e=>e.getAttribute('aria-label')??e.textContent),before,after:await bodyState(),scope:'Actual target-centered user page/internal scroll before strict five-point reachability, no hidden or moved controls.'});};
   // The current page upgrades old saves after repair. Expect the literal v1
   // header in its written position, independently of the production writer.
-  async function expected(op,input,seed=40){return oracle.evaluate(({op,input,seed,now})=>{const B=ResultsOracle,E=B.engine,old=Math.random,oldNow=Date.now,draws=[];let n=seed>>>0;Math.random=()=>{n+=0x6D2B79F5;let t=n;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);const v=((t^t>>>14)>>>0)/4294967296;draws.push(v);return v;};Date.now=()=>now;try{let value;if(op==='load'){value=E.repairCareer(input);B.moments.settleLoadedMoments(value);value={...value,saveVersion:1};}else if(op==='newspaper')value=E.dismissNewspaper(input);else throw Error('Unknown actual operation');return{value,draws};}finally{Math.random=old;Date.now=oldNow;}},{op,input:copy(input),seed,now:NOW});}
+  async function expected(op,input,seed=40){return oracle.evaluate(({op,input,seed,now})=>{const B=ResultsOracle,E=B.engine,old=Math.random,oldNow=Date.now,draws=[];let n=seed>>>0;Math.random=()=>{n+=0x6D2B79F5;let t=n;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);const v=((t^t>>>14)>>>0)/4294967296;draws.push(v);return v;};Date.now=()=>now;try{let value;if(op==='load'){value=E.repairCareer(input);B.moments.settleLoadedMoments(value);value={...value,saveVersion:1};}else if(op==='newspaper'){
+    if(input.saveVersion!==1)throw Error('Expected the v1 save after first load');
+    delete input.saveVersion;
+    value={...E.dismissNewspaper(input),saveVersion:1};
+  }else throw Error('Unknown actual operation');return{value,draws};}finally{Math.random=old;Date.now=oldNow;}},{op,input:copy(input),seed,now:NOW});}
   async function tape(seed){await page.evaluate(seed=>{window.__resultsOld=Math.random;window.__resultsDraws=[];let n=seed>>>0;Math.random=()=>{n+=0x6D2B79F5;let t=n;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);const v=((t^t>>>14)>>>0)/4294967296;window.__resultsDraws.push(v);return v;};},seed);}
   async function tapeEnd(name,wanted=[]){const actual=await page.evaluate(()=>{const v=window.__resultsDraws;Math.random=window.__resultsOld;return v;});row.rng.push({name,file:save(name+'-rng',{expected:wanted,actual})});check(vectorFailures({expected:wanted,actual}).length===0,name+': complete post-bootstrap read/action vector');}
   async function pair(name,input,wanted,actual){const expectedBytes=JSON.stringify(wanted),actualState=JSON.parse(actual),differences=diff(wanted,actualState);row.pairs.push({name,file:save(name+'-whole-save',{input,expected:wanted,actual:actualState,expectedBytes,actualBytes:actual,expectedSha256:sha(expectedBytes),actualSha256:sha(actual),diff:differences})});check(saveFailures({expectedBytes,actualBytes:actual}).length===0,name+': complete state and every saved byte');}
@@ -70,13 +74,30 @@ try{
   async function resultLayout(name,card,targets){
    const disjoint=(a,b)=>a.right<=b.left||a.x>=b.right||a.bottom<=b.top||a.y>=b.bottom;
    for(const align of ['end','center']){
+    // The summary slides in. Aligning mid-transition could move a cup note
+    // back outside the viewport after the fractional edge check had run.
+    await targets[0].evaluate(async e=>{
+      await document.fonts.ready;
+      const start=performance.now();
+      let steady=0,last='';
+      while(steady<4){
+        await new Promise(requestAnimationFrame);
+        if(!e.isConnected || performance.now()-start>10000)throw Error('Result never settled before alignment');
+        const r=e.getBoundingClientRect(),now=[r.x,r.y,r.width,r.height].join(',');
+        const moving=document.getAnimations().some(a=>a.playState==='running'&&Number.isFinite(a.effect?.getTiming().iterations));
+        steady=!moving&&now===last?steady+1:0;last=now;
+      }
+    });
     const before=await bodyState();await targets[0].evaluate((e,block)=>e.scrollIntoView({block,behavior:'instant'}),align);
     const edgeState=()=>targets[0].evaluate(e=>{const r=e.getBoundingClientRect();return{left:r.left,right:r.right,top:r.top,bottom:r.bottom,viewportHeight:innerHeight,pageY:scrollY};}),edge=await edgeState(),scroll={name,align,before,edge,inwardWheel:0,scope:'Actual end/center page scroll plus a small inward wheel only for measured fractional bottom clipping, no utility/style changes. Strict bounds remain unchanged.'};row.scrolls.push(scroll);
     try{if(align==='end'&&edge.bottom>edge.viewportHeight&&edge.bottom-edge.viewportHeight<1){scroll.inwardWheel=Math.ceil(edge.bottom-edge.viewportHeight)+1;await page.mouse.move((edge.left+edge.right)/2,Math.min(edge.viewportHeight-1,(edge.top+edge.bottom)/2));await page.mouse.wheel(0,scroll.inwardWheel);await page.waitForFunction(y=>scrollY!==y,edge.pageY,{timeout:2000});}}
     finally{scroll.afterEdge=await edgeState();scroll.after=await bodyState();}
     const v=await measure(name+'-'+align,card,targets,0,'result-layout'),utilityRects=await Promise.all(utilities().map(l=>l.evaluate(e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return{label:e.getAttribute('aria-label'),x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height,position:s.position,translate:s.translate,transform:s.transform};})));
     const actual={phase:JSON.parse(await bytes()).phase,name,align,utilityRects,targets:v.required,disjoint:utilityRects.every(u=>v.required.every(t=>disjoint(u,t))),painted:v.required.every(t=>t.painted),scope:'Actual computed rectangles at logged bottom-aligned or centered user scroll position'};row.phaseLayouts.push(actual);check(actual.disjoint,name+'-'+align+': result text and Continue disjoint from utility rectangles','result-layout');
-    if(mode.width<640)check(utilityRects.every(u=>u.position==='relative'),name+'-'+align+': phone utilities are in normal document flow','result-layout');else check(utilityRects.every(u=>u.position==='fixed'),name+'-'+align+': desktop utility dock remains fixed');
+    if(mode.width<640)check(utilityRects.every(u=>u.position==='relative'),name+'-'+align+': phone utilities are in normal document flow', 'result-layout');
+    else if(mode.width===1280)check(utilityRects.every(u=>u.position==='relative'&&u.height>=44&&u.width>=44),
+      name+'-'+align+': utilities stay in flow when space is reserved for side rails');
+    else check(utilityRects.every(u=>u.position==='fixed'),name+'-'+align+': desktop utility dock remains fixed');
     if(align==='end'&&name==='summary-Continue'){const file=id+'-summary-Continue-bottom.png';await page.screenshot({path:path.join(out,file)});row.shots.push({file,sha256:sha(fs.readFileSync(path.join(out,file)))});}
    }
   }
@@ -112,7 +133,26 @@ try{
    for(const[name,state]of [['world-cup',fixtures.world],['transfer-window',fixtures.transfer]]){
     heldBytes=await installPhase(name,state);const headings=page.locator('main h3');check(await headings.count()>0,name+': actual genuine phase renders');const target=name==='world-cup'?page.getByRole('button',{name:'Continue →',exact:true}).first():page.getByRole('button',{name:/Stay|fight for place|Sign Extension|Continue at/}).first();await target.waitFor();const card=target.locator('..');await tape(name==='world-cup'?57:58);await resultLayout(name,card,[target]);await shot(name,card,[target],0,'result-layout');await pair('readonly-'+name,JSON.parse(heldBytes),JSON.parse(heldBytes),await bytes());await tapeEnd('readonly-'+name,[]);await reload(name,heldBytes);
    }
-   if(mode.width===1280){await page.locator('footer').evaluate(e=>e.scrollIntoView({block:'end',behavior:'instant'}));const privacy=page.locator('footer a[href="/privacy"]');await tape(59);await measure('desktop-footer-links',page.locator('footer'),[privacy],0);const footerTop=await page.locator('footer').evaluate(e=>e.getBoundingClientRect().top),observed=[];for(const utility of utilities()){await measure('desktop-lifted-utility',utility,[utility],44);const before=await utility.evaluate(e=>({rect:{top:e.getBoundingClientRect().top,bottom:e.getBoundingClientRect().bottom},translate:getComputedStyle(e).translate,position:getComputedStyle(e).position}));check(before.position==='fixed'&&before.rect.bottom<=footerTop+1,'Desktop utility lift keeps footer links clear');await utility.hover();await page.waitForTimeout(250);const hover=await utility.evaluate(e=>({translate:getComputedStyle(e).translate,transform:getComputedStyle(e).transform}));check(hover.translate===before.translate&&hover.transform!=='none','Actual desktop hover transform preserves independent footer translate');observed.push({before,hover});}save('desktop-footer-lift',observed);await shot('desktop-footer',page.locator('footer'),[privacy],0);await pair('readonly-desktop-footer',JSON.parse(heldBytes),JSON.parse(heldBytes),await bytes());await tapeEnd('readonly-desktop-footer',[]);}
+   if(mode.width===1280){
+     await tape(59);
+     for(const utility of utilities()){
+       await center(utility);
+       await measure('rail-layout-utility',utility,[utility],44);
+       check(await utility.evaluate(e=>getComputedStyle(e).position==='relative'),'Rail layout leaves utility controls inline');
+     }
+     await page.locator('footer').evaluate(e=>e.scrollIntoView({block:'end',behavior:'instant'}));
+     const privacy=page.locator('footer a[href="/privacy"]');
+     await measure('desktop-footer-links',page.locator('footer'),[privacy],0);
+     const top=await page.locator('footer').evaluate(e=>e.getBoundingClientRect().top);
+     for(const utility of utilities()){
+       check(await utility.evaluate((e,t)=>e.getBoundingClientRect().bottom<=t,top),'Rail layout keeps controls clear of footer links');
+     }
+     await shot('desktop-footer',page.locator('footer'),[privacy],0);
+     await pair('readonly-desktop-footer',JSON.parse(heldBytes),JSON.parse(heldBytes),await bytes());
+     await tapeEnd('readonly-desktop-footer',[]);
+   }
+   // The fixed dock still ships on desktops below the rail breakpoint.
+   if(mode.width===1200){await page.locator('footer').evaluate(e=>e.scrollIntoView({block:'end',behavior:'instant'}));const privacy=page.locator('footer a[href="/privacy"]');await tape(59);await measure('desktop-footer-links',page.locator('footer'),[privacy],0);const footerTop=await page.locator('footer').evaluate(e=>e.getBoundingClientRect().top),observed=[];for(const utility of utilities()){await measure('desktop-lifted-utility',utility,[utility],44);const before=await utility.evaluate(e=>({rect:{top:e.getBoundingClientRect().top,bottom:e.getBoundingClientRect().bottom},translate:getComputedStyle(e).translate,position:getComputedStyle(e).position}));check(before.position==='fixed'&&before.rect.bottom<=footerTop+1,'Desktop utility lift keeps footer links clear');await utility.hover();await page.waitForTimeout(250);const hover=await utility.evaluate(e=>({translate:getComputedStyle(e).translate,transform:getComputedStyle(e).transform}));check(hover.translate===before.translate&&hover.transform!=='none','Actual desktop hover transform preserves independent footer translate');observed.push({before,hover});}save('desktop-footer-lift',observed);await shot('desktop-footer',page.locator('footer'),[privacy],0);await pair('readonly-desktop-footer',JSON.parse(heldBytes),JSON.parse(heldBytes),await bytes());await tapeEnd('readonly-desktop-footer',[]);}
       if(mode.id==='current'&&mode.width===320){
     const heldBytes=await bytes(),saved=JSON.parse(fs.readFileSync(path.join(out,row.pairs.find(v=>v.name==='readonly-newspaper').file),'utf8')),vector=JSON.parse(fs.readFileSync(path.join(out,row.rng.find(v=>v.name==='readonly-newspaper').file),'utf8')),layout=copy(row.layouts.find(v=>v.name==='summary-Continue-end'));
     for(const[id,observed,predicate,mutate,label]of [
@@ -134,4 +174,7 @@ try{
 }finally{
  await browser.close();for(const row of report.cases)for(const asset of row.servedAssets){assert.equal(sha(fs.readFileSync(asset.file)),asset.sha256,'Actual served asset remains unchanged');assert.equal(sha(fs.readFileSync(path.join(out,asset.retained))),asset.sha256,'Retained actual asset bytes hold');}report.sourceAfter=held(files);assert.deepEqual(report.sourceAfter,sourceBefore,'Every product/package/proof byte unchanged');for(const c of controls){assert(path.basename(c.cleanup).startsWith('results-layout-')&&path.dirname(c.cleanup)===path.resolve(os.tmpdir()),'Owned copied tree cleanup');fs.rmSync(c.cleanup,{recursive:true,force:true});}report.controls.forEach(c=>{c.originalSourceRestored=report.sourceBefore.every((v,i)=>v.sha256===report.sourceAfter[i].sha256);});report.failed=report.cases.filter(v=>!v.ok).length;fs.writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,2));
 }
-assert.equal(report.cases.length,5);assert.equal(report.controls.length,2);assert.equal(report.observationControls.length,3);assert.equal(report.forwarded,0);assert.equal(report.failed,0);console.log('Results layout:3 healthy profiles,2 effective actual-original source controls,complete bytes/read vectors held.');
+assert.equal(report.cases.filter(row=>row.width!==1200).length,5);
+assert.equal(report.cases.length,6);
+assert.deepEqual(report.cases.filter(row=>row.id.endsWith('-current')).map(row=>row.width),[320,390,1200,1280]);
+assert.equal(report.controls.length,2);assert.equal(report.observationControls.length,3);assert.equal(report.forwarded,0);assert.equal(report.failed,0);console.log('Results layout passed with 4 healthy profiles, 2 original source controls and complete save and draw comparisons.');
