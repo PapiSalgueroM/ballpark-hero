@@ -1,5 +1,5 @@
 import { Component, type ReactNode } from 'react';
-import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HelmetProvider } from 'react-helmet-async';
 import { MemoryRouter } from 'react-router-dom';
@@ -87,37 +87,52 @@ function mount(saved = nativeCareer(), refused = false) {
   return { view, raw, attempts, writes, removes, refuse: (value: boolean) => { blocked = value; },
     refuseCheckpoint: () => { checkpointBlocked = true; } };
 }
-const warning = (view: ReturnType<typeof render>) => view.container.querySelector('[data-soccer-save-status="failed"]');
+const warning = (view: ReturnType<typeof render>) => view.container.querySelector<HTMLElement>('[data-soccer-save-status="failed"]');
+const retryButton = (view: ReturnType<typeof render>) =>
+  within(warning(view)!).getByRole('button', { name: 'Retry save' });
+// Only calculate visibility and the accessible name for the matching button.
+// Querying the entire creator recomputes every unrelated control on each press.
+function labelledButton(view: ReturnType<typeof render>, name: RegExp) {
+  const button = view.getByText(name, { selector: 'button' });
+  expect(button).toHaveAccessibleName(name);
+  expect(button).toBeVisible();
+  expect(button).toBeEnabled();
+  return button;
+}
 function assertWarning(view: ReturnType<typeof render>) {
   expect(warning(view)).toHaveAttribute('role', 'alert'); expect(warning(view)).toHaveTextContent(notice);
-  expect(view.queryByRole('button', { name: 'Retry save' })).toBeEnabled();
+  expect(retryButton(view)).toBeEnabled();
   expect(view.queryByText('TEST: route crashed')).toBeNull();
 }
 function pressNext(view: ReturnType<typeof render>) {
   const button = view.container.querySelector('[data-career-action-bar] button');
   expect(button).toBeInstanceOf(HTMLButtonElement); fireEvent.click(button!);
 }
-function retry(view: ReturnType<typeof render>) { fireEvent.click(view.getByRole('button', { name: 'Retry save' })); }
+function retry(view: ReturnType<typeof render>) { fireEvent.click(retryButton(view)); }
 function noReplay() {
   expect(Math.random).not.toHaveBeenCalled(); expect(recordActivity).not.toHaveBeenCalled(); expect(recordStreakDay).not.toHaveBeenCalled();
 }
 function clearReplayCounts() { vi.mocked(Math.random).mockClear(); vi.mocked(recordActivity).mockClear(); vi.mocked(recordStreakDay).mockClear(); }
-/* The three tests that bank a sprint through the page take three to four
-   seconds alone (25 presses, each a render of the whole page), so they carry
-   a twenty second limit: on a busy machine five was not enough. */
 async function openTraining(view: ReturnType<typeof render>) {
   await act(async () => {
-    fireEvent.click(view.getByRole('button', { name: 'Open the training ground' }));
+    const opener = view.container.querySelector<HTMLButtonElement>('[data-career-utility="training"]');
+    expect(opener).toHaveAccessibleName('Open the training ground');
+    expect(opener).toBeVisible();
+    expect(opener).toBeEnabled();
+    fireEvent.click(opener!);
     await import('@/components/soccer-career/TrainingPanel');
   });
+  return within(view.getByRole('dialog', { name: 'Training ground' }));
 }
 async function bankSprint(view: ReturnType<typeof render>) {
-  await openTraining(view);
-  fireEvent.click(view.getByRole('button', { name: /Sprint Burst/ }));
-  fireEvent.click(view.getByRole('button', { name: /Tap to start the 5 second sprint/ }));
+  finishSprint(await openTraining(view), view);
+}
+function finishSprint(training: Awaited<ReturnType<typeof openTraining>>, view: ReturnType<typeof render>) {
+  fireEvent.click(training.getByRole('button', { name: /Sprint Burst/ }));
+  fireEvent.click(training.getByRole('button', { name: /Tap to start the 5 second sprint/ }));
   // The running track stays mounted. Check the count on every tap without
   // recalculating accessible names for the entire career screen 25 times.
-  const track = view.getByRole('button', { name: /GO GO GO/ });
+  const track = training.getByRole('button', { name: /GO GO GO/ });
   for (let i = 1; i <= 25; i++) {
     fireEvent.click(track);
     expect(track).toBeInTheDocument();
@@ -125,8 +140,8 @@ async function bankSprint(view: ReturnType<typeof render>) {
   }
   act(() => { vi.advanceTimersByTime(5000); });
   expect(view.container.querySelector('[data-training-score]')).toHaveTextContent('80');
-  fireEvent.click(view.getByRole('button', { name: 'Bank the session' }));
-  fireEvent.click(view.getByRole('button', { name: 'Back to your career' }));
+  fireEvent.click(training.getByRole('button', { name: 'Bank the session' }));
+  fireEvent.click(training.getByRole('button', { name: 'Back to your career' }));
 }
 beforeEach(() => {
   localStorage.clear(); vi.clearAllMocks(); vi.useFakeTimers(); vi.setSystemTime(new Date('2026-10-07T12:00:00Z'));
@@ -138,24 +153,32 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('Soccer Career failed write recovery', () => {
-  it('keeps the last verified season only when a newer season save succeeds', async () => {
-    const m = mount();
-    expect(localStorage.getItem(CHECKPOINT)).toBeNull();
-    await bankSprint(m.view);
-    const before = localStorage.getItem(KEY);
-    expect(before).not.toBeNull();
-    expect(localStorage.getItem(CHECKPOINT)).toBeNull();
-    m.refuse(true);
-    pressNext(m.view);
-    assertWarning(m.view);
-    expect(localStorage.getItem(KEY)).toBe(before);
-    expect(localStorage.getItem(CHECKPOINT)).toBeNull();
-    m.refuse(false);
-    retry(m.view);
-    expect(read().age).toBe(17);
-    expect(localStorage.getItem(CHECKPOINT)).toBe(before);
-    expect(warning(m.view)).toBeNull();
-  }, 20000);
+  describe('season checkpoint after training', () => {
+    let m: ReturnType<typeof mount>;
+    let training: Awaited<ReturnType<typeof openTraining>>;
+    beforeEach(async () => {
+      m = mount();
+      expect(localStorage.getItem(CHECKPOINT)).toBeNull();
+      training = await openTraining(m.view);
+    });
+
+    it('keeps the last verified season only when a newer season save succeeds', () => {
+      finishSprint(training, m.view);
+      const before = localStorage.getItem(KEY);
+      expect(before).not.toBeNull();
+      expect(localStorage.getItem(CHECKPOINT)).toBeNull();
+      m.refuse(true);
+      pressNext(m.view);
+      assertWarning(m.view);
+      expect(localStorage.getItem(KEY)).toBe(before);
+      expect(localStorage.getItem(CHECKPOINT)).toBeNull();
+      m.refuse(false);
+      retry(m.view);
+      expect(read().age).toBe(17);
+      expect(localStorage.getItem(CHECKPOINT)).toBe(before);
+      expect(warning(m.view)).toBeNull();
+    }, 20000);
+  });
 
   it('keeps the held checkpoint if the browser refuses its replacement after a later season', () => {
     const started = E.choosePostRetirement(E.manualRetire(nativeCareer()), 'pundit', E.FALLBACK_CLUBS);
@@ -253,20 +276,22 @@ describe('Soccer Career failed write recovery', () => {
     m.refuse(true); pressNext(m.view); assertWarning(m.view);
     const latest = m.attempts.at(-1);
     expect(latest).toBeDefined(); expect(latest).not.toBe(before);
-    fireEvent.click(m.view.getByRole('button', { name: /New Career/ }));
-    fireEvent.click(m.view.getByRole('button', { name: 'Keep Copy & Start Over' }));
+    fireEvent.click(labelledButton(m.view, /New Career/));
+    const startOver = () => within(m.view.getByRole('dialog', { name: 'Start a new career?' }))
+      .getByRole('button', { name: 'Keep Copy & Start Over' });
+    fireEvent.click(startOver());
     expect(warning(m.view)).not.toBeNull(); expect(localStorage.getItem(KEY)).toBe(before);
     expect(m.removes).not.toHaveBeenCalledWith(KEY);
     m.refuse(false);
-    fireEvent.click(m.view.getByRole('button', { name: 'Keep Copy & Start Over' }));
+    fireEvent.click(startOver());
     expect(warning(m.view)).toBeNull(); expect(localStorage.getItem(KEY)).toBeNull(); expect(m.removes.mock.calls.filter(call => call[0] !== FENCE)).toEqual([[KEY]]); expect(localStorage.getItem(FENCE)).not.toBeNull();
     expect(Object.keys(localStorage).some(key => key.startsWith(KEY + '.broken-') && localStorage.getItem(key) === latest)).toBe(true);
     m.refuse(true);
     fireEvent.change(m.view.getByPlaceholderText('Enter your player name...'), { target: { value: 'Replacement Tester' } });
     const selectors = m.view.container.querySelectorAll('select');
     for (const [index, value] of ['England', 'CM', '2020-24'].entries()) fireEvent.change(selectors[index], { target: { value } });
-    fireEvent.click(m.view.getByRole('button', { name: /Generate Starting Potential/ })); act(() => { vi.advanceTimersByTime(3000); });
-    fireEvent.click(m.view.getByRole('button', { name: /Begin Career/ })); assertWarning(m.view);
+    fireEvent.click(labelledButton(m.view, /Generate Starting Potential/)); act(() => { vi.advanceTimersByTime(3000); });
+    fireEvent.click(labelledButton(m.view, /Begin Career/)); assertWarning(m.view);
     expect(localStorage.getItem(KEY)).toBeNull(); expect(toast.error).toHaveBeenCalledTimes(2);
     m.refuse(false); retry(m.view);
     expect(warning(m.view)).toBeNull(); expect(read().playerName).toBe('Replacement Tester'); expect(read().seasons).toHaveLength(1);

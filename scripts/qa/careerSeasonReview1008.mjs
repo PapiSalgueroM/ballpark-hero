@@ -170,9 +170,10 @@ try {
         Storage.prototype[method] = function (...args) { if (this === localStorage) window.__reviewWrites.push({ method, args }); return original.apply(this, args); };
       }
     });
-    await context.route('**/*', async route => {
+    // Let the browser load local chunks directly. Only external traffic needs
+    // interception. The URL origin check also catches lookalike hosts.
+    await context.route(url => url.origin !== BASE, async route => {
       const request = route.request(), url = new URL(request.url());
-      if (url.origin === BASE) return route.continue();
       result.outbound.push({ method: request.method(), path: url.pathname });
       if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method()) && /completions|user_game_scores|user_best_scores|record_auth_completion/.test(url.pathname)) {
         const write = { method: request.method(), path: url.pathname };
@@ -217,7 +218,8 @@ try {
     };
     try {
       await page.goto(`${BASE}${result.route}`, { waitUntil: 'domcontentloaded' });
-      const opener = page.getByRole('button', { name: /Career Log/ }); await opener.waitFor();
+      const opener = page.locator('[data-career-hub-buttons]').getByRole('button', { name: /Career Log/ });
+      await opener.waitFor();
       result.fonts = await loadedFonts(page); await settle(page);
       result.fontAssets = await verifyFonts();
       result.fontRequests = result.fontAssets.map(asset => asset.url);

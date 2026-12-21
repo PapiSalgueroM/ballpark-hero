@@ -17,7 +17,18 @@ Run `python3 scripts/sportStatus.py --check` each batch. The [count](scripts/spo
 
 Verified requires all eleven section 34.6 checks, including release evidence for the actual report. Soccer must also meet chapter 19 and sections 34.2 through 34.4. Basketball needs chapter 22 and X035 through X041. Pro football needs chapter 20 and X042 through X049. College football needs chapter 21 and X050 through X053.
 
-**Next action** Capture the new hosted jobs for the feedback branch and the current career branch. Trace each US replay against the immutable original and record the first differing fields, decision and subsequent path length for NFL 10, NBA 20, MLB 10 and NHL 12. Preserve the existing baselines, assertions and failing history. Diagnose each remaining workflow against the commit it ran.
+**Next action** Read the new GitHub jobs by commit. Complete the remaining downstream US branch comparisons with the recorded coaching panel and original extension rule in a disposable copy. Check the individual Hall of Fame results because the hosted summary retained only the green NHL tail. Trace the first remaining historical Soccer Career differences in the unabridged season and draw pairs.
+
+## Hosted CI repair
+
+See the [workflow and job inventory](docs/HOSTED-CI.md) and the [US career replay investigation](docs/US-CAREER-REPLAY.md). The original reference remains in force. Both branches still have failing checks. Counts above are unchanged.
+
+- [x] Replayed all 5,518 historical observations on the identified recording source. Isolated the first changed fields in NFL 10, NBA 20, MLB 10 and NHL 12. The same gameplay draws produced new championship and playoff records. The current replay still differs later in the career.
+- [x] The current walker confirms real signings, ignores hidden choices and checks save ownership. All four feedback-branch paths reached two retirements and 24 seasons. The new signing and headline tests ran with the existing five-second test limit. All 75 focused assertions passed together.
+- [x] Exercised 16 saved-season journeys and six prospect routes on local builds. Checked the actual shipped font files and rejected a wrong family, MIME, hash or weight. All 71 ordered historical engine edits and 11 feed edits reproduced the earlier outputs byte for byte for both c176be815 and 6d109b351 on both branches. Broken and duplicate anchors still fail.
+- [x] The save runner now writes full evidence to the test output directory. The healthy run kept all 277 comparisons identical to the earlier output across 53 tests, without sending several megabytes over the Vitest reporter connection. All 26 deliberate faults failed at their intended assertions. All 5,682 source and fixture entries held.
+- [x] Reproduced timeouts while several simulations were running. The Soccer Career sprint test now locates its live track once and checks the count after all 25 individual taps. The retry and confirmation buttons are scoped to the warning and dialog. The cold training and agent page loads run in setup. All 136 cases passed in one run on the career branch, including all 15 named recovery cases in 22.4 seconds. The original interaction deadlines are unchanged.
+- [ ] Resolve the remaining historical differences in cup qualification, ballot performance, ranking and archived season records. The original comparisons still fail on full career state. Complete the published-build checks only after release approval.
 
 ## Product scope and evidence
 
@@ -75,9 +86,10 @@ The separate review of all 219 open reports records 57 proposed changes, 50 with
 - [x] All 383 weekly projections and eight closed ledgers reconciled. Seven managers reached the last day and the final projections matched the accounts. One was dismissed early. The cash changes for Real Madrid, Manchester City, Brentford and Napoli agreed with the amounts paid to or from the transfer budget.
 - [x] In the separate forecast sample, 33 of 36 seasons reached the final day. All 33 offered a gate comparison at payroll weeks two and five. The 90th percentile change was 0.4% against a 1% limit. Nine damaged books were repaired and a legacy save charged 54 weeks, 21 gates and 20 trips.
 - [x] A separate attendance comparison covered 28 seasons with two skipped. The expected crowd differed from actual attendance by 1.6% at the median absolute error and 4.5% at the 90th percentile.
-- [ ] Three accuracy checks still fail. Median absolute spending errors at weeks five and 15 were 0.645% and 0.559% against a 0.5% limit. Week 30 income error reached 10.303% at the 90th percentile against a 10% limit. All original thresholds remain in force. The tests sampled 33 forecasts in week five, 27 in week 15 and 33 in week 30.
+- [x] Matched travel forecasts to the competition that actually charges each trip. Modern Champions League trips had been priced as domestic ones. Median absolute spending errors at weeks five and 15 fell from 0.645% and 0.559% to 0.2% and 0.1% rounded, inside the 0.5% limit. The tests sampled 33 forecasts in week five, 27 in week 15 and 33 in week 30. All original limits remain in force.
 - [x] Replayed those 93 forecasts locally by line item. Every player wage estimate came within £10,000 of the final figure. Week five travel was low in 31 of 33 seasons. Staff costs were high by more than £10,000 in 16. For Manchester City on stream 1010 the desk counted 24 home and 23 away fixtures. The club finished with 27 home and 26 away. Staff fell from £181,000 per week to £137,000. The £940,000 staff overestimate partly offset £1.44m of extra travel.
-- [ ] Account for uncertainty in later draws and staff departures. Preserve the separate cost of confirmed fixtures, explain any estimates and verify results against additional seasons. The estimates must never pay out money or charge a trip before the game.
+- [x] The full finance simulation passed. Week 30 income error fell from 10.303% to 9.5% at the 90th percentile against a 10% limit. A qualifier can be guaranteed two legs before knowing the opponent. The forecast uses only played results, gives all rivals every remaining win and tiebreak, and counts the legs once. The draw then takes over. Tests cover qualification, elimination and the handoff without changing cash, the ledger or saves.
+- [ ] Validate more seeds and historical seasons. Include Europa League direct and play-off qualifiers, a damaged calendar and a job change between legs. Check the spending and attendance controls against each change.
 
 ## Practice rewards and season history
 

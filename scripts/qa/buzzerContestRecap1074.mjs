@@ -1,4 +1,6 @@
 /* Built-app contest inputs, unchanged engine outcomes, locally fulfilled transport. */
+import { matchesFontWeight, localTemplateFonts, templateSheets } from '../lib/templateFonts.mjs';
+import { captureShippedFonts } from '../lib/captureShippedFonts.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,10 +12,13 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const OUT = path.join(ROOT, 'buzzer-contest-recap-artifacts/native');
 const CACHE = path.resolve(process.env.BUZZER_CONTEST_FONT_CACHE || path.join(ROOT, 'buzzer-contest-recap-artifacts/font-cache'));
-const sheets = [...fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').matchAll(/<link\s+href="(https:\/\/fonts\.googleapis\.com\/[^\"]+)"\s+rel="stylesheet"/g)].map(match => new URL(match[1]).href);
+const sheets = templateSheets(ROOT, [...fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').matchAll(/<link\s+href="(https:\/\/fonts\.googleapis\.com\/[^\"]+)"\s+rel="stylesheet"/g)].map(match => new URL(match[1]).href));
 assert.equal(sheets.length, 1, 'Read the actual template font stylesheet');
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
-if (process.argv.includes('--prefetch-fonts-only')) {
+const prepare = process.argv.includes('--prefetch-fonts-only');
+const localFonts = localTemplateFonts(ROOT, sheets[0], path.join(CACHE, 'manifest.json'), prepare);
+if (prepare && localFonts) process.exit(0);
+if (prepare) {
   assert(process.env.CI, 'Font downloads run only in remote CI');
   fs.mkdirSync(CACHE, { recursive: true });
   const manifest = [];
@@ -35,7 +40,8 @@ if (process.argv.includes('--prefetch-fonts-only')) {
   process.exit(0);
 }
 const fonts = new Map(JSON.parse(fs.readFileSync(path.join(CACHE, 'manifest.json'), 'utf8')).map(entry => {
-  assert(['https://fonts.googleapis.com', 'https://fonts.gstatic.com'].includes(new URL(entry.url).origin));
+  if (localFonts) assert(entry.url.startsWith('/src/assets/fonts/'));
+  else assert(['https://fonts.googleapis.com', 'https://fonts.gstatic.com'].includes(new URL(entry.url).origin));
   assert(/^[a-f0-9]{64}$/.test(entry.file));
   const body = fs.readFileSync(path.join(CACHE, entry.file));
   assert.equal(digest(body), entry.sha256);
@@ -229,6 +235,7 @@ try {
       return route.fulfill({ status: 200, contentType: resource === 'stylesheet' ? 'text/css' : resource === 'script' ? 'application/javascript' : 'application/json', body: ['stylesheet', 'script'].includes(resource) ? '' : '[]' });
     });
     const page = await context.newPage(); page.setDefaultTimeout(10000);
+    const verifyFonts = localFonts && captureShippedFonts(page, BASE);
     await page.clock.install({ time: new Date(`${DATE}T16:00:00Z`) });
     await page.addInitScript(keys => {
       Math.random = () => 0.25;
@@ -275,7 +282,8 @@ try {
         return faces;
       });
       assert.equal(row.loadedFonts.length, 8, 'All eight requested font faces are inspected');
-      for (const requested of row.loadedFonts) assert(requested.faces.length > 0 && requested.faces.every(face => face.status === 'loaded' && face.family.replace(/['"]/g, '') === requested.family), 'Requested font family has actual nonempty loaded faces');
+      for (const requested of row.loadedFonts) assert(requested.faces.length > 0 && requested.faces.every(face => face.status === 'loaded' && face.family.replace(/['"]/g, '') === requested.family && matchesFontWeight(face.weight, requested.weight, localFonts)), 'Requested font family has actual nonempty loaded faces');
+      if (verifyFonts) row.fontResponses.push(...await verifyFonts());
       await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
       const before = await protectedState(page);
       assert((await state(page).innerText()).includes('three regular makes and a made money ball'), 'Actual worked example appears before entering contest');

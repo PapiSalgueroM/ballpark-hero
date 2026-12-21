@@ -1,4 +1,5 @@
 /* Actual built US career routes, transparent storage refusal and unchanged engine outcomes. */
+import { matchesFontWeight } from '../lib/templateFonts.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -214,7 +215,7 @@ async function loadedFonts(page) {
     }
     return rows;
   });
-  assert(rows.every(row => row.faces.length && row.faces.every(face => face.status === 'loaded' && face.family.replaceAll('"', '') === row.family && face.weight === String(row.weight))), 'All eight real template font faces are loaded');
+  assert(rows.every(row => row.faces.length && row.faces.every(face => face.status === 'loaded' && face.family.replaceAll('"', '') === row.family && matchesFontWeight(face.weight, row.weight, true))), 'All eight real template font faces are loaded');
   return rows;
 }
 async function activate(locator, profile) { if (profile.touch) await locator.tap(); else { await locator.focus(); await locator.press('Enter'); } }

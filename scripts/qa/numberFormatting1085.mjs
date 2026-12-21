@@ -1,4 +1,6 @@
 /* Actual built routes and saved fictional records. Remote display verification only. */
+import { matchesFontWeight, localTemplateFonts, templateSheets } from '../lib/templateFonts.mjs';
+import { captureShippedFonts } from '../lib/captureShippedFonts.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,9 +22,12 @@ const profiles = [
 ];
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const clone = value => JSON.parse(JSON.stringify(value));
-const sheets = [...fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').matchAll(/<link\s+href="(https:\/\/fonts\.googleapis\.com\/[^\"]+)"\s+rel="stylesheet"/g)].map(match => new URL(match[1]).href);
+const sheets = templateSheets(ROOT, [...fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').matchAll(/<link\s+href="(https:\/\/fonts\.googleapis\.com\/[^\"]+)"\s+rel="stylesheet"/g)].map(match => new URL(match[1]).href));
 assert.equal(sheets.length, 1, 'Actual template has one font stylesheet');
-if (process.argv.includes('--prefetch-fonts-only')) {
+const prepare = process.argv.includes('--prefetch-fonts-only');
+const localFonts = localTemplateFonts(ROOT, sheets[0], CACHE, prepare);
+if (prepare && localFonts) process.exit(0);
+if (prepare) {
   fs.mkdirSync(path.dirname(CACHE), { recursive: true });
   const manifest = [];
   const fetchAsset = async url => {
@@ -44,7 +49,8 @@ fs.mkdirSync(OUT, { recursive: true });
 assert(fs.existsSync(path.join(ROOT, 'dist/index.html')), 'Build the actual app first');
 const entries = JSON.parse(fs.readFileSync(CACHE, 'utf8'));
 const assets = new Map(entries.map(entry => {
-  assert(['https://fonts.googleapis.com', 'https://fonts.gstatic.com', 'https://flagcdn.com'].includes(new URL(entry.url).origin));
+  if (localFonts) assert(entry.url.startsWith('/src/assets/fonts/'));
+  else assert(['https://fonts.googleapis.com', 'https://fonts.gstatic.com', 'https://flagcdn.com'].includes(new URL(entry.url).origin));
   assert(/^[a-f0-9]{64}$/.test(entry.file));
   const body = fs.readFileSync(path.join(path.dirname(CACHE), entry.file)); assert.equal(digest(body), entry.sha256);
   return [entry.url, { body, contentType: entry.contentType }];
@@ -138,7 +144,7 @@ async function fonts(page) {
       rows.push({ family, weight, faces: faces.map(face => ({ family: face.family, weight: face.weight, status: face.status })) });
     } return rows;
   });
-  assert(value.every(row => row.faces.length && row.faces.every(face => face.status === 'loaded' && face.family.replaceAll('"', '') === row.family && face.weight === String(row.weight))), 'Eight actual template font faces load'); return value;
+  assert(value.every(row => row.faces.length && row.faces.every(face => face.status === 'loaded' && face.family.replaceAll('"', '') === row.family && matchesFontWeight(face.weight, row.weight, localFonts))), 'Eight actual template font faces load'); return value;
 }
 async function geometry(locator, profile) {
   return locator.evaluate((node, viewport) => {
@@ -199,6 +205,7 @@ async function openCase(kind, profile) {
     }, true);
   }, { seed: SEED });
   const page = await context.newPage(); active = { page, row }; page.setDefaultTimeout(15000);
+  const verifyFonts = localFonts && captureShippedFonts(page, BASE);
   page.on('pageerror', error => row.errors.push(String(error))); page.on('console', message => { if (message.type() === 'error') row.consoleErrors.push(message.text()); });
   page.on('requestfailed', request => { if (request.url().startsWith(BASE)) row.errors.push(`${request.url()}: ${request.failure()?.errorText}`); });
   page.on('response', response => { if (response.url().startsWith(BASE) && response.status() >= 400) row.errors.push(`${response.status()} ${response.url()}`); });
@@ -206,7 +213,9 @@ async function openCase(kind, profile) {
   const advance = async (ms, why) => { row.clockAdvances.push({ ms, why }); await page.clock.runFor(ms); };
   await page.goto(`${BASE}${route}`, { waitUntil: 'networkidle' });
   await page.locator(kind === 'tycoon' ? '[data-tile="stats"]' : '[data-career-hub-buttons]').waitFor();
-  row.fonts = await fonts(page); await advance(64, 'Initial layout and real reveal frames'); await finiteAnimations(page);
+  row.fonts = await fonts(page);
+  if (verifyFonts) row.fontResponses = await verifyFonts();
+  await advance(64, 'Initial layout and real reveal frames'); await finiteAnimations(page);
   const stage = async label => {
     const value = await snapshot(page); row.stages.push({ label, ...value }); save();
     for (const [key, bytes] of Object.entries(expectedStorage)) assert.equal(value.storage[key], bytes, `Display preserves saved bytes: ${key}`);

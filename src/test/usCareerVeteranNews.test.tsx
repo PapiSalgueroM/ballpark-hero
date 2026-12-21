@@ -41,6 +41,13 @@ const mount = (sport: UsCareerSport) => render(<MemoryRouter><UsCareerBoard spor
 const read = (sport: UsCareerSport) => JSON.parse(localStorage.getItem(sport.saveKey)!);
 const play = () => fireEvent.click(screen.getByText(/^Play the \d+ season$/, { selector: 'button' }));
 const news = () => screen.getByText('News').closest('button')!;
+function newsAction(name: string | RegExp) {
+  const button = screen.getByText(name, { selector: 'button' });
+  expect(button).toHaveRole('button');
+  expect(button).toHaveAccessibleName(name);
+  expect(button).toBeVisible();
+  return button;
+}
 beforeEach(() => {
   localStorage.clear();
   vi.spyOn(Math, 'random').mockImplementation(keyedRng('report-veteran'));
@@ -53,28 +60,39 @@ afterEach(async () => {
 });
 
 describe.each(sports.map(([sport, pos, seasons]) => ({ sport, pos, seasons })))('$sport.slug veteran contracts and headlines', ({ sport, pos, seasons }) => {
-  it('shows News during a market, closes without a write and keeps dismissed headlines off the hub after reload', () => {
+  function market() {
     const frame = fixture(sport, pos, 2);
     const contractTalk = openMarketFreeAgency(frame.c, sport.slug, sport.buildFaWindow(frame.c, 80, keyedRng('report-window')));
     const bytes = JSON.stringify({ ...frame, phase: 'freeagency', contractTalk });
     localStorage.setItem(sport.saveKey, bytes);
-    const view = mount(sport);
+    return { frame, bytes, contractTalk, view: mount(sport) };
+  }
+
+  it('shows News during a market, restores focus and closes without a write', () => {
+    const { bytes } = market();
     fireEvent.click(news());
     expect(screen.queryByText('This week')).not.toBeNull();
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
     expect(news()).toHaveFocus();
     expect(localStorage.getItem(sport.saveKey)).toBe(bytes);
     fireEvent.click(news());
-    fireEvent.click(screen.getByRole('button', { name: 'Dismiss headlines' }));
+    expect(screen.queryByText('This week')).not.toBeNull();
+    expect(localStorage.getItem(sport.saveKey)).toBe(bytes);
+  });
+
+  it('keeps dismissed headlines off the hub after reload and restores them without changing the market', () => {
+    const { frame, contractTalk, view } = market();
+    fireEvent.click(news());
+    fireEvent.click(newsAction('Dismiss headlines'));
     expect(read(sport).contractTalk).toEqual(contractTalk);
     expect(read(sport).c.seasons).toEqual(frame.c.seasons);
-    fireEvent.click(screen.getByRole('button', { name: 'Close news' }));
+    fireEvent.click(newsAction('Close news'));
     expect(news()).toHaveTextContent('Quiet week');
     view.unmount();
     mount(sport);
     expect(news()).toHaveTextContent('Quiet week');
     fireEvent.click(news());
-    fireEvent.click(screen.getByRole('button', { name: /Restore headlines/ }));
+    fireEvent.click(newsAction(/Restore headlines/));
     expect(read(sport).c).toEqual(frame.c);
     expect(read(sport).contractTalk).toEqual(contractTalk);
   });

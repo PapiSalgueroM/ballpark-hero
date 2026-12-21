@@ -32,6 +32,7 @@ await build({
     export { pushHeadlines } from '@/lib/careerSocial';
     export { summerOn, newSummerSalt, startSummer } from '@/lib/usCareerSummer';
     export { talkDeckFilter } from '@/lib/usCareerRetirementFlow';
+    export { settleUsCareerChampion } from '@/lib/usCareerChampion';
   `, resolveDir: ROOT, sourcefile: 'career993-expected.ts', loader: 'ts' },
   outfile: bundle, bundle: true, platform: 'node', format: 'cjs', logLevel: 'silent', alias: { '@': path.join(ROOT, 'src') },
 });
@@ -245,15 +246,23 @@ try {
       const firstYear = expected.c.year, entryRating = expected.c.ovr;
       const advanced = structuredClone(expected.c);
       sport.campBattle(advanced, expected.teamQuality, () => .4);
-      const { line } = sport.simSeason(advanced, expected.teamQuality, () => .4);
-      sport.progress(advanced, () => .4);
+      // The four production routes turn on in-season ratings. Predict the
+      // complete result before pressing Play, including the keyed champion.
+      const { line } = sport.simSeason(advanced, expected.teamQuality, () => .4, true);
+      assert(line.seasonRating, 'First season has a rating history');
+      M.settleUsCareerChampion(sport, advanced, line);
+      sport.progress(advanced, () => .4, line.seasonRating);
       advanced.headlines = M.pushHeadlines(advanced.headlines, sport.headlinesFor(advanced, line));
       assert(!sport.shouldRetire(advanced), 'Fresh native prospect unexpectedly retired');
       /* Round 1038 and 1039: the offseason is the board's startSummer (on the one card knob exactly the old
          sport.drawEvent), with the retirement talk's deck filter the board passes. */
       M.startSummer(advanced, sport, () => .4, M.talkDeckFilter(advanced, sport.hall));
       expected = { ...expected, c: advanced, phase: 'event' };
-      await activate(play, touch); await expectSave(); await inspect('first-pro-season');
+      await activate(play, touch);
+      // The NBA route verifies its camp revision asynchronously. Wait for
+      // the played season to appear before reading the entire saved frame.
+      await page.locator('[data-season-reveal]').waitFor();
+      await expectSave(); await inspect('first-pro-season');
       assert.equal(expected.c.seasons.length, 1); assert.equal(expected.c.seasons[0].year, firstYear);
       assert.equal(expected.c.seasons[0].ovr, entryRating); assert.equal(expected.c.year, firstYear + 1);
       assert.deepEqual(expected.c.prospect.draft, outcome, 'Playing a pro season changed the scout archive');

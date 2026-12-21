@@ -14,6 +14,12 @@ on:
       - scripts/qa/*soccerFarewell*.mjs
       - scripts/qa/*SoccerFarewell*.mjs
       - scripts/lib/captureShippedFonts.mjs
+      - scripts/lib/templateFonts.mjs
+      - scripts/lib/careerSoccerDeck1334.mjs
+      - scripts/lib/careerDeckFair1327.mjs
+      - scripts/lib/careerAwardGenerations1318.mjs
+      - scripts/lib/careerWorldTruth1329.mjs
+      - scripts/qa/ciRegressionChecks.test.mjs
   workflow_dispatch:
 permissions:
   contents: read
@@ -55,6 +61,8 @@ jobs:
           node scripts/qa/soccerFarewellDependencies.mjs after
           npx playwright install --with-deps chromium
           python -m pip install fonttools pillow
+      - name: Check the source inversions and shipped fonts
+        run: node --test scripts/qa/ciRegressionChecks.test.mjs
       - name: Actual app types and production build
         id: build
         run: |

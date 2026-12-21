@@ -47,8 +47,10 @@ fs.mkdirSync(out, { recursive: true }); const before = holds();
 save(path.join(out, 'source-before.json'), before);
 process.on('exit', () => save(path.join(out, 'source-after.json'), holds()));
 
+// Rotation camp also reads pendingSave. Mutate only the actual writer.
+const pendingWrite = 'const writePendingSave = useCallback(() => {\n    const pending = pendingSave.current;';
 const controls = [
-  ['retry', BOARD, 'const pending = pendingSave.current;', 'const pending = null;', PRACTICE],
+  ['retry', BOARD, pendingWrite, pendingWrite.replace('pendingSave.current', 'null'), PRACTICE],
   ['latest', BOARD, 'pendingSave.current = { key: sport.saveKey, value };', 'pendingSave.current ||= { key: sport.saveKey, value };', SUMMER],
   ['payload', BOARD, 'else localStorage.setItem(pending.key, pending.value);', "else localStorage.setItem(pending.key, '{}');", PRACTICE],
   ['key', BOARD, 'else localStorage.setItem(pending.key, pending.value);', "else localStorage.setItem('wrong-career-key', pending.value);", PRACTICE],
@@ -72,7 +74,7 @@ const controls = [
   ['receipt', BOARD, "if (localStorage.getItem(pending.key) !== pending.value) throw new Error('career save did not read back');", 'void pending.value;', RECEIPT],
   ['staleSeason', BOARD, 'teamPlanSaveChanged(false) || careerSaveMoved(true)) return;', 'teamPlanSaveChanged(false)) return;', STALE_SEASON],
   ['protected', BOARD, 'else localStorage.setItem(pending.key, pending.value);', "else { localStorage.setItem(pending.key, pending.value); localStorage.removeItem('nba-my-career-save-v1'); }", PRACTICE],
-  ['rng', BOARD, 'const pending = pendingSave.current;', 'Math.random(); const pending = pendingSave.current;', PRACTICE],
+  ['rng', BOARD, pendingWrite, pendingWrite.replace('const pending', 'Math.random(); const pending'), PRACTICE],
   ['replay', BOARD, 'pendingSave.current = null;\n      setSaveFailure(null);', "pendingSave.current = null;\n      setSaveFailure(null); setPhase('create');", PRACTICE],
 ];
 
@@ -101,8 +103,10 @@ resolve: { alias: ${JSON.stringify({ ...aliases, '@': unix(path.join(root, 'src'
   // Object-table string interpolation can quote the label in Vitest's suite name.
   const faultPattern = intended ? `(?:'NFL'|NFL) save recovery on the actual board ${escape(intended)}$` : null;
   if (intended) args.push('-t', `(${escape(BASELINE)}$|${faultPattern})`);
+  const evidence = path.join(dir, 'comparisons.jsonl');
+  fs.writeFileSync(evidence, '');
   const child = spawnSync(process.execPath, args, { cwd: root, encoding: 'utf8', maxBuffer: 128 * 1024 * 1024, timeout: 300000,
-    env: { ...process.env, CI: '1', FORCE_COLOR: '0', NO_COLOR: '1' } });
+    env: { ...process.env, US_SAVE_RECORD_PATH: evidence, CI: '1', FORCE_COLOR: '0', NO_COLOR: '1' } });
   save(path.join(dir, 'stdout.log'), child.stdout || ''); save(path.join(dir, 'stderr.log'), child.stderr || '');
   save(path.join(dir, 'process.json'), { args, status: child.status, signal: child.signal, error: child.error?.message ?? null });
   assert(!child.error && child.signal === null, `${name}: subprocess setup failure`);
@@ -114,7 +118,8 @@ resolve: { alias: ${JSON.stringify({ ...aliases, '@': unix(path.join(root, 'src'
   assert.equal(raw.numRuntimeErrorTestSuites ?? 0, 0, `${name}: runtime error suites`);
   assert.equal(raw.unhandledErrors?.length ?? 0, 0, `${name}: retained unhandled errors`);
   assert(raw.testResults.every(file => !file.testExecError), `${name}: suite execution error`);
-  const records = (child.stdout || '').split(/\r?\n/).filter(line => line.includes('US_SAVE_RECORD|')).map(line => JSON.parse(line.slice(line.indexOf('US_SAVE_RECORD|') + 15)));
+  const records = fs.readFileSync(evidence, 'utf8').trimEnd().split('\n').map(line => JSON.parse(line));
+  if (!intended) assert.equal(records.length, 277, 'Every healthy comparison must be retained');
   save(path.join(dir, 'records.json'), records);
   /* Round 1557 (critic-1541 correction 9): the normal run passes on the test's note of whether its NBA saves meet the
      national team's call (src/test/helpers/intlCallNote.ts prints it). */

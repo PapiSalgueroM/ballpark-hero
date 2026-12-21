@@ -203,7 +203,16 @@ const BILINGUAL_ROWS = [
     from: "      const q = build(\n        pt ? `Quem ganhou a liga ${lg} em ${seasonLabel(w.year)}?` : `Who won ${lg} in ${seasonLabel(w.year)}?`,\n        champ, Object.values(w.leagues).filter(c => c !== champ).concat([w.ucl]),",
     to: "      const q = build(\n        pt ? `Quem ganhou a liga ${lg} em ${w.year}?` : `Who won ${lg} in ${w.year}?`,\n        champ, Object.values(w.leagues).filter(c => c !== champ).concat([w.ucl])," },
 ];
-const CURRENT_EDITS = EDITS.map(row => BILINGUAL_ROWS.find(next => next.name === row.name) ?? row);
+// The feed now reads the champion from the settled world. Preserve this
+// binding on both sides of the historical season filter.
+const earlyChampion = EDITS.find(row => row.name === 'phone-10');
+const settledChampion = {
+  ...earlyChampion,
+  from: earlyChampion.from.replaceAll(/\bucl\b/g, 'world.ucl'),
+  to: earlyChampion.to.replaceAll(/\bucl\b/g, 'world.ucl'),
+};
+const CURRENT_EDITS = EDITS.map(row => row === earlyChampion ? settledChampion
+  : BILINGUAL_ROWS.find(next => next.name === row.name) ?? row);
 
 function rowsForSource(relative, source) {
   if (relative === ARCADE) {
@@ -218,7 +227,11 @@ function rowsForSource(relative, source) {
   const legacy = source.split(EDITS.find(row => row.name === 'phone-3-legacy').from).length - 1;
   assert((historical === 1 && entry === 0 && legacy === 0) || (historical === 0 && entry === 1 && legacy === 1),
     'Round 1329 phone layout must be exactly historical phone-3 or current phone-3-entry plus phone-3-legacy');
-  return (historical === 1 ? HISTORICAL_EDITS : EDITS).filter(row => row.file === relative);
+  const previous = source.split(earlyChampion.from).length - 1;
+  const settled = source.split(settledChampion.from).length - 1;
+  assert.equal(previous + settled, 1, 'Expected exactly one complete phone-10 champion feed');
+  return (historical === 1 ? HISTORICAL_EDITS : EDITS).filter(row => row.file === relative)
+    .map(row => row === earlyChampion && settled ? settledChampion : row);
 }
 
 export const WORLD_TRUTH_FILES = Object.keys(WORLD_TRUTH_SHA256);
