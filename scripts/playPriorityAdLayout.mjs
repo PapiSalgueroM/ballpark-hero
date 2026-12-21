@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { build } from 'esbuild';
-import { adVisitOrigin, guardedAdBrowser, openAdChoices, replaySiteRequest } from './lib/playwrightAdReplay.mjs';
+import { adVisitOrigin, guardedAdBrowser, openAdChoices, optInTrace, replaySiteRequest } from './lib/playwrightAdReplay.mjs';
 import { approachHubAd, footerClearance } from './lib/hubEndAdCheck.mjs';
 
 const published = process.argv.includes('--published');
@@ -36,7 +36,19 @@ const failures = [];
 async function session(width, advertising = true, gpc = false) {
   const context = await browser.newContext({ viewport: { width, height: width === 390 ? 844 : 900 },
     reducedMotion: 'reduce', serviceWorkers: 'block' });
-  await context.addInitScript(({ advertising, gpc }) => {
+  await context.addInitScript(({ advertising, gpc, site, trace }) => {
+    // The app aborts its country lookup after three seconds. Parallel asset
+    // interception can delay this fixed reply past that deadline. Serve only
+    // this exact same-origin GET locally, keeping the real consent decision.
+    const fetch = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      if (location.origin === site && input === '/cdn-cgi/trace' && (init?.method ?? 'GET') === 'GET') {
+        init?.signal?.throwIfAborted();
+        window.__fixtureRegionRequests = (window.__fixtureRegionRequests ?? 0) + 1;
+        return new Response(trace, { headers: { 'Content-Type': 'text/plain' } });
+      }
+      return fetch(input, init);
+    };
     if (advertising !== null) {
       const now = Date.now();
       localStorage.setItem('cookie-consent-v2', JSON.stringify({
@@ -44,7 +56,7 @@ async function session(width, advertising = true, gpc = false) {
       }));
     }
     if (gpc) Object.defineProperty(navigator, 'globalPrivacyControl', { value: true });
-  }, { advertising, gpc });
+  }, { advertising, gpc, site: adVisitOrigin, trace: optInTrace });
   await context.routeWebSocket('**/*', ws => ws.close());
   await context.route('**/*', route => {
     const url = new URL(route.request().url());
@@ -171,6 +183,7 @@ async function layout(page, path, width) {
   const desktop = width >= 1280;
   await open(page, path);
   const count = await requested(page);
+  assert.equal(await page.evaluate(() => window.__fixtureRegionRequests), 1, path + ': one actual country lookup');
   const rails = count === 3;
   if (!desktop) assert.equal(count, 1, 'Phone received side slots');
   if (desktop && ['/', ...hubPaths].includes(path)) assert.equal(count, 3, 'Desktop home and hubs reserve two equal side tracks');
@@ -309,7 +322,23 @@ async function scrollAndResize(path) {
       // Exercise the one-sided fill on a new page with a fresh pair.
       await page.reload({ waitUntil: 'domcontentloaded' });
       assert.equal(await requested(page), 3, 'New Home document has both original side slots');
-      await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+      // Reload followed a scroll to the bottom. Finish history restoration
+      // and font layout before isolating the effect of the one-sided fill.
+      await page.waitForLoadState('load');
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        scrollTo({ top: 0, behavior: 'instant' });
+      });
+      await page.waitForFunction(async () => {
+        const main = document.querySelector('[data-home-content]');
+        if (!main || scrollY !== 0) return false;
+        const top = main.getBoundingClientRect().top;
+        for (let frame = 0; frame < 3; frame++) {
+          await new Promise(resolve => requestAnimationFrame(resolve));
+          if (scrollY !== 0 || main.getBoundingClientRect().top !== top) return false;
+        }
+        return true;
+      });
       const before = await measure(page);
       const left = page.locator('[data-ad-rail="left"] ins.adsbygoogle');
       const right = page.locator('[data-ad-rail="right"] ins.adsbygoogle');
@@ -325,9 +354,11 @@ async function scrollAndResize(path) {
 
 try {
   for (const width of [390, 1280, 1366]) {
-    const ctx = await session(width);
-    try {
-      await Promise.all(Array.from({ length: 3 }, async (_, worker) => {
+    // Each navigation seeds a fresh consent timestamp. A shared storage area
+    // broadcasts the other workers' writes while an unrelated visit mounts.
+    await Promise.all(Array.from({ length: 3 }, async (_, worker) => {
+      const ctx = await session(width);
+      try {
         const page = await ctx.newPage();
         for (const path of paths.filter((_, i) => i % 3 === worker)) {
           try { await layout(page, path, width); }
@@ -337,8 +368,8 @@ try {
             console.error(failure);
           }
         }
-      }));
-    } finally { await ctx.close(); }
+      } finally { await ctx.close(); }
+    }));
   }
   const slash = await session(1280);
   try { await layout(await slash.newPage(), '/soccer-career/', 1280); } finally { await slash.close(); }

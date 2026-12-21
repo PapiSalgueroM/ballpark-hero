@@ -26,7 +26,7 @@ function list(value) {
   assert.equal(new Set(values).size, values.length); assert(values.length > 0 && values.length <= 80);
   return values;
 }
-function responseFor(u, method, body, rows, contracts) {
+function responseFor(u, method, body, rows, contracts, dartOrder = ORDER) {
   assert.equal(u.origin, origin());
   if (u.pathname === '/rest/v1/game_completions') {
     assert.equal(method, 'POST'); keys(u, []);
@@ -52,7 +52,7 @@ function responseFor(u, method, body, rows, contracts) {
   let selected = rows, rule;
   if (select === DART && q.has('age')) {
     /* Round 1145: the pool is the top 2,000 in two pages of 1000 by the same order (it was one request of 900). */
-    keys(u, ['select', 'year', 'age', 'order', 'offset', 'limit']); assert.equal(q.get('year'), 'eq.2026'); assert.equal(q.get('age'), 'not.is.null'); assert.equal(q.get('order'), 'market_value_usd.desc,player_name.asc'); assert(['0', '1000'].includes(q.get('offset'))); assert.equal(q.get('limit'), '1000');
+    keys(u, ['select', 'year', 'age', 'order', 'offset', 'limit']); assert.equal(q.get('year'), 'eq.2026'); assert.equal(q.get('age'), 'not.is.null'); assert.equal(q.get('order'), dartOrder); assert(['0', '1000'].includes(q.get('offset'))); assert.equal(q.get('limit'), '1000');
     rule = 'baked-current-dart-pool';
   } else if (select === DART && q.has('nationality')) {
     keys(u, ['select', 'year', 'nationality', 'order', 'limit', ...(q.has('position') ? ['position'] : [])]);
@@ -80,7 +80,20 @@ function responseFor(u, method, body, rows, contracts) {
 function checkContracts(rows, contracts) {
   const member = values => `in.(${values.map(value => /[,()]/.test(value) ? JSON.stringify(value) : value).join(',')})`;
   const url = (table, query) => { const u = new URL(`/rest/v1/${table}`, origin()); for (const [key, value] of query) u.searchParams.append(key, value); return u; };
-  const dart = url('player_market_values', Object.entries({ select: DART, year: 'eq.2026', age: 'not.is.null', order: 'market_value_usd.desc,player_name.asc', offset: '0', limit: '1000' }));
+  const dart = url('player_market_values', Object.entries({ select: DART, year: 'eq.2026', age: 'not.is.null', order: ORDER, offset: '0', limit: '1000' }));
+  // Retain the original two-page contract as a comparison. Only the current
+  // deterministic order is accepted by the browser's response handler.
+  const historicalOrder = 'market_value_usd.desc,player_name.asc';
+  for (const offset of ['0', '1000']) {
+    const historical = new URL(dart);
+    historical.searchParams.set('offset', offset);
+    historical.searchParams.set('order', historicalOrder);
+    const expected = responseFor(historical, 'GET', null, rows, contracts, historicalOrder);
+    assert.throws(() => responseFor(historical, 'GET', null, rows, contracts), assert.AssertionError);
+    const page = new URL(historical);
+    page.searchParams.set('order', ORDER);
+    assert.deepEqual(responseFor(page, 'GET', null, rows, contracts), expected);
+  }
   const dartSecond = new URL(dart); dartSecond.searchParams.set('offset', '1000');
   assert.deepEqual(responseFor(dartSecond, 'GET', null, rows, contracts).value, [], 'The second pool page is past the end of this fixture');
   const current = url('player_market_values', Object.entries({ select: POOL, year: 'eq.2026', age: 'gt.0', market_value_usd: 'gt.0', order: ORDER, offset: '0', limit: '1000' }));

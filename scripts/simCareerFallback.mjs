@@ -63,6 +63,10 @@ import {
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CONTROL = process.env.CAREER_CONTROL || '';
 const LOCAL_ONLY = process.env.CAREER_FALLBACK_LOCAL_ONLY === '1';
+const replay = process.env.CAREER_FALLBACK_CAPTURE === '1';
+if (replay && (LOCAL_ONLY || process.env.SIM_NETWORK !== 'offline')) throw new Error('A table replay requires the complete offline run');
+const capture = replay ? (await import('./lib/careerTableCapture.mjs')).careerTableCapture() : null;
+if (capture) console.log('Offline table replay from ' + capture.captured + '. This run does not measure current database freshness.');
 if (CONTROL && !['split', 'stale'].includes(CONTROL)) { console.error(`CAREER_CONTROL=${CONTROL} is not a control this harness knows`); process.exit(1); }
 if (CONTROL === 'stale' && LOCAL_ONLY) { console.error('the stale control is caught by the live sections; run it without CAREER_FALLBACK_LOCAL_ONLY'); process.exit(1); }
 
@@ -154,7 +158,7 @@ let supabase = null;
 if (LOCAL_ONLY) {
   console.log('   LIVE SECTIONS SKIPPED BY CAREER_FALLBACK_LOCAL_ONLY=1. The tables are not claimed checked.');
 } else {
-  supabase = supabaseFromClientTs(ROOT);
+  supabase = capture?.client ?? supabaseFromClientTs(ROOT);
   try {
     live = await fetchLiveCareerPlayers(supabase);
   } catch (error) {
@@ -163,7 +167,7 @@ if (LOCAL_ONLY) {
   if (live.players.length === 0 || live.seasonRows.length === 0) abort('the live read came back empty; nothing was checked');
 }
 
-console.log('3) the file equals a fresh bake of the live tables');
+console.log(capture ? '3) the file equals a fresh bake of the captured tables' : '3) the file equals a fresh bake of the live tables');
 if (live) {
   const problems = poolProblems(live.players);
   for (const p of problems.slice(0, 10)) fail(`the live pool would not bake: ${p}`);
@@ -185,7 +189,7 @@ if (live) {
       }
     }
     fail('the file differs from a fresh bake; run node ' + BAKE_SCRIPT);
-  } else console.log(`   ${live.players.length} players and ${live.seasonRows.length} seasons read fresh, identical`);
+  } else console.log(`   ${live.players.length} players and ${live.seasonRows.length} seasons read from ${capture ? capture.captured : 'the live tables'}, identical`);
 }
 
 console.log(`4) a ${SAMPLE} player sample, each fetched on its own by name, season for season`);
@@ -208,6 +212,7 @@ if (live) {
       rows += 1;
     }
   }
+  capture?.verify();
   console.log(`   ${picks.length} players, ${rows} season rows compared`);
 }
 
@@ -280,4 +285,6 @@ if (CONTROL) {
   process.exit(1);
 }
 if (failures > 0) { console.error(`simCareerFallback: ${failures} failure${failures === 1 ? '' : 's'}`); process.exit(1); }
-console.log('simCareerFallback: green. The fallback is a byte for byte bake of the live career tables and every row has the shape a real season has.');
+console.log(capture
+  ? 'simCareerFallback: green. Byte-for-byte match to the ' + capture.captured + ' table capture, including the independent player sample.'
+  : 'simCareerFallback: green. The fallback is a byte for byte bake of the live career tables and every row has the shape a real season has.');

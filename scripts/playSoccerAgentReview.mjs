@@ -74,6 +74,32 @@ try{for(const width of [320,390,1280])for(const fixture of fixtures){const id=wi
   const value={before:opened.before,after:await bodyState(),focus:await opened.trigger.evaluate(e=>e===document.activeElement)};row.restorations.push(value);
   check(returnFailures(value).length===0,'Back or Escape restores exact opener body and click-time page');return value;
  }
+ // A risky decision commits its result before the next event. That next
+ // card stays inert until the player has seen and acknowledged the receipt.
+ async function acknowledgeRoll(raw, step) {
+  const state=JSON.parse(raw), receipt=state.chanceWheel;
+  if (!receipt || receipt.seen) return raw;
+  const wheel=page.locator('[data-career-chance-wheel]');
+  await wheel.waitFor();
+  check(receipt.roll>=0 && receipt.roll<1 && receipt.result===(receipt.roll<receipt.chance),'Risk result follows the saved draw');
+  const show=wheel.locator('[data-wheel-skip]');
+  await show.scrollIntoViewIfNeeded();
+  await seedPage(1100+step);
+  await activate(show);
+  const next=wheel.locator('[data-wheel-continue]');
+  await next.waitFor();
+  check(await wheel.locator('[data-wheel-result]').textContent()===(receipt.result?receipt.hit:receipt.miss),'Show the committed outcome before the next choice');
+  await pair('wheel-reveal-'+step,state,state,await bytes());
+  const acknowledged=copy(state);
+  acknowledged.chanceWheel.seen=true;
+  await activate(next);
+  await wheel.waitFor({state:'hidden'});
+  await page.waitForFunction(key=>JSON.parse(localStorage.getItem(key)).chanceWheel?.seen===true,fixture.key,{timeout:2000});
+  const actual=await bytes();
+  await pair('wheel-continue-'+step,state,acknowledged,actual);
+  await stopSeed('wheel-'+step,[]);
+  return actual;
+ }
  async function commit(name,op,locator,seed,argument=null){
   const input=JSON.parse(await bytes()),wanted=await expected(op,input,seed,argument);
   await locator.scrollIntoViewIfNeeded();await seedPage(seed);await activate(locator);
@@ -143,6 +169,7 @@ try{for(const width of [320,390,1280])for(const fixture of fixtures){const id=wi
    if(phase==='random_events'){const event=state.pendingEvents[0],seed=900+step;for(let index=0;index<event.choices.length;index++){const candidate=await expected(phase,state,seed,index);if(candidate.value.agentId===fixture.target){argument=index;break;}}check(argument!==null,'Actual event has a choice retaining chosen representation');control=page.getByRole('heading',{name:event.title,exact:true}).locator('../..').getByRole('button').filter({hasText:event.choices[argument].label});}
    else{check(['season_summary','ballon_dor','international_debut','world_cup','rivalry_event','social_media_action','moral_dilemma','red_card_appeal_result'].includes(phase),'Actual queued continuation supported: '+phase);control=page.getByRole('button',{name:/^Continue/});}
    check(await control.count()===1,'One actual queued continuation for '+phase);await centerControl('legacy-'+phase+'-'+step,control);const dimensions=await control.evaluate(e=>({width:e.getBoundingClientRect().width,height:e.getBoundingClientRect().height,label:e.textContent}));row.legacyControls.push({phase,...dimensions,scope:'Existing gameplay controls retained with actual dimensions, no new44px claim.'});await measure('legacy-'+phase+'-'+step,control,['@target'],0);held=await commit('finish-'+phase+'-'+step,phase,control,900+step,argument);check(JSON.parse(held).seasons.length===sourceCount+1,'Queued choices create no extra season');
+   held=await acknowledgeRoll(held,step);
   }
   const windowState=JSON.parse(held);check(windowState.phase==='transfer_window'&&windowState.transferSituation?.type==='contract_expiry'&&windowState.transferSituation.offers.length>0,'Genuine recorded year reaches actual expiry offers');check(windowState.agentId===fixture.target,'Actual intervening choices retain chosen agent');await reload('actual-offers',held);
   const offer=windowState.transferSituation.offers[0],offerTrigger=page.getByRole('button',{name:'Review contract with '+offer.club.name,exact:true});await centerControl('offer-review-opener',offerTrigger);await measure('offer-review-opener',offerTrigger,['@target']);await seedPage(30);await activate(offerTrigger);const offerDialog=page.locator('[data-soccer-offer-review]');await offerDialog.waitFor();await page.waitForFunction(()=>document.querySelector('[data-soccer-offer-review]')?.contains(document.activeElement),null,{timeout:2000});const signedWage=Math.round(offer.wage*agent.wageMult);check(Number(await offerDialog.locator('[data-offer-signed-wage]').getAttribute('data-offer-signed-wage'))===signedWage,'Actual offer review includes chosen agent wage factor');check(Number(await offerDialog.locator('[data-offer-contract-years]').getAttribute('data-offer-contract-years'))===offer.contractYears,'Actual offer review uses saved offered years');await shot('actual-offer',offerDialog,['[data-soccer-offer-review] button[aria-label="Contract review help"]','[data-soccer-offer-review] button:last-child','[data-soccer-offer-review] [data-offer-signed-wage]'],0);await pair('readonly-offer',windowState,windowState,await bytes());await stopSeed('readonly-offer',[]);

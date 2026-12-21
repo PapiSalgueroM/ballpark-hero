@@ -71,6 +71,8 @@ export interface OddFormat {
 }
 export const ODD_FORMATS: Readonly<Record<string, readonly OddFormat[]>> = {
   "Scottish Premiership": [{ from: 2026, clubs: 12, games: 33, after: null, shape: 'split', words: "splits in two late in the season" }],
+  // The league and Jeju SK both record rounds 1-33, then five within each group.
+  "K League 1": [{ from: 2026, to: 2026, clubs: 12, games: 33, after: 5, shape: 'split', words: "split into two groups for the last five games in 2026" }],
   "MLS": [{ from: 2026, clubs: 30, games: 34, after: null, shape: 'conferences', words: "plays in two conferences" }],
   "Austrian Bundesliga": [{ from: 2026, clubs: 12, games: 22, after: null, shape: 'split', words: "splits in two after the regular season" }],
 };

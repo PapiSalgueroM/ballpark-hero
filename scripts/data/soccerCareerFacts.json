@@ -3769,7 +3769,9 @@
         "Pohang Steelers"
       ],
       "size": 12,
-      "games": 38,
+      "games": 33,
+      "after": 5,
+      "totalGames": 38,
       "shape": "split",
       "points": [
         3,
