@@ -105,7 +105,7 @@ try{for(const width of [320,390,1280])for(const fixture of fixtures){const id=wi
   row.fontsUsed=row.fontResponses.map(asset=>asset.url);
   const consent=page.getByRole('region',{name:'Cookie choices',exact:true});await consent.waitFor();await consent.scrollIntoViewIfNeeded();
   const cookie=await measure('actual-cookie-choice',consent,['[aria-label="Cookie choices"] button:first-of-type','[aria-label="Cookie choices"] button:last-of-type']);
-  await answerConsent(page,{press:activate});await consent.waitFor({state:'hidden'});
+  assert.equal(await answerConsent(page,{press:activate,visibleBanner:consent}),'rejected');await consent.waitFor({state:'hidden'});
   check(await storedConsent(page)==='rejected','Actual essential-only consent saved');
   // The original input remains unversioned. Wait for the first write
   // from the mounted game, then check every byte against the oracle.
@@ -152,12 +152,33 @@ try{for(const width of [320,390,1280])for(const fixture of fixtures){const id=wi
   const final=JSON.parse(held);check(final.phase==='season_summary','Actual year presents its saved summary before any later gameplay');const summary=page.getByRole('heading',{name:'Season Summary',exact:true}).locator('..');await centerControl('summary',summary);await seedPage(24);await shot('actual-summary',summary,['@target'],0);await pair('readonly-summary',final,final,await bytes());await stopSeed('readonly-summary',[]);
   if(fixture.id==='tournament'||fixture.id==='missed-qualification'){
    await seedPage(25);const history=page.getByRole('button',{name:/Tournaments/});await centerControl('legacy-history',history);await measure('legacy-history',history,['@target'],0);await activate(history);const list=page.getByText('Every tournament',{exact:true}).locator('..');await centerControl('history-list',list);
-   const actual=await list.locator(':scope > div.space-y-1 > div').evaluateAll(nodes=>nodes.map(n=>{
-    // Release AW: since the results layout round a row is two lines, the year and the competition, then the champion and the result.
-    // A row carries the list's own spacing class now, so the rows are taken as the list's direct children and not by that class alone.
-    // The same four texts are read in the same order. A row of any other shape gives its raw texts, which cannot equal the saved four.
-    const lines=Array.from(n.children);if(lines.length!==2||lines.some(l=>l.children.length!==2))return lines.map(c=>c.textContent);
-    return[lines[0].children[0].textContent,lines[0].children[1].textContent,lines[1].children[0].lastElementChild.textContent,lines[1].children[1].textContent];}));
+   const rows=await list.locator(':scope > div.space-y-1 > div').evaluateAll(nodes=>nodes.map(n=>{
+    // Preserve the two result lines. The optional third line is HistoryStats.
+    const [edition,result,stats,...extra]=n.children;
+    if(extra.length||edition?.children.length!==2||result?.children.length!==2||
+       !result.children[0].lastElementChild||stats&&(!stats.children.length||!Array.from(stats.children).every(p=>p.tagName==='P')))
+      throw new Error('Unexpected tournament history row structure');
+    return {fields:[edition.children[0].textContent,edition.children[1].textContent,
+      result.children[0].lastElementChild.textContent,result.children[1].textContent],
+      statistics:stats?Array.from(stats.children,p=>p.textContent):[]};
+   }));
+   const actual=rows.map(row=>row.fields);
+   // The 2028 save predates assists. Do not invent zeroes for that row or
+   // print appearances for a nation that missed the 2030 tournament.
+   const count=(n,unit)=>n+' '+unit+(n===1?'':'s');
+   const expectedStats=[...final.intlHistory].reverse().map(h=>{
+    if(h.myResult==='Did Not Qualify')return [];
+    const lines=[count(h.apps,'appearance')+' · '+count(h.goals,'goal')+(h.assists===undefined?'':' · '+count(h.assists,'assist'))];
+    if(h.leadingRivalGoals!==undefined){
+      assert.equal(h.goldenBoot,false);
+      assert(h.leadingRivalGoals>h.goals);
+      lines.push('Top scorer · '+count(h.leadingRivalGoals,'goal'));
+    }
+    return lines;
+   });
+   const statistics=rows.map(row=>row.statistics);
+   save('actual-history-statistics',{expected:expectedStats,actual:statistics});
+   assert.deepEqual(statistics,expectedStats,'The complete scoring detail matches the returning player and old save');
    const expectedRows=[...final.intlHistory].reverse().map(h=>[String(h.year),h.short,h.champion,h.myResult]);save('actual-history-text',{expected:expectedRows,actual});check(JSON.stringify(actual)===JSON.stringify(expectedRows),'Actual history displays every unchanged saved year, tournament, champion and result');await shot('actual-tournament-history',list,['@target'],0);const exit=list.getByRole('button',{name:'← Back',exact:true});await centerControl('legacy-history-back',exit);await measure('legacy-history-back',exit,['@target'],0);await activate(exit);await pair('readonly-tournament-history',final,final,await bytes());await stopSeed('readonly-tournament-history',[]);
   }
   if(!report.controls.some(v=>v.name==='restoration')){const fault=copy(restoration);fault.focus=false;fault.after.y++;assert.notEqual(JSON.stringify(fault),JSON.stringify(restoration));assert.deepEqual(returnFailures(fault),['focus','body-page']);const changed=copy(fault);fault.focus=restoration.focus;fault.after=copy(restoration.after);assert.deepEqual(fault,restoration);check(returnFailures(fault).length===0&&await bytes()===held,'Copied focus/body detector full undo and actual raw-save hold');report.controls.push({name:'restoration',effective:true,failed:['focus','body-page'],observed:restoration,faulty:changed,restoredObservation:fault,restored:true});}

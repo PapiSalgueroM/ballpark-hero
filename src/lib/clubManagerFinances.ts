@@ -86,7 +86,7 @@ import { gateEdge } from '@/lib/clubManagerXp';
 import { fanMeter } from '@/lib/clubManagerMeters';
 /* Round 1593: the weeks a season charges (a night is never one); worldNights.ts imports nothing from the engine. */
 import { tickingWeeksLeft } from '@/lib/worldNights';
-import { LEAGUE_PHASE_SHAPES, UCL_LEAGUE } from '@/lib/uclLeaguePhase';
+import { LEAGUE_PHASE_SHAPES, UCL_LEAGUE, type LeaguePhaseRow } from '@/lib/uclLeaguePhase';
 
 export type ConcessionTier = 0 | 1 | 2;
 
@@ -486,9 +486,54 @@ export interface FinanceProjection {
   caveat: string;
 }
 
+type PossibleTie = { weight: number; drawEnough: boolean };
+
+// With one league game left, count the results that would clinch at least
+// one two-leg tie. Rivals playing each other cannot both take three points.
+// Award every points tie to the rival. Never consult an unplayed score.
+function lastNightOutlook(
+  table: LeaguePhaseRow[], games: number, fixtures: { home: string; away: string }[],
+  club: string, cutoff: number,
+): { certain: true } | ({ certain: false } & PossibleTie) | null {
+  const rows = new Map(table.map(row => [row.club, row]));
+  const field = new Set(fixtures.flatMap(f => [f.home, f.away]));
+  const mine = rows.get(club);
+  if (!mine || rows.size !== table.length || field.size !== rows.size || fixtures.length * 2 !== rows.size ||
+      table.some(row => !field.has(row.club) || row.w + row.d + row.l !== games - 1)) return null;
+
+  const { winPoints: win, drawPoints: draw } = UCL_LEAGUE;
+  const clinches = (points: number, opponentPoints: number) => {
+    const target = mine.pts + points;
+    let above = 0;
+    for (const { home, away } of fixtures) {
+      const h = rows.get(home)!.pts, a = rows.get(away)!.pts;
+      if (home === club || away === club) {
+        above += Number((home === club ? a : h) + opponentPoints >= target);
+      } else {
+        const rivals = (x: number, y: number) => Number(h + x >= target) + Number(a + y >= target);
+        above += Math.max(rivals(win, 0), rivals(draw, draw), rivals(0, win));
+      }
+    }
+    return above < cutoff;
+  };
+  if (clinches(0, win)) return { certain: true };
+  if (!clinches(win, 0)) return null;
+  // A conservative forecast, separate from guaranteed fixtures. Use the
+  // competition's observed result mix, excluding any route that needs help.
+  const drawEnough = clinches(draw, draw);
+  const qualifying = table.reduce((n, row) => n + row.w + (drawEnough ? row.d : 0), 0);
+  return { certain: false, drawEnough, weight: qualifying / (table.length * (games - 1)) };
+}
+
 /** The home games and away trips the fixture list is certain of from this week. */
 export function certainFixturesLeft(state: CareerState): { home: number; away: number; euroAway: number } {
+  const { home, away, euroAway } = fixtureOutlook(state);
+  return { home, away, euroAway };
+}
+
+function fixtureOutlook(state: CareerState) {
   let home = 0, away = 0, euroAway = 0;
+  let possibleTie: PossibleTie | undefined;
   /* fixtureFor answers null for a cup or knockout round that has not been
      drawn yet and for a competition the club is out of, so walking the
      calendar with it counts exactly the fixtures the club is certain of. */
@@ -526,14 +571,25 @@ export function certainFixturesLeft(state: CareerState): { home: number; away: n
       const points = result.table[place].pts;
       const challengers = result.table.filter(row => row.club !== state.clubName &&
         row.pts + (shape.games - row.w - row.d - row.l) * UCL_LEAGUE.winPoints >= points);
-      if (challengers.length >= shape.playoffTo || !pendingPair('PO')) continue;
+      if (!pendingPair('PO') || !pendingPair('R16')) continue;
+      if (challengers.length >= shape.playoffTo) {
+        const last = result.nights[result.nightsDone];
+        if (result.nightsDone !== shape.games - 1 || last?.stage !== 'md' ||
+            !state.calendar.slice(state.week).some(entry => entry.night?.k === comp && entry.night.n === result.nightsDone)) continue;
+        const outlook = lastNightOutlook(result.table, shape.games, last.fixtures, state.clubName, shape.playoffTo);
+        if (!outlook) continue;
+        if (outlook.certain === false) {
+          possibleTie = outlook;
+          continue;
+        }
+      }
     } else if (place >= shape.direct) continue; // The play-off draw is already in fixtureFor.
     if (!pendingPair('R16')) continue;
     home++;
     away++;
     euroAway++;
   }
-  return { home, away, euroAway };
+  return { home, away, euroAway, possibleTie };
 }
 
 /** The mean of one attendance draw: a uniform pick from [lo, hi] scaled by m,
@@ -579,7 +635,7 @@ export function projectFinances(state: CareerState): FinanceProjection {
   const quote = shirtSalesForWeek(state);
   const retailPaid = retail ? retail.paidPence / SHIRT_PENCE_PER_M : 0;
   const retailForecast = retail ? settleShirtSales(retail, quote, retailWeeksLeft) : null;
-  const left = certainFixturesLeft(state);
+  const left = fixtureOutlook(state);
   const perFan = gatePricePerFan(state);
   const food = concessionPerFan(state);
   /* Round 618: one projected gate is the engine's own expectation, the crowd
@@ -636,6 +692,16 @@ export function projectFinances(state: CareerState): FinanceProjection {
     { id: 'facilities', label: 'Facilities', actual: round2(facilities), projected: round2(facilities), kitty: true },
     { id: 'staffFees', label: 'Staff fees', actual: staffFees, projected: staffFees, kitty: true, note: 'hires and pay offs' },
   ];
+  const chance = left.possibleTie;
+  if (chance && chance.weight > 0) {
+    // This money is never banked. The gate and trip have the same chance,
+    // and disappear together once the last match settles qualification.
+    const note = `Estimate only. We counted ${Math.round(100 * chance.weight)}% of the usual amount.`;
+    income.push({ id: 'possibleGate', label: 'Possible European home game', actual: 0,
+      projected: round2(perHome * chance.weight), kitty: true, note });
+    spend.push({ id: 'possibleTrip', label: 'Possible European trip', actual: 0,
+      projected: round2(travelCost(state, 'uclGroup') * chance.weight), kitty: false, note });
+  }
   const instalmentSpend = seasonTransferInstalmentSpend(state);
   const instalmentsDue = round2(transferInstalmentDesk(state)
     .filter(row => row.status === 'due')
@@ -674,7 +740,12 @@ export function projectFinances(state: CareerState): FinanceProjection {
     resultActual: round2(incomeActual - spendActual),
     resultProjected: round2(incomeProjected - spendProjected),
     possibleBonus: state.sponsor?.bonus ?? 0,
-    caveat: 'Counts confirmed games, including European ties where you’re waiting for an opponent. Later rounds and future deals are left out.',
+    caveat: chance && chance.weight > 0
+      ? (chance.drawEnough
+        ? 'A win or draw puts you through. We estimated one home game and one trip using how often teams have avoided defeat in this competition.'
+        : 'A win puts you through. We estimated one home game and one trip using how often teams have won in this competition.')
+        + ' Nothing is booked yet. Later rounds and future deals are left out.'
+      : 'Counts confirmed games, including European ties where you’re waiting for an opponent. Later rounds and future deals are left out.',
   };
 }
 

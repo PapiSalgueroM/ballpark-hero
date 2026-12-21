@@ -30,7 +30,12 @@ const CORE = 'src/lib/clubManager.ts';
 const LEDGER = 'src/lib/clubManagerWorldRoster.ts';
 const ERAS = 'src/lib/clubManagerEras.ts';
 const CONTROLS = {
-  purchase: { file: CORE, from: "return loan ? state : recordActualRosterTransfer(state, player, mp.club, state.clubName, 'permanent');", to: 'return state;', fails: ['buy-job', 'year-away', 'sale', 'release'] },
+  // A temporary loan now reserves its own roster entry. Remove only the
+  // permanent purchase write and keep that loan path intact in the fault.
+  purchase: { file: CORE, ...(integrated
+    ? { from: "}) : recordActualRosterTransfer(state, player, mp.club, state.clubName, 'permanent');", to: '}) : state;' }
+    : { from: "return loan ? state : recordActualRosterTransfer(state, player, mp.club, state.clubName, 'permanent');", to: 'return state;' }),
+    fails: ['buy-job', 'year-away', 'sale', 'release'] },
   ownership: { file: LEDGER, from: "if (record && (record.owner !== club || record.status !== 'owned')) { changed = true; return false; }", to: 'if (false && record) { changed = true; return false; }', fails: ['identity', 'buy-job', 'year-away', 'sale', 'option', 'release'] },
   snapshot: { file: LEDGER, from: 'if (![...updates].some(([key, player]) => {', to: 'if (true || ![...updates].some(([key, player]) => {', fails: ['buy-job', 'year-away'] },
   stale: { file: CORE, from: "if (!held.records.some(record => record.year < year && record.status !== 'retired')) return career;", to: 'if (true) return career;', fails: ['year-away', 'sale', 'option', 'refresh', 'storage'] },
@@ -49,7 +54,14 @@ const CONTROLS = {
     to: 'const entropy = JSON.stringify([state.eraId, state.startYear, state.clubName, state.manager, state.squad, state.academy]);', fails: ['constructors'] },
   newborn: { file: ERAS, from: 'return { ...next, v: Math.max(0.2, Math.round(rawCurveValue(next.r, next.a) * scale * 10) / 10) };',
     to: 'return { ...next, ...(pl.g && pl.since === year - 1 ? { potential: undefined } : {}), v: Math.max(0.2, Math.round(rawCurveValue(next.r, next.a) * scale * 10) / 10) };', fails: ['seeded-world'] },
-  storage: { file: LEDGER, from: "  const packedRecords = compressToUTF16(encodeRows(state.records));\n  return { ...state, records: [], packedRecords, packedFormat: 'rows-v1' };", to: '  return state;', fails: ['storage'] },
+  // An inactive input can now release players over the summer. Disabling
+  // all packing also corrupts those baseline saves. The integrated fault
+  // packs only entirely inactive rosters, leaving a mixed ledger unpacked.
+  // The historic copy still removes the complete packing operation.
+  storage: { file: LEDGER, ...(integrated
+    ? { from: "if (!state.records.some(record => record.status !== 'owned')) return state;",
+        to: "if (!state.records.every(record => record.status !== 'owned')) return state;" }
+    : { from: "  const packedRecords = compressToUTF16(encodeRows(state.records));\n  return { ...state, records: [], packedRecords, packedFormat: 'rows-v1' };", to: '  return state;' }), fails: ['storage'] },
 };
 if (CONTROL && CONTROL !== 'all' && !CONTROLS[CONTROL]) throw new Error(`Unknown manager control ${CONTROL}`);
 const GROUPS = ['inactive', 'constructors', 'identity', 'buy-job', 'year-away', 'sale', 'option', 'release', 'refresh', 'seeded-world', 'storage'];

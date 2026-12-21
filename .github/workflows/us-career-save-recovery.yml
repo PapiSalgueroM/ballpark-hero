@@ -180,8 +180,11 @@ jobs:
       - name: Preserve existing career engine and board behavior
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
+          # Preserve each sport's verdict, including failures earlier than
+          # the last fourteen lines of the four-sport Hall report.
+          export SIM_FULL_OUTPUT=1
           failed=0
-          for harness in simNflCareer simNbaCareer simMlbCareer simNhlCareer simUsCareerPractice simUsCareerProspect simUsCareerActionConfirm simUsCareerSummer simUsBoardParity simCareerHall simCareerSeasonReview simCareerPress simUsCareerDefects; do
+          for harness in simNflCareer simNbaCareer simMlbCareer simNhlCareer simUsCareerPractice simUsCareerProspect simUsCareerActionConfirm simUsBoardParity simCareerHall simCareerSeasonReview simCareerPress simUsCareerDefects; do
             ONLY="$harness" node scripts/runAllSims.mjs --browser 2>&1 | tee "us-career-save-recovery-artifacts/$harness.log" || failed=1
           done
           exit "$failed"
@@ -214,11 +217,20 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           git diff --exit-code HEAD -- src scripts .github/workflows/us-career-save-recovery.yml
-          git diff --exit-code bde6b1c3797fd728dbd583a28623c34fe8452917 HEAD -- src/lib src/data src/integrations src/types src/hooks scripts/fixtures scripts/data
-          git diff --exit-code bde6b1c3797fd728dbd583a28623c34fe8452917 HEAD -- src/test ':!src/test/usCareerSaveRetry.test.tsx'
-          node --input-type=module <<'NODE'
+          # PR 173 changed only the save boundary. Verify its scope and the
+          # exact three substitutions on the reviewed parent of that merge.
+          # Subsequent releases added rotation, coaching and new storage guards.
+          # Keep all integrated fault controls above and record every delta.
+          base=bde6b1c3797fd728dbd583a28623c34fe8452917
+          reviewed=559a64ffd79762038cbbcd6570a40c3d25da9c16
+          test "$(git rev-parse "$base^{tree}")" = f2657a3ef5a2eb4bf976b67e440e465c3613a1c0
+          test "$(git rev-parse "$reviewed^{tree}")" = 4cd39f7ac773b6049cc4fd7d1289e64015bd8d58
+          test "$(git rev-parse d0570fc3ae4b34f1aca019126199b1be1ea229a9^2)" = "$reviewed"
+          git diff --exit-code "$base" "$reviewed" -- src/lib src/data src/integrations src/types src/hooks scripts/fixtures scripts/data
+          git diff --exit-code "$base" "$reviewed" -- src/test ':!src/test/usCareerSaveRetry.test.tsx'
+          git diff --raw --no-renames --no-abbrev "$reviewed" HEAD -- src scripts > us-career-save-recovery-artifacts/integrated-changes.log
+          REVIEWED="$reviewed" node --input-type=module <<'NODE'
           import assert from 'node:assert/strict';
-          import fs from 'node:fs';
           import { execFileSync } from 'node:child_process';
           const sourcePairs = [
             ['scripts/simUsCareerActionConfirm.mjs', [['localStorage.removeItem(sport.saveKey);', 'saveValue(null);']]],
@@ -234,7 +246,8 @@ jobs:
               assert.equal(expected.split(before).length - 1, 1, 'Exactly one original executable storage anchor');
               expected = expected.replace(before, after);
             }
-            assert.equal(fs.readFileSync(file, 'utf8').replaceAll('\r\n', '\n'), expected, 'Only storage call-site anchors change; all original faults and assertions hold');
+            const actual = execFileSync('git', ['show', process.env.REVIEWED + ':' + file], { encoding: 'utf8' });
+            assert.equal(actual.replaceAll('\r\n', '\n'), expected, 'Only storage call-site anchors change; all original faults and assertions hold');
           }
           NODE
           sha256sum package.json package-lock.json > us-career-save-recovery-artifacts/dependencies-after.txt
@@ -257,3 +270,50 @@ jobs:
           retention-days: 3
           if-no-files-found: error
 
+  # The full summer run starts four CPU-intensive balance processes on the
+  # same machine. Use its per-sport interface and retain every section, seed,
+  # default sample size, board test and offline check on each runner.
+  summer:
+    strategy:
+      fail-fast: false
+      matrix:
+        sport: [nfl, nba, mlb, nhl]
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    defaults:
+      run:
+        shell: bash
+    env:
+      TZ: UTC
+      SIM_SPORTS: ${{ matrix.sport }}
+      VITEST_MAX_FORKS: 1
+      VITEST_MIN_FORKS: 1
+      SIM_NETWORK: offline
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Verify all summer outcomes and the real board
+        run: |
+          export SIM_FULL_OUTPUT=1
+          mkdir -p summer-results
+          git rev-parse HEAD > summer-results/head.txt
+          git rev-parse 'HEAD^{tree}' > summer-results/tree.txt
+          npm ci
+          ONLY=simUsCareerSummer node scripts/runAllSims.mjs --browser 2>&1 | tee "summer-results/simUsCareerSummer-$SIM_SPORTS.log"
+          grep -E 'PASS +simUsCareerSummer\.mjs' "summer-results/simUsCareerSummer-$SIM_SPORTS.log"
+      - name: Hold tested sources and lockfile
+        if: ${{ !cancelled() }}
+        run: git diff --exit-code HEAD -- src scripts .github/workflows/us-career-save-recovery.yml package.json package-lock.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: us-career-summer-${{ matrix.sport }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: summer-results/
+          retention-days: 3
+          if-no-files-found: error

@@ -123,15 +123,21 @@ jobs:
           import assert from 'node:assert/strict';
           const r = JSON.parse(fs.readFileSync('soccer-hub-grid-artifacts/native/report.json'));
           assert.equal(r.complete, true);
-          assert.equal(r.cases.length, 8);
+          assert.equal(r.cases.filter(row => row.profile.width !== 1664).length, 8);
+          assert.equal(r.cases.length, 12);
+          for (const width of [390, 1280, 1664]) {
+            const paths = r.cases.filter(row => row.profile.width === width).map(row => [row.arm, row.scene]);
+            assert.deepEqual(paths, [['healthy','playing'], ['healthy','newspaper'], ['old-nesting','playing'], ['old-nesting','newspaper']]);
+          }
           assert(r.cases.every(row => row.complete && row.errors.length === 0));
-          assert.equal(r.comparisons.length, 4);
+          assert.equal(r.comparisons.filter(row => row.profile !== '1664-keyboard').length, 4);
+          assert.equal(r.comparisons.length, 6);
           assert(r.comparisons.every(row => row.effective && row.baselineEqual && row.failures.length > 0));
           assert(r.cases.filter(row => row.arm === 'healthy').every(row => row.checks.every(check => check.passed)));
           assert.deepEqual(r.sourceAfter, r.sourceBefore);
           assert.deepEqual(r.buildAfter, r.buildBefore);
           assert.deepEqual(r.cacheAfter, r.cacheBefore);
-          console.log('Four healthy journeys and four copied old-layout journeys proved structure and complete unchanged Continue outcomes.');
+          console.log('Six healthy journeys and six copied old-layout journeys proved structure and complete unchanged Continue outcomes.');
           NODE
       - name: Preserve early layout and control evidence
         if: always()
@@ -145,7 +151,7 @@ jobs:
         id: reveal_assets
         if: ${{ !cancelled() && steps.assets.outcome == 'success' }}
         run: node scripts/qa/revealScrollOffline1089.cjs 2>&1 | tee soccer-hub-grid-artifacts/reveal-fixture-preparation.log
-      - name: Direct unchanged Reveal diagnostic with declared local fixtures
+      - name: Direct Reveal diagnostic with declared local fixtures
         if: ${{ !cancelled() && steps.reveal_assets.outcome == 'success' }}
         timeout-minutes: 10
         run: |
@@ -158,7 +164,7 @@ jobs:
           const out = path.resolve('soccer-hub-grid-artifacts/reveal-diagnostic');
           fs.mkdirSync(out, { recursive: true });
           const sha = value => createHash('sha256').update(value).digest('hex');
-          const report = { status: 'running', diagnosticOnly: true, originalRunnerUnchanged: true, fixtureScope: 'Reconstructed existing 2026 baked player display rows, explicit empty live board, rejected completions and actual cached assets', defaultUnfixturedAcceptance: false, command: ['node', 'scripts/simRevealScroll.mjs'], events: [] };
+          const report = { status: 'running', diagnosticOnly: true, originalRunnerUnchanged: false, runnerChanges: "Read visible labels together, check consent and enter Club Manager through the 2005 season", fixtureScope: 'Reconstructed existing 2026 baked player display rows, explicit empty live board, rejected completions and actual cached assets', defaultUnfixturedAcceptance: false, command: ['node', 'scripts/simRevealScroll.mjs'], events: [] };
           const save = () => fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2));
           const held = execFileSync('git', ['ls-files', '-z', 'src', 'scripts', '.github/workflows/soccer-hub-grid.yml', 'index.html', 'package.json', 'package-lock.json', 'vite.config.ts']).toString().split('\0').filter(Boolean);
           const visit = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(row => row.isDirectory() ? visit(path.join(dir, row.name)) : [path.join(dir, row.name)]);
@@ -283,7 +289,7 @@ jobs:
           assert(r.surfaces.some(row => row.dart) && r.surfaces.some(row => row.clue));
           assert(['/dart-draft', '/clue-auction'].every(route => r.closingObservations.some(row => row.route === route)), 'Actual closing DOM is retained for both fixture-backed games');
           assert.deepEqual(r.sourceAfter, r.sourceBefore); assert.deepEqual(r.inputAfter, r.preparation.inputAfter);
-          console.log('The unchanged Reveal harness reached actual Dart and Clue play under the declared finite fixture.');
+          console.log('The Reveal harness reached actual Dart and Clue play under the declared finite fixture.');
           NODE
             else
               NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" ONLY="$harness" node scripts/runAllSims.mjs --browser 2>&1 | tee "soccer-hub-grid-artifacts/regressions/$harness.log" || failed=1
