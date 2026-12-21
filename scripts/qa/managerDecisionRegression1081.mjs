@@ -9,6 +9,9 @@ assert(process.env.CI, 'Decision regression recording runs only in remote CI');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const OUT = path.join(ROOT, 'manager-appeal-isolation-artifacts/decision-regressions');
 const HARNESS = 'scripts/simClubManagerDecisions.mjs';
+// cmAgeRead imports both of these directly from scripts. Hold the
+// copied dependencies to the same byte checks as the harness and seed.
+const verificationFiles = [HARNESS, 'scripts/lib/seedRandom.mjs', 'scripts/lib/cmAges.mjs', 'scripts/lib/cmValueCurve.mjs'];
 const DESK = 'src/lib/clubManagerDecisions.ts';
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts/fixtures/managerAppealIsolation1081/manifest.json')));
@@ -26,7 +29,7 @@ function sourceHashes(root) {
   walk('src'); return files;
 }
 const report = { complete: false, sourceBefore: sourceHashes(ROOT), runs: [],
-  originalVerificationBefore: Object.fromEntries([HARNESS, 'scripts/lib/seedRandom.mjs'].map(file => [file, digest(fs.readFileSync(path.join(ROOT, file)))])),
+  originalVerificationBefore: Object.fromEntries(verificationFiles.map(file => [file, digest(fs.readFileSync(path.join(ROOT, file)))])),
   scope: 'All original semantic assertions, declared nine-career prefix, and independently healthy current/frozen runs' };
 const save = () => fs.writeFileSync(path.join(OUT, 'report.json'), JSON.stringify(report, null, 2));
 save();
@@ -70,13 +73,16 @@ const baseline = fs.mkdtempSync(path.join(ROOT, '.manager-decision-baseline-1081
 try {
   fs.cpSync(path.join(ROOT, 'src'), path.join(baseline, 'src'), { recursive: true });
   fs.mkdirSync(path.join(baseline, 'scripts/lib'), { recursive: true });
-  fs.copyFileSync(path.join(ROOT, HARNESS), path.join(baseline, HARNESS));
-  fs.copyFileSync(path.join(ROOT, 'scripts/lib/seedRandom.mjs'), path.join(baseline, 'scripts/lib/seedRandom.mjs'));
+  for (const file of verificationFiles) fs.copyFileSync(path.join(ROOT, file), path.join(baseline, file));
   report.copiedVerification = Object.fromEntries(Object.keys(report.originalVerificationBefore).map(file => [file, digest(fs.readFileSync(path.join(baseline, file)))]));
   assert.deepEqual(report.copiedVerification, report.originalVerificationBefore, 'Copied original harness and initialization stream are byte-exact');
   const historical = fs.readFileSync(path.join(ROOT, manifest.frozenSource));
   assert.equal(digest(historical), manifest.sha256);
-  fs.writeFileSync(path.join(baseline, DESK), historical);
+  const copiedDesk = path.join(baseline, DESK);
+  assert.equal(fs.realpathSync(copiedDesk), path.join(fs.realpathSync(baseline), DESK),
+    'The historical desk must stay inside the copied source tree');
+  assert.equal(fs.statSync(copiedDesk).nlink, 1, 'The copy owns its desk file');
+  fs.writeFileSync(copiedDesk, historical);
   report.baselineSource = sourceHashes(baseline);
   for (const [file, hash] of Object.entries(report.sourceBefore)) assert.equal(report.baselineSource[file], file === DESK ? manifest.sha256 : hash, `Baseline differs only at frozen decisions: ${file}`);
   assert.deepEqual(Object.keys(report.baselineSource), Object.keys(report.sourceBefore));

@@ -176,7 +176,7 @@ export function bottomInset(): number {
 
 export function useRevealScroll<T extends HTMLElement = HTMLDivElement>(
   key: unknown,
-  options?: { enabled?: boolean; block?: ScrollLogicalPosition; skipFirst?: boolean },
+  options?: { enabled?: boolean; block?: ScrollLogicalPosition; skipFirst?: boolean; revealWholeIfFits?: boolean },
 ) {
   const ref = useRef<T>(null);
   const firstRun = useRef(true);
@@ -187,6 +187,7 @@ export function useRevealScroll<T extends HTMLElement = HTMLDivElement>(
      fits on the screen. */
   const block = options?.block;
   const skipFirst = options?.skipFirst ?? true;
+  const revealWholeIfFits = options?.revealWholeIfFits ?? false;
 
   useEffect(() => {
     if (!enabled) return;
@@ -221,7 +222,10 @@ export function useRevealScroll<T extends HTMLElement = HTMLDivElement>(
            for subpixel layout, so a card that lands at 0.4px does not trigger a
            pointless half pixel scroll. */
         const visible = Math.max(0, Math.min(rect.bottom, readBottom) - Math.max(rect.top, readTop));
-        const needed = Math.min(rect.height, MIN_LEAD);
+        // A compact decision panel can have a visible title but a clipped
+        // final action. Keep the usual lead-in rule for long pages.
+        const fits = rect.height <= readBottom - readTop - GAP;
+        const needed = revealWholeIfFits && fits ? rect.height : Math.min(rect.height, MIN_LEAD);
         if (rect.top >= readTop - 2 && visible >= needed) return;
 
         const behavior = prefersReducedMotion() ? 'auto' : 'smooth';
@@ -229,7 +233,6 @@ export function useRevealScroll<T extends HTMLElement = HTMLDivElement>(
            in the readable strip. The moment it does not fit, any block other
            than start throws part of the element off one end, and off the TOP is
            the end that loses you the thing you just revealed. */
-        const fits = rect.height <= readBottom - readTop - GAP;
         if (block && block !== 'start' && fits) {
           node.scrollIntoView({ behavior, block, inline: 'nearest' });
           return;
@@ -242,7 +245,7 @@ export function useRevealScroll<T extends HTMLElement = HTMLDivElement>(
       cancelAnimationFrame(raf1);
       if (raf2) cancelAnimationFrame(raf2);
     };
-  }, [key, enabled, block, skipFirst]);
+  }, [key, enabled, block, skipFirst, revealWholeIfFits]);
 
   return ref;
 }

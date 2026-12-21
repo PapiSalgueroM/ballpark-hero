@@ -42,11 +42,12 @@ export function realDecisionEvent(slug: string, id = 'training'): UsCareerEvent<
   throw new Error(`The real ${slug} deck no longer offers ${id} for its eligible fixture`);
 }
 
-export function advanceDecisionSeason(slug: string, initial: UsCareerCore, quality: number, rng: () => number) {
-  const sport = decisionSports[slug], c = copyCareer(initial);
+export function advanceDecisionSeason(slug: string, initial: UsCareerCore, quality: number, rng: () => number, inSeasonRating = false) {
+  const sport = (inSeasonRating ? nativeDecisionSports : decisionSports)[slug], c = copyCareer(initial);
   sport.campBattle(c, quality, rng);
-  const { line } = sport.simSeason(c, quality, rng);
-  sport.progress(c, rng);
+  const { line } = sport.simSeason(c, quality, rng, inSeasonRating);
+  if (inSeasonRating && !line.seasonRating) throw new Error(`Missing ${slug} native season rating`);
+  sport.progress(c, rng, line.seasonRating);
   c.headlines = pushHeadlines(c.headlines, sport.headlinesFor(c, line));
   return c;
 }
@@ -145,14 +146,14 @@ const nativeDecisionSports: Record<string, UsCareerSport> = {
 
 function withCurrentSummer(fixture: ReturnType<typeof nativeDecisionFixture> | ReturnType<typeof nativeTradeDecisionFixture>) {
   const { slug, quality } = fixture, sport = nativeDecisionSports[slug], roll = fixture.tape[0];
-  const season = advanceDecisionSeason(slug, fixture.initial, quality, () => roll);
+  const season = advanceDecisionSeason(slug, fixture.initial, quality, () => roll, true);
   for (let salt = 0; salt < 4096; salt++) {
     const initial = copyCareer(fixture.initial), probe = copyCareer(season);
     initial.summerSalt = probe.summerSalt = `native-decision-${salt}`;
     const offered = startSummer(probe, sport, () => roll, talkDeckFilter(probe, sport.hall));
     if (offered?.id !== fixture.eventId) continue;
     const tape: number[] = [];
-    const pending = advanceDecisionSeason(slug, initial, quality, () => { tape.push(roll); return roll; });
+    const pending = advanceDecisionSeason(slug, initial, quality, () => { tape.push(roll); return roll; }, true);
     const event = startSummer(pending, sport, () => { tape.push(roll); return roll; }, talkDeckFilter(pending, sport.hall));
     if (event?.id !== fixture.eventId) continue;
     const after = copyCareer(pending), choiceTape: number[] = [];

@@ -39,14 +39,50 @@ export function prepare(B){
  const preparation={scope:'Existing complete ere2028 save, then genuine current unchanged engine2029 advancement and actual continuation callbacks. Selected2030 result is actual seeded advance, never an edited result or forced phase.',captured,repaired,first,settled,chosen,summary,continuation,searched};
  fs.writeFileSync(path.join(OUT,'preparation.json'),JSON.stringify(preparation,null,2));return{newspaper:chosen.value,summary:summary.value,world:world.input,transfer:transfer.input,preparation};
 }
+// Full pre-fix source builds run in the historical job. In the current
+// build put back just the original layout so the engine, save handling,
+// tournament visibility rules and all later imports stay on HEAD.
+export function restoreLayout(file, current) {
+ const ref = '09df145abfb241679022b41903d2f19bc254ebf9';
+ assert.equal(git('rev-parse', ref + '^{tree}'), '3d527d2a120e909132bbbde53148d140b6a014e1');
+ const before = git('show', ref + ':' + file);
+ const one = (text, pattern) => {
+   const matches = text.match(pattern);
+   assert.equal(matches?.length, 1, 'One original layout anchor: ' + pattern);
+   return matches[0];
+ };
+ if (file === 'src/pages/SoccerCareer.tsx') {
+   for (const bottom of ['bottom-[5.5rem]', 'bottom-5']) {
+     const original = (before.match(/className="fixed bottom-[^"]+"/g) ?? [])
+       .filter(line => line.startsWith('className="fixed ' + bottom + ' right-4 z-40 '));
+     assert.equal(original.length, 1, 'Exact pre-fix floating utility class');
+     const live = (current.match(/className="relative min-h-11 flex-1 [^"]+"/g) ?? [])
+       .filter(line => line.includes('min-[1200px]:fixed min-[1200px]:' + bottom + ' '));
+     assert.equal(live.length, 1, 'Exact mobile utility layout');
+     current = current.replace(live[0], () => original[0]);
+   }
+   return current;
+ }
+ assert.equal(file, 'src/components/soccer-career/InternationalPanel.tsx');
+ const oldName = one(before, /<span className="flex-1 min-w-0 truncate font-semibold">\{h.short\}<\/span>/g);
+ const liveName = one(current, /<span className="flex-1 min-w-0 break-words font-semibold">\{h.short\}<\/span>/g);
+ const oldChampion = one(before, /<span className="truncate max-w-\[70px\]">\{h.champion\}<\/span>/g);
+ const liveChampion = one(current, /<span className="min-w-0 break-words">\{h.champion\}<\/span>/g);
+ // Use one row again. The result, year and winner now share its width.
+ const block = one(current, /<div className="flex items-start gap-2">\s*<span [^>]*>\{h.year\}<\/span>[\s\S]*?\{h.short\}<\/span>\s*<\/div>\s*<div className="flex items-start justify-between gap-2">/g);
+ const row = block.replace('items-start','items-center').replace(liveName, () => oldName)
+   .replace(/\s*<\/div>\s*<div className="flex items-start justify-between gap-2">$/, '');
+ return current.replace(block, () => row).replace(liveChampion, () => oldChampion);
+}
 export async function originalLayout(id,file){
- const current=fs.readFileSync(file),original=execFileSync('git',['show',BASE+':'+file],{maxBuffer:30*1024*1024}),temp=fs.mkdtempSync(path.join(os.tmpdir(),'results-layout-'+id+'-')),archive=path.join(temp,'base.tar'),tree=path.join(temp,'tree'),loaded=[];let targetCount=0;
+ const current=fs.readFileSync(file),original=Buffer.from(restoreLayout(file,current.toString('utf8'))),temp=fs.mkdtempSync(path.join(os.tmpdir(),'results-layout-'+id+'-')),archive=path.join(temp,'base.tar'),tree=path.join(temp,'tree'),loaded=[];let targetCount=0;
  assert.notEqual(sha(current),sha(original),'Copied original layout actually differs');fs.mkdirSync(tree);
- execFileSync('git',['archive','--format=tar','--output='+archive,BASE]);execFileSync('tar',['-xf',archive,'-C',tree]);
- for(const product of ['src/pages/SoccerCareer.tsx','src/components/soccer-career/InternationalPanel.tsx'])fs.writeFileSync(path.join(tree,product),product===file?original:fs.readFileSync(product));
+ execFileSync('git',['archive','--format=tar','--output='+archive,'HEAD']);execFileSync('tar',['-xf',archive,'-C',tree]);
+ assert.equal(sha(fs.readFileSync(path.join(tree,file))),sha(current),'Clean current layout source');
+ fs.writeFileSync(path.join(tree,file),original);
  fs.symlinkSync(path.join(ROOT,'node_modules'),path.join(tree,'node_modules'),'dir');
  const {build}=await import('vite'),previousCwd=process.cwd();try{process.chdir(tree);await build({root:tree,configFile:path.join(tree,'vite.config.ts'),mode:'production',logLevel:'warn',build:{outDir:path.join(tree,'dist'),emptyOutDir:true},plugins:[{name:'held-copied-tree',enforce:'pre',transform(source,module){const relative=path.relative(tree,module.split('?')[0]).replaceAll('\\','/');if(!relative.startsWith('src/'))return;const raw=fs.readFileSync(module.split('?')[0]);if(relative===file){targetCount++;assert.equal(sha(raw),sha(original),'Selected source is actual original bytes');}loaded.push({file:relative,rawSha256:sha(raw),compiledSha256:sha(source),original:relative===file});}}]});}finally{process.chdir(previousCwd);}
- assert.equal(targetCount,1);assert.equal(sha(fs.readFileSync(file)),sha(current),'Product source unchanged during copied build');const retained=path.join(OUT,'copied-source',id);fs.mkdirSync(retained,{recursive:true});fs.writeFileSync(path.join(retained,'current.tsx'),current);fs.writeFileSync(path.join(retained,'original.tsx'),original);const styles=[];for(const entry of fs.readdirSync(path.join(tree,'dist','assets'))){if(!entry.endsWith('.css'))continue;const raw=fs.readFileSync(path.join(tree,'dist','assets',entry));fs.writeFileSync(path.join(retained,entry),raw);styles.push({file:path.relative(OUT,path.join(retained,entry)),sha256:sha(raw),bytes:raw.length});}assert(styles.length,'Actual copied Tailwind CSS retained');return{id,file,dir:path.join(tree,'dist'),cleanup:temp,retainedSource:{current:path.relative(OUT,path.join(retained,'current.tsx')),original:path.relative(OUT,path.join(retained,'original.tsx'))},styles,targetCount,beforeSha256:sha(current),afterSha256:sha(original),base:BASE,baseTree:git('rev-parse',BASE+'^{tree}'),tailwindScope:'Actual copied tree is the build cwd and its own original/current source files are scanned by its original Tailwind config, not transformed strings outside the content scan.',loaded};
+ assert.equal(targetCount,1);assert.equal(sha(fs.readFileSync(file)),sha(current),'Product source unchanged during copied build');const retained=path.join(OUT,'copied-source',id);fs.mkdirSync(retained,{recursive:true});fs.writeFileSync(path.join(retained,'current.tsx'),current);fs.writeFileSync(path.join(retained,'original.tsx'),original);const styles=[];for(const entry of fs.readdirSync(path.join(tree,'dist','assets'))){if(!entry.endsWith('.css'))continue;const raw=fs.readFileSync(path.join(tree,'dist','assets',entry));fs.writeFileSync(path.join(retained,entry),raw);styles.push({file:path.relative(OUT,path.join(retained,entry)),sha256:sha(raw),bytes:raw.length});}assert(styles.length,'Actual copied Tailwind CSS retained');return{id,file,dir:path.join(tree,'dist'),cleanup:temp,retainedSource:{current:path.relative(OUT,path.join(retained,'current.tsx')),original:path.relative(OUT,path.join(retained,'original.tsx'))},styles,targetCount,beforeSha256:sha(current),afterSha256:sha(original),base:git('rev-parse','HEAD'),baseTree:git('rev-parse','HEAD^{tree}'),layoutSource:'09df145abfb241679022b41903d2f19bc254ebf9',tailwindScope:'Actual copied tree is the build cwd and its own original/current source files are scanned by its original Tailwind config, not transformed strings outside the content scan.',loaded};
 }
 export function dependencies(mode){
  const file=path.join(OUT,'dependencies-before.json'),packagesFiles=held(['package.json','package-lock.json']);
