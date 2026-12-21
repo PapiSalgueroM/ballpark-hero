@@ -192,7 +192,18 @@ describe('Soccer Career German Supercup first slice', () => {
     for (const key of ['apps', 'goals', 'assists', 'cleanSheets'] as const) expect(row[key]).toBe(annual[key] + result!.player[key]);
     expect(row.leagueApps).toBe(annual.leagueApps);
     if (result!.player.apps === 1) expect(result!.annualRating).toBe(annual.apps > 0 ? annual.rating : 0);
+    // This midfielder earns the same role points in both worlds. The extra
+    // honour belongs to the player who actually took part in the win.
+    expect(result!.player).toMatchObject({ selected: true, goals: 2, assists: 0, title: true });
+    expect(absentRun.after.pendingBallonDor).toMatchObject({
+      playerPoints: 21, playerRank: 13, vote: { goals: 6, assists: 7, rolePoints: 12, trophies: ['League'] },
+    });
+    expect(presentRun.after.pendingBallonDor).toMatchObject({
+      playerPoints: 22, playerRank: 12, vote: { goals: 8, assists: 7, rolePoints: 12, trophies: ['League', 'Supercup'] },
+    });
+    expect([annual.ballonDorRank, row.ballonDorRank]).toEqual([13, 12]);
     const normalized = copy(row); delete normalized.germanSupercup;
+    normalized.ballonDorRank = annual.ballonDorRank;
     for (const key of ['apps', 'goals', 'assists', 'cleanSheets', 'rating'] as const) normalized[key] = annual[key];
     expect(normalized, 'every other annual field is held').toEqual(annual);
     const summary = presentRun.after.pendingSummary;

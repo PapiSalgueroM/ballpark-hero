@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { HelpCircle } from 'lucide-react';
-import { money, renewalTerms, type CareerState, type CMPlayer } from '@/lib/clubManager';
+import { money, renewalLengthOptions, renewalTerms, type CareerState, type CMPlayer } from '@/lib/clubManager';
 import { isRealPlayer } from '@/components/club-manager/SquadScreen';
 import { gameWageText, OpeningContractEnd, OpeningContractOption } from './OpeningTerms';
+import { CommitmentEstimate, ContractLengthPicker } from './ContractLengthPicker';
 import { cn } from '@/lib/utils';
 
 /* Round 1597, the owner: "if u dont resign a player in time then they just dissapear from the game". The season
@@ -35,11 +36,12 @@ export function ExpiringDealsCheckpoint({ c, ids, letGo, onRenew, onLetGo, onLet
   c: CareerState;
   ids: readonly string[];
   letGo: ReadonlySet<string>;
-  onRenew: (playerId: string) => void;
+  onRenew: (playerId: string, years?: number) => void;
   onLetGo: (playerId: string) => void;
   onLetRestGo: () => void;
 }) {
   const [help, setHelp] = useState(false);
+  const [selectedLengths, setSelectedLengths] = useState<Record<string, number>>({});
   if (!ids.length) return null;
   const rows = dealAnswers(c, ids, letGo);
   const open = rows.filter(r => r.answer === 'open').length;
@@ -58,6 +60,10 @@ export function ExpiringDealsCheckpoint({ c, ids, letGo, onRenew, onLetGo, onLet
           <HelpCircle className="w-4 h-4" />
         </button>
       </div>
+      {open > 0 && <p className="mb-3 text-xs leading-relaxed text-muted-foreground">
+        Renew now to keep a player under contract. If you let him go, he can refuse to return.
+        Search his name in Squad next season to check his status.
+      </p>}
       {help && (
         <div data-cm-deals-rules className="text-[11px] text-foreground bg-card border border-border rounded-lg p-2.5 mb-2 space-y-1.5">
           <p>Every man below is in the last year of his deal. Answer each one before the summer starts: renew him on the contracts desk&apos;s plain terms (the cheaper deal with a release clause is on the desk while the season runs), or let him go. A man you lent out is here too: renew him and the new deal is waiting when he comes home.</p>
@@ -68,8 +74,13 @@ export function ExpiringDealsCheckpoint({ c, ids, letGo, onRenew, onLetGo, onLet
       <div className="space-y-1.5">
         {rows.map(({ id, man, loanClub, answer }) => {
           if (!man) return null;
-          const terms = renewalTerms(man);
-          const affordable = terms.fee <= c.budget;
+          const lengths = renewalLengthOptions(c, man);
+          const standard = renewalTerms(man).years;
+          const chosen = selectedLengths[id];
+          const years = lengths.includes(chosen) ? chosen : lengths.includes(standard) ? standard : lengths[0];
+          const term = years === standard ? undefined : years;
+          const terms = renewalTerms(man, term);
+          const affordable = lengths.length > 0 && terms.fee <= c.budget;
           return (
             <div key={id} data-cm-deal={answer} {...(loanClub ? { 'data-cm-deal-loan': loanClub } : {})} className="flex items-center gap-2 min-h-11">
               <div className="flex-1 min-w-0">
@@ -83,6 +94,13 @@ export function ExpiringDealsCheckpoint({ c, ids, letGo, onRenew, onLetGo, onLet
                     : answer === 'letGo' ? 'leaving for nothing this summer'
                     : `renew: ${terms.years}y at ${terms.wage}k a week, ${money(terms.fee)} to sign`}
                 </div>
+                {answer !== 'renewed' && lengths.length > 0 && (
+                  <>
+                    <ContractLengthPicker name={man.name} years={years} lengths={lengths}
+                      onChange={length => setSelectedLengths(current => ({ ...current, [id]: length }))} />
+                    <CommitmentEstimate career={c} age={man.age} years={years} wage={terms.wage} bonus={terms.fee} />
+                  </>
+                )}
               </div>
               {answer === 'renewed' ? (
                 <span className="shrink-0 min-h-11 inline-flex items-center px-2.5 text-[10px] font-bold text-primary">Renewed</span>
@@ -90,9 +108,9 @@ export function ExpiringDealsCheckpoint({ c, ids, letGo, onRenew, onLetGo, onLet
                 <>
                   <button
                     data-cm-deal-renew
-                    onClick={() => onRenew(id)}
+                    onClick={() => term === undefined ? onRenew(id) : onRenew(id, term)}
                     disabled={!affordable}
-                    title={affordable ? undefined : `You can't afford the ${money(terms.fee)} signing on fee`}
+                    title={terms.fee > c.budget ? `You can't afford the ${money(terms.fee)} signing on fee` : undefined}
                     className={cn('shrink-0 min-h-11 px-2.5 rounded-lg text-[10px] font-bold transition-all',
                       affordable ? 'bg-primary text-primary-foreground hover:opacity-90' : 'bg-secondary text-muted-foreground cursor-not-allowed')}
                   >

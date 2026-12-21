@@ -157,7 +157,13 @@ describe('modern Championship playoffs', () => {
     expect(fixture.ties).toHaveLength(5);
     const winner = promotionWinner(fixture)!;
     expect(fixture.seeds).toContain(winner);
-    const done = playNextEntry(regular, { skipHalftime: true, noCoach: true });
+    // This Arsenal side still has a European final after its last league date.
+    // Playing it must leave the completed Championship bracket unchanged.
+    const cup = playNextEntry(regular, { skipHalftime: true, noCoach: true });
+    expect(cup.kind).toBe('match');
+    expect(cup.report).toMatchObject({ compLabel: 'Champions League · Final', homeGoals: 3, awayGoals: 2 });
+    expect(cup.state.championshipPlayoffs).toEqual(fixture);
+    const done = playNextEntry(cup.state, { skipHalftime: true, noCoach: true });
     expect(done.kind).toBe('seasonOver');
     expect(done.state.championshipPlayoffs).toEqual(fixture);
     const next = startNextSeason(finishSeason(done.state).state);
@@ -195,7 +201,7 @@ describe('modern Championship playoffs', () => {
       scores.push([match.report!.homeGoals, match.report!.awayGoals]);
       state = match.state;
     }
-    expect(scores).toEqual([[2, 3], [2, 0], [4, 3], [2, 1]]);
+    expect(scores).toEqual([[0, 1], [2, 0], [1, 2], [2, 0]]);
     expect(JSON.stringify(state.table)).toBe(finalLeagueTable);
     expect(state.week).toBe(state.calendar.length);
     expect(promotionWinner(state.championshipPlayoffs)).toBe('Burnley');

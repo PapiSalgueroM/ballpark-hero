@@ -1,4 +1,6 @@
+import { WorldCoachHonour } from '@/components/club-manager/WorldCoachHonour';
 import { useEffect, useRef, useState } from 'react';
+import { SegundaPlayoffCard } from '@/components/club-manager/SegundaPlayoffCard';
 import { ChevronLeft, Trophy } from 'lucide-react';
 import { ResultScreen } from '@/components/game/ResultScreen';
 import { revealDelay } from '@/components/club-manager/Celebration';
@@ -14,11 +16,13 @@ import type { CareerState, SeasonSummary } from '@/lib/clubManager';
 import type { SeasonFate } from '@/lib/clubManagerBoardVerdict';
 import type { useClubManager } from '@/hooks/useClubManager';
 import { SavePointsDoor } from '@/components/club-manager/SavePointsDoor';
+import { GlobalCupsCard } from './GlobalCupsCard';
 import { ClubWorldCupCard } from '@/components/club-manager/ClubWorldCupCard';
 import { nationalQualifierView } from '@/lib/clubManagerNationalQualifiers';
 import { nationalFinalsView } from '@/lib/clubManagerNationalFinals';
 import { type NationalMentality } from '@/lib/soccerInternational';
 import { SummerBudgetForecast } from '@/components/club-manager/SummerBudgetForecast';
+import { PreseasonFriendlies } from '@/components/club-manager/PreseasonFriendlies';
 
 /* Round 633: the five terms, in the order they are worth. Kept beside the
    screen that prints them rather than in the engine, because the wording is
@@ -42,7 +46,7 @@ const FATE_WORD: Record<SeasonFate, string> = { up: 'promoted', down: 'relegated
 export default function ClubManagerSeasonSummary({ sm, c, g }: {
   sm: SeasonSummary;
   c: CareerState;
-  g: Pick<ReturnType<typeof useClubManager>, 'nextSeason' | 'startNew'> & Partial<Pick<ReturnType<typeof useClubManager>, 'pointsSlot' | 'renew' | 'playNextNationalQualifier' | 'playNextNationalFinal'>>;
+  g: Pick<ReturnType<typeof useClubManager>, 'nextSeason' | 'startNew'> & Partial<Pick<ReturnType<typeof useClubManager>, 'pointsSlot' | 'renew' | 'playNextNationalQualifier' | 'playNextNationalFinal' | 'commitFriendly'>>;
 }) {
   const trophyLine = sm.trophies.length ? sm.trophies.map(() => '🏆').join('') : '-';
   const reviewedSeason = c.history.find(row => row.season === sm.season && row.club === sm.club);
@@ -286,6 +290,9 @@ export default function ClubManagerSeasonSummary({ sm, c, g }: {
                 <span className="font-bold">{FATE_LINE[sm.fate]}</span>
               </p>
             )}
+            {c.spanishPlayoffs?.season === sm.season && c.spanishPlayoffs.seeds.includes(c.clubName) && (
+              <SegundaPlayoffCard field={c.spanishPlayoffs} club={c.clubName} />
+            )}
             {sm.trophies.map(t => {
               /* The glow starts 0.35s after this line's own beat, once the
                  tick-in has finished. */
@@ -370,6 +377,7 @@ export default function ClubManagerSeasonSummary({ sm, c, g }: {
             {!!sm.ballonDorShortlist?.length && (
               <BallonDorShortlist rows={sm.ballonDorShortlist} />
             )}
+            {sm.worldCoachAward && <WorldCoachHonour award={sm.worldCoachAward} />}
             {sm.leagueCoachAward && <LeagueCoachHonour award={sm.leagueCoachAward} />}
             {sm.clubSeasonAward && <ClubSeasonHonour award={sm.clubSeasonAward} />}
             {awards && <LeagueKeeperShortlist awards={awards} />}
@@ -383,6 +391,7 @@ export default function ClubManagerSeasonSummary({ sm, c, g }: {
             <CupScorerHonour award={sm.uelScorerAward} myClub={sm.uelScorerClub ?? c.clubName} competition="Europa League" scope="uel" />
             {sm.domesticScorerAward && <CupScorerHonour award={sm.domesticScorerAward.winners} myClub={c.clubName}
               competition={sm.domesticScorerAward.competition} scope="cup" />}
+            <GlobalCupsCard career={c} review />
             {c.clubWorldCup2025 && worldYear(c) === 2024 && (
               <details className="rounded-xl border border-border px-2">
                 <summary className="min-h-11 cursor-pointer py-3 text-xs font-semibold">2025 Club World Cup: {c.clubWorldCup2025.result}</summary>
@@ -436,6 +445,9 @@ export default function ClubManagerSeasonSummary({ sm, c, g }: {
               </div>
             )}
           </div>
+          {g.commitFriendly && (
+            <div className="mt-3"><PreseasonFriendlies career={c} onAction={g.commitFriendly} /></div>
+          )}
           {/* Round 1513 review: the save points, before the summer runs. */}
           {g.pointsSlot && <div className="mt-3"><SavePointsDoor career={c} pointsSlot={g.pointsSlot} /></div>}
           {/* Round 1597: the summer contracts checkpoint, the last thing before Continue. */}
@@ -443,7 +455,7 @@ export default function ClubManagerSeasonSummary({ sm, c, g }: {
             c={c}
             ids={deals.ids}
             letGo={deals.letGo}
-            onRenew={id => g.renew?.(id)}
+            onRenew={(id, years) => years === undefined ? g.renew?.(id) : g.renew?.(id, years)}
             onLetGo={id => setDeals(d => ({ ...d, letGo: new Set([...d.letGo, id]) }))}
             onLetRestGo={() => setDeals(d => ({ ...d, letGo: new Set([...d.letGo, ...dealAnswers(c, d.ids, d.letGo).filter(r => r.answer === 'open').map(r => r.id)]) }))}
           />

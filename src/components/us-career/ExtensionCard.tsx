@@ -45,8 +45,7 @@ interface Props {
    *  engine's own age or length limit), so no market opens after it. Asked
    *  with an offer on the table too: signing does not buy another season. */
   lastSeason?: boolean;
-  /** Round 1569: with no offer, the way to retire now, already wrapped in its
-   *  confirmation by the board. */
+  /** The board decides whether retirement is available for this offer. */
   retire?: ReactNode;
 }
 
@@ -84,7 +83,8 @@ export default function ExtensionCard({ talk, seasonWord, onPush, onSign, onDecl
              still end a career the card did not call. */
           <p className="mt-1 text-xs text-muted-foreground">
             This is the last {seasonWord} on your deal, and it will be the last {seasonWord} of your
-            career whatever happens, so no market opens after it. {o ? 'Sign it or play it out.' : 'Play it out or retire now.'}
+            career whatever happens, so no market opens after it. {o ? 'Sign it or play it out.' : retire ? 'Play it out or retire now.' : 'Play it out.'}
+            {o && retire && ' You can also retire now and leave this offer unsigned.'}
             {o && onWheelContinue && <> This talk and your one push survive reload. A wheel reveals the already saved result. For example, 30% fills 30 of 100 equal parts; spinning changes no terms.</>}
           </p>
         ) : (
@@ -164,7 +164,7 @@ export default function ExtensionCard({ talk, seasonWord, onPush, onSign, onDecl
       >
         {o ? 'Turn it down and play the year out' : 'Play the year out'}
       </button>
-      {!o && retire}
+      {retire}
     </div>
   );
 }

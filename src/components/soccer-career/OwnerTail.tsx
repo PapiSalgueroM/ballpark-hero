@@ -3,7 +3,7 @@
    it is lazy). The page loads it only for a career at its end. */
 import { Button } from "@/components/ui/button";
 import { revealDelay } from "@/components/club-manager/Celebration";
-import { formatNetWorth, type CareerState, type ClubData, type OwnerPlan, type OwnerState } from "@/lib/soccerCareerEngine";
+import { formatNetWorth, type CareerState, type ClubData, type OwnerState } from "@/lib/soccerCareerEngine";
 import { localizeMoney as money } from "@/lib/soccerCurrency";
 import { OWNER_EFFECTS, OWNER_PLANS, chooseOwnerPlan, ownerBudget, ownerClubsOnSale, ownerLevels, ownerPlanOpen, ownerPlanWords } from "@/lib/soccerCareerOwner";
 import { DugoutTableBlock } from "./DugoutTableBlock";
@@ -56,6 +56,7 @@ export function OwnerClubSale({ career, clubs, onBuy, onBack }: { career: Career
 export function OwnerPanel({ owner, onCareer }: { owner: OwnerState; onCareer?: (fn: (prev: CareerState) => CareerState) => void }) {
   const lv = ownerLevels(owner);
   const budget = ownerBudget(owner);
+  const selected = owner.plan && ownerPlanOpen(owner, owner.plan) ? owner.plan : null;
   return (
     <div className="rounded-xl border border-border bg-card p-4 space-y-3" data-testid="owner-panel">
       <div className="text-center space-y-1">
@@ -66,10 +67,11 @@ export function OwnerPanel({ owner, onCareer }: { owner: OwnerState; onCareer?: 
       {owner.seasonResults.length > 0 && (
         <div className="space-y-1">
           {owner.seasonResults.slice(-5).map((r, i) => (
-            <div key={`${r.year}-${i}`} className="cm-tick-in flex items-center justify-between gap-2 text-xs bg-muted/20 rounded-lg px-3 py-1.5" style={{ animationDelay: revealDelay(i) }}>
-              <span className="shrink-0 text-muted-foreground">S{r.year}</span>
-              <span className="shrink-0 font-semibold">{r.club}</span>
-              <span className={`min-w-0 text-right text-[10px] ${r.trophy ? "text-amber-400" : "text-muted-foreground"}`}>{money(r.result)}</span>
+            <div key={`${r.year}-${i}`} className="cm-tick-in space-y-1 text-xs bg-muted/20 rounded-lg px-3 py-1.5" style={{ animationDelay: revealDelay(i) }}>
+              <p className="font-semibold">S{r.year} · {r.club}
+                {r.plan && OWNER_PLANS.includes(r.plan) && <span className="text-primary"> · {ownerPlanWords(owner, r.plan).title}</span>}
+              </p>
+              <p className={r.trophy ? "text-amber-400" : "text-muted-foreground"}>{money(r.result)}</p>
             </div>
           ))}
         </div>
@@ -85,10 +87,17 @@ export function OwnerPanel({ owner, onCareer }: { owner: OwnerState; onCareer?: 
       </div>
       <div className="space-y-2" data-testid="owner-plan">
         <div className="text-xs text-center font-bold uppercase text-muted-foreground">{money(`Where does this season's €${budget}M go?`)}</div>
+        <p role="status" className="text-center text-xs">
+          {selected ? <>
+            <strong className="text-primary">{ownerPlanWords(owner, selected).title} selected.</strong>{" "}
+            {selected === "squad" && "Your staff handle recruitment and wages. "}
+            Press Next Owner Season to apply this budget.
+          </> : "Pick a budget plan to enable Next Owner Season."}
+        </p>
         <div className="grid grid-cols-2 gap-2">
           {OWNER_PLANS.filter(p => ownerPlanOpen(owner, p)).map(p => {
             const w = ownerPlanWords(owner, p);
-            const on = owner.plan === p;
+            const on = selected === p;
             return (
               <button
                 key={p}

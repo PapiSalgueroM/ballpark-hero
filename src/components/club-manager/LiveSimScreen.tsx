@@ -28,7 +28,8 @@ import type { PitchFigure, PitchInput, PitchSide } from '@/components/pitch-moti
 import { goalWindow } from '@/components/pitch-motion/motion';
 import { PitchSurface, pitchSpot } from '@/components/pitch-motion/PitchSurface';
 import { CelebrationStyles } from '@/components/club-manager/CelebrationStyles';
-import { cueManThere, pitchPlan, pitchScene, pitchSceneKey } from '@/components/pitch-motion/scene';
+import { cueManThere, pitchBeatAt, pitchPlan, pitchScene, pitchSceneKey } from '@/components/pitch-motion/scene';
+import { livePhase, MatchFocus, MatchViewButton, useCompactMatch } from '@/components/club-manager/CompactMatch';
 import { figureLook } from '@/components/pitch-motion/look';
 /* Round 1146: the mark after a goal, the report's own. */
 import { scorerMark } from '@/lib/clubManagerScorerLine';
@@ -39,13 +40,13 @@ import { ClubManagerVarReview } from '@/components/club-manager/ClubManagerVarRe
 import { inFixtureOrder, mineFirstOfReport, myClubFirst, pitchInitials, pitchName } from '@/lib/cmMatchDisplay';
 import { LiveTacticsPanel } from '@/components/club-manager/LiveTacticsPanel';
 import { FlankPlayReview } from '@/components/club-manager/FlankPlayReview';
-import { ReturnPressReview } from './ReturnPressReview';
-import { PhaseShapeReview } from './PhaseShapeReview';
-import { RehearsedCornerReview } from './RehearsedCornerReview';
-import { DefensiveCornerReview } from './DefensiveCornerReview';
-import { DismissalPrompt } from './DismissalPrompt';
-import { FitnessBenchPrompt } from './FitnessBenchPrompt';
-import { LateEqualizerPrompt } from './LateEqualizerPanel';
+import { ReturnPressReview } from '@/components/club-manager/ReturnPressReview';
+import { PhaseShapeReview } from '@/components/club-manager/PhaseShapeReview';
+import { RehearsedCornerReview } from '@/components/club-manager/RehearsedCornerReview';
+import { DefensiveCornerReview } from '@/components/club-manager/DefensiveCornerReview';
+import { DismissalPrompt } from '@/components/club-manager/DismissalPrompt';
+import { FitnessBenchPrompt } from '@/components/club-manager/FitnessBenchPrompt';
+import { LateEqualizerPrompt } from '@/components/club-manager/LateEqualizerPanel';
 import type { LateEqualizerChoice } from '@/lib/clubManagerLateEqualizer';
 
 /**
@@ -126,9 +127,9 @@ interface Banner { segs: Seg[]; club: string; tone: Side | 'none'; }
 /** Round 1101: a goal that is playing out on the pitch. The card rises with it when the ball is in the net. */
 interface GoalMoment { key: string; at: number; side: Side; segs: Seg[]; club: string; nth: number; season: number | null; line: LogLine; }
 /** Round 1101: the one panel that can be open beside (or, on a phone, over the foot of) the pitch. */
-type Panel = 'stats' | 'squad' | 'help' | 'kicks' | 'tactics';
+type Panel = 'stats' | 'squad' | 'help' | 'kicks' | 'tactics' | 'moments';
 /** Round 1101: one line of the match as it was announced, for the list beside the pitch on a wide screen. */
-interface LogLine { key: string; at: string; segs: Seg[]; }
+interface LogLine { key: string; at: string; segs: Seg[]; highlight?: string; }
 
 interface LiveSimScreenProps {
   onPenaltyMode?: (enabled: boolean) => void;
@@ -432,6 +433,8 @@ export function labelsShort(figures: { key: string; x: number; y: number }[]): S
 /** Round 1101: a window that is wide and short, a phone on its side. The stylesheet asks the same question
  *  of the same two numbers: (orientation: landscape) and (max-height: 499px). */
 const isSideways = (width: number, height: number) => width >= height && height <= 499;
+const matchViewport = () => typeof window === 'undefined'
+  ? { width: 0, height: 0 } : { width: window.innerWidth, height: window.innerHeight };
 
 /** Round 1521: the other side's keeper's shirt, so the two keepers are never the same figure. */
 export const OPP_KEEPER = '#7ee0a3';
@@ -529,6 +532,7 @@ function LiveMatchHelp({ onClose, kinds = [] }: { onClose: () => void; kinds?: r
       </div>
       <ul className="mt-1 space-y-1.5 text-xs text-muted-foreground list-disc pl-4">
         <li>The half you are watching has already been played by the game. You are seeing it back minute by minute.</li>
+        <li>Choose Compact to follow the pitch with fewer labels. Key moments lists goals, saves, penalties, cards, injuries and reviews from this viewing. Full view restores the running commentary. This device remembers your choice.</li>
         <li>Every goal, shot, save, corner, throw in, foul and card is the real one, at its real minute. The passing and running in between is drawn to fit them.</li>
         <li>{penalties ? 'The score changes when the ball is in the net, not before. A penalty a review gives waits for the review first.' : 'The score changes when the ball is in the net, not before.'}</li>
         <li>The home side is named first, on the left of the score, the way a football scoreboard does it, so away from home your club is on the right. Your club's name is the one in green, on either side, and the stats follow the same order.</li>
@@ -656,6 +660,7 @@ export function LiveSimScreen({
   const clockRef = useRef<{ minute: number; plus?: number }>({ minute: live?.minute ?? 0 });
   const openedAt = useRef(clock);
   const [speed, setSpeed] = useState<(typeof SPEEDS)[number]>(2);
+  const { compact, toggleView } = useCompactMatch();
   const [paused, setPaused] = useState(false);
   /* Round 1522: the change sheet's tactics (instructions, formation, duties), folded until asked for. */
   const [tacticsOpen, setTacticsOpen] = useState(false);
@@ -712,14 +717,16 @@ export function LiveSimScreen({
   /* A phone on its side (a window wider than it is tall, and short): the pitch is drawn on its side too, 'me'
      attacking right, beside the strip and the controls, instead of an upright pitch squashed into the height
      that is left. Read off the window's own size, the way the stylesheet's query reads it. */
-  const [sideways, setSideways] = useState(() => typeof window !== 'undefined' && isSideways(window.innerWidth, window.innerHeight));
+  const [{ width, height }, setViewport] = useState(matchViewport);
   useEffect(() => {
-    const sized = () => setSideways(isSideways(window.innerWidth, window.innerHeight));
+    const sized = () => setViewport(matchViewport());
     sized();
     window.addEventListener('resize', sized);
     return () => window.removeEventListener('resize', sized);
   }, []);
-  const orientation = sideways ? 'landscape' : 'portrait';
+  const wide = width >= 768 && height >= 500;
+  const landscape = isSideways(width, height) || (wide && compact && width >= height);
+  const orientation = landscape ? 'landscape' : 'portrait';
   /* Every stage change ends whatever was playing: a goal's card never rises in the wrong half, and an
      action that fired late (Skip) is not replayed when the next period opens. */
   const clearAction = () => { setMotionEvent(null); setGoalMoment(null); setReviewEvent(null); setStoppage(null); goalStopNow.current = null; setGoalStop(null); };
@@ -919,6 +926,10 @@ export function LiveSimScreen({
   }, [report, career, liveNow, myGoalsNow, oppGoalsNow]);
 
   /* ---- stats at this minute, the report's own function ---- */
+  // Keep Compact's stats on the last settled minute during a strike so the
+  // save counter cannot announce the outcome while the ball is still flying.
+  const pendingStrike = compact && running && !finished && !reducedMotion && motionEvent
+    && clock + (goalStop?.t ?? 0) < motionEvent.at + NET_AT ? motionEvent.event : null;
   const stats: MatchStats | null = useMemo(() => {
     if (stage === 'done' && report?.detail) return report.detail.stats;
     if (liveNow) {
@@ -926,10 +937,13 @@ export function LiveSimScreen({
         h1Play: liveNow.h1Play?.filter(e => !cmVarPlayWaiting(e, feed, settledReviews)),
         h2Play: liveNow.h2Play?.filter(e => !cmVarPlayWaiting(e, feed, settledReviews)),
       } : liveNow;
+      if (pendingStrike) return pendingStrike.plus
+        ? liveStatsAt(visible, pendingStrike.minute, pendingStrike.plus - 1)
+        : liveStatsAt(visible, pendingStrike.minute - 1);
       return liveStatsAt(visible, minute, plus);
     }
     return report?.detail?.stats ?? null;
-  }, [stage, report, liveNow, minute, plus, feed, settledReviews]);
+  }, [stage, report, liveNow, minute, plus, feed, settledReviews, pendingStrike]);
   /* Round 714: bookings and changes at this minute, off the committed lines. */
   const counts: CardsAndSubs | null = useMemo(() => {
     if (stage === 'done' && report?.detail) {
@@ -1412,7 +1426,9 @@ export function LiveSimScreen({
       const said = bigNow !== bigBefore && bigNow ? bigNow.segs : smallNow !== smallBefore ? smallNow : null;
       if (said) {
         const at = minuteLabel(e);
-        lines.unshift({ key, at, segs: said.filter(sg => sg.t !== ` ${at}`) });
+        const highlight = e.kind === 'save' ? (side === 'me' ? opponent : career.clubName)
+          : ['goal', 'var', 'red', 'yellow', 'injury'].includes(e.kind) || x?.penalty ? club : undefined;
+        lines.unshift({ key, at, segs: said.filter(sg => sg.t !== ` ${at}`), highlight });
       }
     }
     /* Round 1101: a goal that fired on time and has the pitch (it is the last chance at its place, so its
@@ -1427,7 +1443,7 @@ export function LiveSimScreen({
       /* Nothing says GOAL before the ball is in: its line on the list beside the pitch waits with the score
          (the effect below tells it), and the line under the pitch says nothing else while the goal plays. */
       const at = lines.findIndex(l => l.key === sequence.key);
-      const line: LogLine = at >= 0 ? lines.splice(at, 1)[0] : { key: sequence.key, at: minuteLabel(sequence.e), segs: sequence.banner.segs };
+      const line: LogLine = at >= 0 ? lines.splice(at, 1)[0] : { key: sequence.key, at: minuteLabel(sequence.e), segs: sequence.banner.segs, highlight: sequence.banner.club };
       /* Round 1303 fix: a goal with a stoppage of its own. The last kick's card belongs to the wind up the pitch
          has already played (that action's key and its start), every other goal's to the action starting now. */
       const asked = stop as { e: LiveFeedEvent; key: string; t: number; last: boolean } | null;
@@ -1443,7 +1459,7 @@ export function LiveSimScreen({
       small = null;
       setEventLine(null);
     }
-    if (lines.length) setLog(prev => [...lines, ...prev].slice(0, 5));
+    if (lines.length) setLog(prev => [...lines, ...prev]);
     if (big) {
       setBanner(big);
       if (bannerTimer.current) clearTimeout(bannerTimer.current);
@@ -1497,7 +1513,7 @@ export function LiveSimScreen({
   const goalClock = goalStop ? (goalStop.last && liveAction ? liveAction.at + Math.min(goalStop.t, ACTION_SPAN - 0.001) : clock + goalStop.t) : clock;
   const motion = useLiveSimMotion(scene, motionEvent,
     goalStop ? goalClock : lastKickOn && liveAction && clock >= stageStop ? liveAction.at + ACTION_SPAN - 0.001 : clock + (stoppage?.t ?? 0),
-    running && !finished && motionStillCommitted);
+    running && !finished && motionStillCommitted, reducedMotion, true);
   /* Round 1303 fix: the last kick of the period is a goal, its wind up is what the pitch has just played, and its
      card has not had its time: the whistle waits (the banner effect starts the stoppage in this same commit, when
      that goal's line fires). Not after Skip, and not for a kick the pitch dropped (the line up changed under it):
@@ -1564,9 +1580,14 @@ export function LiveSimScreen({
   useEffect(() => {
     if (!goalMoment || goalStillWaiting || toldGoal.current === goalMoment.key) return;
     toldGoal.current = goalMoment.key;
-    setLog(prev => [goalMoment.line, ...prev].slice(0, 5));
+    setLog(prev => [goalMoment.line, ...prev]);
     if (periodOn) setEventLine(goalMoment.line.segs);
   }, [goalMoment, goalStillWaiting, periodOn]);
+  // Goals enter the log at net contact, even during a stoppage on a frozen clock.
+  // Saves and missed penalties can enter on the strike, so hide those during flight.
+  const inFlight = liveAction && liveAction.event.kind !== 'goal' && liveAction.key !== droppedKey
+    && !reducedMotion && clock < liveAction.at + NET_AT ? liveAction.key : null;
+  const highlights = useMemo(() => log.filter(line => line.highlight && line.key !== inFlight), [log, inFlight]);
   /* Round 1303 fix: a tap on the card of a goal in a stoppage of its own ends that stoppage and nothing else (the
      match clock stands where it stood, so the last kick after it is still wound up whole). */
   const skipGoal = () => {
@@ -1808,15 +1829,20 @@ export function LiveSimScreen({
     : equalizerReady ? 'late-equalizer'
     : sheetOpen ? 'change' : panel === 'kicks' ? (kicksUp ? 'kicks' : null) : panel;
   /* The label rules read the pitch as the eyes do: on its side, across is along. */
-  const drawn = [...motion.mine, ...motion.theirs].map(p => (sideways ? { key: p.key, x: 100 - p.y, y: p.x } : p));
+  const drawn = [...motion.mine, ...motion.theirs].map(p => (landscape ? { key: p.key, x: 100 - p.y, y: p.x } : p));
   const above = labelsAbove(drawn);
   const short = labelsShort(drawn);
   /* The scorer card sits in the half the goal did NOT go in, so it never covers the scorer and the men
      celebrating with him: my side attacks the top goal (the right one on its side), theirs the other. */
-  const cardSpot = !gm ? '' : sideways
+  const cardSpot = !gm ? '' : landscape
     ? (gm.side === 'me' ? 'left-[4%] right-[52%] top-[34%]' : 'left-[52%] right-[4%] top-[34%]')
     : (gm.side === 'me' ? 'inset-x-[7%] top-[62%]' : 'inset-x-[7%] top-[16%]');
   const poss = stats ? Math.round(stats.possession) : null;
+  const focus = compact && periodOn && !reviewEvent && !ruledOutOn && !cardUp
+    ? livePhase(pitchBeatAt(plan, clock), motion, liveAction?.event.side) : null;
+  const quietLabel = (key: string) => compact && key !== motion.holderKey && key !== motion.cue?.by
+    && key !== motion.cue?.on && !motion.poses[key]?.kick && !motion.poses[key]?.catching;
+  const shownLog = sidePanel === 'moments' ? highlights : compact ? [] : log.slice(0, 5);
   /* Round 1340: the digits and the names either side of them read home side first, my club in green wherever
      it sits. Each digit keeps its data-cm-score-of and its slam. */
   const [scoreFirst, scoreSecond] = inFixtureOrder(mineFirst,
@@ -1876,7 +1902,7 @@ export function LiveSimScreen({
            marked modal: the cookie notice is drawn over it from outside it and has to stay reachable. Tab keeps
            to the stage and the layers over it (tabRoundTheStage, Round 1568). */
         <div ref={stageBox} role="dialog" aria-label={`${career.clubName} against ${opponent}, the match`} tabIndex={-1} data-cm-live-stagebox="1" className="cm-stagebox bg-background text-foreground outline-none">
-          <div className="cm-stage">
+          <div data-cm-live-view={compact ? 'compact' : 'full'} className={cn('cm-stage', compact && wide && '!flex !max-w-[1180px]')}>
             <div className="cm-stage-main">
               {positionNotice && <div role="alert" data-cm-live-position-notice="1" className="shrink-0 border-b border-destructive/60 bg-destructive/10 px-3 py-2 text-xs text-foreground">{positionNotice}</div>}
               {/* The strip: Back, the help, both clubs and the score, the clock. Two rows on a phone. */}
@@ -1901,17 +1927,21 @@ export function LiveSimScreen({
                 >
                   ?
                 </button>
+                <MatchViewButton compact={compact} toggleView={() => {
+                  if (panel === 'moments') setPanel(null);
+                  toggleView();
+                }} />
                 <div className="cm-strip-score">
                   <div className={`flex-1 min-w-0 text-right text-sm font-bold ${toneFirst} truncate`}>{nameFirst}</div>
-                  <div data-cm-live-score className="px-3 py-0.5 rounded-xl bg-secondary font-display text-xl font-bold text-foreground shrink-0 tabular-nums">
+                  <div data-cm-live-score aria-live="polite" aria-atomic="true" className="px-3 py-0.5 rounded-xl bg-secondary font-display text-xl font-bold text-foreground shrink-0 tabular-nums">
                     {scoreDigits}
                   </div>
                   <div className={`flex-1 min-w-0 text-left text-sm font-bold ${toneSecond} truncate`}>{nameSecond}</div>
                 </div>
                 {/* The whole label, on up to three short lines beside the buttons: never cut off with dots. */}
-                <div className="cm-strip-comp text-[11px] text-muted-foreground uppercase tracking-wide">{compLabel}</div>
+                <div className={cn('cm-strip-comp text-[11px] text-muted-foreground uppercase tracking-wide', compact && 'sr-only')}>{compLabel}</div>
                 <div className={cn(
-                  'cm-strip-clock shrink-0 text-[11px] font-bold px-2 py-1 rounded-full tabular-nums',
+                  'cm-strip-clock shrink-0 text-[11px] font-bold px-1 min-[390px]:px-2 py-1 rounded-full tabular-nums',
                   stage === 'done' || finished ? 'bg-secondary text-muted-foreground' : 'bg-red-500/15 text-red-400',
                 )}>
                   {/* Round 472: the whistle went after the board went up, so the
@@ -1923,7 +1953,8 @@ export function LiveSimScreen({
                   onClick={() => togglePanel('stats')}
                   aria-expanded={sidePanel === 'stats'}
                   className={cn(
-                    'cm-strip-stats h-11 min-w-[44px] shrink-0 rounded-lg border bg-card px-2 text-[11px] font-bold transition-colors',
+                    'cm-strip-stats h-11 min-w-[44px] shrink-0 rounded-lg border bg-card min-[390px]:px-2 text-[11px] font-bold transition-colors',
+                    compact && '!block',
                     sidePanel === 'stats' ? 'border-primary text-primary' : 'border-border text-foreground hover:border-primary/60',
                   )}
                 >
@@ -1936,7 +1967,7 @@ export function LiveSimScreen({
                     disabled={!canChange}
                     aria-expanded={sidePanel === 'tactics'}
                     aria-controls="cm-live-side"
-                    className={cn('h-11 min-w-11 shrink-0 rounded-lg border bg-card px-1.5 text-[11px] font-bold disabled:opacity-50',
+                    className={cn('h-11 min-w-11 shrink-0 rounded-lg border bg-card min-[390px]:px-1.5 text-[11px] font-bold disabled:opacity-50',
                       sidePanel === 'tactics' ? 'border-primary text-primary' : 'border-border text-foreground hover:border-primary/60')}
                   >
                     Tactics
@@ -1953,7 +1984,16 @@ export function LiveSimScreen({
               {/* The pitch: the shared surface (grass, markings, nets, ball), with this screen's own dots on it.
                   It takes every pixel the rows around it leave. */}
               <div className="cm-pitchbox">
-                <PitchSurface frame={motion} orientation={orientation} className="cm-stage-pitch" style={{ aspectRatio: 'auto' }} lift>
+                <PitchSurface frame={motion} orientation={orientation} className={cn(
+                  'cm-stage-pitch',
+                  compact && 'shadow-lg ring-1 ring-inset ring-white/25 [&_.pm-mark]:border-white/40 [&_.cm-live-ball]:size-[10px]',
+                  compact && (landscape
+                    ? '!bg-[repeating-linear-gradient(90deg,#ffffff08_0_8.33%,transparent_8.33%_16.66%),radial-gradient(ellipse_at_center,#237544,#10422b)]'
+                    : '!bg-[repeating-linear-gradient(0deg,#ffffff08_0_8.33%,transparent_8.33%_16.66%),radial-gradient(ellipse_at_center,#237544,#10422b)]'),
+                  compact && wide && (landscape
+                    ? '!w-[min(100cqw,calc(100cqh*1.54))] !h-[min(100cqh,calc(100cqw/1.54))]'
+                    : '!w-[min(100cqw,calc(100cqh*0.75))] !h-[min(100cqh,calc(100cqw/0.75))]'),
+                )} style={{ aspectRatio: 'auto' }} lift>
                   {/* their dots: surnames (initials in a crowd) when the engine has an eleven for them, and each
                       slot's role (CB, ST) when it has none. Round 1340: never a number, the game holds no real
                       shirt numbers */}
@@ -1969,7 +2009,8 @@ export function LiveSimScreen({
                         style={{ ...pitchSpot(d, orientation), transform: `translate(-50%, ${up ? -35 : -24}px)` }}
                       >
                         <LivePitchPlayer color="#d6e6ed" keeper={d.keeper} pose={motion.poses[d.key]} look={looks.get(d.key)} keeperColor={OPP_KEEPER} />
-                        <span className={cn('cm-dot-label text-[9px] text-white/80 leading-none truncate tabular-nums', up ? 'mb-0.5' : 'mt-0.5')}>
+                        <span className={cn('cm-dot-label text-[9px] text-white/80 leading-none truncate tabular-nums', up ? 'mb-0.5' : 'mt-0.5',
+                          compact && 'rounded bg-black/70 px-1 text-white md:!max-w-[84px] md:text-[11px]', quietLabel(d.key) && 'invisible')}>
                           {short.has(d.key) && m.name ? pitchInitials(m.name) || m.label : m.label}{m.gen ? '*' : ''}
                         </span>
                       </div>
@@ -1996,14 +2037,15 @@ export function LiveSimScreen({
                         disabled={!canChange || !m.id}
                         onClick={() => { if (m.id) openSheet(m.id); }}
                         className={cn(
-                          'absolute flex items-center w-9 min-h-[28px] bg-transparent border-0 p-0 rounded-md',
+                          'group absolute flex items-center w-9 min-h-[28px] bg-transparent border-0 p-0 rounded-md focus-visible:z-20 focus-visible:ring-2 focus-visible:ring-white',
                           up ? 'flex-col-reverse' : 'flex-col',
                           canChange ? 'cursor-pointer' : 'cursor-default',
                         )}
                         style={{ ...pitchSpot(d, orientation), transform: `translate(-50%, ${up ? -35 : -24}px)` }}
                       >
                         <LivePitchPlayer color={clubColor} keeper={d.keeper} pose={motion.poses[d.key]} selected={picking === m.id} look={looks.get(d.key)} />
-                        <span className={cn('cm-dot-label text-[9px] text-white/90 leading-none truncate tabular-nums', up ? 'mb-0.5' : 'mt-0.5')}>
+                        <span className={cn('cm-dot-label text-[9px] text-white/90 leading-none truncate tabular-nums', up ? 'mb-0.5' : 'mt-0.5',
+                          compact && 'rounded bg-black/70 px-1 text-white md:!max-w-[84px] md:text-[11px]', quietLabel(d.key) && 'invisible group-hover:visible group-focus-visible:visible')}>
                           {m.assignedNumber ? `${m.assignedNumber} ` : ''}
                           {short.has(d.key) && m.name ? pitchInitials(m.name) || m.label : m.label}
                           {captain && (
@@ -2047,6 +2089,9 @@ export function LiveSimScreen({
                         {foulLine.text
                           ? <>Foul by {pitchName(foulLine.text)}{foulLine.side === 'opp' && oppGen(foulLine.text) && <MadeUpTag className="ml-1" />}</>
                           : `Foul, ${foulLine.side === 'me' ? career.clubName : opponent}`}
+                        {cue.card && <span className={cn('block text-center', cue.card === 'red' ? 'text-red-400' : 'text-yellow-400')}>
+                          {cue.card === 'red' ? 'Red card' : 'Yellow card'}
+                        </span>}
                       </div>
                     );
                   })()}
@@ -2117,7 +2162,9 @@ export function LiveSimScreen({
                           </div>
                         )}
                         {report?.decidedBy === 'aet' && (
-                          <div className="text-white/90 text-xs mt-1">Decided in extra time</div>
+                          <div className="text-white/90 text-xs mt-1">{report.tie?.byLeaguePosition
+                            ? report.tie.through ? 'Through on league position' : 'Out on league position'
+                            : 'Decided in extra time'}</div>
                         )}
                       </div>
                     </div>
@@ -2127,7 +2174,7 @@ export function LiveSimScreen({
                     so the change is one tap away without leaving it. It is drawn ON the grass (inside the
                     surface), so on a wide screen, where the pitch is narrower than its box, it stays on it. */}
                 {injuredWaiting.length > 0 && (
-                  <div className={cn('absolute left-1.5 z-20 flex flex-col gap-1 max-w-[36%]', sideways ? 'top-1.5' : 'bottom-1.5')}>
+                  <div className={cn('absolute left-1.5 z-20 flex flex-col gap-1 max-w-[36%]', landscape ? 'top-1.5' : 'bottom-1.5')}>
                     {injuredWaiting.map(p => (
                       subsLeft > 0 ? (
                         <button
@@ -2148,21 +2195,26 @@ export function LiveSimScreen({
 
               {/* Round 1101: on a phone the full stats are a panel, so the three numbers that tell the match
                   stay in view the whole time, off the same count the panel reads. */}
-              <div data-cm-live-statline="1" className="cm-statline text-[11px] text-muted-foreground tabular-nums">
+              {!compact && <div data-cm-live-statline="1" className="cm-statline text-[11px] text-muted-foreground tabular-nums">
                 {/* Its name, for a screen reader: the full stats, where the words are printed, are a panel away on a phone. */}
                 <span className="sr-only">Balance of play: </span>
                 {/* Round 1340: each pair home side first, like the score, my number the bold one wherever it sits. */}
                 <span>Poss {statPair(poss === null ? '-' : `${poss}%`, poss === null ? '-' : `${100 - poss}%`)}</span>
                 <span>Shots {statPair(stats ? `${stats.shots} (${stats.onTarget})` : '-', stats ? `${stats.oppShots} (${stats.oppOnTarget})` : '-')}</span>
                 <span>xG {statPair(stats ? stats.xg.toFixed(2) : '-', stats ? stats.oppXg.toFixed(2) : '-')}</span>
-              </div>
+              </div>}
 
               {/* The small stuff: chances, saves, corners, throw ins, fouls, at their minutes. */}
+              {compact && <span className="sr-only" role="status" aria-atomic="true">
+                {highlights[0] && [highlights[0].at, highlights[0].highlight, highlights[0].segs.map(s => s.t).join('')].join(' ')}
+              </span>}
+              {compact ? <MatchFocus phase={focus} club={career.clubName} opponent={opponent} count={highlights.length}
+                open={sidePanel === 'moments'} toggle={() => togglePanel('moments')} /> :
               <div className="cm-eventline text-center text-[11px] text-muted-foreground truncate" data-cm-live-event="1">
                 {running && !finished && eventLine ? eventLine.map((sg, i) => (
                   <span key={i}>{sg.t}{sg.gen && <MadeUpTag className="ml-1" />}</span>
                 )) : ''}
-              </div>
+              </div>}
 
               {/* controls: equal cells, a thumb wide each */}
               {onPenaltyMode && !report && (finished
@@ -2179,11 +2231,21 @@ export function LiveSimScreen({
                   className="rounded-lg border border-border bg-card text-foreground hover:border-primary/60 transition-colors disabled:opacity-40 inline-flex items-center justify-center"
                 >
                   {clockPaused || decisionReached ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
+                  {compact && <span className="ml-1 text-xs font-bold">{clockPaused || decisionReached ? 'Resume' : 'Pause'}</span>}
                 </button>
-                {SPEEDS.map(s => (
+                {compact ? (
+                  <select
+                    aria-label="Playback speed"
+                    className="h-11 min-w-0 flex-1 rounded-lg border border-border bg-card px-1 text-center text-xs font-bold text-foreground"
+                    value={speed} onChange={e => setSpeed(SPEEDS[e.target.selectedIndex])}
+                  >
+                    {SPEEDS.map(s => <option key={s} value={s}>{s}x</option>)}
+                  </select>
+                ) : SPEEDS.map(s => (
                   <button
                     key={s}
                     onClick={() => setSpeed(s)}
+                    aria-pressed={speed === s}
                     className={cn(
                       'rounded-lg border text-[11px] font-bold transition-colors',
                       speed === s ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-card text-foreground hover:border-primary/50',
@@ -2202,6 +2264,7 @@ export function LiveSimScreen({
                   )}
                 >
                   <Users className="w-4 h-4" />
+                  {compact && <span className="ml-1 text-xs font-bold">Squad</span>}
                 </button>
                 {stage === 'done' ? (
                   <button
@@ -2220,14 +2283,19 @@ export function LiveSimScreen({
                   </button>
                 )}
               </div>
-              {stage !== 'done' && flankMoves.length > 0 && <FlankPlayReview live play={flankMoves.filter(happened)} opponent={opponent} />}
-              {stage !== 'done' && liveNow?.cornerRoutine && <RehearsedCornerReview live routine={liveNow.cornerRoutine} play={cornerPlay.filter(happened)} />}
-              {stage !== 'done' && pressPlay.length > 0 && <ReturnPressReview live play={pressPlay.filter(happened)} />}
-              {stage !== 'done' && phasePlay.length > 0 && <PhaseShapeReview live play={phasePlay.filter(happened)} />}
+              {!compact && stage !== 'done' && <>
+                {flankMoves.length > 0 && <FlankPlayReview live play={flankMoves.filter(happened)} opponent={opponent} />}
+                {liveNow?.cornerRoutine && <RehearsedCornerReview live routine={liveNow.cornerRoutine} play={cornerPlay.filter(happened)} />}
+                {pressPlay.length > 0 && <ReturnPressReview live play={pressPlay.filter(happened)} />}
+                {phasePlay.length > 0 && <PhaseShapeReview live play={phasePlay.filter(happened)} />}
+              </>}
             </div>
 
             {/* The side: beside the pitch on a wide screen, a sheet over its foot on a phone. One panel at a time. */}
-            <div id="cm-live-side" data-cm-live-side={sidePanel ?? 'none'} className="cm-stage-side">
+            <div id="cm-live-side" data-cm-live-side={sidePanel ?? 'none'} className={cn('cm-stage-side',
+              compact && wide && (sidePanel
+                ? '!absolute !bottom-16 !left-auto !right-3 !max-h-[78%] w-[360px] !rounded-xl !border !border-border !bg-background !p-3 !shadow-2xl'
+                : '!hidden'))}>
               {sidePanel === 'dismissal' && dismissalRed && dismissalPlan && (showDismissalPrompt ? <>
                 {dismissalError && <p role="alert" className="text-xs text-destructive">Your response could not be saved. Try again from this screen.</p>}
                 <DismissalPrompt career={career} plan={dismissalPlan} red={dismissalRed}
@@ -2241,10 +2309,10 @@ export function LiveSimScreen({
                 {equalizerError && <p role="alert" className="text-xs text-destructive">Your response could not be saved. Try again from this screen.</p>}
                 <LateEqualizerPrompt trigger={equalizer} onChoose={chooseEqualizer} />
               </> : <p role="status" className="rounded-lg border border-border bg-card p-3 text-sm">Applying your late equalizer response.</p>)}
-              {(sidePanel === 'stats' || sidePanel === 'squad' || sidePanel === 'kicks' || sidePanel === 'tactics') && (
+              {(sidePanel === 'stats' || sidePanel === 'squad' || sidePanel === 'kicks' || sidePanel === 'tactics' || sidePanel === 'moments') && (
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-sm font-bold text-foreground">
-                    {sidePanel === 'stats' ? 'Match stats' : sidePanel === 'squad' ? 'On the pitch' : sidePanel === 'tactics' ? 'Live tactics' : 'The shootout'}
+                    {sidePanel === 'stats' ? 'Match stats' : sidePanel === 'squad' ? 'On the pitch' : sidePanel === 'tactics' ? 'Live tactics' : sidePanel === 'moments' ? 'Key moments' : 'The shootout'}
                   </h3>
                   <button type="button" onClick={() => setPanel(null)} aria-label="Close the panel" className="w-11 h-11 shrink-0 rounded-lg border border-border bg-background flex items-center justify-center text-foreground">
                     <X className="w-4 h-4" />
@@ -2253,16 +2321,17 @@ export function LiveSimScreen({
               )}
 
               {/* The match line by line, newest first: a wide screen has the room for it. */}
-              <div data-cm-live-log="1" className="cm-side-log bg-card border border-border rounded-xl p-2.5">
-                <div className="text-[11px] text-muted-foreground uppercase tracking-wider mb-1">As it happens</div>
-                {log.length === 0 ? (
+              <div data-cm-live-log="1" className={cn('cm-side-log bg-card border border-border rounded-xl p-2.5', sidePanel === 'moments' ? '!block' : compact && '!hidden')}>
+                <div className="text-[11px] text-muted-foreground uppercase tracking-wider mb-1">{sidePanel === 'moments' ? compLabel : 'As it happens'}</div>
+                {shownLog.length === 0 ? (
                   <p className="text-xs text-muted-foreground">Nothing to report yet.</p>
                 ) : (
                   <ul className="space-y-1">
-                    {log.map((line, i) => (
+                    {shownLog.map((line, i) => (
                       <li key={`${line.key}:${i}`} className="flex items-baseline gap-2 text-xs">
                         <span className="w-11 shrink-0 text-muted-foreground tabular-nums">{line.at}</span>
                         <span className="min-w-0 flex-1 text-foreground">
+                          {sidePanel === 'moments' && <span className={cn('block font-bold', line.highlight === career.clubName && 'text-primary')}>{line.highlight}</span>}
                           {line.segs.map((sg, j) => (
                             <span key={j}>{sg.t}{sg.gen && <MadeUpTag className="ml-1" />}</span>
                           ))}

@@ -51,6 +51,13 @@ if (mode === 'nested') {
     finally { agent.destroy(); }
   });
   await check('custom Agent cannot redirect socket to sentinel', async () => {
+    // A lookalike must never get its custom socket or its own DNS lookup.
+    class HttpHappyEyeballsAgent extends http.Agent {
+      createConnection() { throw new Error('Custom connection reached'); }
+    }
+    const browserAgent = new HttpHappyEyeballsAgent();
+    try { assert.equal(await get(`${local}/ok`, (url, callback) => http.get(url, { agent: browserAgent }, callback)), 'local-ok'); }
+    finally { browserAgent.destroy(); }
     const agent = new http.Agent();
     agent.createConnection = () => net.connect({ host: '127.0.0.2', port: Number(new URL(remote).port) });
     try { await blocked(get(`${local}/agent`, (url, callback) => http.get(url, { agent }, callback))); }

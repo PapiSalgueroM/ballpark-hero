@@ -1,5 +1,5 @@
 import { cn } from '@/lib/utils';
-import { Board, ROWS, COLS, FootballConnect4Board as BoardConfig, Team } from '@/types/footballConnect4';
+import { Board, ROWS, COLS, FootballConnect4Board as BoardConfig, Team, footballClueLabel } from '@/types/footballConnect4';
 
 interface Props {
   boardConfig: BoardConfig;
@@ -39,7 +39,7 @@ export function FootballConnect4Board({
                 disabled && 'opacity-50 cursor-not-allowed'
               )}
             >
-              {attr}
+              {footballClueLabel(attr)}
             </button>
           ))}
         </div>
@@ -58,7 +58,7 @@ export function FootballConnect4Board({
                 ? 'bg-primary text-primary-foreground ring-2 ring-primary'
                 : 'bg-secondary text-foreground'
             )}>
-              {boardConfig.rowAttributes[row]}
+              {footballClueLabel(boardConfig.rowAttributes[row])}
             </div>
 
             {/* Cells */}
@@ -81,11 +81,7 @@ export function FootballConnect4Board({
                      reader announced 42 of these as nothing at all. The label
                      carries the pair of clues a sighted player reads off the
                      edges of the grid. */
-                  aria-label={
-                    cell
-                      ? `${cell.playerName}, ${boardConfig.rowAttributes[row]} and ${boardConfig.columnAttributes[col]}`
-                      : `Empty square, ${boardConfig.rowAttributes[row]} and ${boardConfig.columnAttributes[col]}`
-                  }
+                  aria-label={`${cell?.playerName ?? 'Empty square'}, ${footballClueLabel(boardConfig.rowAttributes[row])} and ${footballClueLabel(boardConfig.columnAttributes[col])}`}
                   className={cn(
                     'rounded-lg border min-h-[52px] flex items-center justify-center p-1 transition-all text-[9px] sm:text-[11px] font-medium leading-tight text-center',
                     cell?.team === 'blue' && 'bg-blue-500/90 text-black border-blue-600',

@@ -1626,7 +1626,7 @@ export function worldSeasonTick(
   const leagues = getEraLeagueClubs(year);
   const allClubs = Array.from(new Set([...topClubs, ...Object.values(leagues).flat()]));
   const realNames = year <= LAST_REAL_YEAR;
-  let stars: { name: string; position: string; club: string; baseGoals: [number, number]; power: number }[];
+  let stars: { seasonOnly?: true; name: string; position: string; club: string; baseGoals: [number, number]; power: number }[];
   if (realNames) {
     stars = getEraStars(year).map(st => ({ ...st, baseGoals: st.baseGoals as [number, number] }));
   } else {
@@ -1667,7 +1667,9 @@ export function worldSeasonTick(
   /* Transfers. Two to four of the era's names change clubs, and this map is
      the only place the answer lives, so nothing can contradict it later. */
   const moves: WorldMove[] = [];
-  const movers = stars.slice();
+  // Register season-specific contenders above, keeping the original transfer
+  // shuffle and world draws stable for historical saves.
+  const movers = stars.filter(st => !st.seasonOnly);
   for (let i = movers.length - 1; i > 0; i--) {
     const j = Math.floor(rng.next() * (i + 1));
     [movers[i], movers[j]] = [movers[j], movers[i]];

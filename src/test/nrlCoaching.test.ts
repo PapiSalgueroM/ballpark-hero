@@ -22,7 +22,22 @@ const enrol = (career: NrlCareerState) => reduceNrlCareer(career, {
 });
 
 describe('NRL assistant coaching', () => {
-  it.each([[2026, 'storm', 'attack', 5], [2027, 'bears', 'defense', 14]] as const)(
+  it('keeps earlier assistant identities stable on reload and through contract extensions', () => {
+    const hired = hire(createNrlCareer('broncos', 7), 'attack');
+    const previous = { ...hired };
+    delete previous.coachNamePool;
+    for (const [career, name] of [[previous, 'Quill Chetwynd'], [hired, 'Quill Denholm']] as const) {
+      const restored = readNrlCareerSave(raw(career))!;
+      expect(nrlCoachQuote(restored).current?.name).toBe(name);
+      const extended = reduceNrlCareer(retain(finish(restored)), { type: 'startNextSeason' });
+      expect(nrlCoachQuote(readNrlCareerSave(raw(extended))!).current?.name).toBe(name);
+    }
+    expect(readNrlCareerSave(JSON.stringify({ ...hired, coachNamePool: 3 }))).toBeNull();
+  });
+
+  // The one-point coaching edge must change the first-half result so that
+  // replacing it with the unqualified assistant's replay is detectable.
+  it.each([[2026, 'storm', 'attack', 1], [2027, 'bears', 'defense', 14]] as const)(
     'funds the %i assistant course and applies the earned rating only to the retained assistant and tactic',
     (year, club, role, seed) => {
       const initial = createNrlCareer(club, seed, year);

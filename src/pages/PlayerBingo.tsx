@@ -1,5 +1,5 @@
 import { FlagFromEmoji } from '@/components/FlagImg';
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { lazy, Suspense, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { cn } from '@/lib/utils';
 import { Loader2, SkipForward, X } from 'lucide-react';
 import { GameNav } from '@/components/game/GameNav';
@@ -16,6 +16,8 @@ import {
   BingoPlayer,
   BOARD_SIZE,
   START_LIVES,
+  bingoPriceFeedback,
+  bingoSeasonFeedback,
   buildCriteria,
   buildDeck,
   buildShareGrid,
@@ -36,12 +38,22 @@ type Phase = 'boot' | 'error' | 'playing' | 'won' | 'lost';
 
 const BEST_KEY = 'player_bingo_best_lines_v2';
 const LOAD_TIMEOUT_MS = 30_000;
+const RetroBingo = lazy(() => import('@/components/player-bingo/RetroBingo'));
+const FormulaBingo = lazy(() => import('@/components/player-bingo/FormulaBingo'));
 
 function loadBest(): number {
   try { return Number(localStorage.getItem(BEST_KEY)) || 0; } catch { return 0; }
 }
 
 const PlayerBingo = () => {
+  // Keep visited boards mounted after the first switch. Returning to a result
+  // must not remount its completion recorder or lose a live football board.
+  const [sport, setSport] = useState<'football' | 'retro' | 'formula'>('football');
+  const [visited, setVisited] = useState({ retro: false, formula: false });
+  const [retroReport, setRetroReport] = useState<Record<string, unknown>>({ mode: 'retro-2005' });
+  const football = sport === 'football';
+  const racing = sport === 'formula';
+  const [raceReport, setRaceReport] = useState<Record<string, unknown>>({ mode: 'formula' });
   // Every hook sits above any conditional rendering, so the hook count can
   // never change between renders (the React error #310 trap documented in
   // CLAUDE.md: the loading check must sit below every hook).
@@ -57,6 +69,7 @@ const PlayerBingo = () => {
   const [pos, setPos] = useState(0);
   const [strikes, setStrikes] = useState(restored?.strikes ?? 0);
   const [shakeId, setShakeId] = useState<string | null>(null);
+  const [priceFeedback, setPriceFeedback] = useState('');
   const [gaveUp, setGaveUp] = useState(restored?.gaveUp ?? false);
   const [best, setBest] = useState(() => loadBest());
   const [extended, setExtended] = useState(restored?.extended ?? false); // accepted "keep playing" after the first bingo
@@ -116,6 +129,7 @@ const PlayerBingo = () => {
       setPos(0);
       setStrikes(0);
       setGaveUp(false);
+      setPriceFeedback('');
       setShakeId(null);
       setExtended(false);
       setChoice(false);
@@ -219,7 +233,10 @@ const PlayerBingo = () => {
 
   const tapTile = (cell: BingoCriterion) => {
     if (phase !== 'playing' || !current || !data || locked[cell.id] || choice) return;
-    if (cell.test(current, data)) {
+    const matched = cell.test(current, data);
+    setPriceFeedback(cell.kind === 'value' ? bingoPriceFeedback(current, cell.label, matched)
+      : matched && cell.kind === 'season-stat' ? bingoSeasonFeedback(current, cell, data) : '');
+    if (matched) {
       const next = { ...locked, [cell.id]: current.name };
       setLocked(next);
       const nextIdxs = new Set(lockedIndexes);
@@ -267,6 +284,7 @@ const PlayerBingo = () => {
 
   const skip = () => {
     if (phase !== 'playing' || choice) return;
+    setPriceFeedback('');
     advanceOrEnd(linesCompleted);
   };
 
@@ -320,16 +338,17 @@ const PlayerBingo = () => {
         title="PLAYER BINGO"
         subtitle="Complete a row, column, or diagonal, then keep the board alive for bonus lines and a blackout."
         showReportQuestion
-        reportGameContext={{
+        reportGameContext={racing ? raceReport : sport === 'retro' ? retroReport : {
           mode: extended ? 'extended' : 'standard', phase,
           currentPlayer: current ? { name: current.name, nationality: current.nationality, position: current.position, club: current.club, year: current.year } : null,
           playerIndex: restored ? seenCount - 1 : pos, strikes, criterionIds: shownTiles.map(cell => cell.id), claimedCells: [...lockedIndexes], choice, endReason, lastRejected,
         }}
         headerExtra={
           <>
-            <RulesGate title="How to Play Player Bingo" floatingTrigger>
+            {football && <RulesGate title="How to Play Player Bingo" floatingTrigger>
               <section>
                 <h3 className="font-bold text-foreground mb-2">The board</h3>
+                <p className="mb-2 text-muted-foreground">Switch to Retro football for the 2005–06 squads or Formula racing for Grand Prix results through 2025. Each has its own rules and save.</p>
                 <p className="text-muted-foreground">
                   24 hard football categories plus a FREE center square, laid out 5 by 5. You do not need to
                   fill the whole board. Complete any single row, column, or diagonal (12 possible lines) to
@@ -349,6 +368,13 @@ const PlayerBingo = () => {
                   Tap a category the player fits to lock it with their name. A wrong tap costs a strike.
                   Three strikes and the game ends. A player is not guaranteed to fit anything on your
                   board, so weigh the risk before you tap.
+                </p>
+              </section>
+              <section>
+                <h3 className="font-bold text-foreground mb-2">Market value squares</h3>
+                <p className="text-muted-foreground">
+                  Use the latest market value in our records, in US dollars. A past peak or a transfer fee
+                  alone does not qualify a player for a higher value square.
                 </p>
               </section>
               <section>
@@ -393,8 +419,8 @@ const PlayerBingo = () => {
                 </p>
               </section>
               <section><h3 className="font-bold text-foreground mb-2">Recall your board</h3><p className="text-muted-foreground">Place two different players and finish your board to quiz yourself on who you put where. Your bingo points stay banked.</p></section>
-            </RulesGate>
-            {best > 0 && (
+            </RulesGate>}
+            {football && best > 0 && (
               <p className="text-xs text-muted-foreground mt-3">
                 Best run <span className="text-primary font-bold">{best}/12</span> lines completed
               </p>
@@ -402,6 +428,31 @@ const PlayerBingo = () => {
           </>
         }
       >
+        <div role="group" aria-label="Bingo sport" className="mx-auto mb-4 grid max-w-md grid-cols-3 gap-1.5">
+          {(['football', 'retro', 'formula'] as const).map(option => {
+            const selected = sport === option;
+            return <button type="button" key={option} aria-pressed={selected} onClick={() => {
+              if (selected) return;
+              if (option !== 'football') setVisited(prev => ({ ...prev, [option]: true }));
+              setSport(option);
+            }}
+              className={cn('min-h-11 rounded-2xl border px-2 text-xs font-semibold sm:rounded-full sm:px-4 sm:text-sm', selected
+                ? 'border-primary bg-primary text-primary-foreground' : 'bg-card hover:border-primary')}>
+              {option === 'formula' ? 'Formula racing' : option === 'retro' ? 'Retro football' : 'Football'}
+            </button>;
+          })}
+        </div>
+        {visited.retro && <div hidden={sport !== 'retro'}>
+          <Suspense fallback={<p role="status">Loading 2005–06 squads…</p>}>
+            <RetroBingo active={sport === 'retro'} onReport={setRetroReport} />
+          </Suspense>
+        </div>}
+        {visited.formula && <div hidden={!racing}>
+          <Suspense fallback={<p role="status">Loading racing board...</p>}>
+            <FormulaBingo onReport={setRaceReport} />
+          </Suspense>
+        </div>}
+        <div hidden={!football}>
         {phase === 'boot' && (
           <div className="flex justify-center py-16"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>
         )}
@@ -442,6 +493,7 @@ const PlayerBingo = () => {
               </span>
             </div>
 
+            {priceFeedback && <p role="status" className="mb-3 rounded-xl border bg-card px-3 py-2 text-sm">{priceFeedback}</p>}
             {phase === 'playing' && choice && <FirstLineBanner onBank={bankWin} onContinue={continueRun} />}
             {phase === 'playing' && !choice && lineFlash !== null && <LineFlash lines={lineFlash.lines} points={lineFlash.points} />}
 
@@ -572,6 +624,7 @@ const PlayerBingo = () => {
         )}
 
         <style>{'@keyframes pb-shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-5px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(4px); } }'}</style>
+        </div>
 
         <AdBanner slot="7540487748" format="horizontal" className="mt-8" />
 

@@ -48,7 +48,7 @@ export const MLB_CAREER_HALL = usCareerHall<MlbCareerState>({
   // mlbLegacyOf: hof at 500, and 900 reads "Cooperstown first ballot, inner circle".
   lines: { hofLine: 500, firstBallotScore: 900, jerseyScore: null },
   // Game tuning. The hard stop (mlbShouldRetire) is untouched.
-  retirement: { minAge: 32, dropFromPeak: 8, floor: 68 },
+  retirement: { minAge: 32, dropFromPeak: 8, floor: 68, retireAfterFirstSeason: true },
   legacy: mlbLegacyOf,
   words: MLB_HALL_WORDS,
   weights: MLB_LEGACY_WEIGHTS,

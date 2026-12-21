@@ -9,6 +9,7 @@ import { uclGroupFootnote } from '@/lib/clubManagerUclGroups';
 import { leaguePhaseFootnote } from '@/lib/uclLeaguePhase';
 import type { WorldCompKey, WorldKoRound } from '@/lib/worldCompetition';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
+import { GlobalCupsCard } from './GlobalCupsCard';
 import { ClubWorldCupCard } from '@/components/club-manager/ClubWorldCupCard';
 import { UclSquadDesk } from './UclSquadDesk';
 import { IntercontinentalCupCard } from '@/components/club-manager/IntercontinentalCupCard';
@@ -842,6 +843,7 @@ export function CupsPanel({ career, onCommit, onClubClick, cupTitle, cupValue, c
           {career.clubWorldCup2025 && <Tile icon="🌐" title="2025 Club World Cup" value={career.clubWorldCup2025.club} sub={career.clubWorldCup2025.result} testId="cwc" onClick={() => go({ ...HOME, at: 'cwc' })} />}
           {showIntercontinentalCup && <Tile icon="🌐" title="2025 Intercontinental Cup" value={cupWinner ?? `${intercontinentalCup?.length ?? 0}/5 played`} sub={cupWinner && 'Winner'} testId="icc" onClick={() => go({ ...HOME, at: 'icc' })} />}
         </div>
+        <GlobalCupsCard career={career} onCommit={onCommit} />
       </div>
     );
   }

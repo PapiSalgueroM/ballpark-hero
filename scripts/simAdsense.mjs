@@ -25,7 +25,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let failures = 0;
 const failureMessages = [];
 const fail = m => { failures += 1; failureMessages.push(m); console.error('  FAIL: ' + m); };
-const read = p => readFileSync(path.join(ROOT, p), 'utf8');
+const read = p => readFileSync(path.join(ROOT, p), 'utf8').replaceAll('\r\n', '\n');
 const CONTROL = process.env.SIM_ADSENSE_CONTROL || '';
 const CONTROL_FAILURES = {
   'same-page-consent': ['CookieConsent stores the answer but does not notify already mounted ad slots in the same tab'],
@@ -89,7 +89,7 @@ let termsSource = read('src/pages/TermsOfService.tsx');
 let consented = read('src/lib/consentedScripts.ts');
 let eligibility = read('src/components/ads/publicAdEligibility.ts');
 eligibility = mutateOnce(eligibility, 'return isPublicAdDocument() && !hasBlockingAdModal();', 'return isPublicAdDocument();', 'blocking-dialog');
-let preferences = read('src/lib/consentPreferences.ts').replace(/\r\n/g, '\n');
+let preferences = read('src/lib/consentPreferences.ts');
 const consentSaveDispatch = 'const next = writeConsentPreferences(purposes);\n  window.dispatchEvent(new Event(CONSENT_CHANGED_EVENT));';
 consented = mutateOnce(
   consented,

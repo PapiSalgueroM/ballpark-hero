@@ -640,7 +640,7 @@ export default function FrontOfficeBoard() {
     setSaveError(false);
     /* Round 828 follow up: every other club over 53 cuts itself before Week 1;
        yours is never cut behind your back and owes its cut on the board. */
-    const lg = initLeague(Math.random, { depth, userTeam: abbr });
+    const lg = initLeague(Math.random, { depth, userTeam: abbr, includeVerifiedRosterUpdates: true });
     const m = mandateFor(lg, abbr, false);
     const owed = deepOverLimit(lg.teams[abbr]);
     setLeague(lg);
@@ -1563,7 +1563,7 @@ export default function FrontOfficeBoard() {
         <div className="rounded-2xl border border-border bg-card p-4 text-center">
           <p className="font-display text-lg font-bold text-foreground">Take over a front office</p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Real 2026 roster snapshot, with original simulation ratings using
+            2026 Week 4 rosters, with selected verified roster updates. Original simulation ratings use
             2023 to 2025 performance, playing time and draft priors. Limited
             evidence is marked. The whole club too: men on the 53 and the practice squad
             (kickers, punters and long snappers sit this one out). Manage the cap, sign free

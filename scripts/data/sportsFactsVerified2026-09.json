@@ -5993,6 +5993,200 @@
     ],
     "on": "2026-11-12"
    }
+  },
+  "Cory Sandhagen": {
+   "record": {
+    "v": "18-7-0",
+    "src": [
+     "https://www.ufc.com/athlete/cory-sandhagen",
+     "https://www.sherdog.com/fighter/Cory-Sandhagen-112869",
+     "https://www.espn.com/mma/fighter/_/id/4294504/cory-sandhagen"
+    ],
+    "on": "2026-12-20"
+   },
+   "birthDate": {
+    "v": "1992-04-20",
+    "src": [
+     "https://www.sherdog.com/fighter/Cory-Sandhagen-112869",
+     "https://www.espn.com/mma/fighter/_/id/4294504/cory-sandhagen"
+    ],
+    "on": "2026-12-20",
+    "noOfficial": "The ufc.com athlete profile shows age and omits the full birth date."
+   },
+   "nationality": {
+    "v": "USA",
+    "src": [
+     "https://www.ufc.com/event/ufc-329",
+     "https://www.sherdog.com/fighter/Cory-Sandhagen-112869",
+     "https://www.espn.com/mma/fighter/_/id/4294504/cory-sandhagen"
+    ],
+    "on": "2026-12-20"
+   },
+   "weightClass": {
+    "v": "Bantamweight",
+    "src": [
+     "https://www.ufc.com/event/ufc-329",
+     "https://www.sherdog.com/events/UFC-329-McGregor-vs-Holloway-2-111889"
+    ],
+    "on": "2026-12-20"
+   },
+   "yearsActive": {
+    "v": "2018-2026",
+    "src": [
+     "https://www.ufc.com/athlete/cory-sandhagen",
+     "https://www.sherdog.com/fighter/Cory-Sandhagen-112869"
+    ],
+    "on": "2026-12-20"
+   },
+   "koTko": {
+    "v": 8,
+    "src": [
+     "https://www.ufc.com/athlete/cory-sandhagen",
+     "https://www.sherdog.com/fighter/Cory-Sandhagen-112869",
+     "https://www.espn.com/mma/fighter/_/id/4294504/cory-sandhagen"
+    ],
+    "on": "2026-12-20"
+   },
+   "submissions": {
+    "v": 3,
+    "src": [
+     "https://www.ufc.com/athlete/cory-sandhagen",
+     "https://www.sherdog.com/fighter/Cory-Sandhagen-112869",
+     "https://www.espn.com/mma/fighter/_/id/4294504/cory-sandhagen"
+    ],
+    "on": "2026-12-20"
+   }
+  },
+  "Kai Kara-France": {
+   "record": {
+    "v": "25-12-0",
+    "src": [
+     "https://www.ufc.com/athlete/kai-kara-france",
+     "https://www.sherdog.com/fighter/Kai-KaraFrance-73692",
+     "https://www.espn.com/mma/fighter/_/id/4243885/kai-kara-france"
+    ],
+    "on": "2026-12-20",
+    "note": "One no contest on Sherdog is excluded from wins, losses and draws."
+   },
+   "birthDate": {
+    "v": "1993-03-26",
+    "src": [
+     "https://www.sherdog.com/fighter/Kai-KaraFrance-73692",
+     "https://www.espn.com/mma/fighter/_/id/4243885/kai-kara-france"
+    ],
+    "on": "2026-12-20",
+    "noOfficial": "The ufc.com athlete profile shows age and omits the full birth date."
+   },
+   "nationality": {
+    "v": "New Zealand",
+    "src": [
+     "https://www.ufc.com/event/ufc-317",
+     "https://www.sherdog.com/fighter/Kai-KaraFrance-73692",
+     "https://www.espn.com/mma/fighter/_/id/4243885/kai-kara-france"
+    ],
+    "on": "2026-12-20"
+   },
+   "weightClass": {
+    "v": "Flyweight",
+    "src": [
+     "https://www.ufc.com/event/ufc-317",
+     "https://www.sherdog.com/events/UFC-317-Topuria-vs-Oliveira-107211"
+    ],
+    "on": "2026-12-20"
+   },
+   "yearsActive": {
+    "v": "2018-2025",
+    "src": [
+     "https://www.ufc.com/athlete/kai-kara-france",
+     "https://www.sherdog.com/fighter/Kai-KaraFrance-73692"
+    ],
+    "on": "2026-12-20",
+    "note": "The 2016 Ultimate Fighter exhibition bouts on Sherdog precede the first professional UFC appearance in December 2018."
+   },
+   "koTko": {
+    "v": 12,
+    "src": [
+     "https://www.ufc.com/athlete/kai-kara-france",
+     "https://www.sherdog.com/fighter/Kai-KaraFrance-73692",
+     "https://www.espn.com/mma/fighter/_/id/4243885/kai-kara-france"
+    ],
+    "on": "2026-12-20"
+   },
+   "submissions": {
+    "v": 3,
+    "src": [
+     "https://www.ufc.com/athlete/kai-kara-france",
+     "https://www.sherdog.com/fighter/Kai-KaraFrance-73692",
+     "https://www.espn.com/mma/fighter/_/id/4243885/kai-kara-france"
+    ],
+    "on": "2026-12-20"
+   }
+  },
+  "Daniel Cormier": {
+   "record": {
+    "v": "22-3-0",
+    "src": [
+     "https://www.ufc.com/athlete/daniel-cormier",
+     "https://www.sherdog.com/fighter/Daniel-Cormier-52311",
+     "https://www.espn.com/mma/fighter/_/id/2509290/daniel-cormier"
+    ],
+    "on": "2026-12-20",
+    "note": "One no contest on Sherdog is excluded from wins, losses and draws."
+   },
+   "birthDate": {
+    "v": "1979-03-20",
+    "src": [
+     "https://www.sherdog.com/fighter/Daniel-Cormier-52311",
+     "https://www.espn.com/mma/fighter/_/id/2509290/daniel-cormier"
+    ],
+    "on": "2026-12-20",
+    "noOfficial": "The ufc.com athlete profile shows age and omits the full birth date."
+   },
+   "nationality": {
+    "v": "USA",
+    "src": [
+     "https://www.ufc.com/athlete/daniel-cormier",
+     "https://www.sherdog.com/fighter/Daniel-Cormier-52311",
+     "https://www.espn.com/mma/fighter/_/id/2509290/daniel-cormier"
+    ],
+    "on": "2026-12-20"
+   },
+   "weightClass": {
+    "v": "Heavyweight",
+    "src": [
+     "https://www.ufc.com/athlete/daniel-cormier",
+     "https://www.sherdog.com/events/UFC-252-Miocic-vs-Cormier-3-85053",
+     "https://www.espn.com/mma/fighter/_/id/2509290/daniel-cormier"
+    ],
+    "on": "2026-12-20"
+   },
+   "yearsActive": {
+    "v": "2013-2020",
+    "src": [
+     "https://www.sherdog.com/fighter/Daniel-Cormier-52311",
+     "https://www.espn.com/mma/fighter/history/_/id/2509290/daniel-cormier"
+    ],
+    "on": "2026-12-20",
+    "noOfficial": "The ufc.com athlete page gives a 2012 debut and stops at UFC 241. The two professional fight histories show Strikeforce through January 2013, Frank Mir in April 2013 as the first UFC bout and UFC 252 in August 2020 as the last."
+   },
+   "koTko": {
+    "v": 10,
+    "src": [
+     "https://www.ufc.com/athlete/daniel-cormier",
+     "https://www.sherdog.com/fighter/Daniel-Cormier-52311",
+     "https://www.espn.com/mma/fighter/_/id/2509290/daniel-cormier"
+    ],
+    "on": "2026-12-20"
+   },
+   "submissions": {
+    "v": 5,
+    "src": [
+     "https://www.ufc.com/athlete/daniel-cormier",
+     "https://www.sherdog.com/fighter/Daniel-Cormier-52311",
+     "https://www.espn.com/mma/fighter/_/id/2509290/daniel-cormier"
+    ],
+    "on": "2026-12-20"
+   }
   }
  },
  "ufcChain": {

@@ -18,7 +18,10 @@ export interface PitchCue { kind: 'foul'; at: Point; order: number; by: string |
  *  units, on a frame between two scenes or in an action), `cue` a foul's whistle on this scene. */
 export interface MotionScene<T extends MotionPlayer> { mine: T[]; theirs: T[]; ball: Point; holderKey: string | null; arc?: Point; flight?: BallFlight; lift?: number; cue?: PitchCue; }
 export interface MotionEvent { event: PitchEvent; key: string; at: number; }
-export interface Pose { kick?: number; dive?: number; catching?: number; celebrate?: number; hop?: number; rue?: number; }
+export interface Pose {
+  kick?: number; dive?: number; catching?: number; celebrate?: number; hop?: number; rue?: number;
+  stride?: number; challenge?: number; stagger?: number;
+}
 export interface MotionFrame<T extends MotionPlayer> extends MotionScene<T> {
   poses: Record<string, Pose>;
   action: string;
@@ -36,7 +39,7 @@ const smooth = (t: number) => { const p = bounded(t); return p * p * (3 - 2 * p)
 const PLANT_SPAN = .24 * ACTION_SPAN;
 
 /** Coordinates and poses only. All outcomes arrive in the committed feed. */
-export function actionFrame<T extends MotionPlayer>(scene: MotionScene<T>, action: MotionEvent, elapsed: number): MotionFrame<T> {
+export function actionFrame<T extends MotionPlayer>(scene: MotionScene<T>, action: MotionEvent, elapsed: number, detailed = false): MotionFrame<T> {
   if (action.event.og && action.event.kind === 'goal' && !action.event.penalty && !action.event.freeKick) return ownGoalFrame(scene, action, elapsed);
   const event = action.event;
   const mine = event.side === 'me';
@@ -53,10 +56,15 @@ export function actionFrame<T extends MotionPlayer>(scene: MotionScene<T>, actio
   const source = striker ?? scene.ball;
   const spot = { x: event.penalty ? 50 : Math.max(25, Math.min(75, source.x)), y: mine ? (event.penalty ? 12 : event.freeKick ? 30 : 26) : (event.penalty ? 88 : event.freeKick ? 70 : 74) };
   const planted = point(source, spot, plant);
-  const end = { x: event.kind === 'shot' ? 50 + wing * 24 : 50 + wing * 7, y: mine ? (event.kind === 'save' ? 8 : 1) : (event.kind === 'save' ? 92 : 99) };
+  // Vary placement within the committed target. A miss remains outside the
+  // posts, and a save still meets the gloves exactly at NET_AT.
+  const placement = ((event.minute * 17 + (event.plus ?? 0) * 7) % 13) / 12;
+  const spread = event.kind === 'shot' ? (detailed ? 15 + 12 * placement : 24) : detailed ? 4 + 6 * placement : 7;
+  const end = { x: 50 + wing * spread, y: mine ? (event.kind === 'save' ? 8 : 1) : (event.kind === 'save' ? 92 : 99) };
   const foot = { x: planted.x + 1.3, y: planted.y + (mine ? -1 : 1) };
-  const ball = flight > 0 ? point({ x: spot.x + 1.3, y: spot.y + (mine ? -1 : 1) }, end, flight) : foot;
-  if (flight > 0 && flight < 1) ball.x += Math.sin(flight * Math.PI) * wing * (event.freeKick ? 4 : 1.4);
+  const progress = detailed ? flight + 0.11 * flight * (1 - flight) : flight;
+  const ball = flight > 0 ? point({ x: spot.x + 1.3, y: spot.y + (mine ? -1 : 1) }, end, progress) : foot;
+  if (flight > 0 && flight < 1) ball.x += Math.sin(progress * Math.PI) * wing * (event.freeKick ? 4 : detailed && event.penalty ? 0.3 : 1.4);
   const dive = smooth((flight - .1) / .9);
   const keeperEnd = event.kind === 'save' ? end : { x: 50 - wing * 5, y: mine ? 10 : 90 };
   // Round 1101: for a penalty the keeper is on his line before he goes.
@@ -173,14 +181,24 @@ function passing<T extends MotionPlayer>(before: T[], after: T[], now: T[], t: n
   return now;
 }
 
-export function between<T extends MotionPlayer>(from: MotionScene<T>, to: MotionScene<T>, t: number): MotionScene<T> {
+export function between<T extends MotionPlayer>(from: MotionScene<T>, to: MotionScene<T>, t: number, flightTime?: number): MotionScene<T> {
   const players = (before: T[], after: T[]) => passing(before, after, after.map(player => ({ ...player, ...point(before.find(p => p.key === player.key && p.name === player.name) ?? player, player, t) })), t);
-  // Round 1101: a scene that carries an arc is reached along a quadratic curve (a corner's delivery), any other along a line.
-  const ball = to.arc ? point(point(from.ball, to.arc, t), point(to.arc, to.ball, t), t) : point(from.ball, to.ball, t);
+  // Players ease into position. A kicked ball leaves at pace and loses more
+  // speed rolling on grass than in the air. A player carrying it keeps it close.
+  const detailed = flightTime !== undefined && !!to.flight;
+  const carry = detailed && to.flight === 'ground' && !!from.holderKey && from.holderKey === to.holderKey;
+  const elapsed = detailed && !carry ? bounded(flightTime) : t;
+  const travel = detailed && !carry ? elapsed + (to.flight === 'ground' ? 0.36 : 0.1) * elapsed * (1 - elapsed) : t;
+  const ball = to.arc ? point(point(from.ball, to.arc, travel), point(to.arc, to.ball, travel), travel) : point(from.ball, to.ball, travel);
+  if (carry && t > 0 && t < 1) {
+    const touch = Math.sin(t * Math.PI * 2);
+    ball.x += Math.max(-0.9, Math.min(0.9, (to.ball.x - from.ball.x) / 8)) * touch;
+    ball.y += Math.max(-0.9, Math.min(0.9, (to.ball.y - from.ball.y) / 8)) * touch;
+  }
   const scene: MotionScene<T> = { ...to, mine: players(from.mine, to.mine), theirs: players(from.theirs, to.theirs), ball };
   /* Round 1521: a ball that arrives in the air rises and drops back on to the grass at the man it is played to.
      It starts at whatever height the frame it leaves has, so a pass cut short in the air never drops in a frame. */
-  const lift = (from.lift ?? 0) * (1 - t) + flightPeak(to.flight, Math.hypot(to.ball.x - from.ball.x, to.ball.y - from.ball.y)) * 4 * t * (1 - t);
+  const lift = (from.lift ?? 0) * (1 - elapsed) + flightPeak(to.flight, Math.hypot(to.ball.x - from.ball.x, to.ball.y - from.ball.y)) * 4 * elapsed * (1 - elapsed);
   if (lift > 1e-6) scene.lift = lift; else delete scene.lift;
   return scene;
 }
@@ -259,8 +277,37 @@ function ownGoalFrame<T extends MotionPlayer>(scene: MotionScene<T>, action: Mot
   return { ...whole, mine: place(stood.mine, !mine), theirs: place(stood.theirs, mine), ball, poses, ownGoalBy: man?.key ?? null, lift };
 }
 
+/** Poses follow the same travel clock as the ball. Only a committed foul can
+ * trigger contact, and both men must actually be at the whistle. */
+export function openPlayPoses<T extends MotionPlayer>(from: MotionScene<T>, frame: MotionScene<T>, elapsed: number) {
+  const poses: Record<string, Pose> = {};
+  if (elapsed <= 0 || elapsed >= 1) return poses;
+  const now = [...frame.mine, ...frame.theirs];
+  const cue = frame.cue;
+  if (cue?.by && cue.on && from.cue?.order !== cue.order) {
+    const by = now.find(p => p.key === cue.by);
+    const on = now.find(p => p.key === cue.on);
+    if (by && on && Math.hypot(by.x - cue.at.x, by.y - cue.at.y) <= 6 && Math.hypot(on.x - cue.at.x, on.y - cue.at.y) <= 6) {
+      const side = by.x > on.x ? -1 : 1;
+      const weight = Math.sin(Math.PI * elapsed) * side;
+      poses[by.key] = { challenge: weight };
+      poses[on.key] = { stagger: weight };
+    }
+    return poses;
+  }
+  if (!from.holderKey || !frame.flight) return poses;
+  const player = now.find(p => p.key === from.holderKey);
+  if (!player || player.keeper) return poses;
+  if (from.holderKey === frame.holderKey && frame.flight === 'ground') {
+    poses[player.key] = { stride: Math.sin(elapsed * Math.PI * 2) };
+  } else if (frame.flight !== 'throw' && elapsed < 0.45) {
+    poses[player.key] = { kick: 0.65 * Math.sin(Math.PI * elapsed / 0.45) };
+  }
+  return poses;
+}
+
 /** Uses the viewer's clock, so pausing freezes players, ball and action poses. */
-export function useLiveSimMotion<T extends MotionPlayer>(scene: MotionScene<T>, event: MotionEvent | null, clock: number, active: boolean, force?: boolean): MotionFrame<T> {
+export function useLiveSimMotion<T extends MotionPlayer>(scene: MotionScene<T>, event: MotionEvent | null, clock: number, active: boolean, force?: boolean, detailed = false): MotionFrame<T> {
   const [mediaReduced, setReduced] = useState(() => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [travel, setTravel] = useState({ from: scene, to: scene, at: clock });
   const [action, setAction] = useState<{ event: MotionEvent; scene: MotionScene<T> } | null>(null);
@@ -296,10 +343,11 @@ export function useLiveSimMotion<T extends MotionPlayer>(scene: MotionScene<T>, 
   const inAction = active && action && action.event === event && clock - action.event.at <= 1.05
     && samePlayers(action.scene.mine, scene.mine) && samePlayers(action.scene.theirs, scene.theirs);
   const travelForFrame = scene !== travel.to ? { from: current.current, to: scene, at: clock } : travel;
-  const base = reduced ? scene : between(travelForFrame.from, travelForFrame.to, smooth((clock - travelForFrame.at) / .3));
+  const elapsed = bounded((clock - travelForFrame.at) / .3);
+  const base = reduced ? scene : between(travelForFrame.from, travelForFrame.to, smooth(elapsed), detailed ? elapsed : undefined);
   const frame: MotionFrame<T> = inAction
-    ? actionFrame(action.scene, action.event, reduced ? 1.05 : clock - action.event.at)
-    : { ...base, poses: {}, action: 'pass', net: null, netPulse: 0, phase: 'pass' };
+    ? actionFrame(action.scene, action.event, reduced ? 1.05 : clock - action.event.at, detailed)
+    : { ...base, poses: detailed && !reduced ? openPlayPoses(travelForFrame.from, base, elapsed) : {}, action: 'pass', net: null, netPulse: 0, phase: 'pass' };
   /* Round 1101: the ball is never moved in one frame. An action that starts while the ball is somewhere
      else (the last kick's wind up, a chance straight after another, a shot off a kick off picture) brings it
      to the shooter's foot during his plant, from where it was on the frame the action started from. */
@@ -341,21 +389,29 @@ export function LivePitchPlayer({ color, keeper, pose, selected, look, keeperCol
   const hop = pose?.hop ?? 0;
   /* Round 1216: an own goal's man brings both hands up to the sides of his head. At rue 0 every number below is today's. */
   const rue = pose?.rue ?? 0;
+  const stride = pose?.stride ?? 0;
+  const challenge = pose?.challenge ?? 0;
+  const stagger = pose?.stagger ?? 0;
+  const lunge = Math.abs(challenge);
+  const left = { x: -6 - stride * 3 + Math.min(0, challenge) * 12, y: 10 - Math.max(0, -stride) * 6 };
+  const right = { x: 5 + kick * 10 + stride * 3 + Math.max(0, challenge) * 12, y: 10 - kick * 15 - Math.max(0, stride) * 6 };
   // At full reach both gloves meet the ball's anchor, at (0, 8) in this view box.
   const reachX = -25 * Math.sin(dive * Math.PI / 180) * catching;
   const reachY = (3 + 25 * Math.cos(dive * Math.PI / 180)) * catching;
-  const handY = dive ? -20 : -3 - celebrate * 19 - rue * 17;
+  const handY = dive ? -20 : -3 - celebrate * 19 - rue * 17 - Math.abs(stagger) * 11 - lunge * 5;
   const handX = dive ? 5 : 11 + celebrate * 2 - rue * 5;
   const armX = dive ? 5 : 10 + celebrate * 3 - rue * 3;
   const skin = look?.skin ?? '#bb8669';
   /* Round 1521: his height, scaled about his feet; a keeper keeps his size, so his gloves still meet the ball. */
   const tall = look && !keeper && look.tall !== 1 ? ` translate(0 11) scale(${look.tall}) translate(0 -11)` : '';
-  return <svg className="cm-pitch-player" viewBox="-18 -26 36 44" aria-hidden="true" focusable="false" data-cm-actor-pose={celebrate ? 'celebrate' : dive ? 'dive' : kick ? 'strike' : 'stand'} data-pm-rue={rue ? '1' : undefined} data-pm-look={look ? `${look.style}` : undefined}>
+  const poseName = celebrate ? 'celebrate' : dive ? 'dive' : kick ? 'strike'
+    : challenge ? 'challenge' : stagger ? 'stagger' : stride ? 'carry' : 'stand';
+  return <svg className="cm-pitch-player" viewBox="-18 -26 36 44" aria-hidden="true" focusable="false" data-cm-actor-pose={poseName} data-pm-rue={rue ? '1' : undefined} data-pm-look={look ? `${look.style}` : undefined}>
     <ellipse cy="12" rx="10" ry="3" fill="#072d3470" />
     {selected && <ellipse cy="11" rx="14" ry="5" fill="none" stroke="#fff" strokeWidth="1.5" />}
-    <g transform={`translate(${reachX} ${reachY - hop}) rotate(${dive} 0 5)${tall}`} strokeLinecap="round" strokeLinejoin="round">
-      <path d={`M-4 0-6 10M4 0 ${5 + kick * 10} ${10 - kick * 15}`} fill="none" stroke="#142b40" strokeWidth="5" />
-      <path d={`M-6 10-9 11M${5 + kick * 10} ${10 - kick * 15} ${8 + kick * 10} ${11 - kick * 15}`} stroke={look?.boots ?? '#e8eef2'} strokeWidth="3" />
+    <g transform={`translate(${reachX} ${reachY - hop + lunge * 4}) rotate(${dive + stagger * 19 - challenge * 13} 0 5)${tall}`} strokeLinecap="round" strokeLinejoin="round">
+      <path d={`M-4 0 ${left.x} ${left.y}M4 0 ${right.x} ${right.y}`} fill="none" stroke="#142b40" strokeWidth="5" />
+      <path d={`M${left.x} ${left.y}l-3 1M${right.x} ${right.y}l3 1`} stroke={look?.boots ?? '#e8eef2'} strokeWidth="3" />
       <path d="M0-13V0" stroke={keeper ? keeperColor : color} strokeWidth="12" />
       <path d={`M-5-12 ${-armX} ${handY}M5-12 ${armX} ${handY}`} fill="none" stroke={keeper ? keeperColor : color} strokeWidth="4" />
       <circle data-cm-glove={keeper && catching ? '1' : undefined} cx={-handX} cy={handY} r="2.6" fill={keeper ? '#fff2d3' : skin} />

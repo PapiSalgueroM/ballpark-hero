@@ -39,6 +39,9 @@ const sharedTitles = [titles.focus('retire'), titles.focus('restart'), titles.du
    The coach case is the nineteenth: it fails under every component control, so it joins those eight lists. */
 const CASE_COUNT = 19;
 const coachTitle = 'retireCoach keeps every guard of the shared prompt from Cancel first to a quiet unmount';
+// Exercise the season-screen opener used by the four six-season careers.
+// The contract screen has its own confirmation for the still-open offer.
+const retireAtHub = '{canRetire && (\n            <USCareerActionConfirm action="retire" sport={sport.label} onConfirm={retireNow}>';
 const cancelBlock = '          <AlertDialogCancel className="min-h-11 min-w-11">\n            {copy.cancel}\n          </AlertDialogCancel>';
 const controls = {
   direct: [component, '<AlertDialogTrigger asChild ref={triggerRef}>', '<AlertDialogTrigger asChild ref={triggerRef} onClick={onConfirm}>', [...actionTitles, ...sharedTitles, coachTitle]],
@@ -49,7 +52,7 @@ const controls = {
   initial: [component, cancelBlock, cancelBlock.replace('<AlertDialogCancel ', '<button onClick={() => changeOpen(false)} ').replace('</AlertDialogCancel>', '</button>'), [titles.focus('retire'), titles.focus('restart'), titles.keyboard, coachTitle]],
   focus: [component, 'triggerRef.current.focus({ preventScroll: true });', 'triggerRef.current.focus();', [titles.focus('retire'), titles.focus('restart'), coachTitle]],
   unmount: [component, '          event.preventDefault();', '          event.preventDefault();\n          if (!triggerRef.current?.isConnected) onConfirm();', [titles.unmount, coachTitle]],
-  retireWiring: [sharedBoard, '<USCareerActionConfirm action="retire" sport={sport.label} onConfirm={retireNow}>', '<USCareerActionConfirm action="retire" sport={sport.label} onConfirm={reset}>', sports.map(retirementTitle)],
+  retireWiring: [sharedBoard, retireAtHub, retireAtHub.replace('onConfirm={retireNow}', 'onConfirm={reset}'), sports.map(retirementTitle)],
   /* Round 1569 (ruling R3): the retired card's prompt also says whether the Hall card goes, so its line carries hallCard.
      Round 1570: and whether it stays on the Hall wall, so it carries hallKept too; the control still swaps only reset. */
   restartWiring: [sharedBoard, '<USCareerActionConfirm action="restart" sport={sport.label} onConfirm={reset} hallCard={hallOnRestart} hallKept={hallKept}>', '<USCareerActionConfirm action="restart" sport={sport.label} onConfirm={retireNow} hallCard={hallOnRestart} hallKept={hallKept}>', sports.map(restartTitle)],
@@ -58,9 +61,9 @@ const controls = {
 };
 const control = process.env.US_CAREER_ACTION_CONTROL || '';
 assert.ok(!control || control in controls, 'Known career-confirmation control');
-for (const [file, anchor] of Object.values(controls)) {
+for (const [name, [file, anchor]] of Object.entries(controls)) {
   const source = held.find(([name]) => name === file)[1].source;
-  assert.equal(source.split(anchor).length - 1, 1, 'Control binds one actual executable expression');
+  assert.equal(source.split(anchor).length - 1, 1, `Control ${name} binds one actual executable expression`);
   const crlfBytes = Buffer.from(source.replaceAll('\n', '\r\n'));
   const originalBytes = Buffer.from(crlfBytes);
   assert.equal(holdSource(crlfBytes).source.split(anchor).length - 1, 1, 'Actual copied control binds once under CRLF');
@@ -88,8 +91,11 @@ try {
   const report = JSON.parse(await readFile(reportFile, 'utf8'));
   assert.equal(Number(report.numUnhandledErrors ?? 0), 0); assert.equal(report.numPendingTests, 0);
   const rows = report.testResults.flatMap(file => file.assertionResults); assert.equal(rows.length, CASE_COUNT);
-  for (const baseline of baselines) assert.equal(rows.find(row => row.title === baseline)?.status, 'passed', 'Original engine/save/unrelated callback baseline held');
-  assert.ok(rows.every(row => row.status === 'failed' || row.status === 'passed'), 'All eighteen cases execute');
+  for (const baseline of baselines) {
+    const row = rows.find(row => row.title === baseline);
+    assert.equal(row?.status, 'passed', `Original baseline: ${baseline}\n${row?.failureMessages?.[0]?.slice(0, 600) ?? ''}`);
+  }
+  assert.ok(rows.every(row => row.status === 'failed' || row.status === 'passed'), 'All nineteen cases execute');
   if (control) {
     const expected = controls[control][3], failed = rows.filter(row => row.status === 'failed');
     assert.equal(run.status, 1); assert.equal(report.numFailedTests, expected.length); assert.equal(report.numPassedTests, CASE_COUNT - expected.length);

@@ -3,8 +3,8 @@
    name who he played without inventing a schedule. Team ids are the GAME'S
    own (the ids the draft, free agency and the board already print).
 
-   This file loads only with the Season Center (never with the hub) and
-   imports nothing.
+   Career boards share the alignment lists with this file. Schedule and
+   scoring rules stay with the season and postseason views.
 
    What is real here: which division and conference each team is in, and the
    league's standard schedule formula. What is NOT claimed anywhere: who met
@@ -121,7 +121,9 @@
      "another team". */
 
 /** A division, with the game's own team ids. */
-export interface UsDivision { conf: string; name: string; teams: readonly string[] }
+import { NBA_2025_DIVISIONS, NFL_2025_DIVISIONS, type UsDivision } from './usTeamDivisions';
+export type { UsDivision } from './usTeamDivisions';
+
 /** Which schedule formula a shape is dealt with (the dealer lives with the sport's number file). */
 export type UsFormula = { kind: 'nba82' } | { kind: 'nfl17' } | { kind: 'mlb162' } | { kind: 'nhl84' };
 export interface UsShape { divisions: readonly UsDivision[]; formula: UsFormula }
@@ -129,28 +131,12 @@ export interface UsShapeWindow { sport: 'nba' | 'nfl'; era: string; from: number
 
 const NBA_2025: UsShape = {
   formula: { kind: 'nba82' },
-  divisions: [
-    { conf: 'East', name: 'Atlantic', teams: ['BOS', 'BKN', 'NYK', 'PHI', 'TOR'] },
-    { conf: 'East', name: 'Central', teams: ['CHI', 'CLE', 'DET', 'IND', 'MIL'] },
-    { conf: 'East', name: 'Southeast', teams: ['ATL', 'CHA', 'MIA', 'ORL', 'WAS'] },
-    { conf: 'West', name: 'Northwest', teams: ['DEN', 'MIN', 'OKC', 'POR', 'UTA'] },
-    { conf: 'West', name: 'Pacific', teams: ['GSW', 'LAC', 'LAL', 'PHX', 'SAC'] },
-    { conf: 'West', name: 'Southwest', teams: ['DAL', 'HOU', 'MEM', 'NOP', 'SAS'] },
-  ],
+  divisions: NBA_2025_DIVISIONS,
 };
 
 const NFL_2025: UsShape = {
   formula: { kind: 'nfl17' },
-  divisions: [
-    { conf: 'AFC', name: 'AFC East', teams: ['BUF', 'MIA', 'NE', 'NYJ'] },
-    { conf: 'AFC', name: 'AFC North', teams: ['BAL', 'CIN', 'CLE', 'PIT'] },
-    { conf: 'AFC', name: 'AFC South', teams: ['HOU', 'IND', 'JAX', 'TEN'] },
-    { conf: 'AFC', name: 'AFC West', teams: ['DEN', 'KC', 'LAC', 'LV'] },
-    { conf: 'NFC', name: 'NFC East', teams: ['DAL', 'NYG', 'PHI', 'WAS'] },
-    { conf: 'NFC', name: 'NFC North', teams: ['CHI', 'DET', 'GB', 'MIN'] },
-    { conf: 'NFC', name: 'NFC South', teams: ['ATL', 'CAR', 'NO', 'TB'] },
-    { conf: 'NFC', name: 'NFC West', teams: ['ARI', 'LA', 'SEA', 'SF'] },
-  ],
+  divisions: NFL_2025_DIVISIONS,
 };
 
 /** `to: null` carries the latest verified alignment forward: from 2026 on the

@@ -188,14 +188,50 @@ const HISTORICAL_PHONE_ROW = { name: "phone-3", file: "src/lib/soccerPhone.ts",
     to: "\n  // Seed anybody new into the map at their era club, then let the map rule.\n  for (const st of stars) if (!p.clubs[st.name]) p.clubs[st.name] = st.club;\n" };
 const HISTORICAL_EDITS = EDITS.flatMap(row => row.name === 'phone-3-entry' ? [HISTORICAL_PHONE_ROW] : row.name === 'phone-3-legacy' ? [] : [row]);
 
+// The bilingual quiz uses the same seven edits. The personal questions and
+// the two full season labels now include Portuguese. Preserve the older
+// replay layout and require a single complete set in either source.
+const ARCADE = 'src/lib/soccerArcade.ts';
+const BILINGUAL_ROWS = [
+  { name: "arcade-2", file: "src/lib/soccerArcade.ts",
+    from: "\n  /* Round 1329: his own story, read off the saved rows only, so a career in a\n     season that really happened (where the world asks nothing, below) still\n     gets its three. The row is the latest season he played games in; when the\n     last one was lost to injury, its goals and games are asked here instead. */\n  const own = [...played].reverse().find(x => x.apps > 0);\n  if (own) {\n    if (own !== last) {\n      if (s.position !== \"GK\") {\n        const q = build(\n          pt ? `Quantos gols você marcou em ${own.year}?` : `How many goals did you score in ${own.year}?`,\n          String(own.goals), nearNumbers(own.goals, rng),\n          pt ? `${own.club} · ${own.goals} gols em ${own.apps} jogos.` : `You got ${own.goals} in ${own.apps} games for ${own.club}.`, rng,\n        );\n        if (q) candidates.push(q);\n      }\n      const q = build(\n        pt ? `Quantos jogos você disputou em ${own.year}?` : `How many games did you play in ${own.year}?`,\n        String(own.apps), nearNumbers(own.apps, rng),\n        pt ? `${own.club} · ${own.apps} jogos.` : `${own.apps} appearances for ${own.club}.`, rng,\n      );\n      if (q) candidates.push(q);\n    }\n    const sheets = own.cleanSheets ?? 0;\n    if (sheets > 0) {\n      const q = build(\n        pt ? `Em quantos jogos você não sofreu gols em ${own.year}?` : `How many clean sheets did you keep in ${own.year}?`,\n        String(sheets), nearNumbers(sheets, rng),\n        pt ? `${own.club} · ${sheets} de ${own.apps} jogos sem sofrer gols.` : `${sheets} in ${own.apps} games for ${own.club}.`, rng,\n      );\n      if (q) candidates.push(q);\n    }\n    const months = (s.awards ?? []).filter(a => a.name === \"Player of the Month\" && a.year === own.year).length;\n    if (months > 0) {\n      const q = build(\n        pt ? `Quantas vezes você foi eleito Jogador do Mês em ${own.year}?` : `How many Player of the Month awards did you win in ${own.year}?`,\n        String(months), nearNumbers(months, rng),\n        pt ? `Prêmios: ${months}. Nota da temporada: ${rating(own.rating)}.` : `${months}, in a ${own.rating.toFixed(1)} rated season.`, rng,\n      );\n      if (q) candidates.push(q);\n    }\n    const tenths = Math.round(own.rating * 10);\n    if (tenths > 0) {\n      const near: string[] = [];\n      for (let guard = 0; guard < 40 && near.length < 6; guard += 1) {\n        const v = tenths + rng.int(-8, 8);\n        const label = rating(v / 10);\n        if (v !== tenths && v >= 30 && v <= 100 && !near.includes(label)) near.push(label);\n      }\n      const q = build(\n        pt ? `Qual foi sua nota na temporada de ${own.year}?` : `What was your season rating in ${own.year}?`,\n        rating(tenths / 10), near,\n        pt ? `${own.club} · Nota ${rating(tenths / 10)} em ${own.apps} jogos.` : `${(tenths / 10).toFixed(1)} over ${own.apps} games for ${own.club}.`, rng,\n      );\n      if (q) candidates.push(q);\n    }\n  }\n\n  /* Round 1329: who won what in a season that really happened is a fact about\n     the real world, which this phone cannot stand behind (soccerWorldTruth.ts),\n     so the world is asked about only for a season still to come, the game's\n     own; and a move or a goal tally only past the last real names year, so an\n     old save whose 2028 world still holds a real man's move never asks about\n     him. That is how the quiz stays never wrong. The two champion questions\n     name the season in full (2026-27), so the first one asked never reads\n     like a question about a final that really happened in 2026. */\n  const w: WorldSeason | null = world;",
+    to: "\n  const w: WorldSeason | null = world;" },
+  { name: "arcade-4", file: "src/lib/soccerArcade.ts",
+    from: "      const q = build(\n        pt ? `Qual clube foi campeão europeu em ${seasonLabel(w.year)}?` : `Who were champions of Europe in ${seasonLabel(w.year)}?`,\n        w.ucl, others.filter(c => c !== w.ucl),",
+    to: "      const q = build(\n        pt ? `Qual clube foi campeão europeu em ${w.year}?` : `Who were champions of Europe in ${w.year}?`,\n        w.ucl, others.filter(c => c !== w.ucl)," },
+  { name: "arcade-5", file: "src/lib/soccerArcade.ts",
+    from: "      const q = build(\n        pt ? `Quem ganhou a liga ${lg} em ${seasonLabel(w.year)}?` : `Who won ${lg} in ${seasonLabel(w.year)}?`,\n        champ, Object.values(w.leagues).filter(c => c !== champ).concat([w.ucl]),",
+    to: "      const q = build(\n        pt ? `Quem ganhou a liga ${lg} em ${w.year}?` : `Who won ${lg} in ${w.year}?`,\n        champ, Object.values(w.leagues).filter(c => c !== champ).concat([w.ucl])," },
+];
+// The feed now reads the champion from the settled world. Preserve this
+// binding on both sides of the historical season filter.
+const earlyChampion = EDITS.find(row => row.name === 'phone-10');
+const settledChampion = {
+  ...earlyChampion,
+  from: earlyChampion.from.replaceAll(/\bucl\b/g, 'world.ucl'),
+  to: earlyChampion.to.replaceAll(/\bucl\b/g, 'world.ucl'),
+};
+const CURRENT_EDITS = EDITS.map(row => row === earlyChampion ? settledChampion
+  : BILINGUAL_ROWS.find(next => next.name === row.name) ?? row);
+
 function rowsForSource(relative, source) {
+  if (relative === ARCADE) {
+    const current = source.includes('export function arcadeQuestions(s: CareerState, pt = false)');
+    const other = current ? EDITS.filter(row => BILINGUAL_ROWS.some(next => next.name === row.name)) : BILINGUAL_ROWS;
+    assert(other.every(row => !source.includes(row.from)), 'Mixed historical and bilingual quiz layouts');
+    return (current ? CURRENT_EDITS : EDITS).filter(row => row.file === relative);
+  }
   if (relative !== PHONE) return EDITS.filter(row => row.file === relative);
   const historical = source.split(HISTORICAL_PHONE_ROW.from).length - 1;
   const entry = source.split(EDITS.find(row => row.name === 'phone-3-entry').from).length - 1;
   const legacy = source.split(EDITS.find(row => row.name === 'phone-3-legacy').from).length - 1;
   assert((historical === 1 && entry === 0 && legacy === 0) || (historical === 0 && entry === 1 && legacy === 1),
     'Round 1329 phone layout must be exactly historical phone-3 or current phone-3-entry plus phone-3-legacy');
-  return (historical === 1 ? HISTORICAL_EDITS : EDITS).filter(row => row.file === relative);
+  const previous = source.split(earlyChampion.from).length - 1;
+  const settled = source.split(settledChampion.from).length - 1;
+  assert.equal(previous + settled, 1, 'Expected exactly one complete phone-10 champion feed');
+  return (historical === 1 ? HISTORICAL_EDITS : EDITS).filter(row => row.file === relative)
+    .map(row => row === earlyChampion && settled ? settledChampion : row);
 }
 
 export const WORLD_TRUTH_FILES = Object.keys(WORLD_TRUTH_SHA256);
@@ -203,7 +239,7 @@ export const WORLD_TRUTH_ADDITIONS = EDITS.map(row => row.name);
 
 /** The rows as patches ({ id, addition, file, from, to }), for a harness that applies a list in order. */
 export function worldTruthPatches() {
-  return EDITS.map(row => ({ id: `world-truth-${row.name}`, addition: row.name, file: row.file, from: row.from, to: row.to }));
+  return CURRENT_EDITS.map(row => ({ id: `world-truth-${row.name}`, addition: row.name, file: row.file, from: row.from, to: row.to }));
 }
 
 /**

@@ -5,10 +5,11 @@ import { CM_ERA_CARDS, DEFAULT_ERA_ID, REAL_WITH_PADDING } from '@/lib/clubManag
 import { cn } from '@/lib/utils';
 
 export function ClubManagerPickerHeading({ step, children }: { step: string; children?: ReactNode }) {
+  const active = step === 'world' ? 'nation' : step === 'custom' ? 'team' : step;
   return (
     <>
       <header className="text-center mb-6">
-        <h1 className="text-4xl md:text-6xl font-bold tracking-[0.1em] text-primary font-display mb-1">CLUB MANAGER</h1>
+        <h1 className="mx-10 text-[clamp(1.375rem,7vw,2.25rem)] sm:text-4xl md:text-6xl font-bold tracking-[0.08em] text-primary font-display mb-1">CLUB MANAGER</h1>
         <p className="text-muted-foreground text-sm md:text-base max-w-xl mx-auto">
           {children ?? 'Choose the season you want to manage in.'}
         </p>
@@ -19,9 +20,9 @@ export function ClubManagerPickerHeading({ step, children }: { step: string; chi
         {(['era', 'nation', 'league', 'team', 'manager'] as const).map((s, i) => (
           <span key={s} className="inline-flex items-center gap-1.5">
             {i > 0 && <ChevronRight className="w-3 h-3 text-muted-foreground/50" />}
-            <span className={cn(
+            <span aria-current={active === s ? 'step' : undefined} className={cn(
               'px-2.5 py-1 rounded-full border',
-              step === s ? 'bg-primary/10 border-primary text-primary' : 'bg-card border-border text-muted-foreground',
+              active === s ? 'bg-primary/10 border-primary text-primary' : 'bg-card border-border text-muted-foreground',
             )}>
               {i + 1}. {s === 'era' ? 'When' : s === 'nation' ? 'Nation' : s === 'league' ? 'League' : s === 'team' ? 'Team' : 'Dugout'}
             </span>
@@ -58,7 +59,7 @@ export function ClubManagerEraPicker({ onPick, pendingEra = null, preserveFocus 
               <span className="text-xl leading-none">{e.emoji}</span>
               <div className="min-w-0">
                 <div className="text-base font-bold font-display text-foreground">{e.label}</div>
-                <div className="text-[10px] text-muted-foreground">{e.id === DEFAULT_ERA_ID ? 'Current clubs; K League squads are generated.' : e.blurb}</div>
+                <div className="text-[10px] text-muted-foreground">{e.id === DEFAULT_ERA_ID ? 'Current clubs. K League squads are generated.' : e.blurb}</div>
               </div>
               <ChevronRight className="w-4 h-4 text-muted-foreground ml-auto shrink-0" />
             </div>
@@ -74,10 +75,9 @@ export function ClubManagerEraPicker({ onPick, pendingEra = null, preserveFocus 
           (nobody knows the future). Round 146 delivered the first real
           past season from real historical records. */}
       <p className="text-[9px] text-muted-foreground text-center mt-2.5 leading-snug max-w-lg mx-auto">
-        No future eras, ever: nobody knows the future and we will not pretend to. The 2020-21, 2015-16, 2010-11 and
-        2005-06 seasons are built from real market data records, real squads with their real ages and values from those
-        years, not recreations. 2005-06 is as far back as the records honestly reach, so there is no 2000 era and
-        there will not be an invented one. No made up name ever appears on a teamsheet unmarked.
+        No future eras. Start in 2020-21, 2015-16, 2010-11 or 2005-06 with player ages and values from that season.
+        Generated players have a tag on the team sheet. <strong>PROJECTION</strong> means the game estimates
+        how squads develop after your start date.
       </p>
       {/* Round 520: the competition's real format, season by season, one tap
           from the era you are about to pick. */}

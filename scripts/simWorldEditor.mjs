@@ -109,7 +109,7 @@ if (CONTROL === 'noload') cmSrc = mutate(cmSrc, 'registerLeagueOverrides(parsed.
 if (CONTROL === 'dupe') weSrc = mutate(weSrc, '.map(c => (c === b ? a : c));', '.map(c => c);', 'second half of the swap');
 /* The old order: next season's memberships registered first, then the field read. */
 if (CONTROL === 'lateucl') cmSrc = mutate(cmSrc, 'const nextUclField = uclQualifiersFrom(career);', 'const nextUclField = (registerLeagueOverrides(pr.overrides), uclQualifiersFrom(career));', 'played world Europe read');
-const QUAL_LEAGUE = 'const qualLeague = worldEdit ? (REAL_LEAGUES.find(l => l.clubs.includes(club.name)) ?? league) : league;';
+const QUAL_LEAGUE = 'const qualLeague = worldEdit && !historic ? (REAL_LEAGUES.find(l => l.clubs.includes(club.name)) ?? league) : league;';
 if (CONTROL === 'euroone') cmSrc = mutate(cmSrc, QUAL_LEAGUE, 'const qualLeague = league;', 'season one real league read');
 /* The board's transfer asks, bundled against the same engine copy. */
 let baSrc = fs.readFileSync(path.join(ROOT, 'src/lib/clubManagerBoardAsks.ts'), 'utf8');

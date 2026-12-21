@@ -1,6 +1,6 @@
 /* Real mounted entry guides with copied-source controls and an independent baseline. */
 import assert from 'node:assert/strict';
-import { readFile, writeFile, mkdir, mkdtemp, rm, rmdir } from 'node:fs/promises';
+import { readFile, writeFile, copyFile, mkdir, mkdtemp, rm, rmdir } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -58,8 +58,9 @@ if (control === 'all') {
   console.log(`simCareerEntryGuide: ${Object.keys(titles).length} mounted outcomes and ${Object.keys(controls).length} effective controls passed.`);
   process.exit(0);
 }
+const mlbStyles = 'src/pages/MlbMyCareer.module.css';
 const held = [];
-for (const relative of [help, testFile, 'src/components/game/HowToPlayPopover.tsx', 'src/components/us-career/UsCareerBoard.tsx', 'src/components/us-career/SeasonRevealCard.tsx', 'src/test/fixtures/careerDecisionOutcome1009.ts',
+for (const relative of [help, testFile, mlbStyles, 'src/components/game/HowToPlayPopover.tsx', 'src/components/us-career/UsCareerBoard.tsx', 'src/components/us-career/SeasonRevealCard.tsx', 'src/test/fixtures/careerDecisionOutcome1009.ts',
   ...['Nba', 'Nfl', 'Mlb', 'Nhl'].map(name => `src/pages/${name}MyCareer.tsx`)]) {
   const file = path.join(root, relative), bytes = await readFile(file);
   held.push(() => readFile(file).then(current => assert.deepEqual(current, bytes, relative + ' raw bytes held')));
@@ -74,6 +75,10 @@ try {
     const changed = source.replace(spec.from, spec.to); assert.notEqual(changed, source, 'Control must change imported code');
     await mkdir(path.join(root, '.sim-control'), { recursive: true });
     folder = await mkdtemp(path.join(root, '.sim-control/career-entry-guide-'));
+    // The copied page resolves its CSS module relative to its own temporary directory.
+    if (spec.file === 'src/pages/MlbMyCareer.tsx') {
+      await copyFile(path.join(root, mlbStyles), path.join(folder, path.basename(mlbStyles)));
+    }
     const copy = path.join(folder, path.basename(spec.file)); await writeFile(copy, changed);
     await writeFile(path.join(evidence, `${control}-${path.basename(spec.file)}.txt`), changed);
     env.NO_DOUBLE_SWAP = JSON.stringify({ ['@/' + spec.file.slice(4).replace(/\.tsx?$/, '')]: copy });

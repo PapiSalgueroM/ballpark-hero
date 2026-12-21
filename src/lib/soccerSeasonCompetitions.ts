@@ -27,7 +27,7 @@ export interface SavedSeasonCompetition {
 }
 
 /** An unanchored latest result cannot establish which season it belongs to. */
-export function savedClubCampaign(career: Pick<CareerState, 'lastUCLResult'>, row: SeasonRecord): UCLResult | null {
+export function savedClubCampaign(career: Partial<Pick<CareerState, 'lastUCLResult'>>, row: SeasonRecord): UCLResult | null {
   const run = row.clubCupRun ?? career.lastUCLResult;
   if (!run?.qualified || run.seasonYear !== row.year || run.club !== row.club || !Array.isArray(run.matches)) return null;
   if (run.firstStage !== undefined && !isFirstStageResult(run.firstStage)) return null;
@@ -35,6 +35,29 @@ export function savedClubCampaign(career: Pick<CareerState, 'lastUCLResult'>, ro
   if (run.matches.some(match => !match || typeof match.opponent !== 'string' || !match.opponent || typeof match.round !== 'string'
     || !goals(match.goalsFor) || !goals(match.goalsAgainst) || !goals(match.playerGoals) || !goals(match.leg) || match.leg < 1)) return null;
   return run;
+}
+
+/** Individual scoring must agree with both the campaign tally and each match score. */
+export function savedClubCampaignScoring(run: UCLResult): { goals: number; maxAssists: number } | null {
+  const matches = [...(run.firstStage?.stages ?? []).flatMap(stage => stage.games), ...run.matches];
+  if (!matches.length) return null;
+  let goals = 0;
+  let maxAssists = 0;
+  for (const match of matches) {
+    if (!match || !Number.isSafeInteger(match.goalsFor) || !Number.isSafeInteger(match.playerGoals)
+      || match.playerGoals < 0 || match.playerGoals > match.goalsFor) return null;
+    goals += match.playerGoals;
+    maxAssists += match.goalsFor - match.playerGoals;
+  }
+  return Number.isSafeInteger(goals) && goals === run.playerGoals ? { goals, maxAssists } : null;
+}
+
+/** A missing count is different from a season with no assists. A cup
+ * assist needs a teammate's goal and must fit in the annual record. */
+export function savedClubCampaignAssists(run: UCLResult, season: SeasonRecord, scoring: { maxAssists: number }): number | null {
+  const value = run.playerAssists;
+  return value !== undefined && Number.isSafeInteger(value) && value >= 0 && value <= scoring.maxAssists
+    && Number.isSafeInteger(season.assists) && value <= season.assists ? value : null;
 }
 
 const ROUND_NAMES: Record<string, string> = { R16: 'Round of 16', QF: 'Quarter-final', SF: 'Semi-final', Final: 'Final', PO: 'Play-off' };
@@ -79,6 +102,7 @@ export function savedSeasonCompetitions(career: Pick<CareerState, 'lastUCLResult
     const note = [
       `Opening match in ${german.eventYear}.`,
       german.decidedBy === 'penalties' ? `${german.penalties![germanSide]}-${german.penalties![other]} on penalties. Shootout kicks are separate from the match score and player goals.` : null,
+      german.playerKick ? `You aimed ${german.playerKick.direction} and ${german.playerKick.scored ? 'scored' : 'missed'}. The keeper went ${german.playerKick.keeperRead}.` : null,
       participation,
     ].filter(Boolean).join(' ');
     competitions.push({ id: 'german-supercup', name: 'German Supercup', result: won ? 'Club won' : 'Club lost',

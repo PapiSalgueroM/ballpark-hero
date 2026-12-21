@@ -48,7 +48,7 @@
  * VERBOSE=1 prints every press including the quiet ones.
  */
 import pw from './lib/playwrightLoader.mjs';
-import { answerConsent } from './lib/answerConsent.mjs';
+import { answerConsent, consentBanner, storedConsent } from './lib/answerConsent.mjs';
 import os from 'node:os';
 const { chromium } = pw;
 import { execSync } from 'node:child_process';
@@ -150,7 +150,8 @@ function seedSoccerSave() {
   fs.writeFileSync(entry, `
 globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
 const engine = await import('${ROOT.replaceAll('\\', '/')}/src/lib/soccerCareerEngine.ts');
-export { engine };
+const { parseSoccerCareerSave } = await import('${ROOT.replaceAll('\\', '/')}/src/lib/soccerCareerSave.ts');
+export { engine, parseSoccerCareerSave };
 `);
   execSync(`"${ROOT}/node_modules/.bin/esbuild" "${entry}" --bundle --format=esm --platform=node --outfile="${bundle}" --log-level=error`);
   return bundle;
@@ -161,17 +162,17 @@ export { engine };
    harness had thrown before its first check on every Windows checkout since it
    was written, exactly the way simManagers' control did until Round 469. The
    check itself is untouched. */
-const { engine } = await import(pathToFileURL(seedSoccerSave()).href);
+const { engine, parseSoccerCareerSave } = await import(pathToFileURL(seedSoccerSave()).href);
 const { initCareer, advanceYouthYear, FALLBACK_CLUBS } = engine;
 let soccerSave = initCareer(
   'Playtest', 'England', 'ST', '2020s',
   { pace: 74, shooting: 76, passing: 72, dribbling: 75, defending: 45, physical: 68, reflexes: 30 },
-  72, 2020, FALLBACK_CLUBS, null, 88,
+  72, 2020, FALLBACK_CLUBS, null, 88, null, null, null, 13,
 );
 /* One year on, so the career already has a season behind it and the overlays
    are the full sized ones a real player sees rather than a day one stub. */
 soccerSave = advanceYouthYear(soccerSave, FALLBACK_CLUBS);
-if (!soccerSave || !soccerSave.playerName) {
+if (!soccerSave || !soccerSave.playerName || soccerSave.age !== 14 || soccerSave.phase !== 'youth') {
   console.error('FAIL: could not build a Soccer Career save, so the game he reported is not being measured');
   process.exit(1);
 }
@@ -186,8 +187,16 @@ const WANT = /^(?!how to\b)(next year|next season|continue|next|start|begin|play
    ten times in a row on Dart Draft and calling it a clean run. */
 const AVOID = /^(back|home|track stats|douknowball|how to play|report|share|copy|privacy|terms|about|contact|log ?in|sign ?up|reject all|essential only|accept all|save choices|give up|quit|forfeit|restart|new game|play again|start over|new career|reset|fire yourself|retire|walk away|sell club|end |menu)/i;
 
+async function clearConsent(page) {
+  // Once the real refusal has been recorded, do not spend the two banner
+  // timeouts on every press. Still check for a pending or returning prompt.
+  if (await storedConsent(page) === 'rejected' && !await consentBanner(page).isVisible()
+    && !await page.locator('body[data-consent-pending]').count()) return;
+  await answerConsent(page, { wait: 1200, timeout: 30000 });
+}
+
 async function clearOverlays(page) {
-  await answerConsent(page, { wait: 1200 });
+  await clearConsent(page);
   for (let i = 0; i < 3; i++) {
     const open = page.locator('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]');
     if (await open.count().catch(() => 0) === 0) break;
@@ -196,18 +205,18 @@ async function clearOverlays(page) {
     else await page.keyboard.press('Escape').catch(() => {});
     await page.waitForTimeout(250);
   }
-  await answerConsent(page, { wait: 1200 });
+  await clearConsent(page);
 }
 
 /* A smooth scroll is an animation, so scrollY has to be watched until it stops
-   rather than waited on for a guessed number of milliseconds. Three identical
+   rather than waited on for a guessed number of milliseconds. Five identical
    readings in a row is the finish line. */
 async function settle(page) {
   let last = null, same = 0;
   for (let i = 0; i < 30; i++) {
     await page.waitForTimeout(110);
     const y = await page.evaluate(() => Math.round(window.scrollY)).catch(() => last);
-    if (y === last) { same += 1; if (same >= 3) break; } else { same = 0; last = y; }
+    if (y === last) { same += 1; if (same >= 5) break; } else { same = 0; last = y; }
   }
   return last ?? 0;
 }
@@ -235,20 +244,23 @@ async function settle(page) {
    judging the label. */
 const key = (label) => label.replace(/^[^\p{L}\p{N}]+/u, '').trim();
 
-async function press(page, duds, used, step) {
-  const all = page.locator('button:visible');
-  const total = Math.min(await all.count().catch(() => 0), 45);
+async function press(page, duds, used, step, academy, pickerTarget) {
+  const all = pickerTarget || (academy ? page.getByRole('button', { name: 'Next Year', exact: true }) : page.locator('button:visible'));
+  // Snapshot the labels together. Repeated nth() reads can refer to
+  // different buttons while the manager's lazy picker is being replaced.
+  const labels = await all.evaluateAll(nodes => nodes.slice(0, 45).map(node => node.innerText.trim().replace(/\s+/g, ' ')));
+  const total = labels.length;
   const cands = [];
   for (let i = 0; i < total; i++) {
     const b = all.nth(i);
-    const label = ((await b.innerText().catch(() => '')) || '').trim().replace(/\s+/g, ' ').slice(0, 34);
+    const label = labels[i].slice(0, 34);
     if (!label) continue;
     /* Some controls are ONLY an emoji, and Rebuild's face down fortune cards
        are the ones that mattered: they are labelled "❓", key() strips them to
        nothing, and treating an empty key as an unusable button ended that
        game's run two presses in. An emoji is a label. */
     const k = key(label) || label;
-    if (AVOID.test(k) || duds.has(label)) continue;
+    if (AVOID.test(k) || /^(across sports|import a career|browse clubs by league|cookie choices|do not sell|put that save back|leave it aside|delete it)/i.test(k) || duds.has(label)) continue;
     /* A control that is not a step forward gets ONE press per run. Club Manager
        is why: "All nations" and "England 2 leagues" each genuinely change the
        screen, so neither is ever a dud, and the harness spent twelve presses
@@ -264,11 +276,7 @@ async function press(page, duds, used, step) {
      two presses" on its own is indistinguishable from a game that broke, and
      the harness would be handing over a mystery instead of a measurement. */
   if (!cands.length) {
-    const saw = [];
-    for (let i = 0; i < total; i++) {
-      const t = ((await all.nth(i).innerText().catch(() => '')) || '').trim().replace(/\s+/g, ' ').slice(0, 24);
-      if (t) saw.push(t);
-    }
+    const saw = labels.filter(Boolean).map(t => t.slice(0, 24));
     return { label: null, saw };
   }
 
@@ -309,7 +317,10 @@ async function press(page, duds, used, step) {
       window.__rs.calls = []; window.__rs.scrollTos = []; window.__rs.el = null;
       return Math.round(window.scrollY);
     });
-    if (await b.click({ timeout: 2500 }).then(() => true).catch(() => false)) {
+    if (await b.click({ timeout: 2500 }).then(() => true).catch(error => {
+      if (pickerTarget) throw error;
+      return false;
+    })) {
       used.set(label, (used.get(label) || 0) + 1);
       return { label, yBefore };
     }
@@ -330,18 +341,31 @@ async function playGame(browser, { route, steps, seed, deep }) {
     await clearOverlays(page);
     await page.waitForTimeout(400);
 
+    // "Your next season" also appears in the attributes panel, even when a
+    // contract is waiting. Only an actionable year button proves the save loaded.
+    const soccer = route === '/soccer-career';
+    const year = page.getByRole('button', { name: 'Next Year', exact: true });
+    if (soccer) await year.waitFor({ state: 'visible', timeout: 30000 });
     const body = (await page.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ');
     if (body.length < 60) { rec.note = 'screen never rendered'; return rec; }
     /* Soccer Career specifically: say out loud whether the seeded save actually
        took. A harness measuring the creation screen measures nothing, and it
        has to admit that rather than passing quietly. */
-    if (route === '/soccer-career') {
-      rec.reachedGame = /OVR/.test(body) && /Next (Year|Season)/i.test(body);
+    if (soccer) {
+      rec.reachedGame = /OVR/.test(body) && /Next (Year|Season)/i.test(body) && await year.isEnabled();
       if (!rec.reachedGame) { rec.note = 'never got past the creation screen, so nothing here was measured'; return rec; }
     } else {
       rec.reachedGame = true;
     }
 
+    // Exercise the actual picker. The footer and the season breadcrumb
+    // also contain buttons, but neither advances a manager through setup.
+    const picker = route === '/club-manager' ? [
+      page.getByRole('button', { name: /2005-06.*REAL DATA/i }),
+      page.getByRole('button', { name: /\d+ leagues? · \d+ clubs/ }).last(),
+      page.getByRole('button', { name: /Strongest sides:/ }).last(),
+      page.locator('[data-cm-club-grid] button').filter({ hasText: /budget/i }).last(),
+    ] : [];
     const duds = new Set();
     const used = new Map();
     for (let s = 0; s < steps; s++) {
@@ -355,19 +379,36 @@ async function playGame(browser, { route, steps, seed, deep }) {
          other, so it is walked into deliberately rather than hoped for. It is
          also the second independent source of PROOF, so this file does not
          depend on one lucky press to know the feature still works. */
-      if (deep && s > 0 && s % 3 === 0) {
+      const academy = soccer && s < 3;
+      if (deep && ((academy && s !== 1) || (s > 0 && s % 3 === 0))) {
         await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
         await page.waitForTimeout(400);
       }
       const shot = (await page.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
-      const hit = await press(page, duds, used, s);
+      const pickerTarget = picker[s];
+      if (pickerTarget) await pickerTarget.waitFor({ state: 'visible' });
+      const hit = await press(page, duds, used, s, academy, pickerTarget);
       if (!hit.label) {
         rec.note = rec.note || `ran out of controls after ${s} presses, screen was offering: ${hit.saw.slice(0, 8).join(' | ') || 'nothing'}`;
         break;
       }
       const { label, yBefore } = hit;
       rec.presses += 1;
+      if (picker[s + 1]) {
+        if (s === 0) await page.locator('[aria-current="step"]').filter({ hasText: '2. Nation' }).waitFor({ state: 'visible' });
+        await picker[s + 1].waitFor({ state: 'visible' });
+      }
+      // The reveal hook schedules two animation frames before it can scroll.
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(resolve)))));
       const yAfter = await settle(page);
+      if (academy) {
+        const saved = parseSoccerCareerSave(await page.evaluate(() => localStorage.getItem('soccerCareerSave')));
+        const expected = s === 2 ? 'contract_offer' : 'youth';
+        if (saved.age !== soccerSave.age + s + 1 || saved.seasons.length !== soccerSave.seasons.length + s + 1 || saved.phase !== expected) {
+          throw new Error(`Next Year did not save the expected academy season at press ${s + 1}`);
+        }
+        rec.academyYears = s + 1;
+      }
       const probe = await page.evaluate(`(() => {
         const ins = ${INSETS};
         const el = window.__rs.el;
@@ -425,6 +466,7 @@ async function playGame(browser, { route, steps, seed, deep }) {
     }
   } catch (e) {
     rec.note = 'threw: ' + String(e).split('\n')[0].slice(0, 120);
+    failures.push(`${route}: ${rec.note}`);
   } finally {
     await ctx.close().catch(() => {});
   }
@@ -526,6 +568,9 @@ if (withScroll.length) {
    most important one of the four is the one that is fiddly to reach. Say so
    loudly instead of counting it as a clean sheet. */
 const dead = games.filter((g) => !g.reachedGame || g.presses < 3);
+const soccer = games.find(g => g.route === '/soccer-career');
+if (soccer?.academyYears !== 3) failures.push('Soccer Career did not save three academy years and reach the first contracts');
+if (!soccer?.proofs.some(r => r.step < 3)) failures.push('Soccer Career never brought a hidden academy panel into view');
 for (const g of dead) {
   failures.push(`${g.route}: only ${g.presses} presses landed${g.note ? ' (' + g.note + ')' : ''}, so this game was not really measured`);
 }

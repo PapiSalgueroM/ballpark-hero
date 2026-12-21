@@ -36,9 +36,9 @@
         reader that fails closed, src/lib/validatorClient.ts), it still names
         the allowance, it never sets checkingDown, it never says the lineup
         is saved, and it still returns checkingDown (as a constant false)
-        because LineupBuilder.tsx reads it until the Build Your XI screens
-        pass deletes the page's dead branch; that is also why the page stays
-        in section 3. This file only fences the source. The behaviour (an
+        for older consumers. The current page shows the error and exposes
+        verified squad players while the search stays live.
+        This file only fences the source. The behaviour (an
         allowance answer, a failed status, a body that is not a verdict, a
         timeout and a network error each leave one pick uncounted, with the
         slot open and the box wanted) is proved by
@@ -53,6 +53,7 @@
                                 hook in memory; section 2 must go red.
      SIM_QUOTA_CONTROL=gridwall hides Soccer Grid search after exhaustion;
                                 section 3 must go red.
+     SIM_QUOTA_CONTROL=pickwall disables search after a Build Your XI error.
      SIM_QUOTA_CONTROL=wall     plants setCheckingDown(true) on the Build
                                 Your XI hook's unverified branch in memory
                                 (the wall coming back); section 5 must go red.
@@ -88,9 +89,7 @@ const VALIDATORS = [
    so it has no allowance to run out of (scripts/simCollegeGridPage.mjs fences
    that). Its validator stays in VALIDATORS while v16 is deployed as the
    rollback. */
-/* Round 1138: useLineupBuilder.ts left HOOKS for section 5 (see the header).
-   LineupBuilder.tsx stays in PAGES: it still carries both strings until the
-   Build Your XI screens pass deletes its dead allowance branch. */
+/* Round 1138: useLineupBuilder.ts left HOOKS for section 5 (see the header). */
 const HOOKS = ['src/hooks/useSoccerGrid.ts'];
 const PAGES = ['src/pages/SoccerGrid.tsx', 'src/pages/LineupBuilder.tsx'];
 const LINEUP_HOOK = 'src/hooks/useLineupBuilder.ts';
@@ -154,13 +153,16 @@ console.log('2) The hooks listen: data.exhausted sets checkingDown and shows the
 for (const f of HOOKS) {
   let code = stripComments(read(f));
   if (CONTROL === 'mute' && f.includes('Soccer')) {
-    const cut = code.replace(/if \(data\?\.exhausted\) \{[\s\S]*?\} else /, '');
+    const cut = code.replace(/if \(outcome === 'exhausted'\) \{[\s\S]*?\} else /, '');
     if (cut === code) abort('control cannot run: the soccer hook has no exhausted branch to remove');
     code = cut;
     console.log('   NEGATIVE CONTROL ON: the exhausted branch removed from the soccer hook, in memory');
   }
   if (!/const \[checkingDown, setCheckingDown\] = useState\(false\)/.test(code)) fail(`${f}: no checkingDown state`);
-  if (!/\b(data|result)\??\.exhausted\b/.test(code)) fail(`${f}: the exhausted flag is not read`);
+  const verdict = stripComments(read('src/lib/gridAnswer.ts'));
+  if (!verdict.includes("if (reply.exhausted) return 'exhausted';") ||
+      !code.includes('const outcome = soccerVerdict(data, rowAttr.label, colAttr.label)') ||
+      !/if \(outcome === 'exhausted'\) \{\s*setCheckingDown\(true\)/.test(code)) fail(`${f}: the exhausted flag does not reach the notice`);
   if (!/setCheckingDown\(true\)/.test(code)) fail(`${f}: checkingDown is never set`);
   if (!/allowance for today/.test(code)) fail(`${f}: the allowance message is missing`);
   if (/toast\.error\("Couldn't verify that answer, please try again\."\)[\s\S]{0,80}$/.test(code)) fail(`${f}: the blip message is the only one left`);
@@ -180,8 +182,15 @@ for (const f of PAGES) {
       console.log('   NEGATIVE CONTROL ON: Soccer Grid search hidden after a spent allowance, in memory');
     }
     if (!/\{checkingDown && \([\s\S]*?\)\}\s*<SoccerGridSearch\b/.test(code)) fail(`${f}: search must stay available below the allowance notice`);
-  } else if (!/checkingDown \? \(|!checkingDown/.test(code)) fail(`${f}: the page does not gate its search box on checkingDown`);
-  if (!/allowance for today/.test(code)) fail(`${f}: the page carries no allowance notice`);
+    if (!/allowance for today/.test(code)) fail(`${f}: the page carries no allowance notice`);
+  } else {
+    if (CONTROL === 'pickwall') code = code.replace('const searchDisabled = ', 'const searchDisabled = checkUnavailable || ');
+    if (!code.includes('const searchDisabled = isValidating || selectedPositionIndex === null || !currentTeam || isSpinning;') ||
+        !/<PlayerAutocomplete\b[\s\S]*?disabled=\{searchDisabled\}/.test(code) || /checkingDown/.test(code))
+      fail(`${f}: a failed check must not disable the search box`);
+    if (!code.includes('showSquad || checkUnavailable') || !code.includes('<span>{validationError}</span>'))
+      fail(`${f}: show the hook's allowance message and offer verified squad records`);
+  }
 }
 console.log(`   ${PAGES.length} pages read`);
 
@@ -198,24 +207,26 @@ console.log('5) Build Your XI: an allowance answer blocks only that pick');
 {
   let code = stripComments(read(LINEUP_HOOK));
   if (CONTROL === 'wall') {
-    const anchor = "else if (answer.why !== 'cancelled') setValidationError(unverifiedLine(answer));";
+    const anchor = "setValidationError(unverifiedLine(answer));";
     if (code.split(anchor).length - 1 !== 1) abort('control cannot run: the Build Your XI hook has no unverified branch to plant the wall on');
-    code = code.replace(anchor, "else if (answer.why !== 'cancelled') { setCheckingDown(true); setValidationError(unverifiedLine(answer)); }");
+    code = code.replace(anchor, "setCheckingDown(true); " + anchor);
     console.log('   NEGATIVE CONTROL ON: setCheckingDown(true) planted on the unverified branch of the Build Your XI hook, in memory');
   }
   if (!/\baskValidator\(/.test(code)) fail(`${LINEUP_HOOK}: the validator is not asked through askValidator, the one reader that fails closed`);
   if (!/allowance for today/.test(code)) fail(`${LINEUP_HOOK}: the allowance line is missing`);
+  if (!/setCheckUnavailable\(true\);\s*setValidationError\(unverifiedLine\(answer\)\)/.test(code))
+    fail(`${LINEUP_HOOK}: the notice and squad fallback must both follow an unavailable check`);
   if (/setCheckingDown\(/.test(code)) fail(`${LINEUP_HOOK}: checkingDown is set again, so one allowance answer takes the search box away for the session`);
   if (/lineup is saved/i.test(code)) fail(`${LINEUP_HOOK}: the hook says the lineup is saved, and this game saves nothing`);
   if (!/\bcheckingDown: false,/.test(code.slice(code.lastIndexOf('return {')))) fail(`${LINEUP_HOOK}: checkingDown is not returned as a constant false, and the page still reads it`);
   console.log('   useLineupBuilder read');
 }
 
-const own = { blind: 1, lenient: 1, mute: 2, gridwall: 3, wall: 5 }[CONTROL];
+const own = { blind: 1, lenient: 1, mute: 2, gridwall: 3, pickwall: 3, wall: 5 }[CONTROL];
 const total = failures[1] + failures[2] + failures[3] + failures[4] + failures[5];
 if (CONTROL) {
-  if (!own) abort(`unknown control "${CONTROL}" (blind, lenient, mute, gridwall, wall)`);
-  if (failures[own] > 0) { console.log(`\ncontrol "${CONTROL}": ${failures[own]} failure(s) fired in section ${own} as expected, the check works`); process.exit(0); }
+  if (!own) abort(`unknown control "${CONTROL}" (blind, lenient, mute, gridwall, pickwall, wall)`);
+  if (failures[own] > 0 && failures[own] === total) { console.log(`\ncontrol "${CONTROL}": ${failures[own]} failure(s) fired in section ${own} as expected, the check works`); process.exit(0); }
   abort(`\ncontrol "${CONTROL}": changed NOTHING in section ${own}, the check is dead`);
 }
 if (total > 0) { console.error(`\nsimQuotaHonesty: ${total} failure(s)`); process.exit(1); }

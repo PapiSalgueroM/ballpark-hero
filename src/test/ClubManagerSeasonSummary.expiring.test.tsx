@@ -28,7 +28,7 @@ function setup(extra: Partial<CareerState> = {}) {
   /* The page's hook in miniature: Renew goes through renewContract, as useClubManager's renew does. */
   function Host() {
     const [c, setC] = useState<CareerState>(c0);
-    g.renew.mockImplementation((id: string) => setC(prev => { const next = renewContract(prev, id) ?? prev; renewed.push(next); return next; }));
+    g.renew.mockImplementation((id: string, years?: number) => setC(prev => { const next = renewContract(prev, id, years) ?? prev; renewed.push(next); return next; }));
     return <ClubManagerSeasonSummary sm={sm} c={c} g={g} />;
   }
   const view = render(<Host />);
@@ -43,6 +43,16 @@ const rowOf = (root: HTMLElement, c0: CareerState, id: string) => {
 };
 
 describe('Round 1597: no deal ends unseen', () => {
+  it('keeps the selected renewal length when the summer deducts one season', () => {
+    const { view, three, c0, renewed } = setup();
+    const target = c0.squad.find(p => p.id === three[0])!;
+    const row = rowOf(view.container, c0, target.id);
+    fireEvent.change(view.getByLabelText(`Contract length for ${target.name}`), { target: { value: '3' } });
+    fireEvent.click(row.querySelector('[data-cm-deal-renew]')!);
+    expect(renewed[0].squad.find(p => p.id === target.id)?.contractYears).toBe(3);
+    const next = startNextSeason(renewed[0]);
+    expect(next.squad.find(p => p.id === target.id)?.contractYears).toBe(2);
+  });
   it('lists the three final year men and keeps Continue shut', () => {
     const { view } = setup();
     expect(rows(view.container)).toHaveLength(3);

@@ -31,7 +31,8 @@ let cases = 0;
 async function check(handler, player, row, col, expected, { cache = {}, provider = null } = {}) {
   const reads = [], writes = [];
   let serve, calls = 0;
-  const key = [player, row, col].join('|').toLowerCase();
+  const fold = text => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const key = fold([player, row, col].join('|'));
   const sb = { from(table) {
     const filter = {};
     const query = {
@@ -50,6 +51,14 @@ async function check(handler, player, row, col, expected, { cache = {}, provider
       },
       then(ok, fail) {
         assert.equal(table, 'soccer_player_club_stints');
+        const local = {
+          'carlos tevez': ['CA Boca Juniors', 'Manchester City', 'Juventus FC'],
+          'julian alvarez': ['CA River Plate', 'Manchester City', 'Atlético de Madrid'],
+          'other player': ['CA River Plate', 'Manchester City'],
+        }[filter.name_folded];
+        if (local) return Promise.resolve({ data: local.map(club => ({
+          player_name: player, nationality: 'Argentina', club, debut_year: 2019,
+        })), error: null }).then(ok, fail);
         const records = pairs.filter(([name]) => name.toLowerCase() === filter.name_folded)
           .map(([player_name, , , club, nationality]) => ({ player_name, club, nationality }));
         return Promise.resolve({ data: records, error: null }).then(ok, fail);
@@ -81,6 +90,28 @@ if (archived) {
   for (const [name, row, col] of pairs) {
     for (const [a, b] of [[row, col], [col, row]]) await check(actual, name, a, b, ['yes', [], [], 0], oldPoison);
   }
+  const union = 'Played for Boca Juniors or River Plate';
+  const english = 'Played in the Premier League';
+  for (const [player, other] of [['Carlos Tévez', 'Played in Serie A'], ['Julián Álvarez', 'Played in La Liga']]) {
+    const stale = { cache: { [standard]: { valid: false, reason: player + ' does not satisfy "' + union + '".' } } };
+    for (const [a, b] of [[union, english], [english, union], [union, other]]) {
+      await check(actual, player, a, b, ['yes', [standard], [[standard, true]], 0], stale);
+    }
+  }
+  await check(actual, 'Other Player', union, english, ['retry', [standard], [], 1]);
+  // Ordinary cells also need a well-formed verdict. The records are
+  // insufficient here, so malformed hits must fall through to the provider.
+  for (const bad of [{}, { valid: 'false', fullName: 'Other Player' }, { valid: 1 },
+    { valid: true }, { valid: true, fullName: ' ' }, { valid: false, reason: {} },
+    { valid: false, error: 'busy' }, { valid: true, fullName: 'Other Player', unverified: true },
+    { valid: false, exhausted: true }, { valid: true, fullName: ['Other Player'] }]) {
+    await check(actual, 'Other Player', union, english, ['retry', [standard], [], 1], { provider: bad });
+    await check(actual, 'Other Player', union, english, ['yes', [standard], [[standard, true]], 1],
+      { cache: { [standard]: bad }, provider: { valid: true, fullName: 'Other Player' } });
+  }
+  await check(actual, 'Other Player', union, english, ['no', [standard], [[standard, false]], 1], { provider: { valid: false } });
+  await check(actual, 'Other Player', union, english, ['retry', [standard], [], 1], { provider: { valid: true, fullName: 'Ax' } });
+  await check(actual, 'Carlos Tévez', 'Played for River Plate', english, oldFailure);
   const [name, coach] = pairs[0];
   const club = 'Played for Manchester City';
   for (const old of [cachedYes, cachedNo]) {

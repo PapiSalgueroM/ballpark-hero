@@ -1,3 +1,6 @@
+import { OverallBreakdown } from "@/components/soccer-career/OverallBreakdown";
+import { ClubCupReport } from '@/components/soccer-career/ClubCupReport';
+import { LastSummer, OfferCupRoute, TournamentRoutes } from '@/components/soccer-career/TournamentRoutes';
 import { SoccerTransferNoticeTarget } from "@/components/BrokenSaveRestore";
 import { SoccerCareerFrame } from "@/components/soccer-career/SoccerCareerFrame";
 import { CentreMountBoundary, keepTabInside, completedRecordsStorage, SaveMovedNotice, useSoccerPastCareers } from "@/components/soccer-career/SoccerCareerOverlays";
@@ -31,10 +34,10 @@ import {
   type SocialMediaAction, type SponsorshipTier,
   type MoralDilemma, type MoralDilemmaChoice,
   initCareer, advanceYouthYear, acceptOffer, advanceProSeason,
-  canOfferShieldKick, canRecoverPendingShieldKick, readPendingShieldKick, resolvePendingShieldKick,
+  canOfferShieldKick, openingKickCompetition, canRecoverPendingShieldKick, readPendingShieldKick, resolvePendingShieldKick,
   canOfferContinentalFinal, canRecoverPendingContinentalFinal, readPendingContinentalFinal,
   resolvePendingContinentalFinal, readContinentalFinalKick,
-  advanceCareerPlayedLeague, canOfferPlayedLeague, readPendingPlayedLeague, type PlayedCareerAction,
+  advanceCareerPlayedLeague, canOfferPlayedLeague, careerPlayedDivision, readPendingPlayedLeague, type PlayedCareerAction,
   setCupFirstRotation,
   dismissSummary, stayAtClub, signExtension, requestTransferDecision, applyEventChoice,
   dismissDebut, dismissWorldCup, retireFromInternational, dismissRivalryEvent,
@@ -50,7 +53,7 @@ import {
   SOCIAL_MEDIA_ACTIONS, SPONSORSHIP_TIERS, SOCCER_COVER,
   dismissAppealResult,
   generateShareText, getYouthAcademyClub,
-  getCareerTotals, calcOverall, formatWage, formatNetWorth, formatFollowers,
+  getCareerTotals, calcOverall, effectivePotential, formatWage, formatNetWorth, formatFollowers,
   FALLBACK_CLUBS,
   answerPhoneText, unreadPhoneCount,
   applyTrainingResult, trainingAvailable, type TrainingDrill,
@@ -59,9 +62,8 @@ import {
   acceptLoan, projectLeagueApps,
   nextSeasonYear, managerNextSeasonYear,
 } from "@/lib/soccerCareerEngine";
-import type { FirstStageStage } from "@/lib/soccerCareerContinental";
 import { DugoutTableBlock } from "@/components/soccer-career/DugoutTableBlock";
-import { loadOwnerTail } from "@/lib/soccerOwnerGate";
+import { loadOwnerTail, ownerTail } from "@/lib/soccerOwnerGate";
 import { careerBeforeBallonDorReveal, revealBallonDorResult, ballonDorAwaitingReveal } from "@/lib/soccerAwardReveal";
 import { readChampionshipPromotion, readLeagueWorldSeason } from "@/lib/soccerCareerLeagueWorld";
 import { readNationsLeagueCampaign, wonNationsLeague } from "@/lib/soccerNationsLeague";
@@ -96,14 +98,18 @@ import { localizeMoney as money, localizeMoneyGrouped as moneyLine, CURRENCIES, 
 /* Round 262: the squad you are actually in. Display only, and it renders
    nothing at all when we have no honest answer for that club and season. */
 import { depthChart, GROUP_LABEL } from "@/lib/soccerClubSquad";
+import { PlayerAgentPanel } from "@/components/soccer-career/PlayerAgentPanel";
+import { ClubWageReview } from "@/components/soccer-career/ClubWageReview";
 import { SquadTile } from "@/components/soccer-career/SquadTile";
 import { ChampionshipPromotionPanel } from '@/components/soccer-career/ChampionshipPromotionPanel';
 import { ReducedRolePlanNote, ReducedRoleSeasonNote } from "@/components/soccer-career/ReducedRoleNote";
 import { personalGoalMilestone } from "@/lib/soccerCareerMilestone";
+import { recordedClubGoals } from "@/lib/soccerCareerClubGoals";
 import PressRoomTile from "@/components/soccer-career/PressRoomTile";
 import type { TrophyCategory } from "@/components/soccer-career/TrophyCabinet";
 import { CareerRecordsTile } from '@/components/soccer-career/CareerRecordsTile';
 import { SeasonAmbitionTile, SeasonAmbitionResult } from '@/components/soccer-career/SeasonAmbitionTile';
+import { DevelopmentReview } from '@/components/soccer-career/CareerGrowthForecast';
 import { PreseasonPlanTile, PreseasonPlanResult } from '@/components/soccer-career/PreseasonPlanTile';
 import { CareerMentorTile } from '@/components/soccer-career/CareerMentorTile';
 import { coachingStartChoices, type CoachingStartQuote } from '@/lib/soccerCareerCoachingStart';
@@ -133,6 +139,7 @@ import {
 import { seasonFamilySummary, type SeasonFamilyContext } from "@/lib/seasonFamilySummary";
 import PlayerAvatar from "@/components/soccer-career/PlayerAvatar";
 import { Confetti } from "@/components/soccer-career/CareerFx";
+import { BallonVoteHistory, BallonVoteReview } from "@/components/soccer-career/BallonVoteReview";
 import { AwardsNightCard, SpeechChoices, SpokenSpeech } from "@/components/career/AwardsNightCard";
 import { availableSpeeches, givenSpeechOf } from "@/lib/careerAwardsNight";
 import { CelebrationStyles, revealDelay } from "@/components/club-manager/Celebration";
@@ -145,7 +152,9 @@ import { AcademyInvitations } from "@/components/soccer-career/AcademyInvitation
 import { InternationalReturnCard } from "@/components/soccer-career/InternationalReturnCard";
 import { internationalReturnEligibility, makeInternationallyAvailable } from "@/lib/soccerInternationalReturn";
 import { savedAcademyReport, academyFocusOf, academyPlacementOf, hasFirstTeamPlacement, PLACEMENT_SENIOR_GAMES, PLACEMENT_YOUTH_GAMES, withAcademyFocus, withFirstTeamTraining, type AcademyFocus } from "@/lib/soccerCareerAcademy";
-import { heatLabel } from "@/lib/soccerCareerCorruption";
+import { playYouthInternational } from "@/lib/soccerCareerYouth";
+import { YouthInternationals } from "@/components/soccer-career/YouthInternationals";
+import { declinesShadyOffers, discloseOffFieldIncome, disclosureQuote, heatLabel, setShadyOfferFilter } from "@/lib/soccerCareerCorruption";
 import ShareButtons from "@/components/game/ShareButtons";
 import { FlagImg, FlagFromEmoji, TextWithFlags } from "@/components/FlagImg";
 import { shareResult } from "@/lib/share";
@@ -153,7 +162,7 @@ import { topInset, useRevealScroll } from "@/hooks/useRevealScroll";
 import { saveFence } from '@/lib/saveFence';
 import { browserStorage, SET_ASIDE_SLOT_KEY } from '@/lib/brokenSaveRecovery';
 import { keepSoccerCareerBeforeImage } from '@/lib/soccerCareerMigration';
-import { readSoccerCareerSavedAt, recordSoccerCareerSavedAt } from '@/lib/soccerCareerSaveReceipt';
+import { startCareerVisit, recordSoccerCareerSavedAt } from '@/lib/soccerCareerSaveReceipt';
 import { keepSoccerCareerCheckpoint } from '@/lib/soccerCareerCheckpoint';
 import { holdPendingSave } from '@/lib/safeStorage';
 import { useSaveFenceWatch } from '@/hooks/useSaveFenceWatch';
@@ -161,6 +170,9 @@ import { useArrivalTop } from '@/hooks/useArrivalTop';
 import { TournamentCard, InternationalHistoryTile } from "@/components/soccer-career/InternationalPanel";
 import { beatStyle, debutMomentKey, legacyMomentKey, rivalryMomentKey, settleLoadedMoments, useCareerMoment } from "@/components/soccer-career/careerMoments";
 import { decodeSoccerCareerSave, isSoccerCareerSave, isSavedClubVerdictOffer, offersInIncompleteWindow, serializeSoccerCareerSave, SOCCER_CAREER_SAVE_VERSION, UnsupportedSoccerCareerSaveVersion } from '@/lib/soccerCareerSave';
+import type { SoccerProgressStep } from '@/lib/soccerProgressSummary';
+import { registerSoccerProgressReport } from '@/lib/reportContext';
+import { emptyDecision, needsDecisionCopy, optionalLoans, recoverEmptyDecision, soccerProgressReport } from '@/lib/soccerDecisionRecovery';
 import { reloadToRetryChunk } from '@/lib/freshBuild';
 import { readSeasonMoments } from '@/lib/season/momentsSave';
 /* Round 1045: the Season Centre loads only when a person presses for it, and
@@ -305,74 +317,8 @@ export function CareerStatsCard({ career, totals, onDerbyHistory }: { career: Pi
   </div>;
 }
 
-/* ─── Round 972: the first stage on the cup card ───
-   The group stage (or the league phase) that now comes before the knockouts:
-   where my club finished, the table of four, and the nights behind a fold so
-   the card stays a small tile. Highlighting reads the stage's own row, not the
-   current club, because the card can outlive a summer move. */
-const stageOrdinal = (n: number): string => {
-  const v = n % 100;
-  const suffix = v >= 11 && v <= 13 ? "th" : n % 10 === 1 ? "st" : n % 10 === 2 ? "nd" : n % 10 === 3 ? "rd" : "th";
-  return `${n}${suffix}`;
-};
-
-function FirstStageBlock({ stage }: { stage: FirstStageStage }) {
-  const mine = stage.myRow.club;
-  return (
-    <div className="space-y-1">
-      <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-muted-foreground">
-        <span>{stage.label}</span>
-        <span className="font-bold text-foreground">{stageOrdinal(stage.position)} of {stage.of}</span>
-      </div>
-      {stage.table ? (
-        <div className="rounded-lg bg-muted/20 px-2 py-1">
-          {stage.table.map((r, i) => (
-            <div key={r.club} className={`flex items-center text-[11px] py-0.5 ${r.club === mine ? "font-bold text-foreground" : "text-muted-foreground"}`}>
-              <span className="w-4 shrink-0">{i + 1}</span>
-              <span className="flex-1 truncate">{r.club}</span>
-              <span className="w-12 text-right shrink-0">{r.w}-{r.d}-{r.l}</span>
-              <span className="w-8 text-right shrink-0">{r.gf - r.ga > 0 ? "+" : ""}{r.gf - r.ga}</span>
-              <span className="w-8 text-right shrink-0">{r.pts}</span>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div className="rounded-lg bg-muted/20 px-3 py-1.5 text-[11px] text-muted-foreground">
-          <span className="font-bold text-foreground">{stage.myRow.w}-{stage.myRow.d}-{stage.myRow.l}, {stage.myRow.pts} pts</span>
-          {stage.cutoffs && <> · 8th had {stage.cutoffs.direct} pts, 24th had {stage.cutoffs.playoff}</>}
-        </div>
-      )}
-      <details className="text-[11px]">
-        <summary className="cursor-pointer text-muted-foreground">All {stage.games.length} games</summary>
-        <div className="space-y-0.5 pt-1">
-          {stage.games.map(g => (
-            <div key={g.matchday} className="flex items-center justify-between bg-muted/10 rounded px-2 py-0.5">
-              <span className="text-[10px] text-muted-foreground w-9 shrink-0">MD{g.matchday}</span>
-              <span className="truncate flex-1">{g.home ? "vs" : "at"} {g.opponent}</span>
-              <span className="font-black shrink-0 mx-2">{g.goalsFor}-{g.goalsAgainst}</span>
-              <span className={`text-[10px] w-3 shrink-0 ${g.goalsFor > g.goalsAgainst ? "text-emerald-400" : g.goalsFor < g.goalsAgainst ? "text-red-400" : "text-muted-foreground"}`}>
-                {g.goalsFor > g.goalsAgainst ? "W" : g.goalsFor < g.goalsAgainst ? "L" : "D"}
-              </span>
-            </div>
-          ))}
-        </div>
-      </details>
-      {stage.runnerUpOut && (
-        <div className="text-[10px] text-center text-muted-foreground">Second, but not one of the two best runners-up, so out.</div>
-      )}
-      <div className="text-[10px] text-muted-foreground">{stage.footnote}</div>
-    </div>
-  );
-}
-
-/** What the card says when the run ended before the knockouts. */
-const cupResultLabel = (result: string): string =>
-  result === "Group Stage" ? "Out in the group stage" :
-  result === "League Phase" ? "Out in the league phase" :
-  result === "Play-off" ? "Out in the knockout play-off" : result;
-
 /* ─── Timeline Entry ─── */
-function TimelineEntry({ season, position, isCurrent, isLast, shieldWin = false, germanSupercupWin = false }: { season: SeasonRecord; position: string; isCurrent: boolean; isLast: boolean; shieldWin?: boolean; germanSupercupWin?: boolean }) {
+function TimelineEntry({ season, goals, position, isCurrent, isLast, shieldWin = false, germanSupercupWin = false }: { season: SeasonRecord; goals: number; position: string; isCurrent: boolean; isLast: boolean; shieldWin?: boolean; germanSupercupWin?: boolean }) {
   const label = season.type === "youth" ? "A" : season.type === "retired" ? "R" : null;
   const trophies = [season.leagueTitle && "🏆", season.domesticCup && "🏆", season.championsLeague && "⭐", season.clubCupTitle && "⭐", season.worldCup && "🌍", season.continentalCup && "🌐", wonNationsLeague(season) && "🏆", wonClubWorldCup(season) && "🏆", shieldWin && "🛡️", germanSupercupWin && "🛡️", season.ballonDor && "🏅"].filter(Boolean);
   const finish = season.type === "playing" ? readLeagueFinish(season) : null;
@@ -382,7 +328,7 @@ function TimelineEntry({ season, position, isCurrent, isLast, shieldWin = false,
      kept simply shows none. The stats are the ones this position keeps. */
   const rated = season.type === "playing" ? readMatchRating(season) : null;
   const playedAt = rated !== null ? readOvr(season.ovr) : null;
-  const statLine = season.type === "playing" ? soccerRatingRows([season], position)[0]?.stats ?? [] : [];
+  const statLine = season.type === "playing" ? soccerRatingRows([{ ...season, goals }], position)[0]?.stats ?? [] : [];
 
   return (
     <div className={`relative flex items-start gap-3 py-2 px-3 rounded-lg transition-colors ${isCurrent ? 'bg-emerald-500/15 border border-emerald-500/30' : ''}`} data-timeline-season={season.year}>
@@ -510,6 +456,7 @@ function OfferCard({ offer, onAccept, career }: { offer: ContractOffer; onAccept
       {review.wageDelta !== null && review.wageDelta < 0 && <div className="text-xs text-amber-400">Lower weekly wage than your current deal</div>}
       {review.loyaltyQuote && <p data-loyalty-offer className="text-xs text-emerald-400">Loyalty deal: {moneyLine('€' + review.loyaltyQuote.bonusEuros.toLocaleString('en-US'))} after {review.loyaltyQuote.years} recorded contract seasons. Leaving early forfeits it.</p>}
       {review.loyaltyForfeitEuros && <p data-loyalty-forfeit className="text-xs text-amber-400">A permanent move here forfeits {moneyLine('€' + review.loyaltyForfeitEuros.toLocaleString('en-US'))} of unpaid loyalty pay.</p>}
+      <OfferCupRoute career={career} club={offer.club} />
       {career && <OfferFitLine offer={offer} career={career} />}
       <Suspense fallback={<div role="status" data-offer-review-loading className="flex h-11 items-center justify-center rounded-lg border border-border text-sm text-muted-foreground">Opening contract review...</div>}>
         <SoccerOfferReview club={offer.club.name} review={review} onAccept={onAccept} placementTerms={placementTerms} />
@@ -581,7 +528,7 @@ function NewspaperCard({ articles, seasonKey, onContinue, continueRef }: { artic
 }
 
 /* ─── Season Summary Card ─── */
-function SeasonSummaryCard({ season, position, onContinue, continueRef, appearance, leagueOf, world, familyContext, goalMilestone, coachRepair, shieldWin = false, germanSupercupWin = false }: { season: SeasonRecord; position: string; onContinue: () => void; continueRef: React.RefObject<HTMLButtonElement>; appearance?: PlayerAppearance | null; leagueOf?: { key: string; name: string } | null; world?: WorldSeason | null; familyContext?: SeasonFamilyContext; goalMilestone?: ReturnType<typeof personalGoalMilestone>; coachRepair?: CoachPromiseRepairView | null; shieldWin?: boolean; germanSupercupWin?: boolean }) {
+function SeasonSummaryCard({ season, goals, position, onContinue, continueRef, appearance, leagueOf, world, familyContext, goalMilestone, coachRepair, shieldWin = false, germanSupercupWin = false }: { season: SeasonRecord; goals: number; position: string; onContinue: () => void; continueRef: React.RefObject<HTMLButtonElement>; appearance?: PlayerAppearance | null; leagueOf?: { key: string; name: string } | null; world?: WorldSeason | null; familyContext?: SeasonFamilyContext; goalMilestone?: ReturnType<typeof personalGoalMilestone>; coachRepair?: CoachPromiseRepairView | null; shieldWin?: boolean; germanSupercupWin?: boolean }) {
   /* Round 1037: the finish is printed in the league the club was in that
      season (finishLeague), the phone's world is read by its key */
   const playedWorld = readLeagueWorldSeason(season);
@@ -603,7 +550,7 @@ function SeasonSummaryCard({ season, position, onContinue, continueRef, appearan
      in the league that season */
   const champion = crowned && league && (playedWorld ? playedWorld.members.includes(crowned) : namedInLeague(crowned, league, season.year)) ? crowned : null;
   const celebration = appearance ? getCelebration(appearance.celebration) : null;
-  const familySummary = appearance?.celebration === "cradle" ? seasonFamilySummary(season, familyContext) : null;
+  const familySummary = appearance?.celebration === "cradle" ? seasonFamilySummary({ year: season.year, goals }, familyContext) : null;
   const summaryRating = readMatchRating(season);
   const summaryOvr = summaryRating !== null ? readOvr(season.ovr) : null;
   const path = readSeasonRatingPath(season.ratingPath);
@@ -633,7 +580,7 @@ function SeasonSummaryCard({ season, position, onContinue, continueRef, appearan
           <div className="text-[10px] text-muted-foreground">Apps</div>
         </div>
         <div className="text-center bg-muted/20 rounded-lg p-2">
-          <div className="text-xl font-black tabular-nums">{isGK ? season.cleanSheets : season.goals}</div>
+          <div className="text-xl font-black tabular-nums">{isGK ? season.cleanSheets : goals}</div>
           <div className="text-[10px] text-muted-foreground">{isGK ? "Clean Sheets" : "Goals"}</div>
         </div>
         <div className="text-center bg-muted/20 rounded-lg p-2">
@@ -675,6 +622,7 @@ function SeasonSummaryCard({ season, position, onContinue, continueRef, appearan
       {/* Round 1041: a cup run that ended early, one line; nothing on old saves. */}
       <SeasonCupExitLine season={season} />
       <SeasonAmbitionResult season={season} />
+      <DevelopmentReview season={season} />
       <PreseasonPlanResult season={season} />
       {typeof cornerReport === 'string' && <p data-corner-duty-result className="rounded-lg bg-muted/20 p-3 text-sm">{cornerReport}</p>}
       <CupFirstSeasonReview season={season} />
@@ -695,14 +643,14 @@ function SeasonSummaryCard({ season, position, onContinue, continueRef, appearan
         </div>
       )}
 
-      {celebration && !isGK && season.goals > 0 && (
+      {celebration && !isGK && goals > 0 && (
         <p data-summary-celebration className="text-[11px] text-muted-foreground text-center leading-snug animate-fade-in">
           {/* Round 129: "7 times this season you rip off toward the corner flag"
               was the shape he flagged. Goals are the thing being counted, so
               count goals, and let the celebration finish the sentence. */}
-          {celebration.emoji} {familySummary ?? (season.goals === 1
+          {celebration.emoji} {familySummary ?? (goals === 1
             ? <>One goal this season, and you {celebration.line}.</>
-            : <>{season.goals} goals this season, and every one of them you {celebration.line}.</>)}
+            : <>{goals} goals this season, and every one of them you {celebration.line}.</>)}
         </p>
       )}
 
@@ -802,7 +750,13 @@ export function getCreationSupport(): CareerCreationSupport {
 
 export function startSoccerCareer(draft: SoccerCareerDraft): CareerState {
   const { playerName, nationality, position, era, stats, overall, startYear, clubs, appearance, potential, physique, attrShape, academyPreview } = draft;
-  const career = initCareer(playerName, nationality, position, era, stats, overall, startYear, clubs, appearance, potential, physique, attrShape, academyPreview);
+  // Only the early academy opts in. Keep the original constructor call
+  // for the standard and historical entry paths.
+  const startAge: [13?] = draft.academyStartAge === 13 ? [13] : [];
+  const career = initCareer(playerName, nationality, position, era, stats, overall, startYear, clubs,
+    appearance, potential, physique, attrShape, academyPreview, ...startAge);
+  career.growthCurveVersion = 1;
+  if (draft.competitiveAwards) career.competitiveAwards = true;
   if (draft.preferPlayedLeague) career.preferPlayedLeague = true;
   if (startYear >= 2025) {
     career.playedLeaguePreparation = PLAYED_LEAGUE_PREPARATION;
@@ -849,7 +803,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
       /* Round 985: a moment this save already holds was seen; it never replays.
          Its own try, so an odd save can only cost a moment, never the save. */
       try { settleLoadedMoments(loaded); } catch { /* the card plays; nothing else changes */ }
-      return { career: loaded, invalid: false, raw: saved, needsMigration: version < SOCCER_CAREER_SAVE_VERSION };
+      return { career: loaded, invalid: false, raw: saved, needsMigration: version < SOCCER_CAREER_SAVE_VERSION || needsDecisionCopy(loaded) };
     } catch (error) {
       return { career: null, invalid: true, raw: saved, unsupported: error instanceof UnsupportedSoccerCareerSaveVersion };
     }
@@ -857,6 +811,8 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
   const [career, setCareer] = useState<CareerState | null>(restoredSave.career);
   const expectedRaw = useRef(restoredSave.raw);
   const lastSavedCounts = useRef(savedSeasonCounts(restoredSave.career));
+  const initialVisit = useMemo(() => restoredSave.career ? startCareerVisit(restoredSave.career) : null, [restoredSave]);
+  const visitStart = useRef(initialVisit);
   const pendingMigration = useRef(restoredSave.needsMigration ?? false);
   const [migrationCopyFailed, setMigrationCopyFailed] = useState(false);
   const agentReviewAttempt = useRef<CareerState | null>(null);
@@ -868,9 +824,12 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
   // Round 81: the training ground overlay
   const [trainingOpen, setTrainingOpen] = useState(false);
   const trainingTriggerRef = useRef<HTMLButtonElement>(null);
+  const trainingReturn = useRef<HTMLButtonElement | null>(null);
   const closeTraining = () => {
     setTrainingOpen(false);
-    queueMicrotask(() => trainingTriggerRef.current?.focus({ preventScroll: true }));
+    const origin = trainingReturn.current;
+    trainingReturn.current = null;
+    queueMicrotask(() => (origin?.isConnected ? origin : trainingTriggerRef.current)?.focus({ preventScroll: true }));
   };
   const [showNewCareerConfirm, setShowNewCareerConfirm] = useState(false);
   const acknowledgedCareer = useRef<CareerSaveAcknowledgement | null>(null);
@@ -1029,9 +988,11 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
       if (storage) keepSoccerCareerCheckpoint(storage, saveKey, previousRaw, writtenRaw);
     }
     lastSavedCounts.current = savedCounts;
-    if (writtenRaw !== previousRaw || !readSoccerCareerSavedAt(localStorage, saveKey, writtenRaw)) {
-      recordSoccerCareerSavedAt(localStorage, saveKey, writtenRaw);
-    }
+    // Opening a slot can migrate or repair it. Count new play only after
+    // creating the career or changing its state, once the write is verified.
+    const played = visitStart.current && (career !== restoredSave.career || restoredSave.raw === null)
+      ? { start: visitStart.current, career } : undefined;
+    recordSoccerCareerSavedAt(localStorage, saveKey, writtenRaw, new Date(), { original: previousRaw, played });
     setSaveFailed(false);
     if (career.retired === true && career.phase === 'retired') {
       const totals = getCareerTotals(career.seasons);
@@ -1049,8 +1010,27 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
         : { status: 'blocked', reason: 'unsupported-record' });
     } else setRecordOutcome(null);
     return ack;
-  }, [career, saveKey, sourceIsCurrent, checkSaveMoved]);
+  }, [career, saveKey, sourceIsCurrent, checkSaveMoved, restoredSave]);
+  // An optional report can name the most recent progression step attempted
+  // on this visit. This is transient and independent of the player's save.
+  const lastStep = useRef<SoccerProgressStep | null>(null);
   const [admittedSave, setAdmittedSave] = useState(false);
+  const retryLeagueSave = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (playedLeague && saveFailed && !saveMoved) {
+      retryLeagueSave.current?.focus({ preventScroll: true });
+      retryLeagueSave.current?.scrollIntoView?.({ block: 'center' });
+    }
+  }, [playedLeague, saveFailed, saveMoved]);
+  useLayoutEffect(() => {
+    if (!career) return;
+    return registerSoccerProgressReport(() => ({
+      ...soccerProgressReport(career,
+        saveMoved ? 'moved' : migrationCopyFailed ? 'backup failed' : saveFailed ? 'write failed' : admittedSave ? 'ready' : 'loading',
+        clubs.length > 0),
+      ...(lastStep.current && { lastStep: lastStep.current }),
+    }));
+  }, [career, saveMoved, migrationCopyFailed, saveFailed, admittedSave, clubs.length]);
   useEffect(() => { setAdmittedSave(!!saveCurrentCareer()); }, [saveCurrentCareer]);
   useEffect(() => {
     if (career && saveFailed && !saveMoved) {
@@ -1098,7 +1078,10 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
   const handleBeginCareer = (draft: SoccerCareerDraft) => {
     setSaveError(false);
     setArrivalCount(n => n + 1);
-    setCareer(startSoccerCareer(draft));
+    lastStep.current = null;
+    const started = startSoccerCareer(draft);
+    visitStart.current = startCareerVisit(started);
+    setCareer(started);
   };
 
   /* Round 1047: the stars from this season's Season Centre moments bank before
@@ -1147,14 +1130,19 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     recordActivity('/soccer-career');
     recordStreakDay('/soccer-career');
   };
-  const handleNextSeason = () => advanceSeason('fast');
+  const handleNextSeason = () => {
+    lastStep.current = 'fast';
+    return advanceSeason('fast');
+  };
   const handlePlayShieldKick = () => {
     if (!career || !canOfferShieldKick(career) || matchDecisionPress.current === career || saveMoved || saveFailed) return;
     matchDecisionPress.current = career;
+    lastStep.current = 'shield';
     advanceSeason('shield');
   };
   const handleResolveShieldKick = (id: string | null, choice: ShieldKickDirection | 'fast') => {
     if (!career || matchDecisionPress.current === career || saveMoved || saveFailed) return;
+    lastStep.current = 'shieldStep';
     const next = resolvePendingShieldKick(career, clubs, id, choice);
     if (next === career) return;
     matchDecisionPress.current = career;
@@ -1164,6 +1152,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
   const handlePlayContinentalFinal = () => {
     if (!career || !canOfferContinentalFinal(career) || matchDecisionPress.current === career || saveMoved || saveFailed || checkSaveMoved()) return;
     matchDecisionPress.current = career;
+    lastStep.current = 'continental';
     advanceSeason('continental');
   };
   const handleResolveContinentalFinal = (id: string | null, choice: ContinentalFinalDirection | 'fast') => {
@@ -1171,6 +1160,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     const saved = acknowledgedCareer.current;
     if (!saved || saved.career !== career) return;
     if (!sourceIsCurrent(saved)) { setRawMoved(true); return; }
+    lastStep.current = 'finalStep';
     const next = resolvePendingContinentalFinal(career, clubs, id, choice);
     if (next === career) return;
     matchDecisionPress.current = career;
@@ -1185,6 +1175,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     if (!sourceIsCurrent(saved)) { setRawMoved(true); return; }
     matchDecisionPress.current = career;
     mainRef.current?.focus({ preventScroll: true });
+    lastStep.current = 'league';
     advanceSeason('league');
   };
 
@@ -1193,6 +1184,8 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     const saved = acknowledgedCareer.current;
     if (!saved || saved.career !== career) return;
     if (!sourceIsCurrent(saved)) { setRawMoved(true); return; }
+    lastStep.current = action.kind === 'kickoff' ? 'kickoff' : action.kind === 'match-call' ? 'matchCall'
+      : action.kind === 'whistle' ? 'whistle' : 'leagueStep';
     const next = advanceCareerPlayedLeague(career, clubs, action);
     if (next === career) return;
     matchDecisionPress.current = career;
@@ -1204,11 +1197,27 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
      is still to be played; dropping it removes the field from the save. */
   const handleAcademyFocus = (focus: AcademyFocus | null) => {
     if (!career || career.phase !== "youth") return;
+    lastStep.current = 'academy';
     setCareer(withAcademyFocus(career, focus));
+  };
+
+  const handleRecoverDecision = () => {
+    if (!career || saveMoved || saveFailed || checkSaveMoved()) return;
+    const saved = acknowledgedCareer.current;
+    if (!saved || saved.career !== career) return;
+    if (!sourceIsCurrent(saved)) { setRawMoved(true); return; }
+    lastStep.current = 'recover';
+    const next = recoverEmptyDecision(career, clubs);
+    if (next === career) {
+      toast.error("This decision could not be restored. Check Career saves for an earlier copy.", PAGE_TOAST);
+      return;
+    }
+    setCareer(prev => prev === career ? next : prev);
   };
 
   const handleAcceptOffer = (offer: ContractOffer) => {
     if (!career) return;
+    lastStep.current = 'contract';
     const next = acceptOffer(career, offer);
     if (next === career) return;
     setCareer(next);
@@ -1219,16 +1228,19 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
 
   const handleDismissSummary = () => {
     if (!career) return;
+    lastStep.current = 'summary';
     stepWithMomentsBanked(c => dismissSummary(c, clubs));
   };
 
   const handleDismissNewspaper = () => {
     if (!career) return;
+    lastStep.current = 'headlines';
     setCareer(dismissNewspaper(career));
   };
 
   const handleStay = () => {
     if (!career) return;
+    lastStep.current = 'stay';
     setCareer(stayAtClub(career));
     /* Release AQ: on the card for a move the club arranged he is already at
        the new club and Continue is the only button, so "Staying at" plus the
@@ -1239,6 +1251,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
 
   const onAcceptLoan = (offer: ContractOffer) => {
     if (!career) return;
+    lastStep.current = 'loan';
     const next = acceptLoan(career, offer);
     setCareer(next);
     /* Round 530 review: test the MOVE, not object identity. acceptLoan opens
@@ -1258,6 +1271,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
 
   const handleSignExtension = () => {
     if (!career) return;
+    lastStep.current = 'extend';
     const next = signExtension(career);
     setCareer(next);
     setSignedNote({ kind: "extension", club: next.currentClub, years: next.contractYearsLeft, wage: next.weeklyWage, forCareer: next });
@@ -1270,7 +1284,13 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
       if (transferRequestInFlight.current === career) return;
       transferRequestInFlight.current = career;
     }
+    lastStep.current = 'request';
     const next = requestTransferDecision(career, clubs);
+    if (next === career) {
+      transferRequestInFlight.current = null;
+      toast.error("No request sent. Check your transfer search or choose another option in this window.", PAGE_TOAST);
+      return;
+    }
     if (next.phase === "playing" && !next.transferSituation) {
       toast.error("No clubs are interested right now. You must stay.", PAGE_TOAST);
     }
@@ -1299,6 +1319,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
   const answerEvent = (pressed: CareerState, choiceIndex: number) => {
     const event = pressed.pendingEvents[0];
     if (!event) return;
+    lastStep.current = 'event';
     const result = applyEventChoice(pressed, choiceIndex, clubs);
     setCareer(result);
     if (isSoccerDeckId(event.id)) {
@@ -1320,6 +1341,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     if (press.failed && reloadToRetryChunk()) return;
     const pressed = career;
     press.at = pressed;
+    lastStep.current = 'cardLoading';
     const waiting = toast.loading('Loading this card...', PAGE_TOAST);
     const late = new Promise<'late'>(done => setTimeout(done, DECK_WAIT_MS, 'late'));
     void Promise.race([loadSoccerDeck().then(() => 'ready' as const, () => 'failed' as const), late]).then(outcome => {
@@ -1327,12 +1349,16 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
       if (press.at === pressed) press.at = null;
       press.failed = outcome === 'failed';
       if (outcome === 'ready') { const now = careerNow.current; if (now?.pendingEvents[0]?.id === event.id) answerEvent(now, choiceIndex); return; }
+      if (lastStep.current === 'cardLoading' && careerNow.current === pressed) {
+        lastStep.current = press.failed ? 'cardFailed' : 'cardLate';
+      }
       toast.error(press.failed ? 'This card could not load. Tap again to retry.' : 'Still loading. Tap again in a moment.', PAGE_TOAST);
     });
   };
 
   const handleDismissDebut = () => {
     if (!career) return;
+    lastStep.current = 'debut';
     setCareer(dismissDebut(career, clubs));
   };
 
@@ -1340,11 +1366,13 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
      up to show what it did; Continue is handleDismissWorldCup. */
   const handleWorldCupSpeech = (choice: WorldCupSpeechChoice) => {
     if (!career) return;
+    lastStep.current = 'tournament';
     setCareer(giveWorldCupSpeech(career, choice));
   };
 
   const handleDismissWorldCup = () => {
     if (!career) return;
+    lastStep.current = 'tournament';
     setCareer(dismissWorldCup(career, clubs));
   };
 
@@ -1369,22 +1397,26 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
 
   const handleDismissRivalryEvent = () => {
     if (!career) return;
+    lastStep.current = 'rivalry';
     setCareer(dismissRivalryEvent(career, clubs));
   };
 
   const handleDismissBallonDor = () => {
     if (!career) return;
+    lastStep.current = 'award';
     setCareer(dismissBallonDor(career, clubs));
   };
   /* Round 834: the speech is given on the ceremony card and the card stays up
      to show what it did; Continue is handleDismissBallonDor. */
   const handleBdorSpeech = (choice: BdorSpeechChoice) => {
     if (!career) return;
+    lastStep.current = 'award';
     setCareer(giveBdorSpeech(career, choice));
   };
 
   const handleManualRetire = () => {
     if (!career) return;
+    lastStep.current = 'retirement';
     setCareer(manualRetire(career));
   };
 
@@ -1396,6 +1428,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
      phone still lands in a manager career with a working offer feed. */
   const handlePostRetirement = async (choice: PostRetirementChoice, ownerClub?: string) => {
     if (!career) return;
+    lastStep.current = 'nextRole';
     if (choice === "manager") {
       try { await loadManagerMarket(); } catch { /* the engine says so on screen and retries */ }
     }
@@ -1411,6 +1444,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
 
   const handleAdvanceManager = () => {
     if (!career) return;
+    lastStep.current = 'manager';
     if (readManagerJobReview(career, clubs)?.enabled) { managerJobReview.advance(); return; }
     setCareer(advanceManagerSeason(career, clubs));
   };
@@ -1447,21 +1481,27 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
      the action once and hands back both the new state and the line to show,
      because asking twice would burn two draws of the money random stream and
      a hand of cards would be decided on a roll nobody ever saw. */
-  const handleMoney = useCallback((action: MoneyAction) => {
+  const handleMoney = useCallback((action: MoneyAction, language?: 'pt-BR') => {
     setCareer(prev => {
       if (!prev) return prev;
       const res = applyMoneyAction(prev, action);
       if (res.state === prev) {
-        toast.error("That one will not go through", PAGE_TOAST);
+        toast.error(language ? "Não foi possível concluir a operação." : "That one will not go through", PAGE_TOAST);
         return prev;
       }
-      if (res.toast) toast.success(res.toast, PAGE_TOAST);
+      if (language && (action.t === 'deposit' || action.t === 'withdraw' || action.t === 'buy' || action.t === 'sell')) {
+        // Use the signed amount the game recorded, including sale fees.
+        const entry = bankSummary(res.state).entries[0];
+        const label = { deposit: 'Depósito', withdraw: 'Saque', buy: 'Compra', sell: 'Venda' }[action.t];
+        toast.success(entry ? label + ' · ' + formatNetWorth(Math.abs(entry.a)) : label, PAGE_TOAST);
+      } else if (res.toast) toast.success(moneyLine(res.toast.replace(/(€[\d.]+)bn\b/g, '$1B')), PAGE_TOAST);
       return res.state;
     });
   }, []);
 
   const handleSocialMediaAction = (actionId: string) => {
     if (!career) return;
+    lastStep.current = 'social';
     const result = applySocialMediaAction(career, actionId);
     setCareer(result);
     const action = SOCIAL_MEDIA_ACTIONS.find(a => a.id === actionId);
@@ -1475,43 +1515,51 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
 
   const handleDismissSocialMedia = () => {
     if (!career) return;
+    lastStep.current = 'social';
     setCareer(dismissSocialMediaPhase(career, clubs));
   };
 
   const handleMoralDilemmaChoice = (choiceIndex: number) => {
     if (!career) return;
+    lastStep.current = 'dilemma';
     setCareer(applyMoralDilemmaChoice(career, choiceIndex));
   };
 
   const handleRehabChoice = (choiceIndex: number) => {
     if (!career) return;
+    lastStep.current = 'rehab';
     const next = applyRehabChoice(career, choiceIndex, clubs);
     setCareer(prev => prev === career ? next : prev);
   };
 
   const handleDismissMoralDilemma = () => {
     if (!career) return;
+    lastStep.current = 'dilemma';
     setCareer(dismissMoralDilemma(career, clubs));
   };
 
   const handleDismissAppeal = () => {
     if (!career) return;
+    lastStep.current = 'appeal';
     setCareer(dismissAppealResult(career, clubs));
   };
 
   const handleAcceptRetirement = () => {
     if (!career) return;
+    lastStep.current = 'retirement';
     setCareer(acceptRetirementSuggestion(career));
   };
 
   const handleDeclineRetirement = () => {
     if (!career) return;
+    lastStep.current = 'retirement';
     setCareer(declineRetirementSuggestion({ ...career, inSeasonRatings: true }, clubs));
   };
 
   const handleAnnounceFarewell = () => {
     if (!career || farewellAnnouncement.current === career || !farewellEligibility(career).eligible) return;
     farewellAnnouncement.current = career;
+    lastStep.current = 'retirement';
     setCareer(announceFarewellSeason({ ...career, inSeasonRatings: true }, clubs));
   };
 
@@ -1529,7 +1577,13 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     if (!career) return;
     /* Round 1524: the season is played by the lazy owner tail */
     try { await loadOwnerTail(); } catch { toast(OWNER_LOAD_FAILED, PAGE_TOAST); return; }
-    setCareer(advanceOwnerSeason(career, clubs));
+    const owner = career.ownerState;
+    if (career.phase !== "owner_season" || !owner?.plan || !ownerTail()?.ownerPlanOpen(owner, owner.plan)) {
+      toast.error("Choose an available budget plan for this season.", PAGE_TOAST);
+      return;
+    }
+    const next = advanceOwnerSeason(career, clubs);
+    setCareer(prev => prev === career ? next : prev);
   };
 
   const handleEndOwner = () => {
@@ -1545,23 +1599,27 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
 
   // Round 80: the phone
   const handlePhoneAnswer = useCallback((msgId: string, choiceIdx: number) => {
+    lastStep.current = 'phone';
     setCareer(prev => (prev ? answerPhoneText(prev, msgId, choiceIdx) : prev));
   }, []);
 
   // Round 81: training mini games
   const handleTrainingComplete = useCallback((drill: TrainingDrill, score: number) => {
+    lastStep.current = 'training';
     setCareer(prev => (prev ? applyTrainingResult(prev, drill, score) : prev));
   }, []);
 
   // Round 468: the position drill on the arcade engine banks through its own
   // rule, which respects the ceiling; the count is wins out of ten.
   const handleDrillComplete = useCallback((kind: DrillKind, count: number) => {
+    lastStep.current = 'drill';
     setCareer(prev => (prev ? applyDrillResult(prev, kind, count) : prev));
   }, []);
   /* Round 1047: a Season Centre moment writes its ledger entry (and banks its
      stars) through this one pure update. An update that changes nothing hands
      back the same career, so nothing is saved. */
   const handleCareerPatch = useCallback((fn: (prev: CareerState) => CareerState) => {
+    lastStep.current = 'update';
     setCareer(prev => (prev ? fn(prev) : prev));
   }, []);
 
@@ -1649,6 +1707,8 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     setRecordOutcome(null);
     setShowRecordDiscard(false);
     setSaveError(false);
+    visitStart.current = null;
+    lastStep.current = null;
     setCareer(null);
     setPhoneOpen(false);
     setTrainingOpen(false);
@@ -1690,7 +1750,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
               <p className="flex-1">{migrationCopyFailed
                 ? 'We couldn’t keep a backup before updating this career. Your original save is still here. Free up some space, then try again.'
                 : 'Your latest progress could not be saved. Keep this tab open, then try again.'}</p>
-              <Button variant="outline" className="mt-2 min-h-11 shrink-0 sm:mt-0" onClick={saveCurrentCareer}>Retry save</Button>
+              <Button ref={retryLeagueSave} variant="outline" className="mt-2 min-h-11 shrink-0 sm:mt-0" onClick={saveCurrentCareer}>Retry save</Button>
             </div>
           )}
           {restoredSave.unsupported && (
@@ -1769,6 +1829,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
               disabled={saveMoved || saveFailed || !admittedSave} onResolve={handleResolveContinentalFinal} />
           ) : career.phase === 'played_league' ? (
             playedLeague ? <PlayedLeagueSeason view={playedLeague} disabled={saveMoved || saveFailed || !admittedSave}
+              onLive={handlePlayedLeagueAction}
               onAdvance={() => handlePlayedLeagueAction({ kind: 'round' })}
               onNextDecision={() => handlePlayedLeagueAction({ kind: 'next-decision' })}
               onPrepare={choice => handlePlayedLeagueAction({ kind: 'prepare', choice })}
@@ -1788,6 +1849,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
               onCareerPatch={handleCareerPatch}
               onCurrencyChange={() => setCurrencyTick(t => t + 1)}
               onAgentChange={handleChangeAgent}
+              onRecoverDecision={saveMoved || saveFailed || !admittedSave ? undefined : handleRecoverDecision}
               onNextSeason={handleNextSeason}
               onPlayShieldKick={handlePlayShieldKick}
               onPlayContinentalFinal={handlePlayContinentalFinal}
@@ -1820,6 +1882,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
               onShare={handleShare}
               onNewCareer={handleNewCareer}
               onOpenSaves={openCareerSaves}
+              onOpenTraining={button => { trainingReturn.current = button; setTrainingOpen(true); }}
               onOpenPhone={() => setPhoneOpen(true)}
               onSocialMediaAction={handleSocialMediaAction}
               onCoverAthlete={handleCoverAthlete}
@@ -1921,6 +1984,8 @@ function TransferWindowCard({ situation, career, clubs, onCareer, onAcceptOffer,
   onRequestTransfer: () => void;
   onAcceptLoan: (offer: ContractOffer) => void;
 }) {
+  const choices = useRef<HTMLHeadingElement>(null);
+  const loans = optionalLoans(career);
   const isExpiring = career.contractYearsLeft <= 1;
   /* Round 217: the projection quoted here is drawn from the same band table
      the season simulation rolls from, so this line can never overpromise. */
@@ -1969,12 +2034,19 @@ function TransferWindowCard({ situation, career, clubs, onCareer, onAcceptOffer,
         <p className="text-xs text-muted-foreground mt-2">
           Projected at {career.currentClub} next season: <span className="font-bold text-foreground">about {projHere.min} to {projHere.max} league games</span>
         </p>
+        <div className="mt-2"><OfferCupRoute career={career} /></div>
+        <p className="mt-2 text-xs font-semibold">Finish this transfer window to unlock Next Season.</p>
+        <Button type="button" variant="link" className="min-h-11 h-auto whitespace-normal text-xs font-bold" onClick={() => {
+          choices.current?.focus({ preventScroll: true });
+          choices.current?.scrollIntoView?.({ block: 'start' });
+        }}>Review your choices ↓</Button>
       </div>
 
       {coachRepair && (coachRepair.status === 'available' || coachRepair.status === 'agreed') && (
         <CoachPromiseRepair view={coachRepair} onAgree={onCareer ? () => onCareer(prev => prev === career ? acceptCoachPromiseRepair(prev) : prev) : undefined} />
       )}
       {onCareer && <AgentBrief career={career} clubs={clubs} onCareer={onCareer} />}
+      <h4 ref={choices} tabIndex={-1} className="scroll-mt-24 text-sm font-bold">Choose your next step</h4>
       {briefResult && <div data-transfer-brief-result={briefResult.status} className="space-y-2 rounded-xl border border-border bg-card p-3 text-xs">
         <p className="font-bold">{briefResult.status === 'offered' ? 'A club matched your brief' : briefResult.status === 'no_match' ? 'No clubs matched your brief' : 'No response this window'}</p>
         <p className="text-muted-foreground">{briefResult.status === 'offered'
@@ -1991,7 +2063,8 @@ function TransferWindowCard({ situation, career, clubs, onCareer, onAcceptOffer,
 
       {/* Round 217: the loan window. Only appears when the projection above
           says fringe and the player is young with contract to run. */}
-      {career.pendingLoanOffers && career.pendingLoanOffers.length > 0 && (
+      {loans.damaged && <p className="text-xs text-muted-foreground">Some loan details are missing. You can still choose from the options shown.</p>}
+      {situation.type !== 'frozen_out' && !career.loan && loans.offers.length > 0 && (
         <div className="space-y-2">
           <div className="bg-sky-500/10 border border-sky-500/30 rounded-xl p-3 text-center">
             <span className="text-sm font-bold">🛫 The loan window is open</span>
@@ -1999,7 +2072,7 @@ function TransferWindowCard({ situation, career, clubs, onCareer, onAcceptOffer,
               Clubs further down want to hand you the minutes {career.currentClub} will not. Contract and wage stay where they are, only the football moves. One season, then back.
             </p>
           </div>
-          {career.pendingLoanOffers.map(offer => {
+          {loans.offers.map(offer => {
             const lp = projectLeagueApps(career.overall, offer.club.tier, offer.club.name, 0, { league: offer.club.league, year: nextSeasonYear(career) });
             return (
               <div key={offer.club.name} className="bg-card border border-border rounded-xl p-3 space-y-2">
@@ -2013,6 +2086,7 @@ function TransferWindowCard({ situation, career, clubs, onCareer, onAcceptOffer,
                     <div className="text-muted-foreground">league games</div>
                   </div>
                 </div>
+                <OfferCupRoute career={career} club={offer.club} />
                 <Button onClick={() => onAcceptLoan(offer)} className="w-full h-9 text-sm bg-sky-500 hover:bg-sky-400 text-black">
                   Go on loan 🛫
                 </Button>
@@ -2096,6 +2170,7 @@ function TransferWindowCard({ situation, career, clubs, onCareer, onAcceptOffer,
                     <div className="text-muted-foreground">league games</div>
                   </div>
                 </div>
+                <OfferCupRoute career={career} club={offer.club} />
                 <Button onClick={() => onAcceptLoan(offer)} className="w-full h-9 text-sm bg-sky-500 hover:bg-sky-400 text-black">
                   Go on loan 🛫
                 </Button>
@@ -2272,6 +2347,13 @@ function RandomEventCard({ career, event, remaining, onChoice }: { career: Caree
         <div className="text-4xl">{event.emoji}</div>
         <h3 className="text-lg font-black">{event.title}</h3>
         <p className="text-sm text-muted-foreground leading-relaxed">{money(event.description)}</p>
+        {event.id >= 300 && event.id < 340 && (
+          <p className="rounded-lg bg-amber-500/10 p-2 text-xs text-amber-600 dark:text-amber-300">
+            Heat {career.corruptionHeat ?? 0}/100. Hidden cash adds 6 heat each season it remains.
+            At 70 you risk a raid. At 90 a trial and prison can cost two seasons.
+            Declare hidden cash in Finances to keep 45% or block new offers there.
+          </p>
+        )}
       </div>
       <div className="space-y-2">
         {event.choices.map((choice, idx) => (
@@ -2410,6 +2492,12 @@ function WorldCupResultCard({ wc, career, onDismiss, onSpeech }: { wc: WorldCupR
   );
 }
 
+function careerAwardLabel(name: string) {
+  // Keep the key used by existing years and votes. International awards
+  // already carry the tournament name.
+  return name === "Golden Boot" ? "League Golden Boot" : name;
+}
+
 /* ─── International Stats Panel ─── */
 function InternationalStatsPanel({ career, onRetire, onReturn }: { career: CareerState; onRetire: () => void; onReturn: () => void }) {
   const is = career.intStats;
@@ -2450,6 +2538,7 @@ function InternationalStatsPanel({ career, onRetire, onReturn }: { career: Caree
           {(is.squadSnubs ?? 0) > 0 && <span>📋 Left out of {is.squadSnubs} squad{is.squadSnubs === 1 ? "" : "s"}</span>}
         </div>
       )}
+      <LastSummer career={career} />
       <InternationalHistoryTile
         history={career.intlHistory ?? []}
         nation={career.nationality}
@@ -2624,7 +2713,8 @@ function ordinalPlace(n: number): string {
   return `${n}${suf}`;
 }
 
-function FinancialPanel({ career, onCurrencyChange, onAgentChange }: { career: CareerState; onCurrencyChange?: () => void; onAgentChange?: (agentId: string) => void }) {
+function FinancialPanel({ career, onCurrencyChange, onAgentChange, onCareerPatch }: { career: CareerState; onCareerPatch?: (fn: (prev: CareerState) => CareerState) => void; onCurrencyChange?: () => void; onAgentChange?: (agentId: string) => void }) {
+  const quote = disclosureQuote(career);
   const lifestyleEmoji: Record<string, string> = {
     "Humble": "🏚️", "Comfortable": "🏡", "Wealthy": "🏰", "Superstar": "✨", "Untouchable": "👑",
   };
@@ -2775,7 +2865,7 @@ function FinancialPanel({ career, onCurrencyChange, onAgentChange }: { career: C
         return (
           <div className="rounded-lg border border-red-500/25 bg-red-500/5 p-2.5 space-y-1.5 animate-fade-in">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] uppercase tracking-wider font-bold text-muted-foreground">🕶️ Heat</span>
+              <span className="text-[10px] uppercase tracking-wider font-bold text-muted-foreground">🕶️ Heat {h}/100</span>
               <span className={`text-[10px] font-black ${band.tone}`}>{band.label}</span>
             </div>
             <div className="h-1.5 rounded-full bg-muted/40 overflow-hidden">
@@ -2787,12 +2877,41 @@ function FinancialPanel({ career, onCurrencyChange, onAgentChange }: { career: C
             <p className="text-[10px] text-muted-foreground leading-snug">{band.blurb}</p>
             {(career.dirtyMoney ?? 0) > 0 && (
               <p className="text-[10px] text-red-400 font-bold">
-                💼 {formatNetWorth(career.dirtyMoney ?? 0)} unexplained. Wash it through the Shady aisle or it keeps burning.
+                💼 {formatNetWorth(career.dirtyMoney ?? 0)} hidden. Any balance left adds 6 heat each season.
               </p>
+            )}
+            <p className="text-xs">
+              At 70 heat a raid can take half your hidden cash and 20% of positive net worth.
+              At 90 a conviction can take all hidden cash, 30% of positive net worth and two seasons.
+            </p>
+            {quote && onCareerPatch && (
+              <div className="space-y-1">
+                <p className="text-xs">
+                  {(career.dirtyMoney ?? 0) > 0
+                    ? `Declare everything and keep ${formatNetWorth(quote.keep)} after 55% tax.`
+                    : `Settle the investigation for ${formatNetWorth(quote.fee)} (5% of positive net worth).`}
+                  {" "}Heat falls to {quote.heatAfter}.
+                </p>
+                <Button size="sm" variant="outline" onClick={() => onCareerPatch(prev => prev === career ? discloseOffFieldIncome(prev) : prev)}>
+                  {(career.dirtyMoney ?? 0) > 0 ? "Declare hidden cash" : "Settle investigation"}
+                </Button>
+              </div>
             )}
           </div>
         );
       })()}
+      {career.phase === "playing" && onCareerPatch && (
+        <label className="flex items-start gap-2 cursor-pointer text-xs">
+          <input type="checkbox" className="mt-0.5" checked={declinesShadyOffers(career)}
+            onChange={e => {
+              const decline = e.currentTarget.checked;
+              onCareerPatch(prev => prev === career ? setShadyOfferFilter(prev, decline) : prev);
+            }} />
+          <span>Have my agent decline new shady offers
+            <span className="block text-muted-foreground">Previous deals can still have consequences.</span>
+          </span>
+        </label>
+      )}
     </div>
   );
 }
@@ -2810,6 +2929,7 @@ function BallonDorCeremonyCard({ bdor, career, onDismiss, onSpeech, onReveal }: 
     <AwardsNightCard
       key={bdor.year}
       night={bdor}
+      resultDetail={<BallonVoteReview night={bdor} season={career.seasons.find(row => row.year === bdor.year)} />}
       reveal={{ complete: !!bdor.revealed || !!bdor.speech, onComplete: () => onReveal?.() }}
       confetti={false}
       award={SOCCER_BALLON_DOR.award}
@@ -2820,12 +2940,12 @@ function BallonDorCeremonyCard({ bdor, career, onDismiss, onSpeech, onReveal }: 
       badge={n => <FlagImg name={n.nationality} size={14} />}
       detail={n => `${n.position} · ${n.club}`}
       score={n => `${n.points}pts`}
-      scoreDetail={n => <>
+      scoreDetail={n => <span className="block max-w-28">
         {`${n.goals}G${n.assists === undefined ? "" : ` · ${n.assists}A`}${n.trophies.length > 0 ? ` · ${n.trophies.join(", ")}` : ""}`}
         {n.performance && Number.isFinite(n.performance.rating) && Number.isInteger(n.performance.apps) && <span className="block">{n.performance.rating.toFixed(1)} avg · {n.performance.apps} apps
           {n.performance.cleanSheets !== undefined && <span className="block">{n.performance.cleanSheets} clean sheets</span>}
         </span>}
-      </>}
+      </span>}
       onDismiss={onDismiss}
       speech={{
         open: bdorSpeechOpen(career),
@@ -2940,6 +3060,7 @@ function RetirementCeremonyCard({ career, clubs, totals, onPostRetirement, onCoa
         {coachingStartChoices(career, clubs).length > 0 && (
           <Button ref={coachingButton} onClick={() => setCoaching(true)} variant="outline" className="w-full min-h-11 h-auto py-3 text-sm font-bold whitespace-normal">Use coaching coursework</Button>
         )}
+        <Button onClick={() => onPostRetirement("agent")} variant="outline" className="w-full h-11 text-sm font-bold">Become a Player Agent</Button>
         <Button onClick={() => onPostRetirement("pundit")} variant="outline" className="w-full h-11 text-sm font-bold">
           🎙️ Become a TV Pundit
         </Button>
@@ -2980,6 +3101,7 @@ function PostRetirementCard({ career, clubs, onChoice, onCoachingStart }: { care
       {coachingStartChoices(career, clubs).length > 0 && (
         <Button ref={coachingButton} onClick={() => setCoaching(true)} variant="outline" className="w-full min-h-11 h-auto py-3 text-sm font-bold whitespace-normal">Use coaching coursework</Button>
       )}
+      <Button onClick={() => onChoice("agent")} variant="outline" className="w-full h-11 text-sm font-bold">Become a Player Agent</Button>
       <Button onClick={() => onChoice("pundit")} variant="outline" className="w-full h-11 text-sm font-bold">🎙️ Become a TV Pundit</Button>
       {career.netWorth >= 200 && (
         <Button onClick={() => setBuying(true)} variant="outline" className="w-full h-11 text-sm font-bold">🏟️ Buy a Football Club</Button>
@@ -3466,7 +3588,9 @@ function SocialMediaActionCard({ career, onAction, onCoverAthlete, onDismiss }: 
 }
 
 /* ─── Game Screen ─── */
-function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick, onPlayContinentalFinal, onPlayPlayedLeague, playedLeagueDisabled, onAcceptOffer, onDismissSummary, onDismissNewspaper, onStay, onSignExtension, onRequestTransfer, onAcceptLoan, onEventChoice, onDismissDebut, onDismissWorldCup, onWorldCupSpeech, onRetireInternational, onReturnInternational, onDismissRivalryEvent, onDismissBallonDor, onBdorSpeech, onManualRetire, onPostRetirement, onCoachingStart, onAdvanceManager, onManagerReviewModeChange, onManagerJobResolve, onAcceptManagerOffer, onEndManager, onShare, onNewCareer, onOpenSaves, onOpenPhone, onSocialMediaAction, onCoverAthlete, onDismissSocialMedia, onMoralDilemmaChoice, onRehabChoice, onDismissMoralDilemma, onDismissAppeal, onAcceptRetirement, onDeclineRetirement, onAnnounceFarewell, onPunditAction, onEndPundit, onAdvanceOwner, onEndOwner, onCurrencyChange, onAgentChange, timelineRef, signedNote, onAcademyFocus, onCareerPatch, arrival }: {
+const SOCCER_VIEW_KEY = "dukb:soccer-career:view";
+
+function GameScreen({ career, clubs, resumeGame, onRecoverDecision, onNextSeason, onPlayShieldKick, onPlayContinentalFinal, onPlayPlayedLeague, playedLeagueDisabled, onAcceptOffer, onDismissSummary, onDismissNewspaper, onStay, onSignExtension, onRequestTransfer, onAcceptLoan, onEventChoice, onDismissDebut, onDismissWorldCup, onWorldCupSpeech, onRetireInternational, onReturnInternational, onDismissRivalryEvent, onDismissBallonDor, onBdorSpeech, onManualRetire, onPostRetirement, onCoachingStart, onAdvanceManager, onManagerReviewModeChange, onManagerJobResolve, onAcceptManagerOffer, onEndManager, onShare, onNewCareer, onOpenSaves, onOpenPhone, onOpenTraining, onSocialMediaAction, onCoverAthlete, onDismissSocialMedia, onMoralDilemmaChoice, onRehabChoice, onDismissMoralDilemma, onDismissAppeal, onAcceptRetirement, onDeclineRetirement, onAnnounceFarewell, onPunditAction, onEndPundit, onAdvanceOwner, onEndOwner, onCurrencyChange, onAgentChange, timelineRef, signedNote, onAcademyFocus, onCareerPatch, arrival }: {
   /** Round 1330: set once per Begin Career ("begin-" and a count), null otherwise; the hub lands on the player card when it changes. */
   arrival?: string | null;
   career: CareerState;
@@ -3475,6 +3599,7 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
   /** Round 530: the deal slip under the toast, already scoped to this career object by the page. */
   signedNote?: SignedNote | null;
   onAcademyFocus?: (focus: AcademyFocus | null) => void;
+  onRecoverDecision?: () => void;
   /** Round 1047: the Season Centre's moments write through this. */
   onCareerPatch?: (fn: (prev: CareerState) => CareerState) => void;
   onNextSeason: () => void;
@@ -3509,6 +3634,7 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
   onShare: () => void;
   onNewCareer: () => void;
   onOpenSaves: () => void;
+  onOpenTraining: (origin: HTMLButtonElement) => void;
   onOpenPhone: () => void;
   onSocialMediaAction: (actionId: string) => void;
   onCoverAthlete: (accept: boolean) => void;
@@ -3530,8 +3656,25 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
   onAgentChange: (agentId: string) => void;
   timelineRef: React.RefObject<HTMLDivElement>;
 }) {
+  const [classicView, setClassicView] = useState(() => {
+    try { return localStorage.getItem(SOCCER_VIEW_KEY) === "classic"; }
+    catch { return false; }
+  });
+  const chooseView = (classic: boolean) => {
+    setClassicView(classic);
+    try { localStorage.setItem(SOCCER_VIEW_KEY, classic ? "classic" : "dashboard"); }
+    catch { /* The current page still works when preferences cannot be saved. */ }
+  };
+  const planningRef = useRef<HTMLHeadingElement>(null);
+  const isOverview = career.phase === "youth" || career.phase === "playing" || career.phase === "retired";
+  const classic = classicView && isOverview;
+  const jumpTo = (target: HTMLElement | null) => {
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: "center" });
+  };
   const visibleCareer = careerBeforeBallonDorReveal(career);
-  const totals = getCareerTotals(visibleCareer.seasons);
+  const seasonGoals = useMemo(() => career.seasons.map(row => recordedClubGoals({ lastUCLResult: career.lastUCLResult }, row)), [career.seasons, career.lastUCLResult]);
+  const totals = getCareerTotals(visibleCareer.seasons.map((row, index) => ({ ...row, goals: seasonGoals[index] })));
   const shieldWinningYears = new Set(communityShieldWinningSeasons(visibleCareer.seasons).map(row => row.year));
   const germanWinningYears = new Set(germanSupercupWinningSeasons(visibleCareer.seasons).map(row => row.year));
   // Round 61: the owner's no scroll rule. Every overlay (event, newspaper,
@@ -3542,8 +3685,11 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
   );
   const setTransferNoticeTarget = useContext(SoccerTransferNoticeTarget);
   const currentSeason = visibleCareer.seasons[visibleCareer.seasons.length - 1];
+  const missingDecision = emptyDecision(career);
   const remainingContracts = career.phase === 'transfer_window' ? offersInIncompleteWindow(career.transferSituation) : null;
-  const academyReport = career.phase === "contract_offer" ? savedAcademyReport(career) : null;
+  const academyReport = career.phase === "contract_offer" || career.phase === "youth" && career.academyStartAge === 13
+    ? savedAcademyReport(career) : null;
+  const youthInternationals = <YouthInternationals career={career} onPlay={onCareerPatch ? () => onCareerPatch(playYouthInternational) : undefined} />;
 
   const statBars = getPositionStatBars(career.position, career);
 
@@ -3552,6 +3698,8 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
   const [storyOpen, setStoryOpen] = useState(false);
   const [programmeOpen, setProgrammeOpen] = useState(false);
   // Round 1011: every season's rating and the overall it was played at
+  const [overallOpen, setOverallOpen] = useState(false);
+  const skillRating = calcOverall(career, career.position);
   const [ratingsOpen, setRatingsOpen] = useState(false);
   const [derbyHistoryOpen, setDerbyHistoryOpen] = useState(false);
   const [trophyCategory, setTrophyCategory] = useState<TrophyCategory | null>(null);
@@ -3559,8 +3707,9 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
      pressed, so the overlay opens on exactly the row that press added;
      watchRow is a season opened from the summary card. Page state only. */
   const [centreFor, setCentreFor] = useState<number | null>(null);
-  const playedLeagueAvailable = canOfferPlayedLeague(career, clubs);
-  const playedLeaguePreferred = playedLeagueAvailable && career.preferPlayedLeague === true;
+  const playedDivision = careerPlayedDivision(career, clubs);
+  const premier = playedDivision === 'Premier League';
+  const playedLeaguePreferred = !!playedDivision && career.preferPlayedLeague === true;
   const [watchRow, setWatchRow] = useState<SeasonRecord | null>(null);
   /* Round 1046: the list of seasons he can watch again, opened from Latest Events */
   const [replaysOpen, setReplaysOpen] = useState(false);
@@ -3631,7 +3780,89 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
   /* Round 1337: while the Ballon d'Or night counts down, Full attributes waits. Opening it
      unmounted the night's card, and the countdown started again from 10th on the way back.
      Held, nothing remounts and nothing is written. */
+  const shownPotential = career.growthCurveVersion === 1 && ballonDorAwaitingReveal(career) === null
+    ? effectivePotential(career) : career.potential;
   const nightHeld = career.phase === "ballon_dor" && ballonDorAwaitingReveal(career) !== null;
+
+  // Keep one set of controls. In classic view the original club, attributes,
+  // totals and trophy sequence comes first. Pending decisions always stay on top.
+  const seasonTools = (
+    <>
+          {career.phase === "playing" && onCareerPatch && (
+            <ClubWageReview career={career} onCareer={onCareerPatch} />
+          )}
+
+          {/* Round 973: one optional focus for the academy year about to be played. */}
+          {(career.phase === "youth" || career.phase === "playing" || career.phase === "retired") && (
+            <AcademyInvitations career={career} clubs={clubs} onCareer={onCareerPatch} />
+          )}
+          {career.phase === "youth" && onAcademyFocus && (
+            <AcademyFocusPicker position={career.position} focus={academyFocusOf(career)} onPick={onAcademyFocus} />
+          )}
+          {career.phase === "youth" && academyReport && <AcademyReportCard report={academyReport} />}
+          {career.phase === "youth" && youthInternationals}
+          {career.phase === "youth" && career.age >= 16 && onCareerPatch && (
+            <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-border bg-card p-4">
+              <input type="checkbox" className="mt-1 h-4 w-4 shrink-0" checked={career.academyPlacementBooked === true}
+                onChange={event => { const booked = event.currentTarget.checked; onCareerPatch(prev => withFirstTeamTraining(prev, booked)); }} />
+              <span className="text-sm font-bold">Train with the first team
+                <span className="mt-1 block text-xs font-normal text-muted-foreground">Give up {PLACEMENT_YOUTH_GAMES} academy matchdays. Sign for your academy club and you get up to {PLACEMENT_SENIOR_GAMES} extra league appearances in the coach's plans for your first senior season. You can still sign elsewhere.</span>
+              </span>
+            </label>
+          )}
+
+          {/* Round 262: your place in the squad, above the money because on a
+              given season it matters more. Renders only while you are actually
+              at a club. Round 1115: the Squad tile, every club and every
+              year, and it says whether the squad is real, by role or invented. */}
+          {career.phase === "playing" && (
+            <SquadTile career={career} clubs={clubs}
+              onSetCupFirst={onCareerPatch ? enabled => onCareerPatch(prev => prev === career ? setCupFirstRotation(prev, clubs, enabled) : prev) : undefined} />
+          )}
+          {career.phase === "playing" && onCareerPatch && <SeasonAmbitionTile career={career} onCareer={onCareerPatch} />}
+          {career.phase === "playing" && onCareerPatch && <PreseasonPlanTile career={career} onCareer={onCareerPatch} />}
+          {(career.phase === "playing" || career.phase === "retired") && <CareerMentorTile career={career} onCareer={onCareerPatch} />}
+          {career.phase === "playing" && <ReducedRolePlanNote career={career} />}
+          {career.phase === "playing" && hasFirstTeamPlacement(career) && (
+            <p data-academy-first-team-plan className="rounded-xl border border-border bg-card p-3 text-sm">Your first season with {career.currentClub}: the coach has up to {PLACEMENT_SENIOR_GAMES} extra league appearances planned for you. Injuries and suspensions can cost you games.</p>
+          )}
+          {(career.phase === "playing" || career.phase === "transfer_window" || career.phase === "contract_offer") && onCareerPatch && (
+            <button type="button" data-soccer-programme-open onClick={() => setProgrammeOpen(true)} className="min-h-[44px] w-full rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-left">
+              <span className="block text-sm font-bold">Your next season</span>
+              <span className="block text-xs text-muted-foreground">Roles, contracts, playing time and your comeback</span>
+            </button>
+          )}
+          {validChanceWheel(career.chanceWheel) && !career.chanceWheel.seen && onCareerPatch && (
+            <CentreMountBoundary what="chance wheel" onClose={() => onCareerPatch(acknowledgeChanceWheel)}>
+              <Suspense fallback={null}>
+                <CareerChanceWheel key={`${career.chanceWheel.title}:${career.chanceWheel.roll}`} receipt={career.chanceWheel.title === 'Contract negotiation' ? { ...career.chanceWheel, hit: moneyLine(career.chanceWheel.hit), miss: moneyLine(career.chanceWheel.miss) } : career.chanceWheel} onClose={() => onCareerPatch(acknowledgeChanceWheel)} />
+              </Suspense>
+            </CentreMountBoundary>
+          )}
+          {programmeOpen && onCareerPatch && (
+            <CentreMountBoundary what="season plans" onClose={() => setProgrammeOpen(false)}>
+              <Suspense fallback={<p role="status" className="text-sm">Opening your season plans...</p>}>
+                <SoccerCareerProgramme career={career} onChange={next => onCareerPatch(prev => prev === career ? next : prev)} onClose={() => setProgrammeOpen(false)} />
+              </Suspense>
+            </CentreMountBoundary>
+          )}
+          {onCareerPatch && <PressRoomTile career={career} onCareer={onCareerPatch} />}
+
+          {/* Financial & Lifestyle Panel */}
+          {(career.phase === "youth" && career.age >= 16 || career.phase === "playing" || career.phase === "retired") && (
+            <FinancialPanel career={career} onCareerPatch={onCareerPatch} onCurrencyChange={onCurrencyChange} onAgentChange={onAgentChange} />
+          )}
+
+          {/* Round 134: My Life used to be a wall of eight tabs and a hundred
+              and ten rows sitting in the middle of the season page. His note
+              was "all those options that appear on your my life should be on ur
+              phone instead", so it is a phone app now, and what is left here is
+              a door to it. */}
+          {(career.phase === "playing") && (
+            <MoneyDoor career={career} onOpenPhone={onOpenPhone} />
+          )}
+    </>
+  );
 
   return (
     <div ref={screenRef} className="space-y-3 pb-20">
@@ -3688,18 +3919,28 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
           <Button onClick={onNewCareer} variant="outline" className="text-xs font-bold px-3 h-11 border-border text-muted-foreground hover:text-red-400 hover:border-red-400/60">
             🔄 New Career
           </Button>
-          <div className="text-center">
+          <button type="button" aria-expanded={overallOpen} aria-label={`Overall breakdown, ${career.overall} OVR`}
+            onClick={() => setOverallOpen(open => !open)}
+            className="min-h-11 min-w-11 text-center rounded-lg hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-primary">
             <div className={`text-3xl sm:text-4xl font-black ${career.overall >= 80 ? 'text-green-400' : career.overall >= 65 ? 'text-emerald-400' : career.overall >= 50 ? 'text-yellow-400' : 'text-red-400'}`}>
               {career.overall}
             </div>
             <div className="text-[10px] text-muted-foreground uppercase tracking-widest">OVR</div>
             {/* Round 78: show the scouted ceiling so growth toward it reads as progress */}
-            {typeof career.potential === "number" && !career.retired && career.age < 30 && (
-              <div className={`text-[10px] font-bold ${potentialTier(career.potential).color}`}>POT {career.potential}</div>
+            {typeof shownPotential === "number" && !career.retired && career.age < 30 && (
+              <div className={`text-[10px] font-bold ${potentialTier(shownPotential).color}`}>POT {shownPotential}</div>
             )}
-          </div>
+            <span aria-hidden="true" className="block text-xs leading-none text-primary">{overallOpen ? "▴" : "▾"}</span>
+          </button>
         </div>
       </div>
+      {!overallOpen && skillRating !== career.overall && (
+        <button type="button" onClick={() => setOverallOpen(true)}
+          className="min-h-11 w-full rounded-xl border border-amber-500/40 bg-amber-500/10 p-2 text-sm text-foreground">
+          Saved OVR {career.overall} · Skills give {skillRating} · See why
+        </button>
+      )}
+      {overallOpen && <OverallBreakdown career={career} onTrain={onOpenTraining} />}
 
       {/* Finances Bar, always visible */}
       {!career.retired && (
@@ -3723,6 +3964,24 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
         </div>
       )}
 
+      {isOverview && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div role="group" aria-label="Career layout" className="inline-flex rounded-xl border border-border bg-card p-1">
+            {(["Dashboard", "Classic"] as const).map(view => {
+              const selected = classic === (view === "Classic");
+              return <button type="button" key={view} aria-pressed={selected} onClick={() => chooseView(view === "Classic")}
+                className={`min-h-10 rounded-lg px-3 font-semibold ${selected ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"}`}>
+                {view}
+              </button>;
+            })}
+          </div>
+          <div className="flex flex-wrap gap-1 font-semibold text-primary">
+            {classic && <button type="button" className="min-h-11 px-2" onClick={() => jumpTo(planningRef.current)}>Season tools</button>}
+            <button type="button" className="min-h-11 px-2" onClick={() => jumpTo(timelineRef.current)}>Timeline</button>
+          </div>
+        </div>
+      )}
+
       {/* FINAL SEASON BANNER. Release AW fix pass: an announced farewell season has its own card right
           below (it names the year and holds the rules), and announcing is the only thing that sets this
           flag, so the two stacked boxes said one thing twice on every screen of that season and filled a
@@ -3735,14 +3994,15 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
       )}
 
       {/* Main panels */}
-      {canOfferShieldKick(career) && <ShieldKickOffer onStart={onPlayShieldKick} />}
+      {canOfferShieldKick(career) && <ShieldKickOffer german={openingKickCompetition(career) === 'german-supercup'} onStart={onPlayShieldKick} />}
+      <TournamentRoutes career={career} />
       {canOfferContinentalFinal(career) && <ContinentalFinalOffer onStart={onPlayContinentalFinal} />}
-      {playedLeagueAvailable && !playedLeaguePreferred && <PlayedLeagueOffer league="Premier League" roundCount={38}
-        disabled={playedLeagueDisabled} showBook={career.playedLeagueBook === PLAYED_PREMIER_BOOK_V1}
-        showDepth={isPlayedPremierDepth(career.playedLeagueDepth)}
-        showPromotion={career.championshipPromotionRules === CHAMPIONSHIP_PROMOTION_2026}
-        showClubEstimates={career.playedPremierStrength === PREMIER_STRENGTH_V1}
-        showPreparation={career.playedLeaguePreparation === PLAYED_LEAGUE_PREPARATION && !career.playedLeagueCareer}
+      {playedDivision && !playedLeaguePreferred && <PlayedLeagueOffer league={playedDivision} roundCount={premier ? 38 : 46}
+        disabled={playedLeagueDisabled} showBook={premier && career.playedLeagueBook === PLAYED_PREMIER_BOOK_V1}
+        showDepth={premier && isPlayedPremierDepth(career.playedLeagueDepth)}
+        showPromotion={!premier || career.championshipPromotionRules === CHAMPIONSHIP_PROMOTION_2026}
+        showClubEstimates={premier && career.playedPremierStrength === PREMIER_STRENGTH_V1}
+        showPreparation={premier && career.playedLeaguePreparation === PLAYED_LEAGUE_PREPARATION && !career.playedLeagueCareer}
         onStart={onPlayPlayedLeague} />}
       {(career.phase === "playing" || (career.phase !== "retirement_suggestion" && readSoccerFarewell(career))) && <FarewellSeasonCard career={career} onAnnounce={onAnnounceFarewell} />}
       <div data-career-panels="" className="grid grid-cols-1 md:grid-cols-[260px_1fr] gap-3">
@@ -3755,9 +4015,9 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
           </div>
 
           <div ref={timelineRef} data-career-timeline-list="" role="region" aria-label="Career timeline"
-            tabIndex={visibleCareer.seasons.length > 1 ? 0 : undefined} className="max-h-[280px] md:max-h-[480px] overflow-y-auto p-2 space-y-0.5 scrollbar-thin">
+            tabIndex={visibleCareer.seasons.length > 1 ? 0 : -1} className="max-h-[280px] md:max-h-[480px] overflow-y-auto p-2 space-y-0.5 scrollbar-thin">
             {visibleCareer.seasons.map((s, i) => (
-              <TimelineEntry key={s.year + s.club} season={s} position={career.position} isCurrent={i === career.seasons.length - 1} isLast={i === career.seasons.length - 1} shieldWin={shieldWinningYears.has(s.year) && readCommunityShield(s)?.player.title === true} germanSupercupWin={germanWinningYears.has(s.year) && readGermanSupercup(s)?.player.title === true} />
+              <TimelineEntry key={s.year + s.club} season={s} goals={seasonGoals[i]} position={career.position} isCurrent={i === career.seasons.length - 1} isLast={i === career.seasons.length - 1} shieldWin={shieldWinningYears.has(s.year) && readCommunityShield(s)?.player.title === true} germanSupercupWin={germanWinningYears.has(s.year) && readGermanSupercup(s)?.player.title === true} />
             ))}
           </div>
         </div>
@@ -3765,12 +4025,29 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
         {/* RIGHT, Stats & Overlays */}
         <div className="space-y-3 order-1 md:order-2">
 
-          <div ref={revealRef}>
+          <div ref={revealRef} className={classic ? "min-w-0 space-y-3" : undefined}>
           {/* Round 530: the deal slip. Under the toast, inside the reveal area
               so the page does not move, gone with the next action. */}
           {signedNote && career.phase === "playing" && (
             <SignedSlip note={signedNote} />
           )}
+          {missingDecision && (
+            <div className="space-y-3 rounded-xl border border-border bg-card p-4">
+              <h2 className="font-bold">{missingDecision} unavailable</h2>
+              <p className="text-sm text-muted-foreground">{career.phase === "contract_offer"
+                ? "This save has no first contract offers. Request new offers for the same academy year, then pick a club to start your senior career."
+                : career.phase === "red_card_appeal_result"
+                  ? "We’ll check the saved appeal draw. If the ruling can’t be verified, your existing suspension stays unchanged and you can continue with the remaining decisions."
+                  : "This save has no details for this screen. Continue from the same season or check Career saves for an earlier copy."}</p>
+              <div className="flex flex-wrap gap-2">
+                <Button className="min-h-11" disabled={!onRecoverDecision || !clubs.length} onClick={onRecoverDecision}>
+                  {career.phase === "contract_offer" ? "Request new offers" : "Continue career"}
+                </Button>
+                <Button className="min-h-11" variant="outline" onClick={onOpenSaves}>Open Career saves</Button>
+              </div>
+            </div>
+          )}
+
           {/* OVERLAY: Newspaper Articles */}
           {career.phase === "newspaper" && career.pendingNews.length > 0 && (
             <NewspaperCard articles={visibleCareer.pendingNews} seasonKey={career.seasons.length} onContinue={onDismissNewspaper} continueRef={centreReturnAction} />
@@ -3778,7 +4055,7 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
 
           {/* OVERLAY: Season Summary */}
           {career.phase === "season_summary" && career.pendingSummary && (
-            <SeasonSummaryCard season={visibleCareer.pendingSummary!} position={career.position} onContinue={onDismissSummary} continueRef={centreReturnAction} appearance={career.appearance} coachRepair={coachPromiseRepairView(career)} shieldWin={shieldWinningYears.has(visibleCareer.pendingSummary!.year) && readCommunityShield(visibleCareer.pendingSummary)?.player.title === true} germanSupercupWin={germanWinningYears.has(visibleCareer.pendingSummary!.year) && readGermanSupercup(visibleCareer.pendingSummary)?.player.title === true}
+            <SeasonSummaryCard season={visibleCareer.pendingSummary!} goals={recordedClubGoals(career, visibleCareer.pendingSummary!)} position={career.position} onContinue={onDismissSummary} continueRef={centreReturnAction} appearance={career.appearance} coachRepair={coachPromiseRepairView(career)} shieldWin={shieldWinningYears.has(visibleCareer.pendingSummary!.year) && readCommunityShield(visibleCareer.pendingSummary)?.player.title === true} germanSupercupWin={germanWinningYears.has(visibleCareer.pendingSummary!.year) && readGermanSupercup(visibleCareer.pendingSummary)?.player.title === true}
               goalMilestone={personalGoalMilestone(career.seasons, career.seasons.find(row => row.year === career.pendingSummary!.year && row.club === career.pendingSummary!.club) ?? career.pendingSummary)}
               leagueOf={finishLeague({ name: career.pendingSummary.club, league: clubs.find(c => c.name === career.pendingSummary?.club)?.league ?? "" }, career.pendingSummary.year, readLeagueFinish(career.pendingSummary)?.size ?? null)} world={career.phone?.world} familyContext={career} />
           )}
@@ -3906,7 +4183,7 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
           )}
 
           {/* OVERLAY: Red Card Appeal Result */}
-          {career.phase === "red_card_appeal_result" && career.pendingAppealResult && (
+          {career.phase === "red_card_appeal_result" && !missingDecision && career.pendingAppealResult && (
             <div className="rounded-xl border-2 border-red-500/60 bg-gradient-to-b from-red-500/15 to-transparent p-6 space-y-4 text-center">
               <div className="text-5xl">{career.pendingAppealResult.success ? "✅" : "❌"}</div>
               <h3 className="text-xl font-black tracking-tight">
@@ -3982,6 +4259,10 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
             <ManagerPanel manager={career.managerState} career={career} clubs={clubs} onAdvance={onAdvanceManager} onEnd={onEndManager} onAcceptOffer={onAcceptManagerOffer} onReviewModeChange={onManagerReviewModeChange} onResolveJob={onManagerJobResolve} />
           )}
 
+          {career.phase === "agent_season" && onCareerPatch && (
+            <PlayerAgentPanel career={career} onCareer={onCareerPatch} />
+          )}
+
           {/* OVERLAY: Pundit Season */}
           {career.phase === "pundit_season" && career.punditState && (
             <div className="rounded-xl border border-border bg-card p-4 space-y-3">
@@ -4031,6 +4312,7 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
                inside the card so the card's own markup, which simCareerAwardsNight holds to a record, is as
                it was. */
             <div className="overflow-x-clip">
+            {career.competitiveAwards && <p className="text-center text-xs text-muted-foreground">Competitive voting · Ranked on points, with no guaranteed places</p>}
             <BallonDorCeremonyCard bdor={career.pendingBallonDor} career={career} onDismiss={onDismissBallonDor} onSpeech={onBdorSpeech} onReveal={() => onCareerPatch?.(revealBallonDorResult)} />
             </div>
           )}
@@ -4069,7 +4351,10 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
               </Button>
             </div>
           )}
-          {career.phase === "transfer_window" && <div ref={setTransferNoticeTarget} data-transfer-save-notice="" className="empty:hidden" />}
+          {/* A fixed backup banner can cover a drill, a speech or the next decision. */}
+          {career.phase === "transfer_window"
+            ? <div ref={setTransferNoticeTarget} data-transfer-save-notice="" className="empty:hidden" />
+            : <div ref={setTransferNoticeTarget} data-career-save-notice="" className="empty:hidden" />}
 
           {/* Club card */}
           {(career.phase === "youth" || career.phase === "playing" || career.phase === "retired") && (
@@ -4091,73 +4376,7 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
             </div>
           )}
 
-          {/* Round 973: one optional focus for the academy year about to be played. */}
-          {(career.phase === "youth" || career.phase === "playing" || career.phase === "retired") && (
-            <AcademyInvitations career={career} clubs={clubs} onCareer={onCareerPatch} />
-          )}
-          {career.phase === "youth" && onAcademyFocus && (
-            <AcademyFocusPicker position={career.position} focus={academyFocusOf(career)} onPick={onAcademyFocus} />
-          )}
-          {career.phase === "youth" && onCareerPatch && (
-            <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-border bg-card p-4">
-              <input type="checkbox" className="mt-1 h-4 w-4 shrink-0" checked={career.academyPlacementBooked === true}
-                onChange={event => { const booked = event.currentTarget.checked; onCareerPatch(prev => withFirstTeamTraining(prev, booked)); }} />
-              <span className="text-sm font-bold">Train with the first team
-                <span className="mt-1 block text-xs font-normal text-muted-foreground">Give up {PLACEMENT_YOUTH_GAMES} academy matchdays. Sign for your academy club and you get up to {PLACEMENT_SENIOR_GAMES} extra league appearances in the coach's plans for your first senior season. You can still sign elsewhere.</span>
-              </span>
-            </label>
-          )}
-
-          {/* Round 262: your place in the squad, above the money because on a
-              given season it matters more. Renders only while you are actually
-              at a club. Round 1115: the Squad tile, every club and every
-              year, and it says whether the squad is real, by role or invented. */}
-          {career.phase === "playing" && (
-            <SquadTile career={career} clubs={clubs}
-              onSetCupFirst={onCareerPatch ? enabled => onCareerPatch(prev => prev === career ? setCupFirstRotation(prev, clubs, enabled) : prev) : undefined} />
-          )}
-          {career.phase === "playing" && onCareerPatch && <SeasonAmbitionTile career={career} onCareer={onCareerPatch} />}
-          {career.phase === "playing" && onCareerPatch && <PreseasonPlanTile career={career} onCareer={onCareerPatch} />}
-          {(career.phase === "playing" || career.phase === "retired") && <CareerMentorTile career={career} onCareer={onCareerPatch} />}
-          {career.phase === "playing" && <ReducedRolePlanNote career={career} />}
-          {career.phase === "playing" && hasFirstTeamPlacement(career) && (
-            <p data-academy-first-team-plan className="rounded-xl border border-border bg-card p-3 text-sm">Your first season with {career.currentClub}: the coach has up to {PLACEMENT_SENIOR_GAMES} extra league appearances planned for you. Injuries and suspensions can cost you games.</p>
-          )}
-          {(career.phase === "playing" || career.phase === "transfer_window" || career.phase === "contract_offer") && onCareerPatch && (
-            <button type="button" data-soccer-programme-open onClick={() => setProgrammeOpen(true)} className="min-h-[44px] w-full rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-left">
-              <span className="block text-sm font-bold">Your next season</span>
-              <span className="block text-xs text-muted-foreground">Roles, contracts, playing time and your comeback</span>
-            </button>
-          )}
-          {validChanceWheel(career.chanceWheel) && !career.chanceWheel.seen && onCareerPatch && (
-            <CentreMountBoundary what="chance wheel" onClose={() => onCareerPatch(acknowledgeChanceWheel)}>
-              <Suspense fallback={null}>
-                <CareerChanceWheel key={`${career.chanceWheel.title}:${career.chanceWheel.roll}`} receipt={career.chanceWheel.title === 'Contract negotiation' ? { ...career.chanceWheel, hit: moneyLine(career.chanceWheel.hit), miss: moneyLine(career.chanceWheel.miss) } : career.chanceWheel} onClose={() => onCareerPatch(acknowledgeChanceWheel)} />
-              </Suspense>
-            </CentreMountBoundary>
-          )}
-          {programmeOpen && onCareerPatch && (
-            <CentreMountBoundary what="season plans" onClose={() => setProgrammeOpen(false)}>
-              <Suspense fallback={<p role="status" className="text-sm">Opening your season plans...</p>}>
-                <SoccerCareerProgramme career={career} onChange={next => onCareerPatch(prev => prev === career ? next : prev)} onClose={() => setProgrammeOpen(false)} />
-              </Suspense>
-            </CentreMountBoundary>
-          )}
-          {onCareerPatch && <PressRoomTile career={career} onCareer={onCareerPatch} />}
-
-          {/* Financial & Lifestyle Panel */}
-          {(career.phase === "youth" || career.phase === "playing" || career.phase === "retired") && (
-            <FinancialPanel career={career} onCurrencyChange={onCurrencyChange} onAgentChange={onAgentChange} />
-          )}
-
-          {/* Round 134: My Life used to be a wall of eight tabs and a hundred
-              and ten rows sitting in the middle of the season page. His note
-              was "all those options that appear on your my life should be on ur
-              phone instead", so it is a phone app now, and what is left here is
-              a door to it. */}
-          {(career.phase === "playing") && (
-            <MoneyDoor career={career} onOpenPhone={onOpenPhone} />
-          )}
+          {!classic && seasonTools}
 
           {/* Stats. Round 131: six family bars on the page and the whole tree
               one tap away on its own screen, because two dozen bars stacked
@@ -4245,91 +4464,21 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
                     <div key={a.name} className="text-center rounded-lg p-1.5 bg-amber-500/10 border border-amber-500/20">
                       <div className="text-base"><FlagFromEmoji emoji={a.emoji} size={16} /></div>
                       <div className="text-xs font-black">{a.count > 1 ? `×${a.count}` : ""}</div>
-                      <div className="text-[8px] text-muted-foreground leading-tight">{a.name}</div>
+                      <div className="text-[8px] text-muted-foreground leading-tight">{careerAwardLabel(a.name)}</div>
                     </div>
                   ))}
                 </div>
               );
             })()}
+            <BallonVoteHistory career={visibleCareer} />
           </div>
 
-          {/* UCL Result (latest) */}
-          {career.lastUCLResult && career.lastUCLResult.qualified && (
-            <div className="bg-card border border-border rounded-xl p-4 space-y-2">
-              {/* Round 972: named by the club's confederation and season, so a
-                  club in Brazil plays the Copa Libertadores and 1990-91 is the
-                  European Cup. A result saved before this round has no name
-                  and was always the Champions League. */}
-              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">⭐ {career.lastUCLResult.competition ?? "Champions League"}</span>
-              <div className="text-xs text-muted-foreground text-center font-semibold">
-                {career.lastUCLResult.result === "Winner" ? "🏆 WINNER!" : cupResultLabel(career.lastUCLResult.result)}
-                {career.lastUCLResult.isTopScorer && " · 👟 Top Scorer"}
-              </div>
-              {career.lastUCLResult.firstStage?.stages.map((stage, i) => (
-                <FirstStageBlock key={i} stage={stage} />
-              ))}
-              {career.lastUCLResult.firstStage && career.lastUCLResult.matches.length > 0 && (
-                <div className="text-[10px] uppercase tracking-wider text-muted-foreground pt-1">Knockouts</div>
-              )}
-              <div className="space-y-1">
-                {/* Round 546: a tie is two legs now, so each leg is its own row
-                    and the deciding one carries the aggregate and how it was
-                    settled. The W or L sits on the deciding leg only, because a
-                    first leg does not win or lose anything. */}
-                {/* Round 563, from a player's report asking for second legs in
-                    the Champions League. They were already here, since Round
-                    546, and that is the point: a tie showed as two loose
-                    scorelines with a W on the second, and the aggregate that
-                    makes them ONE tie was printed only when something other
-                    than the aggregate settled it. So a normal two legged tie,
-                    which is most of them, never said it was a tie at all and
-                    the reader had to add the legs up. The aggregate now sits
-                    under its own deciding leg, where it belongs, for every two
-                    legged tie. A one legged final still shows none, because
-                    there is nothing to aggregate. */}
-                {career.lastUCLResult.matches.map((m, i) => {
-                  const twoLegged = m.leg === 2 && m.aggFor !== undefined;
-                  return (
-                    <Fragment key={i}>
-                      <div className="flex items-center justify-between text-xs bg-muted/20 rounded-lg px-3 py-1.5">
-                        <span className="text-[10px] text-muted-foreground w-16 shrink-0">
-                          {m.round === "PO" ? "Play-off" : m.round}{twoLegged ? " L2" : m.leg === 1 && m.aggFor === undefined ? " L1" : ""}
-                        </span>
-                        <span className="font-semibold text-foreground truncate">{m.home ? career.currentClub : m.opponent}</span>
-                        <span className="font-black mx-2 shrink-0">{m.home ? m.goalsFor : m.goalsAgainst} - {m.home ? m.goalsAgainst : m.goalsFor}</span>
-                        <span className="text-muted-foreground truncate">{m.home ? m.opponent : career.currentClub}</span>
-                        <span className={`text-[10px] ml-1 shrink-0 ${m.decidedBy === undefined ? "text-muted-foreground" : m.won ? "text-emerald-400" : "text-red-400"}`}>
-                          {m.decidedBy === undefined ? "" : m.won ? "W" : "L"}
-                        </span>
-                      </div>
-                      {twoLegged && (
-                        <div className="text-[10px] text-center text-muted-foreground">
-                          {m.aggFor}-{m.aggAgainst} on aggregate{
-                            m.decidedBy === 'awayGoals' ? (m.afterExtraTime ? ', settled on away goals after extra time' : ', settled on away goals') :
-                            m.decidedBy === 'extraTime' ? ', settled in extra time' :
-                            m.decidedBy === 'penalties' ? `, ${m.pensFor}-${m.pensAgainst} on penalties` : ''
-                          }
-                        </div>
-                      )}
-                    </Fragment>
-                  );
-                })}
-              </div>
-              {career.lastUCLResult.playerGoals > 0 && (
-                <div className="text-[10px] text-center text-muted-foreground">
-                  ⚽ {career.lastUCLResult.playerGoals} goal{career.lastUCLResult.playerGoals > 1 ? "s" : ""} in tournament
-                </div>
-              )}
-              {career.lastUCLResult.leadingRivalGoals !== undefined && (
-                <div className="text-[10px] text-center text-muted-foreground">
-                  Simulated leading rival · {career.lastUCLResult.leadingRivalGoals} goal{career.lastUCLResult.leadingRivalGoals === 1 ? "" : "s"}
-                </div>
-              )}
-              {career.lastUCLResult.simplified && (
-                <div className="text-[10px] text-muted-foreground">{career.lastUCLResult.simplified}</div>
-              )}
-            </div>
-          )}
+          {classic && <>
+            <h2 ref={planningRef} tabIndex={-1} className="scroll-mt-20 text-sm font-bold">Season tools</h2>
+            {seasonTools}
+          </>}
+
+          <ClubCupReport career={career} />
 
           {/* Awards */}
           {(visibleCareer.awards.length > 0 || derbyHeroSeasons(career.seasons) > 0) && (
@@ -4348,7 +4497,7 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
                   if (heroes > 0) awardCounts["Derby Hero"] = { emoji: "🔥", count: heroes };
                   return Object.entries(awardCounts).map(([name, { emoji, count }]) => (
                     <span key={name} className="text-[10px] px-2 py-1 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-300 font-semibold">
-                      {emoji} {name} {count > 1 ? `×${count}` : ""}
+                      {emoji} {careerAwardLabel(name)} {count > 1 ? `×${count}` : ""}
                     </span>
                   ));
                 })()}
@@ -4357,6 +4506,7 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
           )}
 
           {/* International Stats */}
+          {career.phase !== "youth" && youthInternationals}
           <InternationalStatsPanel career={career} onRetire={onRetireInternational} onReturn={onReturnInternational} />
 
           {/* Rival Comparison */}

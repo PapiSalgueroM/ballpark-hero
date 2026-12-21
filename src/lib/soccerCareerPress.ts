@@ -1,7 +1,7 @@
 import type { CareerState, SeasonRecord } from './soccerCareerEngine';
 import { readCommunityShield, communityShieldSeasonStats, careerOpeningAnnualStats } from './soccerCareerExtraCups';
 import { cupAssociation, cupFor } from './soccerCareerCup';
-import { clubCupFor } from './soccerCareerContinental';
+import { canEnterEuropeanCup } from './soccerCareerCupEntry';
 import { tournamentForYear } from './soccerInternational';
 
 export type SoccerPressChoice = 'calm' | 'accountable' | 'ambitious' | 'league-title' | 'domestic-cup' | 'champions-league' | 'national-trophy';
@@ -213,7 +213,7 @@ export function pressRoomView(career: CareerState): PressRoomView {
   const nextYear = (career.seasons.at(-1)?.year ?? 0) + 1;
   const domesticCup = text(career.currentClubCountry) && text(career.currentLeague)
     && cupFor(cupAssociation(career.currentClubCountry, career.currentLeague, nextYear), nextYear).kind === 'NAMED';
-  const championsLeague = career.currentClubTier <= 2 && clubCupFor(career.currentClubCountry ?? '', nextYear)?.cup === 'ucl';
+  const championsLeague = canEnterEuropeanCup(career, nextYear);
   if (source && text(career.currentLeague)) {
     const add = (choice: TrophyChoice, label: string) => {
       const promise = promiseFor(source, career.currentClub, choice);

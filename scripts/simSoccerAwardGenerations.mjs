@@ -73,11 +73,15 @@ function instrument(source, observed, modern) {
     edit(factory, factory.replace('  return ', '  const observedProfile = ').replace(/;$/, ';\n  globalThis.__observe?.("factory", { usedNames: [...usedNames], seed, profile: observedProfile });\n  return observedProfile;'));
     if (modern) edit('    const entryAge = rand(19, 28);', '    const entryAge = rand(19, 28);\n    globalThis.__observe?.("request", { role, slot, initialSeed, year, entryAge });');
     if (modern) edit('    state.generatedBallonPool = pool;\n    return {', '    state.generatedBallonPool = pool;\n    globalThis.__observe?.("request-end", { role, slot, entry });\n    return {');
-    edit('  return runAwardsNight<BallonDorNominee>(SOCCER_BALLON_DOR.award, year, {', '  const observedNight = runAwardsNight<BallonDorNominee>(SOCCER_BALLON_DOR.award, year, {');
-    const start = source.indexOf('function calculateBallonDor('), end = source.indexOf('function advanceToNextPhase(', start);
-    const tail = source.slice(start, end), at = tail.lastIndexOf('  });\n}'); assert(at >= 0);
-    const absolute = start + at, from = '  });\n}', to = '  });\n  globalThis.__observe?.("ballot-after", { state, season, year, world, night: observedNight });\n  return observedNight;\n}';
-    source = source.slice(0, absolute) + to + source.slice(absolute + from.length); edits.push([from, to, absolute]);
+    if (source.includes('  const night = runAwardsNight<BallonDorNominee>')) {
+      edit('  return { ...night, vote };', '  const observedNight = { ...night, vote };\n  globalThis.__observe?.("ballot-after", { state, season, year, world, night: observedNight });\n  return observedNight;');
+    } else {
+      edit('  return runAwardsNight<BallonDorNominee>(SOCCER_BALLON_DOR.award, year, {', '  const observedNight = runAwardsNight<BallonDorNominee>(SOCCER_BALLON_DOR.award, year, {');
+      const start = source.indexOf('function calculateBallonDor('), end = source.indexOf('function advanceToNextPhase(', start);
+      const tail = source.slice(start, end), at = tail.lastIndexOf('  });\n}'); assert(at >= 0);
+      const absolute = start + at, from = '  });\n}', to = '  });\n  globalThis.__observe?.("ballot-after", { state, season, year, world, night: observedNight });\n  return observedNight;\n}';
+      source = source.slice(0, absolute) + to + source.slice(absolute + from.length); edits.push([from, to, absolute]);
+    }
   }
   const appended = '\nexport { calculateBallonDor as __ballot, generateContender as __factory, GEN_POSITIONS as __templates };\n';
   source += appended; let restored = source.slice(0, -appended.length);

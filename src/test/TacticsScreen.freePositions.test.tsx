@@ -94,6 +94,33 @@ describe('Club Manager tactics position modes', () => {
     expect(JSON.stringify(f.career), 'CM_POSITION_SWAP_TAP_RAW_CAREER_HELD').toBe(f.before);
   });
 
+  it.each(['swap', 'cancel', 'keyboard'] as const)('keeps a delayed pointer click out of the picker after %s', async mode => {
+    const f = await mounted();
+    const first = f.tokens[1];
+    const a = screenPoint(f.core.slotPosition(f.formation.slots[1], f.career.mentality));
+    const b = screenPoint(f.core.slotPosition(f.formation.slots[2], f.career.mentality));
+    const now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+    pointer(first, 'pointerdown', a);
+    pointer(first, 'pointermove', b);
+    if (mode === 'cancel') fireEvent.keyDown(document, { key: 'Escape' });
+    pointer(first, 'pointerup', b);
+    expect(f.onSwap).toHaveBeenCalledTimes(mode === 'cancel' ? 0 : 1);
+    clock.mockReturnValue(now + 2000);
+    fireEvent.click(first, { detail: 1 });
+    expect(screen.queryByRole('dialog') === null, 'Drag completion must leave Undo accessible').toBe(true);
+    const next = f.tokens[2];
+    if (mode === 'keyboard') fireEvent.click(next, { detail: 0 });
+    else {
+      pointer(next, 'pointerdown', b);
+      pointer(next, 'pointerup', b);
+      fireEvent.click(next, { detail: 1 });
+    }
+    expect(within(screen.getByRole('dialog')).getByRole('heading')).toHaveTextContent('Pick your ' + f.formation.slots[2].label);
+    expect(f.onSlot).not.toHaveBeenCalled();
+    expect(f.onSwap).toHaveBeenCalledTimes(mode === 'cancel' ? 0 : 1);
+  });
+
   it('keeps default-mode dragging as one XI swap and discards a cancelled drag', async () => {
     const f = await mounted(), from = 1, to = 2, token = f.tokens[from];
     const capture = vi.fn(), release = vi.fn();

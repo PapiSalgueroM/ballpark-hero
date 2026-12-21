@@ -9,6 +9,8 @@ import FormationPitch from '@/components/lineup/FormationPitch';
 import { PlayerAutocomplete } from '@/components/game/PlayerAutocomplete';
 import { SOCCER_MARKET_VALUE_SOURCE, normalizeName, type PlayerEntity, type PlayerSourceConfig } from '@/lib/playerSearch';
 import { buildXiExclusions, buildXiReportName, buildXiSearchExclusionKeys } from '@/lib/buildXiPlayers';
+import { selectedPick, worldCupSquad, type WorldCupSquad } from '@/lib/buildXiSquad';
+import { SquadChoices } from '@/components/lineup/SquadChoices';
 import { clubTableNames, nationSearchTerm, nationSquadTerm } from '@/data/lineupTeams';
 import { BUILD_XI_VERIFIED_CLUB_ROWS, BUILD_XI_VERIFIED_SPLIT_ROWS } from '@/data/buildXiVerifiedClubRows';
 import TeamSpinner from '@/components/lineup/TeamSpinner';
@@ -21,7 +23,7 @@ import PageSeo from '@/components/seo/PageSeo';
 import GameSeoContent from '@/components/seo/GameSeoContent';
 import { supabase } from '@/integrations/supabase/client';
 import { StatTile } from '@/components/game/StatTile';
-import { normalizePosition, playerRating } from '@/lib/squadDeal';
+import { playerRating } from '@/lib/squadDeal';
 import { ordinal, simulateWorldXiSeason, whatIfFinish, xiTrophyCount, type WxPlayer } from '@/lib/worldXi';
 import { SeasonReportTabs } from '@/components/world-xi/SeasonReportTabs';
 import { lineupFitSlots, seasonAdjust, xiFitBreakdown, type XiFitSlot } from '@/lib/xiFit';
@@ -61,12 +63,13 @@ const LineupBuilder = () => {
     isEvaluating,
     isValidating,
     validationError,
-    checkingDown,
+    checkUnavailable,
     isSpinning,
     selectFormation,
     selectPosition,
     submitPlayer,
     evaluateTeam,
+    scoreFromPicks,
     completeRecordedYearDraft,
     resetGame,
     undoLastPick,
@@ -86,6 +89,7 @@ const LineupBuilder = () => {
   const [setupYear, setSetupYear] = useState(draftChoice.mode === 'club-year' ? draftChoice.year : 2026);
   const [setupEra, setSetupEra] = useState(draftChoice.mode === 'club-era' ? draftChoice.year : 2022);
   const [browsingPlayers, setBrowsingPlayers] = useState(false);
+  const [showSquad, setShowSquad] = useState(false);
   const [compareFirst, setCompareFirst] = useState(false);
   const [browseActivation, setBrowseActivation] = useState(0);
   const inputOwner = useRef<HTMLDivElement>(null);
@@ -98,10 +102,11 @@ const LineupBuilder = () => {
   const draftLabel = draftChoice.mode === 'club-era' ? 'Club era draft' : 'Club year draft';
   const yearsLabel = isClubYear ? recordedYearsLabel(draftChoice) : '';
   const recordedPeriod = `${draftChoice.mode === 'club-era' ? 'recorded years' : 'recorded year'} ${yearsLabel}`;
-  const searchDisabled = isValidating || selectedPositionIndex === null || !currentTeam || isSpinning || checkingDown;
+  const searchDisabled = isValidating || selectedPositionIndex === null || !currentTeam || isSpinning;
 
   useEffect(() => {
     setBrowsingPlayers(false);
+    setShowSquad(false);
   }, [currentTeam, selectedPositionIndex, draftChoice, phase]);
 
   useLayoutEffect(() => {
@@ -182,6 +187,22 @@ const LineupBuilder = () => {
      A country we hold no list for gets an empty set and the old order, which is
      why this is a boost and never a filter. */
   const [cappedNames, setCappedNames] = useState<Set<string>>(new Set());
+  const [cup, setCup] = useState<WorldCupSquad>();
+  const nation = currentTeam?.isNation ? currentTeam.name : null;
+  const squad = cup && cup.team === nation && cup.births.size ? cup : undefined;
+  useEffect(() => {
+    if (!nation) return;
+    const call = new AbortController();
+    const timer = setTimeout(() => call.abort(), 5000);
+    void (async () => {
+      const { data, error } = await supabase.from('world_cup_players')
+        .select('player_name, nationality, date_of_birth, world_cup_year, caps')
+        .eq('nationality', nationSquadTerm(nation)).gte('world_cup_year', 2010)
+        .limit(400).abortSignal(call.signal);
+      if (!call.signal.aborted && !error && data) setCup(worldCupSquad(nation, data));
+    })().catch(() => { /* The normal validator remains available. */ }).finally(() => clearTimeout(timer));
+    return () => { call.abort(); clearTimeout(timer); };
+  }, [nation]);
   useEffect(() => {
     if (!currentTeam?.isNation) { setCappedNames(new Set()); return; }
     let live = true;
@@ -260,25 +281,13 @@ const LineupBuilder = () => {
   const handleSelectPlayer = async (entity: PlayerEntity) => {
     if (isValidating) return;
     const revision = inputRevision.current;
-    const raw = typeof entity.meta.position === 'string' ? entity.meta.position : undefined;
-    const recordId = entity.meta.recordId;
-    await submitPlayer(entity.name, {
-      rawName: entity.rawName,
-      rawPosition: raw,
-      position: (raw ? normalizePosition(raw.trim()) : null) ?? undefined,
-      club: entity.meta.club,
-      nationality: entity.meta.nationality,
-      value: typeof entity.meta.value === 'number' ? entity.meta.value : undefined,
-      age: typeof entity.meta.age === 'number' ? entity.meta.age : undefined,
-      year: typeof entity.meta.year === 'number' ? entity.meta.year : undefined,
-      recordId: typeof recordId === 'number' && Number.isSafeInteger(recordId) && recordId > 0 ? recordId : undefined,
-    }, compareFirst);
+    await submitPlayer(entity.name, selectedPick(entity), compareFirst, squad);
     if (inputRevision.current === revision) setPlayerInput('');
   };
 
   const pickSearch = (
     <>
-      {(isClubYear || replacingSlot) && (
+      {(isClubYear || replacingSlot || !currentTeam?.isNation) && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs text-muted-foreground">{isClubYear ? `Matching records, ${recordedPeriod}` : `Players for ${currentTeam?.name}`}</p>
           <button type="button" disabled={searchDisabled} className="min-h-11 rounded-xl bg-secondary px-3 py-2 text-sm font-semibold text-secondary-foreground disabled:opacity-50"
@@ -301,7 +310,8 @@ const LineupBuilder = () => {
             onSelect={handleSelectPlayer}
             searchOptions={{ source: teamScopedSource ?? SOCCER_MARKET_VALUE_SOURCE, exclude: excludedPlayers, boostNames: cappedNames, ...(browsingPlayers && teamScopedSource ? { minChars: 0, browseOrderColumn: 'id' } : {}) }}
             browsePageSize={browsingPlayers ? 50 : undefined}
-            placeholder={currentTeam ? `Search a ${currentTeam.name} player...` : 'Enter player name...'}
+            placeholder={currentTeam?.isNation ? `Search players for ${currentTeam.name}...`
+              : currentTeam ? `Search a ${currentTeam.name} player...` : 'Enter player name...'}
             disabled={searchDisabled}
             autoFocus={!isClubYear && !selectingFromPicker.current}
             showRecordedYear={draftChoice.mode === 'club-era'}
@@ -315,6 +325,21 @@ const LineupBuilder = () => {
           </div>
         )}
       </div>
+      {squad && currentTeam && teamScopedSource && selectedPositionIndex !== null && (
+        showSquad || checkUnavailable
+          ? <SquadChoices key={currentTeam.name + selectedPositionIndex} team={currentTeam}
+              role={positions[selectedPositionIndex].role} squad={squad} source={teamScopedSource}
+              exclude={excludedPlayers} disabled={searchDisabled} onSelect={handleSelectPlayer} />
+          : <button type="button" className="min-h-11 text-sm font-semibold text-primary hover:underline"
+              disabled={searchDisabled} onClick={() => setShowSquad(true)}>Show verified squad players</button>
+      )}
+      {checkUnavailable && currentTeam?.isNation && !replacingSlot &&
+        <button type="button" className="min-h-11 rounded-xl bg-secondary px-3 py-2 text-sm font-semibold"
+          disabled={searchDisabled} onClick={() => {
+            inputRevision.current += 1;
+            setPlayerInput('');
+            rerollTeam(true);
+          }}>Draw a club instead and keep my picks</button>}
     </>
   );
 
@@ -349,12 +374,10 @@ const LineupBuilder = () => {
         return {
           slot,
           value,
-          rating: isClubYear
-            ? (recordedInputs ? playerRating({ marketValue: value / 1_000_000, age } as Parameters<typeof playerRating>[0]) : null)
-            : value > 0 ? playerRating({ marketValue: value / 1_000_000, age: age ?? 27 } as Parameters<typeof playerRating>[0]) : null,
+          rating: recordedInputs ? playerRating({ marketValue: value / 1_000_000, age } as Parameters<typeof playerRating>[0]) : null,
         };
       }),
-    [filledSlotsArray, isClubYear]
+    [filledSlotsArray]
   );
 
   /* The sim needs a value for every man, and every pick comes from a dropdown
@@ -363,11 +386,10 @@ const LineupBuilder = () => {
      invented season. */
   const seasonReport = useMemo(() => {
     if (phase === 'result') return savedSeason;
-    if (phase !== 'reviewing' || ratedXi.length !== 11 || ratedXi.some((r) => r.value <= 0)
-      || (isClubYear && ratedXi.some((r) => r.rating === null))) return null;
+    if (phase !== 'reviewing' || ratedXi.length !== 11 || ratedXi.some(r => r.rating === null)) return null;
     const squad = seasonSquad(filledSlotsArray);
     return simulateWorldXiSeason(squad, formation ?? '4-3-3', seasonAdjust(fitBreakdown), seasonApproach, 'round-robin');
-  }, [phase, savedSeason, ratedXi, filledSlotsArray, formation, fitBreakdown, isClubYear, seasonApproach]);
+  }, [phase, savedSeason, ratedXi, filledSlotsArray, formation, fitBreakdown, seasonApproach]);
 
   const comparison = useMemo(() => {
     if (!comparedSlot || selectedPositionIndex === null || !formation) return null;
@@ -380,7 +402,7 @@ const LineupBuilder = () => {
       { label: 'Balance', current: currentFit.balance, next: nextFit.balance },
     ];
     const pick = comparedSlot.pick;
-    if (seasonReport && pick?.value && Number.isFinite(pick.value) && pick.value > 0 && (!isClubYear || Number.isFinite(pick.age))) {
+    if (seasonReport && pick?.value && Number.isFinite(pick.value) && pick.value > 0 && Number.isFinite(pick.age)) {
       const trial = whatIfFinish(seasonSquad(positions.map((_, i) => proposed.get(i)!)), formation, {
         adjust: nextFit.roleFit + nextFit.chemistry + nextFit.balance,
         approach: seasonApproach, table: 'round-robin', sameDrawAs: seasonSquad(filledSlotsArray),
@@ -388,7 +410,7 @@ const LineupBuilder = () => {
       rows.push({ label: 'League points', current: seasonReport.points, next: trial.points });
     }
     return rows;
-  }, [comparedSlot, selectedPositionIndex, formation, filledSlots, positions, fitBreakdown, seasonReport, isClubYear, seasonApproach, filledSlotsArray]);
+  }, [comparedSlot, selectedPositionIndex, formation, filledSlots, positions, fitBreakdown, seasonReport, seasonApproach, filledSlotsArray]);
 
   const recordedYearVerdict = useMemo<AIVerdict | null>(() => {
     if (recordedYear === null) return null;
@@ -551,7 +573,7 @@ const LineupBuilder = () => {
                 />
                 {!isSpinning && currentTeam && (
                   <button
-                    onClick={rerollTeam}
+                    onClick={() => rerollTeam()}
                     className={cn('absolute top-2 right-2 flex items-center justify-center rounded-lg bg-secondary hover:bg-secondary/80 text-muted-foreground hover:text-foreground transition-all', isClubYear ? 'w-11 h-11' : 'w-10 h-10')}
                     title={isClubYear ? 'Reroll club' : 'Reroll: get a different team'}
                   >
@@ -576,17 +598,7 @@ const LineupBuilder = () => {
                 </select>
               </div>
 
-              {/* Input area */}
-              {/* Round 413: once the day allowance is spent the search box
-                  would only hand back the same refusal, so the strip says so
-                  instead of inviting a retry that cannot succeed. */}
-              {selectedPositionIndex !== null && currentTeam && !isSpinning && checkingDown && (
-                <p className="text-center text-sm text-muted-foreground animate-fade-in">
-                  Answer checking has used up its allowance for today. Your lineup is saved; come back tomorrow.
-                </p>
-              )}
-
-              {selectedPositionIndex !== null && currentTeam && !isSpinning && (isClubYear || !checkingDown) && (
+              {selectedPositionIndex !== null && currentTeam && !isSpinning && (
                 <div className="animate-fade-in space-y-3">{pickSearch}</div>
               )}
 
@@ -670,6 +682,7 @@ const LineupBuilder = () => {
                     <span className="text-xs font-bold text-primary w-10 shrink-0">{slot.label}</span>
                     <span className="flex-1 min-w-0">
                       <span className="font-semibold text-foreground block truncate">{slot.playerName}</span>
+                      {ratedXi[i].rating === null && <span className="block text-xs text-muted-foreground">Missing age or value</span>}
                       {draftChoice.mode === 'club-era' && typeof slot.pick?.year === 'number' && (
                         <span className="block text-[11px] text-muted-foreground">Record: {slot.pick.year}</span>
                       )}
@@ -694,6 +707,15 @@ const LineupBuilder = () => {
               <p id="xi-approach-hint" className="mt-2 text-xs text-muted-foreground">{leagueApproaches[seasonApproach].hint}</p>
             </div>}
             {validationError && <p role="alert" className="text-center text-sm text-destructive">{validationError}</p>}
+            {!seasonReport && <p className="text-center text-sm text-muted-foreground">
+              Some records lack a value or age. You can finish unranked or replace those picks to play a season.
+            </p>}
+            {isEvaluating && <div className="text-center text-sm">
+              <p role="status">Waiting for the scouting report. If it takes too long, your saved picks will decide the verdict.</p>
+              <button type="button" onClick={scoreFromPicks} className="min-h-11 px-4 font-semibold text-primary hover:underline">
+                Score from saved picks now
+              </button>
+            </div>}
             <div className="flex flex-wrap items-center justify-center gap-3">
               <button type="button" onClick={reopenLastPick} className="min-h-11 rounded-full px-4 text-sm font-semibold text-foreground hover:bg-secondary">
                 Undo last pick

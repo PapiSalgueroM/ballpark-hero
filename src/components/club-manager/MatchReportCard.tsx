@@ -13,6 +13,7 @@ import { MadeUpTag } from '@/components/club-manager/SquadScreen';
 import VictoryMoment from '@/components/game/VictoryMoment';
 import { cardsAndSubsAt, reportLines } from '@/lib/clubManagerMatchCentre';
 import type { CardsAndSubs } from '@/lib/clubManagerMatchCentre';
+import { MatchFormReview } from './MatchFormReview';
 import { MatchTimeline } from '@/components/club-manager/MatchTimeline';
 import { ShootoutKicks } from '@/components/club-manager/ShootoutKicks';
 import { FlankPlayReview } from '@/components/club-manager/FlankPlayReview';
@@ -238,6 +239,8 @@ export function MatchReportCard({ report, career, clubName, onContinue, noSack =
      second leg lost 1-2 after extra time can still be a tie won 3-2). */
   const aetThrough = r.tie?.through ?? r.won;
   const aetLine = r.decidedBy !== 'aet' ? ''
+    : r.tie?.byLeaguePosition
+      ? `Level ${r.tie.aggMine}-${r.tie.aggTheirs} after extra time. ${aetThrough ? 'Through' : 'Out'} on league position.`
     : r.tie?.leg === 2
       ? (r.tie.byAwayGoals
         ? `Level ${r.tie.aggMine}-${r.tie.aggTheirs} on aggregate after extra time, ${aetThrough ? 'through' : 'out'} on away goals`
@@ -616,7 +619,8 @@ export function MatchReportCard({ report, career, clubName, onContinue, noSack =
             ) : null}
             <button
               onClick={() => setShowRatings(v => !v)}
-              className="mt-2 inline-flex items-center gap-1 text-[10px] text-muted-foreground hover:text-primary transition-colors"
+              aria-expanded={showRatings}
+              className="mt-2 inline-flex min-h-11 items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors"
             >
               <ChevronDown className={cn('w-3 h-3 transition-transform', showRatings && 'rotate-180')} />
               {showRatings ? 'Hide player ratings' : 'All player ratings'}
@@ -624,17 +628,20 @@ export function MatchReportCard({ report, career, clubName, onContinue, noSack =
             {showRatings && (
               <div className="mt-1.5 space-y-0.5">
                 {detail.myRatings.map((p, i) => (
-                  <div key={i} className="flex items-center gap-2 text-[10px]">
-                    <span className="w-7 shrink-0 text-muted-foreground">{p.pos}</span>
-                    <span className="text-foreground truncate">{p.name}</span>
-                    {p.goals > 0 && <span className="shrink-0">{'⚽'.repeat(Math.min(p.goals, 3))}</span>}
-                    {p.assists > 0 && <span className="shrink-0 text-muted-foreground">🅰️{p.assists > 1 ? `x${p.assists}` : ''}</span>}
-                    <span className={cn(
-                      'ml-auto shrink-0 font-bold tabular-nums rounded px-1',
-                      p.rating >= 7.5 ? 'text-emerald-400' : p.rating >= 6.3 ? 'text-foreground' : 'text-red-400',
-                    )}>
-                      {p.rating.toFixed(1)}
-                    </span>
+                  <div key={i} className="space-y-1">
+                    <div className="flex items-center gap-2 text-[10px]">
+                      <span className="w-7 shrink-0 text-muted-foreground">{p.pos}</span>
+                      <span className="text-foreground truncate">{p.name}</span>
+                      {p.goals > 0 && <span className="shrink-0">{'⚽'.repeat(Math.min(p.goals, 3))}</span>}
+                      {p.assists > 0 && <span className="shrink-0 text-muted-foreground">🅰️{p.assists > 1 ? `x${p.assists}` : ''}</span>}
+                      <span className={cn(
+                        'ml-auto shrink-0 font-bold tabular-nums rounded px-1',
+                        p.rating >= 7.5 ? 'text-emerald-400' : p.rating >= 6.3 ? 'text-foreground' : 'text-red-400',
+                      )}>
+                        {p.rating.toFixed(1)}
+                      </span>
+                    </div>
+                    <MatchFormReview player={p} career={career} />
                   </div>
                 ))}
                 {/* Round 178: the other dressing room's full sheet. */}

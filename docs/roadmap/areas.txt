@@ -1,0 +1,51 @@
+# Work area | December chapters | December groups | August sections
+Report submission, triage and verification |28 29|X116|19 122 123 D133 D142-D145
+Save safety, checkpoints and recovery |3 6|D01 D84 X003 X117|26 128 129 D2 D57 D58 D152
+Soccer Career entry and identity |7 11 19|D09-D11 X013-X016|48 120 D79 D118
+Ratings, potential and growth |7 8|D12-D14 X017 X019|49 106 D35 D69 D81
+Skill trees, traits and training |8 9|D15-D17 X018 X020|28 42 50
+Health, recovery and selection |9 11|D18 D19 X021|49 50 D37
+Player goals, agents and offers |11 14 15|D20 X022 X023|48 52 56 D36
+International careers and call-ups |19|D21 X033|56 114
+Awards, record books and retirement |11 19|D22 D44 D46 X024 X034|48 137 D84 D90
+Live match decisions and feedback |10 19 26|D39-D42 X009|43-45 82 D23-D29 D67
+Club Manager appointments, objectives and job security |12 16 19|D03 D27|25 27 30 31 D30 D39 D40 D83
+Finances, sponsors and ownership |12 15|D28|32-34 36 149 D38
+Staff, coaching and youth development |8 12|D25 D26 X029|29 37 38 D80-D82
+Squad selection and tactics |13 19|D23 D24 D48 X025-X028|39-42 D72 D73 G
+Scouting, transfers and loans |14 19|D29 D34 D35 X030|35 37 140 145 D33-D35 H
+Contracts, free agents and registration |14 15|D36-D38 X031|32 35 144 D36
+Competition rules, tables and promotion |10 19|D43 D47 X032|46 47 117 D76 D77
+News, inbox, media and promises |16 18|D06 D45 X007|31 53 55 100 D31 D32 D37 D41 D42
+Website navigation and discovery |2 26|D02 D05 X001 X002|8 10 11 17 18 93 116 152 153 D11 D15 D45 D59 D63-D65 D71 D124 D125
+Mobile, accessibility and input |26 28|D83 X010-X012|95-97 127 D16 D17 D51 D67 D68 D154 D155
+Profiles, comparison and data presentation |7 26|D07 X004-X006|13 39 D66 D69 D70
+Latency, performance and rendering |26 28|X118|94 126 D49 D50
+Shared season clock, calendars and simulations |4 5 10 16|D04 D08 X008|4 6 91 157 166 D1 D21-D24 D153
+Front office, trade finder and draft |12 14 15|D30-D33|58 59 69 141 142 D101
+Basketball careers and front offices |22|D49 D50 X035-X041|60 64 84 D96 D100
+Professional football careers and front offices |20|D51 D52 X042-X049|61 85 D97
+College football and recruiting |21|D53 D54 X050-X053|57 D91-D95
+Baseball careers and front offices |23|D55 D56 X054-X058|62 86 D98
+Hockey careers and front offices |24|D57 D58 X059-X062|63 87 D99
+Australian football and rugby |4 13|D59-D61 X074-X079|59 D161
+Racing teams and drivers |4 10|D62 X063-X067|59 D161
+Fight careers and promotion |4 10|D63 X068-X070|59 D161
+Golf tours and equipment |4 10|D64 X071-X073|59 D161
+Off-field life, relationships and reputation |17 25|D65-D67 X092-X095 X099 X100 X104|51 53-55 150 151 174 D85-D89
+Money, city, business and second careers |17 25|D68-D71 X096-X098 X101-X103|52 80 81 D116 D117
+Perfect Season |2 10|D72 X105|17 106 D151
+Bingo |2 28|D73 X106|71 99 112 D105
+Quick games, grids, rankings and trivia |2 28|D74 D75 X107-X109 X111|68 72 74 77 107-112 114 139 F
+Squad building, drafts and auction games |2 13|D76 X081 X110|69 70 75 76 113 D101
+Conquest, rebuilds and strategy games |2 27|D80|65-67 78-81 89 143 146-148 D106-D109 D114-D117
+Arcade and party games |2 10|X086|82-88 D113 167
+Cards, collections and economy |2 29|D79 X080 X082-X085|73 98 99 132 133 D102-D104
+Daily challenges, scores and cross-mode progress |2 6 28|D77 D78 X090|14-16 103-105 136 137 173 D4-D7 D13 D14 D137
+Custom worlds, community tools and safety |27 29|D81 X087 X112-X115|119 121 130 131 D52 D53 D78 D112
+Multiplayer, friends, identity and sharing |27 29|D82 X088 X089 X091|12 13 90 101 102 134 135 138 D3 D54-D56 D110-D112 D119-D123 D126 J
+Data, historical coverage, licensing and privacy |6 29||7 117-121 130 154-156 171 C D18-D20 D72-D75 D127-D130 D136
+Search visibility, analytics, ads and live ticker |26 28 29||9 20-24 115 158 172 D43 D44 D46-D48 D60-D62 D138-D140
+Architecture, platform security and validation |4 6 29||4 5 6 130 131 D1-D4 D8-D12 D146
+Product direction, coverage and sequencing |1 2 3 30-33 35||0-5 92 160-164 169-178 A B END D157-D163 E1-E3 K-M O-Q
+Quality, balance and release safeguards |28 29 34||124-127 159 164-168 D131-D141 D147-D156 I N

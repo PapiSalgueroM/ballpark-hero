@@ -1,3 +1,5 @@
+import { ReportDetail, ReportAttachments, ReportSteps } from '@/components/game/ReportDetail';
+import { emptyReportSteps, reportDescription, reportGroup } from '@/lib/reportReasons';
 import { useRef, useState } from 'react';
 import { Flag, Loader2, CheckCircle } from 'lucide-react';
 import {
@@ -29,7 +31,9 @@ const ReportQuestion = ({ gameType, gameContext = {}, kinds = REPORT_REASONS }: 
   // Radix has no trigger to give focus back to on close. Hand it back here.
   const trigger = useRef<HTMLButtonElement>(null);
   const [reason, setReason] = useState('');
+  const [includeDetails, setIncludeDetails] = useState(true);
   const [details, setDetails] = useState('');
+  const [steps, setSteps] = useState(emptyReportSteps);
   const { open, status, changeOpen, markDraftChanged, beginSubmission, completeSubmission, failSubmission } = useReportDraftLifecycle();
 
   const handleSubmit = async () => {
@@ -39,8 +43,8 @@ const ReportQuestion = ({ gameType, gameContext = {}, kinds = REPORT_REASONS }: 
     if (!submission) return;
     try {
       const supabase = await loadSupabase();
-      const description = [reason, text].filter(Boolean).join(': ');
-      const context = buildReportContext(gameContext);
+      const description = reportDescription(reason, text, steps);
+      const context = buildReportContext(gameContext, 'game-report-button', includeDetails);
       // Preferred path: the report-relay edge function stores the report AND
       // emails it to the owner's inbox. If the function is unreachable, fall
       // back to the direct table insert so no report is ever lost.
@@ -64,6 +68,7 @@ const ReportQuestion = ({ gameType, gameContext = {}, kinds = REPORT_REASONS }: 
       completeSubmission(submission, () => {
         setReason('');
         setDetails('');
+        setSteps(emptyReportSteps);
       });
     } catch {
       failSubmission(submission);
@@ -86,7 +91,7 @@ const ReportQuestion = ({ gameType, gameContext = {}, kinds = REPORT_REASONS }: 
 
       <Dialog open={open} onOpenChange={changeOpen}>
         <DialogContent
-          className="max-w-sm"
+          className="max-h-[90dvh] max-w-sm overflow-y-auto"
           onCloseAutoFocus={event => { event.preventDefault(); trigger.current?.focus({ preventScroll: true }); }}
         >
           <DialogHeader>
@@ -95,7 +100,7 @@ const ReportQuestion = ({ gameType, gameContext = {}, kinds = REPORT_REASONS }: 
               Report a problem
             </DialogTitle>
             <DialogDescription>
-              Tell us what you did and what happened. Limited game and browser details are attached to help us reproduce it.
+              Choose what to include. Leave out passwords and personal information.
             </DialogDescription>
           </DialogHeader>
 
@@ -111,13 +116,14 @@ const ReportQuestion = ({ gameType, gameContext = {}, kinds = REPORT_REASONS }: 
                 {kinds.map((r) => (
                   <button
                     key={r}
+                    aria-pressed={reportGroup(reason) === r}
                     onClick={() => {
                       if (reason !== r) markDraftChanged();
                       setReason(r);
                     }}
                     className={cn(
                       'px-3 py-1.5 rounded-full text-xs font-medium transition-all border',
-                      reason === r
+                      reportGroup(reason) === r
                         ? 'bg-primary text-primary-foreground border-primary'
                         : 'bg-secondary text-secondary-foreground border-border hover:border-primary/50'
                     )}
@@ -128,13 +134,15 @@ const ReportQuestion = ({ gameType, gameContext = {}, kinds = REPORT_REASONS }: 
               </div>
 
               {/* Details */}
+              <ReportDetail value={reason} onChange={next => { markDraftChanged(); setReason(next); }} />
               <textarea
+                aria-describedby="report-prompt"
                 value={details}
                 onChange={(e) => {
                   if (details !== e.target.value) markDraftChanged();
                   setDetails(e.target.value);
                 }}
-                placeholder="What did you do, what happened, and what did you expect?"
+                placeholder="Describe it here…"
                 aria-label="Describe the problem"
                 required
                 rows={3}
@@ -142,8 +150,10 @@ const ReportQuestion = ({ gameType, gameContext = {}, kinds = REPORT_REASONS }: 
                 className="w-full rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary resize-none"
               />
 
+              <ReportSteps reason={reason} value={steps} onChange={value => { markDraftChanged(); setSteps(value); }} />
+              <ReportAttachments checked={includeDetails} pending={status === 'loading'} onChange={value => { markDraftChanged(); setIncludeDetails(value); }} />
               {status === 'error' && (
-                <p className="text-xs text-destructive">Something went wrong. Try again.</p>
+                <p role="alert" className="text-xs text-destructive">Something went wrong. Try again.</p>
               )}
 
               <button

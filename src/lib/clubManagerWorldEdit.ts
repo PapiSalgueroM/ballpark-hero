@@ -13,7 +13,7 @@
  * Every move is a swap. A league keeps its exact size, so its calendar, its
  * relegation places and its European places stay the ones the rules table
  * gives it, and no league can be edited into a size the calendar does not
- * know. An edit holds only the leagues that differ from today's real world,
+ * know. An edit holds only the leagues that differ from the starting edition,
  * so no edits at all is null, and a null edit starts the same career this
  * game has always started.
  *
@@ -22,19 +22,21 @@
  * picker can preview an edited world without leaking it into a save.
  */
 import {
-  REAL_LEAGUES,
+  REAL_LEAGUES, ERA_LEAGUES, type LeagueDef,
   registerLeagueOverrides,
   engineRegistrations,
   restoreEngineRegistrations,
 } from '@/lib/clubManager';
 
+import { checkedMembership, sameLeagueMembers, type Membership } from '@/lib/clubManagerMembership';
+
 /** League id to its clubs, for the leagues that differ from the real world. */
-export type WorldEdit = Record<string, string[]>;
+export type WorldEdit = Membership;
 
 /** One club that plays somewhere other than its real league. */
 export interface WorldMove {
   club: string;
-  /** League id the club really plays in today. */
+  /** League id of this club in the original edition. */
   from: string;
   /** League id the edit puts it in. */
   to: string;
@@ -43,36 +45,37 @@ export interface WorldMove {
 /* Built on first use, never at module scope: REAL_LEAGUES comes through an
    import, and reading an imported value while modules are still evaluating
    is how this repo once shipped a page crashing import cycle. */
-let HOME: Map<string, string> | null = null;
-function homeMap(): Map<string, string> {
-  if (HOME) return HOME;
+const homes = new WeakMap<LeagueDef[], Map<string, string>>();
+/** Always use the unedited edition for comparison, including after reload. */
+export function editorLeagues(era?: string): LeagueDef[] {
+  return era && Object.prototype.hasOwnProperty.call(ERA_LEAGUES, era) ? ERA_LEAGUES[era] : REAL_LEAGUES;
+}
+
+function homeMap(era?: string): Map<string, string> {
+  const leagues = editorLeagues(era);
+  const hit = homes.get(leagues);
+  if (hit) return hit;
   const m = new Map<string, string>();
-  for (const l of REAL_LEAGUES) for (const c of l.clubs) if (!m.has(c)) m.set(c, l.id);
-  HOME = m;
+  for (const l of leagues) for (const c of l.clubs) if (!m.has(c)) m.set(c, l.id);
+  homes.set(leagues, m);
   return m;
 }
 
-/** The league a club really plays in today, or null for a name in no league. */
-export function realLeagueIdOf(club: string): string | null {
-  return homeMap().get(club) ?? null;
+/** The league a club starts in, or null for a name in no league. */
+export function realLeagueIdOf(club: string, era?: string): string | null {
+  return homeMap(era).get(club) ?? null;
 }
 
 /** A league's clubs under an edit: its edited lineup, or its real one. */
-export function editedClubsOf(edit: WorldEdit | null, leagueId: string): string[] {
-  return edit?.[leagueId] ?? REAL_LEAGUES.find(l => l.id === leagueId)?.clubs ?? [];
+export function editedClubsOf(edit: WorldEdit | null, leagueId: string, era?: string): string[] {
+  return edit?.[leagueId] ?? editorLeagues(era).find(l => l.id === leagueId)?.clubs ?? [];
 }
 
 /** The league a club plays in under an edit, or null for a name in no league. */
-export function editedLeagueIdOf(edit: WorldEdit | null, club: string): string | null {
+export function editedLeagueIdOf(edit: WorldEdit | null, club: string, era?: string): string | null {
   if (edit) for (const [id, clubs] of Object.entries(edit)) if (clubs.includes(club)) return id;
-  const home = realLeagueIdOf(club);
+  const home = realLeagueIdOf(club, era);
   return home && !edit?.[home] ? home : null;
-}
-
-function sameMembers(a: string[], b: string[]): boolean {
-  if (a.length !== b.length) return false;
-  const s = new Set(a);
-  return b.every(c => s.has(c));
 }
 
 /**
@@ -82,29 +85,29 @@ function sameMembers(a: string[], b: string[]): boolean {
  * edit unchanged (the same object) for a swap that cannot happen: an unknown
  * club, or two clubs already in the same league.
  */
-export function swapClubs(edit: WorldEdit | null, a: string, b: string): WorldEdit | null {
-  const la = editedLeagueIdOf(edit, a);
-  const lb = editedLeagueIdOf(edit, b);
+export function swapClubs(edit: WorldEdit | null, a: string, b: string, era?: string): WorldEdit | null {
+  const la = editedLeagueIdOf(edit, a, era);
+  const lb = editedLeagueIdOf(edit, b, era);
   if (!la || !lb || la === lb) return edit;
-  const listA = editedClubsOf(edit, la).map(c => (c === a ? b : c));
-  const listB = editedClubsOf(edit, lb).map(c => (c === b ? a : c));
+  const listA = editedClubsOf(edit, la, era).map(c => (c === a ? b : c));
+  const listB = editedClubsOf(edit, lb, era).map(c => (c === b ? a : c));
   const next: WorldEdit = { ...(edit ?? {}), [la]: listA, [lb]: listB };
   for (const id of [la, lb]) {
-    const real = REAL_LEAGUES.find(l => l.id === id)?.clubs ?? [];
-    if (sameMembers(next[id], real)) delete next[id];
+    const real = editorLeagues(era).find(l => l.id === id)?.clubs ?? [];
+    if (sameLeagueMembers(next[id], real)) delete next[id];
   }
   return Object.keys(next).length ? next : null;
 }
 
 /** Every club the edit moves, in world league order, then by name. */
-export function worldEditMoves(edit: WorldEdit | null): WorldMove[] {
+export function worldEditMoves(edit: WorldEdit | null, era?: string): WorldMove[] {
   if (!edit) return [];
   const out: WorldMove[] = [];
-  for (const l of REAL_LEAGUES) {
+  for (const l of editorLeagues(era)) {
     const clubs = edit[l.id];
     if (!clubs) continue;
     for (const c of [...clubs].sort()) {
-      const from = realLeagueIdOf(c);
+      const from = realLeagueIdOf(c, era);
       if (from && from !== l.id) out.push({ club: c, from, to: l.id });
     }
   }
@@ -112,34 +115,18 @@ export function worldEditMoves(edit: WorldEdit | null): WorldMove[] {
 }
 
 /** A league's display name. */
-export function worldLeagueName(id: string): string {
-  return REAL_LEAGUES.find(l => l.id === id)?.name ?? id;
+export function worldLeagueName(id: string, era?: string): string {
+  return editorLeagues(era).find(l => l.id === id)?.name ?? id;
 }
 
 /**
  * A clean copy of an edit, or null when it is not one this editor could
  * have made: an unknown league, a lineup of the wrong size, a club named
- * twice, or a world whose clubs are not exactly today's clubs. An edit that
+ * twice, or a world whose clubs are not exactly the chosen edition's clubs. An edit that
  * changes nothing is null too.
  */
-export function validWorldEdit(raw: unknown): WorldEdit | null {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const out: WorldEdit = {};
-  for (const [id, clubs] of Object.entries(raw as Record<string, unknown>)) {
-    const real = REAL_LEAGUES.find(l => l.id === id);
-    if (!real || !Array.isArray(clubs) || clubs.length !== real.clubs.length) return null;
-    if (!clubs.every(c => typeof c === 'string')) return null;
-    if (!sameMembers(clubs as string[], real.clubs)) out[id] = [...(clubs as string[])];
-  }
-  const seen = new Set<string>();
-  for (const l of REAL_LEAGUES) {
-    for (const c of out[l.id] ?? l.clubs) {
-      if (seen.has(c) || !realLeagueIdOf(c)) return null;
-      seen.add(c);
-    }
-  }
-  if (seen.size !== homeMap().size) return null;
-  return Object.keys(out).length ? out : null;
+export function validWorldEdit(raw: unknown, era?: string): WorldEdit | null {
+  return checkedMembership(raw, editorLeagues(era));
 }
 
 /**

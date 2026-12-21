@@ -2,6 +2,7 @@ import { cleanup, render } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
+import { refereeGuide } from '@/components/referee/refereeGuide';
 import GameSeoContent from '@/components/seo/GameSeoContent';
 import { loadGameContent } from '@/data/gameContent/loader';
 import type { GameContent } from '@/data/gameContent/types';
@@ -103,4 +104,20 @@ describe('contextual links in the actual game guide', () => {
     const restored = renderGuide('/soccer-career', content);
     escaped(intro(restored.container).children[0], text, phrase);
   });
+});
+
+it('shows the referee guide only inside the selected mode on the shared route', () => {
+  const page = (mode: boolean) => <HelmetProvider>
+    <MemoryRouter initialEntries={['/soccer-career?view=referee']}>
+      <GameSeoContent title={mode ? 'Referee Career' : 'Soccer Career'} description="Playing guide" pageHasOwnH1
+        reportControl={false} modeContent={mode ? refereeGuide : undefined} />
+    </MemoryRouter>
+  </HelmetProvider>;
+  const { container, rerender } = render(page(true));
+  expect(intro(container)).toHaveTextContent(refereeGuide.intro[0]);
+  expect(container).toHaveTextContent('Is Referee Career free to play?');
+  expect(container).not.toHaveTextContent(soccer.intro[0]);
+  rerender(page(false));
+  expect(intro(container)).toHaveTextContent(soccer.intro[0]);
+  expect(container).not.toHaveTextContent('Is Referee Career free to play?');
 });

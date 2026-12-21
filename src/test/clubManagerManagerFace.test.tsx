@@ -9,7 +9,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent, screen } from '@testing-library/react';
 import ClubManagerCareerPanel from '@/components/club-manager/ClubManagerCareerPanel';
-import { startCareer, editManager, defaultManagerLook, CM_ROSTERS } from '@/lib/clubManager';
+import ManagerLookEditor from '@/components/club-manager/ManagerLookEditor';
+import { startCareer, editManager, defaultManagerLook, CM_ROSTERS, loadCareer } from '@/lib/clubManager';
 import type { CareerState, ManagerEdit, ManagerSpec } from '@/lib/clubManager';
 
 const SPEC: ManagerSpec = { name: 'Sam Calloway', nationality: 'Spain', background: 'analyst', style: 'gegenpress' };
@@ -26,6 +27,29 @@ function hooks(onEdit?: (e: ManagerEdit) => void) {
    name the game knows, which is seconds on a busy machine, not milliseconds:
    measured 4.8 s for the Skip case alone on a loaded box, against the 5 s default. */
 describe('the manager on the career panel', { timeout: 60000 }, () => {
+  it('keeps the selected locs on the editor and restored career card without drawing the strips over the eyes', () => {
+    const look = { ...defaultManagerLook(), hairstyle: 'dreads', hairColor: 'ginger' };
+    const change = vi.fn();
+    const view = render(<ManagerLookEditor look={look} onChange={change} />);
+    const check = (size: number) => {
+      const face = view.container.querySelector('[data-manager-face]')!;
+      expect(face.querySelector('svg')).toHaveAttribute('width', String(size));
+      expect(face.querySelectorAll('[data-manager-locs]')).toHaveLength(1);
+      expect(face.querySelector('[data-manager-locs] path[stroke="#C2652A"]')).toBeInTheDocument();
+      expect(face.querySelector('rect[rx="2.3"][height="24"]')).toBeNull();
+    };
+    check(88);
+    expect(screen.getByText('Dreadlocks')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Next hair' }));
+    view.rerender(<ManagerLookEditor look={change.mock.calls[0][0]} onChange={change} />);
+    expect(view.container.querySelector('[data-manager-locs]')).toBeNull();
+    const saved = startCareer('Arsenal', undefined, undefined, { ...SPEC, appearance: look });
+    const c = loadCareer(JSON.stringify(saved))!;
+    expect(c.manager?.appearance).toEqual(look);
+    view.rerender(<ClubManagerCareerPanel c={c} g={hooks()} nationOffer={null} />);
+    check(56);
+  });
+
   it('shows his face, his name and his background point', () => {
     const c = startCareer('Arsenal', undefined, undefined, { ...SPEC, appearance: { ...defaultManagerLook(), outfit: 'suit', ageBand: 'sixties' } });
     const { container } = render(<ClubManagerCareerPanel c={c} g={hooks()} nationOffer={null} />);

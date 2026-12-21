@@ -13,8 +13,10 @@ import { UfcFighter } from '@/types/ufc';
    the day you play). The pound for pound rank is gone too: the UFC has only
    published those rankings since 2013, so a career high rank for Royce Gracie
    or Ken Shamrock was invented, and no two sources record every fighter's peak.
-   4 fighters left the pool because their sources do not agree on a number the
-   game shows: Daniel Cormier, Michael Bisping, Tyron Woodley, Matt Hughes.
+   Daniel Cormier returned after checking both ends of his UFC career
+   against independent fight histories. The knockout and submission counts
+   for Michael Bisping and Matt Hughes and the birth date for Tyron Woodley
+   still differ between sources.
    weightClass is the division of the fighter's last UFC bout, as the ufc.com
    event page and the Sherdog event page label it, not the division a profile
    page lists (those lag: Max Holloway's profile still said Lightweight after
@@ -115,6 +117,9 @@ export const ufcFighters: UfcFighter[] = [
   { name: 'Jack Della Maddalena', nationality: 'Australia', weightClass: 'Welterweight', yearsActive: '2022-2026', yearsActiveStart: 2022, yearsActiveEnd: 2026, record: '18-4-0', wins: 18, losses: 4, draws: 0, birthDate: '1996-09-10', koTko: 12, submissions: 2 },
   { name: 'Steve Erceg', nationality: 'Australia', weightClass: 'Flyweight', yearsActive: '2023-2026', yearsActiveStart: 2023, yearsActiveEnd: 2026, record: '14-5-0', wins: 14, losses: 5, draws: 0, birthDate: '1995-07-27', koTko: 2, submissions: 6 },
   { name: 'Quillan Salkilld', nationality: 'Australia', weightClass: 'Lightweight', yearsActive: '2025-2026', yearsActiveStart: 2025, yearsActiveEnd: 2026, record: '13-1-0', wins: 13, losses: 1, draws: 0, birthDate: '1999-12-28', koTko: 5, submissions: 5 },
+  { name: 'Cory Sandhagen', nationality: 'USA', weightClass: 'Bantamweight', yearsActive: '2018-2026', yearsActiveStart: 2018, yearsActiveEnd: 2026, record: '18-7-0', wins: 18, losses: 7, draws: 0, birthDate: '1992-04-20', koTko: 8, submissions: 3 },
+  { name: 'Kai Kara-France', nationality: 'New Zealand', weightClass: 'Flyweight', yearsActive: '2018-2025', yearsActiveStart: 2018, yearsActiveEnd: 2025, record: '25-12-0', wins: 25, losses: 12, draws: 0, birthDate: '1993-03-26', koTko: 12, submissions: 3 },
+  { name: 'Daniel Cormier', nationality: 'USA', weightClass: 'Heavyweight', yearsActive: '2013-2020', yearsActiveStart: 2013, yearsActiveEnd: 2020, record: '22-3-0', wins: 22, losses: 3, draws: 0, birthDate: '1979-03-20', koTko: 10, submissions: 5 },
 ];
 
 // Remove any duplicate entries

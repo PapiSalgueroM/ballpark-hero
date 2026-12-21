@@ -62,7 +62,16 @@ export function OverviewIntro({ summerBudget, summerContracts, retired, freeReti
       ['Carried over', format(carried)],
     );
     if (unspent > carried) budgetRows.push(['Above carryover cap', format(unspent - carried)]);
-    if (adjustments) budgetRows.push(['Summer adjustments', `${adjustments < 0 ? '-' : '+'}${format(Math.abs(adjustments))}`]);
+    const validPayment = (n?: number) => n && Number.isFinite(n) && n > 0 ? n : 0;
+    const sales = validPayment(summerBudget.loanOptionIncome);
+    const paid = validPayment(summerBudget.addOnsPaid);
+    const prize = validPayment(summerBudget.preseasonPrize);
+    if (prize) budgetRows.push(['Preseason prize', '+' + format(prize)]);
+    if (sales) budgetRows.push(['Loan options exercised', '+' + format(sales)]);
+    if (paid) budgetRows.push(['Transfer add-ons paid', '-' + format(paid)]);
+    const rest = Math.round((adjustments - sales + paid - prize) * 100) / 100;
+    if (rest) budgetRows.push([sales || paid || prize ? 'Other summer adjustments' : 'Summer adjustments',
+      (rest < 0 ? '-' : '+') + format(Math.abs(rest))]);
     budgetRows.push(['Opening budget', format(opening)]);
   }
   return <>
@@ -82,6 +91,12 @@ export function OverviewIntro({ summerBudget, summerContracts, retired, freeReti
                   </div>
                 ))}
               </dl>
+              {summerBudget?.divisionSupport && <p className="mt-1 text-xs font-medium text-primary">
+                Your board top-up includes {summerBudget.format(summerBudget.divisionSupport)} in division support, based on top-flight budgets and your closing squad.
+              </p>}
+              {summerBudget?.squadRank && <p className="mt-1 text-xs text-muted-foreground">
+                Your best XI ranked #{summerBudget.squadRank} at the start of the summer. The board uses that strength when setting your league target.
+              </p>}
               <p className="mt-1 text-xs text-muted-foreground">
                 {summerBudget?.usualAllocation === undefined
                   ? 'This summer carried over up to the board allocation.'

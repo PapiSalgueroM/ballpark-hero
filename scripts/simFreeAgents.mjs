@@ -424,12 +424,12 @@ if (CONTROL === 'nosev') {
     '              const block = null as ReleaseBlock | null;');
 } else if (CONTROL === 'cardsign') {
   rewrite('cardsign', 'pool',
-    "          const block = freeAgentBlock(career, f);",
+    "          const block = freeAgentBlock(career, f, years);",
     "          const block = null as FreeAgentBlock | null;");
 } else if (CONTROL === 'termsdrift') {
   rewrite('termsdrift', 'engine',
-    "  const { wage, years, fee } = freeAgentTerms(fa, career);",
-    "  const { wage, years, fee } = { ...freeAgentTerms(fa, career), wage: freeAgentTerms(fa, career).wage + 1 };");
+    "  const { wage, years, fee } = freeAgentTerms(fa, career, selectedYears);",
+    "  const { wage, years, fee } = { ...freeAgentTerms(fa, career, selectedYears), wage: freeAgentTerms(fa, career, selectedYears).wage + 1 };");
 } else if (CONTROL === 'onetap') {
   rewrite('onetap', 'card',
     '                      onClick={() => setConfirmId(confirming ? null : p.id)}',

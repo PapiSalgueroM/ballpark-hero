@@ -1,3 +1,5 @@
+import { CupScoringReport } from './CupScoringReport';
+import { OpeningCupShootout } from './OpeningCupShootout';
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { CareerState, SeasonRecord } from '@/lib/soccerCareerEngine';
 import type { SavedSeasonCompetition } from '@/lib/soccerSeasonCompetitions';
@@ -104,7 +106,8 @@ export default function SeasonCompetitionPanel({ career, row, competition, calen
           <p>The bracket is your club's saved route. Other knockout ties were not kept. A recorded group table is shown whole; a league phase with only your club's row stays one row. Cup placement between league games is simulated, without invented calendar dates.</p>
           <p>Current squad opens the same eleven, bench and selection plan as the Squad tile on your career page. It is the current squad on our ratings, not a saved matchday lineup.</p>
           <p>Example: a saved first-leg win of 2-1 and second-leg draw of 1-1 stay separate games. The deciding leg shows 3-2 on aggregate when the save kept it.</p>
-          <p>The Community Shield is one saved neutral opening match. Your club can win while you do not play; that adds no personal Shield trophy. Example: 1-1 and 5-4 on penalties stays a 1-1 match. Shootout kicks never become player goals. Your recorded appearance and contribution are already in the season totals.</p>
+          <p>The Community Shield is one saved neutral opening match. The German Supercup also opens the season. If you miss the match, a club win adds no personal trophy. Example: 1-1 and 5-4 on penalties stays a 1-1 match. Shootout kicks never become player goals. Your recorded appearance and contribution are already in the season totals.</p>
+          <p>When the saved match can reproduce every penalty, open Replay shootout to step through the kicks. You can go back or jump to the end without changing the result.</p>
           <button type="button" onClick={() => setHelp(false)} className="min-h-11 rounded-lg border border-border px-3 text-xs font-bold">‹ Back</button>
         </div> : leagueUnavailable ? <div className="space-y-3" data-centre-league-unavailable>
           <h3 ref={heading} tabIndex={-1} className="text-sm font-bold outline-none">League replay unavailable</h3>
@@ -124,8 +127,10 @@ export default function SeasonCompetitionPanel({ career, row, competition, calen
             {match.neutral ? <p className="text-xs text-muted-foreground">Neutral ground</p> : match.home !== undefined ? <p className="text-xs text-muted-foreground">{match.home ? 'Home' : 'Away'}</p> : competition?.id === 'german-supercup' && <p className="text-xs text-muted-foreground">Venue not recorded</p>}
             {match.result && <p className="text-xs font-semibold">{match.result}</p>}
             {match.note && <p className="mt-1 text-xs text-muted-foreground">{match.note}</p>}
-            {match.playerGoals !== undefined && <p className="mt-1 text-xs">You scored {match.playerGoals}</p>}
+            {match.playerGoals !== undefined && <p className="mt-1 text-xs">You scored {match.playerGoals}{opening && <span> in 90 minutes</span>}</p>}
           </div>
+          {opening && (competition.id === 'shield' || competition.id === 'german-supercup') &&
+            <OpeningCupShootout key={competition.id} row={row} competition={competition.id} />}
           <div className="flex gap-2">
             <button type="button" disabled={picked === 0} onClick={() => setPicked(value => (value ?? 0) - 1)} className="min-h-11 flex-1 rounded-lg border border-border text-xs font-bold disabled:opacity-40">‹ Previous game</button>
             <button type="button" disabled={picked === competition.matches.length - 1} onClick={() => setPicked(value => (value ?? 0) + 1)} className="min-h-11 flex-1 rounded-lg border border-border text-xs font-bold disabled:opacity-40">› Next game</button>
@@ -133,6 +138,7 @@ export default function SeasonCompetitionPanel({ career, row, competition, calen
         </div> : <div className="space-y-3">
           <h3 ref={heading} tabIndex={-1} className="text-sm font-bold outline-none">{competition.result}</h3>
           <p className="text-xs text-muted-foreground">Scores are from {row.club}'s side. Your season totals include all competitions.</p>
+          {competition.id === 'club' && <CupScoringReport career={career} row={row} />}
           {competition.note && <p className="text-xs text-muted-foreground">{competition.note}</p>}
           {competition.group && <div className="overflow-x-auto rounded-lg border border-border p-2">
             <table className="w-full table-auto text-left text-xs tabular-nums">

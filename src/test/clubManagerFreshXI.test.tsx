@@ -1,9 +1,14 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CareerState, CMPlayer, Formation } from '@/lib/clubManager';
 import type { Position } from '@/types/game';
+// Collect the game and its screen before any timed interaction or seeded draw.
+import * as E from '@/lib/clubManager';
+import { saveFence } from '@/lib/saveFence';
+import { useClubManager } from '@/hooks/useClubManager';
+import { TacticsScreen } from '@/components/club-manager/TacticsScreen';
 
 vi.mock('@/lib/completions', () => ({ recordCompletion: vi.fn(), recordActivity: vi.fn(), recordStreakDay: vi.fn() }));
 type Engine = typeof import('@/lib/clubManager');
@@ -26,7 +31,6 @@ const pickFresh = (E: Engine, squad: CMPlayer[], formation: Formation) =>
   (E.autoPickXI as (s: CMPlayer[], f: Formation, fresh?: boolean) => (string | null)[])(squad, formation, true);
 
 async function fixture() {
-  const E = await import('@/lib/clubManager');
   const made = E.startCareer('Rotation Borough', E.DEFAULT_ERA_ID, {
     name: 'Rotation Borough', stadium: 'Rotation Park', budgetTier: 'mid', quality: 70,
     leagueId: E.leagueOf('Auckland FC').id, replacedClub: 'Auckland FC',
@@ -60,17 +64,12 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
   localStorage.clear(); sessionStorage.clear();
 });
-afterEach(async () => {
+afterEach(() => {
   cleanup();
-  const { saveFence } = await import('@/lib/saveFence');
-  const E = await import('@/lib/clubManager');
   saveFence.release(E.SAVE_KEY); vi.restoreAllMocks(); localStorage.clear(); sessionStorage.clear();
 });
 
 async function mountTactics(c: CareerState, E: Engine) {
-  const { saveFence } = await import('@/lib/saveFence');
-  const { useClubManager } = await import('@/hooks/useClubManager');
-  const { TacticsScreen } = await import('@/components/club-manager/TacticsScreen');
   saveFence.release(E.SAVE_KEY);
   expect(E.saveCareer(c), 'SETUP actual career save accepts fixture').toBe(true);
   let current: Api | null = null;
@@ -86,8 +85,13 @@ async function mountTactics(c: CareerState, E: Engine) {
   const read = (): Api => { if (!current) throw new Error('Real hook not mounted'); return current; };
   await waitFor(() => expect(read().phase).toBe('resume'), { timeout: 10000 });
   act(() => read().resume());
-  await waitFor(() => expect(screen.queryByRole('button', { name: 'Auto Pick' })).not.toBeNull());
-  return { view, read };
+  // One accessible name scan of the two picking actions is enough.
+  // The rest of the tactics screen includes the whole squad and duty menus.
+  const anchor = await view.findByText('Auto Pick', { selector: 'button' });
+  const picking = within(anchor.parentElement!);
+  const autoPick = picking.getByRole('button', { name: 'Auto Pick' });
+  expect(autoPick).toBe(anchor);
+  return { view, read, picking, autoPick };
 }
 
 describe('Club Manager fresh XI', () => {
@@ -200,7 +204,7 @@ describe('Club Manager fresh XI', () => {
   it('offers Fresh XI through the real tactics hook and preserves it through save reload', async () => {
     const { E, c } = await fixture();
     const f = await mountTactics(c, E), before = copy(f.read().career!), at = draws.length;
-    const button = screen.queryByRole('button', { name: 'Fresh XI' });
+    const button = f.picking.queryByRole('button', { name: 'Fresh XI' });
     raw('saved-action', { offered: !!button, beforeIds: before.xiIds });
     expect(button !== null, 'CM_FRESH_XI_SAVED_ACTION').toBe(true);
     if (!button) return;
@@ -225,7 +229,7 @@ describe('Club Manager fresh XI', () => {
     expect(picked).toEqual(ORDINARY);
     expect(JSON.stringify(c)).toBe(before); expect(draws.length - at).toBe(0);
     const f = await mountTactics(c, E), actionBefore = copy(f.read().career!), actionDraws = draws.length;
-    fireEvent.click(screen.getByRole('button', { name: 'Auto Pick' }));
+    fireEvent.click(f.autoPick);
     await waitFor(() => expect(f.read().career!.xiIds).toEqual(ORDINARY));
     raw('ordinary', { picked, career: f.read().career, drawDelta: draws.length - actionDraws });
     expect(f.read().career).toStrictEqual(actionBefore);
@@ -242,5 +246,70 @@ describe('Club Manager fresh XI', () => {
     expect(selected).toEqual(['keeper', 'back', 'forward', null, null, null, null, null, null, null, null]);
     expect(new Set(selected.filter(Boolean)).size).toBe(3);
     expect(JSON.stringify(squad)).toBe(before); expect(draws.length - at).toBe(0);
+  });
+});
+
+describe('Club Manager finishing duties', () => {
+  it('reallocates open-play shots within the XI without drawing randomness or changing player ratings', async () => {
+    const { E, c, formation } = await fixture();
+    E.resolveXI(c)[8]!.rating = 98;
+    const before = copy(c), start = draws.length;
+    const base = E.outfieldChanceShares(c);
+    const preview = E.outfieldChanceShares(c, { slot: 8, duty: 'primaryFinisher' });
+    expect(preview).toHaveLength(10);
+    expect(preview[0].slot).toBe(8);
+    expect(preview[0].share).toBeGreaterThan(base[0].share);
+    expect(preview.reduce((sum, r) => sum + r.share, 0)).toBeCloseTo(1);
+    const focused = E.setDuty(c, 8, 'primaryFinisher')!;
+    expect(E.outfieldChanceShares(focused)).toEqual(preview);
+    expect(E.outfieldChanceShares(E.setDuty(focused, 9, 'primaryFinisher')!)[0].share).toBeLessThan(preview[0].share);
+    expect(E.dutyAssistMult(E.slotDuty(focused, formation, 8))).toBeLessThan(1);
+    expect(E.setDuty(c, 2, 'primaryFinisher')).toBeNull();
+    expect(E.outfieldChanceShares(E.setDuty(focused, 8, null)!)).toEqual(base);
+    expect(copy(c)).toEqual(before);
+    expect(draws.length).toBe(start);
+  });
+
+  it('directs more goals to a 98-rated winger in paired fixtures without changing the squad', async () => {
+    const { E, c } = await fixture();
+    const winger = E.resolveXI(c)[8]!;
+    winger.rating = winger.potential = 98;
+    const focused = E.setDuty(c, 8, 'primaryFinisher')!;
+    const play = (career: CareerState, seed: number) => {
+      next = stream(seed);
+      const match = E.playNextEntry(career, { skipHalftime: true, noCoach: true });
+      if (match.kind !== 'match') throw new Error('Expected a full fixture');
+      const goals = match.report.myScorers;
+      return [goals.filter(g => g.name === winger.name).length, goals.length];
+    };
+    const results = [c, focused].map(career => {
+      let player = 0, team = 0;
+      for (let i = 0; i < 160; i++) {
+        draws.length = 0;
+        const [goals, total] = play(career, 970000 + i * 7919);
+        player += goals;
+        team += total;
+      }
+      return { player, team, share: player / team };
+    });
+    raw('primary-finisher', results);
+    expect(results[0].team).toBeGreaterThan(100);
+    expect(results[1].team).toBeGreaterThan(100);
+    expect(results[1].share).toBeGreaterThan(results[0].share + 0.05);
+    expect(E.resolveXI(c)[8]!.seasonGoals).toBe(0);
+  }, 60000);
+
+  it('shows projected shares in the duty sheet and saves the choice through the real hook', async () => {
+    const { E, c } = await fixture();
+    const f = await mountTactics(c, E);
+    const projected = E.outfieldChanceShares(c, { slot: 9, duty: 'primaryFinisher' })[0];
+    fireEvent.click(screen.getByText(/Chance distribution/));
+    fireEvent.click(f.view.container.querySelector('[data-cm-shot-share="9"]')!);
+    const sheet = f.view.container.querySelector<HTMLElement>('[data-cm-duty-sheet="9"]')!;
+    const button = within(sheet).getByRole('button', { name: /Primary finisher/ });
+    expect(button.textContent).toContain((projected.share * 100).toFixed(1) + '%');
+    fireEvent.click(button);
+    await waitFor(() => expect(JSON.parse(localStorage.getItem(E.SAVE_KEY)!).xiDuties[9]).toBe('primaryFinisher'));
+    expect(E.outfieldChanceShares(E.loadCareer()!)[0].share).toBeCloseTo(projected.share);
   });
 });

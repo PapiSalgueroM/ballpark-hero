@@ -30,11 +30,13 @@ export function intercontinentalCupDate(fixture: (typeof INTERCONTINENTAL_CUP_SC
 
 export function simIntercontinentalCupMatch(
   played: readonly IntercontinentalCupMatch[], seed: string, tierOf: (club: string) => number,
+  edition?: { year: number; schedule: readonly { home: string | number; away: string | number; host: boolean }[] },
 ): IntercontinentalCupMatch {
-  const { home: homeSlot, away: awaySlot, host } = INTERCONTINENTAL_CUP_SCHEDULE[played.length];
+  const year = edition?.year ?? INTERCONTINENTAL_CUP_YEAR;
+  const { home: homeSlot, away: awaySlot, host } = (edition?.schedule ?? INTERCONTINENTAL_CUP_SCHEDULE)[played.length];
   const home = typeof homeSlot === 'string' ? homeSlot : played[homeSlot].winner;
   const away = typeof awaySlot === 'string' ? awaySlot : played[awaySlot].winner;
-  const random = keyedRng(`intercontinental-cup|2025|${seed}|${played.length}|${home}|${away}`);
+  const random = keyedRng(`intercontinental-cup|${year}|${seed}|${played.length}|${home}|${away}`);
   const edge = (tierOf(away) - tierOf(home)) * 0.22 + (host ? 0.15 : 0);
   const homeRate = Math.max(0.2, 1.35 + edge);
   const awayRate = Math.max(0.2, 1.35 - edge);

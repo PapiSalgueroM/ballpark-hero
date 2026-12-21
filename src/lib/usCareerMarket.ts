@@ -1,7 +1,7 @@
 import type { UsCareerCore } from './usCareerSport';
 import type { UsSport } from './usCareerToCoach';
 import { isFarewellSeason } from './careerRetirement';
-import { extensionLeverage, pushExtension, type ExtensionTalk, type ExtPushArgs } from './usCareerExtension';
+import { extensionDue, extensionLeverage, pushExtension, type ExtensionTalk, type ExtPushArgs } from './usCareerExtension';
 import { faLeverage, faTotalValue, pushFaOffer, type FaWindow, type FaOffer, type FaPushArgs } from './usCareerFreeAgency';
 
 export interface MarketContext { sport: UsSport; year: number; team: string; contractYears: number; salary: number }
@@ -46,11 +46,12 @@ function validExtension(v: unknown, team: string): v is ExtensionTalk {
 }
 function validWindow(v: unknown, team: string, farewell: boolean, contactTeams?: readonly string[]): v is FaWindow {
   if (!object(v) || !text(v.note) || !Array.isArray(v.offers) || v.offers.length < 1 || v.offers.length > 5) return false;
+  if (v.finalSeason !== undefined && v.finalSeason !== true) return false;
   const seen = new Set<string>();
   let incumbent = 0;
   for (const o of v.offers) {
     if (!object(o) || !text(o.team) || seen.has(o.team) || !text(o.label) || !money(o.salary) || !years(o.years)
-      || (farewell && o.years !== 1) || !finite(o.quality) || o.quality < 0 || o.quality > 100
+      || ((farewell || v.finalSeason) && o.years !== 1) || !finite(o.quality) || o.quality < 0 || o.quality > 100
       || !['contender', 'playoff', 'rebuild'].includes(o.tier as string) || !text(o.pitch)
       || typeof o.incumbent !== 'boolean' || typeof o.pushed !== 'boolean' || typeof o.gone !== 'boolean'
       || (o.gone && !o.pushed)) return false;
@@ -82,7 +83,7 @@ export function restoreMarketTalk(value: unknown, c: UsCareerCore, sport: UsSpor
   if (!object(value) || !contextMatches(value.context, c, sport)
     || !(value.reply === null || typeof value.reply === 'string') || (value.wheel !== undefined && !validWheel(value.wheel))) return null;
   if (value.kind === 'extension') {
-    if (c.contractYears !== 1 || isFarewellSeason(c.retirement, c.year) || typeof value.declined !== 'boolean'
+    if (!extensionDue(c) || isFarewellSeason(c.retirement, c.year) || typeof value.declined !== 'boolean'
       || !validExtension(value.talk, c.team) || (value.wheel && !value.talk.pushed)) return null;
     if (value.wheel) {
       const wheel = value.wheel as MarketWheel;
@@ -129,6 +130,7 @@ export function pushMarketExtension(saved: UsCareerMarketTalk, a: ExtPushArgs): 
 }
 export function pushMarketFreeAgency(saved: UsCareerMarketTalk, index: number, a: FaPushArgs): UsCareerMarketTalk {
   if (saved.kind !== 'freeagency' || (saved.wheel && !saved.wheel.seen)) return saved;
+  if (saved.window.finalSeason) a = { ...a, maxYears: 1 };
   const target = saved.window.offers[index];
   if (!target || target.pushed || target.gone) return saved;
   const draws: number[] = [];

@@ -145,7 +145,7 @@ function swap(src, from, to, label) {
    Anchor the end at the declaration. All intervening code and comments
    move to the end of the baseline, where
    its top level declarations mean the same thing (nothing runs them at load). */
-const SPLIT_RE = /  return playPendingProSeason\(s, clubs\);\n\}\n\n([^]*?)^function playPendingProSeason\(s: CareerState, clubs: ClubData\[\]\): CareerState \{\n/gm;
+const SPLIT_RE = /  return playPendingProSeason\(s, clubs, requestedKick, undefined, requestedFinal, requestedLeague\);\n\}\n\n([^]*?)^function playPendingProSeason\(s: CareerState, clubs: ClubData\[\], offerShieldKick = false,\n  resumed\?: \{ opening\?: CommunityShieldOpeningInput; (?:german\?: GermanSupercupOpeningInput; )?direction: ShieldKickChoice \},\s+offerContinentalFinal = false, offerPlayedLeague = false\): CareerState \{\n/gm;
 const DECLINE_RE = /export function declineRetirementSuggestion\(prev: CareerState, clubs: ClubData\[\]\): CareerState \{\n[^]*?\n\}\n/g;
 const OLD_DECLINE = 'export function declineRetirementSuggestion(prev: CareerState): CareerState {\n'
   + '  const s = { ...prev };\n'
@@ -158,8 +158,8 @@ const TRIAL_SUMMER = '    runTournamentSummer(s, s.seasons[s.seasons.length - 1]
    recorded row, and Round 1190 settles the smaller role on the injury row, so those calls now sit inside the rows
    this harness takes out of the engine and puts back. They go with their row: a row that is never written has
    nothing to settle, and a career in this harness holds no target, plan, mentor or role for them to act on. */
-const TRIAL_HOOKS = '    settleCareerAmbition(s, s.seasons[s.seasons.length - 1]);\n    settleCareerPreparation(s, s.seasons[s.seasons.length - 1]);\n    Object.assign(s, recordMentorSeason(s, s.seasons[s.seasons.length - 1]));\n';
-const REHAB_HOOKS = '      settleCareerAmbition(s, injuryRow);\n      settleCareerPreparation(s, injuryRow);\n      Object.assign(s, recordMentorSeason(s, injuryRow));\n';
+const TRIAL_HOOKS = '    settleCareerAmbition(s, s.seasons[s.seasons.length - 1]);\n    settleCareerPreparation(s, s.seasons[s.seasons.length - 1]);\n    settleCupFirstRotation(s, s.seasons[s.seasons.length - 1]);\n    Object.assign(s, recordMentorSeason(s, s.seasons[s.seasons.length - 1]));\n';
+const REHAB_HOOKS = '      settleCareerAmbition(s, injuryRow);\n      settleCareerPreparation(s, injuryRow);\n      settleCupFirstRotation(s, injuryRow, cupReview);\n      Object.assign(s, recordMentorSeason(s, injuryRow));\n';
 /* Release AW: the farewell season (Rounds 1238 to 1240) queues its last summary on the conviction row, between the hooks
    and the phase, so that line sits inside this row too and goes with it, for the reason written above: a row that is
    never written has nothing to queue, and a career in this harness announces no farewell. The controls that change
@@ -187,13 +187,18 @@ if (splitHits !== 1 || declineHits !== 1) {
   process.exit(1);
 }
 let between = '';
-let BASELINE_SRC = SRC.replace(SPLIT_RE, (_m, kept) => { between = kept; return ''; }).replace(DECLINE_RE, () => OLD_DECLINE);
+// Rejoin the historical body with the same values the ordinary advance
+// supplied to the split function. These careers never resume a shootout.
+let BASELINE_SRC = SRC.replace(SPLIT_RE, (_m, kept) => {
+  between = kept;
+  return '  const resumed = undefined;\n  offerShieldKick = requestedKick;\n  offerContinentalFinal = requestedFinal;\n  offerPlayedLeague = requestedLeague;\n';
+}).replace(DECLINE_RE, () => OLD_DECLINE);
 if (between) BASELINE_SRC += `\n${between}`;
 for (const [k, [from, to]] of Object.entries(ROWS)) BASELINE_SRC = swap(BASELINE_SRC, from, to, `revert ${k}`);
 
 /* the negative controls mutate the CURRENT engine */
-const RESUME_PREFIX = '    if (!s.retired) s.phase = "playing";\n    return s;\n  }\n';
-const RESUME = RESUME_PREFIX + '  return playPendingProSeason(s, clubs);';
+const RESUME_PREFIX = '  if (s.playedLeagueAfterRetirement === true) delete s.playedLeagueAfterRetirement;\n';
+const RESUME = RESUME_PREFIX + '  return playPendingProSeason(s, clubs, requestedKick, undefined, requestedFinal, requestedLeague);';
 const PUSH_LINE = '  s.events = [...s.events, "\u{1F4AA} Decided to push on, not ready to hang up the boots yet"];\n';
 /* Release AW: the farewell season (Rounds 1238 to 1240) put its guard between the head and the copy, so the anchor
    carries that line and the control leaves it standing. The line the control changes is the same one as before. */

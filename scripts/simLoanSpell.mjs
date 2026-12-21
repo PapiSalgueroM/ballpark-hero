@@ -22,7 +22,7 @@
  *     rots on the bench. A ends up better AND with far more football played.
  *  5. OLD SAVES. A state with neither loan field runs exactly as before:
  *     repairCareer maps absent to null and a full season advances clean.
- *  6. THE WIRING. All five window entries go through enterTransferWindow,
+ *  6. THE WIRING. All seven window entries go through enterTransferWindow,
  *     and the screen carries the loan copy it claims to.
  *
  * NEGATIVE CONTROL: LOAN_CONTROL=shut closes the loan market in a copy of the
@@ -84,12 +84,14 @@ writeFileSync(ENTRY, `
 globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
 const mod = await import('${ROOT.replaceAll('\\', '/')}/${ENGINE_SRC}');
 export const engine = mod;
+export const { phoneAppsSwing } = await import('@/lib/soccerPhone');
+export const { dressingRoomApps } = await import('@/lib/careerForm');
 `);
 await build({
   entryPoints: [ENTRY], bundle: true, format: "esm", platform: "node",
   outfile: OUT, logLevel: "error", alias: { "@": path.join(ROOT, "src") }, plugins,
 });
-const { engine } = await import(pathToFileURL(OUT).href);
+const { engine, phoneAppsSwing, dressingRoomApps } = await import(pathToFileURL(OUT).href);
 const {
   initCareer, acceptOffer, advanceProSeason, dismissSummary, dismissNewspaper,
   dismissDebut, dismissWorldCup, dismissRivalryEvent, dismissBallonDor,
@@ -148,14 +150,28 @@ console.log("1) the projection and the draw share one table");
   /* the elite bench band specifically: stateless calls read no club name, so
      drive WITH a state to prove the fringe band is honoured end to end */
   let inBand = 0, draws = 0;
+  const realRandom = Math.random;
+  const rolls = new Set();
   for (let i = 0; i < 300; i++) {
     const s = proState(66, 18, elite, 4);
-    const d = calcAppearances(s.overall, s.currentClubTier, s.age, s);
+    // Exercise the whole raw band, including the end points. The final split
+    // also applies the dressing room swing and caps league games after injury.
+    const roll = i / 300;
+    const projected = 8 + Math.floor(roll * 9);
+    rolls.add(projected);
+    let first = true, d;
+    Math.random = () => {
+      if (!first) return realRandom();
+      first = false;
+      return roll;
+    };
+    try { d = calcAppearances(s.overall, s.currentClubTier, s.age, s); }
+    finally { Math.random = realRandom; }
     draws += 1;
-    /* phone swing is plus or minus two at the extremes */
-    if (d.leagueApps >= 8 - 2 && d.leagueApps <= 16 + 2) inBand += 1;
+    const expected = projected + dressingRoomApps(phoneAppsSwing(s), s.morale);
+    if (d.leagueApps === (d.injured ? Math.min(expected, d.apps) : expected)) inBand += 1;
   }
-  if (inBand !== draws) fail(`elite fringe band leaked: ${draws - inBand} of ${draws} draws left 8-16 (swing allowed 2)`);
+  if (rolls.size !== 9 || inBand !== draws) fail(`elite fringe band leaked: ${draws - inBand} of ${draws} league draws differed from their projection`);
   console.log(`   table intact across ${CASES.length} cases, ${draws} fringe draws inside the band`);
 }
 
@@ -404,19 +420,58 @@ console.log("5) a save from before this round runs exactly as before");
 /* ------------------------------------------------------------ 6. wiring */
 console.log("6) the wiring and the words");
 {
-  const eng = fs.readFileSync(path.join(ROOT, "src/lib/soccerCareerEngine.ts"), "utf8");
-  const entries = eng.split("enterTransferWindow(s, clubs);").length - 1;
-  if (entries !== 5) fail(`expected all five window entries through enterTransferWindow, found ${entries}`);
-  const page = fs.readFileSync(path.join(ROOT, "src/pages/SoccerCareer.tsx"), "utf8");
+  const eng = fs.readFileSync(path.join(ROOT, "src/lib/soccerCareerEngine.ts"), "utf8").split('\r\n').join('\n');
+  const calls = pattern => [...eng.matchAll(pattern)].map(match => {
+    const caller = [...eng.slice(0, match.index).matchAll(/^(?:export )?function (\w+)\(/gm)].at(-1)?.[1];
+    return caller + '/' + match[1];
+  });
+  // The three event exits now meet before the market is opened. Require
+  // every original caller AND the single call from their common helper.
+  const direct = calls(/enterTransferWindow\((\w+), clubs\);/g);
+  const events = calls(/finishEventQueue\((\w+), clubs\);/g);
+  const recovery = fs.existsSync(path.join(ROOT, 'src/lib/soccerDecisionRecovery.ts'));
+  const expected = ['applyRehabChoice/s', 'dismissMoralDilemma/s', 'advanceToNextPhase/s',
+    'dismissSocialMediaPhase/s'];
+  const eventExits = ['applyEventChoice/skipped', 'applyEventChoice/s', 'dismissAppealResult/s'];
+  // Without decision recovery all three are direct callers.
+  if (recovery) expected.push('finishEventQueue/s');
+  else expected.push(...eventExits);
+  const expectedEvents = recovery ? eventExits : [];
+  if (direct.sort().join() !== expected.sort().join()) fail(`unexpected loan window entries: ${direct.join(', ')}`);
+  if (events.sort().join() !== expectedEvents.sort().join()) fail(`unexpected event exits: ${events.join(', ')}`);
+
+  // A saved club decision must survive a skipped card, an answered card
+  // and an appeal. With no saved decision, each must still open the market.
+  const young = proState(66, 18, elite, 4);
+  const offers = determineLoanOffers(young, clubs);
+  const event = id => state => applyEventChoice({ ...state, phase: 'random_events',
+    pendingEvents: [{ id, choices: [{}] }] }, 0, clubs);
+  for (const [name, exit] of [
+    ['removed event', event(-1)], ['shirt offer', event(8)],
+    ['appeal', state => dismissAppealResult({ ...state, phase: 'red_card_appeal_result',
+      pendingEvents: [], pendingAppealResult: { success: true, banLength: 0 } }, clubs)],
+  ]) {
+    const open = exit({ ...young, transferSituation: null, pendingLoanOffers: null });
+    if (open.phase !== 'transfer_window' || !open.transferSituation) fail(name + ' skipped a new market');
+    if (!recovery) continue;
+    const saved = JSON.parse(JSON.stringify({ ...young, transferSituation: { type: 'no_interest' }, pendingLoanOffers: offers }));
+    const before = JSON.stringify([saved.transferSituation, saved.pendingLoanOffers]);
+    const restored = exit(saved);
+    if (restored.phase !== 'transfer_window' || JSON.stringify([restored.transferSituation, restored.pendingLoanOffers]) !== before
+      || restored.transferSituation !== saved.transferSituation || restored.pendingLoanOffers !== saved.pendingLoanOffers) {
+      fail(name + ' replaced an existing club decision or loan list');
+    }
+  }
+  const page = fs.readFileSync(path.join(ROOT, "src/pages/SoccerCareer.tsx"), "utf8").split('\r\n').join('\n');
   if (!page.includes("The loan window is open")) fail("the loan window copy is missing from the screen");
   if (!page.includes("Go on loan")) fail("no loan button on the screen");
   if (!page.includes("onLoanFrom")) fail("the records never mention the loan");
   if (!page.includes("projectLeagueApps(career.overall, career.currentClubTier")) fail("the projection line does not read the shared table");
   for (const f of ["src/lib/soccerCareerEngine.ts", "src/pages/SoccerCareer.tsx"]) {
-    const txt = fs.readFileSync(path.join(ROOT, f), "utf8");
+    const txt = fs.readFileSync(path.join(ROOT, f), "utf8").split('\r\n').join('\n');
     if (/[–—]/.test(txt)) fail(`${f} carries an em or en dash`);
   }
-  console.log("   five entries, the copy, the button, the record tag and the shared table all present");
+  console.log("   seven entries, the copy, the button, the record tag and the shared table all present");
 }
 
 console.log("");

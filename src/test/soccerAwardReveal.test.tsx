@@ -79,6 +79,7 @@ function Card({ won, onReveal, complete = false }: { won: boolean; onReveal: () 
   return <AwardsNightCard night={ballot(won)} award={SOCCER_BALLON_DOR.award} copy={SOCCER_BALLON_DOR.copy}
     detail={c => c.club} score={c => `${c.points}pts`} scoreDetail={c => `${c.goals}G`} confetti={false}
     reveal={{ complete, onComplete: onReveal }} onDismiss={() => undefined}
+    resultDetail={<span>Compare scores</span>}
     speech={{ open: won, prompt: 'Winner speech', options: [], onChoose: () => undefined }} />;
 }
 
@@ -100,7 +101,9 @@ describe('Soccer ranked list comes before the result', () => {
     expect(view.getByText(won ? 'You' : 'Winner')).toBeInTheDocument();
     expect(view.queryByText(/BALLON D'OR WINNER|You finished/)).toBeNull();
     expect(revealed).not.toHaveBeenCalled();
+    expect(view.queryByText('Compare scores')).toBeNull();
     act(() => vi.advanceTimersByTime(610));
+    expect(view.getByText('Compare scores')).toBeInTheDocument();
     expect(revealed).toHaveBeenCalledTimes(1);
     if (won) {
       expect(view.getByText("BALLON D'OR WINNER!")).toBeInTheDocument();

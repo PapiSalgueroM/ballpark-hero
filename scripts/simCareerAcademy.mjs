@@ -116,7 +116,7 @@ const CONTROLS = {
   corrupt: { file: ACADEMY, from: '  return academyFocusOptions(s.position).some(o => o.key === f) ? (f as AcademyFocus) : null;', to: '  return f as AcademyFocus;' },
   norecalc: { file: ENGINE, from: '  if (applyAcademyFocus(s, pot) > 0) s.overall = calcOverall(s, s.position);', to: '  applyAcademyFocus(s, pot);' },
   swapargs: { file: ENGINE, from: 'academyReportReceipt(prev, s, effectivePotential(prev))', to: 'academyReportReceipt(s, prev, effectivePotential(prev))' },
-  anyphase: { file: PAGE, from: '    if (!career || career.phase !== "youth") return;\n    setCareer(withAcademyFocus(', to: '    if (!career) return;\n    setCareer(withAcademyFocus(' },
+  anyphase: { file: PAGE, from: '    if (!career || career.phase !== "youth") return;\n    lastStep.current = \'academy\';\n    setCareer(withAcademyFocus(', to: '    if (!career) return;\n    lastStep.current = \'academy\';\n    setCareer(withAcademyFocus(' },
   createdovr: { file: ACADEMY, from: '  const overallBefore = allocOverall(before, before.position);', to: '  const overallBefore = before.overall;' },
   oldtiers: { file: ACADEMY, from: '  const tier = perSkill >= VERDICT_BIG ? "big"', to: '  const tier = after.overall - before.overall >= 3 ? "big"' },
 };
@@ -153,7 +153,8 @@ async function bundle(root, name, { withAcademy, patches = [] }) {
       'export const renderReport = report => renderToStaticMarkup(React.createElement(cards.AcademyReportCard, { report }));',
       'export const renderPicker = (position, focus) => renderToStaticMarkup(React.createElement(cards.AcademyFocusPicker, { position, focus, onPick: () => undefined }));',
       `export { rollStartingOverall, rollPotential } from '${R}/src/lib/careerEras.ts';`,
-      `export { POSITION_OFFSETS } from '${R}/src/lib/soccerCareerAttributes.ts';`,
+      `export { alignOpeningSkills } from '${R}/src/lib/soccerCareerOverall.ts';`,
+      `export { referenceLine } from '${R}/src/lib/soccerCareerAttributes.ts';`,
     ] : []),
   ].join('\n'));
   const norm = p => p.replaceAll('\\', '/').toLowerCase();
@@ -212,13 +213,13 @@ function pageCode(patches) {
 /** The creation screen's own generateStatsFromOverall, lifted out of the page
     source and compiled here, so section 7's careers are the ones a player
     really gets and a change to the page shows up in this harness. */
-function pageStatsGenerator(POSITION_OFFSETS) {
+function pageStatsGenerator({ referenceLine, alignOpeningSkills }) {
   const src = fs.readFileSync(path.join(ROOT, CREATOR), 'utf8').replaceAll('\r\n', '\n');
   const at = src.indexOf('function generateStatsFromOverall(');
   if (at < 0 || src.indexOf('function generateStatsFromOverall(', at + 1) >= 0) throw new Error(`${CREATOR} must define generateStatsFromOverall exactly once`);
   const end = src.indexOf('\n}\n', at);
   const js = esbuild.transformSync(`type Stats = Record<string, number>;\n${src.slice(at, end + 2)}`, { loader: 'ts' }).code;
-  return new Function('POSITION_OFFSETS', `${js}\nreturn generateStatsFromOverall;`)(POSITION_OFFSETS);
+  return new Function('referenceLine', 'alignOpeningSkills', `${js}\nreturn generateStatsFromOverall;`)(referenceLine, alignOpeningSkills);
 }
 
 const mulberry32 = a => () => {
@@ -508,7 +509,7 @@ async function main() {
     return all[0];
   };
   once(/setCareer\(advanceYouthYear\(career, clubs, true\)\)/g, 'the academy press that records the rating path');
-  once(/const academyReport = career\.phase === "contract_offer" \? savedAcademyReport\(career\) : null/g, 'the saved report on the contract screen');
+  once(/const academyReport = career\.phase === "contract_offer" \|\| career\.phase === "youth" && career\.academyStartAge === 13\s+\? savedAcademyReport\(career\) : null/g, 'the saved report on the contract screen');
   const guard = once(/\{academyReport && <AcademyReportCard report=\{academyReport\} \/>\}/g, 'the report card and its guard');
   const overlay = code.indexOf('career.phase === "contract_offer" && career.pendingOffers.length > 0 && (');
   const heading = code.indexOf('Contract Offers</h3>');
@@ -528,7 +529,7 @@ async function main() {
       && !academy.savedAcademyReport(stale({ ...current, academyReport: undefined }))) guardStale += 1;
     else fail(`career ${c}: a newer season without its own youth receipt inherited a report`);
   }
-  const handler = once(/const handleAcademyFocus = \((\w+)[^)]*\) => \{\s*if \(([^)]*)\) return;\s*setCareer\(withAcademyFocus\(career, (\w+)\)\);/g, 'the focus handler');
+  const handler = once(/const handleAcademyFocus = \((\w+)[^)]*\) => \{\s*if \(([^)]*)\) return;\s*lastStep\.current = 'academy';\s*setCareer\(withAcademyFocus\(career, (\w+)\)\);/g, 'the focus handler');
   let phasesRight = 0;
   if (handler) {
     const [, arg, cond, passed] = handler;
@@ -548,7 +549,7 @@ async function main() {
   /* 7 */
   section = 7;
   console.log("\n7) Real careers: the verdict spreads, and the overall line is the skills'");
-  const gen = pageStatsGenerator(here.POSITION_OFFSETS);
+  const gen = pageStatsGenerator(here);
   const REAL_POS = ['ST', 'LW', 'RW', 'CAM', 'CM', 'CDM', 'CB', 'LB', 'RB', 'GK'];
   const CAREERS7 = 600;
   const tiers = { big: 0, solid: 0, quiet: 0, flat: 0, flatCeiling: 0 };
@@ -589,6 +590,15 @@ async function main() {
     if (focused && focused.verdict === r.verdict) verdictSteady += 1;
     else fail(`real career ${c} ${pos}: picking ${pick} changed the coach's verdict`);
   }
+  check(createdApart === 0, `${createdApart} new careers disagreed with the season formula`);
+  // Preserve the old-save control even though fresh rolls now agree with the engine.
+  const legacy = soccer.initCareer('Legacy keeper', 'England', 'GK', '2020-24', here.referenceLine('GK', 55), 55, 2020, clubs, null, 80);
+  const legacySkills = soccer.calcOverall(legacy, 'GK');
+  seeded(714);
+  const legacyAfter = soccer.advanceYouthYear(legacy, clubs);
+  unseed();
+  const legacyReport = academy.buildAcademyReport(legacy, legacyAfter, soccer.effectivePotential(legacy));
+  sec(7, legacySkills !== legacy.overall && legacyReport?.overallBefore === legacySkills, 'legacy keeper report must start at the skill rating');
   const share = k => (real ? tiers[k] / real : 0);
   const pct = k => `${(100 * share(k)).toFixed(1)}%`;
   console.log(`   ${real} real academy years (${createdApart} saved an overall apart from their skills): big ${pct('big')}, solid ${pct('solid')}, quiet ${pct('quiet')}, flat ${pct('flat')}, flat near the ceiling ${pct('flatCeiling')}`);

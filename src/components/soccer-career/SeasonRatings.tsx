@@ -12,6 +12,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { defaultSeasonComparison, seasonHistoryRows } from "@/lib/soccerCareerSeasonHistory";
+import { recordedClubGoals } from "@/lib/soccerCareerClubGoals";
 import SoccerSeasonHistory from "./SoccerSeasonHistory";
 import { SOCCER_PRIME_WINDOWS, type CareerState } from "@/lib/soccerCareerEngine";
 import {
@@ -20,7 +21,7 @@ import {
 import Sparkline from "@/components/career/Sparkline";
 import { BAND_CLASS } from "@/lib/careerRatingBand";
 
-type RatingsSource = Pick<CareerState, "seasons" | "position" | "overall" | "retired"> & Partial<Pick<CareerState, "primeType">>;
+type RatingsSource = Pick<CareerState, "seasons" | "position" | "overall" | "retired"> & Partial<Pick<CareerState, "primeType" | "lastUCLResult">>;
 
 /* Round 1045: the band colours moved to a module of their own, so the page
    can read them without loading this dialog. */
@@ -46,7 +47,7 @@ function trendLabel(what: string, points: { year: number | "now"; v: number }[],
 }
 
 function RatingsBody({ career }: { career: RatingsSource }) {
-  const rows = soccerRatingRows(career.seasons, career.position);
+  const rows = soccerRatingRows(career.seasons.map(season => ({ ...season, goals: recordedClubGoals(career, season) })), career.position);
   const series = ratingSeries(rows);
   const avg = careerAverageRating(career.seasons);
   const trackedFrom = ovrTrackedFrom(rows);

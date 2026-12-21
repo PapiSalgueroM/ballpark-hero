@@ -64,6 +64,8 @@ export interface UsCareerSeason {
   teamResult: string;
   salary: number;
   seasonRating?: UsSeasonRating;
+  /** The franchise that won the title in this saved season. Older rows may omit it. */
+  championTeam?: string;
 }
 
 /** The part of a career every sport keeps, which is all the board reads by name. */
@@ -82,6 +84,8 @@ export interface UsCareerCore {
   health: number;
   salary: number;
   contractYears: number;
+  /** A one-year market signing is already settled for this exact season. */
+  oneYearSigning?: { year: number; team: string; salary: number };
   seasons: UsCareerSeason[];
   retired: boolean;
   draftPick: number;
@@ -98,6 +102,7 @@ export interface UsCareerCore {
   eraId?: string;
   role?: 'starter' | 'backup';
   headlines?: string[];
+  dismissedHeadlines?: string[];
   phoneInbox?: InboxMessage[];
   karma?: number;
   pendingRivalryEvent?: RivalryEvent | null;

@@ -8,6 +8,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+import { createRequire } from 'node:module';
+
+// Include the installed CommonJS save codec as Vite does. A native ESM
+// named import fails before the offline board can even mount on Node 24.
+const saveCodec = createRequire(import.meta.url).resolve('lz-string');
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const board = 'src/components/nhl-front-office/NhlFrontOfficeBoard.tsx';
@@ -75,6 +80,7 @@ try {
       platform: 'node', format: 'esm', packages: 'external', jsx: 'automatic', logLevel: 'silent', metafile: true,
       alias: { '@/components/nhl-front-office/NhlFrontOfficeBoard': path.join(folder, 'Board.tsx'), '@': path.join(root, 'src') },
       plugins: [{ name: 'explicit-quiet-completion-boundaries', setup(builder) {
+        builder.onResolve({ filter: /^lz-string$/ }, () => ({ path: saveCodec }));
         builder.onResolve({ filter: /useGameCompletion|(?:\/|^)completions(?:\.ts)?$|ShareButtons/ }, args => ({ path: args.path, namespace: 'quiet' }));
         builder.onLoad({ filter: /.*/, namespace: 'quiet' }, args => ({ contents: args.path.includes('useGameCompletion') ? 'export const useGameCompletion=()=>undefined;'
           : args.path.includes('ShareButtons') ? 'export default ()=>null;' : 'export const recordActivity=()=>undefined;', loader: 'js' }));
@@ -83,7 +89,7 @@ try {
       } }] });
     assert.ok(!Object.keys(built.metafile.inputs).some(file => /integrations\/supabase|fetchPlayers/.test(file)), 'No database code enters this fixture');
     await writeFile(path.join(receipts, `${current || 'normal'}-metafile.json`), JSON.stringify(built.metafile, null, 2));
-    await writeFile(path.join(folder, 'runner.mjs'), `import fs from 'node:fs';\nimport { JSDOM } from 'jsdom';\nconst dom=new JSDOM('<!doctype html><html><body></body></html>',{url:'http://localhost',pretendToBeVisual:true});\nObject.defineProperty(globalThis,'navigator',{value:dom.window.navigator,configurable:true});\nfor(const key of ['window','document','HTMLElement','HTMLButtonElement','Element','Node','Storage','localStorage','Event','MouseEvent','MutationObserver'])globalThis[key]=dom.window[key];\nglobalThis.getComputedStyle=dom.window.getComputedStyle.bind(dom.window);globalThis.requestAnimationFrame=dom.window.requestAnimationFrame.bind(dom.window);globalThis.cancelAnimationFrame=dom.window.cancelAnimationFrame.bind(dom.window);globalThis.IS_REACT_ACT_ENVIRONMENT=true;window.matchMedia=()=>({matches:true,media:'(prefers-reduced-motion: reduce)',addEventListener(){},removeEventListener(){},addListener(){},removeListener(){}});\nconst errors=[],oldError=console.error;console.error=(...args)=>{errors.push(args.map(String).join(' '));oldError(...args);};window.addEventListener('error',event=>errors.push(String(event.error||event.message)));\ntry{const E=await import('./product.mjs');const report=await E.run();report.errors=errors;fs.writeFileSync(process.env.NHL_WAIVER_REPORT,JSON.stringify(report,null,2));for(const row of report.rows)console.log(row.status+': '+row.title);process.exitCode=report.failed?1:0;}finally{console.error=oldError;dom.window.close();}\n`);
+    await writeFile(path.join(folder, 'runner.mjs'), `import fs from 'node:fs';\nimport { JSDOM } from 'jsdom';\nconst dom=new JSDOM('<!doctype html><html><body></body></html>',{url:'http://localhost',pretendToBeVisual:true});\nObject.defineProperty(globalThis,'navigator',{value:dom.window.navigator,configurable:true});\nfor(const key of ['window','document','HTMLElement','HTMLButtonElement','Element','Node','Storage','localStorage','Event','MouseEvent','MutationObserver'])globalThis[key]=dom.window[key];\nglobalThis.getComputedStyle=dom.window.getComputedStyle.bind(dom.window);globalThis.requestAnimationFrame=dom.window.requestAnimationFrame.bind(dom.window);globalThis.cancelAnimationFrame=dom.window.cancelAnimationFrame.bind(dom.window);globalThis.IS_REACT_ACT_ENVIRONMENT=true;window.matchMedia=()=>({matches:true,media:'(prefers-reduced-motion: reduce)',addEventListener(){},removeEventListener(){},addListener(){},removeListener(){}});\nconst errors=[],oldError=console.error;console.error=(...args)=>{errors.push(args.map(String).join(' '));oldError(...args);};window.addEventListener('error',event=>errors.push(String(event.error||event.message)));\ntry{const E=await import('./product.mjs');const report=await E.run(${current === 'original'});report.errors=errors;fs.writeFileSync(process.env.NHL_WAIVER_REPORT,JSON.stringify(report,null,2));for(const row of report.rows)console.log(row.status+': '+row.title);process.exitCode=report.failed?1:0;}finally{console.error=oldError;dom.window.close();}\n`);
     const reportFile = path.join(receipts, `${current || 'normal'}.json`), transport = path.join(receipts, `${current || 'normal'}-transport.txt`);
     const child = spawnSync(process.execPath, ['--require', path.join(root, 'scripts/lib/offlineTransport.cjs'), path.join(folder, 'runner.mjs')], {
       cwd: root, encoding: 'utf8', timeout: 120000, maxBuffer: 4 * 1024 * 1024,

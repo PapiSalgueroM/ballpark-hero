@@ -87,16 +87,36 @@ describe("Soccer Career rival Ballon d'Or", () => {
 
   it.each([
     { year: 2005, seed: 21, rank: 1, winner: 'player' },
-    { year: 2005, seed: 6, rank: null, winner: 'other' },
-    { year: 2037, seed: 45, rank: 2, winner: 'rival' },
-    { year: 2035, seed: 968, rank: 11, winner: 'rival' },
-  ])('credits only the $winner win at player rank $rank', ({ year, seed, rank, winner }) => {
+    // A tier-three club previously zeroed this 51-goal, 22-assist cup
+    // winner. Keep the same draw for an unranked, less developed player.
+    { year: 2005, seed: 6, rank: 1, winner: 'player' },
+    { year: 2005, seed: 6, rank: null, winner: 'other', skill: 68 },
+    // Removing reputation bonuses changes two old seeds. Keep both as
+    // witnesses alongside a runner-up with a genuine rival win.
+    { year: 2037, seed: 45, rank: 2, winner: 'other' },
+    { year: 2037, seed: 209, rank: 2, winner: 'rival' },
+    { year: 2035, seed: 968, rank: 3, winner: 'rival' },
+    { year: 2035, seed: 968, rank: 17, winner: 'rival', skill: 85 },
+  ])('credits only the $winner win at player rank $rank', ({ year, seed, rank, winner, skill }) => {
     const signed = signedCareer(year);
+    // Reuse the same season with a less developed player to exercise the
+    // wider ranking and check the rival still receives exactly one win.
+    if (skill) Object.assign(signed, { pace: skill, shooting: skill, passing: skill, dribbling: skill,
+      defending: skill, physical: skill, reflexes: skill });
     vi.mocked(Math.random).mockImplementation(seeded(seed));
     const settled = advanceProSeason({ ...signed, overall: 79, currentClubTier: 3 }, clubs, true);
     const night = settled.pendingBallonDor!;
     const leader = night.nominees[0];
     const tally = rival.ballonDors + Number(winner === 'rival');
+    if (seed === 6) {
+      expect(night.vote).toMatchObject({ eligible: true, trophies: ['Cup'],
+        goals: skill ? 3 : 51, assists: skill ? 7 : 22 });
+      expect(night.playerPoints).toBe(skill ? 9.5 : 65);
+      if (!skill) {
+        expect(leader.protection).toBeUndefined();
+        expect(night.nominees[1].points).toBe(42.5);
+      }
+    }
     expect(night.playerRank).toBe(rank);
     expect(leader.isPlayer).toBe(winner === 'player');
     expect(leader.name === rival.name).toBe(winner === 'rival');

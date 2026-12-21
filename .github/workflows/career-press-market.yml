@@ -15,7 +15,11 @@ on:
       - src/components/us-career/Market*
       - src/test/usCareerMarket*
       - scripts/*CareerPressMarket.mjs
+      - scripts/lib/closeCareerContext.mjs
+      - scripts/lib/prepareCareerActivity.mjs
+      - scripts/qa/checkCareerContextClose.mjs
       - scripts/qa/careerPressMarketKit.mjs
+      - scripts/qa/soccerSeasonReference.mjs
       - scripts/qa/checkCareerPressMarket.mjs
   workflow_dispatch:
 permissions:
@@ -68,12 +72,41 @@ jobs:
         run: |
           NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node node_modules/vitest/vitest.mjs run src/lib/soccerCareerPress.test.ts src/test/soccerPressRoomUi.test.tsx src/lib/usCareerMarket.test.ts src/test/usCareerMarketUi.test.tsx src/test/usCareerMarketBoard.test.tsx src/test/usCareerSummer.test.tsx src/test/usCareerSaveRetry.test.tsx --maxWorkers=1 --minWorkers=1 --reporter=default --reporter=json --outputFile=career-press-market-artifacts/units.json 2>&1 | tee career-press-market-artifacts/units.log
           node scripts/qa/checkCareerPressMarket.mjs units
+      - name: Original outcomes and copied controls on the recorded engine
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          ref=6d109b351feb41032e56807e681ceb81af5e70ce
+          test "$(git rev-parse "$ref^{tree}")" = e9974cb853e4a836ecb026e994c7ac122ee09053
+          target="$PWD/career-press-market-artifacts/archived"
+          mkdir -p "$target"
+          archive=$(mktemp -d)
+          git archive "$ref" src tsconfig.app.json tsconfig.json package.json \
+            scripts/data/careerLeagueWorldSaves1100.json scripts/lib \
+            scripts/qa/careerPressMarketKit.mjs scripts/qa/checkCareerPressMarket.mjs \
+            scripts/simCareerPressMarket.mjs | tar -xC "$archive"
+          ln -s "$(realpath node_modules)" "$archive/node_modules"
+          export NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs"
+          export GIT_DIR="$(git rev-parse --absolute-git-dir)" GIT_WORK_TREE="$PWD"
+          cd "$archive"
+          node scripts/simCareerPressMarket.mjs 2>&1 | tee "$target/outcomes.log"
+          node scripts/qa/checkCareerPressMarket.mjs outcomes
+          cp career-press-market-artifacts/outcomes.json "$target/"
+          echo "$ref" > "$target/source.txt"
       - name: Actual outcomes and effective copied source controls
         id: outcomes
         if: ${{ !cancelled() }}
+        env:
+          SOCCER_SEASON_PROOF: integrated
         run: |
           NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/simCareerPressMarket.mjs 2>&1 | tee career-press-market-artifacts/outcomes.log
           node scripts/qa/checkCareerPressMarket.mjs outcomes
+      - name: Check a delayed local response during browser shutdown
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 3
+        run: |
+          set -euo pipefail
+          node scripts/qa/checkCareerContextClose.mjs 2>&1 | tee career-press-market-artifacts/context-close.log
       - name: Actual production Press and contract journeys
         if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.outcomes.outcome == 'success' }}
         run: |

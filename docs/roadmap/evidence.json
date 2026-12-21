@@ -1,0 +1,789 @@
+[
+  {
+    "ids": [
+      "D27.3"
+    ],
+    "state": "Local tests",
+    "evidence": "src/test/clubManagerFunding.test.tsx",
+    "detail": "One board request per club each season. Confidence, table and spending room affect approval. Checked a blocked signing, refusal and rollover. Preview, cancel, commit and reload passed at 360 and 1366 pixels."
+  },
+  {
+    "ids": [
+      "D39.6"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/soccerCareerLiveMatch.test.tsx",
+    "detail": "Choose Play 90 minutes in a played Premier League or modern Championship match in Soccer Career. Switch between 1×, 2× and 4×, pause and jump to an event. Confirm at full time. Test the other competitions and sports."
+  },
+  {
+    "ids": [
+      "D42.3"
+    ],
+    "state": "Partial",
+    "evidence": "scripts/qa/liveLeagueBrowser.mjs",
+    "detail": "In Soccer Career, compare the final live score, goals and assists with the saved fixture after reloading. Open the match rating to review your choices. Verify shot totals, possession and corners separately."
+  },
+  {
+    "ids": [
+      "D40.5"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/soccerLiveRating.test.tsx",
+    "detail": "In Soccer Career league replay, Your stats tracks minutes, goals, assists, cards, own goals and the score during the appearance. Play 90 minutes uses on-pitch events, decisions and eligible clean sheets to rate the player. Shot and possession data, cup playback and other sports remain open."
+  },
+  {
+    "ids": [
+      "D22.2",
+      "X034.1"
+    ],
+    "state": "Partial",
+    "evidence": "scripts/qa/soccerBallotRanking.mjs",
+    "detail": "The live ceremony and saved votes compare each finalist by points for performance, titles and any Standard adjustment. A six-club simulation tests 720 votes before and after dismissal. A separate tournament check covers concurrent international titles and other clubs winning extra cups. Review balance across club levels and ability ranges. In 6,718 comparisons, the minimum extra goals and assists suggested by the review beat the chosen finalist. One fewer failed every time an increase was necessary."
+  },
+  {
+    "ids": [
+      "D22.1",
+      "X034.7"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/internationalPanelTruth.test.tsx",
+    "detail": "Soccer Career shows the rival tally and ties on international result cards. New tournament history records ties, winning margins and the recorded awards. No missing scores are inferred. Other scoring races remain open. Completed votes can be compared with all finalists and tested against a projected goal or assist increase. A live in-season race still needs separate verification."
+  },
+  {
+    "ids": [
+      "X033.8"
+    ],
+    "state": "Partial",
+    "evidence": "src/components/soccer-career/InternationalPanel.tsx",
+    "detail": "Tournament history retains appearances, goals, available assists and individual honors for each edition. Check all national records and the retirement summary across long careers and transfers."
+  },
+  {
+    "ids": [
+      "D21.6"
+    ],
+    "state": "Partial",
+    "evidence": "scripts/simInternational.mjs",
+    "detail": "All 54 retired players who declined returns and nationality changes earned zero new caps. In 160 separate World Cup pairs, retirees retained their existing 20 caps and earned no further awards. Check mid-career retirement and return on older saves."
+  },
+  {
+    "ids": [
+      "D37.6"
+    ],
+    "state": "Partial",
+    "evidence": "src/lib/clubManager.ts",
+    "detail": "Earlier extensions and ten-year adult terms are in the club contract flow. Retain the youth limit and verify release behavior."
+  },
+  {
+    "ids": [
+      "D12.4"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerPlayerForm.test.tsx",
+    "detail": "A Club Manager match report keeps the grade that left the window, temporary form, base and match OVR and before-and-after sale estimates. The squad and match strength use the rolling grades from the third appearance. Review the complete weekly timeline across clubs and other sports. The seeded match audit checks each expired grade, replacement grade and value against the current squad."
+  },
+  {
+    "ids": [
+      "X116.3"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/reportDetails.test.tsx",
+    "detail": "Category prompts ask for steps, expected outcome and relevant details. NFL Connect 4 reports can attach the refused turn and clues. Test report coverage on each game."
+  },
+  {
+    "ids": [
+      "X116.4"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/reportSteps.test.tsx",
+    "detail": "Players can add steps, expected result and frequency in game and in the footer. Both delivery paths respect removal and category changes. Typed details stay in the message when diagnostics are off. Reviewers can filter and search the steps. With details enabled, the admin queue can show the latest Soccer Career progression attempt and current decision, Club Manager search counts and window status, the active screen and save warnings for NBA, NFL, MLB and NHL My Career, Squad Deal position and case counts, and the current panel, last match action and storage warning for both Aussie Rules modes. A visible Classic Soccer Grid or Hockey Grid review can include the cell, both clues, ruling and a recognized roster entry. Unmatched free text and checker messages stay out. Check remaining games and the published relay. These details cannot recover the original reports. A report from a disputed vote can identify the selected rival by rank and show both point calculations to the reviewer."
+  },
+  {
+    "ids": [
+      "X116.7"
+    ],
+    "state": "Local tests",
+    "evidence": "src/test/reportReview.test.tsx",
+    "detail": "Private reviews require the tested release or commit on upgraded databases. Search finds the recorded build. Removing verification preserves the original review in history. This is a reviewer-entered reference. The site does not infer which release was tested."
+  },
+  {
+    "ids": [
+      "D84.2",
+      "D84.4"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/soccerCareerSaveRecovery.test.tsx",
+    "detail": "Soccer Career supports export, recovery and verified backup before repair. A missing appeal ruling can be reconstructed from its saved draw. Without proof, keep prior suspensions and outstanding decisions. Check other games and original affected devices."
+  },
+  {
+    "ids": [
+      "D01.3",
+      "D84.1",
+      "X003.5",
+      "X117.3"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/soccerCareerCopies.test.tsx",
+    "detail": "Soccer Career supports separate names for saves, independent copies and an empty destination before migration. Renaming preserves a backup. Aussie Rules Manager reads back a backup before replacing an unrecognized full season. Check the remaining games."
+  },
+  {
+    "ids": [
+      "D84.3",
+      "X117.1",
+      "X117.5",
+      "X003.4"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/soccerCareerCopies.test.tsx",
+    "detail": "Preview a Soccer Career archive, file, active career or checkpoint before writing. The preview identifies the format, next decision and score restrictions. A successful format check cannot guarantee every historical item is available."
+  },
+  {
+    "ids": [
+      "D84.5",
+      "D84.6",
+      "X003.3",
+      "X117.2",
+      "X117.4"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/soccerCareerAccountSaves.test.tsx",
+    "detail": "Soccer Career compares browser and account names, stage, season and recorded save times. Selecting a version checks the account revision and the local bytes. Test live account sync, additional devices and other games."
+  },
+  {
+    "ids": [
+      "X116.2"
+    ],
+    "state": "Local tests",
+    "evidence": "src/test/reportDetails.test.tsx",
+    "detail": "Game and footer forms let players exclude diagnostics and optional game details. Both delivery paths preserve that choice. Check the published form and server relay before release. The Soccer Career vote review can attach both recorded score lines. Names and hypothetical results are excluded. Turning off game details omits the ballot. A local admin queue received the original 50 points while the player previewed 61.5. The opt-out case omitted all automatic game and browser details."
+  },
+  {
+    "ids": [
+      "X116.1"
+    ],
+    "state": "Local tests",
+    "evidence": "src/test/reportDetails.test.tsx",
+    "detail": "The footer can target any listed game or one of five direct game routes. Checked routing through the relay and fallback and exclusion of unrelated career data. In-game buttons retain their own game."
+  },
+  {
+    "ids": [
+      "X116.5"
+    ],
+    "state": "Local tests",
+    "evidence": "src/test/adminReportSearch.test.tsx",
+    "detail": "Filter all submissions by New York dates. After the reopen migration, isolate earlier reports last reopened in the window, including reclosed cases. Show counts before and after grouping linked duplicates. Older reopening history remains unknown. Reviewers can narrow the list to one exact script location and then return to all error references. All 52 queue tests passed across runs, including a separate sign-in rerun. A concurrent status or priority change prevents the stale update, including on older schemas. Phone and desktop checks used fictional reports."
+  },
+  {
+    "ids": [
+      "X116.8"
+    ],
+    "state": "Local tests",
+    "evidence": "supabase/tests/admin_report_review.test.sql",
+    "detail": "A reopen adds private evidence, clears verification, preserves the original fix and rejects stale retries. Tested database permissions and UI failure recovery. Needs migration and live checks."
+  },
+  {
+    "ids": [
+      "D09.1"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/soccerCareerCreationRoll.test.tsx",
+    "detail": "Checked academy placement, scout retries, reduced motion and delayed timers. The original device-specific freeze still needs reproduction."
+  },
+  {
+    "ids": [
+      "X116.6"
+    ],
+    "state": "Local tests",
+    "evidence": "src/test/reportDuplicates.test.tsx",
+    "detail": "A reviewer can search across games, link a duplicate to an original and follow both directions without losing notes or submissions. Reopening detaches the link and retains its history. Reject stale updates, chains and self-links. Requires the references migration. Admin search supports quoted phrases within a field and distinguishes numeric references such as #1 and #10. Unquoted terms can still match across fields."
+  },
+  {
+    "ids": [
+      "X011.8"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/rulesKeyboard.test.tsx",
+    "detail": "Wonderkid Factory and Idle Arena keep keyboard focus inside the first-visit rules. Escape, the close button and the play button return focus to How it works. The Soccer Career copy dialog restores focus on cancel. Continue the check across other games."
+  },
+  {
+    "ids": [
+      "X034.6"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/soccerBallonHistory.test.tsx",
+    "detail": "The Soccer Career Trophy Cabinet preserves completed votes for winners, other finalists and missed shortlists. Old results stay intact without inventing missing nominees. Tests include 31 seasons and both save formats. In 96 careers all 1,825 ballots and ten finalists per ballot matched after a compact save and reload. A separate score calculation verified 720 votes including 29 fourth places. All six players who led every rival in goals, assists and title count won. Reconcile the other awards and retirement totals. Players can test extra goals and assists while holding position score and honours fixed. All 6,718 finalist comparisons produced the smallest whole increase needed to lead, including ties and role scores. No projection changes the saved finish. In NBA, NFL, MLB and NHL My Career, open a season in Career Log to see its saved awards and team result together when the overview fits. Check active and retired careers."
+  },
+  {
+    "ids": [
+      "X006.4"
+    ],
+    "state": "Partial",
+    "evidence": "src/components/club-manager/SquadScreen.tsx",
+    "detail": "Club Manager can compare season averages and the most recent five rated appearances. The list reports sample sizes, keeps missing grades last and shows the form adjustment behind the match rating. Check equivalent filters in other sports. On both phone and desktop, three starters rated 78 showed 80, 76 and 78 in Squad and Tactics. The last player had only two ratings. The base ratings, grades and values survived reload. Replaying 48 fixtures at three levels of form changed 28 scorelines and seven outcomes. All 1,584 individual form records matched the squad and sale estimate. A repeat and the combined branches produced identical totals."
+  },
+  {
+    "ids": [
+      "X081.5"
+    ],
+    "state": "Partial",
+    "evidence": "scripts/simSquadDealTopic.mjs",
+    "detail": "Squad Deal reserves an eligible player for every open slot before dealing cases and offers. All 73 playable offline combinations finished in both orders. World XI separates wide midfielders from wing-backs, checks verified roles and gives archive draws players from one market year. Validate restrictions separately for the shared card collection."
+  },
+  {
+    "ids": [
+      "X012.1",
+      "X012.2"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/aussieRulesSaveRecovery.test.tsx",
+    "detail": "Aussie Rules keeps the current browser session playable when backup fails, shows a warning and retries on the next action. Both game modes protect another tab’s progress. NBA, NFL, MLB and NHL player setup now reads back changes and offers an explicit retry. A newer setup in another tab takes precedence. Check remaining games and production devices."
+  },
+  {
+    "ids": [
+      "D01.2",
+      "X003.1"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/soccerCareerSlotPreview.test.tsx",
+    "detail": "View a saved league opponent, venue, round and recorded date where available. Finished rounds show the score. An unfinished fixture keeps its score hidden. Check additional competitions, careers and modes."
+  },
+  {
+    "ids": [
+      "X003.2"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/soccerCareerSlotPreview.test.tsx",
+    "detail": "Inspect pending first contracts, transfer offers and loans from a Soccer Career slot without accepting a deal. Keep readable offers and flag damaged data. Review other sports and modes."
+  },
+  {
+    "ids": [
+      "X003.6",
+      "X003.7",
+      "D01.5"
+    ],
+    "state": "Partial",
+    "evidence": "scripts/qa/soccerCareerCopyBrowser.mjs",
+    "detail": "Browser favorites survive a Soccer Career rename, signing and reload. Last played tracks verified changes during play. Saving a label or making a copy cannot invent a session. Compare the stage, team change, rating and recorded skill changes in career details. Check account saves and the other games separately."
+  },
+  {
+    "ids": [
+      "X003.8"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/soccerCareerSlotPreview.test.tsx",
+    "detail": "Soccer Career reports the UTF-8 size of the saved payload. Browser quota, checkpoints, additional backups and account copies are separate."
+  },
+  {
+    "ids": [
+      "X005.1",
+      "X005.3"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerFindPlayer.test.tsx",
+    "detail": "Club Manager matches accents and reordered names, lists loans out separately, shows hidden matches and reaches players past the first 50. Search can open the transfer listing, free agency or historical arrivals. The player’s original save is unavailable. Check other lists and the option to exclude loans."
+  },
+  {
+    "ids": [
+      "D23.1",
+      "D23.2",
+      "D23.3",
+      "X011.5",
+      "X011.6"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubLineupUndo.test.tsx",
+    "detail": "Club Manager starters can swap by dragging or using the position picker. The XI preview matched the saved change. A delayed click after a swap or a cancellation cannot open the picker. A fresh pointer press or Enter can. Bench dragging, other sports and accessibility still need work."
+  },
+  {
+    "ids": [
+      "X011.7"
+    ],
+    "state": "Partial",
+    "evidence": "src/components/club-manager/LineupUndo.tsx",
+    "detail": "One Club Manager personnel edit can be reversed in Tactics. The original XI persisted after reload at phone and desktop sizes. Changing formation, career or match invalidates the edit. Check other roster editors."
+  },
+  {
+    "ids": [
+      "D17.2",
+      "X020.3"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/usCareerFreePractice.test.tsx",
+    "detail": "After the season reward, NBA and NFL let players retry all four drills. Soccer Career allows free runs of the four classic drills too. Tests covered another 80-point score, no extra reward, saved career integrity and random draws. MLB and NHL still close the drills. Verify weekly limits and the remaining position-specific drills."
+  },
+  {
+    "ids": [
+      "D43.3",
+      "X032.1",
+      "X032.6"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerSpanishPlayoffs.test.ts",
+    "detail": "In new Spanish Club Manager starts the top two in Segunda go up directly. Two semifinals and a final settle the third place. The draw, scores and aggregate survive reload. The review and next league use the actual winner. In Soccer Career, promotion gaps follow the Championship table. Play 46 matchdays, send third through eighth to the bracket and verify all three arrivals in the Premier League after reloading. Older careers retain their rules. Other playoff formats remain open."
+  },
+  {
+    "ids": [
+      "D43.2",
+      "X032.2",
+      "X032.7"
+    ],
+    "state": "Partial",
+    "evidence": "src/lib/clubManagerSpanishPlayoffs.ts",
+    "detail": "The higher finisher hosts each second leg and advances on level aggregate after extra time. Earlier Spanish careers retain direct promotion. Check other competitions, historical tiebreaks and each era’s rules separately."
+  },
+  {
+    "ids": [
+      "X099.3"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/phoneLanguage.test.tsx",
+    "detail": "In Soccer Career, leave a message unanswered, reopen the saved conversation and continue in English or Brazilian Portuguese. The player can return to a pending choice. A scheduled reminder and other sports remain open."
+  },
+  {
+    "ids": [
+      "D66.5",
+      "X093.6"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/phoneLanguage.test.tsx",
+    "detail": "A professional with a partner can discuss changing clubs, affecting the relationship, morale and agent opportunities. Check longer-term commitments and shared household changes after signing."
+  },
+  {
+    "ids": [
+      "D78.5"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/soccerPhoneQuiz.test.tsx",
+    "detail": "In Soccer Career, play three questions about your own save, switch languages after a choice and review the result. Check the reward and reopen the save. Shared scoring records cannot create another correct option. Other sports still need review."
+  },
+  {
+    "ids": [
+      "D40.1",
+      "D40.6"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/soccerEventSteps.test.tsx",
+    "detail": "Soccer Career league playback can start paused. Step to the next event minute, stopping before an unresolved decision. The same minute can contain several events. Play 90 minutes also waits for a half-time restart and saves each decision before play continues. Check more competitions and sports."
+  },
+  {
+    "ids": [
+      "D73.5"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/playerBingoClubRotation.test.ts",
+    "detail": "Football placements can show the latest matching club season and its recorded totals. Check unknown years and dismissals credited outside club records separately. Dated evidence for other criteria remains open."
+  },
+  {
+    "ids": [
+      "D73.6"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/retroBingoPage.test.tsx",
+    "detail": "Replay the same 2005–06 deal for practice without another score credit. Check other boards and server-issued challenges separately."
+  },
+  {
+    "ids": [
+      "X106.4",
+      "X106.6"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/retroBingo.test.ts",
+    "detail": "The first retro edition uses one archived 2005–06 squad per player. Match log lists earlier placements, skips and misses with matching clues. Review other editions and shared games separately."
+  },
+  {
+    "ids": [
+      "X017.4",
+      "D14.4"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerPotential.test.tsx",
+    "detail": "Club Manager staff can revise the development outlook for young first-team players after a sustained run of form or a long injury. Scout notes keep the reason for one season. Full injury histories, other roles and sports remain open."
+  },
+  {
+    "ids": [
+      "X017.6"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerPlayerForm.test.tsx",
+    "detail": "Recent grades change match OVR and sale prices. Compare the expired grade, new score, underlying rating and match adjustment. Check other modifiers and sports separately."
+  },
+  {
+    "ids": [
+      "D46.3"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerVeteran.test.tsx",
+    "detail": "Club Manager distinguishes retirement, contract expiry and departures from the simulated leagues. Search keeps older retirement names without inventing dates. A paid agreement can delay retirement at the same club for one summer. Check AI, other sports, health decisions and complete season records."
+  },
+  {
+    "ids": [
+      "D47.1",
+      "D47.2"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/historicalIntakes.test.tsx",
+    "detail": "Club Manager search explains future, current and missed classes. Signing a 2022 Barcelona graduate requires a place and wages. A duplicate signing is blocked. Compare the broader academy, AI promotions, registration and other sports."
+  },
+  {
+    "ids": [
+      "D03.1"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerArrivalSummers.test.ts",
+    "detail": "Rollover tests from all four historical starting editions retain distinct arrival classes through 2024. The current edition stays outside this option. Verify historical rules independently, including qualification, competition formats and club moves."
+  },
+  {
+    "ids": [
+      "D01.1"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/refereeScreen.test.tsx",
+    "detail": "Referee Career reopens the exact pending ruling, including assistance used. Refused writes preserve play. Test the full decision set across the remaining modes and devices."
+  },
+  {
+    "ids": [
+      "D42.1",
+      "D42.2"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/refereeCareer.test.ts",
+    "detail": "Referee Career reconstructs an ordered match notebook from saved decisions. Compare selected and expected calls, goals, converted and missed penalties and the impact of a red card. Soccer Career also reconstructs the two opening shootouts from saved match data. Other sports and full match simulations need their own reviews."
+  },
+  {
+    "ids": [
+      "D03.2"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerWorldEditorPage.test.tsx",
+    "detail": "Take a job with a moved club in the current edition and in 2015. Check the saved league and the unchanged draft when visiting another era. Other modes and full job offer choices remain."
+  },
+  {
+    "ids": [
+      "D81.5"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerHistoricEditor.test.ts",
+    "detail": "Swap eligible clubs between leagues in the current and four historical editions. Check league sizes, invalid memberships, the board rankings, all home and away fixtures, other tables and the following summer. Wider commissioner rules remain."
+  },
+  {
+    "ids": [
+      "X112.6"
+    ],
+    "state": "Partial",
+    "evidence": "src/lib/clubManagerMembership.ts",
+    "detail": "Reject a division with the wrong size, mixed editions, missing clubs and duplicate members. Still need full custom format and calendar validation."
+  },
+  {
+    "ids": [
+      "D46.1"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerWorldCoach.test.tsx",
+    "detail": "Review the world coaching honour, standings and points before rollover. Check the personal XP award, saved standings and archive after the summer. Other sports and complete appointment histories remain."
+  },
+  {
+    "ids": [
+      "D36.6"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerRivalReleases.test.tsx",
+    "detail": "Opt into other clubs releasing surplus veterans after a depth review. Keep the former team, release season, wage ask and player identity when unsigned. Other sports, alerts and negotiations with multiple clubs remain open."
+  },
+  {
+    "ids": [
+      "D22.5"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/usCareerReports1569.test.tsx",
+    "detail": "After a completed season, MLB players can retire from the hub, an extension offer or free agency. Cancelling preserves the offer. Confirming records the last year, keeps the season and opens coaching after reload. Check more sports and the subsequent coaching career separately."
+  },
+  {
+    "ids": [
+      "D28.5"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerTransferBank.test.tsx",
+    "detail": "Club Manager retains sale proceeds and adjusts the summer grant. Its opening statement separates loan option income and transfer add-ons even when later news hides both. Reload preserved the balance and precise amounts. Other revenue lines and daily, weekly and monthly forecasts need separate checks. A second club can cofund a lease or coaching agreement. The projection and final ledger record the parent payment separately from the purchase. Foundry Vale keeps its own season accounts. A completed preseason tournament can pay a sponsor prize. The projection, ledger and opening receipt agreed to the last £10,000 on current and legacy rules."
+  },
+  {
+    "ids": [
+      "D34.1"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerTransferInstalments.test.ts",
+    "detail": "The seller quotes a price before personal terms. Cash and a guaranteed payment count at their stated values. Verify the complete history of bids, counteroffers and club relationships separately."
+  },
+  {
+    "ids": [
+      "D34.2"
+    ],
+    "state": "Local tests",
+    "evidence": "src/test/clubManagerDealMoment.test.tsx",
+    "detail": "The Buy screen combined a fee and an eligible reserve. The seller accepted, personal terms completed, the reserve left the squad and his departure was recorded. The full eligible list matched the squad."
+  },
+  {
+    "ids": [
+      "D34.3"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerTransferInstalments.test.ts",
+    "detail": "One guaranteed payment can be deferred to next summer. It is booked on signing, persists after resale and settles once. Tests cover reserves, arrears, switching jobs and reload. Choosing multiple dates remains open."
+  },
+  {
+    "ids": [
+      "D34.5"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerAppearanceFees.test.ts",
+    "detail": "A senior league appearance clause charges once on the fifth or fifteenth appearance. Used substitutes count. Unused substitutes and European matches do not. Tested arrears, loans and identity after transfers. Other bonus types need separate checks."
+  },
+  {
+    "ids": [
+      "D34.6"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerDealMoment.test.tsx",
+    "detail": "Tested player demands, counteroffers, wage and bonus costs, agreed length, release clause and a signed deal. Young players cannot accept adult terms. Verify the rest of the individual bonus and loyalty terms."
+  },
+  {
+    "ids": [
+      "D35.3"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerLoanPlanIntegration.test.ts",
+    "detail": "Recall checks the regular window, cost, player identity and squad capacity. The current rules constrain recall. Selecting an individual recall window is still open."
+  },
+  {
+    "ids": [
+      "D35.4"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerLoanPlanIntegration.test.ts",
+    "detail": "With the same summer draw, a standard loan allowed the buyer to exercise the agreed option. The lower-fee straight loan returned the same player after a save and reload. Verify negotiation of the option price separately."
+  },
+  {
+    "ids": [
+      "D35.6"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerLoanPlanMounted.test.tsx",
+    "detail": "The parent club can save a weekly review and recall an eligible player. The second club shows each match, opponent, score and minutes. Its season account keeps starts, substitute appearances, total minutes and the last observed rating. Exact minutes elsewhere still need checking."
+  },
+  {
+    "ids": [
+      "D37.3"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerDealMoment.test.tsx",
+    "detail": "The agent countered only the wage shortfall. The signed exit price survived reload and a discounted buyout still required the signing bonus. Verify other leagues and transfer routes separately."
+  },
+  {
+    "ids": [
+      "X030.5"
+    ],
+    "state": "Local tests",
+    "evidence": "src/test/clubManagerDealMoment.test.tsx",
+    "detail": "The swap selector listed every eligible player from the squad. A reserve outside the starting eleven completed the exchange and left the original club. Check the earlier club’s resale and repurchase rules separately."
+  },
+  {
+    "ids": [
+      "X030.4"
+    ],
+    "state": "Partial",
+    "evidence": "scripts/simCmTransferBuyback.mjs",
+    "detail": "Accepting the fixed buyback pays less now and preserves a right to negotiate a return next season. Tested ownership, expiry, reload, an earlier sell-on and single exercise after 54 matches. Changing the strike from 125% to 150% failed the quote check. Negotiating the price or date remains open."
+  },
+  {
+    "ids": [
+      "D34.4"
+    ],
+    "state": "Partial",
+    "evidence": "scripts/simDealDepth.mjs",
+    "detail": "The contract retained a 20% sell-on. Reselling for 30 million increased the selling club’s balance by 24 million. Check the previous club’s own ledger and other disposal routes separately."
+  },
+  {
+    "ids": [
+      "X032.8"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/soccerOpeningCupKicks.test.tsx",
+    "detail": "In Soccer Career, replay the Community Shield or German Supercup kick by kick, including sudden death. A tied match stays a draw for player goals. The reconstructed tally must agree with the save. Other competitions and games still need review."
+  },
+  {
+    "ids": [
+      "X015.3"
+    ],
+    "state": "Partial",
+    "evidence": "scripts/qa/soccerOpeningCupBrowser.mjs",
+    "detail": "Choose where to aim when selected for the fifth kick in the Community Shield or German Supercup. The saved choice changes conversion odds against the keeper. The same 1–1 match finished 5–3 or 7–8 on penalties in browser tests. A permanent penalty style remains open."
+  },
+  {
+    "ids": [
+      "X012.3"
+    ],
+    "state": "Local tests",
+    "evidence": "src/test/reportFailure.test.tsx",
+    "detail": "Copy the error class and bundled script location from the recovery screen. If the browser blocks copying, select the code for manual copying. Report opens the existing form and sends nothing automatically. The admin queue distinguishes a general error class from an exact frame."
+  },
+  {
+    "ids": [
+      "X109.4"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/hockeyGridReview.test.tsx",
+    "detail": "Hockey Grid distinguishes missing row, column, neither and split namesake matches. Classic Soccer Grid recognizes a specific failed clue only from a matching record response. Check remaining grid and connections games."
+  },
+  {
+    "ids": [
+      "X109.6"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/gridAnswerReview.test.tsx",
+    "detail": "Classic Soccer Grid and Hockey Grid explain the last ruling, both clues and the impact on guesses. Further work includes source evidence and category reasoning in Connections."
+  },
+  {
+    "ids": [
+      "D74.5"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/gridAnswerReview.test.tsx",
+    "detail": "Timed Classic Soccer Grid retains the last failed attempt until another selection, settings change or overtime. Network and malformed decisions keep a free retry. Keep broader timed game history open."
+  },
+  {
+    "ids": [
+      "X022.6"
+    ],
+    "state": "Local tests",
+    "evidence": "src/test/soccerBallotTarget.test.tsx",
+    "detail": "Soccer Career lets a player pin the last recorded podium score, or the winning score after a top-three finish. Beating it by at least half a point earns one position-specific training point. A Standard voting bonus cannot earn training. All 720 saved ballots yielded the right benchmark. In 24 pairs of seasons, enabling a target preserved the recorded vote and random draws. Pin, reload and clear worked at 320, 360 and 1,366 pixels."
+  },
+  {
+    "ids": [
+      "X022.8"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/soccerBallotTarget.test.tsx",
+    "detail": "The season review and career records show the shortfall or why a target was interrupted. Coverage includes injuries, suspensions, conviction, zero games, a short rating sample and a missing ballot. Match goals and substitution-specific credit remain open."
+  },
+  {
+    "ids": [
+      "D12.1",
+      "D12.2"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/soccerCareerCreationRoll.test.tsx",
+    "detail": "Soccer Career exposes each skill, the keeper weights and the last recorded development checkpoints. New rolls matched the season formula in 600 academy years. On older saves a morale-only event keeps the stored rating. Outfield positions still share a six-skill average. Distinct role fit and full cross-sport coverage remain open."
+  },
+  {
+    "ids": [
+      "X017.5"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/soccerOverallBreakdown.test.tsx",
+    "detail": "Soccer Career previews a drill against the current skill queue before natural growth. The same award thresholds and caps apply in training. This does not reconstruct how much of a veteran’s ability came from past training."
+  },
+  {
+    "ids": [
+      "D48.6"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/cmLeagueLeadersCard.test.tsx",
+    "detail": "Club Manager searches the full scorer table without changing rank. Cup-only scorers remain unranked. My squad separates competition goals and explains incomplete tracking. A four-club check reconciled scorer credit in 214 matches including substitute goals, own goals and a shootout. Historical records without a league line remain incomplete."
+  },
+  {
+    "ids": [
+      "D46.5"
+    ],
+    "state": "Partial",
+    "evidence": "src/lib/clubManagerReportAge.test.ts",
+    "detail": "At the end of the season, review each expiring contract. A 2010 Barcelona simulation kept Messi after renewal. His unrenewed contract led to free agency at age 23. Check other sports and negotiation paths."
+  },
+  {
+    "ids": [
+      "D43.5"
+    ],
+    "state": "Partial",
+    "evidence": "scripts/qa/careerCupDefenceAudit.mjs",
+    "detail": "Soccer Career checks the prior European final, the played Premier League table and recorded top-flight champions. The current team, transfers and loans use the same rules. Across 600 ten-season paths, 497 holders entered, including 62 otherwise excluded by the draw. Only the played English top flight supplies a full order for European qualification. A separate Club Manager audit followed English champions, FA Cup winners and a runner-up after a double into the Community Shield. Two 2029 Club World Cup draws retained 63 matches each on reload. Other leagues, editions, associations and qualification paths still need coverage."
+  },
+  {
+    "ids": [
+      "D21.1"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/soccerTournamentRoutes.test.tsx",
+    "detail": "The first senior call-up preview uses the selection age window and the club tier in the career. Retirement and full seasons away have distinct messages. Youth call-ups remain separate. Verify dual eligibility and national-team restrictions across the other careers."
+  },
+  {
+    "ids": [
+      "D21.2"
+    ],
+    "state": "Partial",
+    "evidence": "src/components/soccer-career/TournamentRoutes.tsx",
+    "detail": "A squad preview compares projected selection scores with the possible cutoff range in the player’s position group. Test other club goal and rating totals without drawing a new squad. Actual form, captaincy and age still determine final selection. Check player movement through longer international windows and across sports."
+  },
+  {
+    "ids": [
+      "D21.5",
+      "X033.7"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/soccerTournamentRoutes.test.tsx",
+    "detail": "A missed qualifying group, a squad omission, an unused player and an unavailable player now have separate explanations. A full season away still records international finals without adding a cap or a trophy. Verify calendar overlaps and histories for all national competitions and eras."
+  },
+  {
+    "ids": [
+      "D32.1"
+    ],
+    "state": "Partial",
+    "evidence": "scripts/qa/clubManagerBuyerBrowser.mjs",
+    "detail": "Shop one listed player each transfer week. A £14.6m offer for Keane Lewis-Potter in the browser test left £11.7m after a sell-on clause, with the balance and roster retained after reload. In 36 simulated summer windows per ruleset the new AI avoided eight budget overruns and two immediate resales seen in the earlier rules. Multi-player packages, picks and other sports are still open."
+  },
+  {
+    "ids": [
+      "D32.2"
+    ],
+    "state": "Partial",
+    "evidence": "src/lib/clubManager.ts",
+    "detail": "In Club Manager the transfer approach quotes a selling fee, a rivalry floor for protected transfers and expected wage pressure. The sale finder gives the reverse view for a listed player. Asking about a complete trade package across other sports remains open."
+  },
+  {
+    "ids": [
+      "D32.5"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerBuyerFinder.test.tsx",
+    "detail": "Compare three asking prices at the same club. See interest, sell-on deductions and net fees with or without a summer buyback. Refused fees identify a clause or budget limit. Recheck the option, player registration and terms on acceptance. Multi-asset trades and draft rights remain open."
+  },
+  {
+    "ids": [
+      "X008.4"
+    ],
+    "state": "Partial",
+    "evidence": "src/lib/clubManagerCalendar.ts",
+    "detail": "Fast-forward pauses once on the requested buyer response. A rival bid can arrive before that reply. The match report still opens, and Home leads to Sell to review the outcome. Automatic rival bids and the calendars of other sports need separate review."
+  },
+  {
+    "ids": [
+      "D28.2"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerSeniorProjects.test.tsx",
+    "detail": "At Foundry Vale a preseason agreement leases 8,000 extra seats for four seasons. Attendance follows the previous result. The account lists gates and the board share. Verify permanent construction, access pricing and the separate parent stadium."
+  },
+  {
+    "ids": [
+      "D35.2"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerSeniorProjects.test.tsx",
+    "detail": "A four-season development agreement guarantees ten starts of at least 70 minutes to the one assigned prospect per year. The summer point requires 900 minutes and room below both 85 and the player’s potential. Negotiating promises with an outside loan club remains separate."
+  },
+  {
+    "ids": [
+      "D39.5"
+    ],
+    "state": "Partial",
+    "evidence": "scripts/qa/clubManagerSummerCupAudit.mjs",
+    "detail": "Choose a matched or top-seeded preseason field with different prize risks, then choose tactics before each neutral match. Switching from defensive to attacking changed the semifinal winner in 198 of 720 paired draws. The other semifinal stayed identical. Other sports and full-season risk decisions need separate review."
+  }
+]

@@ -438,14 +438,40 @@ const matchWeek = (pre, res) => {
   return w >= pre.week && pre.calendar[w] ? w : pre.week;
 };
 const entryOf = (pre, res) => pre.calendar[matchWeek(pre, res)];
-const isDecider = (cm, s, e) => !!e && e.type === 'uclKo' && !!e.uclRound && s.uclKoRound === e.uclRound
+// Modern Champions League matches have their own calendar entries. Read
+// the scheduled round and both stored scores independently of the header.
+function scheduledNight(cm, s, e) {
+  if (e?.type !== 'uclNight') return null;
+  const nights = cm.worldCompNights(s, 'ucl');
+  const night = nights?.[e.night.n]?.night;
+  if (!night || e.night.k !== 'ucl') throw new Error('Missing Champions League night');
+  return { ...night, two: nights.some(p => p.night.stage === night.stage && p.night.leg === 2) };
+}
+const isDecider = (cm, s, e) => {
+  const night = scheduledNight(cm, s, e);
+  if (night) return night.stage !== 'md' && (!night.two || night.leg === 2);
+  return !!e && e.type === 'uclKo' && !!e.uclRound && s.uclKoRound === e.uclRound
   && !(e.uclLeg === 1 && cm.uclLegsFor(s.eraId, e.uclRound) === 2);
-const isSecondLeg = (cm, s, e) => isDecider(cm, s, e) && e.uclLeg === 2 && cm.uclLegsFor(s.eraId, e.uclRound) === 2;
-const isFirstLeg = (cm, s, e) => !!e && e.type === 'uclKo' && !!e.uclRound && s.uclKoRound === e.uclRound
+};
+const isSecondLeg = (cm, s, e) => e?.type === 'uclNight' ? scheduledNight(cm, s, e).leg === 2
+  : isDecider(cm, s, e) && e.uclLeg === 2 && cm.uclLegsFor(s.eraId, e.uclRound) === 2;
+const isFirstLeg = (cm, s, e) => {
+  const night = scheduledNight(cm, s, e);
+  if (night) return night.two && night.leg === 1;
+  return !!e && e.type === 'uclKo' && !!e.uclRound && s.uclKoRound === e.uclRound
   && e.uclLeg === 1 && cm.uclLegsFor(s.eraId, e.uclRound) === 2;
+};
 /** The first leg in my orientation, off the bracket the match was played from. */
-function firstLegOf(pre, round, club) {
-  const t = myTie(pre, round);
+function firstLegOf(pre, e, club, report) {
+  if (e.type === 'uclNight') {
+    const n = e.night.n;
+    const nights = cmA.worldCompNights(pre, 'ucl');
+    const leg = pre.worldComps.ucl.mine?.[n - 1];
+    if (!leg || nights[n - 1].night.leg !== 1 || nights[n - 1].night.stage !== nights[n].night.stage) return null;
+    return report.home === club ? { mine: leg.a, theirs: leg.h, home: false }
+      : { mine: leg.h, theirs: leg.a, home: true };
+  }
+  const t = myTie(pre, e.uclRound);
   if (!t?.leg1) return null;
   const home = t.home === club;
   return { mine: home ? t.leg1.homeGoals : t.leg1.awayGoals, theirs: home ? t.leg1.awayGoals : t.leg1.homeGoals, home };
@@ -490,7 +516,12 @@ function readMatch(pre, res, ctx) {
   const r = res.report;
   const club = pre.clubName;
   const e = entryOf(pre, res);
-  if (e.type !== r.competition) typeMismatch += 1;
+  const night = scheduledNight(cmA, pre, e);
+  const competition = night ? (night.stage === 'md' ? 'uclGroup' : 'uclKo') : e.type;
+  if (competition !== r.competition) {
+    typeMismatch += 1;
+    if (night) fail(3, `${ctx}: scheduled ${competition}, reported ${r.competition}`);
+  }
   readLines(r, club, ctx);
   readEt(pre, e, r, club, ctx);
   readTie(pre, e, res, club, ctx);
@@ -577,7 +608,11 @@ function readEt(pre, e, r, club, ctx) {
   const mine90 = r.myScorers.filter(g => g.minute <= 90).length;
   const opp90 = r.oppScorers.filter(g => g.minute <= 90).length;
   let level;
-  if (isSecondLeg(cmA, pre, e)) {
+  if (isSecondLeg(cmA, pre, e) && e.type === 'uclNight') {
+    const first = firstLegOf(pre, e, club, r);
+    if (!first) { fail(3, `${ctx}: missing first leg in saved European results`); return; }
+    level = first.mine + mine90 === first.theirs + opp90;
+  } else if (isSecondLeg(cmA, pre, e)) {
     const t = myTie(pre, e.uclRound);
     const home = t.home === club;
     const leg2 = home ? { homeGoals: mine90, awayGoals: opp90 } : { homeGoals: opp90, awayGoals: mine90 };
@@ -610,7 +645,7 @@ function readTie(pre, e, res, club, ctx) {
     return;
   }
   S4.secondLegs += 1;
-  const l1 = firstLegOf(pre, e.uclRound, club);
+  const l1 = firstLegOf(pre, e, club, r);
   if (!l1) { fail(4, `${ctx}: a second leg with no first leg in the bracket`); return; }
   const tie = r.tie;
   const wantAgg = `${l1.mine + mine}-${l1.theirs + theirs}`;
@@ -651,7 +686,10 @@ function readTie(pre, e, res, club, ctx) {
     }
   }
   /* The bracket: every finished two legged tie's headline is the aggregate, and labelled so. */
-  if (S4.brackets < BRACKET_CAP) {
+  if (e.type === 'uclNight') {
+    const stored = res.state.worldComps.ucl.mine?.[e.night.n];
+    if (!stored || stored.h !== r.homeGoals || stored.a !== r.awayGoals) fail(4, `${ctx}: saved return leg does not match the report`);
+  } else if (S4.brackets < BRACKET_CAP) {
     S4.brackets += 1;
     const html = render(UclBracketCard, { career: res.state });
     const got = attrs(html, 'data-cm-bracket-legs').filter(x => x !== 'open').sort();
@@ -671,6 +709,7 @@ function readTie(pre, e, res, club, ctx) {
 
 /* ---------- walk both arms, the same careers on the same seeds ---------- */
 const deciders = [];
+const worldDeciders = [];
 const livePres = [];
 const oldPres = { second: [], plain: [] };
 let careersWalked = 0;
@@ -701,7 +740,10 @@ CAREERS.forEach(([club, era], ci) => {
     readMatch(pre, res, ctx);
     const e = entryOf(pre, res);
     mineSeen += 1;
-    if (isDecider(cmA, pre, e) && res.report.competition === 'uclKo') deciders.push({ pre, club, era: era ?? 'modern', round: e.uclRound, second: isSecondLeg(cmA, pre, e) });
+    if (isDecider(cmA, pre, e) && res.report.competition === 'uclKo') {
+      const night = scheduledNight(cmA, pre, e);
+      (night ? worldDeciders : deciders).push({ pre, club, era: era ?? 'modern', round: night?.stage ?? e.uclRound, second: isSecondLeg(cmA, pre, e) });
+    }
     else if (mineSeen % 7 === 0 && livePres.length < 80) livePres.push({ pre, club });
     if (isSecondLeg(cmA, pre, e) && oldPres.second.length < 6) oldPres.second.push({ pre, club, g });
     else if (mineSeen % 11 === 0 && oldPres.plain.length < 10 && !isDecider(cmA, pre, e)) oldPres.plain.push({ pre, club, g });
@@ -709,7 +751,10 @@ CAREERS.forEach(([club, era], ci) => {
   if (ok) careersWalked += 1;
   walk('B', cmB, club, era, ci, () => {});
 });
-console.log(`material: ${careersWalked} careers walked per arm, ${S1.A.matches} matches of mine in arm A and ${S1.B.matches} in arm B, ${deciders.length} Champions League deciders captured (${deciders.filter(d => d.second).length} second legs), ${typeMismatch} reports whose week did not read as their competition`);
+// Append the new fixtures so the original replay indices keep their seeds.
+if (!worldDeciders.some(d => d.second)) fail(4, 'No modern Champions League second legs exercised');
+deciders.push(...worldDeciders);
+console.log(`material: ${careersWalked} careers walked per arm, ${S1.A.matches} matches of mine in arm A and ${S1.B.matches} in arm B, ${deciders.length} Champions League deciders captured (${deciders.filter(d => d.second).length} second legs, ${worldDeciders.length} modern deciders), ${typeMismatch} reports whose week did not read as their competition`);
 if (careersWalked < 15) { console.error('fewer than 15 careers started; the walk is too thin to measure anything'); process.exit(2); }
 if (S1.B.h1 + S1.B.h2 !== 0) { console.error(`arm B put ${S1.B.h1 + S1.B.h2} goals in a board; it did not build as described`); process.exit(2); }
 
@@ -751,7 +796,7 @@ function readLive(f, seed, ctx) {
   S2.liveBoardGoals += feed.filter(g => g.plus).length;
   const e = entryOf(f.pre, L.res);
   if (!isSecondLeg(cmA, f.pre, e)) return;
-  const l1 = firstLegOf(f.pre, e.uclRound, f.club);
+  const l1 = firstLegOf(f.pre, e, f.club, L.res.report);
   if (!l1) return;
   /* The viewer at kick off, at the interval, in the 70th minute and at the end. */
   const at0 = `${l1.mine}-${l1.theirs}`;

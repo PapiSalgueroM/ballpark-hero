@@ -2,6 +2,10 @@ name: Soccer Farewell Season
 on:
   pull_request:
     paths:
+      - scripts/lib/closeCareerContext.mjs
+      - scripts/lib/prepareCareerActivity.mjs
+      - scripts/qa/compareSoccerHistory.mjs
+      - scripts/qa/soccerSeasonReference.mjs
       - .github/workflows/soccer-farewell-season.yml
       - src/lib/soccerCareerFarewell*
       - src/lib/soccerCareerEngine.ts
@@ -14,6 +18,12 @@ on:
       - scripts/qa/*soccerFarewell*.mjs
       - scripts/qa/*SoccerFarewell*.mjs
       - scripts/lib/captureShippedFonts.mjs
+      - scripts/lib/templateFonts.mjs
+      - scripts/lib/careerSoccerDeck1334.mjs
+      - scripts/lib/careerDeckFair1327.mjs
+      - scripts/lib/careerAwardGenerations1318.mjs
+      - scripts/lib/careerWorldTruth1329.mjs
+      - scripts/qa/ciRegressionChecks.test.mjs
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,7 +32,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    # Playwright Chromium dependencies use the supported Noble package set.
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     defaults:
       run:
@@ -55,6 +66,8 @@ jobs:
           node scripts/qa/soccerFarewellDependencies.mjs after
           npx playwright install --with-deps chromium
           python -m pip install fonttools pillow
+      - name: Check the source inversions and shipped fonts
+        run: node --test scripts/qa/ciRegressionChecks.test.mjs
       - name: Actual app types and production build
         id: build
         run: |
@@ -69,8 +82,13 @@ jobs:
         id: outcomes
         if: ${{ !cancelled() }}
         run: |
-          NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/simSoccerFarewell.mjs 2>&1 | tee soccer-farewell-artifacts/outcomes.log
-          node scripts/qa/checkSoccerFarewell.mjs outcomes
+          # Both comparisons must run. A failure on either version stays red.
+          failed=0
+          NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/qa/compareSoccerHistory.mjs Farewell --retain 2>&1 | tee soccer-farewell-artifacts/history.log || failed=1
+          export SOCCER_SEASON_PROOF=integrated
+          NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/simSoccerFarewell.mjs 2>&1 | tee soccer-farewell-artifacts/outcomes.log || failed=1
+          node scripts/qa/checkSoccerFarewell.mjs outcomes || failed=1
+          exit "$failed"
       - name: Actual component and two captured page guard faults
         if: ${{ !cancelled() }}
         run: |

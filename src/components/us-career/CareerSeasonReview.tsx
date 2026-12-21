@@ -4,6 +4,7 @@ import { useRevealScroll } from '@/hooks/useRevealScroll';
 import { cn } from '@/lib/utils';
 import { formatNumber } from '@/lib/formatNumber';
 import { careerSeasonOverviewStat } from '@/lib/usCareerSeasonReview';
+import { usCareerChampionLabel } from '@/lib/usCareerChampion';
 import CareerSeasonComparison from '@/components/us-career/CareerSeasonComparison';
 import CareerSeasonHighs from '@/components/us-career/CareerSeasonHighs';
 import SeasonRating from '@/components/us-career/SeasonRating';
@@ -41,10 +42,13 @@ export default function CareerSeasonReview({ career, sport, onBack, backLabel, c
   const picker = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const back = useRef<HTMLButtonElement>(null);
-  const area = useRevealScroll<HTMLDivElement>(`${selected}:${tab}:${comparing}:${highs}`, { skipFirst: false });
+  const area = useRevealScroll<HTMLDivElement>(`${selected}:${tab}:${comparing}:${highs}`, {
+    skipFirst: false, revealWholeIfFits: selected !== null && tab === 'Overview' && !comparing && !highs,
+  });
   const season = selected === null ? undefined : career.seasons[selected];
   const previous = selected !== null && selected > 0 ? career.seasons[selected - 1] : undefined;
   const detail = season ? sport.reviewStats(season, career.pos) : null;
+  const champion = season ? usCareerChampionLabel(sport, career.eraId, season) : null;
   const overviewStat = season && careerSeasonOverviewStat(season, sport.slug, career.pos);
   const openSeason = async (event: MouseEvent<HTMLButtonElement>, playoffsOnly = false) => {
     if (!centre || !season || loadingReplay) return;
@@ -125,6 +129,7 @@ export default function CareerSeasonReview({ career, sport, onBack, backLabel, c
           <SeasonRating rating={season.seasonRating} />
           {campReview?.(season)}
           <div><h3 className="text-xs font-semibold text-muted-foreground">Team result</h3><p data-season-result="" className="mt-1 break-words text-sm font-semibold">{season.teamResult || 'Not recorded'}</p></div>
+          {champion && <div><h3 className="text-xs font-semibold text-muted-foreground">Champion in this career</h3><p className="mt-1 break-words text-sm font-semibold">{champion}</p></div>}
           <div><h3 className="text-xs font-semibold text-muted-foreground">Awards</h3><p data-season-awards="" className="mt-1 break-words text-sm">{Array.isArray(season.awards) ? season.awards.length ? season.awards.join(', ') : 'No awards that season' : 'Not recorded'}</p></div>
         </> : <>
           <h3 className="text-sm font-semibold">{tab} performance</h3>

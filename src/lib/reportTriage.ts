@@ -52,11 +52,12 @@ export function statusChoices(withColumns: boolean): ReadonlyArray<{ key: Report
   return withColumns ? REPORT_STATUSES : REDUCED_STATUSES;
 }
 
-export const REPORT_PRIORITIES: ReadonlyArray<{ key: ReportPriority; label: string }> = [
-  { key: 'critical', label: 'Critical' },
-  { key: 'high', label: 'High' },
-  { key: 'medium', label: 'Medium' },
-  { key: 'low', label: 'Low' },
+// Defect severity is guidance for reviewers. Keep the persisted values stable.
+export const REPORT_PRIORITIES: ReadonlyArray<{ key: ReportPriority; label: string; severity: string; examples: string }> = [
+  { key: 'critical', label: 'Critical', severity: 'P0', examples: 'Lost or corrupted saves, security or payment failures, broken simulations, soccer regressions, widespread wrong scores or corrupted standings.' },
+  { key: 'high', label: 'High', severity: 'P1', examples: 'A major game or leaderboard is unavailable, a season cannot finish, or the ticker or competition results are wrong.' },
+  { key: 'medium', label: 'Medium', severity: 'P2', examples: 'An isolated game bug, display issue or minor scoring edge case.' },
+  { key: 'low', label: 'Low', severity: 'P3', examples: 'Polish, such as clearer wording or spacing when play is unaffected.' },
 ];
 
 /* What earns Critical, straight from the spec, shown on the screen so the

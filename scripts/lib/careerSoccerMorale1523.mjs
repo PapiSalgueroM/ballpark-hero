@@ -1,3 +1,4 @@
+import { playedSeasonEdits, restoreSavedRating } from './careerPlayedSeasonInverses.mjs';
 /* Round 1523: the tenth inverse of the Soccer Career history harnesses, morale that plays and the Puskas year.
  *
  * Round 1523 moves seeded careers on purpose: a season reads the morale he pressed on as a step of league games
@@ -75,12 +76,13 @@ export function soccerMoraleOut(envName) {
 
 /** One file with Round 1523 alone taken out (LF). A file the round did not edit comes back as it was. */
 export function inverseSoccerMorale(relative, source, receipt = []) {
-  const rows = SOCCER_MORALE_ROWS.filter(row => row.file === relative);
+  const rows = playedSeasonEdits(relative, source, SOCCER_MORALE_ROWS).filter(row => row.file === relative);
   if (rows.length === 0) return source;
   let out = source.split('\r\n').join('\n');
   for (const row of rows) {
     if (out.split(row.from).length !== 2) throw new Error(`the ${row.name} row of Round 1523's inverse must be in ${relative} exactly once at its turn`);
     out = out.replace(row.from, () => row.to);
+    out = restoreSavedRating(source, row, out);
     receipt.push({ addition: row.name, file: relative });
   }
   return out;

@@ -1,6 +1,7 @@
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
@@ -13,16 +14,16 @@ interface Props {
 export function FootballConnect4HowToPlay({ open, onOpenChange }: Props) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-md max-h-[85dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-xl font-bold text-primary font-display">
             How to Play
           </DialogTitle>
+          <DialogDescription>
+            <strong>Soccer Connect 4</strong> mixes classic Connect 4 with soccer trivia. Two players, one board.
+          </DialogDescription>
         </DialogHeader>
         <div className="space-y-3 text-sm text-foreground">
-          <p>
-            <strong>Soccer Connect 4</strong> mixes classic Connect 4 with soccer trivia. Two players, one board.
-          </p>
           <div className="space-y-2">
             <h4 className="font-semibold text-primary">Rules:</h4>
             <ul className="list-disc list-inside space-y-1 text-muted-foreground">
@@ -51,6 +52,7 @@ export function FootballConnect4HowToPlay({ open, onOpenChange }: Props) {
               <li><em>"Played for X"</em> counts ANY time in their career, not just right now</li>
               <li><em>"Played with Messi"</em> means an actual teammate at some point: same club at the same time (Barca, PSG or Inter Miami years all count)</li>
               <li>Award clues (Ballon d'Or, World Cup) count any year they won it</li>
+              <li>Peak market value uses the highest recorded estimate in euros. A transfer fee is the amount a club paid for a move.</li>
             </ul>
           </div>
         </div>

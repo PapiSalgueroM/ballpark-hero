@@ -1,8 +1,13 @@
-import type { BestRecord, PerfectSeasonSportKey } from '@/lib/perfectSeason';
+import { DAILY_SEASON_SEED_FROM, type BestRecord, type PerfectSeasonSportKey } from '@/lib/perfectSeason';
 import { perfectOddsLine } from '@/lib/perfectSeasonOdds';
 
 /* Round 820: the honest lines every Perfect Season page prints, one copy for
    all four sports (Round 784 wrote them into the NBA page alone). */
+
+export function DailySeasonNote({ date }: { date: string }) {
+  if (date < DAILY_SEASON_SEED_FROM) return null;
+  return <span data-no-prerender> Each game uses the same roll for everyone, even after rerolls.</span>;
+}
 
 /** The mode screen's reminder of the record to beat. Draws nothing until a
     run has finished in this browser. */

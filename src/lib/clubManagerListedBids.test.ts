@@ -8,6 +8,9 @@ import { ensureEraRosters } from '@/lib/clubManagerEras';
 
 function listedCareer(value: number, era = 'now'): CareerState {
   const state = startCareer(era === 'now' ? 'Newcastle United' : 'Newcastle', era);
+  // Test each exact bid against the clubs' full budgets. The separate
+  // reservation test supplies specific purchases instead of random AI deals.
+  state.transferLog = [];
   const player = {
     ...state.squad[0], name: 'Test Forward', rating: 89, value,
     contractYears: 3, releaseClause: undefined, wantsOut: false,
@@ -152,7 +155,7 @@ describe('Club Manager listed player bids', () => {
     expect(counter.rival).toBe(expectedRival);
   });
 
-  it('keeps the old counteroffer rule for an unlisted player who requested a transfer', () => {
+  it('checks transfer requests against the buyer budget before bidding or raising', () => {
     const state = listedCareer(200);
     const player = state.squad[0];
     const unlisted = setTransferStatus(state, player.id, null)!;
@@ -160,9 +163,47 @@ describe('Club Manager listed player bids', () => {
     const buyers = worldBuyers(unlisted);
     const smallBuyer = buyers.findIndex(club => club.name === 'Incheon United');
     const [bid] = makeBids(unlisted, [0, (smallBuyer + 0.5) / buyers.length, 0]);
-    expect(bid).toMatchObject({ club: 'Incheon United', fromListing: true });
+    expect(bid).toMatchObject({ offer: 132.8, fromListing: true });
+    expect(bid.club).not.toBe('Incheon United');
+    const budget = buyers.find(club => club.name === bid.club)!.budget;
+    expect(budget).toBeGreaterThanOrEqual(bid.offer);
     const [counter] = withDraws([0], () => rejectBid(unlisted, player.id)).incomingBids ?? [];
-    expect(counter.status).toBe('improved');
-    expect(counter.offer).toBeGreaterThan(bid.offer);
+    if (budget >= 152.7) expect(counter).toMatchObject({ status: 'improved', offer: 152.7 });
+    else expect(counter).toBeUndefined();
+  });
+
+  it('filters spontaneous star bids, release clauses and loan fees before choosing a buyer', () => {
+    const state = listedCareer(140);
+    const buyers = worldBuyers(state);
+    const player = state.squad[0];
+    const roll = (buyers.findIndex(club => club.name === 'Incheon United') + 0.5) / buyers.length;
+    expect(roll).toBeGreaterThan(0);
+    delete player.transferStatus;
+    const [spot] = makeBids(state, [0.8, 0, roll, 0]);
+    expect(spot.offer).toBe(144.9);
+    expect(buyers.find(c => c.name === spot.club)?.budget).toBeGreaterThanOrEqual(spot.offer);
+    player.transferStatus = 'blocked';
+    player.releaseClause = 95;
+    const [clause] = makeBids(state, [0, roll]);
+    expect(clause).toMatchObject({ offer: 95, clauseMet: true });
+    expect(buyers.find(c => c.name === clause.club)?.budget).toBeGreaterThanOrEqual(clause.offer);
+    player.releaseClause = 201;
+    expect(makeBids(state, [0, roll])).toEqual([]);
+    delete player.releaseClause;
+    player.transferStatus = 'loanListed';
+    const [loan] = makeBids(state, [0, roll]);
+    expect(loan).toMatchObject({ loan: true, offer: 10.1 });
+    expect(buyers.find(c => c.name === loan.club)?.budget).toBeGreaterThanOrEqual(loan.offer);
+  });
+
+  it('reserves fees on other offers and honors completed purchases when raising a bid', () => {
+    const state = listedCareer(140);
+    state.transferLog = [{ name: 'Transfer', from: 'Arsenal', to: 'Real Madrid', fee: 90, season: state.season, week: 0 }];
+    state.incomingBids = state.squad.slice(0, 2).map((p, i) => ({
+      playerName: p.name, playerId: p.id, club: 'Real Madrid', offer: i ? 10 : 100, status: 'open',
+    }));
+    expect(withDraws([0], () => rejectBid(state, state.squad[0].id)).incomingBids).toEqual(state.incomingBids.slice(1));
+    state.transferLog[0].season--;
+    expect(withDraws([0], () => rejectBid(state, state.squad[0].id)).incomingBids?.[0]).toMatchObject({ offer: 115, status: 'improved' });
   });
 });

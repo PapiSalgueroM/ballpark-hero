@@ -2,7 +2,7 @@ import type { Position } from '@/types/game';
 import { ALL_POSITIONS } from './positionFit';
 import {
   bakedToCMPlayer, buildMarket, canLeaveSquad, customFounderNameTaken, customFounderValue,
-  freeSquadId, oppRosterFor, recordActualRosterTransfer, recordLeagueDeparture, refreshWorldRoster,
+  managerHomelands, freeSquadId, oppRosterFor, recordActualRosterTransfer, recordLeagueDeparture, refreshWorldRoster,
   sandboxClubStrength, setPiecesWithout, validCustomFounderName, wageFor, worldLeagueDefs,
   type CareerState, type CMPlayer,
 } from './clubManager';
@@ -11,7 +11,8 @@ import { recordWorldRosterTransfer, worldRosterView } from './clubManagerWorldRo
 export type SandboxEdit =
   | { kind: 'enable' }
   | { kind: 'budget'; millions: number }
-  | { kind: 'create'; club: string; name: string; position: Position; age: number; overall: number }
+  | { kind: 'create'; club: string; name: string; nation?: string; position: Position; age: number; overall: number }
+  | { kind: 'nation'; club: string; id: string; nation: string }
   | { kind: 'rate'; club: string; id: string; overall: number }
   | { kind: 'move'; club: string; id: string; destination: string };
 
@@ -61,6 +62,7 @@ function editRoster(state: CareerState, edit: Exclude<SandboxEdit, { kind: 'enab
   const players = sandboxRoster(state, edit.club);
   let p: CMPlayer;
   if (edit.kind === 'create') {
+    if (edit.nation !== undefined && !managerHomelands().includes(edit.nation)) return null;
     const name = edit.name.trim();
     if (!validCustomFounderName(name) || customFounderNameTaken(name, state.eraId)
       || !ALL_POSITIONS.includes(edit.position) || !whole(edit.age, 16, 42) || !whole(edit.overall, 1, 99)
@@ -71,7 +73,7 @@ function editRoster(state: CareerState, edit: Exclude<SandboxEdit, { kind: 'enab
       || buildMarket(state).some(r => matching(r.name)) || state.freeAgents?.some(r => matching(r.name))
       || state.loanedOut?.some(r => matching(r.player.name))) return null;
     p = bakedToCMPlayer({ n: name, p: edit.position, a: edit.age, r: edit.overall,
-      v: customFounderValue(edit.overall, state.eraId, edit.age), g: true });
+      v: customFounderValue(edit.overall, state.eraId, edit.age), g: true, nation: edit.nation });
     p.id = freeSquadId(state.squad, 'sandbox-' + encodeURIComponent(name));
     p.contractYears = 3;
     p.wage = wageFor(p);
@@ -81,7 +83,10 @@ function editRoster(state: CareerState, edit: Exclude<SandboxEdit, { kind: 'enab
     p = matches[0].player;
     if (p.onLoan || state.loanedOut?.some(l => l.player.name === p.name)) return null;
     if (!own && !buildMarket(state).some(r => r.club === edit.club && r.name === p.name && r.age === p.age)) return null;
-    if (edit.kind === 'rate') {
+    if (edit.kind === 'nation') {
+      if (!p.generated || p.nation === edit.nation || !managerHomelands().includes(edit.nation)) return null;
+      p = { ...p, nation: edit.nation };
+    } else if (edit.kind === 'rate') {
       if (!whole(edit.overall, 1, 99) || p.rating === edit.overall) return null;
       p = { ...p, rating: edit.overall };
       if (p.potential !== undefined) p.potential = Math.max(p.potential, p.rating);
@@ -96,7 +101,7 @@ function editRoster(state: CareerState, edit: Exclude<SandboxEdit, { kind: 'enab
     player: p, since: p.worldRosterSince });
   if (tracked.worldRoster === base.worldRoster) return null;
   if (edit.kind !== 'move') {
-    if (edit.kind === 'rate' && own) return { ...tracked, squad: tracked.squad.map(old =>
+    if ((edit.kind === 'rate' || edit.kind === 'nation') && own) return { ...tracked, squad: tracked.squad.map(old =>
       old.id === p.id ? { ...p, worldRosterKey: old.worldRosterKey } : old) };
     return tracked;
   }

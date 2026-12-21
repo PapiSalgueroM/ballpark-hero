@@ -24,6 +24,13 @@ function loadSoccerCareer() {
   });
 }
 
+const RefereeCareer = lazy(() => import('./RefereeCareer'));
+function RefereeLink() {
+  return <Link to="/soccer-career?view=referee" data-google-vignette="false"
+    className="mb-3 flex min-h-12 flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm font-bold">
+    Referee Career <span className="text-xs font-medium text-muted-foreground">Take charge of a match →</span>
+  </Link>;
+}
 const SavedSoccerCareer = lazy(loadSoccerCareer);
 const SoccerCareerSlots = lazy(() => import("@/components/soccer-career/SoccerCareerSlots"));
 const slots = continueSaveEntries(SOCCER_CAREER_SAVE);
@@ -46,6 +53,8 @@ function FreshSoccerCareer({ saveKey, savesPath, onBegin }: { saveKey: string; s
             <Button asChild variant="outline" className="min-h-11 whitespace-normal"><Link to={savesPath} data-google-vignette="false">Career saves</Link></Button>
             <Button ref={pastCareersTrigger} variant="outline" className="min-h-11 whitespace-normal" onClick={openPastCareers}>Past careers</Button>
           </div>
+          <p className="mb-3 text-sm text-muted-foreground">Missing a career? <Link className="font-semibold text-primary underline underline-offset-4" to={savesPath} data-google-vignette="false">Check backups and account saves</Link></p>
+          <RefereeLink />
           <SoccerCareerCreator initialSupport={loaded?.getCreationSupport()} loadSupport={loadCreationSupport} onBegin={onBegin} />
         </main>
       </SoccerCareerFrame>
@@ -56,11 +65,15 @@ function FreshSoccerCareer({ saveKey, savesPath, onBegin }: { saveKey: string; s
 
 export default function SoccerCareerEntry() {
   const { search } = useLocation();
+  if (new URLSearchParams(search).get('view') === 'referee') return (
+    <Suspense fallback={<main id="dukb-main" role="status" className="p-4">Opening Referee Career…</main>}><RefereeCareer /></Suspense>
+  );
   const slot = resolveContinueSave(SOCCER_CAREER_SAVE, search);
   if (!slot) return <Navigate to={SOCCER_CAREER_SAVE.path} replace />;
   if (new URLSearchParams(search).get('view') === 'saves') return (
     <SoccerCareerFrame reportGameContext={{}}>
       <main id="dukb-main" tabIndex={-1} className="flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-4 pt-12">
+        <RefereeLink />
         <Suspense fallback={<p role="status">Opening career saves...</p>}>
           <SoccerCareerSlots slots={slots} backPath={slot.path} />
         </Suspense>

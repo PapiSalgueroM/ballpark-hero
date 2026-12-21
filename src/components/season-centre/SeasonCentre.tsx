@@ -323,7 +323,7 @@ function TablePanel({ model, played, compact }: { model: CentreModel; played: nu
 }
 
 /** The kick off card. `from` is how many rounds he has already watched (a resume); 0 is the card a fresh open draws. */
-function KickOff({ model, from, roundWord, onKick, onStraight, onRestart }: { model: CentreModel; from: number; roundWord: string; onKick: () => void; onStraight: () => void; onRestart: () => void }) {
+function KickOff({ model, from, roundWord, onKick, onStep, onStraight, onRestart }: { model: CentreModel; from: number; roundWord: string; onKick: () => void; onStep?: () => void; onStraight: () => void; onRestart: () => void }) {
   const { season: s, header, names, occasion } = model;
   const copy = copyOf(model);
   const M = s.games.length;
@@ -363,6 +363,7 @@ function KickOff({ model, from, roundWord, onKick, onStraight, onRestart }: { mo
           {s.mode === 'table' ? '⏭ Straight to the final table' : '⏭ Straight to the season review'}
         </button>
       </div>
+      {onStep && <button type="button" onClick={onStep} className="min-h-11 w-full rounded-lg border border-border px-2 text-sm font-semibold hover:bg-muted/40">Start paused · Step through events</button>}
       {from > 0 && <button type="button" onClick={onRestart} className="h-11 w-full rounded-lg text-xs font-semibold text-muted-foreground hover:bg-muted/40" data-kickoff-restart>↺ From the start</button>}
     </div>
   );
@@ -557,6 +558,8 @@ export function SeasonCentre({ model, exitLabel, onClose, resume, onProgress, na
   const [cupSeen, setCupSeen] = useState<Set<string>>(() => new Set((model.calendar?.games ?? []).filter(game => game.afterLeague < (start?.md ?? 0)).map(game => game.id)));
   const [speed, setSpeed] = useState<ClockSpeed>(() => start?.speed ?? 1);
   const [paused, setPaused] = useState(false);
+  const [stepping, setStepping] = useState(false);
+  const [stepRequest, setStepRequest] = useState(0);
   const [ft, setFt] = useState(false);
   const [fixturesOpen, setFixturesOpen] = useState(false);
   const [reportRound, setReportRound] = useState<number | null>(null);
@@ -640,7 +643,8 @@ export function SeasonCentre({ model, exitLabel, onClose, resume, onProgress, na
   const fixturesShown = fixturesOpen && hosting === null;
 
   const stageBody = (() => {
-    if (stage.kind === 'kickoff') return <KickOff model={model} from={played} roundWord={roundWord} onKick={() => continueAfter(played)} onStraight={toEnd} onRestart={() => { setPlayed(0); setCupSeen(new Set()); progressRef.current?.(null); }} />;
+    if (stage.kind === 'kickoff') return <KickOff model={model} from={played} roundWord={roundWord} onKick={() => continueAfter(played)}
+      onStep={model.sport.clock.stepEvents ? () => { setStepping(true); continueAfter(played); } : undefined} onStraight={toEnd} onRestart={() => { setPlayed(0); setCupSeen(new Set()); progressRef.current?.(null); }} />;
     if (stage.kind === 'review') return <Review model={model} reduced={reduced} />;
     if (stage.kind === 'poster') return <Poster key={`p${stage.md}`} model={model} md={stage.md} reduced={reduced} />;
     if (stage.kind === 'cup') {
@@ -676,6 +680,7 @@ export function SeasonCentre({ model, exitLabel, onClose, resume, onProgress, na
         <DevelopmentOverall sport={model.sport} round={stage.md} settled={ft} />
         <div className={host ? 'hidden' : undefined}>
           <MatchClock key={`clock-${stage.md}`} game={g} clock={model.sport.clock} usName={model.header.club} themName={model.names[g.opp]} speed={speed} paused={paused || !active || !!report || (fixtureReports && fixturesShown)} reduced={reduced} onFullTime={onFullTime} active={active}
+            stepRequest={stepping ? stepRequest : undefined}
             holdAt={host ? host.minute : pending ? pending.minute : null} onHold={() => { if (pending) setHosting(momentKeyOf(pending)); }}
             stage={model.sport.pitch ? at => model.sport.pitch!(g, at) : undefined} />
         </div>
@@ -748,7 +753,15 @@ export function SeasonCentre({ model, exitLabel, onClose, resume, onProgress, na
         </div>
         {stage.kind !== 'kickoff' && hosting === null && (<div className="flex flex-wrap items-center gap-2 border-t border-border bg-card px-2 py-2" data-centre-bar>
           {stage.kind === 'poster' && <button type="button" className={`${btn} flex-1 basis-full bg-emerald-600 text-black sm:basis-0`} onClick={() => setStage({ kind: 'match', md: stage.md })}>▶ {roundWord} {stage.md}</button>}
-          {stage.kind === 'match' && !ft && (
+          {stage.kind === 'match' && !ft && (model.sport.clock.stepEvents ?
+            <div className="flex flex-1 basis-full gap-2 sm:basis-auto">
+              <button type="button" className={`${btn} flex-1 border border-border`} onClick={() => {
+                if (stepping) { setStepping(false); setPaused(false); }
+                else setPaused(p => !p);
+              }}>{paused || stepping ? '▶ Resume' : '⏸ Pause'}</button>
+              <button type="button" className={`${btn} flex-1 border border-primary text-primary`} disabled={!active || !!report || fixturesShown || helpOpen}
+                onClick={() => { setStepping(true); setStepRequest(n => n + 1); }}>Next event</button>
+            </div> :
             <button type="button" className={`${btn} flex-1 basis-full border border-border sm:basis-0`} onClick={() => setPaused(p => !p)}>{paused ? '▶ Resume' : '⏸ Pause'}</button>
           )}
           {stage.kind === 'match' && ft && (stage.md < M || nextCup) && <button type="button" className={`${btn} flex-1 basis-full bg-emerald-600 text-black sm:basis-0`} onClick={() => continueAfter(stage.md)} data-centre-next-cup={nextCup?.id}>▶ {nextCup ? `${nextCup.name}: ${nextCup.match.round}` : `${roundWord} ${stage.md + 1}`}</button>}
@@ -762,7 +775,10 @@ export function SeasonCentre({ model, exitLabel, onClose, resume, onProgress, na
           {stage.kind !== 'review' && (
             <div className="ml-auto flex shrink-0 gap-1" role="group" aria-label="Clock speed">
               {([1, 3, 'results'] as ClockSpeed[]).map(v => (
-                <button key={String(v)} type="button" aria-pressed={speed === v} onClick={() => setSpeed(v)} className={`${btn} min-w-11 px-2 ${speed === v ? 'bg-primary text-primary-foreground' : 'border border-border'}`}>
+                <button key={String(v)} type="button" aria-pressed={!stepping && speed === v} onClick={() => {
+                  setSpeed(v);
+                  if (stepping) { setStepping(false); setPaused(false); }
+                }} className={`${btn} min-w-11 px-2 ${!stepping && speed === v ? 'bg-primary text-primary-foreground' : 'border border-border'}`}>
                   {v === 'results' ? 'Results' : `${v}x`}
                 </button>
               ))}

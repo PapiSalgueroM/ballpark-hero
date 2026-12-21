@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { build } from 'esbuild';
-import { chromium } from './lib/playwrightLoader.mjs';
+import { adVisitOrigin, guardedAdBrowser, openAdChoices, optInTrace, replaySiteRequest } from './lib/playwrightAdReplay.mjs';
 import { approachHubAd, footerClearance } from './lib/hubEndAdCheck.mjs';
 
 const published = process.argv.includes('--published');
@@ -29,13 +29,26 @@ const publicReading = ['/records', '/records/nba-champions'];
 const hubPaths = HUB_NAV.map(hub => hub.route);
 // Soccer Perfect Season also appeared in the host's seven-day most-viewed report.
 const paths = [...new Set([...search, ...host, ...priorHost, ...hubPaths, '/soccer-perfect-season', ...publicReading])];
-const browser = await chromium.launch();
+const guard = await guardedAdBrowser();
+const { browser } = guard;
 const failures = [];
 
 async function session(width, advertising = true, gpc = false) {
   const context = await browser.newContext({ viewport: { width, height: width === 390 ? 844 : 900 },
     reducedMotion: 'reduce', serviceWorkers: 'block' });
-  await context.addInitScript(({ advertising, gpc }) => {
+  await context.addInitScript(({ advertising, gpc, site, trace }) => {
+    // The app aborts its country lookup after three seconds. Parallel asset
+    // interception can delay this fixed reply past that deadline. Serve only
+    // this exact same-origin GET locally, keeping the real consent decision.
+    const fetch = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      if (location.origin === site && input === '/cdn-cgi/trace' && (init?.method ?? 'GET') === 'GET') {
+        init?.signal?.throwIfAborted();
+        window.__fixtureRegionRequests = (window.__fixtureRegionRequests ?? 0) + 1;
+        return new Response(trace, { headers: { 'Content-Type': 'text/plain' } });
+      }
+      return fetch(input, init);
+    };
     if (advertising !== null) {
       const now = Date.now();
       localStorage.setItem('cookie-consent-v2', JSON.stringify({
@@ -43,27 +56,38 @@ async function session(width, advertising = true, gpc = false) {
       }));
     }
     if (gpc) Object.defineProperty(navigator, 'globalPrivacyControl', { value: true });
-  }, { advertising, gpc });
+  }, { advertising, gpc, site: adVisitOrigin, trace: optInTrace });
   await context.routeWebSocket('**/*', ws => ws.close());
   await context.route('**/*', route => {
-    const request = route.request(), url = new URL(request.url());
+    const url = new URL(route.request().url());
     if (url.href === publisher) return route.fulfill({ contentType: 'application/javascript',
       body: 'window.__fixturePublisherLoads = (window.__fixturePublisherLoads || 0) + 1;' });
-    if (url.origin === origin.origin && ['GET', 'HEAD'].includes(request.method()) && !url.pathname.startsWith('/__l5e/')) {
-      return route.continue();
-    }
-    return route.abort();
+    return replaySiteRequest(route, origin);
   });
   return context;
 }
 
 async function open(page, path) {
-  await page.goto(new URL(path, origin).href, { waitUntil: 'domcontentloaded' });
+  await page.goto(new URL(path, adVisitOrigin).href, { waitUntil: 'domcontentloaded' });
   await page.locator('#root footer[data-site-chrome]').waitFor({ state: 'attached' });
 }
 
-async function requested(page, previous = 0) {
-  await approachHubAd(page);
+async function requested(page, previous = 0, sameVisit = false) {
+  // A first-visit rules dialog suspends public inventory. Enter the actual
+  // game before scrolling or counting requests. Never dismiss consent here.
+  if (!sameVisit) {
+    await page.waitForFunction(() => !document.querySelector('[data-game-help-pending], [data-seo-content="loading"]') &&
+      document.querySelector('[role="dialog"]:not([aria-hidden="true"]), [data-public-footer-ad]'));
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const dialog = page.getByRole('dialog').first();
+    if (await dialog.isVisible()) {
+      assert(await page.locator('[data-playable-route]').count(), 'Unexpected dialog outside game');
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'hidden' });
+    }
+  }
+  // The slash-only history update retains the unit we already scrolled to.
+  if (!sameVisit) await approachHubAd(page, false, true);
   await page.waitForFunction(() => document.querySelector('[data-public-footer-ad] ins.adsbygoogle') && window.__fixturePublisherLoads === 1);
   if (page.viewportSize().width >= 1280 && await page.locator('[data-playable-route]').count()) {
     // A game can fetch its guide after its footer mounts. Slow or unavailable
@@ -108,16 +132,29 @@ async function measure(page) {
     let projectedControlGap = null;
     let boundedGame = false;
     if (playable && tracks[0]?.width >= 120 && tracks[1].width >= 120) {
-      const targets = [...frame.querySelectorAll(actionable + ', [contenteditable="true"], canvas, [role="grid"], form, table')]
-        .filter(el => !el.closest('[data-site-chrome], [data-seo-content]') && el.checkVisibility({ visibilityProperty: true }))
+      const targets = [...frame.querySelectorAll(actionable + ', [contenteditable="true"], canvas, [role="grid"], form, table, [role="application"], video, svg[viewBox], [draggable="true"], [tabindex]:not([tabindex="-1"]), .cursor-pointer, [data-cm-pitch], [data-drill-board], [data-first-touch-board], [data-through-ball-board], [data-soccer-moment-board], [data-rail-play-board], [class*="aspect-"]')]
+        .filter(el => !el.closest('[data-site-chrome], [data-dukb-manual-ad]') && el.checkVisibility({ visibilityProperty: true }))
         .map(box).filter(r => r.width > 1 && r.height > 1);
       const playArea = box(main);
       const envelopes = [...frame.querySelectorAll('[data-game-play-area], .mx-auto[class*="max-w-"]')]
         .filter(el => !el.closest('[data-site-chrome], [data-seo-content]')).map(box).filter(r => r.width > 1);
       if (playArea.width > 1 && playArea.width < frame.clientWidth - 1) envelopes.push(playArea);
       boundedGame = envelopes.length > 0;
-      if (targets.length) targets.push(...envelopes);
-      if (targets.length) projectedControlGap = Math.min(...targets.map(r => Math.min(r.left - tracks[0].right, tracks[1].left - r.right)));
+      const sides = modules.filter(ad => ad.role === 'left' || ad.role === 'right');
+      if (targets.length && sides.length) {
+        // A game page wrapper also contains the whole article and footer.
+        // Its width bounds the column. The board and every interactive
+        // descendant determine the actual distance to the two creatives.
+        // Rails may start below a wide control. Measure every control against
+        // both actual ad boxes, including controls outside the viewport.
+        projectedControlGap = Math.min(...targets.flatMap(r => sides.map(ad => Math.hypot(
+          Math.max(0, r.left - ad.right, ad.left - r.right),
+          Math.max(0, r.top - ad.bottom, ad.top - r.bottom),
+        ))));
+      } else if (targets.length) {
+        // With no placement, retain the original full-column eligibility check.
+        projectedControlGap = Math.min(...[...targets, ...envelopes].map(r => Math.min(r.left - tracks[0].right, tracks[1].left - r.right)));
+      }
     }
     const nav = frame.querySelector('nav[data-site-chrome]');
     const collisions = [];
@@ -146,6 +183,7 @@ async function layout(page, path, width) {
   const desktop = width >= 1280;
   await open(page, path);
   const count = await requested(page);
+  assert.equal(await page.evaluate(() => window.__fixtureRegionRequests), 1, path + ': one actual country lookup');
   const rails = count === 3;
   if (!desktop) assert.equal(count, 1, 'Phone received side slots');
   if (desktop && ['/', ...hubPaths].includes(path)) assert.equal(count, 3, 'Desktop home and hubs reserve two equal side tracks');
@@ -221,23 +259,28 @@ async function navigation() {
   try {
     const page = await ctx.newPage();
     await open(page, '/');
-    const choices = page.getByRole('region', { name: 'Cookie choices' });
-    await choices.waitFor();
+    const choices = await openAdChoices(page);
     assert.equal(await page.locator(slot).count(), 0);
     assert.equal(await page.evaluate(() => window.__fixturePublisherLoads ?? 0), 0);
     await choices.getByRole('button', { name: 'Accept all', exact: true }).click();
     const home = await requested(page);
     await page.locator('a[href="/soccer-career"]:visible').first().click();
     await page.waitForURL(url => url.pathname === '/soccer-career');
+    await page.locator('[data-home-content]').waitFor({ state: 'detached' });
+    await page.locator('[data-playable-route]').waitFor({ state: 'attached' });
     const game = await requested(page, home);
     // React Router also receives equivalent slash spellings from browser history.
     await page.evaluate(() => {
       history.replaceState(history.state, '', '/soccer-career/');
       window.dispatchEvent(new PopStateEvent('popstate', { state: history.state }));
     });
-    await requested(page, home);
+    await requested(page, home, true);
     await page.goBack();
     await page.waitForURL(url => url.pathname === '/');
+    // History changes before React replaces the prior footer. Measure
+    // Home only after both its board and the new footer are mounted.
+    await page.locator('[data-home-content]').waitFor({ state: 'attached' });
+    await page.locator('[data-playable-route]').waitFor({ state: 'detached' });
     const back = await requested(page, home + game);
     console.log('Home, game and Back: one publisher per document, slot requests ' + [home, game, back].join(', '));
   } finally { await ctx.close(); }
@@ -248,12 +291,11 @@ async function scrollAndResize(path) {
   try {
     const page = await ctx.newPage();
     await open(page, path);
-    const choices = page.getByRole('region', { name: 'Cookie choices' });
-    await choices.waitFor();
+    const choices = await openAdChoices(page);
     const beforeConsent = await measure(page);
     assert.equal(beforeConsent.modules.length, 0);
     await choices.getByRole('button', { name: 'Accept all', exact: true }).click();
-    await requested(page);
+    const initialSlots = await requested(page);
     const afterConsent = await measure(page);
     for (const key of ['width', 'left']) assert(Math.abs(afterConsent.main[key] - beforeConsent.main[key]) <= 1, path + ': consent changed content ' + key);
     for (const width of [1366, 390, 1280]) {
@@ -272,7 +314,31 @@ async function scrollAndResize(path) {
       }
     }
     if (path === '/') {
-      await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+      // Shrinking to mobile retires issued rails for this visit. Check
+      // that growing the viewport cannot buy replacement impressions.
+      assert.equal(initialSlots, 3, 'Home initially requested its footer and both sides');
+      assert.equal(await page.locator('[data-ad-rail] ins.adsbygoogle').count(), 0);
+      assert.equal(await page.evaluate(() => window.adsbygoogle.length), initialSlots);
+      // Exercise the one-sided fill on a new page with a fresh pair.
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      assert.equal(await requested(page), 3, 'New Home document has both original side slots');
+      // Reload followed a scroll to the bottom. Finish history restoration
+      // and font layout before isolating the effect of the one-sided fill.
+      await page.waitForLoadState('load');
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        scrollTo({ top: 0, behavior: 'instant' });
+      });
+      await page.waitForFunction(async () => {
+        const main = document.querySelector('[data-home-content]');
+        if (!main || scrollY !== 0) return false;
+        const top = main.getBoundingClientRect().top;
+        for (let frame = 0; frame < 3; frame++) {
+          await new Promise(resolve => requestAnimationFrame(resolve));
+          if (scrollY !== 0 || main.getBoundingClientRect().top !== top) return false;
+        }
+        return true;
+      });
       const before = await measure(page);
       const left = page.locator('[data-ad-rail="left"] ins.adsbygoogle');
       const right = page.locator('[data-ad-rail="right"] ins.adsbygoogle');
@@ -288,9 +354,11 @@ async function scrollAndResize(path) {
 
 try {
   for (const width of [390, 1280, 1366]) {
-    const ctx = await session(width);
-    try {
-      await Promise.all(Array.from({ length: 3 }, async (_, worker) => {
+    // Each navigation seeds a fresh consent timestamp. A shared storage area
+    // broadcasts the other workers' writes while an unrelated visit mounts.
+    await Promise.all(Array.from({ length: 3 }, async (_, worker) => {
+      const ctx = await session(width);
+      try {
         const page = await ctx.newPage();
         for (const path of paths.filter((_, i) => i % 3 === worker)) {
           try { await layout(page, path, width); }
@@ -300,8 +368,8 @@ try {
             console.error(failure);
           }
         }
-      }));
-    } finally { await ctx.close(); }
+      } finally { await ctx.close(); }
+    }));
   }
   const slash = await session(1280);
   try { await layout(await slash.newPage(), '/soccer-career/', 1280); } finally { await slash.close(); }
@@ -329,4 +397,4 @@ try {
   } finally { await saves.close(); }
   assert.deepEqual(failures, [], 'Traffic route geometry: ' + failures.join('\n'));
   console.log('PASS: ' + paths.length + ' priority routes at three widths, direct and in-app navigation, consent and exclusion cases. All fills were fixtures.');
-} finally { await browser.close(); }
+} finally { await guard.close(); }

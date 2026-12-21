@@ -260,6 +260,8 @@ export interface PlayerSourceConfig {
   local?: (normalizedQuery: string) => Promise<Record<string, unknown>[] | null>;
   /** Extra records already verified to match this source's filters. Table rows win for the same spelling. */
   fallbackRows?: Record<string, unknown>[];
+  /** Exact folded spellings for this source only. Results still use the verified record's name. */
+  queryAliases?: Readonly<Record<string, string>>;
   /** Additional exclusion keys for a row, independent of how its results are grouped. */
   exclusionKeys?: (name: string, meta: PlayerEntityMeta) => string[];
 }
@@ -653,7 +655,9 @@ export async function searchPlayers(options: SearchPlayersOptions): Promise<Sear
   const minChars = options.minChars ?? DEFAULT_MIN_CHARS;
   const limit = options.limit ?? DEFAULT_LIMIT;
 
-  const normalizedQuery = normalizeName(query);
+  const alias = source.queryAliases?.[normalizeName(query)];
+  const rawQuery = typeof alias === 'string' ? alias : query.trim();
+  const normalizedQuery = normalizeName(rawQuery);
   if (normalizedQuery.length < minChars) {
     return { results: [], error: null };
   }
@@ -676,7 +680,6 @@ export async function searchPlayers(options: SearchPlayersOptions): Promise<Sear
     };
   }
 
-  const rawQuery = query.trim();
   const ilikeLimit = source.ilikeLimit ?? DEFAULT_ILIKE_LIMIT;
   const prominenceLimit = source.prominenceLimit ?? DEFAULT_PROMINENCE_LIMIT;
   const selectCols = buildSelectColumns(source);

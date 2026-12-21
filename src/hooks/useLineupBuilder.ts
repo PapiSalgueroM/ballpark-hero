@@ -13,6 +13,7 @@ import { loadBuildXiDraft, type BuildXiResult } from '@/lib/buildXiResult';
 import { recheckStorageWrites, safeSetItem } from '@/lib/safeStorage';
 import type { SeasonReport, WorldXiSeasonApproach } from '@/lib/worldXi';
 import { buildXiAlreadyPicked, buildXiExclusions, buildXiNamesake, buildXiReviewedName } from '@/lib/buildXiPlayers';
+import { squadPickVerifies, type WorldCupSquad } from '@/lib/buildXiSquad';
 import { normalizeName } from '@/lib/playerSearch';
 import { verifiedPositionFallback } from '@/data/verifiedSoccerPositions';
 
@@ -81,13 +82,33 @@ export { clubPickVerifies };
 
 function unverifiedLine(answer: Extract<ValidatorAnswer, { kind: 'unverified' }>): string {
   if (answer.exhausted) {
-    return 'Answer checking has used up its allowance for today, so this pick was not counted. Try another player or reroll the team.';
+    return 'The online check reached its allowance for today. This pick was not counted. Verified records still work.';
   }
   if (answer.why === 'timeout') return 'That check took too long, so this pick was not counted. Try again or pick someone else.';
   return answer.reason || "Couldn't verify that answer. Try again in a second.";
 }
 
 const STALE_DRAFT_MESSAGE = 'Your lineup changed in another tab. Reload to continue that draft.';
+
+export const LINEUP_WAIT_MS = 8000;
+
+async function readScoutingReport(body: string, signal: AbortSignal): Promise<AIVerdict | null> {
+  const resp = await fetch(`${SUPABASE_URL}/functions/v1/evaluate-lineup`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}` },
+    body, signal,
+  });
+  if (!resp.ok) return null;
+  const data = await resp.json();
+  // The edge function can return a placeholder Top 4 verdict on a 200
+  // when it fails or finds fewer than four players. Use the picks instead.
+  if (!data || data.error || data.unverified || typeof data.rating !== 'string' || !data.rating.trim()
+    || typeof data.headline !== 'string' || !data.headline.trim()
+    || typeof data.analysis !== 'string' || !data.analysis.trim()
+    || ['Squad locked in', 'A squad stacked with legends', 'Limited valuation data'].includes(data.headline)
+    || data.analysis.startsWith('Quick market-value read while')) return null;
+  return { rating: data.rating, headline: data.headline, analysis: data.analysis };
+}
 
 export function useLineupBuilder() {
   const [saved] = useState(loadBuildXiDraft);
@@ -108,6 +129,7 @@ export function useLineupBuilder() {
   const [isEvaluating, setIsEvaluating] = useState(false);
   const [isValidating, setIsValidating] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [checkUnavailable, setCheckUnavailable] = useState(false);
   const [isSpinning, setIsSpinning] = useState(false);
   const [spinTeamIndex, setSpinTeamIndex] = useState(0);
   const storedDraft = useRef(saved.raw);
@@ -141,19 +163,23 @@ export function useLineupBuilder() {
     pickRun.current += 1;
     validatorCall.current?.abort();
     setIsValidating(false);
+    setCheckUnavailable(false);
     setComparedSlot(null);
   }, []);
   useEffect(() => cancelValidation, [cancelValidation]);
 
   const evaluationRun = useRef(0);
   const activeEvaluation = useRef(false);
+  const scoutingCall = useRef<AbortController | null>(null);
+  const scoreFromPicks = useCallback(() => scoutingCall.current?.abort(), []);
   const settled = useRef(!!saved.result);
   const cancelEvaluation = useCallback(() => {
     evaluationRun.current += 1;
+    scoutingCall.current?.abort();
     activeEvaluation.current = false;
     setIsEvaluating(false);
   }, []);
-  useEffect(() => () => { evaluationRun.current += 1; }, []);
+  useEffect(() => () => { evaluationRun.current += 1; scoutingCall.current?.abort(); }, []);
 
   const positions = useMemo(() => (formation ? FORMATIONS[formation] : []), [formation]);
 
@@ -217,7 +243,7 @@ export function useLineupBuilder() {
     setIsSpinning(false);
   }, []);
 
-  const rerollTeam = useCallback(() => {
+  const rerollTeam = useCallback((clubOnly = false) => {
     if (phase !== 'building') return;
     cancelValidation();
     if (!isCurrentBuildXiDraft(storedDraft.current)) {
@@ -231,7 +257,7 @@ export function useLineupBuilder() {
           ...ALL_CLUBS.map(name => ({ name, isNation: false })),
           ...ALL_NATIONS.map(name => ({ name, isNation: true })),
         ];
-    const available = all.filter(t => !usedNames.has(t.name));
+    const available = all.filter(t => (!clubOnly || !t.isNation) && !usedNames.has(t.name));
     const pick = available[Math.floor(Math.random() * available.length)];
     if (pick) {
       const next = [...teamAssignments];
@@ -243,7 +269,7 @@ export function useLineupBuilder() {
       }
       setTeamAssignments(next);
     }
-    setSelectedPositionIndex(null);
+    if (!clubOnly) setSelectedPositionIndex(null);
     setValidationError(null);
     startSpin();
   }, [phase, filledCount, startSpin, cancelValidation, draftChoice, teamAssignments, formation, filledSlots, persistDraft, savedApproach]);
@@ -287,9 +313,10 @@ export function useLineupBuilder() {
   };
 
   const submitPlayer = useCallback(
-    async (inputName: string, pickMeta?: PickMeta, compareFirst = false) => {
+    async (inputName: string, pickMeta?: PickMeta, compareFirst = false, squad?: WorldCupSquad) => {
       let playerName = inputName;
       if (selectedPositionIndex === null || !currentTeam) return;
+      setCheckUnavailable(false);
       if (replacingSlot) cancelValidation();
       const run = pickRun.current; // Round 1138: which pick this is, see cancelValidation
       if (!isCurrentBuildXiDraft(storedDraft.current)) {
@@ -381,6 +408,8 @@ export function useLineupBuilder() {
       if (clubPickVerifies(currentTeam, position.role, pickMeta)) {
         // Our own record settles it: no request, no model, nothing to wait for.
         playerName = pickMeta?.rawName?.trim() || typed;
+      } else if (squadPickVerifies(currentTeam, position.role, typed, pickMeta, squad)) {
+        playerName = pickMeta?.rawName?.trim() || typed;
       } else {
         const reviewed = buildXiNamesake(typed, pickMeta);
         if (reviewed && !reviewed.person) {
@@ -415,7 +444,10 @@ export function useLineupBuilder() {
         if (answer.kind !== 'valid') {
           setIsValidating(false);
           if (answer.kind === 'refused') setValidationError(answer.reason || `${typed} hasn't played for ${currentTeam.name}`);
-          else if (answer.why !== 'cancelled') setValidationError(unverifiedLine(answer));
+          else if (answer.why !== 'cancelled') {
+            setCheckUnavailable(true);
+            setValidationError(unverifiedLine(answer));
+          }
           return;
         }
         if (reviewed?.person) {
@@ -501,69 +533,69 @@ export function useLineupBuilder() {
     setPhase('result');
   }, [formation, draftChoice, teamAssignments, filledSlots, savedApproach]);
 
+  const readyForReview = useCallback(() => {
+    if (filledSlotsArray.length !== 11) return false;
+    const duplicate = filledSlotsArray.find((slot, index) =>
+      buildXiAlreadyPicked(buildXiExclusions(filledSlotsArray.slice(0, index)), slot.playerName, slot.pick));
+    if (!duplicate) return true;
+    setValidationError(`${duplicate.playerName} appears twice. Replace one of those picks before submitting.`);
+    return false;
+  }, [filledSlotsArray]);
+
   const completeRecordedYearDraft = useCallback((nextVerdict: AIVerdict, season: SeasonReport | null = null) => {
-    if (draftChoice.mode === 'mixed' || phase !== 'reviewing' || replacingSlot || filledSlotsArray.length !== 11
-      || filledSlotsArray.some((slot, index) =>
-        buildXiAlreadyPicked(buildXiExclusions(filledSlotsArray.slice(0, index)), slot.playerName, slot.pick))
-      || filledSlotsArray.some(slot => !recordedPickVerifies(
-        { name: slot.assignedTeam, isNation: slot.isNation }, slot.role, slot.pick, draftChoice,
-      ))) return;
+    if (draftChoice.mode === 'mixed' || phase !== 'reviewing' || replacingSlot || !readyForReview()) return;
+    if (filledSlotsArray.some(slot => !recordedPickVerifies(
+      { name: slot.assignedTeam, isNation: slot.isNation }, slot.role, slot.pick, draftChoice,
+    ))) {
+      setValidationError('Replace any picks missing a matching club, year or position before submitting.');
+      return;
+    }
     cancelEvaluation();
     finishDraft(nextVerdict, season);
-  }, [draftChoice, phase, replacingSlot, filledSlotsArray, cancelEvaluation, finishDraft]);
+  }, [draftChoice, phase, replacingSlot, readyForReview, filledSlotsArray, cancelEvaluation, finishDraft]);
 
   const evaluateTeam = useCallback(async (season: SeasonReport | null = null) => {
     if (draftChoice.mode !== 'mixed' || phase !== 'reviewing' || replacingSlot || activeEvaluation.current || settled.current) return;
-    if (filledSlotsArray.length !== 11) return;
+    if (!readyForReview()) return;
     if (!isCurrentBuildXiDraft(storedDraft.current)) {
       setValidationError(STALE_DRAFT_MESSAGE);
       return;
     }
     const run = ++evaluationRun.current;
     activeEvaluation.current = true;
+    const call = new AbortController();
+    scoutingCall.current = call;
+    const timer = setTimeout(() => call.abort(), LINEUP_WAIT_MS);
     setIsEvaluating(true);
+    setValidationError(null);
     try {
-      const resp = await fetch(
-        `${SUPABASE_URL}/functions/v1/evaluate-lineup`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
-          },
-          body: JSON.stringify({
-            formation,
-            players: filledSlotsArray.map(slot => ({
-              ...slot,
-              playerName: buildXiReviewedName(slot.playerName, slot.pick) ?? slot.playerName,
-            })),
-          }),
-        }
-      );
+      const body = JSON.stringify({
+        formation,
+        players: filledSlotsArray.map(slot => ({
+          ...slot,
+          playerName: buildXiReviewedName(slot.playerName, slot.pick) ?? slot.playerName,
+        })),
+      });
+      // Bound the entire response, including a stalled JSON body. Undo
+      // invalidates the run. Scoring now keeps the same XI and season.
+      const report = await Promise.race([
+        new Promise<null>(resolve => call.signal.addEventListener('abort', () => resolve(null), { once: true })),
+        readScoutingReport(body, call.signal).catch(() => null),
+      ]);
       if (run !== evaluationRun.current) return;
-      if (!resp.ok) throw new Error('Scouting report unavailable');
-      const data = await resp.json();
-      if (run !== evaluationRun.current) return;
-      const text = (value: unknown, fallback: string) => typeof value === 'string' && value.trim() ? value : fallback;
-      finishDraft({
-        rating: text(data.rating, 'Mid-Table 😐'), headline: text(data.headline, 'Squad evaluated'),
-        analysis: text(data.analysis, 'Your squad has been evaluated.'),
-      }, season);
+      const next = report ?? await localEvaluateSoccerXI(filledSlotsArray);
+      if (run === evaluationRun.current) finishDraft(next, season);
     } catch {
-      if (run !== evaluationRun.current) return;
-      try {
-        const local = await localEvaluateSoccerXI(filledSlotsArray);
-        if (run === evaluationRun.current) finishDraft(local, season);
-      } catch {
-        if (run === evaluationRun.current) setValidationError('Could not evaluate your XI. Your picks are saved. Try submitting again.');
-      }
+      if (run === evaluationRun.current) setValidationError('Could not evaluate your XI. Your picks are saved. Try submitting again.');
     } finally {
+      clearTimeout(timer);
+      if (scoutingCall.current === call) scoutingCall.current = null;
       if (run === evaluationRun.current) {
         activeEvaluation.current = false;
         setIsEvaluating(false);
       }
     }
-  }, [filledSlotsArray, formation, draftChoice, phase, replacingSlot, finishDraft]);
+  }, [filledSlotsArray, formation, draftChoice, phase, replacingSlot, readyForReview, finishDraft]);
 
   const resetGame = useCallback(() => {
     if (!persistDraft(null)) {
@@ -584,19 +616,16 @@ export function useLineupBuilder() {
     setIsSpinning(false);
   }, [cancelValidation, cancelEvaluation, persistDraft]);
 
-  useGameCompletion('build-your-xi', phase === 'result', verdict ? 500 : 0);
+  useGameCompletion('build-your-xi', phase === 'result', verdict && result?.season ? 500 : undefined);
 
   return {
     formation, phase, draftChoice, seasonApproach, chooseSeasonApproach, selectedPositionIndex, currentTeam, positions,
     filledSlots, filledSlotsArray, filledCount, verdict, savedSeason: result?.season ?? null, isEvaluating,
     isValidating, validationError, isSpinning, spinTeamIndex, setSpinTeamIndex,
-    /* Round 1138: never true any more. An allowance answer blocks the one
-       pick and keeps the search box, so nothing sets this. The key stays
-       because src/pages/LineupBuilder.tsx still reads it (the allowance
-       paragraph and the condition on the box); the Build Your XI screens pass
-       deletes both of those and then this line. */
+    checkUnavailable,
+    // Keep the Round 1138 contract. One failed pick never locks search.
     checkingDown: false,
-    selectFormation, selectPosition, submitPlayer, evaluateTeam, completeRecordedYearDraft, resetGame, undoLastPick,
+    selectFormation, selectPosition, submitPlayer, evaluateTeam, scoreFromPicks, completeRecordedYearDraft, resetGame, undoLastPick,
     replacingSlot, replacePick, cancelReplacement, comparedSlot, confirmComparedSlot,
     startSpin, finishSpin, rerollTeam, teamAssignments, cancelValidation,
   };

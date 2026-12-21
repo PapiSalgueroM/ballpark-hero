@@ -1,7 +1,7 @@
 import type { CareerState } from "@/lib/soccerCareerEngine";
 import { compareSavedSeasons, seasonHistoryRows, type SeasonHistoryRow } from "@/lib/soccerCareerSeasonHistory";
 
-type Source = Pick<CareerState, "seasons" | "position">;
+type Source = Pick<CareerState, "seasons" | "position"> & Partial<Pick<CareerState, "lastUCLResult">>;
 const selectClass = "min-h-11 w-full min-w-0 rounded-xl border border-border bg-card px-2 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
 const yearLabel = (year: number | null) => year === null ? "Year not recorded" : `${year}/${String((year + 1) % 100).padStart(2, "0")}`;
 /* Release AT: the record number shows only where two options would otherwise read the same (the same year and

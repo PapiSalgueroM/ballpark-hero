@@ -169,13 +169,7 @@ const RarityRound = () => {
     const key = normalizeName(selectedEntity.name);
     const match = pool.find(p => p.key === key);
     if (!match) {
-      // Structurally this should be rare: PlayerAutocomplete's dropdown is
-      // already filtered to the category (validateOnly=true, sourceConfig
-      // scoped per category), so a pick that isn't in the scoring pool means
-      // either the elite-100m category's broader autocomplete (documented in
-      // rarityRound.ts) surfaced a sub-threshold player, or the two sources
-      // disagree for some other data reason. Either way, reject it here
-      // rather than letting an invalid answer score.
+      // A suggestion can never score without an entry in this round's pool.
       setErrorMsg("That player doesn't count for this category. Try another.");
       return;
     }
@@ -388,8 +382,10 @@ const RarityRound = () => {
                   {modeEmoji} You're in {modeLabel}. {objectiveLine(rarityMode)}
                 </p>
                 <p className="text-muted-foreground">
-                  Pick an answer from the search results. Club, country, position and price rounds use players
-                  with recorded market values. The Ballon d'Or round uses the winners list.
+                  Pick an answer from the search results. Club, nationality and position rounds can include historic players alongside the market archive. Price rounds require a recorded value. The Ballon d'Or round uses the winners list.
+                </p>
+                <p className="text-muted-foreground">
+                  In club rounds, the most common answers through December 19, 2026 rank first. Up to three places qualify, including ties, with at least ten picks across seven days. The usual value ranking breaks ties and orders the rest.
                 </p>
               </section>
               {/* The two ends of this example were checked against the live
@@ -509,7 +505,7 @@ const RarityRound = () => {
                 {currentCategory.prompt}
               </p>
               <p className="text-sm text-muted-foreground">
-                {currentCategory.hint}{usesMarketValues && ' Choose a player with a recorded market value.'}
+                {currentCategory.hint}{usesMarketValues && !currentCategory.sourceConfig.local && !currentCategory.sourceConfig.fallbackRows && ' Choose a player with a recorded market value.'}
               </p>
               {/* Round 319 did put the goal on the board here, as a 12px line
                   under the hint and the smallest text in the card, and Round
@@ -547,7 +543,7 @@ const RarityRound = () => {
                   onSelect={handleSelect}
                   searchOptions={{ source: currentCategory.sourceConfig, minChars: 2, limit: 8 }}
                   placeholder="Search for a player..."
-                  emptyText={usesMarketValues ? 'No matches in this market-value archive. Try a different name.' : undefined}
+                  emptyText={usesMarketValues ? 'No matches in this category. Try a different name.' : undefined}
                   validateOnly
                   autoFocus
                 />
@@ -579,6 +575,11 @@ const RarityRound = () => {
                 <p className="text-sm text-muted-foreground mb-3">
                   Ranked {lastResult.rank} of {lastResult.poolSize} by fame in this category
                 </p>
+                {lastResult.categoryId.startsWith('club-') && (
+                  <p className="text-xs text-muted-foreground mb-3">
+                    Frequent club picks through December 19, 2026 rank first. Market values break ties and rank the rest.
+                  </p>
+                )}
                 <p className="text-3xl font-display font-bold text-primary mb-1">{lastResult.points}</p>
                 <p className="text-xs uppercase tracking-wider text-muted-foreground mb-5">
                   {rarityMode === 'rarity' ? 'points (lower is better)' : 'points (higher is better)'}
@@ -587,8 +588,7 @@ const RarityRound = () => {
                 {/* The board reveal. Round 319, the owner's call: never show
                     the rarest answer here (people backed out, rejoined and
                     stole it). Only the famous head of the pool is shown, the
-                    picks the crowd goes for, worth few points in rarity mode
-                    and many in crowd mode. */}
+                    picks the crowd goes for, worth the most points in either mode. */}
                 {(() => {
                   const reveal = buildReveal(pool);
                   if (!reveal) return null;
@@ -601,7 +601,7 @@ const RarityRound = () => {
                         </p>
                       )}
                       <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                        {rarityMode === 'rarity' ? 'The picks everyone goes for (worth the fewest points)' : 'The picks everyone goes for'}
+                        {rarityMode === 'rarity' ? 'Top fame scores (cost the most points)' : 'The picks everyone goes for'}
                       </p>
                       <div className="space-y-1">
                         {reveal.topPicked.map(a => (

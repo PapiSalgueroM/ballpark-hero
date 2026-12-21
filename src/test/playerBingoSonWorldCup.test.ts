@@ -25,7 +25,8 @@ vi.mock('@/integrations/supabase/client', () => ({
 const recorded = { player_name: 'Andy Robertson', nationality: 'Scotland', world_cup_year: 2026 };
 const sonSquadName = 'Son Heung-min';
 const sonMarketName = 'Heung-min Son';
-const names = ['Andrew Robertson', ...Array.from({ length: 100 }, (_, i) => `Fictional1352-${i}`), sonMarketName];
+const kimMarketName = 'Min-jae Kim';
+const names = ['Andrew Robertson', ...Array.from({ length: 100 }, (_, i) => `Fictional1352-${i}`), sonMarketName, kimMarketName];
 
 function fixtureRows(table: string, calls: Map<string, unknown[]>): unknown[] {
   if (table === 'world_cup_players') return transport.worldCupRows;
@@ -33,7 +34,7 @@ function fixtureRows(table: string, calls: Map<string, unknown[]>): unknown[] {
   const selected = calls.get('in');
   if (!selected) return names.map(player_name => ({ player_name }));
   return (selected[1] as string[]).map(player_name => ({
-    player_name, nationality: player_name === 'Andrew Robertson' ? 'Scotland' : player_name === sonMarketName ? 'South Korea' : 'Fixture',
+    player_name, nationality: player_name === 'Andrew Robertson' ? 'Scotland' : [sonMarketName, kimMarketName].includes(player_name) ? 'Korea, South' : 'Fixture',
     position: '', club: '', market_value_usd: 1, age: 25, year: 2026,
   }));
 }
@@ -46,27 +47,30 @@ async function loaded() {
 
 const criterion = (data: BingoData, id: string) => buildCriteria(data).find(item => item.id === id)!;
 
-describe('Player Bingo Son World Cup name order', () => {
-  it('matches the recorded Son and Heung-min orders in both participation tiles', async () => {
-    const korea = { player_name: sonSquadName, nationality: 'South Korea', world_cup_year: 2022 };
+describe('Player Bingo South Korea World Cup name order', () => {
+  it.each([
+    [sonSquadName, sonMarketName],
+    ['Kim Min-jae', kimMarketName],
+  ])('matches the recorded orders for %s in both participation tiles', async (squadName, marketName) => {
+    const korea = { player_name: squadName, nationality: 'South Korea', world_cup_year: 2022 };
     transport.worldCupRows = [recorded, { ...korea, nationality: 'Fixture' }];
     const control = await loaded();
 
     transport.worldCupRows = [recorded, korea];
     const data = await loaded();
-    const son = data.pool.find(player => player.name === sonMarketName)!;
-    expect(son?.nationality).toBe('South Korea');
+    const player = data.pool.find(p => p.name === marketName)!;
+    expect(player?.nationality).toBe('Korea, South');
     expect(data.pool).toEqual(control.pool);
     const participationTiles = ['wc-any', 'wc-2022'];
-    expect(participationTiles.map(id => criterion(data, id).test(son, data)), 'both tiles accept the recorded market name')
+    expect(participationTiles.map(id => criterion(data, id).test(player, data)), 'both tiles accept the recorded market name')
       .toEqual([true, true]);
     for (const id of participationTiles) {
       const tile = criterion(data, id);
-      expect(tile.test({ ...son, name: sonSquadName }, data)).toBe(true);
+      expect(tile.test({ ...player, name: squadName }, data)).toBe(true);
       const previous = criterion(control, id);
-      expect(previous.test(son, control)).toBe(false);
-      expect(tile.support.filter(name => name !== sonMarketName)).toEqual(previous.support);
-      expect(tile.support).toContain(sonMarketName);
+      expect(previous.test(player, control)).toBe(false);
+      expect(tile.support.filter(name => name !== marketName)).toEqual(previous.support);
+      expect(tile.support).toContain(marketName);
     }
     expect(data.wcWinners).toEqual(control.wcWinners);
     expect(buildCriteria(data).filter(tile => !['wc-any', 'wc-2022'].includes(tile.id)).map(tile => [tile.id, tile.support]))
@@ -89,6 +93,7 @@ describe('Player Bingo Son World Cup name order', () => {
   it('preserves exact recorded keys for an unverified country or a different name', async () => {
     transport.worldCupRows = [
       { player_name: sonSquadName, nationality: 'Japan', world_cup_year: 2022 },
+      { player_name: 'Kim Min-jae', nationality: 'Japan', world_cup_year: 2022 },
       { player_name: sonSquadName, nationality: '', world_cup_year: 2022 },
       { player_name: 'Son Heungmin', nationality: 'South Korea', world_cup_year: 2022 },
     ];
@@ -96,7 +101,7 @@ describe('Player Bingo Son World Cup name order', () => {
     const son = data.pool.find(player => player.name === sonMarketName)!;
     expect(criterion(data, 'wc-any').test(son, data)).toBe(false);
     expect(criterion(data, 'wc-2022').test(son, data)).toBe(false);
-    expect(data.worldCup2022).toEqual(new Set(['son heung-min', 'son heungmin']));
+    expect(data.worldCup2022).toEqual(new Set(['son heung-min', 'son heungmin', 'kim min-jae']));
     expect(data.wcWinners.size).toBe(0);
   });
 });

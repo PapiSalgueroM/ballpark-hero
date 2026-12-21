@@ -218,8 +218,8 @@ describe('Soccer Career competition navigation keeps the actual league view', ()
     vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { frames.set(++nextFrame, callback); return nextFrame; });
     vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id));
     const tick = () => act(() => { now += 250; const work = [...frames.values()]; frames.clear(); work.forEach(callback => callback(now)); });
-    const row = { ...cupSeason, yellowCards: 4, redCards: 2, suspensionMatches: 1 };
-    const career = centreCareer(row);
+    const row = { ...cupSeason, goals: 0, yellowCards: 4, redCards: 2, suspensionMatches: 1 };
+    const career = centreCareer(row, { lastUCLResult: { ...clubCampaign, playerGoals: 1 } });
     const bytes = JSON.stringify(career);
     const view = render(<MemoryRouter><SoccerSeasonCentre career={career} clubs={FALLBACK_CLUBS} row={row} mode="watch" offer={false} onClose={() => {}} /></MemoryRouter>);
     fireEvent.click(screen.getByRole('button', { name: /Kick off/ }));
@@ -245,11 +245,14 @@ describe('Soccer Career competition navigation keeps the actual league view', ()
     fireEvent.click(screen.getByRole('button', { name: /Sim the rest/ }));
     const review = view.container.querySelector('[data-review]');
     expect(review).not.toBeNull();
+    expect(review?.textContent).toContain('1Goals');
     expect(review?.textContent).toContain('Discipline: 🟨 4 yellow cards · 🟥 2 red cards in all competitions.');
     expect(review?.textContent).toContain('1 club match missed through suspension.');
     const bucket = deriveSeason(SOCCER, row, buildSoccerSeasonCtx(career, FALLBACK_CLUBS, row))!.bucket!;
     const bucketCards = soccerCardLine(bucket.line.yellow ?? 0, bucket.line.red ?? 0);
     expect(bucketCards).not.toBe('');
+    expect(bucket.line.goals).toBe(0);
+    expect(view.container.querySelector('[data-review-bucket]')?.textContent).toContain('1 goal,');
     expect(view.container.querySelector('[data-review-bucket]')?.textContent).toContain(bucketCards);
     fireEvent.click(screen.getByRole('button', { name: 'FA Cup' }));
     fireEvent.click(screen.getByRole('button', { name: 'Premier League' }));

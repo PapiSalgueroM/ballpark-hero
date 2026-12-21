@@ -99,6 +99,8 @@ describe('Round 1569 report A: Start over from every screen', () => {
   it.each(ROWS)('$label starts over from the hub of a two season career', async row => {
     seed(row, 2); const view = render(<row.Board />); await flush();
     expect(view.queryByRole('button', { name: 'Hang them up now' })).toBeNull();
+    if (row.label === 'MLB') expect(view.getByRole('button', { name: 'Retire now' })).toBeEnabled();
+    else expect(view.queryByRole('button', { name: 'Retire now' })).toBeNull();
     await startOver(view, row);
   });
   it.each(ROWS)('$label starts over from the free agency window', async row => {
@@ -231,7 +233,8 @@ describe('Round 1569 report B: no offer is never a dead end', () => {
     expect(card?.textContent).toMatch(/of your career whatever happens, so no market opens after it\. Sign it or play it out\./);
     expect(card?.textContent).not.toMatch(/reach free agency/);
     expect(view.getByRole('button', { name: /^Sign it: / })).toBeEnabled();
-    expect(view.queryByRole('button', { name: 'Retire now' })).toBeNull();
+    if (row.label === 'MLB') expect(view.getByRole('button', { name: 'Retire now' })).toBeEnabled();
+    else expect(view.queryByRole('button', { name: 'Retire now' })).toBeNull();
   });
   it.each(ROWS)('$label: a no offer talk with seasons left keeps the market promise and still offers retirement', async row => {
     seed(row, 6, c => { c.contractYears = 1; c.age = 35; c.ovr = 70; }); const view = render(<row.Board />); await flush();
@@ -240,12 +243,85 @@ describe('Round 1569 report B: no offer is never a dead end', () => {
     expect(document.querySelector('[data-extension-talk]')?.textContent).toMatch(/reach free agency/);
     expect(view.getByRole('button', { name: 'Retire now' })).toBeEnabled();
   });
-  it.each(ROWS)('$label: free agency offers a veteran Retire instead, and a two season player none', async row => {
+  it.each(ROWS)('$label: free agency respects the sport’s voluntary retirement rule', async row => {
     seed(row, 6, c => { c.contractYears = 0; }); const view = render(<row.Board />); await flush();
     await play(view); expect(view.getByRole('button', { name: 'Retire instead' })).toBeEnabled();
     cleanup(); localStorage.clear();
     seed(row, 2, c => { c.contractYears = 0; }); const young = render(<row.Board />); await flush();
     await play(young); expect(document.querySelector('[data-fa-window]')).not.toBeNull();
-    expect(young.queryByRole('button', { name: 'Retire instead' })).toBeNull();
+    if (row.label === 'MLB') expect(young.getByRole('button', { name: 'Retire instead' })).toBeEnabled();
+    else expect(young.queryByRole('button', { name: 'Retire instead' })).toBeNull();
+  });
+});
+
+describe('MLB voluntary retirement', () => {
+  const row = ROWS.find(item => item.label === 'MLB')!;
+  const stored = () => localStorage.getItem(row.sport.saveKey)!;
+  const confirm = async (name: string) => {
+    const dialog = within(document.body).getByRole('alertdialog', { name: 'Retire this player?' });
+    await click(within(dialog).getByRole('button', { name }));
+  };
+  it('keeps the debut unplayed and available without creating a zero-season retirement', async () => {
+    seed(row, 0);
+    const view = render(<row.Board />); await flush();
+    expect(view.getByRole('button', { name: /^Play the \d+ season$/ })).toBeEnabled();
+    expect(view.queryByRole('button', { name: /Retire now|Hang them up now/ })).toBeNull();
+    expect(recordCompletion).not.toHaveBeenCalled();
+  });
+
+  it.each(['hub', 'extension', 'market'])('preserves year one from the %s through cancellation, retirement and reload', async source => {
+    seed(row, 1, (c, save) => {
+      if (source === 'market') c.contractYears = 0;
+      if (source === 'extension') holdTalk(row, c, save, {
+        offer: { salary: 4, years: 2, mood: 'fair', line: 'A fixture offer.' },
+        pushed: false, pulled: false, note: 'Fixture Club want to keep you.',
+      });
+    });
+    const view = render(<row.Board />); await flush();
+    if (source === 'market') await play(view);
+    const label = source === 'market' ? 'Retire instead' : 'Retire now';
+    const before = stored();
+    const original = JSON.parse(before);
+    expect(original.c.seasons).toHaveLength(1);
+    if (source !== 'hub') expect(original.contractTalk).toBeTruthy();
+    await click(view.getByRole('button', { name: label }));
+    await confirm('Keep playing');
+    expect(stored()).toBe(before);
+    expect(recordCompletion).not.toHaveBeenCalled();
+    if (source === 'extension') expect(view.getByRole('button', { name: /^Sign it: / })).toBeEnabled();
+    await click(view.getByRole('button', { name: label }));
+    await confirm('Retire this player');
+    await waitFor(() => expect(view.getByRole('button', { name: 'Review seasons' })).toBeEnabled());
+    const service = 'You played 1 MLB season. The writers’ ballot requires 10.';
+    expect(await view.findByText(service)).toBeInTheDocument();
+    expect(view.queryByText(/Eligible from the Class|Eligible after/)).toBeNull();
+    const saved = JSON.parse(stored());
+    expect(saved.phase).toBe('retired');
+    expect(saved.c.retired).toBe(true);
+    expect(saved.c.seasons).toEqual(original.c.seasons);
+    expect(saved.c.retirement.retiredYear).toBe(original.c.seasons[0].year);
+    expect(saved.contractTalk).toBeUndefined();
+    expect(localStorage.getItem(SENTINEL_KEY)).toBe(SENTINEL);
+    const bytes = stored();
+    view.unmount();
+    const loaded = render(<row.Board />); await flush();
+    expect(loaded.getByRole('button', { name: 'Review seasons' })).toBeEnabled();
+    expect(await loaded.findByText(service)).toBeInTheDocument();
+    expect(stored()).toBe(bytes);
+    await click(loaded.getByRole('button', { name: /Go after a coaching job/ }));
+    expect(loaded.queryByRole('button', { name: 'Review seasons' })).toBeNull();
+    expect(JSON.parse(stored()).c.seasons).toEqual(original.c.seasons);
+  });
+
+  it('leaves a newer playing career intact if another tab advances during confirmation', async () => {
+    seed(row, 1);
+    const view = render(<row.Board />); await flush();
+    await click(view.getByRole('button', { name: 'Retire now' }));
+    seed(row, 2);
+    const newer = stored();
+    await confirm('Retire this player');
+    expect(stored()).toBe(newer);
+    expect(view.queryByRole('button', { name: 'Review seasons' })).toBeNull();
+    expect(recordCompletion).not.toHaveBeenCalled();
   });
 });

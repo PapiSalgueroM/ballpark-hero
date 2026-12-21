@@ -213,7 +213,15 @@ if (CONTROL && !CONTROLS[CONTROL]) { console.error(`unknown control ${CONTROL} (
 /* The OLD engine is the tree with the rule's line taken out, so the two arms
    differ in that line and nothing else, whatever else lands on main later. */
 const EXPOSE = '\nexport { calcSeasonRating as __calcSeasonRating };\n';
-const OLD_SRC = swap(ENGINE_SRC, CREDIT_LINE, '', 'the rule line') + EXPOSE;
+// Ballon d'Or opponents now call the same rating function as the player.
+// Keep their field identical in both arms. Removing the credit for opponents
+// would change an attacker's final standing even with an identical season.
+const ballotCall = 'calcSeasonRating(position, apps, goals, assists, cleanSheets ?? 0, overall, tier, 0, roll())';
+const ratingSource = ENGINE_SRC.match(/^function calcSeasonRating\([^]*?^\}/m)?.[0] ?? '';
+const ballotRating = swap(ratingSource, 'function calcSeasonRating(', 'function ballotRating(', 'copied ballot calculation');
+const OLD_SRC = swap(swap(ENGINE_SRC, CREDIT_LINE, '', 'the rule line'),
+  ballotCall, ballotCall.replace('calcSeasonRating', 'ballotRating'), 'opponent rating call')
+  + '\n' + ballotRating + EXPOSE;
 swap(ENGINE_SRC, CREDIT_CONST, CREDIT_CONST, 'the credit constant');
 let CUR_SRC = ENGINE_SRC;
 if (CONTROL) {
@@ -367,14 +375,14 @@ const TROPHY_KEYS = ['leagueTitle', 'domesticCup', 'championsLeague', 'worldCup'
    points under the attackers' band on one offset and inside it on the next).
    Shared seeds make the comparison paired, position against position. */
 const IDENTITY = 10;
-function fleet(E, before = false) {
+function fleet(E, before = false, positions = POSITIONS, offset = OFFSET) {
   const out = {};
-  POSITIONS.forEach(position => {
+  positions.forEach(position => {
     const o = out[position] = { seasons: 0, poor: 0, elite: 0, careers: 0, peak: 0, trophies: 0, bdor: 0, released: 0, digests: [], era: {} };
     for (const [, era] of ERAS) o.era[era] = { seasons: 0, poor: 0, elite: 0 };
     const per = before && !DEFENCE.includes(position) ? Math.min(IDENTITY, PER) : PER;
     ERAS.forEach(([startYear, era], ei) => { for (let i = 0; i < per; i++) {
-      const seed = OFFSET * 1000003 + 7 + (ei * PER + i) * 7919;
+      const seed = offset * 1000003 + 7 + (ei * PER + i) * 7919;
       const { s, peak, released } = runCareer(E, seed, position, era, startYear);
       for (const r of CUR.R.soccerRatingRows(s.seasons, position)) {
         if (r.rating === null) continue;
@@ -461,7 +469,24 @@ for (const k of ['peak', 'trophies', 'released']) {
   console.log(`   ${k} moved ${d >= 0 ? '+' : ''}${d.toFixed(2)} (band ${lo} to ${hi})`);
   if (d < lo || d > hi) fail(`defenders' ${k} moved ${d.toFixed(2)}, outside the measured band ${lo} to ${hi}`);
 }
-if (dNew.bdor > BDOR_CEILING) fail(`defenders win ${dNew.bdor.toFixed(2)} Ballon d'Or per 100 careers, over the ceiling of ${BDOR_CEILING}`);
+// Role scoring makes defender wins possible. One trophy changes the
+// default 480-career estimate by 0.21 per 100. Always measure three
+// consecutive groups, retaining the requested offset as the first. The
+// paired pre/post development and release checks above keep their seeds.
+const defenderGroups = [NEWF, fleet(CUR, false, DEFENCE, OFFSET + 1), fleet(CUR, false, DEFENCE, OFFSET + 2)];
+let awards = 0, starts = 0;
+for (const [i, group] of defenderGroups.entries()) {
+  const wins = DEFENCE.reduce((sum, position) => sum + group[position].bdor, 0);
+  const careers = DEFENCE.reduce((sum, position) => sum + group[position].careers, 0);
+  floorCheck(careers, FLOOR.careers, 'defender award careers at offset ' + (OFFSET + i));
+  if (careers !== DEFENCE.length * PER * ERAS.length) fail('missing defender careers at offset ' + (OFFSET + i));
+  awards += wins;
+  starts += careers;
+  console.log(`   Ballon d'Or offset ${OFFSET + i}: ${wins} in ${careers} defender careers (${(100 * wins / careers).toFixed(2)} per 100)`);
+}
+const defenderAwardRate = 100 * awards / starts;
+console.log(`   Ballon d'Or, all groups: ${awards} in ${starts} defender careers (${defenderAwardRate.toFixed(2)} per 100)`);
+if (defenderAwardRate > BDOR_CEILING) fail(`defenders win ${defenderAwardRate.toFixed(2)} Ballon d'Or per 100 careers, over the ceiling of ${BDOR_CEILING}`);
 
 /* ── 3. the rule is pure: the same drawn numbers give the same rating ── */
 section = 3;

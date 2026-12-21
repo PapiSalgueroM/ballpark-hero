@@ -86,6 +86,7 @@ import crypto from 'node:crypto';
 import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
+import { soccerAnnualReplay } from './lib/soccerAnnualReplay.mjs';
 import { createRequire } from 'node:module';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 
@@ -501,12 +502,21 @@ console.log('2) Club Manager reads exactly what it read before the lift');
      the world is c37dbeb1ca09 over 438 clubs, the tree adds exactly 16
      and changes and drops none of the 438. */
   const RIVALS_HASH = '565e14623c2fe3607eec8864303d001fce77c4308c1a408c6c49114ea9b679d6';
-  const BOARD_HASH = '8093c57e74818a8fae9742121e2d4e6e2d650e400f9680cbdc2735360e7595bf';
+  // The current board now includes 466 clubs. Check each choice against
+  // the competition field as well as pinning the complete ordered snapshot.
+  const BOARD_HASH = 'af2fe475c6f87d3586c5d44b0fe4f3e54e90ea43dc5386cb67514a8e70fe69d8';
   const h = sha(sortedJson(data.PRIMARY_RIVAL));
   const snap = boardSnapshot();
   const b = sha(sortedJson(snap));
   console.log(`   rivals ${h.slice(0, 12)} (${Object.keys(data.PRIMARY_RIVAL).length} keys), board ${b.slice(0, 12)} (${Object.keys(snap).length} clubs)`);
   if (h !== RIVALS_HASH) fail('the lifted rivals table is not the one Club Manager had');
+  if (Object.keys(snap).length !== 466) fail('unexpected board size');
+  for (const {clubs} of cm.REAL_LEAGUES) for (const club of clubs) {
+    const rival = snap[club];
+    if (rival === club || !clubs.includes(rival)) fail(club + ' names a rival outside its field');
+    const mapped = data.PRIMARY_RIVAL[club];
+    if (clubs.includes(mapped) && rival !== mapped) fail(club + ' lost its mapped league rival');
+  }
   if (b !== BOARD_HASH) fail('a Club Manager board now names a different rival');
 }
 
@@ -703,7 +713,8 @@ console.log('4) derby goals are a subset, keepers never score one, Derby Hero is
      That ties every input the engine passes (elite, title, apps, goals) to
      what shipped, not just the module to itself. */
   if (!Array.isArray(engine.ELITE_CLUBS) || engine.ELITE_CLUBS.length < 3) fail('the engine does not export its elite list, the replay would read nothing');
-  for (const { r, position, state } of [...poolRows, ...forcedRows]) {
+  for (const { r: saved, position, state } of [...poolRows, ...forcedRows]) {
+    const r = soccerAnnualReplay(saved);
     const ds = derby.readSeasonDerbies(r);
     if (!ds.length) continue;
     seasonsChecked += 1;

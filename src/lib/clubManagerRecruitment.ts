@@ -1,4 +1,4 @@
-import { marketForScreen, worldSeedOf, worldYear, type CareerState, type MarketPlayer } from '@/lib/clubManager';
+import { marketForScreen, transferApproach, worldSeedOf, worldYear, type CareerState, type MarketPlayer } from '@/lib/clubManager';
 import { eraById } from '@/lib/clubManagerEras';
 import { ALL_POSITIONS } from '@/lib/positionFit';
 import { askingTerms } from '@/lib/clubManagerDeals';
@@ -85,9 +85,11 @@ export function saveRecruitmentBrief(career: CareerState, brief: RecruitmentBrie
   const saved = recruitmentOf(career) ?? { version: 1, ...recruitmentContext(career), targets: [] };
   return { ...career, recruitment: { ...saved, brief: { ...brief } } } as RecruitmentCareer;
 }
-export function reportTerms(player: MarketPlayer) {
-  const terms = askingTerms(player);
-  const upfront = Math.round((player.price + terms.bonus) * 100) / 100;
+export function reportTerms(player: MarketPlayer, career?: CareerState) {
+  const approach = career && transferApproach(career, player);
+  const terms = askingTerms(player, approach?.wageFactor);
+  const fee = approach?.askingFee ?? player.price;
+  const upfront = Math.round((fee + terms.bonus) * 100) / 100;
   return { ...terms, upfront, total: upfront + terms.years * 52 * terms.wage / 1000 };
 }
 export function scoutBrief(career: CareerState, market: readonly MarketPlayer[], brief: RecruitmentBrief) {
@@ -95,7 +97,8 @@ export function scoutBrief(career: CareerState, market: readonly MarketPlayer[],
   const comparison = brief.job === 'cover' ? squad[1] ?? squad[0] : squad[0];
   const limit = career.budget * brief.budgetShare / 100;
   const eligible = market.filter(p => p.position === brief.position && !p.joinedThisSeason)
-    .map(player => ({ player, terms: reportTerms(player) }))
+    .filter(player => transferApproach(career, player).refusal === null)
+    .map(player => ({ player, terms: reportTerms(player, career) }))
     .filter(({ player, terms }) => terms.upfront <= limit
       && (brief.job !== 'successor' || player.age < 21)
       && (brief.job !== 'cover' || (terms.role === 'backup' || terms.role === 'prospect' || terms.role === 'rotation')));

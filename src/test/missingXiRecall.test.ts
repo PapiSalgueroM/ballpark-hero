@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HELD_LINEUP_IDS, LINEUPS } from '@/lib/missingXi';
+import { HELD_LINEUP_IDS, LINEUPS, otherWorldCupStart, visibleStarterNotice } from '@/lib/missingXi';
 import { closeRecallSheet, newRecallSheet, readRecallSheet, recallStarter, unassistedCount } from '@/lib/missingXiRecall';
 
 const ledgers = import.meta.glob<{ lineups: { id: string; verdict: string; eleven: string[] }[] }>(
@@ -7,6 +7,32 @@ const ledgers = import.meta.glob<{ lineups: { id: string; verdict: string; eleve
 );
 
 describe('Full XI match archive', () => {
+  it('distinguishes the 2014 Germany teams without revealing a hidden starter', () => {
+    const final = LINEUPS.find(l => l.id === 'wc-2014-final-germany')!;
+    const semi = LINEUPS.find(l => l.id === 'wc-2014-semi-germany')!;
+    expect(recallStarter(newRecallSheet(final), 'Kramer').sheet.found).toEqual([6]);
+    expect(recallStarter(newRecallSheet(semi), 'Khedira').sheet.found).toEqual([6]);
+    expect(otherWorldCupStart(semi, 'Kramer')).toContain('against Argentina');
+    expect(otherWorldCupStart(final, 'Sami Khedira')).toContain('against Brazil');
+    expect(otherWorldCupStart(final, 'Christoph Kramer')).toBeNull();
+    expect(visibleStarterNotice(semi, 'Sami Khedira', semi.blankCandidates)).toBeNull();
+    expect(visibleStarterNotice(semi, 'Sami Khedira', semi.blankCandidates.slice(1))).toContain('already shown');
+  });
+
+  it('accepts ter Stegen, Stegen and his full name on every applicable sheet, including restored saves', () => {
+    const lineups = LINEUPS.filter(l => l.slots.some(s => s.name === 'Marc-Andre ter Stegen'));
+    expect(lineups.length).toBeGreaterThan(0);
+    for (const lineup of lineups) {
+      const restored = readRecallSheet(JSON.stringify(newRecallSheet(lineup)))!;
+      for (const input of ['Ter Stegen', 'Stegen', 'Marc-André ter Stegen']) {
+        const { sheet } = recallStarter(restored, input);
+        expect(sheet.found, lineup.id).toEqual([0]);
+        expect(recallStarter(sheet, 'ter Stegen').sheet).toBe(sheet);
+      }
+      expect(recallStarter(restored, 'ter').sheet).toBe(restored);
+    }
+  });
+
   it('allows every rostered starter to complete their own archived team with no hints', () => {
     const archive = LINEUPS.filter(lineup => !HELD_LINEUP_IDS.has(lineup.id));
     expect(archive.length).toBeGreaterThan(100);

@@ -42,6 +42,7 @@ import {
   freeAgencyCarry, restoreRivalInjuries, worldRatingHandover, snapshotRatingDeparture, PREMIER_LEAGUE_RIVAL_AVAILABILITY_2026_V1,
 } from '@/lib/clubManager';
 import type { WorldCompKey } from '@/lib/worldCompetition';
+import { readSaleApproach } from '@/lib/clubManagerBuyerFinder';
 import { returnAfterJob } from '@/lib/clubManagerReturnToPlay';
 import { settleTransferInstalments } from '@/lib/clubManagerTransferInstalments';
 import { closePlayingTimeAgreements } from '@/lib/clubManagerPlayingTimeAgreement';
@@ -781,7 +782,7 @@ export function targetWeekForDate(entryDates: CalDate[], week: number, date: Cal
   return target > week ? target : null;
 }
 
-export type SimHalt = 'window' | 'seasonOver' | 'sacked' | 'approach' | 'position-state-invalid' | 'ucl-registration-cover' | null;
+export type SimHalt = 'window' | 'seasonOver' | 'sacked' | 'approach' | 'sale-reply' | 'position-state-invalid' | 'ucl-registration-cover' | null;
 
 export interface SimRun {
   state: CareerState;
@@ -807,6 +808,7 @@ export function simToWeek(career: CareerState, targetWeek: number, opts?: { varR
   const target = Math.min(targetWeek, career.calendar.length);
   while (state.week < target) {
     const suitorBefore = state.approach?.club ?? null;
+    const awaitingBuyer = readSaleApproach(state)?.result === 'pending';
     const res = playNextEntry(state, { skipHalftime: true, untilWeek: target, ...(opts?.varReviews ? { varReviews: opts.varReviews } : {}) });
     if (res.blocked === 'position-state-invalid' || res.blocked === 'ucl-registration-cover') return { state: res.state, lastReport, halt: res.blocked };
     state = res.state;
@@ -815,6 +817,10 @@ export function simToWeek(career: CareerState, targetWeek: number, opts?: { varR
     if (res.kind === 'match' && res.report) lastReport = res.report;
     if (state.sacked) return { state, lastReport, halt: 'sacked' };
     if (state.approach && state.approach.club !== suitorBefore) return { state, lastReport, halt: 'approach' };
+    // Stop once on a requested response, while there's time to act on it.
+    // An ordinary weekly offer or a previously read reply never stops a run.
+    const reply = awaitingBuyer && readSaleApproach(state);
+    if (reply && reply.result !== 'pending' && reply.result !== 'cancelled') return { state, lastReport, halt: 'sale-reply' };
     if (res.kind === 'reached') break;
   }
   return { state, lastReport, halt: null };
@@ -1079,7 +1085,7 @@ function seededJoinCarry(career: CareerState, s: CareerState, moved: ReadonlySet
     && t.from !== career.clubName && t.to !== career.clubName);
   return {
     goneNames: [...new Set([...s.goneNames, ...gone])],
-    transferLog: [...lines, ...(s.transferLog ?? [])].slice(-SAVE_CAPS.transferLog),
+    transferLog: s.marketFit === true ? s.transferLog : [...lines, ...(s.transferLog ?? [])].slice(-SAVE_CAPS.transferLog),
   };
 }
 
@@ -1138,6 +1144,7 @@ export function joinClubNow(career: CareerState): CareerState | null {
       championshipPlayoffRules: career.championshipPlayoffRules,
       bundesligaPlayoffRules: career.bundesligaPlayoffRules,
       frenchPlayoffRules: career.frenchPlayoffRules,
+      spanishPlayoffRules: career.spanishPlayoffRules,
       keepLeagueOverrides: true,
       ...(worldRosterView(departed) || worldSeedOf(departed) !== undefined
         ? { rosterCareer: departed, worldSeed: worldSeedOf(departed) } : {}),
@@ -1147,6 +1154,7 @@ export function joinClubNow(career: CareerState): CareerState | null {
   }
   if (fresh.clubName !== club) return null;
   if (career.inSeasonRatings) fresh.inSeasonRatings = true;
+  if (career.marketFitNext === career.season + 1) fresh.marketFitNext = career.marketFitNext;
   if (career.worldRatingSeason === career.season) fresh.worldRatingSeason = fresh.season;
   /* Round 1021 review: fresh is a season one save, so in the 2020-21 era it
      is dealt that season's late summer window whatever year the career is
@@ -1232,7 +1240,9 @@ export function joinClubNow(career: CareerState): CareerState | null {
     manager: career.manager,
     managerXp: career.managerXp,
     nationJob: career.nationJob,
+    ...(career.nationApplication ? { nationApplication: career.nationApplication } : {}),
     ...(career.nationCampaign ? { nationCampaign: career.nationCampaign } : {}),
+    ...(career.cupSeries ? { cupSeries: { ...plainCopy(career.cupSeries), plan: 'off' as const } } : {}),
     ...(career.clubWorldCup2025 ? { clubWorldCup2025: career.clubWorldCup2025 } : {}),
     ...(career.intercontinentalCup2025 ? { intercontinentalCup2025: career.intercontinentalCup2025 } : {}),
     startOptions: career.startOptions,

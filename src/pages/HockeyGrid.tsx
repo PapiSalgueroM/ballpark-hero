@@ -2,6 +2,7 @@ import { Fragment, useState, useCallback, useEffect, useMemo } from 'react';
 import { Trophy } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { GameShell } from '@/components/game/GameShell';
+import { GridAnswerReview } from '@/components/game/GridAnswerReview';
 import { GridBoardSkeleton } from '@/components/game/GridBoardSkeleton';
 import { ResultScreen } from '@/components/game/ResultScreen';
 import { HowToPlayPopover } from '@/components/game/HowToPlayPopover';
@@ -28,6 +29,7 @@ import {
   playerMatchesCell,
   saveGridDifficulty,
 } from '@/lib/hockeyGrid';
+import type { GridOutcome } from '@/lib/gridAnswer';
 import { pickNamesake } from '@/lib/gridEngine';
 
 type Phase = 'boot' | 'error' | 'playing';
@@ -119,25 +121,36 @@ const HockeyGrid = () => {
 
   const [activeCell, setActiveCell] = useState<number | null>(null);
   const [query, setQuery] = useState('');
+  const [review, setReview] = useState<{ cellIndex: number; outcome: GridOutcome; rosterName?: string } | null>(null);
   const [wrongFlash, setWrongFlash] = useState<number | null>(null);
+  useEffect(() => {
+    if (wrongFlash === null) return;
+    const id = setTimeout(() => setWrongFlash(null), 1200);
+    return () => clearTimeout(id);
+  }, [wrongFlash]);
+
+  const chooseCell = useCallback((index: number | null) => {
+    setReview(null);
+    setWrongFlash(null);
+    setActiveCell(index);
+    setQuery('');
+  }, []);
 
   const filledCount = Object.keys(cells).length;
   const gameOver = filledCount >= 9 || wrongCount >= GUESS_LIMIT;
 
   const switchMode = useCallback((m: Mode) => {
     setMode(m);
-    setActiveCell(null);
-    setQuery('');
+    chooseCell(null);
     if (m === 'unlimited' && !unlimitedPuzzle) newUnlimitedPuzzle();
-  }, [unlimitedPuzzle, newUnlimitedPuzzle]);
+  }, [unlimitedPuzzle, newUnlimitedPuzzle, chooseCell]);
 
   const resetUnlimited = useCallback(() => {
     setUnlimitedCells({});
     setUnlimitedWrongCount(0);
-    setActiveCell(null);
-    setQuery('');
+    chooseCell(null);
     newUnlimitedPuzzle();
-  }, [newUnlimitedPuzzle]);
+  }, [newUnlimitedPuzzle, chooseCell]);
 
   // #40: changing tier only applies in unlimited mode and starts a fresh
   // grid (mirrors Career Quiz's changeDifficulty convention).
@@ -149,11 +162,10 @@ const HockeyGrid = () => {
       setUnlimitedPuzzle(buildGridPuzzle(Math.floor(Math.random() * 1_000_000_000), next));
       setUnlimitedCells({});
       setUnlimitedWrongCount(0);
-      setActiveCell(null);
-      setQuery('');
+      chooseCell(null);
       return next;
     });
-  }, [mode]);
+  }, [mode, chooseCell]);
 
   const guessedNames = useMemo(
     () => new Set(Object.values(cells).map((c) => normalize(c.playerName))),
@@ -170,24 +182,19 @@ const HockeyGrid = () => {
        cell is the one judged, so a name two players share is right when
        either of them is. The same line in all four grid pages. */
     const indexed = pickNamesake(gridData.byNormalizedName.get(key), (p) => playerMatchesCell(p, cell));
-    if (!indexed) {
-      setWrongFlash(activeCell);
-      setTimeout(() => setWrongFlash(null), 1200);
-      if (mode === 'daily') setDailyWrongCount((c) => c + 1); else setUnlimitedWrongCount((c) => c + 1);
-      setActiveCell(null);
-      setQuery('');
-      return;
-    }
-
-    const valid = playerMatchesCell(indexed, cell) && !guessedNames.has(key);
-
-    if (valid) {
+    if (!indexed || guessedNames.has(key)) {
+      setReview({ cellIndex: activeCell, outcome: indexed ? 'duplicate' : 'missing', rosterName: indexed?.name });
+    } else if (playerMatchesCell(indexed, cell)) {
       const filled: FilledCell = { playerName: indexed.name };
       if (mode === 'daily') setDailyCells((c) => ({ ...c, [activeCell]: filled }));
       else setUnlimitedCells((c) => ({ ...c, [activeCell]: filled }));
     } else {
+      const candidates = gridData.byNormalizedName.get(key) ?? [];
+      const rowFits = candidates.some(p => playerMatchesCell(p, { row: cell.row, col: cell.row }));
+      const colFits = candidates.some(p => playerMatchesCell(p, { row: cell.col, col: cell.col }));
+      const outcome = rowFits ? (colFits ? 'namesakes' : 'column') : (colFits ? 'row' : 'neither');
+      setReview({ cellIndex: activeCell, outcome, rosterName: indexed.name });
       setWrongFlash(activeCell);
-      setTimeout(() => setWrongFlash(null), 1200);
       if (mode === 'daily') setDailyWrongCount((c) => c + 1); else setUnlimitedWrongCount((c) => c + 1);
     }
     setActiveCell(null);
@@ -337,7 +344,7 @@ const HockeyGrid = () => {
                       return (
                         <button
                           key={`${r.id}-${c.id}`}
-                          onClick={() => { if (!filled && !gameOver) { setActiveCell(idx); setQuery(''); } }}
+                          onClick={() => { if (!filled && !gameOver) chooseCell(idx); }}
                           disabled={Boolean(filled) || gameOver}
                           /* Round 251: same nameless-control fix as NbaGrid,
                              applied to the identical sibling before the sweep
@@ -364,6 +371,10 @@ const HockeyGrid = () => {
                 ))}
               </div>
             </div>
+
+            {review && <GridAnswerReview game="hockey-grid" mode={mode} {...review}
+              row={puzzle.rows[Math.floor(review.cellIndex / 3)].label} column={puzzle.cols[review.cellIndex % 3].label}
+              onChoose={gameOver ? undefined : () => chooseCell(review.cellIndex)} />}
 
             {activeCell !== null && !gameOver && (
               <div className="mt-6 max-w-md mx-auto">

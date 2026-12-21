@@ -7,8 +7,10 @@ const mode=process.argv[2];
 let result;
 if(mode==='units'){
  const v=read('units.json'),assertions=v.testResults.flatMap(t=>t.assertionResults);
- assert.equal(v.success,true);assert.equal(v.numFailedTests,0);assert.equal(v.numPendingTests,0);assert.equal(assertions.length,130);assert(assertions.every(t=>t.status==='passed'));
- const files=['soccerAgentReview.test.ts','soccerAgentReviewUi.test.tsx','soccerAgentReviewPage.test.tsx','soccerCareerSaveRetry.test.tsx'],counts=[83,28,10,9];
+ const files=['soccerAgentReview.test.ts','soccerAgentReviewUi.test.tsx','soccerAgentReviewPage.test.tsx','soccerCareerSaveRetry.test.tsx'],counts=[83,28,10,15];
+ assert.equal(v.success,true);assert.equal(v.numFailedTests,0);assert.equal(v.numPendingTests,0);
+ assert.equal(v.testResults.length,files.length);
+ assert.equal(assertions.length,counts.reduce((sum, count) => sum + count, 0));assert(assertions.every(t=>t.status==='passed'));
  result={mode,total:assertions.length,files:files.map((file,index)=>{const rows=v.testResults.filter(t=>t.name.replaceAll('\\','/').endsWith('/'+file));assert.equal(rows.length,1);assert.equal(rows[0].assertionResults.length,counts[index]);assert(rows[0].assertionResults.every(t=>t.status==='passed'));return{file,passed:rows[0].assertionResults.length};})};
 }else if(mode==='outcomes'){
  const v=read('outcomes.json');assert.equal(v.base,BASE);assert.deepEqual(v.sourceAfter,v.sourceBefore);assert.equal(v.groups.length,8);assert(v.groups.every(t=>t.ok));assert.equal(v.controls.length,7);assert.equal(v.neutral.length,120);
@@ -39,7 +41,10 @@ if(mode==='units'){
   legacyControls+=c.legacyControls.length;
  }
  assert.equal(shots,39);assert(v.controls.every(c=>c.effective&&c.restored));for(const c of v.controls){for(const probe of c.probes??[c]){assert.notDeepEqual(probe.faulty,probe.observed);assert.deepEqual(probe.restoredObservation,probe.observed);assert(probe.failed.length>0);}}
- for(const item of v.fontManifest)assert.equal(sha(fs.readFileSync(path.join(process.env.FREE_KICK_FONT_CACHE,item.file))),item.sha256);
+ const {shippedFontSources}=await import('../lib/captureShippedFonts.mjs');
+ assert.deepEqual(v.fontManifest,shippedFontSources());
+ for(const item of v.fontManifest)assert.equal(sha(fs.readFileSync(path.join('src/assets/fonts',item.name+'.woff2'))),item.sha256);
+ for(const c of v.cases)assert(c.fontResponses.length>=2&&c.fontResponses.every(r=>v.fontManifest.some(f=>f.sha256===r.sha256&&f.name+'.woff2'===r.source)));
  for(const item of v.bootstrapSources)assert.equal(sha(fs.readFileSync(path.join(OUT,'native',item.retained))),item.sha256);
  result={mode,checks:v.checks,journeys:12,wholePairs:pairs,postStartupExactVectors:vectors,rawReloads:reloads,unfilteredStartupObservations:bootstraps,layouts,restorations,shots,observationControls:3,legacyControls,scope:'Agent review, cookie and existing contract-review controls assert their44px floor. Other legacy gameplay controls retain measured dimensions. Startup is unfiltered and retained separately from exact action vectors.'};
 }else throw Error('Unknown agent review receipt mode '+mode);

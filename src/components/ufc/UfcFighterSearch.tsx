@@ -8,9 +8,10 @@ interface UfcFighterSearchProps {
   fighters: UfcFighter[];
   guessedNames: string[];
   onSelect: (fighter: UfcFighter) => void;
+  division?: UfcFighter['weightClass'];
 }
 
-export function UfcFighterSearch({ fighters, guessedNames, onSelect }: UfcFighterSearchProps) {
+export function UfcFighterSearch({ fighters, guessedNames, onSelect, division }: UfcFighterSearchProps) {
   const [query, setQuery] = useState('');
   const [isOpen, setIsOpen] = useState(false);
   const [highlightIndex, setHighlightIndex] = useState(0);
@@ -18,13 +19,16 @@ export function UfcFighterSearch({ fighters, guessedNames, onSelect }: UfcFighte
   const inputRef = useRef<HTMLInputElement>(null);
 
   const filtered = useMemo(() => {
-    if (!query.trim() || query.trim().length < 2) return [];
-    return fighters
-      .filter(f => !guessedNames.includes(f.name))
-      .filter(f => smartMatch(f.name, query))
-      .sort((a, b) => smartScore(a.name, query) - smartScore(b.name, query))
+    const search = query.trim();
+    const browseDivision = Boolean(division && !search);
+    if (!browseDivision && search.length < 2) return [];
+    const eligible = fighters.filter(f => !guessedNames.includes(f.name));
+    if (browseDivision) return eligible.slice(0, 10);
+    return eligible
+      .filter(f => smartMatch(f.name, search))
+      .sort((a, b) => smartScore(a.name, search) - smartScore(b.name, search))
       .slice(0, 10);
-  }, [query, fighters, guessedNames]);
+  }, [query, fighters, guessedNames, division]);
 
   useEffect(() => setHighlightIndex(0), [filtered]);
 
@@ -67,9 +71,9 @@ export function UfcFighterSearch({ fighters, guessedNames, onSelect }: UfcFighte
           type="text"
           value={query}
           onChange={(e) => { setQuery(e.target.value); setIsOpen(true); }}
-          onFocus={() => query.trim() && setIsOpen(true)}
+          onFocus={() => { if (division || query.trim()) setIsOpen(true); }}
           onKeyDown={handleKeyDown}
-          placeholder="Search for a fighter..."
+          placeholder={division ? `Search ${division} fighters...` : 'Search for a fighter...'}
           aria-label="Search for a fighter"
           className="w-full bg-card border border-border text-foreground rounded-xl pl-12 pr-5 py-3.5 text-base focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary placeholder:text-muted-foreground transition-all"
           autoComplete="off"
@@ -93,7 +97,7 @@ export function UfcFighterSearch({ fighters, guessedNames, onSelect }: UfcFighte
 
       {isOpen && query.trim().length >= 3 && filtered.length === 0 && (
         <div className="absolute top-full mt-2 w-full bg-card border border-border rounded-xl shadow-2xl z-50 p-4 text-center text-muted-foreground text-sm">
-          No fighters found
+          {division ? `No matching ${division} fighters` : 'No fighters found'}
         </div>
       )}
     </div>

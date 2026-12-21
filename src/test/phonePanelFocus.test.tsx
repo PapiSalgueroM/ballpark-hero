@@ -62,11 +62,22 @@ describe('actual Soccer Career phone focus', () => {
 
   it('excludes disabled and hidden controls from the live Tab boundary', () => {
     draw(); fireEvent.click(app('bank'));
-    const last = close(); const footer = last.parentElement!; footer.style.display = 'none';
-    const enabled = [...dialog().querySelectorAll<HTMLButtonElement>('button')].filter(button => !button.disabled && button !== last).at(-1)!;
-    back().focus(); expect(fireEvent.keyDown(back(), { key: 'Tab', shiftKey: true })).toBe(false); expect(enabled).toHaveFocus();
-    footer.style.display = ''; last.disabled = true; last.tabIndex = 0;
-    back().focus(); fireEvent.keyDown(back(), { key: 'Tab', shiftKey: true }); expect(enabled).toHaveFocus();
+    const last = close();
+    const language = within(dialog()).getByRole<HTMLButtonElement>('button', { name: 'Português' });
+    const deposit = within(dialog()).getByRole<HTMLButtonElement>('button', { name: 'Save it all' });
+    const shiftBack = () => {
+      back().focus();
+      expect(fireEvent.keyDown(back(), { key: 'Tab', shiftKey: true })).toBe(false);
+    };
+    const footer = last.parentElement!;
+    footer.style.display = 'none';
+    expect(language).not.toBeVisible();
+    shiftBack(); expect(deposit).toHaveFocus();
+    footer.style.display = '';
+    last.disabled = true; last.tabIndex = 0;
+    shiftBack(); expect(language).toHaveFocus();
+    language.disabled = true; language.tabIndex = 0;
+    shiftBack(); expect(deposit).toHaveFocus();
   });
 
   it('closes once on Escape and returns the exact connected opener without scrolling', async () => {

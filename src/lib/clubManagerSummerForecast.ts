@@ -3,6 +3,7 @@ import {
   summerForecastLeague, uclPlacesIn, weighedTrophies,
 } from './clubManager';
 import { appearanceFeeDesk, canBookAppearanceFee, settleAppearanceFees } from './clubManagerAppearanceFees';
+import { summerCupIncome } from './clubManagerSummerCup';
 import {
   canBookTransferInstalment, payableInstalmentCents, settleTransferInstalments, transferInstalmentDesk, transferInstalmentTerms,
 } from './clubManagerTransferInstalments';
@@ -46,12 +47,13 @@ export function summerFinanceQuote(career: CareerState, finish: number, proposal
   const currentCash = career.budget;
   const closingCash = cashNow ? (cents(currentCash) - cents(cashNow)) / 100 : currentCash;
   const preview = { ...career, budget: closingCash };
-  const board = summerBoardAllocation(preview, assessment.club, finish, trophyCount, legacySeason(career), false);
+  const board = summerBoardAllocation(preview, assessment.club, finish, trophyCount, legacySeason(career), false, assessment.division);
   const sponsorRenewal = career.sponsor && career.sponsor.yearsLeft > 1 ? career.sponsor.perSeason : 0;
   const earned = sponsorBonusEarned(career, finish, Math.max(10, range.leagueSize), uclPlacesIn(assessment.division));
   const sponsorBonus = earned ? career.sponsor!.bonus : 0;
   const date = { season: career.season + 1, week: 0 };
-  const beforeFees = cents(board.openingBeforeAdjustments + (sponsorBonus + sponsorRenewal));
+  const preseasonPrize = summerCupIncome(career);
+  const beforeFees = cents(board.openingBeforeAdjustments + (sponsorBonus + sponsorRenewal)) + cents(preseasonPrize);
   preview.budget = beforeFees / 100;
 
   // Settlement replaces arrays and rows on this private projection. The actual career keeps every receipt.
@@ -74,8 +76,8 @@ export function summerFinanceQuote(career: CareerState, finish: number, proposal
   return {
     ...range, finish, currentCash, cashNow, closingCash, guaranteedNextSummer,
     divisionBasis: assessment.settled ? 'settled' as const : 'current' as const, division: assessment.division.name,
-    usualAllocation: board.usualAllocation, allocation: board.allocation, carried: board.carried,
-    beforeAdjustments: board.openingBeforeAdjustments, sponsorRenewal, sponsorBonus,
+    usualAllocation: board.usualAllocation, allocation: board.allocation, carried: board.carried, divisionSupport: board.divisionSupport,
+    beforeAdjustments: board.openingBeforeAdjustments, sponsorRenewal, sponsorBonus, preseasonPrize,
     appearancePaid: (beforeFees - afterAppearance) / 100,
     appearanceOutstanding: (appearanceDue - (beforeFees - afterAppearance)) / 100, appearanceTracking: appearanceTracking / 100,
     guaranteesDue: guaranteesDue / 100, guaranteesPaid: guaranteesPaid / 100, guaranteesOutstanding: (guaranteesDue - guaranteesPaid) / 100,

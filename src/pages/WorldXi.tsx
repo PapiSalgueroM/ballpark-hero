@@ -38,6 +38,7 @@ import {
   SeasonReport,
   ordinal,
 } from '@/lib/worldXi';
+import { fetchWorldXiYear, worldXiClub, WORLD_XI_YEARS, type WorldXiYear } from '@/lib/worldXiYears';
 import { selectWorldXiNationPool, type WorldXiNationMode } from '@/lib/worldXiNationPools';
 import { computeChemistry } from '@/lib/chemistry';
 import { recordCompletion, getCurrentPlayerName } from '@/lib/completions';
@@ -53,9 +54,11 @@ type ArchiveState = { status: 'loading' | 'unavailable' } | { status: 'loaded'; 
 const SPIN_MS = 1500;
 const SPIN_MS_TIMED = 1000;
 
-const NATION_MODES: { key: WorldXiNationMode; label: string; hint: string }[] = [
+type PoolMode = WorldXiNationMode | 'history';
+const NATION_MODES: { key: PoolMode; label: string; hint: string }[] = [
   { key: 'expanded', label: 'Expanded', hint: 'More nations from the player pool. Each draw still checks the position.' },
   { key: 'classic', label: 'Classic', hint: 'The original draw, using nations with deeper player pools.' },
+  { key: 'history', label: 'Archive', hint: 'Choose one year. Clubs, ages, positions and market values come from that season’s records.' },
   { key: '2026', label: '2026 Nations', hint: "Tournament nations, using players from the game's existing pool." },
 ];
 
@@ -69,7 +72,10 @@ const SEASON_APPROACHES: { key: WorldXiSeasonApproach; label: string; hint: stri
 const WorldXi = () => {
   const [phase, setPhase] = useState<Phase>('boot');
   const [data, setData] = useState<WorldXiData | null>(null);
-  const [nationMode, setNationMode] = useState<WorldXiNationMode>('classic');
+  const [nationMode, setNationMode] = useState<PoolMode>('classic');
+  const [year, setYear] = useState<WorldXiYear>(2006);
+  const [edition, setEdition] = useState<{ year: WorldXiYear; pool: WorldXiData | null } | null>(null);
+  const historical = nationMode === 'history';
   const [formation, setFormation] = useState<Formation>(FORMATIONS[0]);
   const [timerMode, setTimerMode] = useState<TimerMode>(TIMER_MODES[0]);
   const [countries, setCountries] = useState<string[]>([]); // country per slot index
@@ -100,11 +106,31 @@ const WorldXi = () => {
       : false,
   );
 
-  const selectedData = useMemo(
-    () => data ? selectWorldXiNationPool(data, nationMode) : null,
-    [data, nationMode],
-  );
+  // The modern pools remain immediately available during an archive request.
+  // A late response for another year must never replace the active draw.
+  const editionReady = edition?.year === year;
+  useEffect(() => {
+    if (!historical || editionReady) return;
+    const request = new AbortController();
+    const timeout = window.setTimeout(() => {
+      request.abort();
+      setEdition({ year, pool: null });
+    }, 20000);
+    void fetchWorldXiYear(year, request.signal).then(pool => {
+      if (!request.signal.aborted) setEdition({ year, pool });
+      window.clearTimeout(timeout);
+    });
+    return () => { request.abort(); window.clearTimeout(timeout); };
+  }, [historical, year, editionReady]);
+
+  const selectedData = useMemo(() => {
+    if (nationMode === 'history') return edition?.year === year ? edition.pool : null;
+    return data ? selectWorldXiNationPool(data, nationMode) : null;
+  }, [data, nationMode, edition, year]);
   const selectedMode = NATION_MODES.find(mode => mode.key === nationMode)!;
+  const poolLabel = historical ? year + ' archive' : selectedMode.label;
+  const historicClubs = useMemo(() => historical && selectedData
+    ? new Set(selectedData.players.map(player => worldXiClub(player.club)).filter(Boolean)).size : 0, [selectedData, historical]);
 
   const boot = useCallback(async () => {
     setPhase('boot');
@@ -126,6 +152,7 @@ const WorldXi = () => {
   }, [boot]);
 
   useEffect(() => {
+    if (historical) return;
     for (const archive of WORLD_XI_ARCHIVES) {
       const { country, playerName } = archive;
       if (!countries.includes(country) || archives[country]) continue;
@@ -136,7 +163,7 @@ const WorldXi = () => {
         [country]: players ? { status: 'loaded', players } : { status: 'unavailable' },
       })));
     }
-  }, [archives, countries, data]);
+  }, [archives, countries, data, historical]);
 
   const start = useCallback(() => {
     if (!selectedData) return;
@@ -206,7 +233,7 @@ const WorldXi = () => {
     () => new Set(filled.filter((p): p is WxPlayer => p !== null).map(worldXiPlayerKey)),
     [filled],
   );
-  const archive = archives[country];
+  const archive = historical ? undefined : archives[country];
   const archivedPlayers = archive?.status === 'loaded' ? archive.players : undefined;
   const suggestionData = useMemo(() => {
     if (!selectedData || !archivedPlayers?.length) return selectedData;
@@ -345,7 +372,7 @@ const WorldXi = () => {
   const chemistry = useMemo(
     () => computeChemistry(seasonPlayers.map(p => ({
       name: p.name, nationality: p.country,
-      club: /^(?:Without Club|Retired)$/i.test(p.club?.trim() ?? '') ? undefined : p.club,
+      club: worldXiClub(p.club),
     }))),
     [seasonPlayers],
   );
@@ -357,7 +384,7 @@ const WorldXi = () => {
   const flagRow = countries.map(c => flagFor(c)).join('');
   const emojiGrid = [
     `🌍 World XI ${formation.name}${timerMode.seconds > 0 ? ' ⏱️ ' + timerMode.label : ''}`,
-    `${selectedMode.label} pool`,
+    `${poolLabel} pool`,
     flagRow,
     `${filledCount}/11 nations covered`,
   ].join('\n');
@@ -439,10 +466,10 @@ const WorldXi = () => {
           </div>
         )}
 
-        {phase === 'setup' && selectedData && (
+        {phase === 'setup' && data && (
           <div className="bg-card border border-border rounded-2xl p-5 md:p-6">
             <h2 id="world-xi-nation-pool" className="text-sm font-bold uppercase tracking-wider text-muted-foreground mb-2">Nation pool</h2>
-            <div role="group" aria-labelledby="world-xi-nation-pool" className="grid grid-cols-3 gap-2 mb-2">
+            <div role="group" aria-labelledby="world-xi-nation-pool" className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-2">
               {NATION_MODES.map(mode => (
                 <button
                   key={mode.key}
@@ -460,7 +487,33 @@ const WorldXi = () => {
                 </button>
               ))}
             </div>
-            <p className="text-xs text-muted-foreground mb-5">{selectedMode.hint}</p>
+            {historical ? (
+              <fieldset className="rounded-xl border border-primary/30 bg-primary/5 px-3 pt-1 pb-3 mb-5">
+                <legend className="px-1 text-xs font-bold text-primary">Player archive</legend>
+                <p className="text-xs leading-relaxed text-muted-foreground mb-2">{selectedMode.hint}</p>
+                <div className="grid grid-cols-5 gap-1">
+                  {WORLD_XI_YEARS.map(option => (
+                    <button key={option} type="button" aria-pressed={year === option}
+                      onClick={() => { setYear(option); setFeedback(null); }}
+                      className={cn('min-h-11 rounded-lg text-xs font-bold tabular-nums sm:text-sm',
+                        year === option ? 'bg-primary text-primary-foreground' : 'bg-card text-foreground hover:bg-secondary')}>
+                      {option}
+                    </button>
+                  ))}
+                </div>
+                <div role="status" aria-live="polite" className="pt-3 text-center text-xs font-semibold">
+                  {!editionReady ? <span>Loading {year} players…</span> : selectedData ? (
+                    <span>{selectedData.players.length.toLocaleString('en-US')} players · {historicClubs.toLocaleString('en-US')} clubs · {selectedData.countries.length} nations</span>
+                  ) : (
+                    <div className="space-y-2">
+                      <p>The {year} archive didn’t load completely. Try again or choose a different pool.</p>
+                      <button type="button" onClick={() => setEdition(null)}
+                        className="min-h-11 rounded-lg border border-primary px-4 text-primary">Retry {year}</button>
+                    </div>
+                  )}
+                </div>
+              </fieldset>
+            ) : <p className="text-xs text-muted-foreground mb-5">{selectedMode.hint}</p>}
 
             <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground mb-2">Formation</h2>
             <div className="grid grid-cols-3 gap-2 mb-5">
@@ -519,13 +572,13 @@ const WorldXi = () => {
               ))}
             </div>
 
-            <p className="text-xs text-muted-foreground text-center mb-4">
+            {selectedData && <p className="text-xs text-muted-foreground text-center mb-4">
               {selectedData.countries.length} nations are in the draw. Each of your 11 slots gets a different one.
-            </p>
+            </p>}
             {feedback && <p className="text-destructive text-sm text-center mb-3">{feedback}</p>}
             <button
-              onClick={start}
-              className="w-full inline-flex items-center justify-center gap-2 px-8 py-3.5 bg-primary text-primary-foreground rounded-full font-bold hover:opacity-90 transition-opacity"
+              onClick={start} disabled={!selectedData}
+              className="w-full disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2 px-8 py-3.5 bg-primary text-primary-foreground rounded-full font-bold hover:opacity-90 transition-opacity"
             >
               <Play className="w-4 h-4" /> Draw my 11 nations
             </button>
@@ -534,7 +587,7 @@ const WorldXi = () => {
 
         {phase === 'playing' && slot && country && (
           <>
-            <p className="text-xs font-semibold text-primary mb-2">{selectedMode.label} pool</p>
+            <p className="text-xs font-semibold text-primary mb-2">{poolLabel} pool</p>
             <div className="flex items-center justify-between mb-3 text-sm">
               <span className="text-muted-foreground">
                 Filled <span className="text-primary font-bold">{filledCount}</span>/11
@@ -676,7 +729,7 @@ const WorldXi = () => {
                 {phase === 'won' && <Trophy className="w-6 h-6" />}
                 {phase === 'won' ? 'World XI complete!' : timedOut ? 'Full time!' : 'Squad abandoned'}
               </h2>
-              <p className="text-xs font-semibold text-primary mb-2">{selectedMode.label} pool</p>
+              <p className="text-xs font-semibold text-primary mb-2">{poolLabel} pool</p>
               <p className="text-sm text-muted-foreground">
                 {phase === 'won'
                   ? `All 11 nations covered in a ${formation.name}. Squad value ${fmtCompactUsd(squadValue)}.`

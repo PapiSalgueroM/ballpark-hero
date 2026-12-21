@@ -1,3 +1,115 @@
+## December 20, 2026. Changes under review
+
+The following notes cover two independent pull requests. Check [player feedback fixes](https://github.com/PapiSalgueroM/ballpark-hero/pull/1255) and [career games](https://github.com/PapiSalgueroM/ballpark-hero/pull/1256) for their current release status.
+
+### December 20, 2026. Admin review, saved careers and game fixes
+
+Use the [master checklist](MASTER-PROGRESS.md) to follow the specification. The queue snapshot contained 100 new reports and 117 under investigation. These are submission counts, so repeated reports of one problem count separately. Keep testing and closure separate. No production issue was closed during this review.
+
+**Reporting on #1255** adds issue details and prompts to both forms. Filter by reason, game, priority, delivery, review and status. Footer reports can join the corresponding game's queue. The issue breakdown, age and recent volume follow the active filters and are hidden for an incomplete download. Search spans the whole queue even when only the first 24 cards are shown. Existing installations retain their original triage controls. Apply `20261220092801_admin_report_review.sql` to enable the assignment label, private append-only discussion and fix verification. The server records the reviewer and time. Reopening the issue or changing its fix reference clears verification.
+
+The report relay records a submission before it requests an email. The December 16–19 logs show 13 provider failures due to timeouts. The proposed `report-relay` update allows 30 seconds for a single background delivery attempt. A late provider response cannot delay the in-game acknowledgement. Check the delivery column and failure logs after deployment. The privacy page now identifies the optional error type, script filename, line and column captured while a crash screen is open.
+
+**Careers** now include an optional compact Club Manager match view and clearer pitch events. New Soccer Career players follow a development curve influenced by age, training, playing time, form and injury. Existing saves can opt in. Empty decision queues can be recovered without skipping a valid decision. Club cup replays reconstruct missing overall ratings from the season history when available. In US careers, final-season offers respect the retirement limit, existing offers remain readable, and dismissed news stays dismissed. On #1256 the same limit applies to custom negotiations. Baseball loads its own playoff replay.
+
+**Games on #1255** include a separately saved 16-team national knockout in Soccer Conquest and a Formula racing board in Player Bingo covering 1950 to 2025. The racing game has two pit stops, local scoring and board recall. Build Your XI can evaluate picked players locally when an online evaluation fails. Check unverified and unrated players before accepting a result. Data corrections cover historic lineups, names, World Cup roles, valuations and transfer fees.
+
+**Daily games** separate rerolls in the draft from the random draws used for each regular-season game in NBA, NHL, MLB and NFL Perfect Season. The change starts on January 1, 2027 Eastern time. Earlier dates keep the old sequence. Saved results stay locked. Release before the cutover, or move the date forward and rerun the boundary checks before publishing. The change leaves win probabilities intact. The Ronaldo and Félix link in Transfer Path now includes their verified 2025–26 season at Al Nassr. The Europe filter still excludes that club.
+
+**Verification** includes report forms, admin access, delivery failure, pagination and filters, private review, an isolated PostgreSQL migration exercise and four database assertions. Career checks cover development, roster ownership, saved negotiations, playoff replays and 3,244 state and random-draw comparisons across 16 careers with and without saved overall ratings. The full project gates and live-site checks remain open. No migration, production release or live admin changes have been made.
+
+### Scoring release checks
+
+The December 20 read-only audit found that Soccer Career records a score out of 100 against a live cap of 1,000. Older scores use a different scale. The database still has a provisional Player Bingo denominator and lacks the Career Hub cap. Run `scripts/qa/soccerLegacyScorePreflight.sql` on the report branch to check the active caps, overlap and totals. At review, all 1,437 accounts matched the existing totals model.
+
+The database correction in `20260919_round_644_scores_shown.sql` needs the exact UTC time when Release D changed the live entry from `index-CvyQdw4v.js` to `index-DLcJd_J8.js`. Check the publication record for `c902a3af-6f98-4219-b2e6-3cac2bef5a78`. Commit time cannot establish this. A score of 50 or 100 is possible on either scale. A cap change alone would inflate older results. Review retention for private backups, the Rarity Round cutoff and cached ranks before applying the correction.
+
+An isolated PostgreSQL fixture covered both score tables, day best, old tabs, accounts, backups, repeat runs and refusal of an unset or changed cutover. The separate Career Hub migration passed repeat application, daily personal-best and 100-point cap checks in the same fixture. These were synthetic checks. The production history has not been rescaled.
+
+### December 20, 2026. Player feedback and career decisions
+
+**Club Manager on #1255** lets adults negotiate up to ten years, including renewals before their final year. A renewal must extend the current term. Under-18 players keep the three-year limit. Recent form affects match OVR by up to two and sale estimates by −25% to +30% after three rated appearances. The last five appearances count. Elite veterans retain more ability. Buyers account for committed transfer fees. Promotion funding considers the new division and the board sets targets using squad strength.
+
+In **Finances**, preview an optional financial hearing before committing. Settlement costs three points, a challenge risks six and administration costs nine. League position and relegation take the actual deduction into account. Only match points count toward the season score. In **Cups**, choose a plan to enable simulated international tournaments at season end. An annual Intercontinental Cup starts in 2026. A 32-club World Cup runs every four years from 2029. European places use available Champions League winners and final league tables. Other continental berths and the host spot are simulated. The historical 2025 tournaments keep their original draws.
+
+Interviews now respond to cups, comeback results and titles. Season awards show the player shortlist and league coach standings. Coaches are compared on league results because personal conduct is unavailable across clubs. Eligible retirements can generate a fictional family trial subject to normal academy limits and fees.
+
+**Soccer Career on #1255** compares candidates on the same ballot. Goals and assists contribute throughout the season without a scoring cap. The stronger of the attacking and positional scores counts once, then trophies add points. Open **Compare scores** after a new reveal. Completed votes keep their original result. Use the agent filter to block new risky offers or review the cost of declaring existing income. This branch also updates Rarity Round, Missing XI, transfer clues and squad position eligibility. Report submissions after a render failure can include an error type and a first-party asset location.
+
+**Career Hub on #1256** offers 60 tactical situations in **Development → Film room** across ten competitions and both jobs. Make one call before each event. A correct first call earns 20 XP. Review a miss at a later event to unlock the tactic bonus without XP. The matching opening strategy adds up to three skill points. Completed circuit seasons score the percentage of rivals beaten. World Cup Years scores the percentage of available match points won. Imported circuit backups are unranked. Fight Promoter also supports choosing bout lengths and eligible title contests.
+
+Both changes remain under review. Club simulations keep their own saves. Deployment needs the Career Hub score cap migration and the updated validation functions from the report branch. Check the published site before closing reports.
+
+### December 18, 2026. Career backups, earned traits and lineup cover
+
+On #1255, **Soccer Career → Career saves** lists readable earlier copies in this browser. Download a copy and import it into an empty slot. Account copies require a previous manual save. Cleared site data cannot be reconstructed from a different browser.
+
+Club Manager gives available keepers priority when filling a vacancy in goal. Emergency selections prefer defensive cover. Squad search includes outgoing loans. Starting squads use a selection of real players and generated cover. No specific missing player was identified in the latest MLS roster report. NFL Connect 4 can find Joe Burrow when the player lookup fails and recognizes verified draft, franchise, passing and Pro Bowl combinations locally.
+
+On #1256, **Development → Earned traits** tracks readiness, performance, promises and rivalry wins across seasons. Both jobs in the ten Career Hub circuits can activate one trait at a time. **Career backup** exports a single career and restores it to an empty slot for the same sport and job. The import preview includes any round in progress.
+
+### December 16, 2026. Classic view, practice and saved games
+
+Soccer Career on #1255 offers Dashboard and Classic. Classic puts the club card, attributes, recorded totals and trophies together in their original order. Season tools and Timeline jump to the other controls. Pending choices still come first. The preference belongs to the browser and leaves every save slot unchanged.
+
+On #1256, each of the ten Career Hub circuits supports free practice for both roles. In **Practice room**, compare three strategies across 48 scenarios per strategy, then pick one for the event. Practice includes current preparation, staff, bookings, lineup and equipment. Each strategy uses the same set of practice seeds. No practice result goes into the season record.
+
+**Continue playing** on Home links directly to each valid ongoing circuit, including an event saved between rounds. Career Hub shows the next event or season review and updates when another tab changes a slot.
+
+### December 16, 2026. Finishing duties and career spending
+
+In Club Manager on #1255, open **Tactics → Chance distribution** to see each outfield starter’s share of open-play shots. Select a striker, wide player or attacking midfielder and compare duties. Primary finisher directs more opportunities to that spot in exchange for fewer assists and less defensive cover. Substitutes inherit the duty. The estimate uses the selected lineup and does not predict a goal total.
+
+The four US front offices on #1256 can filter incoming contracts by term and remaining salary. Each offer compares annual salary by season through expiry. Exercised NFL fifth-year options use their own rate.
+
+In Career Hub on #1256, both jobs across the ten fictional circuits can book recovery, training space or community work under **Finances**. A single payment covers up to three scheduled events. The planner shows the effect on the current session. The event log keeps the outcome and the statement keeps the expense.
+
+### December 16, 2026. Admin feedback from the last two weeks
+
+Club Manager now supports applying to your home federation after three completed seasons at 55 standing, inviting up to four opponents to preseason friendlies, reviewing a player's recorded totals at your club and choosing eligible contract lengths. The scout explains willingness to move. Teams can protect valuable young players from primary rivals. The signing screen separates a buyout fee from its signing bonus and lets a player trade a wage concession for a release clause.
+
+Soccer Career offers an age-13 academy start with U17 and U20 friendlies and an optional points-based Ballon d'Or vote. Players can request a raise at their current club and become an agent after retirement. The agency represents fictional clients and tracks its own fees. Other changes cover creation retries, historical award candidates, third-place matches and displayed goal totals backed by competition records. Existing saves retain their original award rules.
+
+MLB, NBA, NFL and NHL My Career show the champion for supported seasons. New NFL Front Office saves include the Jacksonville roster correction. Player Bingo and Rarity Round now share dated valuations while keeping current and peak clues separate. NFL Connect 4 protects pending turns. Football Connect 4 and NBA Chain use additional verified player records in their validators.
+
+Club Manager can compare up to three shortlist signings together. The temporary window plan adds fees, bonuses and annual wages, and checks the transfer budget, wage ceiling, available squad places and foreign registration limits. It can suggest upgrades from the existing shortlist. The ordinary Buy screen still handles negotiations.
+
+Soccer Career carries sustained scoring form into Champions League goal shares below the previous elite threshold. Campaign comparisons use confirmed match scores and show a player's share of the club's goals. The number of fixtures and goals available in that competition still matter.
+
+### December 16, 2026. Recent admin report fixes
+
+NBA Connect 4 checks verified first-overall draft records even when an older cache rejects the clue. NHL Connect 4 suggests verified goalies alongside skaters. Transfer Path excludes the nonoverlapping Barcelona stints of Gerard Piqué and Lamine Yamal and keeps a valid route through Sergio Busquets. UFC Division opens with eligible fighter suggestions when the search field receives focus.
+
+Club Manager brings focus to the manager name when the dugout form needs it and announces the validation message. The 2015 Barcelona roster recognizes Neymar's verified left-wing role using his existing saved identity. [StatsBomb lineup](https://github.com/statsbomb/open-data/blob/master/data/events/267422.json) · [Archived Barcelona lineup](../scripts/data/missingXiVerified2026-10/shard-3.json)
+
+Custom founders and fictional sandbox players can have a selected nationality. Rarity Round includes Kenny Dalglish in the Liverpool and centre-forward pools. The grid validator handles the Boca Juniors or River Plate clue and reviewed league appearances for Carlos Tévez and Julián Álvarez. The validator requires an Edge Function release.
+
+### December 16, 2026. Career Hub, development and front office decisions
+
+The [Career Hub](https://github.com/PapiSalgueroM/ballpark-hero/pull/1256) links the existing games and adds ten fictional competitions with independent athlete and manager saves. The new circuits include prepared event simulations, standings, career development, season history, offseason moves and contract decisions.
+
+The four new team competitions now include position battles, key-position depth charts, scouting and one funded signing per season. The Stats tab compares season and career records by assignment or focal unit. Existing saves keep their archived events.
+
+The racing circuits add separate car setups, second-car pit calls, two-weekend upgrades and archived teammate comparisons. Drivers contribute XP to team projects and managers fund them from the budget.
+
+Tennis, golf, athletics and MMA now allow tactical changes between rounds. Opening previews use the actual draw, course, field or opponent. Each step saves locally, and finished events retain their round reports in the season log.
+
+All ten new circuits support optional two-event commitments. Promises affect relationships, preparation and sponsor pay. Quick sim stops for a pending reply. The relationship history survives transfers and renewals.
+
+The new circuits include preseason funding negotiations, season targets, itemized statements and a record book linked to original events. Offseason previews show the incoming roster or competition. Team athletes can retrain for a new position when they renew. The static homepage and related games link to the hub, and site search includes its guide.
+
+Soccer Career and the four US pro careers gained optional development choices. Club Manager previews squad rotation against upcoming fixtures. The four US front offices can filter offers and inspect the consequences for both clubs. The new competition sweep completed 1,000 seasons and 14,200 events with independent replays. All 20 new sport and role combinations passed a production browser check.
+
+All ten circuits offer a seasonal skill focus and named specialists. Matching a specialist's training preference earns XP and a later performance bonus. The planner accounts for the skill cap, setbacks and recovery. On narrow phones the home page puts the Daily card before the introductory text.
+
+A three-event rival challenge is available in both jobs in all ten new competitions. The Rivals screen compares recent results and base attributes, tracks the running score and preserves previous seasons. Private targets reward XP. Public challenges also affect trust.
+
+### December 16, 2026. Soccer save integrity and master specification baseline
+
+Soccer Career refuses a season start when another tab has moved the save and accepts one start per career state. Club Manager keeps save points and rollback data when the browser refuses to clear a career. The seeded Manager walkthrough now continues from a completed season into Season 2 and checks its league record and the complete next-season save after reload.
+
+The [foundation audit](https://github.com/PapiSalgueroM/ballpark-hero/blob/be3f2a704/docs/audits/soccer-simulation-foundation.md) maps the two routes, browser snapshots and optional account backups. It records the local verification, the save-compatible path to shared infrastructure and the existing NFL-first expansion order.
+
 ### December 9, 2026. Soccer Career Premier League club strength
 
 New modern played careers pin `played-premier-club-strength-2026-v1`. Matchday shows how your club and the next opponent compare with the league's attack and defensive averages. The estimate combines verified results through 2025/26 with modeled preseason form or a pooled promoted-team baseline. Both sides' estimates now affect the six-interval score and carry through save reloads and the finished season. The next Premier League field uses the committed promotion result, including a simulated eighth-place play-off winner. [Strength and source audit](audits/SOCCER-CAREER-PREMIER-STRENGTH-2026-12-09.md)

@@ -70,6 +70,17 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); localStorage.clear(); });
 
 describe('Club Manager recruitment shortlist first behavior baseline', () => {
+  it('shows the seller’s reason and disables ordinary talks for a protected player across a primary rivalry', () => {
+    const career = startCareer('Real Madrid');
+    const player: MarketPlayer = { name: 'Academy Forward', club: 'Barcelona', position: 'ST', age: 19, rating: 92, value: 80, price: 100 };
+    const app = mount(career, [player]);
+    expect(screen.getByText('Barcelona are keeping this young star. They refuse bids from primary rivals.')).toBeVisible();
+    const talk = screen.getByRole('button', { name: 'Will not sell' });
+    expect(talk).toBeDisabled();
+    fireEvent.click(talk);
+    expect(app.talk).not.toHaveBeenCalled();
+  });
+
   it('adds a current Buy row without starting talks or changing any old career field', async () => {
     const { career, target } = fixture();
     const before = JSON.stringify(career);

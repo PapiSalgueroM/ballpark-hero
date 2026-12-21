@@ -192,11 +192,35 @@ const MEASURED_HARNESSES = {
     blob: '492ff33230ff14900ac9e2496e8e6b01488658e2',
   },
 };
+// The season-five parking exercise is after the budget and interleaving
+// measurements. Check the reviewed delta independently of HEAD. It must keep
+// both the old per-opponent assertion and the stronger ordered comparison.
+function parkedMeetingContract(original, source) {
+  const ref = '7c71d01b06beac87a1161595e6d80b5fd34156a0';
+  const file = 'simClubManagerSlots.mjs';
+  assert.equal(git(['rev-parse', ref + ':scripts/' + file]), 'b4240e90bf19f2bf29c0c01d5ae5d01d49e519dc');
+  assert.equal(harnessSource(ref + '^', file), original, 'Parking change starts on the measured Slots harness');
+  const ordered = harnessSource(ref, file);
+  const prefix = original.indexOf('/* Second review: a save that has been played in,');
+  assert(prefix > 0);
+  assert.equal(ordered.slice(0, prefix), original.slice(0, prefix), 'Interleaving, seeds and budgets unchanged');
+  const previous = original.match(/^    const last6 = .*\n    if \(last6\(back\).*\n/gm);
+  assert.equal(previous?.length, 1, 'Exactly one original last-six check');
+  const anchor = '    // Derive the expected contents independently, including the order';
+  assert.equal(ordered.split(anchor).length, 2);
+  assert.equal(source, ordered.replace(anchor, () => previous[0] + anchor), 'Both parking assertions and no other edits');
+  return { ref: HEAD, blob: '17accab0d84a6e068570d35e4c05b3c8550145fe', parkingRef: ref, original: MEASURED_HARNESSES[file] };
+}
 function currentHarnessContract(name, source) {
-  const measuredRelease = MEASURED_HARNESSES[name];
+  let measuredRelease = MEASURED_HARNESSES[name];
   assert.equal(git(['rev-parse', `${measuredRelease.ref}:scripts/${name}`]), measuredRelease.blob,
     `Exact recorded current ${name} blob`);
-  if (source !== harnessSource(measuredRelease.ref, name)) return historicalHarnessContract(name, source);
+  const original = harnessSource(measuredRelease.ref, name);
+  if (source !== original) {
+    if (name === 'simClubManagerSlots.mjs' && source.includes('function hasSeventhMeeting(rows)')) {
+      measuredRelease = parkedMeetingContract(original, source);
+    } else return historicalHarnessContract(name, source);
+  }
 
   const representationAdapter = name === 'simClubManagerSlots.mjs';
   if (representationAdapter) {

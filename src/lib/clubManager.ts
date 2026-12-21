@@ -1,13 +1,19 @@
+import { MAX_RIVAL_RELEASES, MAX_WAITING_RELEASES, surplusPlayers } from '@/lib/clubManagerRivalReleases';
+import { worldCoachBallot, worldCoachBonus, type CoachLeague, type WorldCoachAward } from '@/lib/clubManagerWorldCoach';
+import { checkedMembership, sameLeagueMembers, type Membership } from '@/lib/clubManagerMembership';
+import { closeGlobalCups, type CupSeries } from '@/lib/clubManagerCupSeries';
 import { canRegisterUcl, lockUclList, uclMatchIds, uclMatchSelection, uclNeedsCover, type UclRegistration } from '@/lib/clubManagerUclRegistration';
 import { playYouthFixture, restoreYouthTeam } from '@/lib/clubManagerYouthTeam';
 import { recordMentoringMatch, restoreMentoring, type AcademyMentoring } from '@/lib/clubManagerMentoring';
-import { closeSeniorSeason, type SeniorClub } from '@/lib/clubManagerSecondClub';
+import { closeSeniorSeason, seniorCoachingPoint, type SeniorClub } from '@/lib/clubManagerSecondClub';
+import { summerCupIncome } from '@/lib/clubManagerSummerCup';
 import { foldSpecialLatin } from '@/lib/nameFold';
 import { nameModerationError } from '@/lib/nameModeration';
 import { realLeagueFixtureKeyForStart, realLeagueFixturePairs, realLeagueFixtureCoverage } from '@/lib/clubManagerFixtures';
 import { clubWorldCup2025TeamCampaign } from '@/lib/soccerClubWorldCup';
 import { INTERCONTINENTAL_CUP_SCHEDULE, INTERCONTINENTAL_CUP_YEAR, intercontinentalCupDate, simIntercontinentalCupMatch, type IntercontinentalCupMatch } from '@/lib/clubIntercontinentalCup';
 import { noteHighestScoring } from '@/lib/clubManagerRecords';
+import { matchPressQuestion, type MatchPressStory } from '@/lib/clubManagerMatchPress';
 import { premierLeagueGoalRates } from '@/lib/leagueScoreLaw';
 import { settleGoalReviews, penaltyReviews, awardReviewedPenalties, cmVarCovers, cmVarKindsAsked, cmVarKindsOf, cmVarGoalLift, type CmVarDecision, type CmVarKind, type CmVarAsk } from '@/lib/clubManagerVar';
 /* Round 201: the wilderness reuses the manager job market the retired
@@ -58,10 +64,15 @@ import { ALL_POSITIONS, eligiblePositions, FIT_PENALTY, gradeFit, type FitGrade 
 import { ownGoalRole, ownGoalTagged } from '@/lib/ownGoalRule';
 /* Round 1146: a roll keyed on a match (the quick sim coach's two minutes), never the seeded stream. */
 import { keyedRng } from '@/lib/keyedRng';
+import { askingFee, askingPrices, buyerInterest, buyerWillBid, readSaleApproach, type AskingPrice, type SaleApproach } from '@/lib/clubManagerBuyerFinder';
+import { acceptsDestination, recentPermanentMove, recruitmentReason, recruitmentScheduled, usesMarketFit, type RecruitmentReason } from '@/lib/clubManagerMarketFit';
 import { bindReturn, departReturn, finishReturn, noteReturnTraining, returnAfterJob, returnCoachCue, type ReturnBook, type ReturnReceipt } from '@/lib/clubManagerReturnToPlay';
 /* Round 1510: the shared night of a participant and the one match cups. Pure modules: no cycle. */
 import { nightsDoneAt, placeNights, tickingWeeksDone, tickingWeeksIn } from '@/lib/worldNights';
 import { addDays, dateKey, daysBetween, isoDate, parseIsoDate, type CalDate } from '@/lib/calDate';
+import { HISTORICAL_INTAKES } from '@/data/historicalIntakes';
+import { staysThisSummer, type VeteranTalk } from '@/lib/clubManagerVeteran';
+import { reviewPotential, potentialReport, type PotentialReview } from '@/lib/clubManagerPotential';
 import { majorInjuryLabel, matchInjuryLabel, modelMatchInjury, readMajorInjury, readMatchInjury, type MajorInjury, type MatchInjury } from '@/lib/clubManagerInjuries';
 import { OPENING_RESERVES_2026 } from '@/data/clubManagerOpeningReserves2026';
 import { OPENING_2026_ARAUJO_LOAN, OPENING_CONTRACTS_2026, type OpeningContract2026 } from '@/data/clubManagerOpeningContracts2026';
@@ -163,8 +174,8 @@ import type { ClubStaff } from '@/lib/clubManagerStaff';
    the board asks are in theirs. Every export is pure and nothing here is read
    at module scope, which is what keeps the cycle between the two files safe. */
 import {
-  ASK_CONVERGENCE, MAX_TERMS_YEARS, MIN_TERMS_YEARS, OPENING_PATIENCE_MIN,
-  OPENING_PATIENCE_SPREAD, askingTerms, counterTerms, dealCloseness, loanTermsFor,
+  ASK_CONVERGENCE, MAX_TERMS_YEARS, MIN_TERMS_YEARS, OPENING_PATIENCE_MIN, longDealWageFloor,
+  OPENING_PATIENCE_SPREAD, askingTerms, counterTerms, dealCloseness, eligibleAskingTerms, loanTermsFor, longDealBonusFloor, signingReleasePrice,
   loanOutTermsFor, offerVerdict, patienceCost, termsNote, termsVerdict,
 } from '@/lib/clubManagerDeals';
 import type { LoanTerms, OutgoingLoanKind, PersonalTerms } from '@/lib/clubManagerDeals';
@@ -178,6 +189,7 @@ import { addXp, askEdge, dutyEdge, ensureXp, gateEdge, levelFor, pressCushion, p
 import { NO_SACK_LINE, PATIENCE_FLOOR, askPremiumScale, boardMaySack, currencySymbol, ensureStartOptions, nationJobsOn, patienceDelta, startOptionsOf } from '@/lib/clubManagerStart';
 /* Round 1501: the difficulty dials. Every function there is the identity on Normal, and the file imports
    this one as a type only, so there is no cycle. */
+import { fundingReceipt } from '@/lib/clubManagerFundingReceipt';
 import { boardCheque, boardOpening, boardSwing, oppEdge, wageRoomFor } from '@/lib/clubManagerDifficulty';
 /* Round 1331: the substitution rule by league and season, a pure table. */
 import { subsLeagueBase, subsRuleFor, type SubsRule } from '@/lib/clubManagerSubsRule';
@@ -213,6 +225,10 @@ import {
 import {
   FRENCH_PLAYOFF_ROUNDS, frenchPlayoffLabel, frenchPlayoffTie, frenchTie, type FrenchPlayoffs,
 } from '@/lib/clubManagerFrenchPlayoffs';
+import {
+  SPANISH_LABELS, SPANISH_ROUNDS, drawSpanishFinal, openSpanishPlayoffs, simulateSpanishLeg,
+  spanishLeg, spanishTies, type SpanishPlayoffs,
+} from '@/lib/clubManagerSpanishPlayoffs';
 /* Round 670 review: how a Champions League tie is read, shared with Soccer
    Career. The module imports nothing. */
 import { uclTieOutcome } from '@/lib/uclTieRule';
@@ -1000,7 +1016,7 @@ export function recordActualRosterTransfer(state: CareerState, player: CMPlayer,
   }
   if (kind === 'permanent' && state.openingContractTerms === OPENING_CONTRACT_EDITION) {
     player = { ...player };
-    if (to !== state.clubName) player.contractYears = player.age >= 31 ? 2 : 4;
+    if (to !== state.clubName) player.contractYears = defaultSigningYears(player.age);
     delete player.openingContract;
     delete player.openingLoan;
   }
@@ -1045,14 +1061,60 @@ export function recordActualRosterTransfer(state: CareerState, player: CMPlayer,
 /** Round 1344: one deal closed between two clubs that are not mine. `mp.club` is the seller. */
 export interface AiDeal { mp: MarketPlayer; to: string; fee: number }
 
-/** AI clubs pay at least the listed price when buying from a primary rival. */
+const TRANSFER_RIVALS = new Map(Object.entries(RIVALS).map(([club, rival]) => [clubKeyOf(club), clubKeyOf(rival)]));
+
+function primaryTransferRivals(first: string, second: string): boolean {
+  const a = clubKeyOf(first), b = clubKeyOf(second);
+  return TRANSFER_RIVALS.get(a) === b || TRANSFER_RIVALS.get(b) === a;
+}
+
+function prizedYoungPlayer(mp: MarketPlayer): boolean {
+  return mp.age <= 23 && mp.rating >= 88 && (mp.value ?? mp.price) >= 50;
+}
+
+function protectedTransferAsk(mp: MarketPlayer): number {
+  return Math.round(mp.price * 1.25 * 10) / 10;
+}
+
+/** Both the managed club and AI clubs face the selling club's rivalry policy. */
 function aiTransferPriceAllowed(mp: MarketPlayer, buyer: ClubDef | undefined, fee: number): boolean {
-  return !!buyer && fee <= buyer.budget && (fee >= mp.price
-    || (RIVALS[mp.club] !== buyer.name && RIVALS[buyer.name] !== mp.club));
+  if (!buyer || fee > buyer.budget) return false;
+  const rival = primaryTransferRivals(mp.club, buyer.name);
+  if (prizedYoungPlayer(mp)) return !rival && fee >= protectedTransferAsk(mp);
+  return !rival || fee >= mp.price;
 }
 
 function aiBidderClub(career: CareerState, name: string): ClubDef | undefined {
   return actingClubsByLeague(career).flat().find(club => club.name === name);
+}
+
+function acceptableMove(state: CareerState, player: Pick<CMPlayer, 'rating' | 'position' | 'age'>, seller: string, buyer: ClubDef) {
+  return !usesMarketFit(state) || acceptsDestination(player, eraClubDefFor(seller, state.eraId, state).tier,
+    buyer, primaryTransferRivals(seller, buyer.name));
+}
+
+/** Scout before the deal, including the spending committed to open offers.
+ * A player's time at the club comes from a recorded move and current owner,
+ * never an age estimate. This is also used when a bidding war is restored. */
+export function aiRecruitmentReason(state: CareerState, player: MarketPlayer, buyer: ClubDef, fee: number,
+  opening: readonly AiDeal[] = []): RecruitmentReason | null {
+  if (buyer.name === player.club || buyer.name === state.clubName || !Number.isFinite(fee) || fee <= 0
+    || !aiTransferPriceAllowed(player, buyer, fee) || !acceptableMove(state, player, player.club, buyer)
+    || !incomingBidBudget(state, state.incomingBids ?? [])(buyer, fee) || !rivalHasForeignRoom(state, buyer.name, player)) return null;
+  if (player.worldRosterKey && recentPermanentMove(state.transferLog ?? [], state.season, player)
+    && worldRosterOwner(state, player.worldRosterKey) === player.club) return null;
+  // Opening deals can precede the seed. Count arrivals already agreed in
+  // this window even when the new squad has yet to be written to the ledger.
+  const squad = oppRosterFor(state, buyer.name);
+  const incoming = opening.filter(d => d.to === buyer.name);
+  const peers = squad.filter(p => p.p === player.position).map(p => p.r);
+  for (const deal of incoming) if (deal.mp.position === player.position) peers.push(deal.mp.rating);
+  return recruitmentReason(player, peers, squad.length + incoming.length);
+}
+
+function rivalMayBid(state: CareerState, player: MarketPlayer, buyer: ClubDef | undefined, fee: number): boolean {
+  return usesMarketFit(state) ? !!buyer && !!aiRecruitmentReason(state, player, buyer, fee)
+    : aiTransferPriceAllowed(player, buyer, fee);
 }
 
 /* Round 1344 (the player report of 2026-10-16: a man another club bought vanished from the market and turned up at
@@ -1118,6 +1180,53 @@ export function recordAiDeals(state: CareerState, deals: readonly AiDeal[]): Car
 function rivalCloseRefused(career: CareerState, deal: AiDeal): boolean {
   return livingWorldOf(career) && recordAiDeal(career, deal, career) === career;
 }
+// Called only during rollover after the summer squad and league have been
+// established. Do not change the ownership of a player previously moved in
+// this save or release anyone from either side of the manager's job change.
+function releaseRivalSurplus(career: CareerState, previous: CareerState): CareerState {
+  if (previous.rivalReleases !== true || previous.matchRules || previous.customClub || previous.sandbox
+    || !livingWorldOf(career) || !worldRosterView(career)) return career;
+  const pool = career.freeAgents ?? [];
+  const limit = Math.min(MAX_RIVAL_RELEASES, MAX_WAITING_RELEASES - pool.filter(f => f.rivalExit).length);
+  if (limit <= 0) return career;
+  const domestic = new Set(career.leagueClubs);
+  // Some smaller leagues have only partial squads in the archive. Keep the
+  // same depth threshold everywhere and fill spare places from other leagues.
+  const clubs = new Set(worldLeagueDefs(career).filter(league => !isAsianSquadLeague(league.id))
+    .flatMap(league => league.clubs).filter(club => club !== previous.clubName && club !== career.clubName));
+  const protectedNames = new Set([
+    ...pool.map(f => f.name), ...previous.squad.map(p => p.name), ...previous.goneNames,
+    ...(previous.loanedOut ?? []).map(l => l.player.name), ...(career.academy?.prospects ?? []).map(p => p.name),
+    ...worldRosterView(career)!.records.map(record => record.origin.name),
+  ]);
+  const market = buildMarket(career);
+  const candidates = surplusPlayers(market, clubs, protectedNames, groupOf)
+    .sort((a, b) => Number(domestic.has(b.player.club)) - Number(domestic.has(a.player.club)));
+  const released: FreeAgent[] = [];
+  let next = career;
+  for (const { player: mp, ahead } of candidates) {
+    if (!clubs.has(mp.club)) continue;
+    const player = aiDealPlayer(next, mp);
+    if (!player || player.onLoan || player.openingLoan || player.openingReserve || player.openingContract
+      || player.wage !== undefined || (mp.worldRosterSince ?? 0) >= yearsOn(career)) continue;
+    const changed = recordActualRosterTransfer(next, player, mp.club, null, 'release');
+    if (changed === next) continue;
+    const row = freeAgentRecord(changed, { ...mp, reason: 'released', since: career.season });
+    if (!row || row.owner !== null || row.status !== 'released' || row.origin.club !== mp.club
+      || worldMarket(changed).some(other => other.name === mp.name)) continue;
+    released.push({
+      name: mp.name, age: mp.age, position: mp.position, rating: mp.rating, value: mp.value,
+      ...(mp.generated ? { generated: true } : {}), ...(mp.nation ? { nation: mp.nation } : {}),
+      reason: 'released', since: career.season, worldRosterKey: row.key,
+      rivalExit: { club: mp.club, ahead },
+    });
+    next = changed;
+    clubs.delete(mp.club);
+    if (released.length >= limit) break;
+  }
+  return released.length ? { ...next, freeAgents: [...released, ...pool] } : career;
+}
+
 /** A rival club's projected roster minus every man who is in my squad. */
 export function oppRosterFor(state: CareerState, club: string, mine: ReadonlySet<string> = mySquadNames(state)): ProjectedPlayer[] {
   return projectedRosterWithout(club, yearsOn(state), state.eraId ?? 'now', mine, state);
@@ -1699,7 +1808,13 @@ interface LeagueCoachBook {
   rows: Record<string, CoachSeasonRow>;
 }
 
+/** Ranked by final league position. Every eligible coach completed the same number of matches. */
+export type LeagueCoachStanding = [
+  name: string, club: string, position: number, wins: number, draws: number, points: number, goalDifference: number, mine?: 1,
+];
+
 export interface LeagueCoachAward {
+  standings?: LeagueCoachStanding[];
   name: string;
   club: string;
   league: string;
@@ -1925,6 +2040,12 @@ export interface CMPlayer {
   cleanSheets?: number;
   /** Sum of match ratings; average = ratingSum / apps. */
   ratingSum?: number;
+  /** Last five rated appearances at this club, oldest first, in tenths. */
+  recentGrades?: number[];
+  /** Last summer in which the scouts revised this player's development outlook. */
+  potentialReview?: PotentialReview;
+  /** A player can agree to put off retirement for one summer in his career. */
+  veteranTalk?: VeteranTalk;
   /** Round 164: the same stat line split by competition, credited at the
    *  same moments the season totals are, so the two can never disagree.
    *  Absent until the player's first match after this existed. */
@@ -1939,6 +2060,8 @@ export interface CMPlayer {
   trainingExposure?: TrainingExposure;
   /** Round 116: he came through your academy or your scouting network. */
   academyGrad?: boolean;
+  /** A fictional family link earned through this club's academy. */
+  retiredParent?: string;
   /**
    * Round 127: what you have told him he is. Undefined on a save made before
    * this existed, and handed out by ensureRoles.
@@ -1977,12 +2100,9 @@ export interface CMPlayer {
    * them, off the top.
    */
   sellOnOwed?: { club: string; pct: number };
-  /**
-   * Round 505: positions he has learned on top of his own, through
-   * retraining (at most two, oldest dropped). A real footballer starts with
-   * NONE: the data carries one verified position per man and this game does
-   * not add a second one it cannot source. Absent until he earns one.
-   */
+  /** Additional natural roles verified for the player's original roster. */
+  verifiedPositions?: Position[];
+  /** Positions learned through retraining, at most two. */
   secondaryPositions?: Position[];
   /** Round 505: the position he is learning right now, and how far along
    *  he is. One at a time. Absent when he is not learning one. */
@@ -2180,6 +2300,8 @@ export interface Scout {
 
 /** A kid on the books but not in the squad, from the academy or from a scout. */
 export interface Prospect {
+  /** Fictional family story, kept on the report after the summer decision. */
+  retiredParent?: string;
   id: string;
   name: string;
   position: Position;
@@ -2202,6 +2324,7 @@ export type FacilityKind = 'recruitment' | 'coaching' | 'facilities';
 
 /** The club's youth setup. Everything here is upgradable and everything bites. */
 export interface Academy {
+  familyTrial?: { club: string; season: number; parent: string; name: string; quality: number; judgement: number };
   mentoring?: AcademyMentoring;
   youthTeam?: import('@/lib/clubManagerYouthTeam').YouthTeam;
   /** 1 to 20. How good the club is at getting the best juniors in the door. */
@@ -2276,6 +2399,9 @@ export interface BoardObjective {
 export type ObjectiveStatus = 'onTrack' | 'behind' | 'done' | 'failed';
 
 export interface TableRow {
+  /** A voluntary scenario follows this club's row until the next season's table. */
+  funding?: import('./clubManagerFundingReceipt').FundingReceipt;
+  financialRuling?: import('./clubManagerHearing').FinancialRuling;
   club: string;
   w: number;
   d: number;
@@ -2372,6 +2498,10 @@ export interface Negotiation {
   patience: number;
   myOffer: number | null;
   theirAsk: number;
+  /** A seller's minimum on a new protected or primary-rival approach. */
+  sellerMinimum?: number;
+  /** The player's wage expectation relative to the standard offer. */
+  wageStance?: number;
   status: 'open' | 'agreed' | 'collapsed' | 'hijacked';
   /** A rival club drives the price up mid-deal. */
   rivalBidder: string | null;
@@ -2439,6 +2569,7 @@ export interface IncomingBid {
 
 /** A line in the Latest Transfers feed. */
 export interface TransferNews {
+  recruitment?: RecruitmentReason;
   name: string;
   from: string;
   to: string;
@@ -2646,7 +2777,16 @@ export interface TimelineEvent {
   plus?: number;
 }
 
+export interface MatchFormSnapshot {
+  base: number;
+  matchOvr: number;
+  valuePercent: number;
+  sale: number | null;
+}
+
 export interface PlayerRatingLine {
+  /** The two sides of this result, before another fixture can change the squad. */
+  formReview?: { before: MatchFormSnapshot; after: MatchFormSnapshot; grades: number[]; expired?: number };
   name: string;
   pos: Position;
   /** Match rating out of 10, 1dp, the same number that feeds his season average. */
@@ -2785,7 +2925,7 @@ export interface MatchWeekReport {
    *  played, so the report can print "First leg 2-1 away, agg 3-2" without
    *  reading the bracket. Absent on reports written before this round. */
   tie?: {
-    leg: 1 | 2; aggMine: number; aggTheirs: number; byAwayGoals?: boolean; through?: boolean;
+    leg: 1 | 2; aggMine: number; aggTheirs: number; byAwayGoals?: boolean; byLeaguePosition?: boolean; through?: boolean;
     leg1Mine?: number; leg1Theirs?: number; leg1Home?: boolean;
   };
   /** The shootout kick by kick, including the default order on new matches.
@@ -2947,6 +3087,7 @@ export interface SeasonRecord {
   ballonDor?: NonNullable<SeasonSummary['ballonDor']>;
   ballonDorShortlist?: BallonDorCandidate[];
   leagueCoachAward?: LeagueCoachAward;
+  worldCoachAward?: WorldCoachAward;
   clubSeasonAward?: ClubSeasonAward;
   /** Round 1335: the summer move the season earned, written only on a season the club really went up or
    *  down or stayed up against the odds (seasonFate). An older record, and every other season, has none. */
@@ -3046,11 +3187,18 @@ type NationCampaign = Pick<IntlTournament, 'nation' | 'name' | 'year' | 'qualify
     squad?: { name: string; position: Position; rating: number }[];
     squadUnavailable?: true };
 
-/** An open international post, offered at a season end. */
+/** An open international post. */
 export interface NationOffer {
   nation: string;
   blurb: string;
+  source?: 'application';
 }
+
+type NationApplication = { nation: string; season: number; status: 'offered' | 'accepted' };
+
+export const NATION_APPLICATION_MIN_SEASONS = 3;
+export const NATION_APPLICATION_MIN_STANDING = 55;
+const NATION_INVITATION_MIN_STANDING = 70;
 
 /* A manager's standing in the eyes of a federation: what he has won, how
    long he has been at it, and how big the club he is at right now is. The
@@ -3066,20 +3214,13 @@ export function nationStanding(career: CareerState): number {
   return Math.round((tierWorth + trophies + seasons + wins) * 10) / 10;
 }
 
-/**
- * Which country would have him, if any. A manager is offered his club's own
- * country: the federation that can watch him every week is the one that
- * calls, which keeps this honest without inventing a nationality for a
- * manager the game has never asked to name.
- */
-export function nationOfferFor(career: CareerState): NationOffer | null {
+function nationalJobsAvailable(career: CareerState): boolean {
   /* Round 514: he can turn the international job off before kickoff, and then
      the country never calls. On by default, so an older save is unchanged. */
-  if (!nationJobsOn(career)) return null;
-  if (career.nationJob) return null;
-  if (career.eraId && isHistoricEra(career.eraId)) return null;
-  const standing = nationStanding(career);
-  if (standing < 70) return null;
+  return nationJobsOn(career) && !career.nationJob && !isHistoricEra(career.eraId);
+}
+
+function nationJobFederation(career: CareerState): string | null {
   /* Round 303: a created manager has a homeland, and his own federation is
      the one that calls when the tournament engine can run its games. Before
      the manager had a name, the club's own country was the only honest
@@ -3094,7 +3235,51 @@ export function nationOfferFor(career: CareerState): NationOffer | null {
   const nation = (own && NATION_CONFED[own]) ? own : (nationDef?.name ?? null);
   /* And only a country the international engine actually knows how to run a
      tournament for: it carries the confederations and the slot counts. */
-  if (!nation || !NATION_CONFED[nation]) return null;
+  return nation && NATION_CONFED[nation] ? nation : null;
+}
+
+function canApplyForNationJob(career: CareerState): boolean {
+  return !career.live && !career.retired && !career.sacked && !career.wilderness && !career.pendingSummary;
+}
+
+function completedClubSeasons(career: CareerState): number {
+  return new Set(career.history.filter(row => Number.isSafeInteger(row.season)
+    && row.season >= 1 && row.season < career.season).map(row => row.season)).size;
+}
+
+export function nationApplicationFor(career: CareerState) {
+  if (!nationalJobsAvailable(career) || !canApplyForNationJob(career)) return null;
+  const nation = nationJobFederation(career);
+  if (!nation) return null;
+  const completedSeasons = completedClubSeasons(career);
+  const standing = nationStanding(career);
+  const submitted = career.nationApplication?.season === career.season;
+  return { nation, completedSeasons, standing, submitted,
+    eligible: !submitted && completedSeasons >= NATION_APPLICATION_MIN_SEASONS && standing >= NATION_APPLICATION_MIN_STANDING };
+}
+
+/** A qualifying application opens an offer without giving up the club job. */
+export function applyForNationJob(career: CareerState): CareerState | null {
+  const application = nationApplicationFor(career);
+  if (!application?.eligible || nationOfferFor(career)) return null;
+  return { ...career, nationApplication: { nation: application.nation, season: career.season, status: 'offered' } };
+}
+
+export function nationOfferFor(career: CareerState): NationOffer | null {
+  if (!nationalJobsAvailable(career)) return null;
+  const application = career.nationApplication;
+  const awaiting = application?.season === career.season && application.status === 'offered' && canApplyForNationJob(career);
+  const standing = nationStanding(career);
+  if (!awaiting && standing < NATION_INVITATION_MIN_STANDING) return null;
+  const nation = nationJobFederation(career);
+  if (!nation) return null;
+  if (awaiting && application.nation === nation && standing >= NATION_APPLICATION_MIN_STANDING
+    && completedClubSeasons(career) >= NATION_APPLICATION_MIN_SEASONS) return {
+    nation,
+    blurb: `${nation} accepted your application. You can coach their tournament campaigns alongside your job at ${career.clubName}.`,
+    source: 'application',
+  };
+  if (standing < NATION_INVITATION_MIN_STANDING) return null;
   return {
     nation,
     blurb: `${nation} want you to coach their tournament campaigns alongside your job at ${career.clubName}.`,
@@ -3108,6 +3293,7 @@ export function takeNationJob(career: CareerState): CareerState {
   return {
     ...career,
     nationJob: { nation: offer.nation, since: career.season, played: 0, lastResult: null, lastYear: null, won: 0 },
+    ...(offer.source === 'application' && { nationApplication: { nation: offer.nation, season: career.season, status: 'accepted' } }),
     aiHeadlines: [
       `\u{1F310} ${offer.nation} have their manager: you take the national team job alongside ${career.clubName}.`,
       ...career.aiHeadlines,
@@ -3275,7 +3461,7 @@ function agreedJobOffer(career: CareerState, club: string): MarketJobOffer {
 function eraOfferClubs(career: CareerState): OfferClub[] | null {
   const eraId = career.eraId;
   if (!eraId || !isHistoricEra(eraId)) return null;
-  return (ERA_LEAGUES[eraId] ?? []).flatMap(l => {
+  return eraLeaguesFor(eraId).flatMap(l => {
     const country = NATIONS.find(n => n.id === leagueRulesOf(l.id).nationId)?.name ?? '';
     return eraPlayableClubs(eraId, l.id).map(c => ({ name: c.name, country, tier: c.tier as ClubTier, league: l.name, budget: c.budget }));
   });
@@ -3360,6 +3546,10 @@ export function acceptWildernessJob(career: CareerState, club: string): CareerSt
   if (career.frenchPlayoffs && !career.frenchPlayoffs.barrage?.winner) {
     withoutManager.frenchPlayoffs = plainCopy(career.frenchPlayoffs);
     advanceFrenchPlayoffs(withoutManager, true);
+  }
+  if (career.spanishPlayoffs && !career.spanishPlayoffs.final?.winner) {
+    withoutManager.spanishPlayoffs = plainCopy(career.spanishPlayoffs);
+    for (const round of SPANISH_ROUNDS) advanceSpanishPlayoffs(withoutManager, round);
   }
   const next = startNextSeason(withoutManager, club);
   return { ...next, sacked: false, wilderness: null };
@@ -3628,6 +3818,7 @@ export interface SeasonSummary {
   ballonDor?: { name: string; club: string } | null;
   ballonDorShortlist?: BallonDorCandidate[];
   leagueCoachAward?: LeagueCoachAward;
+  worldCoachAward?: WorldCoachAward;
   clubSeasonAward?: ClubSeasonAward;
   /** Round 1311: the same awards the season's record keeps, on a season the league book decided. */
   awards?: SeasonAwards;
@@ -3636,6 +3827,7 @@ export interface SeasonSummary {
 }
 
 export interface CareerState {
+  offseasonFriendlies?: import('@/lib/clubManagerFriendlies').OffseasonFriendlies;
   buybackOptions?: BuybackOption[];
   uclRegistration?: UclRegistration;
   analystNotebook?: AnalystNotebook;
@@ -3687,7 +3879,9 @@ export interface CareerState {
   bundesligaPlayoffRules?: true;
   bundesligaPlayoff?: { season: number; tie: SettleableTie };
   frenchPlayoffRules?: true;
+  spanishPlayoffRules?: true;
   frenchPlayoffs?: FrenchPlayoffs;
+  spanishPlayoffs?: SpanishPlayoffs;
   /** Round 119: set only while a match is paused at halftime. */
   live?: LiveMatch | null;
   /** The 20 league clubs in scheduling order (shuffled each season). */
@@ -3710,6 +3904,8 @@ export interface CareerState {
   summerWindow?: { season: number; matchWeeks: number };
   /** Round 619: men with no club, carried across weeks and seasons. */
   freeAgents?: FreeAgent[];
+  /** Opt in to simulated departures from other clubs at summer rollover. */
+  rivalReleases?: true;
   /** Round 619: what ending a contract early still costs after he has gone. */
   severance?: SeveranceRow[];
   /** Round 619 review: every man this manager has released. None of them
@@ -3782,11 +3978,17 @@ export interface CareerState {
   negotiation?: Negotiation | null;
   /** Round 71: AI clubs bidding for my players this window. */
   incomingBids?: IncomingBid[];
+  /** One contact for the next weekly market update. Absent in older careers. */
+  saleApproach?: SaleApproach;
+  /** Additional checks on future AI decisions. Absent in existing and daily careers. */
+  marketFit?: true;
+  marketFitNext?: number;
   /** Round 94: my players out on loan, returning at the end of the season. */
   loanedOut?: LoanOut[];
   /** Round 95: live standings for every league that is not mine, by league id. */
   world?: Record<string, WorldLeague>;
   worldRoster?: WorldRosterState;
+  historicalIntake?: { edition: 1; active: boolean; joined: string[] };
   worldSeed?: number;
   /** Round 95: the full Champions League knockout bracket. */
   uclBracket?: UclTie[];
@@ -3857,9 +4059,11 @@ export interface CareerState {
   wilderness?: WildernessState | null;
   /** Round 202: the national team post, held alongside the club job. */
   nationJob?: NationJob | null;
+  nationApplication?: NationApplication;
   nationCampaign?: NationCampaign;
   clubWorldCup2025?: NonNullable<ReturnType<typeof clubWorldCup2025TeamCampaign>>;
   intercontinentalCup2025?: IntercontinentalCupMatch[];
+  cupSeries?: CupSeries;
   /** Round 102: the domestic cup as a real sixteen club bracket. */
   cupBracket?: CupTie[];
   /** Round 1035: a cup field short of sixteen clubs (a one league nation:
@@ -3947,6 +4151,12 @@ export interface CareerState {
     club: string; unspent: number; allocation: number; carried: number; adjustments: number; opening: number;
     /** The board's usual allocation before the top-up was reduced. Absent on earlier capped receipts. */
     usualAllocation?: number;
+    divisionSupport?: number;
+    squadRank?: number;
+    /** Included in adjustments. Older statements only stored the net change. */
+    loanOptionIncome?: number;
+    addOnsPaid?: number;
+    preseasonPrize?: number;
   };
   /**
    * Round 135: the microphone. How the papers are treating you, the question
@@ -4843,7 +5053,7 @@ export const LEAGUE_RULES: Record<string, LeagueRules> = {
   segunda: {
     nationId: 'spain', flag: 'Spain', cup: 'Copa del Rey', europe: null, drop: 4, ladder: 'promotion',
     playoff: { rankUpTo: 8, target: 6, label: 'Make the promotion playoffs' }, season: 'autumnSpring',
-    simplified: 'The promotion playoff (third to sixth) is not played: three go straight up and La Liga\'s bottom three come down in a straight swap. The real league has 22 clubs, and its two reserve sides, Real Sociedad B and Celta Fortuna, are left out because they do not play the Copa del Rey, so 20 of the real 22 clubs play.',
+    simplified: 'New current-era Spanish careers use a playoff for third to sixth. Older careers keep the top three exchange. The real league has 22 clubs, and its two reserve sides, Real Sociedad B and Celta Fortuna, are left out because they do not play the Copa del Rey, so 20 of the real 22 clubs play.',
   },
   /* Round 1052: the Russian Premier League 2026-27, the Brazil shape (a drop
      count with no second tier in the game, so the drop zone is what the board
@@ -5697,15 +5907,20 @@ export const ERA_LEAGUES: Record<string, LeagueDef[]> = {
   ].map(leagueFromRow),
 };
 
-/** The league a club plays in within a given era. Null when the era is not
- *  historic or the club is not in it, so callers fall back to leagueOf. */
+/** Never mutate the archive, including when a player previews another slot. */
+function historicLeagues(eraId: string, edit: Membership | null): LeagueDef[] {
+  const leagues = ERA_LEAGUES[eraId] ?? [];
+  if (!edit) return leagues;
+  return leagues.map(league => edit[league.id] ? { ...league, clubs: edit[league.id] } : league);
+}
+
 export function eraLeagueOf(clubName: string, eraId: string | undefined): LeagueDef | null {
   if (!eraId || !ERA_LEAGUES[eraId]) return null;
-  return ERA_LEAGUES[eraId].find(l => l.clubs.includes(clubName)) ?? null;
+  return eraLeaguesFor(eraId).find(l => l.clubs.includes(clubName)) ?? null;
 }
 
 /** The league def for a save: its era league when historic, else the real one. */
-export function careerLeagueOf(career: Pick<CareerState, 'clubName' | 'eraId'> & { customClub?: CustomClubSpec }): LeagueDef {
+export function careerLeagueOf(career: Pick<CareerState, 'clubName' | 'eraId' | 'leagueOverrides'> & { customClub?: CustomClubSpec }): LeagueDef {
   /* Round 154: a custom club is in NO league def, so leagueOf would fall back
      to the Premier League whatever league the save actually plays in. The
      save carries the truth. */
@@ -5713,7 +5928,9 @@ export function careerLeagueOf(career: Pick<CareerState, 'clubName' | 'eraId'> &
     const lg = customLeagueDef(career.customClub, career.eraId);
     if (lg) return lg;
   }
-  return withClubCup(eraLeagueOf(career.clubName, career.eraId) ?? leagueOf(career.clubName), career.clubName);
+  const historical = career.eraId && isHistoricEra(career.eraId)
+    ? historicLeagues(career.eraId, career.leagueOverrides ?? null).find(l => l.clubs.includes(career.clubName)) : null;
+  return withClubCup(historical ?? leagueOf(career.clubName), career.clubName);
 }
 
 /** Ordinary access is separate from known league membership. */
@@ -5800,7 +6017,8 @@ function placeIn(leagueId: string, club: string | null): NationPlace | null {
 export function careerPlace(career: Pick<CareerState, 'clubName' | 'eraId' | 'customClub'>): NationPlace | null {
   const historic = !!career.eraId && isHistoricEra(career.eraId);
   const custom = !!career.customClub && career.customClub.name === career.clubName;
-  const home = historic || custom ? undefined : REAL_LEAGUES.find(l => l.clubs.includes(career.clubName));
+  const original = historic ? ERA_LEAGUES[career.eraId!] ?? [] : REAL_LEAGUES;
+  const home = custom ? undefined : original.find(l => l.clubs.includes(career.clubName));
   return placeIn((home ?? careerLeagueOf(career)).id, custom ? null : career.clubName);
 }
 
@@ -5878,7 +6096,9 @@ export function madeUpNationAt(name: string, place: NationPlace | null, eraId: s
 
 /** The country a market listing carries off a made up projected or ledger man at `club`; nothing for a real man. */
 function listedNation(p: ProjectedPlayer, club: string, eraId: string | undefined): Pick<MarketPlayer, 'nation'> {
-  const nation = p.g ? p.nation ?? madeUpNationAt(p.n, clubPlace(club, eraId), eraId) : undefined;
+  // Archive graduates have no entry in the opening nationality table.
+  const nation = p.g ? p.nation ?? madeUpNationAt(p.n, clubPlace(club, eraId), eraId)
+    : isHistoricEra(eraId) && p.worldRosterKey ? p.nation : undefined;
   return nation ? { nation } : {};
 }
 
@@ -5936,7 +6156,7 @@ function eraClubDefMap(eraId: string): Map<string, ClubDef> {
   const hit = ERA_DEF_CACHE.get(eraId);
   if (hit) return hit;
   const map = new Map<string, ClubDef>();
-  const leagues = ERA_LEAGUES[eraId] ?? [];
+  const leagues = eraLeaguesFor(eraId);
   /* Round 166: tiers, budgets and expectations read the RAW bake on
      purpose. The rating uplift stretches the top of the scale, and running
      these gap thresholds over stretched numbers would file the era's mid
@@ -5984,14 +6204,14 @@ export function eraClubDefFor(clubName: string, eraId: string | undefined, caree
  *  as a prefix ('premier2010' starts with 'premier'), which a future
  *  'bundesliga2015' would have matched against 'bundesliga2' as well. */
 export function eraLeaguesFor(eraId: string, nation?: NationDef): LeagueDef[] {
-  const leagues = ERA_LEAGUES[eraId] ?? [];
+  const leagues = historicLeagues(eraId, ACTIVE_LEAGUE_OVERRIDES);
   if (!nation) return leagues;
   return leagues.filter(el => leagueRulesOf(el.id).nationId === nation.id);
 }
 
 /** Era clubs for a picker screen, strongest first, with era stature. */
 export function eraPlayableClubs(eraId: string, leagueId: string): ClubDef[] {
-  const lg = (ERA_LEAGUES[eraId] ?? []).find(l => l.id === leagueId);
+  const lg = eraLeaguesFor(eraId).find(l => l.id === leagueId);
   if (!lg) return [];
   return lg.clubs.map(c => eraClubDefFor(c, eraId)).sort((a, b) => a.expectation - b.expectation);
 }
@@ -6997,6 +7217,7 @@ export interface CustomClubSpec {
 }
 
 export interface CustomFounderEdit {
+  nation?: string;
   name?: string;
   age?: number;
   secondary?: Position;
@@ -7590,6 +7811,7 @@ export function buildCustomSquad(spec: CustomClubSpec, eraId?: string): CMPlayer
     /* Round 1600: the same man at the ceiling is the same age, so his price there reads the same age too. */
     const saleRatio = customFounderSaleRatio(founder.value as number, customFounderValue(ceilingRating, eraId, age));
     if (aboveCeiling && saleRatio < 1) founder.founderSaleRatio = saleRatio;
+    if (edit?.nation && managerHomelands().includes(edit.nation)) founder.nation = edit.nation;
     const secondary = edit?.secondary;
     if (secondary && slot.pos !== 'GK' && secondary !== 'GK' && secondary !== slot.pos && ALL_POSITIONS.includes(secondary)) {
       founder.secondaryPositions = [secondary];
@@ -8053,6 +8275,7 @@ export function activeCustomClub(): CustomClubSpec | null {
 let ACTIVE_LEAGUE_OVERRIDES: Record<string, string[]> | null = null;
 
 export function registerLeagueOverrides(o: Record<string, string[]> | null): void {
+  if (ACTIVE_LEAGUE_OVERRIDES || o) ERA_DEF_CACHE.clear();
   ACTIVE_LEAGUE_OVERRIDES = o;
   /* Every cached view of "who plays where" goes stale the moment the
      membership moves: the def map ranks clubs inside their league, and the
@@ -8116,6 +8339,19 @@ export function customBoardPreview(spec: Omit<CustomClubSpec, 'replacedClub'>, e
   return { label: demand.label, replaced };
 }
 
+// StatsBomb: Barcelona v Málaga, 29 Aug 2015 (event 267422), Neymar at left wing.
+// ESPN: Barcelona v Bayern Munich, 6 May 2015 (game 419900), Neymar at left forward in a 4-3-3.
+// Keep the original position in the ownership key, including after a transfer.
+const NEYMAR_BARCELONA_ORIGIN = JSON.stringify(['era2015', 'Barcelona', 'Neymar', 'CAM', 1993, 0]);
+
+function withVerifiedBarcelonaPositions(player: CMPlayer, eraId: string | undefined, club: string, years: number): CMPlayer {
+  if (eraId !== 'era2015' || club !== 'Barcelona' || player.name !== 'Neymar' || player.position !== 'CAM'
+    || player.generated || player.isYouth || player.age !== 22 + years
+    || (player.worldRosterKey && player.worldRosterKey !== NEYMAR_BARCELONA_ORIGIN)) return player;
+  const verified = Array.isArray(player.verifiedPositions) ? player.verifiedPositions : [];
+  return verified.includes('LW') ? player : { ...player, verifiedPositions: [...verified, 'LW'] };
+}
+
 function buildSquad(clubName: string, yearsOnNow = 0, eraId: string = 'now', career?: CareerState,
   opening?: { loan: boolean; verifiedContracts: boolean; roster?: WorldRosterContext },
 ): CMPlayer[] {
@@ -8130,7 +8366,7 @@ function buildSquad(clubName: string, yearsOnNow = 0, eraId: string = 'now', car
   const baked = modelOnly ? asianSquadRoster(clubName, yearsOnNow, career ? worldSeedOf(career) : undefined)
     : withoutRetiredMessi(projectedRoster(clubName, yearsOnNow, eraId, career ? worldSeedOf(career) : undefined), clubName, career);
   const real = baked.length
-    ? baked.slice(0, 26).map(bakedToCMPlayer)
+    ? baked.slice(0, 26).map(row => withVerifiedBarcelonaPositions(bakedToCMPlayer(row), eraId, clubName, yearsOnNow))
     : getPool().filter(p => p.club === clubName).map(toCMPlayer);
   const ledger = career ? refreshWorldRoster(career) : opening?.roster;
   const year = CM_BASE_YEAR + yearsOnNow;
@@ -8194,9 +8430,13 @@ export function isAvailable(p: CMPlayer): boolean {
 export type { FitGrade };
 export { FIT_PENALTY };
 
-/** Every position he can call his own: the one he plays plus any he has learned. */
+/** The player's primary, verified and learned positions. */
 export function heldPositions(p: CMPlayer): Position[] {
-  return [p.position, ...(p.secondaryPositions ?? [])];
+  const held = [p.position, ...(p.secondaryPositions ?? [])];
+  const verified = Array.isArray(p.verifiedPositions) ? p.verifiedPositions
+    : p.worldRosterKey === NEYMAR_BARCELONA_ORIGIN ? ['LW'] as const : [];
+  for (const position of verified) if (!held.includes(position)) held.push(position);
+  return held;
 }
 
 export function fitGrade(p: CMPlayer, slot: FormationSlot): FitGrade {
@@ -8241,7 +8481,7 @@ export function xiFitReport(career: CareerState): XiFitReport {
   ps.forEach((p, i) => {
     if (!p) return;
     n += 1;
-    sum += p.rating;
+    sum += matchOvr(p);
     pen += fitPenalty(p, formation.slots[i] ?? null);
   });
   if (!n) return { rating: 0, raw: 0, penalty: 0, grades };
@@ -8265,7 +8505,7 @@ export type Duty =
   | 'boxToBox' | 'playmaker'
   | 'creator' | 'shadowStriker'
   | 'winger' | 'insideForward'
-  | 'poacher' | 'targetMan' | 'falseNine';
+  | 'poacher' | 'targetMan' | 'falseNine' | 'primaryFinisher';
 
 export type DutyLine = 'keeper' | 'centreBack' | 'fullBack' | 'holdingMid' | 'centralMid' | 'attackingMid' | 'wide' | 'striker';
 
@@ -8275,9 +8515,9 @@ export const DUTIES_BY_LINE: Record<DutyLine, Duty[]> = {
   fullBack: ['attackingFullBack', 'holdingFullBack'],
   holdingMid: ['anchor', 'deepPlaymaker'],
   centralMid: ['boxToBox', 'playmaker'],
-  attackingMid: ['creator', 'shadowStriker'],
-  wide: ['winger', 'insideForward'],
-  striker: ['poacher', 'targetMan', 'falseNine'],
+  attackingMid: ['creator', 'shadowStriker', 'primaryFinisher'],
+  wide: ['winger', 'insideForward', 'primaryFinisher'],
+  striker: ['poacher', 'targetMan', 'falseNine', 'primaryFinisher'],
 };
 
 
@@ -8307,15 +8547,16 @@ export const DUTY_EFFECT: Record<Duty, { atk: number; def: number }> = {
   poacher: { atk: 0.02, def: 0.01 },
   targetMan: { atk: 0.015, def: 0 },
   falseNine: { atk: 0.02, def: -0.005 },
+  primaryFinisher: { atk: 0, def: 0.025 },
 };
 export const DUTY_BOOST_CAP = 0.12;
 
 /** Who gets on the end of things: multiplies the scorer weight of a man on that duty. */
 export const DUTY_SCORING: Partial<Record<Duty, number>> = {
-  poacher: 1.4, insideForward: 1.25, shadowStriker: 1.2, falseNine: 1.1, targetMan: 0.9,
+  primaryFinisher: 1.85, poacher: 1.4, insideForward: 1.25, shadowStriker: 1.2, falseNine: 1.1, targetMan: 0.9,
 };
 /** And who lays them on: multiplies the assist weight. */
-export const DUTY_ASSISTING: Partial<Record<Duty, number>> = { targetMan: 1.3 };
+export const DUTY_ASSISTING: Partial<Record<Duty, number>> = { targetMan: 1.3, primaryFinisher: 0.75 };
 
 export const dutyScoringMult = (d: Duty | null | undefined): number => (d ? DUTY_SCORING[d] ?? 1 : 1);
 export const dutyAssistMult = (d: Duty | null | undefined): number => (d ? DUTY_ASSISTING[d] ?? 1 : 1);
@@ -8474,6 +8715,26 @@ function compareFullbackFit(a: CMPlayer, b: CMPlayer, slot: FormationSlot): numb
 
 let legacyFullbackSelection = false;
 
+// When a keeper is unavailable, crossing the goalkeeper boundary must
+// never be decided by overall rating alone. Prefer defensive cover in an
+// emergency and keep the more valuable outfield players in their own roles.
+function keeperCoverTier(player: CMPlayer): number {
+  const positions = heldPositions(player);
+  if (positions.includes('GK')) return 0;
+  if (positions.includes('CB')) return 1;
+  if (positions.some(pos => ['LB', 'RB', 'LWB', 'RWB', 'CDM'].includes(pos))) return 2;
+  if (positions.includes('CM')) return 3;
+  return 4;
+}
+
+function compareCover(a: CMPlayer, b: CMPlayer, slot: FormationSlot): number {
+  if (legacyFullbackSelection) return 0;
+  if (slot.allowed.includes('GK')) return keeperCoverTier(a) - keeperCoverTier(b);
+  const keeperDifference = Number(a.position === 'GK') - Number(b.position === 'GK');
+  if (keeperDifference || slot.label !== 'CB') return keeperDifference;
+  return keeperCoverTier(a) - keeperCoverTier(b);
+}
+
 /** Apply the old selection policy during one synchronous replay. */
 export function withLegacyFullbackSelection<T>(fn: () => T): T {
   const previous = legacyFullbackSelection;
@@ -8489,7 +8750,7 @@ export function autoPickXI(squad: CMPlayer[], formation: Formation, fresh = fals
   const used = new Set<string>();
   const xi: (string | null)[] = [];
   const order = (a: CMPlayer, b: CMPlayer) =>
-    (fresh ? Number(b.fitness >= MATCH_READY_FITNESS) - Number(a.fitness >= MATCH_READY_FITNESS) : 0) || b.rating - a.rating;
+    (fresh ? Number(b.fitness >= MATCH_READY_FITNESS) - Number(a.fitness >= MATCH_READY_FITNESS) : 0) || matchOvr(b) - matchOvr(a);
   for (const slot of formation.slots) {
     /* Round 505: a position he has retrained into is his too. */
     const fits = squad
@@ -8500,7 +8761,7 @@ export function autoPickXI(squad: CMPlayer[], formation: Formation, fresh = fals
     if (!chosen) {
       const any = squad
         .filter(p => isAvailable(p) && !used.has(p.id))
-        .sort(order);
+        .sort((a, b) => compareCover(a, b, slot) || order(a, b));
       chosen = any[0] ?? null;
     }
     if (chosen) {
@@ -8846,7 +9107,7 @@ function askingPrice(value: number, age: number): number {
  * between a 60 and a 70, which is exactly how a real wage bill gets away
  * from a club.
  */
-export function wageFor(p: CMPlayer): number {
+export function wageFor(p: Pick<CMPlayer, 'value' | 'rating' | 'age' | 'isYouth' | 'academyGrad' | 'name'>): number {
   /* Round 640 review: a youth pad's wage is priced off the curve, exactly as
      it was before Round 632 gave him a stored value. That value is what he
      sells for, not what he earns, and reading it here made a pad who develops
@@ -8907,6 +9168,8 @@ export interface FreeAgent {
   /** Round 1597: let go by the summer trim (a squad over the limit), not by my own release, so releasedByYou does
       not bar him: after his season away he may sign for me again like any man whose deal ran out with me. */
   trimmed?: true;
+  /** A simulated mutual release. Never a claim about a published expiry. */
+  rivalExit?: { club: string; ahead: number };
 }
 
 export interface SeveranceRow {
@@ -9012,7 +9275,7 @@ export function youthPadValue(rating: number, age: number): number {
 
 /** Round 632: a man makeYouth made, still flagged as a pad or re-signed after
     his deal ran out (the suffix stays with him). Never an academy graduate. */
-function isPaddingKid(p: CMPlayer): boolean {
+function isPaddingKid(p: Pick<CMPlayer, 'isYouth' | 'academyGrad' | 'name'>): boolean {
   return !p.academyGrad && (p.isYouth === true || (p.name ?? '').endsWith(YOUTH_PAD_SUFFIX));
 }
 
@@ -9614,7 +9877,7 @@ export function eleventhBestRating(squad: CMPlayer[]): number {
  */
 export const FREE_AGENT_MIN_FEE = 0.5;
 
-export function freeAgentTerms(fa: FreeAgent, career?: CareerState): { wage: number; years: number; fee: number } {
+export function freeAgentTerms(fa: FreeAgent, career?: CareerState, selectedYears?: number): { wage: number; years: number; fee: number } {
   const leverage = fa.age <= 23 ? 1.15 : fa.age <= 29 ? 1.3 : 0.95;
   const returning = career && fa.reason === 'expired' && fa.fromMyClub ? freeAgentRecord(career, fa) : null;
   const renewal = returning?.status === 'released' && returning.owner === null ? renewalTerms(returning.player) : null;
@@ -9622,12 +9885,12 @@ export function freeAgentTerms(fa: FreeAgent, career?: CareerState): { wage: num
   /* Round 640 review: with his name, so a youth pad in the pool asks the wage
      he asked before Round 632 (wageFor prices a pad off the curve). */
   const wage = Math.max(fa.wage ?? Math.max(1, Math.round(wageFor({ name: fa.name, rating: fa.rating, age: fa.age, value: fa.value, isYouth: false } as CMPlayer) * leverage)), renewal?.wage ?? 0);
-  const years = fa.age >= 31 ? 2 : 3;
+  const years = selectedYears ?? (fa.age >= 31 ? 2 : 3);
   /* Round 1033: a real man with no club knows what he is worth, so he never
      signs on for less than his value. Without this he was a free asset: over
      ten clubs and two seeds, signing every real free agent and selling him on
      made 0.16m and 0.22m a sale (a man worth 1.5m came for 0.5m). */
-  const floor = fa.reason === 'unattached' && !fa.generated ? Math.max(FREE_AGENT_MIN_FEE, fa.value ?? 0) : FREE_AGENT_MIN_FEE;
+  const floor = (fa.reason === 'unattached' && !fa.generated) || fa.rivalExit ? Math.max(FREE_AGENT_MIN_FEE, fa.value ?? 0) : FREE_AGENT_MIN_FEE;
   const fee = Math.max(floor, Math.round(wage * years * 0.045 * 10) / 10, renewal?.fee ?? 0);
   return { wage, years, fee };
 }
@@ -9661,10 +9924,11 @@ export function releasedByYou(fa: FreeAgent): boolean {
 }
 
 /** Why a free agent signing would be refused. The card shows the same reason the engine uses. */
-export type FreeAgentBlock = 'notInPool' | 'inSquad' | 'releasedByYou' | 'justLeft' | 'notInterested' | 'squadFull' | 'foreignLimit' | 'overCap' | 'cantAfford';
+export type FreeAgentBlock = 'notInPool' | 'inSquad' | 'releasedByYou' | 'justLeft' | 'notInterested' | 'squadFull' | 'foreignLimit' | 'overCap' | 'cantAfford' | 'invalidTerm';
 
 /** Round 619 review: the one place that decides whether a free agent signs. Null means he does. */
-export function freeAgentBlock(career: CareerState, fa: FreeAgent): FreeAgentBlock | null {
+export function freeAgentBlock(career: CareerState, fa: FreeAgent, selectedYears?: number): FreeAgentBlock | null {
+  if (selectedYears !== undefined && !negotiableLengths(fa.age).includes(selectedYears)) return 'invalidTerm';
   if (!(career.freeAgents ?? []).some(x => x.name === fa.name)) return 'notInPool';
   if (career.squad.some(p => p.name === fa.name)) return 'inSquad';
   if (releasedByYou(fa) || releasedByYouNames(career).has(fa.name)) return 'releasedByYou';
@@ -9683,7 +9947,7 @@ export function freeAgentBlock(career: CareerState, fa: FreeAgent): FreeAgentBlo
   if (!expiredOpeningDeal && !freeAgentInterest(career, fa)) return 'notInterested';
   if (career.squad.length >= 30) return 'squadFull';
   const bill = wageBill(career);
-  const terms = freeAgentTerms(fa, career);
+  const terms = freeAgentTerms(fa, career, selectedYears);
   if (bill + terms.wage > wageCapOf(career, bill)) return 'overCap';
   if (terms.fee > career.budget) return 'cantAfford';
   return null;
@@ -9699,13 +9963,13 @@ export function freeAgentBlock(career: CareerState, fa: FreeAgent): FreeAgentBlo
  * freeAgentBlock: the pool actually containing him, the re-sign rules, his
  * own interest, the squad size, the wage cap and the signing on fee.
  */
-export function signFreeAgent(career: CareerState, name: string): CareerState | null {
+export function signFreeAgent(career: CareerState, name: string, selectedYears?: number): CareerState | null {
   ensureFreeAgents(career);
   const pool = career.freeAgents ?? [];
   const original = pool.find(x => x.name === name);
   const fa = original && poolRatingPreview(career, original, worldRatingProgress(career));
-  if (!fa || freeAgentBlock(career, fa)) return null;
-  const { wage, years, fee } = freeAgentTerms(fa, career);
+  if (!fa || freeAgentBlock(career, fa, selectedYears)) return null;
+  const { wage, years, fee } = freeAgentTerms(fa, career, selectedYears);
   const canonical = freeAgentRecord(career, fa);
   const restored = canonical?.status === 'released' && canonical.owner === null ? plainCopy(canonical.player) : null;
   if (restored) {
@@ -9785,7 +10049,9 @@ export function boughtWageRoomOf(career: Pick<CareerState, 'purchasedWageRoom'>)
 }
 
 export function wageCapOf(career: CareerState, bill = wageBill(career)): number {
-  return (career.wageCap ?? wageCapFrom(bill)) + boughtWageRoomOf(career);
+  const support = fundingReceipt(career);
+  const extra = support?.approved && support.use === 'wages' ? support.amount : 0;
+  return (career.wageCap ?? wageCapFrom(bill)) + boughtWageRoomOf(career) + extra;
 }
 
 export function canBuyWageRoom(career: CareerState): boolean {
@@ -9890,6 +10156,136 @@ export function yearsOn(career: CareerState): number {
   return Math.max(0, worldYear(career) - base);
 }
 
+/** Historical careers opt into an additional class of academy graduates.
+ * The season and club come from the archive. Future results, development and
+ * transfers still belong to this save. No historical move is replayed. */
+export function supportsHistoricalIntake(career: CareerState): boolean {
+  const held = career.historicalIntake;
+  return isHistoricEra(career.eraId) && eraRostersLoaded(career.eraId)
+    && career.startYear === eraById(career.eraId).startYear && !career.customClub
+    && (!career.worldRoster || !!worldRosterView(career))
+    && (held === undefined || (held?.edition === 1 && Array.isArray(held.joined) && typeof held.active === 'boolean'));
+}
+
+function intakeName(name: string) {
+  const folded = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  if (folded === 'son heung-min') return 'heung-min son';
+  if (folded === 'cristian pulisic') return 'christian pulisic';
+  return folded;
+}
+
+function intakeAvailability(career: CareerState) {
+  const rosters = eraRostersRaw(career.eraId!);
+  const records = worldRosterView(career)?.records ?? [];
+  // Check the full opening world as well as moves made since. An earlier
+  // departure, a loan or retirement must never produce a second copy.
+  const blocked = new Set([
+    ...Object.values(rosters).flatMap(rows => rows.map(p => p.n)),
+    ...records.map(row => row.origin.name), ...career.squad.map(p => p.name),
+    ...(career.loanedOut ?? []).map(l => l.player.name), ...(career.freeAgents ?? []).map(p => p.name),
+    ...(career.retiredNames ?? []), ...(career.releasedNames ?? []), ...(career.goneNames ?? []),
+    ...(career.academy?.prospects ?? []).map(p => p.name),
+  ].map(intakeName));
+  return { rosters, records, blocked };
+}
+
+/** Search can explain an optional class before it arrives, or a missed year.
+ * Never present a second route to bring back a released or retired player. */
+export function historicalArrivalSearch(career: CareerState, matches: (name: string, club: string) => boolean) {
+  const start = career.startYear;
+  if (!start || !supportsHistoricalIntake(career)) return [];
+  const entries = HISTORICAL_INTAKES.filter(([year, club, name]) => year >= start && matches(name, club));
+  if (!entries.length) return [];
+  const { rosters, blocked } = intakeAvailability(career);
+  return entries.flatMap(([season, club, name]) =>
+    !rosters[club] || blocked.has(intakeName(name)) || career.historicalIntake?.joined.includes(name)
+      ? [] : [{ season, club, name }]);
+}
+
+export function historicalClass(career: CareerState) {
+  if (!supportsHistoricalIntake(career)) return [];
+  const year = worldYear(career);
+  const entries = HISTORICAL_INTAKES.filter(row => row[0] === year);
+  if (!entries.length) return [];
+  const { rosters, records, blocked } = intakeAvailability(career);
+  return entries.flatMap(([season, club, name, age, position, nation, rating, ceiling]) => {
+    const joined = career.historicalIntake?.joined.includes(name) === true;
+    if (!rosters[club] || (!joined && blocked.has(intakeName(name)))) return [];
+    const owned = club === career.clubName;
+    const record = records.find(row => row.origin.name === name);
+    const value = customFounderValue(rating, career.eraId, age);
+    const player: CMPlayer = {
+      ...bakedToCMPlayer({ n: name, a: age, p: position, r: rating, v: value }),
+      nation, potential: ceiling, contractYears: 3, worldRosterSince: season - career.startYear!,
+      apps: 0, ratingSum: 0, cleanSheets: 0, seasonYellows: 0, seasonReds: 0,
+    };
+    const wage = wageFor(player);
+    player.wage = wage;
+    const reason = owned && !joined ? (career.squad.length >= 30 ? 'Make room in your 30-player squad.'
+      : wageBill(career) + wage > wageCapOf(career) ? 'Free up space in your wage budget.'
+      : foreignRegistrationRefusal(career, player)) : null;
+    return [{ season, club, name, owned, player, wage, joined, reason, owner: record?.owner }];
+  });
+}
+
+function registerHistoricalPlayer(career: CareerState, entry: ReturnType<typeof historicalClass>[number]): CareerState | null {
+  const held = career.historicalIntake;
+  if (!held?.active || entry.reason || entry.joined || held.joined.includes(entry.name)) return null;
+  const player = { ...entry.player, id: freeSquadId([...career.squad, ...(career.loanedOut ?? []).map(l => l.player)], entry.player.id) };
+  const { club, name } = entry;
+  // Use the same owner snapshot as the reserve intake. The ledger key follows
+  // sales, loans, changes of job, releases and retirement.
+  const result = recordWorldRosterTransfer({ ...career, clubName: club, squad: [player] }, {
+    from: club, to: club, player, kind: 'snapshot', since: player.worldRosterSince,
+  });
+  const signed = result.squad[0];
+  if (!signed.worldRosterKey || worldRosterOwner(result, signed.worldRosterKey) !== club) return null;
+  return {
+    ...career, worldRoster: result.worldRoster,
+    historicalIntake: { ...held, joined: [...held.joined, name] },
+    squad: entry.owned ? [...career.squad, signed] : career.squad,
+  };
+}
+
+function welcomeHistoricalClass(career: CareerState): CareerState {
+  if (!career.historicalIntake?.active || !supportsHistoricalIntake(career)) return career;
+  const entries = historicalClass(career).filter(p => !p.joined);
+  if (!entries.length) return career;
+  let next = career;
+  const news: string[] = [];
+  for (const entry of entries) {
+    if (entry.owned) {
+      news.unshift(`${entry.name} is ready for a contract. Open Historical arrivals in Squad this season.`);
+    } else {
+      const signed = registerHistoricalPlayer(next, entry);
+      if (!signed) continue;
+      next = signed;
+      news.push(`${entry.club} promoted ${entry.name} to the first team.`);
+    }
+  }
+  return news.length ? { ...next, aiHeadlines: [news.join(' '), ...next.aiHeadlines].slice(0, 8) } : next;
+}
+
+function intakeDeskOpen(career: CareerState) {
+  return !career.live && !career.sacked && !career.retired && !career.pendingSummary && !career.wilderness
+    && supportsHistoricalIntake(career);
+}
+
+export function setHistoricalIntake(career: CareerState, active: boolean): CareerState | null {
+  if (!intakeDeskOpen(career) || (career.historicalIntake?.active ?? false) === active
+    || (active && !HISTORICAL_INTAKES.some(([year]) => year >= worldYear(career)))) return null;
+  const next: CareerState = { ...career, historicalIntake: { edition: 1, active, joined: career.historicalIntake?.joined ?? [] } };
+  return active ? welcomeHistoricalClass(next) : next;
+}
+
+export function signHistoricalGraduate(career: CareerState, name: string): CareerState | null {
+  if (!intakeDeskOpen(career) || !career.historicalIntake?.active) return null;
+  const entry = historicalClass(career).find(row => row.name === name && row.owned);
+  if (!entry) return null;
+  const signed = registerHistoricalPlayer(career, entry);
+  return signed && { ...signed, aiHeadlines: [`${name} has signed a three-year deal at ${career.clubName}.`, ...signed.aiHeadlines].slice(0, 8) };
+}
+
 /** "2031-32", for anywhere a season number is shown. */
 export function worldSeasonLabel(career: CareerState): string {
   return seasonLabel(worldYear(career));
@@ -9911,8 +10307,36 @@ export function ensureContracts(state: CareerState): void {
   if (state.wageCap === undefined) state.wageCap = wageCapFrom(wageBill(state));
 }
 
+/** The minor limit follows the governing body’s Regulations on the Status and Transfer of Players, article 18(2) (FIFA.com). The modern
+ * Premier League allows longer deals, as recorded in the verified opening terms. */
+export function contractLengthOptions(career: CareerState, age: number, yearsRemaining = 0): number[] {
+  const longPremierDeal = age >= 18 && age <= 23 && !isHistoricEra(career.eraId)
+    && summerForecastLeague(career).id === 'premier';
+  const max = age < 18 ? 3 : longPremierDeal ? 8 : MAX_TERMS_YEARS;
+  return negotiableLengths(age, yearsRemaining).filter(years => years <= max);
+}
+
+/** Extended offers are a game option in existing careers. They cost more up front
+ * and never change the remaining term of a contract simply by opening a save. */
+export function negotiableLengths(age: number, yearsRemaining = 0): number[] {
+  if (!Number.isSafeInteger(age) || age <= 0 || !Number.isSafeInteger(yearsRemaining) || yearsRemaining < 0) return [];
+  const max = age < 18 ? 3 : 10;
+  const min = Math.max(MIN_TERMS_YEARS, yearsRemaining + 1);
+  return Array.from({ length: Math.max(0, max - min + 1) }, (_, index) => min + index);
+}
+
+function defaultSigningYears(age: number): number {
+  return age < 18 ? 3 : age >= 31 ? 2 : 4;
+}
+
+/** Removing an exit clause at full price must not truncate a running contract. */
+function defaultRenewalYears(p: CMPlayer): number {
+  const desired = p.age < 18 ? 3 : p.age >= 29 ? 2 : 4;
+  return p.releaseClause ? Math.min(p.age < 18 ? 3 : 10, Math.max(desired, p.contractYears ?? 0)) : desired;
+}
+
 /** What he wants to sign again: longer and dearer the better he is. */
-export function renewalTerms(p: CMPlayer): { years: number; wage: number; fee: number } {
+export function renewalTerms(p: CMPlayer, years = defaultRenewalYears(p)): { years: number; wage: number; fee: number } {
   const current = p.wage ?? wageFor(p);
   const market = wageFor(p);
   // A player in form and in his prime knows it. An over-30 takes what he can.
@@ -9928,7 +10352,6 @@ export function renewalTerms(p: CMPlayer): { years: number; wage: number; fee: n
      Liverpool in season four and no player aged thirty two or over could be
      kept by ANY club under ANY circumstances. Two years here means one year
      signed is one year played, which is what the screen has always implied. */
-  const years = p.age >= 32 ? 2 : p.age >= 29 ? 2 : 4;
   // Signing on fee, out of the transfer budget, in millions.
   const fee = Math.max(0.1, Math.round(wage * years * 0.045 * 10) / 10);
   return { years, wage, fee };
@@ -9947,8 +10370,8 @@ export function renewalTerms(p: CMPlayer): { years: number; wage: number; fee: n
    the only way to delete it is a full-price plain renewal. */
 
 /** The clause deal on the table: cheaper wage, and the exit door number. */
-export function renewalTermsWithClause(p: CMPlayer): { years: number; wage: number; fee: number; clause: number } {
-  const base = renewalTerms(p);
+export function renewalTermsWithClause(p: CMPlayer, years?: number): { years: number; wage: number; fee: number; clause: number } {
+  const base = renewalTerms(p, years);
   const wage = Math.max(1, Math.round(base.wage * 0.88));
   const fee = Math.max(0.1, Math.round(wage * base.years * 0.045 * 10) / 10);
   const clause = Math.max(0.5, Math.round(sellValue(p) * 1.5 * 10) / 10);
@@ -10008,14 +10431,29 @@ export function relegationRenewalLocked(career: CareerState, p: CMPlayer): boole
     && confirmedRelegation(career, summerForecastLeague(career).id);
 }
 
-export function relegationRenewalTerms(career: CareerState, playerId: string) {
+export function renewalBlock(career: CareerState, player: CMPlayer): string | null {
+  if (player.onLoan) return 'His parent club controls this contract.';
+  if (career.sacked || career.retired || career.wilderness || career.live) return 'Return to an active club between matches.';
+  if (relegationRenewalLocked(career, player)) return 'Relegation terms are locked through the summer deadline.';
+  if (career.incomingBids?.some(bid => bid.playerId === player.id && bid.clauseMet)) return 'A club has met the exit clause.';
+  return null;
+}
+
+export function renewalLengthOptions(career: CareerState, player: CMPlayer): number[] {
+  if (renewalBlock(career, player)) return [];
+  const remaining = player.openingContract?.status === 'undisclosed' ? 0 : player.contractYears ?? 0;
+  return negotiableLengths(player.age, remaining);
+}
+
+export function relegationRenewalTerms(career: CareerState, playerId: string, years?: number) {
   const p = dealHolder(career, playerId);
-  if (!p || p.onLoan || p.isYouth || career.sacked || career.retired || career.wilderness || career.live
+  if (!p || p.isYouth || renewalBlock(career, p)
+    || (years === undefined && (p.contractYears ?? 0) > MAX_TERMS_YEARS)
     || (career.loanedOut?.filter(loan => loan.player.id === playerId).length ?? 0) + career.squad.filter(man => man.id === playerId).length !== 1
-    || career.pendingSummary || regulationLeagueFinished(career) || activeRelegationExit(career, p) !== null
-    || career.incomingBids?.some(b => b.playerId === playerId && b.clauseMet)
+    || career.pendingSummary || regulationLeagueFinished(career)
     || isHistoricEra(career.eraId) || !PYRAMIDS.some(pair => pair.top === summerForecastLeague(career).id)) return null;
-  const terms = renewalTerms(p);
+  if (years !== undefined && !renewalLengthOptions(career, p).includes(years)) return null;
+  const terms = renewalTerms(p, years);
   const relegatedWage = Math.max(1, Math.round(terms.wage * 0.75));
   const value = sellValue(p);
   const exitFee = Math.round(value * 0.8 * 10) / 10;
@@ -10024,9 +10462,15 @@ export function relegationRenewalTerms(career: CareerState, playerId: string) {
 }
 
 function signRenewal(career: CareerState, p: CMPlayer, terms: ReturnType<typeof renewalTerms>, releaseClause?: number,
-  rider?: CMPlayer['relegationTerms']): CareerState | null {
-  if (p.onLoan || terms.fee > career.budget || relegationRenewalLocked(career, p)
-    || p.openingContract?.status === 'verified' && terms.years <= (p.contractYears ?? 0)) return null;
+  rider?: CMPlayer['relegationTerms'], selected = false): CareerState | null {
+  // An older shortcut with no selected length cannot reset an extended contract.
+  // Buying out a clause at full price can retain the same expiry.
+  const remaining = p.contractYears ?? 0;
+  const removingClause = !!p.releaseClause && releaseClause === undefined && !rider;
+  if (remaining > MAX_TERMS_YEARS && terms.years <= remaining
+    && !(removingClause && terms.years === remaining)) return null;
+  if (renewalBlock(career, p) || terms.fee > career.budget
+    || (p.openingContract?.status === 'verified' && terms.years <= (p.contractYears ?? 0))) return null;
   const state = {
     ...career,
     budget: Math.round((career.budget - terms.fee) * 10) / 10,
@@ -10039,7 +10483,7 @@ function signRenewal(career: CareerState, p: CMPlayer, terms: ReturnType<typeof 
     }),
   };
   // Keep the signed contract with its registered club when the manager changes jobs.
-  if ((rider || p.relegationTerms || p.openingContract) && livingWorldOf(state)) {
+  if ((selected || rider || p.relegationTerms || p.openingContract || terms.years > MAX_TERMS_YEARS) && livingWorldOf(state)) {
     const player = dealHolder(state, p.id)!;
     const source = actualRosterTransferSource(state, player, state.clubName);
     if (source) return recordWorldRosterTransfer(state, { player, from: state.clubName, to: state.clubName, kind: 'snapshot', ...source });
@@ -10047,8 +10491,8 @@ function signRenewal(career: CareerState, p: CMPlayer, terms: ReturnType<typeof 
   return state;
 }
 
-export function renewContractWithRelegationTerms(career: CareerState, playerId: string): CareerState | null {
-  const terms = relegationRenewalTerms(career, playerId);
+export function renewContractWithRelegationTerms(career: CareerState, playerId: string, years?: number): CareerState | null {
+  const terms = relegationRenewalTerms(career, playerId, years);
   const p = dealHolder(career, playerId);
   if (!terms || !p) return null;
   return signRenewal(career, p, terms, undefined, { club: career.clubName, relegatedWage: terms.relegatedWage, exitFee: terms.exitFee });
@@ -10057,18 +10501,19 @@ export function renewContractWithRelegationTerms(career: CareerState, playerId: 
 /** Sign him again. Costs the fee up front and resets his deal. A plain
     renewal DELETES any release clause he carried: that is the counter-move
     once his value has grown past the number, and it costs full wage. */
-export function renewContract(career: CareerState, playerId: string): CareerState | null {
+export function renewContract(career: CareerState, playerId: string, years?: number): CareerState | null {
   const p = dealHolder(career, playerId);
-  return p ? signRenewal(career, p, renewalTerms(p)) : null;
+  if (!p || (years !== undefined && !renewalLengthOptions(career, p).includes(years))) return null;
+  return signRenewal(career, p, renewalTerms(p, years), undefined, undefined, years !== undefined);
 }
 
 /** Sign him again WITH the clause: the discounted wage, and the exit door
     written into the deal at 1.5x today's sell value. */
-export function renewContractWithClause(career: CareerState, playerId: string): CareerState | null {
+export function renewContractWithClause(career: CareerState, playerId: string, years?: number): CareerState | null {
   const p = dealHolder(career, playerId);
-  if (!p) return null;
-  const terms = renewalTermsWithClause(p);
-  return signRenewal(career, p, terms, terms.clause);
+  if (!p || (years !== undefined && !renewalLengthOptions(career, p).includes(years))) return null;
+  const terms = renewalTermsWithClause(p, years);
+  return signRenewal(career, p, terms, terms.clause, undefined, years !== undefined);
 }
 
 function contractExpiresThisSummer(p: CMPlayer): boolean {
@@ -10606,6 +11051,7 @@ const TALK_STALE_DRAG = 0.35;
 /* ---------------- the press room ---------------- */
 
 export type PressQuestionKind =
+  | 'trophy' | 'cupExit' | 'cupTie' | 'turnaround'
   | 'slump' | 'roll' | 'dropped' | 'bid' | 'derby' | 'boardHeat' | 'request' | 'bigGame';
 
 /** One thing you can say back, and everything it costs and buys. */
@@ -10904,7 +11350,7 @@ function leagueCoachWinner(state: CareerState, table: TableRow[]): LeagueCoachAw
   const expectedMatches = 2 * (table.length - 1);
   if (!book || book.season !== state.season || book.league !== league.id || state.week < state.calendar.length
     || expectedMatches < 2 || !table.every(row => row.w + row.d + row.l === expectedMatches)) return undefined;
-  let winner: LeagueCoachAward | undefined;
+  const standings: LeagueCoachStanding[] = [];
   for (const [index, result] of table.entries()) {
     const tracked = book.rows[result.club];
     if (!tracked) continue;
@@ -10913,14 +11359,19 @@ function leagueCoachWinner(state: CareerState, table: TableRow[]): LeagueCoachAw
     const mine = result.club === state.clubName;
     const chair = state.managers?.[result.club];
     if (!mine && (!chair || chair.name !== name || chair.since !== appointment || chair.partial || isRealChair(chair))) continue;
-    if (winner) return winner;
-    winner = {
-      name: mine ? state.manager?.name ?? name : name, club: result.club, league: league.name,
-      position: index + 1, matches: expectedMatches, points: result.pts, goalDifference: gf - ga,
-      ...(mine ? { mine: true } : {}),
-    };
+    const row: LeagueCoachStanding = [
+      mine ? state.manager?.name ?? name : name, result.club, index + 1, won, drawn, result.pts, gf - ga,
+    ];
+    if (mine) row[7] = 1;
+    standings.push(row);
   }
-  return undefined;
+  // A lone tracked coach still has no opponent to beat.
+  if (standings.length < 2) return undefined;
+  const [name, club, position, , , points, goalDifference, mine] = standings[0];
+  return {
+    name, club, league: league.name, position, matches: expectedMatches, points, goalDifference, standings,
+    ...(mine ? { mine: true } : {}),
+  };
 }
 
 /**
@@ -11240,7 +11691,7 @@ const PRESS_SILENCE = 'Nothing on the desk. The press only come when there is so
  * a question that fires every single week whatever the state of the club is the
  * thing that turns this into a chore.
  */
-function buildPressQuestion(state: CareerState, fromWeek?: number): PressQuestion | null {
+function buildPressQuestion(state: CareerState, fromWeek?: number, story?: MatchPressStory): PressQuestion | null {
   /* Round 1331: asked at the whistle, the question is about the match AFTER the one just played
      (fromWeek), never the one that has just finished. Without it, the old read. */
   const fx = fromWeek === undefined ? nextFixture(state) : nextFixtureFrom(state, fromWeek);
@@ -11250,6 +11701,9 @@ function buildPressQuestion(state: CareerState, fromWeek?: number): PressQuestio
     pressSeq += 1;
     return { ...q, id: `pq-${state.season}-${state.week}-${pressSeq}` };
   };
+
+  const reaction = story && matchPressQuestion(story);
+  if (reaction) return mk(reaction);
 
   /* 1. Somebody has put it in writing. Loudest story in the building. */
   const wantsOut = senior.filter(p => p.wantsOut).sort((a, b) => b.rating - a.rating)[0];
@@ -11402,7 +11856,7 @@ function buildPressQuestion(state: CareerState, fromWeek?: number): PressQuestio
   if (last5.length >= 4 && wins >= 4) {
     return mk({
       kind: 'roll',
-      text: `${wins} wins on the bounce. How far can this side go?`,
+      text: `${wins} wins in your last ${last5.length}. How far can this side go?`,
       options: [
         {
           label: 'We will take some stopping', squad: 1.5, subject: 0, board: 0.5, mood: 3.5, fire: 2.2,
@@ -11452,14 +11906,17 @@ function buildPressQuestion(state: CareerState, fromWeek?: number): PressQuestio
  * Roll a question onto the desk, if there is one worth asking and they have not
  * had you in front of a microphone too recently.
  */
-function maybeAskPress(state: CareerState, fromWeek?: number): void {
+function maybeAskPress(state: CareerState, fromWeek?: number, story?: MatchPressStory): void {
   const press = state.press;
   if (!press) return;
+  // A trophy or elimination takes the front page immediately. Retire an older
+  // question without charging the manager for leaving it unanswered.
+  const breaking = !!story?.trophy || story?.cup === 'out';
   /* A story has a shelf life. A question nobody ever answered stops being a
      question after a few weeks rather than sitting on the desk for twenty
      seasons, and it costs nothing to let it go, because a manager who never
      wants to do this is allowed to never do it. */
-  if (press.pending) {
+  if (press.pending && !breaking) {
     if (state.week - press.lastWeek > 4) {
       press.pending = null;
       press.ducked += 1;
@@ -11471,8 +11928,8 @@ function maybeAskPress(state: CareerState, fromWeek?: number): void {
     }
     return;
   }
-  if (state.week - press.lastWeek < PRESS_GAP) return;
-  const q = buildPressQuestion(state, fromWeek);
+  if (!breaking && state.week - press.lastWeek < PRESS_GAP) return;
+  const q = buildPressQuestion(state, fromWeek, story);
   if (!q) return;
   press.pending = q;
   press.lastWeek = state.week;
@@ -11545,13 +12002,44 @@ export function duckPress(career: CareerState): CareerState {
 /** The line for the press room tile on the hub. */
 export function pressHeadline(career: CareerState): string {
   const press = pressOf(career);
+  if (press.pending?.kind === 'trophy') return 'Trophy interview';
+  if (press.pending?.kind === 'cupExit') return 'Cup exit';
+  if (press.pending?.kind === 'cupTie') return 'Cup reaction';
+  if (press.pending?.kind === 'turnaround') return 'Second-half reaction';
   if (press.pending) return 'They want a word';
   return pressMoodLabel(press.mood);
 }
 
 export { PRESS_SILENCE };
 
-/** What we bank when selling: 90% of real value (youth products fetch less). */
+function recentGrades(p: CMPlayer): number[] {
+  const grades = p.recentGrades;
+  return Array.isArray(grades) && grades.length <= 5
+    && grades.every(n => Number.isInteger(n) && n >= 45 && n <= 100) ? grades : [];
+}
+
+/** A run of games changes match sharpness and what buyers will pay today.
+ * Keep this separate from trained OVR, potential, wages and the saved value.
+ * An average of 6.6 is neutral. Give the first three to five games a sliding weight. */
+export function playerFormImpact(p: CMPlayer) {
+  const grades = recentGrades(p);
+  const mean = grades.length ? grades.reduce((sum, grade) => sum + grade, 0) / grades.length : 66;
+  const trend = grades.length >= 3 ? (mean - 66) * grades.length / 5 : 0;
+  const shift = Math.sign(trend) * Math.min(2, Math.round(Math.abs(trend) / 6));
+  const matchOvr = clamp(p.rating + shift, 40, 99);
+  return { grades, matchOvr, valuePercent: clamp(Math.round(trend * 2), -25, 30) };
+}
+
+function matchFormSnapshot(p: CMPlayer): MatchFormSnapshot {
+  const { matchOvr, valuePercent } = playerFormImpact(p);
+  return { base: p.rating, matchOvr, valuePercent, sale: p.onLoan ? null : sellValue(p) };
+}
+
+export function matchOvr(p: CMPlayer): number {
+  return p.recentGrades ? playerFormImpact(p).matchOvr : p.rating;
+}
+
+/** Sale estimate after current form and contract discounts. */
 export function sellValue(p: CMPlayer): number {
   // Round 105: a year left and everyone knows they can wait and get him for
   // nothing, so the fee collapses. This is the cost of letting a deal run.
@@ -11559,14 +12047,15 @@ export function sellValue(p: CMPlayer): number {
   // Round 127: and a man who has publicly asked to leave is a man every
   // sporting director in Europe knows you have to sell. They bid accordingly.
   const wantsOut = p.wantsOut ? 0.82 : 1;
+  const form = 1 + playerFormImpact(p).valuePercent / 100;
   if (p.value !== undefined) {
     /* Round 640: a founder of a club founded above what its money buys sells
        at his value times his sale ratio (founderSaleRatio). */
     const worth = p.founderSaleRatio !== undefined ? p.value * p.founderSaleRatio : p.value;
-    return Math.max(0.3, Math.round(worth * 0.9 * runDown * wantsOut * 10) / 10);
+    return Math.max(0.3, Math.round(worth * 0.9 * runDown * wantsOut * form * 10) / 10);
   }
   const youthF = p.isYouth ? 0.4 : 1;
-  return Math.max(1, Math.round(baseValue(p.rating, p.age) * 0.9 * youthF * runDown * wantsOut));
+  return Math.max(1, Math.round(baseValue(p.rating, p.age) * 0.9 * youthF * runDown * wantsOut * form));
 }
 
 const MARKET_BASE_CACHE = new Map<string, MarketPlayer[]>();
@@ -11758,6 +12247,30 @@ export function signingRefusal(career: CareerState, mp: MarketPlayer, fee: numbe
 /** Round 634 review: the four ways a market card can be pressed. */
 export type MarketDoor = 'buy' | 'clause' | 'loan' | 'talk';
 
+/** A scout's estimate based on the game's club tiers and the target's rating. */
+export function transferApproach(career: CareerState, mp: MarketPlayer) {
+  const rival = primaryTransferRivals(career.clubName, mp.club);
+  const protectedPlayer = prizedYoungPlayer(mp);
+  const buyingTier = eraClubDefFor(career.clubName, career.eraId, career).tier;
+  const sellingTier = eraClubDefFor(mp.club, career.eraId, career).tier;
+  const step = buyingTier - sellingTier;
+  const reluctant = step > 0 && mp.rating >= 79;
+  const preferred = step < 0;
+  const refusal = rival && protectedPlayer ? `${mp.club} are keeping this young star. They refuse bids from primary rivals.` : null;
+  const askingFee = protectedPlayer ? protectedTransferAsk(mp) : mp.price;
+  return {
+    askingFee,
+    minimumFee: rival || protectedPlayer ? askingFee : undefined,
+    refusal,
+    sellerReason: refusal ?? (protectedPlayer ? 'The club wants a premium for a leading young player.'
+      : rival ? 'Primary rivals must meet the club’s listed fee.' : null),
+    attitude: reluctant ? 'Reluctant to move' : preferred ? 'Interested in moving' : 'Open to talks',
+    wageReason: reluctant ? 'The scout expects higher wages for a step down in club stature.'
+      : preferred ? 'The scout expects lower wage demands for a step up in club stature.' : null,
+    wageFactor: reluctant ? (step > 1 ? 1.22 : 1.15) : preferred ? 0.95 : 1,
+  };
+}
+
 /**
  * Round 634 review: why pressing this door on this card would do nothing, or
  * null when it would go through. Mirrors buyPlayer, payClause, loanIn and
@@ -11765,10 +12278,13 @@ export type MarketDoor = 'buy' | 'clause' | 'loan' | 'talk';
  * scripts/simClubManagerSaveSize.mjs holds the four to agreement, so a press
  * that is refused always has a reason on screen instead of a dead button.
  */
-export function doorRefusal(career: CareerState, mp: MarketPlayer, door: MarketDoor): string | null {
+export function doorRefusal(career: CareerState, mp: MarketPlayer, door: MarketDoor, applyMarketStance = true): string | null {
   const registration = openingLoanRefusal(career, mp.name) ?? openingDepartureRefusal(career, mp) ?? reserveTransferRefusal(career, mp);
   if (registration) return registration;
-  if (door === 'buy') return signingRefusal(career, mp, mp.price);
+  if (door === 'buy') {
+    const approach = transferApproach(career, mp);
+    return approach.refusal ?? signingRefusal(career, mp, approach.askingFee);
+  }
   if (door === 'clause') {
     const clause = releaseClauseOf(mp, career.season);
     if (clause === null) return `${mp.name} has no release clause.`;
@@ -11790,15 +12306,18 @@ export function doorRefusal(career: CareerState, mp: MarketPlayer, door: MarketD
   if (releasedByYouNames(career).has(mp.name)) return `You released ${mp.name}. He will not sign for you again.`;
   const away = (career.loanedOut ?? []).find(l => sameManNearAge(l.player, mp));
   if (away) return `${mp.name} is already yours, out on loan at ${away.club}. Bring him back from the loan desk instead.`;
-  return joinedThisSeasonRefusal(career, mp) ?? foreignRegistrationRefusal(career, mp);
+  return joinedThisSeasonRefusal(career, mp) ?? foreignRegistrationRefusal(career, mp)
+    ?? (applyMarketStance ? transferApproach(career, mp).refusal : null);
 }
+
+type SigningTerms = PersonalTerms & { releasePrice?: number };
 
 function completeSigning(
   career: CareerState,
   mp: MarketPlayer,
   fee: number,
   loan = false,
-  terms?: PersonalTerms,
+  terms?: SigningTerms,
   loanTerms?: LoanTerms,
 ): CareerState | null {
   if (signingRefusal(career, mp, fee) !== null) return null;
@@ -11811,7 +12330,7 @@ function completeSigning(
     }
   }
   const reserve = reserveRecord(career, mp.worldRosterKey)?.player.openingReserve;
-  const player: CMPlayer = {
+  const player = withVerifiedBarcelonaPositions({
     ...(reserve ? { openingReserve: { birthDate: reserve.birthDate, kind: reserve.kind, calledUp: true } } : {}),
     /* Round 567: unique inside THIS squad, see freeSquadId. Two real players
        whose names slug to one string are both signable and stay two men. */
@@ -11833,13 +12352,14 @@ function completeSigning(
     /* Round 1520: a made up man keeps his mark and his country whatever world he was bought in (before the round
        a career with no world seed bought him unmarked). */
     ...(mp.generated ? { generated: true, ...(mp.nation ? { nation: mp.nation } : {}) } : {}),
+    ...(!mp.generated && mp.nation && career.historicalIntake && mp.worldRosterKey ? { nation: mp.nation } : {}),
     /* Round 1600: a man I buy keeps the level his row carried (critic correction 7: his ceiling reads it). */
     ...(mp.lv === undefined ? {} : { lv: mp.lv }),
     onLoan: loan || undefined,
     // Round 105: a signing arrives on a real deal.
-    contractYears: loan ? 1 : (terms ? terms.years : (mp.age >= 31 ? 2 : 4)),
+    contractYears: loan ? 1 : (terms?.years ?? defaultSigningYears(mp.age)),
     wage: 0,
-  };
+  }, career.eraId, mp.club, yearsOn(career));
   Object.assign(player, incomingRivalInjury(career, player, undefined, mp.club));
   player.wage = terms ? terms.wage : wageFor(player);
   if (terms && !loan) {
@@ -11848,6 +12368,7 @@ function completeSigning(
        back on it and the weekly morale swing all pick it up with no new
        machinery at all. */
     player.role = terms.role;
+    if (terms.releasePrice !== undefined) player.releaseClause = terms.releasePrice;
     player.signedTerms = { years: terms.years, wage: terms.wage, role: terms.role, season: career.season };
   }
   if (loan) {
@@ -11877,7 +12398,8 @@ function completeSigning(
 
 /** Returns the new state, or null if the deal is not allowed. */
 export function buyPlayer(career: CareerState, mp: MarketPlayer): CareerState | null {
-  return completeSigning(career, mp, mp.price);
+  const approach = transferApproach(career, mp);
+  return approach.refusal ? null : completeSigning(career, mp, approach.askingFee);
 }
 
 /**
@@ -11885,25 +12407,48 @@ export function buyPlayer(career: CareerState, mp: MarketPlayer): CareerState | 
  * and season so the market stays stable across renders. Pay it and the deal
  * is instant, no negotiation, no bidding war.
  */
-export function releaseClauseOf(mp: MarketPlayer, season: number): number | null {
+export function buyoutPackage(mp: MarketPlayer, season: number) {
   const s = `${mp.name}:${season}`;
   let h = 0;
   for (let i = 0; i < s.length; i++) h = ((h * 31) + s.charCodeAt(i)) >>> 0;
   if (h % 100 >= 35) return null;
   const mult = 1.5 + ((h >>> 8) % 100) / 100;
   const base = mp.value ?? mp.price;
-  /* Round 1501: never under the card's own price. On Normal a clause is always above it (1.5 times the value
-     or more, against a price of at most 1.25 times), so this changes nothing there; on Hard and Legend the
-     card carries the marked price, and a clause must not become the cheaper door round the mark. */
-  return Math.max(1, Math.round(base * mult * 10) / 10, mp.price);
+  // Some young players have outgrown an older clause. Their signing bonus
+  // absorbs the gap to the ask. Preserve the difficulty-adjusted gross floor.
+  if (h % 100 < 5 && mp.age >= 18 && mp.age <= 25 && base >= 5) {
+    const fee = Math.round(base * 0.8 * 10) / 10;
+    const total = Math.max(mp.price, Math.round(base * 1.05 * 10) / 10);
+    const bonus = Math.round((total - fee) * 10) / 10;
+    return { fee, bonus, total };
+  }
+  const fee = Math.max(1, Math.round(base * mult * 10) / 10, mp.price);
+  return { fee, bonus: 0, total: fee };
+}
+
+/** Total cash needed to exercise the clause, including the player's bonus. */
+export function releaseClauseOf(mp: MarketPlayer, season: number): number | null {
+  return buyoutPackage(mp, season)?.total ?? null;
+}
+
+/** Keep seller proceeds separate from player compensation on the finance desk. */
+function chargeSigningBonus(signed: CareerState, name: string, bonus: number): void {
+  if (bonus <= 0) return;
+  signed.budget = Math.round((signed.budget - bonus) * 10) / 10;
+  const last = signed.seasonSignings[signed.seasonSignings.length - 1];
+  if (last?.dir === 'in' && last.name === name) {
+    signed.seasonSignings = [...signed.seasonSignings.slice(0, -1), { ...last, bonus }];
+  }
 }
 
 /** Pay the release clause: instant signing at the clause price. */
 export function payClause(career: CareerState, mp: MarketPlayer): CareerState | null {
-  const clause = releaseClauseOf(mp, career.season);
-  if (clause === null) return null;
-  const state = completeSigning(career, mp, clause);
-  if (state) state.negotiation = null;
+  const quote = buyoutPackage(mp, career.season);
+  if (!quote || quote.total > career.budget) return null;
+  const state = completeSigning(career, mp, quote.fee);
+  if (!state) return null;
+  state.negotiation = null;
+  chargeSigningBonus(state, mp.name, quote.bonus);
   return state;
 }
 
@@ -11963,7 +12508,7 @@ export function exerciseLoanOption(career: CareerState, playerId: string): Caree
     loanFrom: undefined,
     loanOptionFee: undefined,
     loanBreakFee: undefined,
-    contractYears: p.age >= 31 ? 2 : 4,
+    contractYears: defaultSigningYears(p.age),
     wage: wageFor(p),
   };
   const state: CareerState = {
@@ -12491,6 +13036,14 @@ export function answerMessage(career: CareerState, messageId: string, optionIdx:
   if (!msg || msg.resolved) return career;
   const opt = msg.options[optionIdx];
   if (!opt) return career;
+  // A final-year reminder may still be in the inbox after a different deal was signed.
+  if (opt.effect === 'renewDeal' || opt.effect === 'letItRun') {
+    const player = career.squad.find(p => p.id === msg.playerId);
+    const reason = !player || !contractExpiresThisSummer(player)
+      ? 'That offer has expired. The current contract stays in place.'
+      : renewalBlock(career, player);
+    if (reason) return { ...career, inbox: inbox.map(m => m.id === messageId ? { ...m, resolved: reason } : m) };
+  }
 
   let squad = career.squad;
   let budget = career.budget;
@@ -12701,12 +13254,12 @@ const SELLER_COUNTER = [
 ];
 
 /** Open a negotiation for a market player. One live deal at a time. */
-export function startNegotiation(career: CareerState, mp: MarketPlayer): CareerState | null {
+export function startNegotiation(career: CareerState, mp: MarketPlayer, applyMarketStance = true): CareerState | null {
   /* Round 634 review: the same checks as before (window, an open deal, a full
      squad, him already here, a club gone cold) plus a man you released or have
      out on loan, all in doorRefusal so the screen can say which. No draw
      happens before this line, so a seeded run is unchanged. */
-  if (doorRefusal(career, mp, 'talk') !== null) return null;
+  if (doorRefusal(career, mp, 'talk', applyMarketStance) !== null) return null;
   /* Round 513: the Negotiation tree talks the seller's premium down, floored
      at the 1.02 of value the shipped engine already guaranteed, so the ask
      never drops below what the man is worth. One draw from Math.random either
@@ -12716,7 +13269,8 @@ export function startNegotiation(career: CareerState, mp: MarketPlayer): CareerS
      floor of 1.02 of value, so the ask can never drop below what he is worth,
      and both are the identity at their defaults. */
   const premium = (0.02 + Math.random() * 0.13) * askPremiumScale(career);
-  const theirAsk = Math.round(mp.price * (1 + Math.max(0.02, premium - askEdge(career))) * 10) / 10;
+  const approach = applyMarketStance ? transferApproach(career, mp) : null;
+  const theirAsk = Math.round((approach?.askingFee ?? mp.price) * (1 + Math.max(0.02, premium - askEdge(career))) * 10) / 10;
   return {
     ...career,
     negotiation: {
@@ -12736,6 +13290,8 @@ export function startNegotiation(career: CareerState, mp: MarketPlayer): CareerS
       patience: Math.max(PATIENCE_FLOOR, OPENING_PATIENCE_MIN + ri(0, OPENING_PATIENCE_SPREAD) + patienceDelta(career)),
       myOffer: null,
       theirAsk,
+      ...(approach?.minimumFee === undefined ? {} : { sellerMinimum: approach.minimumFee }),
+      ...(approach && approach.wageFactor !== 1 ? { wageStance: approach.wageFactor } : {}),
       status: 'open',
       phase: 'fee',
       rivalBidder: null,
@@ -12774,6 +13330,16 @@ function guaranteedTerms(extras: DealExtras | undefined) {
 function instalmentOfferAllowed(career: CareerState, seller: string, cash: number, extras?: DealExtras): boolean {
   return extras?.guaranteedNextSummer === undefined || (!!guaranteedTerms(extras) && canBookTransferInstalment(career)
     && Number.isFinite(cash) && cash >= 0 && typeof seller === 'string' && !!seller.trim() && seller !== career.clubName);
+}
+
+export function transferOfferVerdict(neg: Pick<Negotiation, 'sellerMinimum' | 'theirAsk'>, packageValue: number) {
+  const verdict = offerVerdict(packageValue, neg.theirAsk);
+  return verdict === 'agreed' && packageValue < (neg.sellerMinimum ?? 0) ? 'counter' : verdict;
+}
+
+export function transferOfferCloseness(neg: Pick<Negotiation, 'sellerMinimum' | 'theirAsk'>, packageValue: number): number {
+  const closeness = dealCloseness(packageValue, neg.theirAsk);
+  return packageValue < (neg.sellerMinimum ?? 0) ? Math.min(closeness, 99) : closeness;
 }
 
 /**
@@ -12823,7 +13389,7 @@ export function makeOffer(career: CareerState, amount: number, extras?: DealExtr
 
   // A restored bid can predate the price checks. Continue with the manager's offer if it cannot close.
   const bidder = next.rivalBidder ? aiBidderClub(career, next.rivalBidder) : undefined;
-  if (next.rivalBidder && next.rivalOffer !== null && !aiTransferPriceAllowed(next.player, bidder, next.rivalOffer)) {
+  if (next.rivalBidder && next.rivalOffer !== null && !rivalMayBid(career, next.player, bidder, next.rivalOffer)) {
     next.rivalBidder = null;
     next.rivalOffer = null;
   }
@@ -12851,8 +13417,8 @@ export function makeOffer(career: CareerState, amount: number, extras?: DealExtr
   /* Round 506: one verdict function, four answers, shared with the screen so
      the meter you watched while typing cannot disagree with what happens when
      you press send. The agree line at 0.97 is Round 161's and has not moved. */
-  const verdict = offerVerdict(packageValue, next.theirAsk);
-  next.lastCloseness = dealCloseness(packageValue, next.theirAsk);
+  const verdict = transferOfferVerdict(next, packageValue);
+  next.lastCloseness = transferOfferCloseness(next, packageValue);
 
   /* His "extreme lowballs can end talks entirely". Under 0.55 of the ask they
      do not counter, do not take another call, and he goes cold for the window.
@@ -12878,7 +13444,7 @@ export function makeOffer(career: CareerState, amount: number, extras?: DealExtr
     next.agreedFee = amount;
     next.agreedExtras = extras && (extras.addOn || extras.sellOnPct || extras.swapId) ? { ...extras } : undefined;
     next.terms = {
-      want: askingTerms(next.player),
+      want: askingTerms(next.player, next.wageStance),
       offer: null,
       patience: 3,
       note: `${next.player.club} will do business at ${money(amount)}. Now he has to want to come.`,
@@ -12916,17 +13482,21 @@ export function makeOffer(career: CareerState, amount: number, extras?: DealExtr
      its own. See the note on ASK_CONVERGENCE for the arithmetic and section 3
      of simClubManagerDeals for the measurement. */
   next.theirAsk = Math.max(
-    Math.round(packageValue * 1.02 * 10) / 10,
+    next.sellerMinimum ?? 0,
+    Math.min(next.theirAsk, Math.round(packageValue * 1.02 * 10) / 10),
     Math.round((next.theirAsk - (next.theirAsk - packageValue) * ASK_CONVERGENCE) * 10) / 10,
   );
   next.note = pick(SELLER_COUNTER);
+  if (next.sellerMinimum !== undefined && packageValue < next.sellerMinimum) {
+    next.note = `${next.player.club} require a package worth at least ${money(next.sellerMinimum, career)}.`;
+  }
 
   // Rival bidder logic.
   if (next.rivalBidder && next.rivalOffer !== null) {
     // I beat their number: they either quit or raise.
     const exits = Math.random() < 0.5 || next.rivalOffer >= (next.player.value ?? next.player.price) * 1.6;
     const raise = exits ? null : Math.round(packageValue * (1.05 + Math.random() * 0.07) * 10) / 10;
-    if (raise === null || !aiTransferPriceAllowed(next.player, bidder, raise)) {
+    if (raise === null || !rivalMayBid(career, next.player, bidder, raise)) {
       next.note = `${next.rivalBidder} pulled out. It is your deal to finish.`;
       next.rivalBidder = null;
       next.rivalOffer = null;
@@ -12939,7 +13509,7 @@ export function makeOffer(career: CareerState, amount: number, extras?: DealExtr
       .filter(club => club.name !== career.clubName && club.name !== next.player.club);
     const buyer = pick(spenders);
     const fee = Math.round(packageValue * (1.06 + Math.random() * 0.1) * 10) / 10;
-    if (aiTransferPriceAllowed(next.player, buyer, fee)) {
+    if (rivalMayBid(career, next.player, buyer, fee)) {
       next.rivalBidder = buyer.name;
       next.rivalOffer = fee;
       next.note = `${buyer.name} just entered the race at ${money(fee)}. Bidding war.`;
@@ -12968,7 +13538,8 @@ export function offerTerms(career: CareerState, offer: PersonalTerms): CareerSta
   let neg = career.negotiation;
   if (!neg || neg.status !== 'open' || neg.phase !== 'terms' || !neg.terms) return null;
   if (career.transferWindow === null) return null;
-  const talk = neg.terms;
+  const quotedPlayer = neg.player;
+  const previousTalk = neg.terms;
   let buyback: BuybackOption | undefined;
   if (neg.buybackId !== undefined) {
     const id = neg.buybackId;
@@ -12977,18 +13548,36 @@ export function offerTerms(career: CareerState, offer: PersonalTerms): CareerSta
     if (!row || !option?.player || neg.player?.worldRosterKey !== row.worldKey || neg.player.name !== row.playerName
       || neg.player.club !== row.buyer || neg.agreedFee !== row.price || neg.agreedExtras !== undefined
       || neg.rivalBidder !== null || neg.rivalOffer !== null || ![offer.wage, offer.bonus, offer.years].every(Number.isFinite) || !ROLE_LADDER.includes(offer.role)) {
-      return { ...career, negotiation: { ...neg, terms: { ...talk, note: option?.refusal ?? 'These buyback terms could not be verified.' } } };
+      return { ...career, negotiation: { ...neg, terms: { ...previousTalk, note: option?.refusal ?? 'These buyback terms could not be verified.' } } };
     }
     buyback = row;
     neg = {...neg, player: option.player};
   }
+  const lengths = negotiableLengths(neg.player.age);
+  if (!lengths.length || ![offer.wage, offer.bonus, offer.years].every(Number.isFinite) || !ROLE_LADDER.includes(offer.role)) return null;
+  const talk = { ...previousTalk, want: eligibleAskingTerms(previousTalk.want, lengths[lengths.length - 1]) };
+  if (!lengths.includes(offer.years)) {
+    return { ...career, negotiation: { ...neg, terms: { ...talk,
+      note: `Choose a contract from ${lengths[0]} to ${lengths[lengths.length - 1]} years for this player.` } } };
+  }
   const clean: PersonalTerms = {
-    years: clamp(Math.round(offer.years), MIN_TERMS_YEARS, MAX_TERMS_YEARS),
+    years: offer.years,
+    ...(offer.grantReleaseClause === true ? { grantReleaseClause: true } : {}),
     wage: Math.max(1, Math.round(offer.wage)),
     bonus: Math.max(0, Math.round(offer.bonus * 10) / 10),
     role: offer.role,
   };
   const fee = neg.agreedFee ?? 0;
+  const bonusFloor = longDealBonusFloor(talk.want, clean.years);
+  if (clean.bonus < bonusFloor) {
+    return { ...career, negotiation: { ...neg, terms: { ...talk, offer: clean,
+      note: `For that length the agent wants at least ${money(bonusFloor, career)} up front.` } } };
+  }
+  const wageFloor = longDealWageFloor(talk.want, clean);
+  if (clean.wage < wageFloor) {
+    return { ...career, negotiation: { ...neg, terms: { ...talk, offer: clean,
+      note: `For that length the agent wants at least ${wageFloor}k a week.` } } };
+  }
   /* The signing bonus comes out of the same transfer budget as the fee, so
      the two are checked together rather than one at a time. */
   if (fee + clean.bonus > career.budget) {
@@ -13004,7 +13593,9 @@ export function offerTerms(career: CareerState, offer: PersonalTerms): CareerSta
   const verdict = termsVerdict(talk.want, clean);
 
   if (verdict === 'agreed') {
-    const signed = settleAgreedDeal(career, neg, clean, buyback);
+    const terms: SigningTerms = clean.grantReleaseClause
+      ? { ...clean, releasePrice: signingReleasePrice(quotedPlayer) } : clean;
+    const signed = settleAgreedDeal(career, neg, terms, buyback);
     /* Round 507 fix: a refusal has to SAY something. This returned null, and
        the hook does `offerTerms(prev, terms) ?? prev`, so the button did
        nothing at all: no note, no patience spent, no explanation, on a screen
@@ -13072,7 +13663,7 @@ export function offerTerms(career: CareerState, offer: PersonalTerms): CareerSta
  * add-ons join the queue, and the signing bonus comes off the budget on top of
  * the fee. Not exported: the only way to reach it is through the terms table.
  */
-function settleAgreedDeal(career: CareerState, neg: Negotiation, terms: PersonalTerms, buyback?: BuybackOption): CareerState | null {
+function settleAgreedDeal(career: CareerState, neg: Negotiation, terms: SigningTerms, buyback?: BuybackOption): CareerState | null {
   const amount = neg.agreedFee ?? 0;
   const extras = neg.agreedExtras;
   if (!instalmentOfferAllowed(career, neg.player.club, amount, extras)) return null;
@@ -13100,23 +13691,7 @@ function settleAgreedDeal(career: CareerState, neg: Negotiation, terms: Personal
     if (worldRosterOwner(signed, buyback.worldKey) !== career.clubName) return null;
     signed.buybackOptions = signed.buybackOptions!.map(row => row.id === buyback.id ? {...row, outcome: 'exercised'} : row);
   }
-  if (terms.bonus > 0) {
-    signed.budget = Math.round((signed.budget - terms.bonus) * 10) / 10;
-    /* Round 507 fix: the signing on fee left the kitty and appeared in no line
-       of the club's books, because the finance desk reads seasonSignings and
-       that row only carried the transfer fee. On a real signing it is not small
-       (wage times years times 0.045), so the projection was understating the
-       season's spend by that much on every deal done at the terms table. It
-       rides on the row as its own field rather than being added to `fee`, since
-       `fee` is what the selling club got and the news feed prints it. */
-    const last = signed.seasonSignings[signed.seasonSignings.length - 1];
-    if (last && last.dir === 'in' && last.name === neg.player.name) {
-      signed.seasonSignings = [
-        ...signed.seasonSignings.slice(0, -1),
-        { ...last, bonus: terms.bonus },
-      ];
-    }
-  }
+  chargeSigningBonus(signed, neg.player.name, terms.bonus);
   if (swap) {
     signed.departedLeagueLines = recordLeagueDeparture(signed, swap);
     signed.squad = signed.squad.filter(p => p.id !== swap.id);
@@ -13150,6 +13725,10 @@ function settleAgreedDeal(career: CareerState, neg: Negotiation, terms: Personal
   if (sellOnPct > 0) bits.push(`a ${sellOnPct} percent sell-on`);
   if (swap) bits.push(`${swap.name} going the other way`);
   bits.push(`${terms.years} years at ${terms.wage}k a week`);
+  if (terms.grantReleaseClause) {
+    const signedPlayer = signed.squad.find(p => p.name === neg.player.name);
+    if (signedPlayer?.releaseClause) bits.push(`release clause of ${money(signedPlayer.releaseClause, career)}`);
+  }
   signed.negotiation = {
     ...neg, status: 'agreed', phase: 'terms',
     note: `Done: ${bits.join(', ')}. Welcome to ${career.clubName}, ${neg.player.name}.`,
@@ -13163,7 +13742,7 @@ export function walkAway(career: CareerState): CareerState {
   if (!neg) return career;
   /* Round 1344 review: the rival takes him only when the ledger records it (the draw comes first, so no draw moves). */
   if (neg.status === 'open' && neg.rivalBidder && neg.rivalOffer !== null && Math.random() < 0.6
-    && aiTransferPriceAllowed(neg.player, aiBidderClub(career, neg.rivalBidder), neg.rivalOffer)
+    && rivalMayBid(career, neg.player, aiBidderClub(career, neg.rivalBidder), neg.rivalOffer)
     && !rivalCloseRefused(career, { mp: neg.player, to: neg.rivalBidder, fee: neg.rivalOffer })) {
     const state: CareerState = {
       ...career,
@@ -13240,7 +13819,7 @@ function availableBuyback(career: CareerState, row: BuybackOption, forSettlement
     price: askingPrice(p.v, p.a), worldRosterKey: row.worldKey, worldRosterSince: p.since, potential: p.potential,
     lv: p.lv, ...(p.g ? {generated: true} : {}), ...listedNation(p, row.buyer, current.eraId) };
   const talks = forSettlement ? {...career, negotiation: null} : career;
-  const refusal = doorRefusal(talks, player, 'talk') ?? signingRefusal(career, player, row.price);
+  const refusal = doorRefusal(talks, player, 'talk', false) ?? signingRefusal(career, player, row.price);
   return refusal ? {status: 'unavailable', refusal} : {status: 'available', refusal: null, player};
 }
 
@@ -13348,9 +13927,9 @@ export function rejectBid(career: CareerState, playerId: string): CareerState {
     const exit = !bid.loan && target ? activeRelegationExit(career, target) : null;
     const meetsExit = exit !== null && higher >= exit;
     const offer = meetsExit ? exit : higher;
-    const listedSale = !bid.loan && (bid.listedSale || (bid.fromListing && target?.transferStatus === 'listed'));
-    const clubs = meetsExit ? buyerPool(career) : listedSale ? actingClubsByLeague(career).flat() : null;
-    const canPay = (name: string) => !clubs || clubs.some(club => club.name === name && club.budget >= offer);
+    const clubs = meetsExit ? buyerPool(career) : actingClubsByLeague(career).flat();
+    const canAfford = incomingBidBudget(career, bids.filter(row => row !== bid));
+    const canPay = (name: string) => clubs.some(club => club.name === name && canAfford(club, offer));
     if (canPay(bid.club)) {
       const improved: IncomingBid = { ...bid, offer, status: 'improved' };
       if (meetsExit) { improved.clauseMet = true; improved.relegationExit = true; }
@@ -13390,7 +13969,22 @@ function actingClubsByLeague(state: CareerState): ClubDef[][] {
 /** The top eight buyers in each league of this save's world. */
 export function buyerPool(state: CareerState): ClubDef[] {
   return actingClubsByLeague(state).flatMap(clubs => clubs.slice(0, 8))
-    .filter(club => club.name !== state.clubName);
+    .filter(club => club.name !== state.clubName && club.name !== state.customClub?.replacedClub);
+}
+
+/** Reserve fees on existing offers and purchases already recorded this season.
+ * A counter replaces its own reservation. Keep amounts in tenths of a million. */
+function incomingBidBudget(career: CareerState, bids: IncomingBid[]) {
+  const spent = new Map<string, number>();
+  for (const transfer of career.transferLog ?? []) {
+    if (transfer.season !== career.season || !Number.isFinite(transfer.fee) || transfer.fee <= 0) continue;
+    spent.set(transfer.to, (spent.get(transfer.to) ?? 0) + Math.round(transfer.fee * 10));
+  }
+  return (club: ClubDef, fee: number) => {
+    const reserved = bids.reduce((sum, bid) => bid.club === club.name || bid.rival === club.name
+      ? sum + Math.round(bid.offer * 10) : sum, 0);
+    return Math.round(fee * 10) + reserved + (spent.get(club.name) ?? 0) <= club.budget * 10;
+  };
 }
 
 /**
@@ -13426,7 +14020,119 @@ export function setTransferStatus(
   const bids = status === 'blocked'
     ? (career.incomingBids ?? []).filter(b => b.playerId !== playerId || b.clauseMet)
     : (career.incomingBids ?? []);
-  return { ...career, squad, incomingBids: bids };
+  const contact = readSaleApproach(career);
+  return { ...career, squad, incomingBids: bids,
+    ...(contact?.result === 'pending' && contact.playerId === playerId && status !== 'listed'
+      ? { saleApproach: { ...contact, result: 'cancelled' as const } } : {}) };
+}
+
+function saleContactFee(career: CareerState, player: CMPlayer, price: AskingPrice) {
+  const worth = sellValue(player);
+  const fee = askingFee(worth, price);
+  const ceiling = Math.min(activeRelegationExit(career, player) ?? Infinity,
+    player.releaseClause && player.releaseClause > 0 ? player.releaseClause : Infinity);
+  return { worth, fee, ceiling, ...saleProceeds(fee, player.sellOnOwed?.pct ?? 0) };
+}
+
+// At the market minimum two or even all three rounded prices can coincide.
+// The same actual offer must carry the same chance of a reply.
+function quotedBand({ fee, worth }: { fee: number; worth: number }): AskingPrice {
+  return fee === worth ? 'value' : fee < worth ? 'quick' : 'premium';
+}
+
+function saleContactRefusal(career: CareerState, player: CMPlayer): string | null {
+  if (player.transferStatus !== 'listed') return 'Transfer list this player first.';
+  if (career.incomingBids?.some(bid => bid.playerId === player.id)) return 'Review the existing offer first.';
+  if (career.transferWindow === null) return 'Approach a club when the next transfer window opens.';
+  if (!Number.isSafeInteger(career.windowWeeksLeft) || (career.windowWeeksLeft ?? 0) < 2) {
+    return 'There is no further weekly bid round before the deadline. Try again next window.';
+  }
+  const contact = readSaleApproach(career);
+  if (contact && contact.left === career.windowWeeksLeft) return 'You have used this week’s approach.';
+  return squadDepartureRefusal(career, player);
+}
+
+function saleContactFit(career: CareerState, player: CMPlayer, buyer: string, price: AskingPrice, mine: Set<string>) {
+  const peers = oppRosterFor(career, buyer, mine).filter(row => row.p === player.position);
+  return buyerInterest(player, peers.map(row => row.r), price);
+}
+
+/** A quote reserves neither the player nor a buyer's money. Only an actual
+ * bid can do that. Recheck both sides again on the next transfer week. */
+export function findSaleBuyers(career: CareerState, playerId: string, price: AskingPrice) {
+  const player = career.squad.find(p => p.id === playerId);
+  if (!player || !Object.prototype.hasOwnProperty.call(askingPrices, price)) return null;
+  const terms = saleContactFee(career, player, price);
+  const refusal = saleContactRefusal(career, player)
+    ?? (terms.fee >= terms.ceiling ? 'This price reaches a contract clause. Choose a lower price to keep control of the sale.' : null);
+  const canAfford = incomingBidBudget(career, career.incomingBids ?? []);
+  const mine = mySquadNames(career);
+  let overBudget = 0, noSlot = 0, unsuitable = 0;
+  const buyers = refusal ? [] : buyerPool(career).flatMap(club => {
+    if (!canAfford(club, terms.fee)) { overBudget++; return []; }
+    if (!rivalHasForeignRoom(career, club.name, player)) { noSlot++; return []; }
+    if (!acceptableMove(career, player, career.clubName, club)) { unsuitable++; return []; }
+    return [{ club: club.name, ...saleContactFit(career, player, club.name, quotedBand(terms), mine) }];
+  }).sort((a, b) => b.chance - a.chance || a.club.localeCompare(b.club));
+  return { ...terms, refusal, buyers, overBudget, noSlot, unsuitable };
+}
+
+/** Check each fee at the same club. Preview the same buyback option the
+ * manager could take on an open bid, without writing a bid into the save. */
+export function compareSaleTerms(career: CareerState, playerId: string, buyer: string) {
+  const player = career.squad.find(p => p.id === playerId);
+  const club = buyerPool(career).find(item => item.name === buyer);
+  if (!player || !club || saleContactRefusal(career, player)
+    || !acceptableMove(career, player, career.clubName, club) || !rivalHasForeignRoom(career, buyer, player)) return [];
+  const budget = incomingBidBudget(career, career.incomingBids ?? []);
+  const mine = mySquadNames(career);
+  return (Object.keys(askingPrices) as AskingPrice[]).map(price => {
+    const terms = saleContactFee(career, player, price);
+    const refusal = terms.fee >= terms.ceiling ? 'Reaches a contract clause' : !budget(club, terms.fee) ? 'Over budget' : null;
+    const chance = refusal ? null : saleContactFit(career, player, buyer, quotedBand(terms), mine).chance;
+    const bid: IncomingBid = { playerId, playerName: player.name, club: buyer, offer: terms.fee,
+      status: 'open', fromListing: true, listedSale: true };
+    const option = refusal ? null : buybackSaleTerms({ ...career, incomingBids: [...(career.incomingBids ?? []), bid] }, playerId);
+    return { price, ...terms, chance, refusal, option };
+  });
+}
+
+export function approachSaleBuyer(career: CareerState, playerId: string, buyer: string, price: AskingPrice, quoted: number): CareerState | null {
+  const player = career.squad.find(p => p.id === playerId);
+  if (!player || !career.transferWindow || !career.windowWeeksLeft || saleContactRefusal(career, player)
+    || !Object.prototype.hasOwnProperty.call(askingPrices, price)) return null;
+  const terms = saleContactFee(career, player, price);
+  if (terms.fee !== quoted || quoted >= terms.ceiling) return null;
+  const club = buyerPool(career).find(item => item.name === buyer);
+  if (!club || !incomingBidBudget(career, career.incomingBids ?? [])(club, quoted)
+    || !acceptableMove(career, player, career.clubName, club)
+    || !rivalHasForeignRoom(career, buyer, player)) return null;
+  const next: CareerState = { ...career, saleApproach: {
+    season: career.season, window: career.transferWindow, left: career.windowWeeksLeft, seller: career.clubName,
+    playerId, playerName: player.name, buyer, price, worth: terms.worth, fee: quoted, result: 'pending',
+  } };
+  return readSaleApproach(next) ? next : null;
+}
+
+function answerSaleApproach(state: CareerState) {
+  if (!state.saleApproach) return;
+  const row = readSaleApproach(state);
+  if (!row) { delete state.saleApproach; return; }
+  if (row.result !== 'pending' || row.left !== (state.windowWeeksLeft ?? 0) + 1) return;
+  const player = state.squad.find(p => p.id === row.playerId && p.name === row.playerName);
+  const club = buyerPool(state).find(item => item.name === row.buyer);
+  const bid = state.incomingBids?.find(item => item.playerId === row.playerId);
+  const answer = (result: SaleApproach['result']) => { state.saleApproach = { ...row, result }; };
+  if (bid) return answer('other');
+  if (!club || !player || player.transferStatus !== 'listed' || squadDepartureRefusal(state, player)
+    || !acceptableMove(state, player, state.clubName, club)
+    || !rivalHasForeignRoom(state, club.name, player) || !incomingBidBudget(state, state.incomingBids ?? [])(club, row.fee)
+    || row.fee >= saleContactFee(state, player, row.price).ceiling) return answer('unavailable');
+  const fit = saleContactFit(state, player, row.buyer, quotedBand(row), mySquadNames(state));
+  if (!buyerWillBid(row, fit.chance, worldSeedOf(state))) return answer('declined');
+  state.incomingBids = [...(state.incomingBids ?? []), { playerId: player.id, playerName: player.name, club: club.name,
+    offer: row.fee, status: 'open', fromListing: true, listedSale: true }];
+  answer('bid');
 }
 
 /** What a rival pays to borrow him for the season. */
@@ -13612,6 +14318,10 @@ function returnLoanedPlayers(career: CareerState): {
          from here because it names a season that is over. */
       loanOutSeason: undefined,
     };
+    if (l.season === career.season && seniorCoachingPoint(career, grown, l.club)) {
+      grown.rating++;
+      if (grown.value !== undefined) grown.value = Math.max(0.2, Math.round(grown.value * 12) / 10);
+    }
     /* Round 508: they only take the option up if the season was worth taking it
        up for. A boy who grew is one they want to keep; one who did not simply
        comes home. A loan filed before Round 508 has no option and always comes
@@ -13705,7 +14415,18 @@ export function generateIncomingBids(state: CareerState, topUp = false): void {
     : [];
   const bids: IncomingBid[] = [...surviving];
   const buyerClubs = buyerPool(state);
-  const buyersFor = (p: CMPlayer) => buyerClubs.filter(club => rivalHasForeignRoom(state, club.name, p));
+  const buyersFor = (p: CMPlayer, permanent = true) => buyerClubs.filter(club => rivalHasForeignRoom(state, club.name, p)
+    && (!permanent || acceptableMove(state, p, state.clubName, club)));
+  const canAfford = incomingBidBudget(state, bids);
+  const saleFee = (player: CMPlayer, fee: number) => Math.min(fee, activeRelegationExit(state, player) ?? fee);
+  // Keep the original club when it can afford the deal and reuse its draw
+  // otherwise. An over-budget approach must not add more random draws.
+  const chooseBuyer = (pool: ClubDef[], roll: number, fee: number) => {
+    const original = pool[Math.floor(roll * pool.length)];
+    if (original && canAfford(original, fee)) return original;
+    const eligible = pool.filter(club => canAfford(club, fee));
+    return eligible[Math.floor(roll * eligible.length)];
+  };
   const taken = new Set<string>(surviving.map(b => b.playerId));
   const available = state.squad.filter(p => !p.onLoan && p.transferStatus !== 'blocked');
 
@@ -13725,7 +14446,7 @@ export function generateIncomingBids(state: CareerState, topUp = false): void {
     const ratio = sellValue(p) / clause;
     const shot = Math.min(0.75, Math.max(0.03, 0.9 * (ratio - 0.6)));
     if (Math.random() > (topUp ? shot / 3 : shot)) continue;
-    const buyers = buyersFor(p).filter(c => relegationExit === null || c.budget >= clause);
+    const buyers = buyersFor(p, false).filter(c => canAfford(c, clause));
     if (!buyers.length) continue;
     bids.push({
       playerId: p.id,
@@ -13749,12 +14470,15 @@ export function generateIncomingBids(state: CareerState, topUp = false): void {
     const buyers = buyersFor(p);
     if (!buyers.length) continue;
     const base = sellValue(p);
-    const club = pick(buyers).name;
+    const roll = Math.random();
+    const offer = saleFee(p, Math.max(0.3, Math.round(base * (0.9 + Math.random() * 0.3) * 10) / 10));
+    const club = chooseBuyer(buyers, roll, offer);
+    if (!club) continue;
     bids.push({
       playerId: p.id,
       playerName: p.name,
-      club,
-      offer: Math.max(0.3, Math.round(base * (0.9 + Math.random() * 0.3) * 10) / 10),
+      club: club.name,
+      offer,
       status: 'open',
       fromListing: true,
     });
@@ -13777,13 +14501,13 @@ export function generateIncomingBids(state: CareerState, topUp = false): void {
     const contestRoll = Math.random() < 0.3;
     const rivalRoll = contestRoll ? Math.random() : 0;
     const spread = Math.random() * 0.3;
-    const offerAt = (multiplier: number) => Math.max(0.3, Math.round(base * (multiplier + spread) * 10) / 10);
+    const offerAt = (multiplier: number) => saleFee(p, Math.max(0.3, Math.round(base * (multiplier + spread) * 10) / 10));
     const premiumOffer = offerAt(1.05);
     const buyers = buyersFor(p);
-    const premiumBuyers = contestRoll ? buyers.filter(club => club.budget >= premiumOffer) : [];
+    const premiumBuyers = contestRoll ? buyers.filter(club => canAfford(club, premiumOffer)) : [];
     const contested = premiumBuyers.length >= 2;
     const offer = contested ? premiumOffer : offerAt(0.85);
-    const pool = contested ? premiumBuyers : buyers.filter(club => club.budget >= offer);
+    const pool = contested ? premiumBuyers : buyers.filter(club => canAfford(club, offer));
     if (!pool.length) continue;
     const club = pool[Math.floor(buyerRoll * pool.length)].name;
     const rivals = contested ? pool.filter(candidate => candidate.name !== club) : [];
@@ -13805,13 +14529,16 @@ export function generateIncomingBids(state: CareerState, topUp = false): void {
   for (const p of available.filter(x => x.transferStatus === 'loanListed')) {
     if (taken.has(p.id)) continue;
     if (Math.random() > (topUp ? 0.2 : 0.6)) continue;
-    const buyers = buyersFor(p);
+    const buyers = buyersFor(p, false);
     if (!buyers.length) continue;
+    const offer = loanOutFee(p);
+    const club = chooseBuyer(buyers, Math.random(), offer);
+    if (!club) continue;
     bids.push({
       playerId: p.id,
       playerName: p.name,
-      club: pick(buyers).name,
-      offer: loanOutFee(p),
+      club: club.name,
+      offer,
       status: 'open',
       loan: true,
       fromListing: true,
@@ -13831,11 +14558,15 @@ export function generateIncomingBids(state: CareerState, topUp = false): void {
     const buyers = buyersFor(p);
     if (!buyers.length) continue;
     const base = sellValue(p);
+    const roll = Math.random();
+    const offer = saleFee(p, Math.round(base * (1.15 + Math.random() * 0.35) * 10) / 10);
+    const club = chooseBuyer(buyers, roll, offer);
+    if (!club) continue;
     bids.push({
       playerId: p.id,
       playerName: p.name,
-      club: pick(buyers).name,
-      offer: Math.round(base * (1.15 + Math.random() * 0.35) * 10) / 10,
+      club: club.name,
+      offer,
       status: 'open',
     });
   }
@@ -13847,6 +14578,8 @@ export function generateIncomingBids(state: CareerState, topUp = false): void {
     if (!buyerClubs.some(club => club.name === b.club && club.budget >= exit)) return [];
     return [{ ...b, offer: exit, clauseMet: true, relegationExit: true }];
   });
+  if (topUp) answerSaleApproach(state);
+  else if (state.saleApproach) delete state.saleApproach;
 }
 
 /* Round 141: sellPlayer is GONE, on the owner's review: "U shouldnt be able
@@ -13976,27 +14709,44 @@ function generateHeadlines(state: CareerState, preserveOpeningContracts = false)
     : null;
   const allClubs = actingClubsByLeague(state).flat().filter(c => c.name !== droppedClub);
   for (const mp of candidates) {
-    const fee = Math.max(1, Math.round(mp.price * (0.9 + Math.random() * 0.25)));
+    const offerFactor = 0.9 + Math.random() * 0.25;
+    const ordinaryFee = Math.max(1, Math.round(mp.price * offerFactor));
     // Who could actually afford him. One player can eat a club's entire
     // transfer budget for the season if he is the marquee signing, but not
     // more than that, which is what keeps Brentford out of the Osimhen race.
-    const affordable = allClubs.filter(c => c.name !== state.clubName && c.name !== mp.club && c.budget >= fee
+    const affordable = allClubs.filter(c => c.name !== state.clubName && c.name !== mp.club && c.budget >= ordinaryFee
       && rivalHasForeignRoom(working ?? state, c.name, mp));
     // Weight toward my own league so the feed still feels local, but only
     // among the clubs that could really do the deal.
     const local = affordable.filter(c => myLeagueNames.includes(c.name));
     const pool = (local.length && Math.random() < 0.5) ? local : affordable;
     if (pool.length === 0) continue;   // nobody in the world can afford him
-    const picked = pick(pool);
-    if (!aiTransferPriceAllowed(mp, picked, fee)) continue;
+    let picked = pick(pool);
+    const fee = prizedYoungPlayer(mp) ? Math.round(protectedTransferAsk(mp) * offerFactor) : ordinaryFee;
     if (mp.worldRosterKey && openingKeys?.has(mp.worldRosterKey)) continue;
+    let recruitment: RecruitmentReason | undefined;
+    if (usesMarketFit(state)) {
+      // Keep the original draw and local bias. Check a shortlist of up to
+      // six clubs without drawing again or inventing a buyer for every man.
+      const first = pool.indexOf(picked);
+      const current = working && working !== state ? { ...working, transferLog: state.transferLog } : state;
+      for (let i = 0; i < Math.min(pool.length, 6); i++) {
+        const buyer = pool[(first + i) % pool.length];
+        const reason = aiRecruitmentReason(current, mp, buyer, fee, unrecorded);
+        if (!reason) continue;
+        picked = buyer;
+        recruitment = reason;
+        break;
+      }
+      if (!recruitment) continue;
+    } else if (!aiTransferPriceAllowed(mp, picked, fee)) continue;
     const buyer = picked.name;
     if (working && seen) { const moved = recordAiDeal(working, { mp, to: buyer, fee }, seen); if (moved === working) continue; working = moved; }
     else unrecorded.push({ mp, to: buyer, fee });
     heads.push(`${buyer} sign ${mp.name} from ${mp.club} for ${money(fee)}.`);
     state.goneNames.push(mp.name);
     // Round 71: every AI deal lands in the Latest Transfers feed too.
-    pushNews(state, { name: mp.name, from: mp.club, to: buyer, fee });
+    pushNews(state, { name: mp.name, from: mp.club, to: buyer, fee, ...(recruitment ? { recruitment } : {}) });
   }
   if (working && working !== seen) state.worldRoster = packedLedger(working).worldRoster;
   /* Round 141: the window's own record deal gets a line, read off the same
@@ -14344,7 +15094,9 @@ export function leagueRounds(size: number): number {
  *  modern def's name. One list, era aware, used everywhere. */
 export function worldLeagueDefs(state: CareerWorldContext): LeagueDef[] {
   const historic = !!state.eraId && isHistoricEra(state.eraId);
-  if (historic) return ERA_LEAGUES[state.eraId!] ?? [];
+  // initWorld has just the era and the active registration. Saved careers
+  // carry their own memberships, even when inspected next to another slot.
+  if (historic) return historicLeagues(state.eraId!, state.clubName ? state.leagueOverrides ?? null : ACTIVE_LEAGUE_OVERRIDES);
   const leagues = startLeaguesFor(careerScopedLeagueId(state)).map(effectiveLeague);
   return state.clubName && !careerHasKLeagueWorld(state)
     ? leagues.filter(league => league.id !== K_LEAGUE_2026.id) : leagues;
@@ -14953,7 +15705,10 @@ function playsExtraTime(state: CareerState, entry: CalendarEntry): boolean {
   if (entry.type === 'oneOff') return oneOffPlaysExtraTime(state, entry);
   /* Round 1593: a Europa League night that settles a tie (a second leg, the final). */
   if (entry.type === 'uclNight' || entry.type === 'uel') return !!myEuropeanNight(state, entry)?.settles;
-  if (entry.type === 'promotion') return state.frenchPlayoffs ? entry.round === 2 : entry.round !== 1;
+  if (entry.type === 'promotion') {
+    if (state.spanishPlayoffs) return spanishLeg(entry.round) === 2;
+    return state.frenchPlayoffs ? entry.round === 2 : entry.round !== 1;
+  }
   if (entry.type !== 'uclKo' || !entry.uclRound) return false;
   /* A legacy week carries no uclLeg and is the whole tie (Round 507). */
   const twoLegs = uclLegsFor(state.eraId, entry.uclRound) === 2 && !!entry.uclLeg;
@@ -15899,7 +16654,7 @@ function worldUelField(state: CareerState, tables: { league: Pick<LeagueDef, 'id
  * stripped of worldComps anyway; this skips opening them, which cost a daily start a median of 55 ms a date on a
  * runner (simWorldEuro section 6). Opening draws nothing, so no deal moves either way.
  */
-export interface StartCareerOptions { premierLeagueReserves?: typeof PL_OPENING_RESERVES_2026; openingContractTerms?: typeof OPENING_CONTRACT_EDITION; noWorldComps?: boolean; kLeagueActive?: boolean; championshipPlayoffs?: true; bundesligaPlayoff?: true; frenchPlayoffs?: true; inSeasonRatings?: true; worldRatingTiming?: true; opening2026Loans?: true; opening2026Transfers?: true; premierLeagueScoring?: PremierLeagueScoring; premierLeagueAvailability?: PremierLeagueAvailability; premierLeagueRivalAvailability?: PremierLeagueRivalAvailability }
+export interface StartCareerOptions { marketFit?: true; premierLeagueReserves?: typeof PL_OPENING_RESERVES_2026; openingContractTerms?: typeof OPENING_CONTRACT_EDITION; noWorldComps?: boolean; kLeagueActive?: boolean; championshipPlayoffs?: true; bundesligaPlayoff?: true; frenchPlayoffs?: true; spanishPlayoffs?: true; inSeasonRatings?: true; worldRatingTiming?: true; opening2026Loans?: true; opening2026Transfers?: true; premierLeagueScoring?: PremierLeagueScoring; premierLeagueAvailability?: PremierLeagueAvailability; premierLeagueRivalAvailability?: PremierLeagueRivalAvailability }
 /** The options both dailies start a career with. */
 export const DAILY_START: StartCareerOptions = { noWorldComps: true };
 /* The states a start was asked to open nothing on, read by openWorldUclOnStart (a set of objects, never saved). */
@@ -16875,6 +17630,8 @@ function uelSecondLegOutcome(state: CareerState, entry: CalendarEntry, myGoals: 
 }
 
 function promotionTieForEntry(state: CareerState, entry: CalendarEntry): SettleableTie | undefined {
+  if (state.spanishPlayoffs) return spanishTies(state.spanishPlayoffs, entry.round)
+    .find(tie => tie.home === state.clubName || tie.away === state.clubName);
   if (state.frenchPlayoffs) {
     const tie = frenchPlayoffTie(state.frenchPlayoffs, entry.round);
     return tie && (tie.home === state.clubName || tie.away === state.clubName) ? tie : undefined;
@@ -16886,6 +17643,7 @@ function promotionTieForEntry(state: CareerState, entry: CalendarEntry): Settlea
 }
 
 export function promotionEntryLabel(state: CareerState, round: number): string {
+  if (state.spanishPlayoffs) return SPANISH_LABELS[round - SPANISH_ROUNDS[0]];
   if (state.frenchPlayoffs) return frenchPlayoffLabel(round);
   return state.bundesligaPlayoff && (round === 1 || round === 2)
     ? `Bundesliga playoff · ${round === 1 ? 'first leg' : 'second leg'}`
@@ -16893,7 +17651,7 @@ export function promotionEntryLabel(state: CareerState, round: number): string {
 }
 
 export function promotionAppointmentHeld(state: CareerState): boolean {
-  return !!(state.championshipPlayoffs || state.bundesligaPlayoff || state.frenchPlayoffs);
+  return !!(state.championshipPlayoffs || state.bundesligaPlayoff || state.frenchPlayoffs || state.spanishPlayoffs);
 }
 
 /** Round 1593: my second leg tonight read with tonight's goals, in either European competition. */
@@ -17943,7 +18701,8 @@ function leagueDemand(rank: number, tier: number, size: number, league: LeagueDe
   return { target: size - drop, label: `Stay up. Avoid relegation` };
 }
 
-export function buildBoardObjectives(clubName: string, hasUcl: boolean, leagueSize: number, eraId?: string, leagueClubs?: string[]): BoardObjective[] {
+export function buildBoardObjectives(clubName: string, hasUcl: boolean, leagueSize: number, eraId?: string, leagueClubs?: string[],
+  squad?: { rank: number; gap: number }): BoardObjective[] {
   /* Round 146: a historic save's board reads the era's own world: the era
      league (so a 2010 club is never promised the Conference League, which
      did not exist), the era club defs (2010 stature, 2010 budgets) and the
@@ -17959,7 +18718,8 @@ export function buildBoardObjectives(clubName: string, hasUcl: boolean, leagueSi
     || (historic && eraLeagueOf(clubName, eraId))
     || leagueOf(clubName), clubName);
   const objs: BoardObjective[] = [];
-  const demand = leagueDemand(club.expectation, club.tier, leagueSize, league, titleGapFor(clubName, league, eraId), eraId, clubName);
+  const demand = leagueDemand(squad?.rank ?? club.expectation, club.tier, leagueSize, league,
+    squad?.gap ?? titleGapFor(clubName, league, eraId), eraId, clubName);
   objs.push({ id: 'league', target: demand.target, label: demand.label });
   const cupTarget = club.tier === 1 ? 4 : club.tier === 2 ? 3 : club.tier === 3 ? 2 : 1;
   /* Round 832: a league with no domestic cup gets no cup objective. */
@@ -18405,6 +19165,19 @@ function simHalf(sA: number, sB: number, boostA: number, boostB: number): [numbe
   return [poisson(lA), poisson(lB)];
 }
 
+/** A home exhibition uses the current XI and the normal goal model without settling a calendar fixture. */
+export function preseasonFriendlyScore(career: CareerState, opponent: string, mentality: Mentality, rng: () => number): [number, number] {
+  const { atk, def } = MENT_MOD[mentality];
+  return simScore(xiAverageRating(career), oppStrengthVsMe(career, opponent), 0.2 + atk, -0.08 + def, 1, rng);
+}
+
+/** Two neutral games share the preseason format. Only the managed tie gets tactics and the difficulty adjustment. */
+export function preseasonNeutralScore(career: CareerState, left: string, right: string, mentality: Mentality, rng: () => number): [number, number] {
+  if (left !== career.clubName) return simScore(strengthOf(career, left), strengthOf(career, right), 0, 0, 1, rng);
+  const { atk, def } = MENT_MOD[mentality];
+  return simScore(xiAverageRating(career), oppStrengthVsMe(career, right), atk, def, 1, rng);
+}
+
 /** Quick AI-vs-AI league result (small home edge). */
 function simAiMatch(state: CareerState, home: string, away: string, scale = 1): [number, number] {
   return simScore(strengthOf(state, home), strengthOf(state, away), 0.2, -0.08, scale);
@@ -18440,6 +19213,35 @@ function advanceChampionshipPlayoffs(state: CareerState, round: number): void {
     }
   }
   drawNextPlayoffRound(playoff, round);
+}
+
+function advanceSpanishPlayoffs(state: CareerState, round: number): void {
+  const field = state.spanishPlayoffs;
+  if (!field) return;
+  for (const tie of spanishTies(field, round)) {
+    const seed = `${worldCompSeed(state, 'ucl')}|segunda|${round}|${tie.home}|${tie.away}`;
+    simulateSpanishLeg(tie, spanishLeg(round), (host, visitors, period) => {
+      const scale = period === 'first' ? 1 : period === 'extra' ? ET_DEFLATOR * ET_MINUTES / 90 : ET_DEFLATOR;
+      return simScore(strengthOf(state, host), strengthOf(state, visitors), 0.2, -0.08, scale, keyedRng(seed + '|' + period));
+    });
+  }
+  if (round === 7) drawSpanishFinal(field);
+}
+
+function prepareSpanishPlayoffs(state: CareerState): void {
+  if (!state.spanishPlayoffRules || state.spanishPlayoffs) return;
+  const own = careerLeagueOf(state).id === 'segunda';
+  const clubs = own ? state.leagueClubs : effectiveLeague(REAL_LEAGUES.find(item => item.id === 'segunda')!).clubs;
+  const rows = own ? sortedLeagueTable(state) : sortedWorldTable(state, 'segunda', state.world?.segunda?.table ?? []);
+  if (rows.length !== clubs.length || new Set(rows.map(row => row.club)).size !== clubs.length
+    || rows.some(row => !clubs.includes(row.club) || row.w + row.d + row.l !== leagueRounds(clubs.length))) return;
+  const seeds = rows.slice(2, 6).map(row => row.club);
+  state.spanishPlayoffs = openSpanishPlayoffs(state.season, seeds);
+  const qualified = own && !state.sacked && seeds.includes(state.clubName);
+  for (const round of SPANISH_ROUNDS) {
+    if (qualified) state.calendar.push({ type: 'promotion', round });
+    else advanceSpanishPlayoffs(state, round);
+  }
 }
 
 function prepareChampionshipPlayoffs(state: CareerState): void {
@@ -18550,15 +19352,17 @@ export function effectiveXIWithSlots(state: CareerState): XiSlot[] {
       /* Use the match's fit-adjusted rating after preferring a fullback
          specialist. Keep later manual assignments when covering a fullback. */
       const fullback = !legacyFullbackSelection && (slot.label === 'RB' || slot.label === 'LB');
-      const assigned = fullback ? new Set(state.xiIds.slice(i + 1, formation.slots.length)) : null;
+      const keeper = !legacyFullbackSelection && slot.allowed.includes('GK');
+      const assigned = fullback || keeper || (!legacyFullbackSelection && slot.label === 'CB') ? new Set(state.xiIds.slice(i + 1, formation.slots.length)) : null;
       const worth = (x: CMPlayer) => x.rating - fitPenalty(x, slot);
       const open = state.squad.filter(x => isAvailable(x) && !used.has(x.id));
       const free = assigned ? open.filter(x => !assigned.has(x.id)) : open;
       // With no bench cover, keep the established short-XI slot order.
       const hasFreeCover = free.length > 0;
-      const pool = hasFreeCover ? free : open;
+      const keepers = keeper ? open.filter(x => keeperCoverTier(x) === 0) : [];
+      const pool = keepers.length ? keepers : hasFreeCover ? free : open;
       const best = (candidates: CMPlayer[]) => candidates
-        .sort((a, b) => (fullback && hasFreeCover ? compareFullbackFit(a, b, slot) : 0) || worth(b) - worth(a) || b.rating - a.rating)[0];
+        .sort((a, b) => compareCover(a, b, slot) || (fullback && hasFreeCover ? compareFullbackFit(a, b, slot) : 0) || worth(b) - worth(a) || b.rating - a.rating)[0];
       p = best(pool.filter(x => !resting.has(x.id))) ?? best(pool);
     }
     if (p) {
@@ -18656,7 +19460,7 @@ export const CONDITION_PER_FITNESS = 0.14;
 
 function myMatchStrength(state: CareerState, xi: XiSlot[]): number {
   if (!xi.length) return 40;
-  const avg = xi.reduce((s, x) => s + x.p.rating - fitPenalty(x.p, x.slot), 0) / xi.length;
+  const avg = xi.reduce((s, x) => s + matchOvr(x.p) - fitPenalty(x.p, x.slot), 0) / xi.length;
   const fit = xi.reduce((s, x) => s + x.p.fitness, 0) / xi.length;
   const mor = xi.reduce((s, x) => s + x.p.morale, 0) / xi.length;
   const condition = clamp((fit - 78) * CONDITION_PER_FITNESS + (mor - 68) * 0.06, -7, 4);
@@ -18673,8 +19477,23 @@ export function matchStrengthNow(state: CareerState): number {
 }
 
 /** Round 1229: the table itself lives in clubManagerGoalWeight.ts, one copy for my men, theirs and the league book. */
-function scorerWeight(p: CMPlayer): number {
-  return goalWeight(p.position, p.rating);
+function scorerWeight(p: CMPlayer, duty?: Duty | null): number {
+  return goalWeight(p.position, p.rating) * dutyScoringMult(duty);
+}
+
+/** Open-play shot selection for the chosen XI. Exclude keepers as the live shooter
+ * picker does. Previewing a duty never changes the saved eleven or consumes RNG. */
+export function outfieldChanceShares(career: CareerState, preview?: { slot: number; duty: Duty | null }) {
+  const formation = FORMATIONS[career.formationIndex] ?? FORMATIONS[0];
+  const state = preview ? setDuty(career, preview.slot, preview.duty) ?? career : career;
+  const rows = resolveXI(state).flatMap((player, slot) => {
+    if (!formation.slots[slot] || !player || player.position === 'GK') return [];
+    const duty = slotDuty(state, formation, slot);
+    return [{ slot, player, duty, weight: scorerWeight(player, duty) }];
+  });
+  const total = rows.reduce((sum, row) => sum + row.weight, 0);
+  return rows.map(row => ({ ...row, share: total ? row.weight / total : 0 }))
+    .sort((a, b) => b.share - a.share);
 }
 
 function weightedPick(xi: CMPlayer[], weight: (p: CMPlayer) => number): CMPlayer | null {
@@ -18774,7 +19593,7 @@ function pickMyScorerLines(
   const minutes = distinctMinutes(count, minLo, minHi, taken, board);
   const lines: MyGoalLine[] = [];
   for (let g = 0; g < count; g++) {
-    const scorer = weightedPick(xi, p => scorerWeight(p) * dutyScoringMult(dutyOf?.(p)));
+    const scorer = weightedPick(xi, p => scorerWeight(p, dutyOf?.(p)));
     if (!scorer) break;
     lines.push({ id: scorer.id, name: scorer.name, minute: minutes[g] });
   }
@@ -20012,7 +20831,7 @@ function drawSegmentPlay(inp: SegmentPlayIn): PlayEvent[] {
   };
   /* Round 505: the assigned man's name when he is on my pitch at that minute, else null and the weighted pick decides. */
   const assigned = (key: SetPieceKey, m: number): string | null => assignedOnPitch(inp.setPieces, key, inp.mineAt(m))?.name ?? null;
-  const myShotWeight = (p: CMPlayer): number => scorerWeight(p) * dutyScoringMult(inp.myDuty?.(p));
+  const myShotWeight = (p: CMPlayer): number => scorerWeight(p, inp.myDuty?.(p));
   forSide('me', inp.lamMine, inp.myGoals, inp.myCards, {
     shooter: m => myPick(m, myShotWeight, true),
     penTaker: m => assigned('penalties', m) ?? myPick(m, myShotWeight, true),
@@ -21239,7 +22058,7 @@ function extraTimeDue(state: CareerState, entry: CalendarEntry, live: LiveMatch)
 /** Round 670: tonight is the second leg of a two legged tie, so the tie is read on the aggregate. */
 function secondLegTonight(state: CareerState, entry: CalendarEntry): boolean {
   if (entry.type === 'uclNight' || entry.type === 'uel') return uelLegTonight(state, entry) === 2;
-  if (entry.type === 'promotion') return entry.round === 2;
+  if (entry.type === 'promotion') return state.spanishPlayoffs ? spanishLeg(entry.round) === 2 : entry.round === 2;
   return !!entry.uclRound && entry.uclLeg === 2 && uclLegsFor(state.eraId, entry.uclRound) === 2;
 }
 
@@ -21248,7 +22067,7 @@ function shootoutFormat(state: CareerState, entry: CalendarEntry, fx: MyFixture)
   if (secondLegTonight(state, entry)) return 'aggregate';
   if ((fx.competition === 'uclKo' && entry.uclRound && entry.uclLeg === 1 && uclLegsFor(state.eraId, entry.uclRound) === 2)
     || ((fx.competition === 'uel' || entry.type === 'uclNight') && uelLegTonight(state, entry) === 1)
-    || (entry.type === 'promotion' && entry.round === 1)) return 'first';
+    || (entry.type === 'promotion' && (state.spanishPlayoffs ? spanishLeg(entry.round) === 1 : entry.round === 1))) return 'first';
   if (fx.competition === 'cup' || fx.competition === 'uclKo' || fx.competition === 'oneOff' || fx.competition === 'promotion'
     || (fx.competition === 'uel' && playsExtraTime(state, entry))) return 'single';
   return null;
@@ -21256,7 +22075,7 @@ function shootoutFormat(state: CareerState, entry: CalendarEntry, fx: MyFixture)
 
 export function livePenaltyEligible(career: CareerState): boolean {
   const live = career.live, entry = live && career.calendar[live.week], fx = entry && fixtureFor(career, entry);
-  if (!fx || !entry) return false;
+  if (!fx || !entry || (entry.type === 'promotion' && career.spanishPlayoffs)) return false;
   const format = shootoutFormat(career, entry, fx);
   return format === 'single' || format === 'aggregate';
 }
@@ -21264,7 +22083,8 @@ export function livePenaltyEligible(career: CareerState): boolean {
 function livePenaltyTie(career: CareerState, live: LiveMatch): string | null {
   if (career.week !== live.week || !live.h2Drawn || !livePositionsValid(live)) return null;
   const entry = career.calendar[live.week], fx = entry && fixtureFor(career, entry);
-  if (!fx || fx.opponent !== live.opponent || extraTimeDue(career, entry, live)) return null;
+  if (!fx || fx.opponent !== live.opponent || extraTimeDue(career, entry, live)
+    || (entry.type === 'promotion' && career.spanishPlayoffs)) return null;
   const format = shootoutFormat(career, entry, fx);
   const myGoals = live.myGoals + (live.h2My ?? []).length, oppGoals = live.oppGoals + (live.h2Opp ?? []).length;
   const due = format === 'aggregate' ? secondLegOutcomeTonight(career, entry, myGoals, oppGoals).out.winner === null
@@ -22208,7 +23028,7 @@ export function fixtureFor(state: CareerState, entry: CalendarEntry): MyFixture 
     return {
       competition: 'promotion', compLabel: promotionEntryLabel(state, entry.round),
       opponent: mineHome ? tie.away : tie.home,
-      home: entry.round === 3 ? null : entry.round === 2 ? !mineHome : mineHome,
+      home: entry.round === 3 ? null : secondLegTonight(state, entry) ? !mineHome : mineHome,
       ...(playsExtraTime(state, entry) ? { extraTime: true } : {}),
     };
   }
@@ -22737,7 +23557,12 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
       ...(out.byAwayGoals ? { byAwayGoals: true } : {}),
       ...(first ? { leg1Mine: first.mine, leg1Theirs: first.theirs, leg1Home: first.home } : {}),
     };
-    if (out.winner === null) {
+    if (out.winner === null && entry.type === 'promotion' && state.spanishPlayoffs) {
+      // The higher finisher hosts leg two. iAmHome refers to the FIRST leg.
+      advanced = !iAmHome;
+      decidedBy = 'aet';
+      tieLine.byLeaguePosition = true;
+    } else if (out.winner === null) {
       decidedBy = 'pens';
       /* Round 782: one draw as before, or kick by kick with an order set. */
       const so = settleShootout(state, live, fx, finished, mine, oppS, lastMinute);
@@ -22830,7 +23655,10 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
     if (line) events.push(line);
   });
   /* Round 670: extra time gets a line of its own, before the shootout's. */
-  if (decidedBy === 'aet') events.push(advanced ? '⏱️ Settled in extra time, and you are through.' : '⏱️ Settled in extra time, and you are out.');
+  if (tieLine?.byLeaguePosition) {
+    events.push(advanced ? 'Level after extra time. Your higher league finish takes you through.'
+      : 'Level after extra time. Your opponent advances on their higher league finish.');
+  } else if (decidedBy === 'aet') events.push(advanced ? '⏱️ Settled in extra time, and you are through.' : '⏱️ Settled in extra time, and you are out.');
   else if (etPlayed) {
     /* Round 670 polish: a second leg is level on the aggregate, not on the night. */
     events.push(tieLine ? `⏱️ Still level ${tieLine.aggMine}-${tieLine.aggTheirs} on aggregate after extra time.` : '⏱️ Still level after extra time.');
@@ -22888,7 +23716,7 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
       }
     }
     const pos = leaguePosition(state);
-    confDelta += clamp((club.expectation - pos) * 0.25, -2, 2);
+    confDelta += clamp((seasonExpectation(state, club) - pos) * 0.25, -2, 2);
   }
 
   if (fx.competition === 'uclGroup' && state.uclGroup) {
@@ -23024,8 +23852,20 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
 
   if (fx.competition === 'promotion') {
     const tie = promotionTieForEntry(state, entry)!;
-    recordPromotionResult(tie, entry.round, state.clubName, myGoals, oppGoals, advanced, etPlayed, decidedBy === 'pens');
-    if (state.frenchPlayoffs) {
+    const leg = state.spanishPlayoffs ? spanishLeg(entry.round) : entry.round;
+    recordPromotionResult(tie, leg, state.clubName, myGoals, oppGoals, advanced, etPlayed, decidedBy === 'pens');
+    if (state.spanishPlayoffs) {
+      advanceSpanishPlayoffs(state, entry.round);
+      if (leg === 2 && !advanced) {
+        for (const round of SPANISH_ROUNDS) if (round > entry.round) advanceSpanishPlayoffs(state, round);
+        state.calendar = state.calendar.filter((week, i) => i <= state.week || week.type !== 'promotion');
+        events.push('Your playoff run ends here. The club stays in the Segunda División.');
+      } else if (entry.round === 9) {
+        events.push('You won the playoff final. Your club goes up to La Liga.');
+      } else if (entry.round === 7) {
+        events.push('You are through to the two-legged final for a place in La Liga.');
+      }
+    } else if (state.frenchPlayoffs) {
       advanceFrenchPlayoffs(state);
       if (!advanced && (entry.round === 4 || entry.round === 5)) {
         state.calendar = state.calendar.filter((week, index) => index <= state.week || week.type !== 'promotion');
@@ -23084,6 +23924,7 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
      for the report, so the ratings screen and the season stats can never
      disagree about the same afternoon. */
   const ratingLines: PlayerRatingLine[] = [];
+  const formBefore = new Map<string, { line: PlayerRatingLine; before: MatchFormSnapshot; expired?: number }>();
   state.squad = state.squad.map(p => {
     if (!xiIdSet.has(p.id)) return p;
     const g = goalCounts.get(p.id) ?? 0;
@@ -23101,10 +23942,16 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
       goals: g,
       assists: a,
     });
+    if (state.inSeasonRatings) {
+      const recent = recentGrades(p);
+      formBefore.set(p.id, { line: ratingLines[ratingLines.length - 1], before: matchFormSnapshot(p),
+        ...(recent.length === 5 ? { expired: recent[0] } : {}) });
+    }
     const prior = p.comp?.[statBucket] ?? { apps: 0, goals: 0, assists: 0, yellows: 0, reds: 0, ratingSum: 0 };
     return {
       ...p,
       apps: (p.apps ?? 0) + 1,
+      ...(state.inSeasonRatings ? { recentGrades: [...recentGrades(p).slice(-4), Math.round(matchRating * 10)] } : {}),
       ratingSum: Math.round(((p.ratingSum ?? 0) + matchRating) * 10) / 10,
       cleanSheets: (p.cleanSheets ?? 0) + (cleanSheet && defensive ? 1 : 0),
       comp: {
@@ -23635,6 +24482,8 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
         }
       }
       state.transferWindow = null;
+      delete state.saleApproach;
+      if (state.academy?.familyTrial) delete state.academy.familyTrial;
       state.negotiation = null;
       state.incomingBids = [];
       state.coldNames = [];
@@ -23652,7 +24501,21 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
   // Round 135: and the room fills up again, once there is something to ask.
   /* Round 1331: about the next match, not the one just played (state.week is still this match's week
      here); a Hot Seat day on the base rules keeps the old read. */
-  maybeAskPress(state, state.matchRules === 'base' ? undefined : live.week + 1);
+  if (state.matchRules === 'base') {
+    maybeAskPress(state);
+  } else {
+    const leagueTitle = entry.type === 'league' && entry.round === leagueRounds(state.leagueClubs.length) - 1
+      && sortedLeagueTable(state)[0]?.club === state.clubName;
+    const cup = fx.competition === 'cup' || fx.competition === 'uclKo' || fx.competition === 'uel'
+      || fx.competition === 'oneOff';
+    maybeAskPress(state, live.week + 1, {
+      competition: fx.compLabel, opponent: fx.opponent, score: fixtureResult.score,
+      trophy: leagueTitle ? careerLeagueOf(state).name : trophyWon ?? undefined, leagueTitle,
+      cup: !cup || !penaltyFormat ? undefined : penaltyFormat === 'first' ? 'first' : advanced ? 'through' : 'out',
+      penalties: decidedBy === 'pens',
+      comeback: h1My < h1Opp && myGoals > oppGoals ? 'won' : h1My > h1Opp && myGoals < oppGoals ? 'lost' : undefined,
+    });
+  }
   // Round 168: and sometimes, when you are flying, the phone rings.
   const approachLine = maybeApproach(state);
   if (approachLine) events.push(approachLine);
@@ -23696,6 +24559,17 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
   } else if (crowd.venue === 'away') {
     // Round 467: an away day goes in the books as travel. Nothing leaves the kitty.
     noteAwayTrip(state, fx.competition);
+  }
+  // A league review can also move base OVR. Capture both effects at the
+  // end of the match and join on player ID, including for namesakes.
+  if (formBefore.size) {
+    for (const p of state.squad) {
+      const entry = formBefore.get(p.id);
+      if (!entry) continue;
+      const { line, before, expired } = entry;
+      line.formReview = { before, after: matchFormSnapshot(p), grades: [...recentGrades(p)],
+        ...(expired !== undefined ? { expired } : {}) };
+    }
   }
   const detail = buildMatchDetail({
     halftimePlanCall: live.halftimePlanCall,
@@ -24037,6 +24911,7 @@ function reportBand(potential: number, judgement: number): { lowGuess: number; h
 function squadAndBookNames(state: CareerState): Set<string> {
   const out = new Set<string>(state.squad.map(p => p.name));
   for (const pr of state.academy?.prospects ?? []) out.add(pr.name);
+  if (state.academy?.familyTrial?.season === state.season) out.add(state.academy.familyTrial.name);
   return out;
 }
 
@@ -24163,20 +25038,103 @@ function runYouthIntake(state: CareerState): string[] {
   ];
 }
 
+/** A separate draw keeps an optional story from changing the summer intake or match results.
+ * Only departures from our own squad count. The parent's rating is never inherited. */
+export function summerFamilyTrial(career: CareerState): Academy['familyTrial'] {
+  const a = career.academy;
+  if (!a || career.season < 2 || career.transferWindow !== 'summer') return;
+  const parent = career.retiredLastSummer?.find(p => p.age >= 35
+    && keyedRng(`academy-family|${worldSeedOf(career) ?? career.startYear}|${career.clubName}|${career.season}|${p.name}`)() < 0.35);
+  if (!parent) return;
+  // Use only the youth name bank checked against real players. A family link is
+  // displayed separately, so it never needs to invent a relative's real name.
+  const taken = squadAndBookNames(career);
+  for (const name of career.retiredNames ?? []) taken.add(name);
+  for (const f of career.freeAgents ?? []) taken.add(f.name);
+  for (const loan of career.loanedOut ?? []) taken.add(loan.player.name);
+  const random = keyedRng(`family-name|${career.clubName}|${career.season}|${parent.name}`);
+  const first = Math.floor(random() * YOUTH_FIRST.length);
+  const surname = YOUTH_LAST.indexOf(parent.name.split(' ').at(-1)!);
+  const last = surname >= 0 ? surname : Math.floor(random() * YOUTH_LAST.length);
+  for (let i = 0; i < YOUTH_FIRST.length; i++) {
+    const name = `${YOUTH_FIRST[(first + i) % YOUTH_FIRST.length]} ${YOUTH_LAST[last]}`;
+    if (taken.has(name)) continue;
+    return {
+      club: career.clubName, season: career.season, parent: parent.name, name,
+      quality: clamp(Math.round((a.recruitment * 1.3 + a.facilities * 0.9 + a.coaching * 0.8) / 3 + youthIntakeEdge(career)), 1, 20),
+      judgement: clamp(Math.round(a.coaching / 4) + youthReportEdge(career), 1, 5),
+    };
+  }
+}
+
+/** Read the same report after reload. Improvements after intake affect next summer only. */
+export function academyFamilyOffer(career: CareerState) {
+  const a = career.academy, trial = a?.familyTrial;
+  if (!a || !trial || trial.club !== career.clubName || trial.season !== career.season || career.transferWindow !== 'summer'
+    || career.live || career.sacked || career.wilderness || career.retired || career.pendingSummary
+    || !career.retiredLastSummer?.some(p => p.name === trial.parent && p.age >= 35)
+    || !Number.isInteger(trial.quality) || trial.quality < 1 || trial.quality > 20
+    || !Number.isInteger(trial.judgement) || trial.judgement < 1 || trial.judgement > 5
+    || typeof trial.name !== 'string' || trial.name.split(' ').length !== 2
+    || !YOUTH_FIRST.includes(trial.name.split(' ')[0]) || !YOUTH_LAST.includes(trial.name.split(' ')[1])) return null;
+  const random = keyedRng(`family-report|${worldSeedOf(career) ?? career.startYear}|${trial.club}|${trial.season}|${trial.parent}`);
+  const age = 15 + Math.floor(random() * 3);
+  const potential = clamp(50 + Math.round(trial.quality * 1.55) + Math.floor(random() * 11), 52, 84);
+  const rating = clamp(potential - 14 - Math.floor(random() * 11), 40, 63);
+  const positions = ['GK' as const, ...POS_DEF, ...POS_MID, ...POS_ATT];
+  const spread = 12 - trial.judgement * 2;
+  const kid: Prospect = {
+    id: `pr-family-${trial.season}-${Math.floor(random() * 1e9)}`, name: trial.name, retiredParent: trial.parent,
+    season: trial.season, position: positions[Math.floor(random() * positions.length)], age, rating, potential,
+    lowGuess: potential - Math.floor(random() * (spread + 1)), highGuess: potential + Math.floor(random() * (spread + 1)),
+    source: 'Academy', flag: '🏠', fee: 0,
+  };
+  if (a.prospects.some(p => p.name === kid.name || p.id === kid.id) || career.squad.some(p => p.name === kid.name)
+    || career.loanedOut?.some(l => l.player.name === kid.name) || career.freeAgents?.some(p => p.name === kid.name)) return null;
+  const cost = Math.max(0.3, customFounderValue(rating, career.eraId, age));
+  const blocked = a.prospects.length >= MAX_PROSPECTS ? 'Make room in the academy first.'
+    : !Number.isFinite(career.budget) || career.budget < cost ? 'You need more transfer funds.' : null;
+  return { kid, cost, blocked };
+}
+
+export function answerFamilyTrial(career: CareerState, id: string, accept: boolean): CareerState | null {
+  const offer = academyFamilyOffer(career);
+  if (!offer || id !== offer.kid.id || typeof accept !== 'boolean' || (accept && offer.blocked)) return null;
+  const academy = { ...career.academy! };
+  delete academy.familyTrial;
+  if (!accept) return { ...career, academy };
+  academy.prospects = [...academy.prospects, offer.kid];
+  return { ...career, academy, budget: Math.round((career.budget - offer.cost) * 10) / 10 };
+}
+
+/** Quote the first-team deal and any additional signing fee for a longer commitment. */
+export function academyContract(career: CareerState, prospect: Prospect, years?: number) {
+  const lengths = negotiableLengths(prospect.age);
+  const standard = Math.min(6, lengths[lengths.length - 1]);
+  const length = years ?? standard;
+  const extra = Math.max(0, length - standard);
+  const value = customFounderValue(prospect.rating, career.eraId, prospect.age);
+  const wage = wageFor({ value, rating: prospect.rating, age: prospect.age, name: prospect.name, isYouth: false, academyGrad: true });
+  const premium = Math.max(0.1, Math.round(wage * 0.045 * 10) / 10);
+  const fee = extra > 0 ? Math.round((prospect.fee + extra * premium) * 10) / 10 : prospect.fee;
+  return { lengths, standard, years: length, value, wage, fee };
+}
+
 /** Sign a kid into the senior squad. Refuses on money or a full squad. */
-export function promoteProspect(career: CareerState, prospectId: string): CareerState | null {
+export function promoteProspect(career: CareerState, prospectId: string, years?: number): CareerState | null {
   const next: CareerState = JSON.parse(JSON.stringify(career));
   ensureAcademy(next);
   const a = next.academy!;
   const idx = a.prospects.findIndex(p => p.id === prospectId);
   if (idx < 0) return null;
   const pr = a.prospects[idx];
+  const contract = academyContract(next, pr, years);
   if (next.squad.length >= 30) return null;
-  if (pr.fee > next.budget) return null;
+  if (!contract.lengths.includes(contract.years) || contract.fee > next.budget) return null;
   const nation = prospectNation(next, pr);
   if (foreignRegistrationRefusal(next, { name: pr.name, nation })) return null;
   a.prospects.splice(idx, 1);
-  next.budget = Math.round((next.budget - pr.fee) * 10) / 10;
+  next.budget = Math.round((next.budget - contract.fee) * 10) / 10;
   const player: CMPlayer = {
     id: freeSquadId(next.squad, `ac-${pr.id}`),
     name: pr.name,
@@ -24189,7 +25147,8 @@ export function promoteProspect(career: CareerState, prospectId: string): Career
     suspendedMatches: 0,
     isYouth: false,
     academyGrad: true,
-    value: customFounderValue(pr.rating, next.eraId, pr.age),
+    ...(pr.retiredParent ? { retiredParent: pr.retiredParent } : {}),
+    value: contract.value,
     potential: pr.potential,
     seasonGoals: 0,
     seasonAssists: 0,
@@ -24198,12 +25157,12 @@ export function promoteProspect(career: CareerState, prospectId: string): Career
     seasonReds: 0,
     cleanSheets: 0,
     ratingSum: 0,
-    contractYears: 4,
+    contractYears: contract.years,
   };
   /* Round 1520: a boy a scout found abroad keeps that trip's country; a boy of the home intake is from the club's
      own country (madeUpNationAt's local rule). */
   if (nation) player.nation = nation;
-  player.wage = wageFor(player);
+  player.wage = contract.wage;
   next.squad = [...next.squad, player];
   next.academyGraduates = (next.academyGraduates ?? 0) + 1;
   next.aiHeadlines = [
@@ -24364,7 +25323,7 @@ function applyLeagueRatingChanges(state: CareerState, events: string[]): LeagueR
     const rng = keyedRng(`cm-rating|${worldSeedOf(state) ?? state.eraId}|${state.season}|${p.id}`);
     const [lo, hi] = ageDriftBand(p.age + 1);
     let drift = lo + Math.floor(rng() * (hi - lo + 1));
-    if (drift < 0) drift = Math.round(drift * declineScale(p.position));
+    if (drift < 0) drift = Math.round(drift * declineScale(p.position, p.rating, worldSeedOf(state) === undefined ? 'legacy' : 'seeded'));
     if (onLoan && p.age <= 28) drift += p.age <= 21 ? 3 : p.age <= 24 ? 2 : 0.5;
     if (drift === 0) return p;
     const initialCredit = rng() * Math.sign(drift);
@@ -24444,6 +25403,7 @@ export interface SeasonWorld {
   championshipPlayoffRules?: true;
   bundesligaPlayoffRules?: true;
   frenchPlayoffRules?: true;
+  spanishPlayoffRules?: true;
   keepLeagueOverrides: boolean;
   worldSeed?: number;
   rosterCareer?: CareerState;
@@ -24485,7 +25445,8 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
   const era = eraById(eraId);
   const historic = isHistoricEra(era.id);
   /* A fresh start ranks its custom club inside its own memberships. */
-  const worldEdit = edit && !custom && !historic && !world ? edit : null;
+  const worldEdit = edit && !custom && !world
+    ? historic ? checkedMembership(edit, ERA_LEAGUES[era.id] ?? []) : edit : null;
   if (!world?.keepLeagueOverrides) registerLeagueOverrides(worldEdit);
   if (custom) {
     const ranked = historic ? eraPlayableClubs(era.id, custom.leagueId) : playableClubs(custom.leagueId);
@@ -24566,7 +25527,7 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
      club is judged by its REAL league too, not the one it was moved into.
      Arsenal moved into the Championship stay in the Champions League, the
      same as a computer run Arsenal would. With no edit this is `league`. */
-  const qualLeague = worldEdit ? (REAL_LEAGUES.find(l => l.clubs.includes(club.name)) ?? league) : league;
+  const qualLeague = worldEdit && !historic ? (REAL_LEAGUES.find(l => l.clubs.includes(club.name)) ?? league) : league;
   const qualifiedSeasonOne = world
     ? (seasonOneField ? seasonOneField.includes(club.name) : club.tier <= 2 && league.euro)
     : seasonOneField && seasonOneTableOf(qualLeague.id)
@@ -24595,6 +25556,7 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
     ...(!historic && (world?.rosterCareer?.asianSquadLeague || isAsianSquadLeague(league.id))
       ? { asianSquadLeague: world?.rosterCareer?.asianSquadLeague ?? league.id } : {}),
     ...(opts?.inSeasonRatings ? { inSeasonRatings: true } : {}),
+    ...(!opts?.noWorldComps && (world ? world.rosterCareer?.marketFit === true : opts?.marketFit === true) ? { marketFit: true } : {}),
     ...(opts?.worldRatingTiming && opts.inSeasonRatings && !opts.noWorldComps ? { worldRatingSeason: world?.rosterCareer?.season ?? 1 } : {}),
     week: 0,
     startYear: era.startYear,
@@ -24653,7 +25615,10 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
       player: { ...plainCopy(araujoAway.player), openingLoan: araujoLoanDetails(), loanOutSeason: 1 },
       club: araujo.borrowerClub, fee: 0, season: 1,
     }] : []), ...(world?.rosterCareer && premierLeagueReserves ? reserveLoansFrom(world.rosterCareer, club.name) : [])],
-    transferLog: [],
+    // A new employer in the same world inherits purchases before its first
+    // simulated window. Otherwise budgets and recent signings reset on a move.
+    transferLog: world?.rosterCareer?.marketFit === true
+      ? (world.rosterCareer.transferLog ?? []).slice(-SAVE_CAPS.transferLog) : [],
     resultLog: [],
     inbox: [],
     promisedStarts: [],
@@ -24676,9 +25641,15 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
       && (league.id === 'ligue1' || league.id === 'ligue2')) {
     state.frenchPlayoffRules = true;
   }
+  if (world ? world.spanishPlayoffRules
+    : opts?.spanishPlayoffs && !opts.noWorldComps && !historic && era.startYear >= 2026
+      && (league.id === 'laliga' || league.id === 'segunda')) {
+    state.spanishPlayoffRules = true;
+  }
   if (world?.rosterCareer && (worldRosterView(world.rosterCareer) || worldSeedOf(world.rosterCareer) !== undefined)) {
     state.season = world.rosterCareer.season;
     state.startYear = world.rosterCareer.startYear;
+    if (world.rosterCareer.historicalIntake) state.historicalIntake = plainCopy(world.rosterCareer.historicalIntake);
     if (world.rosterCareer.worldRoster !== undefined) state.worldRoster = plainCopy(world.rosterCareer.worldRoster);
     if (world.rosterCareer.worldSeed !== undefined) state.worldSeed = world.rosterCareer.worldSeed;
   }
@@ -24961,6 +25932,7 @@ export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boole
           prepareChampionshipPlayoffs(state);
           prepareBundesligaPlayoff(state);
           prepareFrenchPlayoffs(state);
+          prepareSpanishPlayoffs(state);
         }
       }
       // Round 95: the Champions League runs whether or not I am still in it.
@@ -24987,7 +25959,10 @@ export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boole
       if (entry.type === 'cup' && entry.cupRound && state.cupBracket) {
         advanceCupBracket(state, entry.cupRound);
       }
-      if (entry.type === 'promotion') advanceChampionshipPlayoffs(state, entry.round);
+      if (entry.type === 'promotion') {
+        if (state.spanishPlayoffs) advanceSpanishPlayoffs(state, entry.round);
+        else advanceChampionshipPlayoffs(state, entry.round);
+      }
       state.week += 1;
       advanceContinentalScorers(state, entry.type === 'uclNight' ? 'ucl' : entry.type === 'uel' ? 'uel' : undefined);
       /* Round 1510 (ruling 2a): a night I do not play (a semi final lost, a stub) moves the week on and ticks nothing. */
@@ -25315,19 +26290,23 @@ export function benchFor(career: CareerState, outId?: string, slotIdx?: number):
   const slot = idx !== undefined ? formation.slots[idx] ?? null : null;
   const on = new Set(lineup.filter((id): id is string => !!id));
   const gone = live ? liveGoneIds(live, live.et ? live.et.to : 90) : new Set<string>();
+  const bench = career.squad.filter(p => !on.has(p.id) && !gone.has(p.id) && (!live || isAvailable(p))
+    && (!Array.isArray(live?.uclSquad) || live.uclSquad.includes(p.id)));
+  // Defensive cover is an emergency choice. When a fit keeper can come
+  // on, rank the rest of the bench by the usual fitness and rating rules.
+  const emergency = slot?.allowed.includes('GK')
+    && !bench.some(p => isAvailable(p) && keeperCoverTier(p) === 0);
   const tierOf = (p: CMPlayer): number => {
     if (!slot) return 2;
+    if (emergency) return keeperCoverTier(p);
     const g = fitGrade(p, slot);
     return g === 'natural' ? 0 : g === 'family' ? 1 : 2;
   };
-  return career.squad
-    .filter(p => !on.has(p.id) && !gone.has(p.id) && (!live || isAvailable(p))
-      && (!Array.isArray(live?.uclSquad) || live.uclSquad.includes(p.id)))
-    .sort((a, b) =>
-      (isAvailable(a) ? 0 : 1) - (isAvailable(b) ? 0 : 1)
-      || tierOf(a) - tierOf(b)
-      || b.fitness - a.fitness
-      || b.rating - a.rating);
+  return bench.sort((a, b) =>
+    (isAvailable(a) ? 0 : 1) - (isAvailable(b) ? 0 : 1)
+    || tierOf(a) - tierOf(b)
+    || b.fitness - a.fitness
+    || b.rating - a.rating);
 }
 
 /** The bench for the halftime screen: benchFor with no slot, so one tier, freshest then best. */
@@ -26005,8 +26984,10 @@ export function resumeMatch(career: CareerState, finishPenalties = false): PlayR
     prepareChampionshipPlayoffs(state);
     prepareBundesligaPlayoff(state);
     prepareFrenchPlayoffs(state);
+    prepareSpanishPlayoffs(state);
     if (state.calendar.some(week => week.type === 'promotion')) {
-      const competition = state.frenchPlayoffs ? 'French promotion playoffs'
+      const competition = state.spanishPlayoffs ? 'Segunda promotion playoffs'
+        : state.frenchPlayoffs ? 'French promotion playoffs'
         : state.bundesligaPlayoff ? 'Bundesliga playoff' : 'Championship playoffs';
       report.events.push(`You qualified for the ${competition}. The fixtures are on your calendar.`);
     }
@@ -26242,7 +27223,7 @@ export function ensureHandover(state: CareerState): SeasonHandover | null {
 /** The manager's match points exclude a club's opening deduction. */
 export function seasonScoreLeaguePoints(career: CareerState, row?: TableRow): number {
   if (!row) return 0;
-  return careerLeagueOf(career).id === CSL_LEAGUE_2026.id ? 3 * row.w + row.d : row.pts;
+  return row.financialRuling || careerLeagueOf(career).id === CSL_LEAGUE_2026.id ? 3 * row.w + row.d : row.pts;
 }
 
 /**
@@ -26401,7 +27382,7 @@ function maybeApproach(state: CareerState): string | null {
   const eraHist = !!state.eraId && isHistoricEra(state.eraId);
   const club = eraHist ? eraClubDefFor(state.clubName, state.eraId) : clubDefFor(state.clubName);
   const pos = leaguePosition(state);
-  const overshoot = club.expectation - pos;
+  const overshoot = seasonExpectation(state, club) - pos;
   const hotForm = state.form.slice(-5).filter(r => r === 'W').length >= 4;
   if (overshoot < 3 && !hotForm) return null;
   if (Math.random() > 0.06) return null;
@@ -26512,7 +27493,7 @@ export function applyTargets(state: CareerState): ApplyTarget[] {
   const droppedClub = state.customClub && state.clubName === state.customClub.name
     ? state.customClub.replacedClub
     : null;
-  const leagues: LeagueDef[] = eraHist ? (ERA_LEAGUES[state.eraId!] ?? []) : worldLeagueDefs(state);
+  const leagues = worldLeagueDefs(state);
   const out: ApplyTarget[] = [];
   for (const league of leagues) {
     const defs = eraHist
@@ -26722,15 +27703,14 @@ function playedModernUclFinal(state: CareerState, cup: WorldCompResult | null): 
   return !!state.worldComps?.ucl?.mine?.[finalNight];
 }
 
-function rankClubsOfSeason(state: CareerState, limit = 5): ClubSeasonAward | undefined {
+function rankClubsOfSeason(state: CareerState, limit = 5, coachTables?: CoachLeague[]): ClubSeasonAward | undefined {
   if (!state.calendar.length || state.week < state.calendar.length) return undefined;
   const era = state.eraId ?? DEFAULT_ERA_ID;
   const historic = isHistoricEra(era);
   // Read this save's memberships even when another career or the rollover registered a new world.
   const baseLeagues = historic ? ERA_LEAGUES[era] ?? []
     : startLeaguesFor(careerScopedLeagueId(state)).filter(league => league.id !== K_LEAGUE_2026.id || careerHasKLeagueWorld(state));
-  const definitions = historic ? baseLeagues
-    : baseLeagues.map(league => ({ ...league, clubs: state.leagueOverrides?.[league.id] ?? league.clubs }));
+  const definitions = baseLeagues.map(league => ({ ...league, clubs: state.leagueOverrides?.[league.id] ?? league.clubs }));
   const ownLeague = definitions.find(league => state.customClub?.name === state.clubName
     ? league.id === state.customClub.leagueId : league.clubs.includes(state.clubName));
   const known = new Set([
@@ -26756,6 +27736,7 @@ function rankClubsOfSeason(state: CareerState, limit = 5): ClubSeasonAward | und
     if (new Set(rows.map(row => row.club)).size !== rows.length
       || !rows.every(row => entered.has(row.club) && validClub(row.club) && row.w + row.d + row.l === rounds)) return;
     leagues += 1;
+    coachTables?.push({ id: league.id, name: league.name, rows });
     add(rows[0].club, { kind: 'league-winner', league: league.name, points: 4 });
   };
   if (ownLeague) leagueWinner(ownLeague, sortedWorldTable(state, ownLeague.id, state.table), state.leagueClubs);
@@ -26774,7 +27755,10 @@ function rankClubsOfSeason(state: CareerState, limit = 5): ClubSeasonAward | und
     && validClub(tie.home) && validClub(tie.away) && eraEuroName(era, tie.home) !== eraEuroName(era, tie.away));
   const final = settled?.find(tie => tie.round === 'F');
   if (final?.winner) {
-    const kind = playedFinal || playedModernUclFinal(state, watched) ? 'played-ucl' : 'watched-ucl';
+    // The old bracket records every final, even if our club went out.
+    const playedByUs = playedFinal ? playedFinal.mine && [playedFinal.home, playedFinal.away].includes(state.clubName)
+      : playedModernUclFinal(state, watched);
+    const kind = playedByUs ? 'played-ucl' : 'watched-ucl';
     const winner = eraEuroName(era, final.winner);
     const runner = eraEuroName(era, final.home === final.winner ? final.away : final.home);
     add(winner, { kind, stage: 'winner', points: 8 });
@@ -26816,15 +27800,22 @@ function rankBallonDor(state: CareerState, boards: LeagueBoards | null, clubs?: 
  * reload mid-review resumes cleanly. Does not mutate the input.
  */
 export function finishSeason(career: CareerState): { state: CareerState; summary: SeasonSummary } {
-  if ((career.championshipPlayoffRules || career.bundesligaPlayoffRules || career.frenchPlayoffRules) && (career.week < career.calendar.length
+  if ((career.championshipPlayoffRules || career.bundesligaPlayoffRules || career.frenchPlayoffRules || career.spanishPlayoffRules) && (career.week < career.calendar.length
     || (career.championshipPlayoffs && !promotionWinner(career.championshipPlayoffs))
     || (career.bundesligaPlayoff && !career.bundesligaPlayoff.tie.winner)
-    || (career.frenchPlayoffs && !career.frenchPlayoffs.barrage?.winner))) {
+    || (career.frenchPlayoffs && !career.frenchPlayoffs.barrage?.winner)
+    || (career.spanishPlayoffs && !career.spanishPlayoffs.final?.winner))) {
     throw new Error('The season has fixtures still to play.');
   }
   const state: CareerState = JSON.parse(JSON.stringify(career));
   if (state.playingTimeAgreements) state.playingTimeAgreements = closePlayingTimeAgreements(state, state.sacked ? 'dismissed' : 'season-ended');
   advanceIntercontinentalCup(state);
+  if (state.cupSeries && state.cupSeries.plan !== 'off') {
+    const strength = (name: string) => state.clubStrengths[name] ?? 89 - clubDefFor(name, state).tier * 5;
+    closeGlobalCups(state, uclHolderOf(state), uclFinalTables(state) ?? [],
+      String(worldSeedOf(state) ?? state.startYear ?? CM_BASE_YEAR), strength,
+      name => clamp(Math.round((90 - (name === state.clubName ? matchStrengthNow(state) : strength(name))) * 2) / 10, 1, 4));
+  }
   // The fixed historical field plays after the last club fixture. Keep this cup out of board and reward calculations.
   if (!state.clubWorldCup2025 && worldYear(state) === 2024 && state.week >= state.calendar.length && !state.sacked
     && state.customClub?.name !== state.clubName) {
@@ -26853,13 +27844,14 @@ export function finishSeason(career: CareerState): { state: CareerState; summary
   /* Round 1510: what the grade and the offers weigh, a minor cup left out; the summary and the history below keep
      every trophy of the season (seasonTrophies). */
   const weighed = weighedTrophies(state.trophies.filter(t => t.season === state.season)).map(t => t.name);
-  const overshoot = club.expectation - position;
+  const expectation = seasonExpectation(state, club);
+  const overshoot = expectation - position;
   /* Round 1335: the grade knows the summer move the season earned (going up is at least a B, going down at
      most a C, a B with a trophy) and names why; the old rules (legacySeason) keep the ladder below. */
   const legacy = legacySeason(state);
   const fated = legacy ? null : fateRead(state);
   const fate = fated?.fate ?? null;
-  const graded = legacy ? null : seasonGrade({ position, expectation: club.expectation, trophies: weighed.length,
+  const graded = legacy ? null : seasonGrade({ position, expectation, trophies: weighed.length,
     europeWon: weighed.includes('Champions League'), fate });
 
   let verdictGrade: 'A' | 'B' | 'C' | 'D' | 'F';
@@ -26903,7 +27895,7 @@ export function finishSeason(career: CareerState): { state: CareerState; summary
      collapse: finish six or more places below expectation and they watched
      it happen and walk away, publicly. */
   if (state.pendingMove) {
-    if (position - club.expectation >= 6) {
+    if (position - expectation >= 6) {
       state.aiHeadlines = [
         `📰 ${state.pendingMove.club} have walked away from their pre-agreement with you after the collapse. Their statement is one sentence long.`,
         ...state.aiHeadlines,
@@ -27001,14 +27993,18 @@ export function finishSeason(career: CareerState): { state: CareerState; summary
   const playerOfSeason = potyTop && potyTop.goals > 0
     ? { name: potyTop.name, club: potyTop.club }
     : null;
-  const clubResults = rankClubsOfSeason(state, Infinity);
-  const clubSeasonAward = clubResults?.runnersUp ? { ...clubResults, runnersUp: clubResults.runnersUp.slice(0, 4) } : clubResults;
+  const coachTables: CoachLeague[] = [];
   const priorAward = previousSummary ?? reviewedLeague;
+  const clubResults = priorAward ? undefined : rankClubsOfSeason(state, Infinity, coachTables);
+  const clubSeasonAward = priorAward ? priorAward.clubSeasonAward
+    : clubResults?.runnersUp ? { ...clubResults, runnersUp: clubResults.runnersUp.slice(0, 4) } : clubResults;
   const shortlist = priorAward ? priorAward.ballonDorShortlist ?? []
     : state.week >= state.calendar.length ? rankBallonDor(state, bookBoards, clubResults) : [];
   const best = shortlist[0];
   const ballonDor = priorAward ? priorAward.ballonDor ?? null : best ? { name: best.name, club: best.club } : null;
-  const leagueCoachAward = leagueCoachWinner(state, table);
+  const worldCoachAward = priorAward ? priorAward.worldCoachAward
+    : worldCoachBallot(worldYear(state) + 1, coachTables, clubResults, state);
+  const leagueCoachAward = priorAward ? priorAward.leagueCoachAward : leagueCoachWinner(state, table);
   /* Round 1311: the top scorer, most assists and most clean sheets of the league, from the book. Only on
      a season the book decides; any other season writes nothing new, so its summary and its record are
      exactly what they were before the book was read. */
@@ -27066,6 +28062,7 @@ export function finishSeason(career: CareerState): { state: CareerState; summary
     ballonDor,
     ...(shortlist.length ? { ballonDorShortlist: shortlist } : {}),
     ...(leagueCoachAward ? { leagueCoachAward } : {}),
+    ...(worldCoachAward ? { worldCoachAward } : {}),
     ...(clubSeasonAward ? { clubSeasonAward } : {}),
     ...(awards ? { awards } : {}),
     ...(fate ? { fate } : {}),
@@ -27073,9 +28070,19 @@ export function finishSeason(career: CareerState): { state: CareerState; summary
 
   state.history = [
     ...state.history.filter(h => h.season !== state.season).map(row => {
-      if (row.season > state.season - TEAMS_KEPT || !(row.ballonDorShortlist || row.clubSeasonAward?.runnersUp || row.awards?.gloveShortlist)) return row;
+      if (row.season > state.season - TEAMS_KEPT || !(row.ballonDorShortlist || row.leagueCoachAward?.standings || row.worldCoachAward?.shortlist || row.clubSeasonAward?.runnersUp || row.awards?.gloveShortlist)) return row;
       const { ballonDorShortlist: discarded, ...record } = row;
       void discarded;
+      if (record.leagueCoachAward?.standings) {
+        const { standings, ...winner } = record.leagueCoachAward;
+        void standings;
+        record.leagueCoachAward = winner;
+      }
+      if (record.worldCoachAward?.shortlist) {
+        const { shortlist: oldList, ...award } = record.worldCoachAward;
+        void oldList;
+        record.worldCoachAward = award;
+      }
       if (record.clubSeasonAward?.runnersUp) {
         const { leagues, winner } = record.clubSeasonAward;
         record.clubSeasonAward = { leagues, winner };
@@ -27093,6 +28100,7 @@ export function finishSeason(career: CareerState): { state: CareerState; summary
       ...(ballonDor ? { ballonDor } : {}),
       ...(shortlist.length ? { ballonDorShortlist: shortlist } : {}),
       ...(leagueCoachAward ? { leagueCoachAward } : {}),
+      ...(worldCoachAward ? { worldCoachAward } : {}),
       ...(clubSeasonAward ? { clubSeasonAward } : {}),
       ...(uclScorerAward?.length ? { uclScorerAward } : {}),
       ...(uelScorerAward?.length ? { uelScorerAward } : {}),
@@ -27115,8 +28123,7 @@ export function finishSeason(career: CareerState): { state: CareerState; summary
  * bench improved exactly as fast as a kid playing every week and a future star
  * improved exactly as fast as a squad filler. The age curve is still the base,
  * but positive growth is now multiplied by developmentRate and hard capped at
- * the player's ceiling. Decline is untouched: no amount of coaching keeps a
- * thirty four year old from slowing down.
+ * the player's ceiling. Decline follows position and current ability.
  */
 function agePlayer(p: CMPlayer, career: CareerState, random?: () => number, preserveRating = false): CMPlayer {
   const age = p.age + 1;
@@ -27136,7 +28143,7 @@ function agePlayer(p: CMPlayer, career: CareerState, random?: () => number, pres
   const [lo, hi] = ageDriftBand(age);
   let drift = random ? lo + Math.floor(random() * (hi - lo + 1)) : ri(lo, hi);
   if (preserveRating) drift = 0;
-  if (drift < 0) drift = Math.round(drift * declineScale(p.position));
+  if (drift < 0) drift = Math.round(drift * declineScale(p.position, p.rating, worldSeedOf(career) === undefined ? 'legacy' : 'seeded'));
   const potential = p.potential ?? rollPotential(ceilingBase(p), p.age, random);
   if (drift > 0) {
     drift = Math.round(drift * recordedTraining(p, career).rate);
@@ -27333,10 +28340,12 @@ function fillSquadGaps(
  * so no downstream code special-cases the drop or the climb.
  */
 function promotionClubs(state: CareerState, pair: typeof PYRAMIDS[number], ordered: TableRow[]): string[] {
-  if (!state.championshipPlayoffRules || pair.second !== 'championship') return ordered.slice(0, pair.count).map(row => row.club);
-  const winner = promotionWinner(state.championshipPlayoffs);
+  const spain = state.spanishPlayoffRules && pair.second === 'segunda';
+  if (!spain && !(state.championshipPlayoffRules && pair.second === 'championship')) return ordered.slice(0, pair.count).map(row => row.club);
+  const field = spain ? state.spanishPlayoffs : state.championshipPlayoffs;
+  const winner = spain ? state.spanishPlayoffs?.final?.winner : promotionWinner(state.championshipPlayoffs);
   const club = winner === state.customClub?.name ? state.customClub?.replacedClub : winner;
-  if (!club || state.championshipPlayoffs?.season !== state.season || !ordered.slice(2, 8).some(row => row.club === club)) return [];
+  if (!club || field?.season !== state.season || !ordered.slice(2, spain ? 6 : 8).some(row => row.club === club)) return [];
   return [...ordered.slice(0, 2).map(row => row.club), club];
 }
 
@@ -27510,32 +28519,69 @@ export function summerForecastLeague(career: CareerState): LeagueDef {
 
 export function summerForecastAssessment(career: CareerState, finish: number, playedLeague: LeagueDef) {
   const currentClub = eraClubDefFor(career.clubName, career.eraId, career);
-  if (career.customClub?.name === career.clubName) return { club: currentClub, division: playedLeague, settled: false };
+  const custom = career.customClub?.name === career.clubName ? career.customClub : undefined;
+  if (custom && !customUsesPyramid(custom, career.eraId)) return { club: currentClub, division: playedLeague, settled: false };
   const review = career.pendingSummary;
   const settled = review?.season === career.season && review.club === career.clubName && review.position === finish
     && sortedWorldTable(career, playedLeague.id, career.table)[finish - 1]?.club === career.clubName
     && !(career.championshipPlayoffs && !promotionWinner(career.championshipPlayoffs))
     && !(career.bundesligaPlayoff && !career.bundesligaPlayoff.tie.winner)
-    && !(career.frenchPlayoffs && !career.frenchPlayoffs.barrage?.winner);
+    && !(career.frenchPlayoffs && !career.frenchPlayoffs.barrage?.winner)
+    && !(career.spanishPlayoffs && !career.spanishPlayoffs.final?.winner);
   if (eraLeagueOf(career.clubName, career.eraId)) return { club: currentClub, division: playedLeague, settled };
   const overrides = settled ? summerMemberships(career, playedLeague.id).overrides : career.leagueOverrides;
-  const division = REAL_LEAGUES.find(l => (overrides?.[l.id] ?? l.clubs).includes(career.clubName)) ?? playedLeague;
+  const division = REAL_LEAGUES.find(l => (overrides?.[l.id] ?? l.clubs).includes(custom?.replacedClub ?? career.clubName)) ?? playedLeague;
   const members = overrides?.[division.id] ?? division.clubs;
+  if (custom) {
+    // Rollover registers the founder XI in the destination league before budgeting.
+    const xi = squadXIAvg(buildCustomSquad({ ...custom, leagueId: division.id }, career.eraId));
+    const expectation = 1 + clubRanking(members).filter(row => row.name !== custom.replacedClub && row.xi > xi).length;
+    return { club: { ...currentClub, budget: (CUSTOM_TIERS[custom.budgetTier] ?? CUSTOM_TIERS.mid).budget, expectation }, division, settled };
+  }
   const rank = clubRanking(members).findIndex(row => row.name === career.clubName);
   const expectation = isScopedStartLeague(division.id) ? Math.ceil(members.length / 2) : rank + 1;
   return { club: rank < 0 ? currentClub : { ...currentClub, expectation }, division, settled };
 }
 
+/** A smaller top-flight club gets a share of its division's ordinary budget.
+ * A weaker XI gets more help closing the gap. Use the closing squad so the
+ * forecast never has to predict random retirements or academy intakes. */
+function divisionBudgetFloor(career: CareerState, division: LeagueDef): number {
+  if (isHistoricEra(career.eraId) || !PYRAMIDS.some(pair => pair.top === division.id)) return 0;
+  const clubs = REAL_LEAGUES.find(league => league.id === division.id)!.clubs;
+  const budgets = clubs.map(name => clubDefFor(name).budget).sort((a, b) => a - b);
+  const median = budgets[Math.floor(budgets.length / 2)];
+  const standard = clubRanking(clubs)[Math.floor(clubs.length / 2)].xi;
+  const gap = clamp(standard - squadXIAvg(career.squad), 0, 10);
+  return Math.round(median * (0.45 + gap * 0.025));
+}
+
+function openingSquadRank(state: CareerState) {
+  const xi = squadXIAvg(state.squad);
+  const rivals = state.leagueClubs.filter(name => name !== state.clubName)
+    .map(name => worldRosterXIAvg(state, name) ?? state.clubStrengths[name] ?? 65);
+  return { rank: 1 + rivals.filter(other => other > xi).length, gap: Math.max(xi, ...rivals) - xi };
+}
+
+/** The same opening rank governs board pressure, the review and the manager's XP.
+ * Keep a frozen target even if the manager sells starters during the season. */
+export function seasonExpectation(state: CareerState, club: ClubDef): number {
+  const rank = state.summerBudget?.club === state.clubName ? state.summerBudget.squadRank : undefined;
+  return rank && Number.isSafeInteger(rank) && rank >= 1 && rank <= state.leagueClubs.length ? rank : club.expectation;
+}
+
 export function summerBoardAllocation(career: CareerState, club: ClubDef, prevPos: number,
-  seasonTrophyCount: number, legacy: boolean, moving: boolean) {
+  seasonTrophyCount: number, legacy: boolean, moving: boolean, division = summerForecastLeague(career)) {
   /* The usual allocation still follows the club and difficulty rules. For a
      same-club season on current rules, the board reduces its top-up before
      it would take the balance above twice that allocation. Legacy rules cap
      the carry itself at one allocation. */
-  const usualAllocation = moving
+  const regular = moving
     ? boardCheque(career, Math.round(club.budget * 1.1))
     : legacy ? boardCheque(career, Math.max(10, Math.round(club.budget + (club.expectation - prevPos) * 2 + seasonTrophyCount * 12)))
     : boardCheque(career, kittyAllocation({ budget: club.budget, expectation: club.expectation, finish: prevPos, trophies: seasonTrophyCount }));
+  const floor = moving || legacy ? 0 : divisionBudgetFloor(career, division);
+  const usualAllocation = Math.max(regular, boardCheque(career, floor));
   /* A corrupt or pre-Round 436 save can hand us anything here, so a balance
      that is not a real number carries nothing rather than poisoning the new
      season with NaN. */
@@ -27548,7 +28594,9 @@ export function summerBoardAllocation(career: CareerState, club: ClubDef, prevPo
     ? roundBalance(Math.min(usualAllocation, Math.max(0, 2 * usualAllocation - unspent)))
     : usualAllocation;
   const openingBeforeAdjustments = roundBalance(allocation + carried);
-  return { usualAllocation, unspent, retainsBank, roundBalance, carried, allocation, openingBeforeAdjustments };
+  const regularPayment = Math.min(regular, Math.max(0, 2 * regular - unspent));
+  const divisionSupport = usualAllocation > regular ? roundBalance(allocation - regularPayment) : 0;
+  return { usualAllocation, unspent, retainsBank, roundBalance, carried, allocation, divisionSupport, openingBeforeAdjustments };
 }
 
 /**
@@ -27560,6 +28608,7 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
   if (career.championshipPlayoffs && !promotionWinner(career.championshipPlayoffs)) return career;
   if (career.bundesligaPlayoff && !career.bundesligaPlayoff.tie.winner) return career;
   if (career.frenchPlayoffs && !career.frenchPlayoffs.barrage?.winner) return career;
+  if (career.spanishPlayoffs && !career.spanishPlayoffs.final?.winner) return career;
   const playedQualifiers = career.nationJob?.qualifiers ? nationalQualifierView(career) : null;
   if (playedQualifiers?.played.length && playedQualifiers.next) return career;
   const playedFinals = career.nationJob?.finals ? nationalFinalsView(career) : null;
@@ -27620,7 +28669,7 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
   const playedDef = playedEra && isHistoricEra(playedEra)
     ? eraClubDefFor(career.clubName, playedEra)
     : clubDefFor(career.clubName);
-  const playedExpectation = playedDef ? playedDef.expectation : prevPos;
+  const playedExpectation = playedDef ? seasonExpectation(career, playedDef) : prevPos;
   /*
    * Round 513: how many of his own boys he brought through THIS season, read as
    * a difference against the all time counter Round 116 already keeps.
@@ -27731,7 +28780,15 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
      written into the new season's free agent pool below. */
   const walkedFree619: FreeAgent[] = [];
   // Round 71: loan players go back to their parent clubs at season's end.
-  const afterLoans = career.squad.filter(p => !p.onLoan);
+  const owned = career.squad.filter(p => !p.onLoan);
+  // Use the closing club's evidence before agePlayer clears the stat lines.
+  // Borrowed players and returning loans lack a full home-club season here.
+  const reviewDates = career.inSeasonRatings && summary?.season === career.season ? entryDatesOf(career) : [];
+  const outlook = reviewDates.length ? {
+    season: career.season, world: worldSeedOf(career) ?? eraId ?? "now", club: career.clubName,
+    firstDay: isoDate(reviewDates[0]), lastDay: isoDate(reviewDates[reviewDates.length - 1]),
+  } : null;
+  const afterLoans = outlook ? owned.map(p => reviewPotential(p, outlook)) : owned;
   // Round 94: and MY loanees come home, with a season of football in them.
   /* Round 508: some of them do not come home, because the club they spent the
      season at took up the option agreed when they left. That is money in and a
@@ -27797,7 +28854,8 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
        keepers last and wingers do not. */
     const stillPlaying: CMPlayer[] = [];
     for (const p of aged) {
-      if (Math.random() < retireChance(p.age, p.rating, p.position, eraId, madeUp(p) ? undefined : p.name)) {
+      if (Math.random() < retireChance(p.age, p.rating, p.position, eraId, madeUp(p) ? undefined : p.name)
+        && !staysThisSummer(p, career)) {
         retiredNow.push({ name: p.name, age: p.age, rating: p.rating });
         rosterExits.push({ player: p, kind: 'retire' });
       } else {
@@ -27872,7 +28930,7 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
   }
   rosterCareer = refreshWorldRoster(snapshotWorldRosterClub(rosterCareer, clubName));
   /* Link the final live pool before pruning, including newly recorded academy exits. */
-  const nextFreeAgents = (() => {
+  let nextFreeAgents = (() => {
     const gone = new Set([...(career.retiredNames ?? []), ...retiredNow.map(r => r.name)]);
     const carried = decayFreeAgents(career.freeAgents ?? [], career.season + 1, gone);
     /* Round 619 review: the made up journeymen stay with the old job. They
@@ -27938,8 +28996,12 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
      buying was deleted every August.
 
      Walking to a new job carries nothing because the balance belongs to the club. */
-  const { usualAllocation, unspent, retainsBank, roundBalance, carried, allocation, openingBeforeAdjustments } =
-    summerBoardAllocation(career, club, prevPos, seasonTrophyCount, legacy, moving);
+  // Use the destination league for a promoted club's first transfer window.
+  const nextLeague = withClubCup((custom && customLeagueDef(custom, eraId))
+    || (historic && eraLeagueOf(clubName, eraId))
+    || leagueOf(clubName), clubName);
+  const { usualAllocation, unspent, retainsBank, roundBalance, carried, allocation, divisionSupport, openingBeforeAdjustments } =
+    summerBoardAllocation(career, club, prevPos, seasonTrophyCount, legacy, moving, nextLeague);
   let budget = openingBeforeAdjustments;
   /* Round 161: the summer the add-ons come due. Each promise rolls once:
      about two thirds trigger (he played, the clauses hit) and the money
@@ -27958,6 +29020,10 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
       loanOptionNews.push(`\u{1F4B0} ${sale.club} took up their option on ${sale.name}, ${money(sale.fee)}.`);
     }
   }
+  // Capture actual changes to cash, including the reserve and the rounding
+  // rules of this save. The eight headlines can drop every payment.
+  const afterLoanOptions = budget;
+  const loanOptionIncome = roundBalance(afterLoanOptions - openingBeforeAdjustments);
   const addOnNews: string[] = [];
   for (const due of career.pendingAddOns ?? []) {
     if (moving) continue; // the old club's promises stay with the old club
@@ -27969,10 +29035,7 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
       }
     }
   }
-  // Round 1035: withClubCup, so a club outside its league's cup plays none.
-  const nextLeague = withClubCup((custom && customLeagueDef(custom, eraId))
-    || (historic && eraLeagueOf(clubName, eraId))
-    || leagueOf(clubName), clubName);
+  const addOnsPaid = roundBalance(afterLoanOptions - budget);
   /* Round 310: prevPos alone lies the summer you come up: first in the
      Championship is not a Champions League place. summary.qualifiedUcl
      already encodes the league it was earned in; the fallback arm now
@@ -27998,6 +29061,12 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
   const leagueClubs = shuffle(nextCustom
     ? league.clubs.map(c => (c === nextCustom.replacedClub ? nextCustom.name : c))
     : [...league.clubs]);
+
+  if (career.rivalReleases === true) {
+    rosterCareer = releaseRivalSurplus({ ...rosterCareer, leagueClubs, week: 0,
+      goneNames: [...freeAgentsIn], freeAgents: nextFreeAgents }, career);
+    nextFreeAgents = rosterCareer.freeAgents ?? nextFreeAgents;
+  }
 
   const state: CareerState = {
     ...JSON.parse(JSON.stringify(career)) as CareerState,
@@ -28197,6 +29266,12 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
      the books shares a name with one, and after the decay above cleared last
      season's unsigned ones. */
   topUpFreeAgents(state);
+  delete state.academy!.familyTrial;
+  const trial = !moving && summerFamilyTrial(state);
+  if (trial) {
+    state.academy!.familyTrial = trial;
+    intakeNews.unshift(`🎓 ${trial.parent} has retired. In this save, his son ${trial.name} wants an academy place. Decide in Academy this summer.`);
+  }
   /* Round 1520: the summer's new made up men (the intake, the gap fillers, a new club's squad) get their country
      before the board's new asks count them. */
   ensureMadeUpNations(state);
@@ -28256,7 +29331,10 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
   if (state.championshipPlayoffs) delete state.championshipPlayoffs;
   if (state.bundesligaPlayoff) delete state.bundesligaPlayoff;
   if (state.frenchPlayoffs) delete state.frenchPlayoffs;
-  state.boardObjectives = buildBoardObjectives(clubName, state.uclGroup !== null, league.clubs.length, eraId, nextCustom ? leagueClubs : undefined);
+  if (state.spanishPlayoffs) delete state.spanishPlayoffs;
+  const squadReview = !moving && !legacy && !isScopedStartLeague(league.id) ? openingSquadRank(state) : undefined;
+  state.boardObjectives = buildBoardObjectives(clubName, state.uclGroup !== null, league.clubs.length, eraId,
+    nextCustom ? leagueClubs : undefined, squadReview);
   if (!moving && [season - 1, season - 2].every(year => state.history.some(row => row.season === year
     && row.club === clubName && (!row.leagueId || row.leagueId === league.id) && row.trophies.includes(LEAGUE_TITLE_NAME)))) {
     const target = Math.ceil(state.calendar.filter(entry => entry.type === 'league').length / 2);
@@ -28311,6 +29389,11 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
      money lands in the new season's ledger. */
   rolloverFacilities(state, career, moving);
   rolloverBooks(state, career, moving);
+  const preseasonPrize = moving ? 0 : summerCupIncome(career);
+  if (preseasonPrize) {
+    state.budget = Math.round((state.budget + preseasonPrize) * 100) / 100;
+    noteSponsorIncome(state, preseasonPrize);
+  }
   if (readCornerTraining(state.cornerTraining)) delete state.cornerTraining;
   /* Round 471: and the staff, who belong to the club too. Stay and they
      carry a year better where there was room, with the matches reset; move
@@ -28456,6 +29539,8 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
   /* Round 978: the new season's international windows. An older save gets its
      first block here, so its first season with windows is a whole one. */
   state.intl = freshIntl(state);
+  if (recruitmentScheduled(career) && state.season === career.marketFitNext) state.marketFit = true;
+  delete state.marketFitNext;
   generateHeadlines(state);
   /* Round 161: the add-ons that came due lead the summer's news. This sits
      after generateHeadlines on purpose: that call rebuilds the feed. */
@@ -28489,8 +29574,9 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
      second time next year. addXp spreads the block, so this carries. */
   const xpBlock = ensureXp(state);
   xpBlock.graduatesSeen = graduatesNow;
-  if (xpAward.total > 0) {
-    state.managerXp = addXp(xpBlock, xpAward.total);
+  const managerEarnings = xpAward.total + worldCoachBonus(career);
+  if (managerEarnings > 0) {
+    state.managerXp = addXp(xpBlock, managerEarnings);
     const beforeLevel = levelFor(xpOf(career).xp);
     const afterLevel = levelFor(state.managerXp.xp);
     if (afterLevel > beforeLevel) {
@@ -28502,6 +29588,13 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
   }
   /* Round 308: the merry-go-round's news, same seat as the add-ons and for
      the same reason. */
+  if (outlook && !moving) {
+    const revised = state.squad.flatMap(player => {
+      const report = potentialReport(player, season);
+      return report ? [player.name + ' · ' + report] : [];
+    });
+    if (revised.length) state.aiHeadlines = [...revised, ...state.aiHeadlines].slice(0, 8);
+  }
   if (managerNews.length) state.aiHeadlines = [...managerNews, ...state.aiHeadlines].slice(0, 8);
   /* Round 310: promotion and relegation lead the whole summer, same seat,
      same reason, prepended last so they sit on top of the feed. */
@@ -28512,10 +29605,15 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
   else state.summerBudget = {
     club: state.clubName, unspent, allocation, carried,
     ...(retainsBank ? { usualAllocation } : {}),
+    ...(divisionSupport > 0 ? { divisionSupport } : {}),
+    ...(squadReview ? { squadRank: squadReview.rank } : {}),
+    ...(loanOptionIncome > 0 ? { loanOptionIncome } : {}),
+    ...(addOnsPaid > 0 ? { addOnsPaid } : {}),
+    ...(preseasonPrize ? { preseasonPrize } : {}),
     adjustments: Math.round((state.budget - openingBeforeAdjustments) * 100) / 100,
     opening: state.budget,
   };
-  return snapshotWorldRosterClub(state, state.clubName);
+  return welcomeHistoricalClass(snapshotWorldRosterClub(state, state.clubName));
 }
 
 /* ================================================================== */
@@ -28722,6 +29820,12 @@ export function loadCareer(slotSave?: string): CareerState | null {
        in playNextEntry because a save can be opened on its summary and rolled
        straight into the summer without a ball being kicked. */
     ensureOneOfEach(parsed);
+    if (parsed.eraId === 'era2015' && parsed.clubName === 'Barcelona') {
+      const years = yearsOn(parsed);
+      parsed.squad = parsed.squad.map(player => player.id === 'p-neymar'
+        ? withVerifiedBarcelonaPositions(player, parsed.eraId, parsed.clubName, years)
+        : player);
+    }
     /* Round 1323: three repairs for states this engine never writes, so a
        save edited by hand or damaged in storage opens playable instead of
        showing "NaN" money, kicking off with five men or reading "your XI avg
@@ -28851,6 +29955,14 @@ export function loadCareer(slotSave?: string): CareerState | null {
        Saturday. */
     if (!parsed.sacked && typeof parsed.boardConfidence === 'number' && parsed.boardConfidence <= 0) {
       parsed.boardConfidence = 1;
+    }
+    if (parsed.eraId && isHistoricEra(parsed.eraId) && parsed.leagueOverrides
+      && Object.keys(parsed.leagueOverrides).length) {
+      const memberships = checkedMembership(parsed.leagueOverrides, ERA_LEAGUES[parsed.eraId] ?? []);
+      if (!memberships || parsed.customClub) return null;
+      const own = historicLeagues(parsed.eraId, memberships).find(l => l.clubs.includes(parsed.clubName));
+      if (!own || !sameLeagueMembers(parsed.leagueClubs, own.clubs)) return null;
+      parsed.leagueOverrides = memberships;
     }
     registerLeagueOverrides(parsed.leagueOverrides ?? null);
     /* Round 154: the custom club's identity is rebuilt from the save the

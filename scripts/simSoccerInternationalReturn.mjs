@@ -71,7 +71,7 @@ if(!process.env.SOCCER_INTERNATIONAL_RETURN_IMPORT_ONLY){
       {id:'guaranteed-selection',file:'src/lib/soccerInternationalSquads.ts',from:'const called = myRank <= places;',to:'const called = true;',groups:['original-selection-not-guaranteed']},
     ];
     for(const fault of faults){const compiled=await bundleInternationalReturn({patches:[fault]}),actual=groups(compiled.value,O,prepared,'fault-'+fault.id),failed=actual.filter(v=>!v.ok);assert.deepEqual(failed.map(v=>v.name),fault.groups);assert(failed.every(v=>v.assertion),'Only exact outcome assertions count');assert.equal(actual.filter(v=>v.ok).length,8-fault.groups.length);report.controls.push({id:fault.id,expectedFailures:fault.groups,faults:compiled.faults,loaded:compiled.loaded,groups:actual});console.log('CONTROL FIRED '+fault.id+': '+fault.groups.join(', '));}
-    console.log('PASS actual original09df full inactive saves and vectors: '+report.neutral.length+' pairs.');console.log('PASS actual return source groups: '+report.groups.length+'.');console.log('PASS actual selected, not-selected, ban and tournament fixtures: '+prepared.length+'.');
+    console.log('PASS actual ' + BASE + ' full inactive saves and vectors: '+report.neutral.length+' pairs.');console.log('PASS actual return source groups: '+report.groups.length+'.');console.log('PASS actual selected, not-selected, ban and tournament fixtures: '+prepared.length+'.');
   }finally{report.sourceAfter=sourceReceipt(files);assert.deepEqual(report.sourceAfter,before);evidence('outcomes.json',report);}
   console.log('PASS international return copied production source bytes held.');
 }

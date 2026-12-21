@@ -37,6 +37,7 @@ async function validate(previousPlayer, newPlayer, stints = rows, failToken = ''
         select() { return this; },
         ilike(column, pattern) {
           const token = pattern.slice(1, -1).toLowerCase();
+          if (token === failToken) error = { message: 'fixture read failed' };
           data = data.filter(row => row[column].toLowerCase().includes(token));
           return this;
         },
@@ -150,3 +151,27 @@ const splitSmith = await validate('LeBron James', 'JR Smith', withSmith([
 assert.equal(splitSmith.valid, false);
 assert.equal(splitSmith.unverified, true);
 console.log('NBA Chain alias identity: exact known unkeyed stints, one shared key and a distinct historical Rob Williams held');
+
+// The official totals supply positive club-season evidence beyond the archive cutoff.
+const stats = JSON.parse(readFileSync(new URL('./data/nbaFoRatingInputs2026.json', import.meta.url), 'utf8'));
+assert.equal(stats.provenance[0].season, '2025-26');
+assert.deepEqual(stats.observations.current.headers.slice(0, 5), ['PLAYER_ID', 'PLAYER_NAME', 'TEAM_ABBREVIATION', 'AGE', 'GP']);
+for (const [id, name, games] of [[1642260, 'Nikola Topić', 10], [1627936, 'Alex Caruso', 56]]) {
+  const player = stats.observations.current.rows.find(row => row[0] === id);
+  assert.deepEqual([player[1], player[2], player[4]], [name, 'OKC', games]);
+}
+const thunder = [...rows, stint('Alex Caruso', 'alex caruso', 'OKC', 2024, 2024),
+  stint('Alex Caruso', 'alex caruso', 'LAL', 2017, 2020)];
+for (const [first, second, full] of [['Alex Caruso', 'Nikola Topić', 'Nikola Topić'],
+  ['Nikola Topic', 'Alex Caruso', 'Alex Caruso'], ['Caruso', 'Topic', 'Nikola Topić']]) {
+  const link = await validate(first, second, thunder);
+  assert.deepEqual([link.valid, link.connection, link.fullName], [true, 'OKC (2025-26)', full]);
+}
+assert.equal((await validate('Nikola Topic', 'Jayson Tatum', thunder)).valid, false);
+assert.equal((await validate('Nikola Topic', 'Alex Caruso', thunder, 'topic')).unverified, true);
+assert.equal((await validate('LeBron James', 'Caruso', thunder)).connection, 'LAL (2018-2020)');
+assert.equal((await validate('Nikola Topic', 'Nikola Topić', thunder)).valid, false);
+const namesake = stint('Different Topic', 'different topic', 'OKC', 2016, 2017);
+assert.equal((await validate('Caruso', 'Topic', [...thunder, namesake])).valid, false);
+assert.equal((await validate('Nikola Topic', 'LeBron James', thunder)).coverageGap, true);
+console.log('NBA Chain: Caruso and Topic share OKC in 2025-26. Ambiguity, same player and failed reads do not pass.');

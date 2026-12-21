@@ -2,17 +2,21 @@ import { clubKeyOf } from '@/data/clubRivalries';
 import { promotionWinner, type PromotionTie } from '@/lib/clubManagerChampionshipPlayoffs';
 import type { ChampionshipPlayoffMatch, ChampionshipPromotion } from '@/lib/soccerCareerChampionshipPromotion';
 import { ordinal } from '@/lib/soccerCareerLeague';
+import { scoreLayout } from './leagueScoreLayout';
 
 function MatchResult({ match }: { match: ChampionshipPlayoffMatch }) {
   const { extraTime, regulation } = match;
+  const layout = scoreLayout(match.home, match.away, true);
   const score = extraTime ? [regulation[0] + extraTime[0], regulation[1] + extraTime[1]] : regulation;
   return <li className="space-y-1 rounded-md bg-muted/30 p-2" data-championship-match={match.stage}
     data-championship-leg={match.leg}>
     {match.leg && <p className="text-xs font-semibold text-muted-foreground">{match.leg === 1 ? 'First leg' : 'Second leg'}</p>}
-    <p className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-baseline gap-2 text-sm">
+    <p className={'grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 text-sm ' + layout.grid}>
       <span className="break-words">{match.home}</span>
-      <strong className="tabular-nums" data-championship-score="">{score.join('-')}</strong>
-      <span className="break-words text-right">{match.away}</span>
+      <strong className={'tabular-nums ' + layout.goals} data-championship-score="">
+        {layout.grid ? <><span>{score[0]}</span><span className={layout.separator}>-</span><span>{score[1]}</span></> : score.join('-')}
+      </strong>
+      <span className={'break-words text-right' + (layout.grid ? ' max-[410px]:text-left' : '')}>{match.away}</span>
     </p>
     {match.extraTime && <p className="text-xs text-muted-foreground" data-championship-extra-time="">After extra time · {match.regulation.join('-')} after 90 minutes</p>}
     {match.penalties && <p className="text-xs text-muted-foreground" data-championship-penalties="">Penalties {match.penalties.join('-')}</p>}

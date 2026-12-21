@@ -8,13 +8,15 @@ import styles from './SummerBudgetForecast.module.css';
 type Offer = { cashNow: number; guaranteedNextSummer: number };
 type Quote = NonNullable<ReturnType<typeof summerFinanceQuote>>;
 
-const lines: [keyof Pick<Quote, 'closingCash' | 'carried' | 'allocation' | 'sponsorRenewal' | 'sponsorBonus' | 'appearancePaid'
-  | 'appearanceOutstanding' | 'guaranteesDue' | 'guaranteesPaid' | 'guaranteesOutstanding' | 'opening'>, string, boolean?][] = [
+const lines: [keyof Pick<Quote, 'closingCash' | 'carried' | 'allocation' | 'divisionSupport' | 'sponsorRenewal' | 'sponsorBonus' | 'appearancePaid'
+  | 'preseasonPrize' | 'appearanceOutstanding' | 'guaranteesDue' | 'guaranteesPaid' | 'guaranteesOutstanding' | 'opening'>, string, boolean?][] = [
   ['closingCash', 'Closing cash'],
   ['carried', 'Cash carried'],
   ['allocation', 'Board top-up'],
+  ['divisionSupport', 'Of which division support', true],
   ['sponsorRenewal', 'Sponsor payment', true],
   ['sponsorBonus', 'Sponsor bonus', true],
+  ['preseasonPrize', 'Preseason prize', true],
   ['appearancePaid', 'Appearance fees paid', true],
   ['appearanceOutstanding', 'Appearance fees still owed', true],
   ['guaranteesDue', 'Instalments due', true],
@@ -107,6 +109,7 @@ function Scenarios({ career, offer }: { career: CareerState; offer?: Offer }) {
         {commitments.loanOptions > 0 && <li>Up to {fmt(commitments.loanOptions)} incoming if other clubs buy your loanees.</li>}
       </ul>
     </div>}
+    {((left?.divisionSupport ?? 0) > 0 || (right?.divisionSupport ?? 0) > 0) && <p>Division support is included in the board top-up. It helps smaller clubs invest when their best XI trails the top flight.</p>}
     <p className="text-muted-foreground">Hypothetical finishes use today's division and board assessment. At season review, a confirmed division appears when league and playoff results settle it. This comparison assumes zero further sales, loan option payments, match income or unearned fees.</p>
   </>;
 }

@@ -82,6 +82,66 @@ describe('a connect 4 refusal reason is always a string by the time it is state'
   }
 });
 
+describe('NFL Connect 4 validation on the Dynasties board', () => {
+  function renderDynasties() {
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0);
+    const hook = renderHook(useNflConnect4);
+    random.mockRestore();
+    expect(hook.result.current.board.id).toBe('dynasties-1');
+    return hook;
+  }
+
+  it('keeps the selected cell and turn in place until the answer has been checked', async () => {
+    const { result } = renderDynasties();
+
+    let accept!: (response: Response) => void;
+    const fetchAnswer = vi.fn((_url: string, _options: RequestInit) => new Promise<Response>(resolve => { accept = resolve; }));
+    vi.stubGlobal('fetch', fetchAnswer);
+    act(() => result.current.selectColumn(0));
+    let submit!: Promise<void>;
+    act(() => { submit = result.current.submitPlayer('Julian Edelman'); });
+    act(() => {
+      result.current.skipTurn();
+      result.current.selectColumn(1);
+    });
+    expect(result.current.isValidating).toBe(true);
+    expect(result.current.currentTeam).toBe('red');
+    expect(result.current.selectedCol).toBe(0);
+    expect(JSON.parse(String(fetchAnswer.mock.calls[0][1].body))).toEqual({
+      playerName: 'Julian Edelman', columnAttribute: 'Patriots', rowAttribute: 'Played in the 2010s',
+    });
+
+    await act(async () => {
+      accept(Response.json({ valid: true, fullName: 'Julian Edelman' }));
+      await submit;
+    });
+    expect(result.current.grid[5][0]).toEqual({ team: 'red', playerName: 'Julian Edelman' });
+    expect(result.current.grid[5][1]).toBeNull();
+    expect(result.current.currentTeam).toBe('blue');
+    expect(result.current.selectedCol).toBeNull();
+    expect(result.current.isValidating).toBe(false);
+  });
+
+  it('explains a rate limit and lets the same answer be retried', async () => {
+    const { result } = renderDynasties();
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(Response.json({ error: 'Rate limit exceeded' }, { status: 429 }))
+      .mockResolvedValueOnce(Response.json({ valid: true, fullName: 'Julian Edelman' })));
+
+    act(() => result.current.selectColumn(0));
+    await act(async () => { await result.current.submitPlayer('Julian Edelman'); });
+    expect(result.current.validationError).toContain('Try again in a minute');
+    expect(result.current.currentTeam).toBe('red');
+    expect(result.current.selectedCol).toBe(0);
+    expect(result.current.grid[5][0]).toBeNull();
+
+    await act(async () => { await result.current.submitPlayer('Julian Edelman'); });
+    expect(result.current.validationError).toBeNull();
+    expect(result.current.grid[5][0]).toEqual({ team: 'red', playerName: 'Julian Edelman' });
+    expect(result.current.currentTeam).toBe('blue');
+  });
+});
+
 /* ---------- Round 952: a two player game played to its end, in every sport ----------
    Every answer is accepted (fetch stubbed to valid, the name echoed back), so
    what is measured is the game's own end: four in a row flips the phase to

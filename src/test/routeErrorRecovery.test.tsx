@@ -133,19 +133,23 @@ describe('RouteErrorBoundary fresh start (Round 958)', () => {
     expect(openGame).toHaveBeenCalledWith('/cfb-dynasty');
   });
 
-  it('shows only the reload on a route that keeps no long save', () => {
+  it('offers only reload and reporting on a route that keeps no long save', () => {
     localStorage.setItem('fight-gym-save-v1', BROKEN);
     crash('/footle');
     expect(screen.getByRole('button', { name: 'Try this page again' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Start a fresh game' })).toBeNull();
-    expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual([
+      'Try this page again', 'Copy error code', 'Report a problem',
+    ]);
     expect(localStorage.getItem('fight-gym-save-v1')).toBe(BROKEN);
   });
 
-  it('shows only the reload on a registered route with no save in this browser', () => {
+  it('offers only reload and reporting on a registered route with no save in this browser', () => {
     crash('/fight-career');
     expect(screen.queryByRole('button', { name: 'Start a fresh game' })).toBeNull();
-    expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual([
+      'Try this page again', 'Copy error code', 'Report a problem',
+    ]);
   });
 
   it('removes nothing and says so when the copy cannot be written', () => {
@@ -169,7 +173,9 @@ describe('RouteErrorBoundary fresh start (Round 958)', () => {
     crash('/soccer-career', ChunkBoom);
     expect(screen.getByText('This page broke')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Start a fresh game' })).toBeNull();
-    expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual([
+      'Try this page again', 'Copy error code', 'Report a problem',
+    ]);
     expect(localStorage.getItem('soccerCareerSave')).toBe(BROKEN);
   });
 
@@ -291,6 +297,21 @@ describe('restoreBackup and backupKeysOf (Round 958 review)', () => {
 });
 
 describe('BrokenSaveRestore, the way back (Round 958 review)', () => {
+  it('keeps the same backup clearance for a trailing slash but checks the next soccer slot', () => {
+    const key = 'soccerCareerSave-slot-2' + BROKEN_SAVE_MARK + '2026-10-04T09-00-00';
+    localStorage.setItem(key, 'previous career');
+    const view = render(<BrokenSaveRestore pathname="/soccer-career" />);
+    const clearance = () => view.container.querySelector('[data-soccer-backup-clear]');
+    const original = clearance();
+    expect(original).not.toBeNull();
+    view.rerender(<BrokenSaveRestore pathname="/soccer-career/" />);
+    expect(clearance()).toBe(original);
+    view.rerender(<BrokenSaveRestore pathname="/soccer-career/?slot=2" />);
+    expect(clearance()).toBeNull();
+    expect(screen.getByRole('region', { name: 'Your kept aside save' })).toBeInTheDocument();
+    expect(localStorage.getItem(key)).toBe('previous career');
+  });
+
   const OLD = '{"g":{"name":"Old Gym"}}';
   const backup = `fight-gym-save-v1${BROKEN_SAVE_MARK}2026-10-04T09-00-00`;
 

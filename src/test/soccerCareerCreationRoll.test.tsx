@@ -33,7 +33,9 @@ vi.mock('@/components/soccer-career/AppearanceBuilder', () => ({ default: () => 
 vi.mock('@/components/soccer-career/PlayerAvatar', () => ({ default: () => null }));
 vi.mock('@/components/ui/select', () => ({
   Select: ({ value, onValueChange, children }: any) => <select value={value} onChange={event => onValueChange(event.target.value)}>{children}</select>,
-  SelectContent: ({ children }: any) => <>{children}</>, SelectItem: ({ value, children }: any) => <option value={value}>{children}</option>,
+  // Native options in this fixture accept text only. The production Radix
+  // menu also renders the flag and decorative spans beside each country.
+  SelectContent: ({ children }: any) => <>{children}</>, SelectItem: ({ value }: { value: string }) => <option value={value}>{value}</option>,
   SelectGroup: ({ children }: any) => <>{children}</>, SelectLabel: () => null, SelectTrigger: () => null, SelectValue: () => null,
 }));
 
@@ -41,8 +43,9 @@ import * as E from '@/lib/soccerCareerEngine';
 import { attrTreeFor, defaultPhysique } from '@/lib/soccerCareerAttributes';
 import { adjustClubsForYear } from '@/lib/careerEras';
 import { isSoccerCareerSave, parseSoccerCareerSave } from '@/lib/soccerCareerSave';
-import SoccerCareer from '@/pages/SoccerCareer';
+import SoccerCareer, { getCreationSupport } from '@/pages/SoccerCareer';
 import { SoccerCareerCreator } from '@/components/soccer-career/SoccerCareerCreator';
+import { earlyAcademyRating } from '@/lib/soccerCareerYouth';
 
 const KEY = 'soccerCareerSave', OTHER = 'creation-unrelated-save';
 const raw: Record<string, unknown> = {};
@@ -98,7 +101,9 @@ function assertStarted(view: ReturnType<typeof render>, pos: string, shown: NonN
   const state = saved(); expect(state).not.toBeNull();
   expect(state!.playerName).toBe('Roll Tester'); expect(state!.nationality).toBe('England'); expect(state!.position).toBe(pos);
   expect(state!.era).toBe('2020-24'); expect(state!.age).toBe(16); expect(state!.phase).toBe('youth');
+  expect(state!.academyStartAge).toBeUndefined();
   expect(state!.startingOverall).toBe(shown.overall); expect(state!.overall).toBe(shown.overall);
+  expect(E.calcOverall(state!, pos)).toBe(shown.overall);
   for (const [key, value] of Object.entries(shown.stats)) expect(state![key as keyof E.CareerState]).toBe(value);
   expect(state!.physique).toEqual(defaultPhysique(pos)); expect(state!.attrShape).toEqual({});
   expect(state!.potential).toBeGreaterThanOrEqual(state!.overall); expect(state!.potential).toBeLessThanOrEqual(99);
@@ -116,6 +121,119 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllTimers(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('Soccer Career creation roll belongs to its selected position', () => {
+  it('plays the optional age-13 academy through saved youth internationals and a first professional contract', async () => {
+    let view = prepare();
+    roll(view);
+    settle();
+    const standard = preview(view, 'ST')!;
+    const vote = view.getByRole('checkbox', { name: /Competitive Ballon d'Or voting/ });
+    expect(vote).not.toBeChecked();
+    fireEvent.click(vote);
+    fireEvent.click(view.getByRole('checkbox', { name: /Start in the academy at 13/ }));
+    const early = preview(view, 'ST')!;
+    expect(early.overall).toBe(earlyAcademyRating(standard.overall));
+    expect(early.stats.pace).toBe(earlyAcademyRating(standard.stats.pace));
+    fireEvent.click(begin(view));
+    expect(saved()).toMatchObject({ age: 13, academyStartAge: 13, phase: 'youth', overall: early.overall, weeklyWage: 0 });
+    expect(E.calcOverall(saved()!, 'ST')).toBe(early.overall);
+    for (const age of [14, 15, 16]) {
+      expect(view.queryByRole('checkbox', { name: /Train with the first team/ })).toBeNull();
+      fireEvent.click(view.getByRole('button', { name: /Next Year/ }));
+      const state = saved()!;
+      expect(state).toMatchObject({ age, phase: 'youth', pendingOffers: [] });
+      expect(state.seasons[state.seasons.length - 1]).toMatchObject({ age, year: 2020 + age - 13, type: 'youth' });
+    }
+    const juniorCaps = saved()!.intStats.caps;
+    fireEvent.click(view.getByRole('button', { name: 'Play U17 friendly' }));
+    const firstYouthMatch = saved()!.youthInternationals![0];
+    expect(saved().competitiveAwards).toBe(true);
+    expect(firstYouthMatch).toMatchObject({ level: 'U17', age: 16, year: 2023 });
+    expect(saved()!.intStats.caps).toBe(juniorCaps);
+    view.unmount();
+    view = mount();
+    expect(view.getByText(/2023 · U17 friendly · Age 16/)).toBeVisible();
+    expect(view.queryByRole('button', { name: 'Play U17 friendly' })).toBeNull();
+    fireEvent.click(view.getByRole('checkbox', { name: /Train with the first team/ }));
+    fireEvent.click(view.getByRole('button', { name: /Next Year/ }));
+    const graduate = saved()!;
+    expect(graduate).toMatchObject({ age: 17, phase: 'contract_offer' });
+    const homegrown = graduate.pendingOffers.find(offer => offer.isHomegrown)!;
+    expect(homegrown).toBeDefined();
+    await act(async () => { await import('@/components/soccer-career/SoccerOfferReview'); });
+    fireEvent.click(view.getByRole('button', { name: `Review contract with ${homegrown.club.name}` }));
+    fireEvent.click(view.getByRole('button', { name: 'Sign contract' }));
+    const professional = saved()!;
+    expect(professional).toMatchObject({ age: 17, phase: 'playing', weeklyWage: homegrown.wage, youthInternationals: [firstYouthMatch] });
+    expect(professional.competitiveAwards).toBe(true);
+    expect(professional.seasons.map(row => row.age)).toEqual([13, 14, 15, 16, 17]);
+    expect(professional.seasons.slice(1, 4).every(row => row.apps > 0 && row.goals > 0)).toBe(true);
+    expect(view.container.querySelector('[data-timeline-season="2021"]')).toBeVisible();
+    const counted = professional.seasons.slice(4);
+    expect(E.getCareerTotals(professional.seasons)).toEqual(E.getCareerTotals(counted));
+    const displayedGoals = view.container.querySelector('[data-career-stat="Goals"]')?.firstElementChild;
+    expect(displayedGoals?.textContent).toBe(String(counted[0].goals));
+
+    // Play the first senior season in the real engine, then put the settled
+    // year back on the hub to test the U20 selection alongside its saved U17.
+    vi.mocked(Math.random).mockReturnValue(0.99);
+    const firstTeam = E.advanceProSeason(professional, E.FALLBACK_CLUBS, true);
+    expect(firstTeam.age).toBe(18);
+    expect(firstTeam.seasons[firstTeam.seasons.length - 1].apps).toBeGreaterThanOrEqual(10);
+    expect(E.calculateLegacy(firstTeam)).toEqual(E.calculateLegacy({ ...firstTeam, seasons: firstTeam.seasons.slice(4) }));
+    const backAtClub = E.stayAtClub({ ...firstTeam, pendingNews: [], pendingSummary: null });
+    view.unmount();
+    localStorage.setItem(KEY, serializeSoccerCareerSave(backAtClub));
+    view = mount();
+    fireEvent.click(view.getByRole('button', { name: 'Play U20 friendly' }));
+    expect(saved()!.intStats).toEqual(backAtClub.intStats);
+    expect(saved()!.youthInternationals).toMatchObject([firstYouthMatch, { level: 'U20', age: 18, year: 2025 }]);
+    expect(view.getByText(/2025 · U20 friendly · Age 18/)).toBeVisible();
+  }, 20_000);
+
+  it('finishes immediately with reduced motion and preserves the normal roll sequence', () => {
+    const view = prepare();
+    roll(view);
+    settle();
+    const normal = preview(view, 'ST');
+    expect(normal).not.toBeNull();
+    const draws = vi.mocked(Math.random).mock.calls.length;
+    view.unmount();
+    vi.mocked(Math.random).mockClear();
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(prefers-reduced-motion: reduce)', addEventListener() {}, removeEventListener() {} }));
+    const reduced = prepare();
+    roll(reduced);
+    expect(preview(reduced, 'ST')).toEqual(normal);
+    expect(vi.mocked(Math.random)).toHaveBeenCalledTimes(draws);
+    expect(begin(reduced)).toBeEnabled();
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it('recovers from a failed scout calculation and keeps an earlier valid roll', () => {
+    const engine = getCreationSupport();
+    const rollPotential = vi.spyOn(engine, 'rollPotential');
+    const view = render(<MemoryRouter><SoccerCareerCreator initialSupport={engine} onBegin={vi.fn()} /></MemoryRouter>);
+    fireEvent.change(view.getByPlaceholderText('Enter your player name...'), { target: { value: 'Roll Tester' } });
+    for (const [index, value] of ['England', 'ST', '2020-24'].entries()) {
+      fireEvent.change(view.container.querySelectorAll('select')[index], { target: { value } });
+    }
+    rollPotential.mockReturnValueOnce(NaN);
+    roll(view); settle();
+    expect(view.getByRole('alert')).toHaveTextContent('Try rolling again');
+    expect(begin(view)).toBeDisabled();
+    roll(view); settle();
+    const previous = preview(view, 'ST');
+    expect(previous).not.toBeNull();
+    rollPotential.mockImplementationOnce(() => { throw new Error('failed calculation'); });
+    roll(view); settle();
+    expect(preview(view, 'ST')).toEqual(previous);
+    expect(begin(view)).toBeEnabled();
+    expect(view.getByText(/^Roll 1\./)).toBeVisible();
+    roll(view); settle();
+    expect(view.queryByRole('alert')).toBeNull();
+    expect(view.getByText(/^Roll 2\./)).toBeVisible();
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
   it('keeps the keyboard target and ignores repeats while creation support loads', () => {
     const loadSupport = vi.fn(() => new Promise<never>(() => {}));
     const view = render(<MemoryRouter><SoccerCareerCreator onBegin={vi.fn()} loadSupport={loadSupport} /></MemoryRouter>);
@@ -157,6 +275,54 @@ describe('Soccer Career creation roll belongs to its selected position', () => {
     expect(view.getByText("Couldn't load the clubs. Try generating again.")).toBeVisible();
     expect(generate).toHaveFocus();
     expect(begin(view)).toBeDisabled();
+  });
+
+  it('reopens generation after a stalled load and ignores its result when a new attempt is pending', async () => {
+    const engine = getCreationSupport();
+    const startRoll = vi.spyOn(engine, 'rollStartingOverall');
+    let finishFirst!: (value: typeof engine) => void;
+    let finishRetry!: (value: typeof engine) => void;
+    const loadSupport = vi.fn()
+      .mockImplementationOnce(() => new Promise(resolve => { finishFirst = resolve; }))
+      .mockImplementationOnce(() => new Promise(resolve => { finishRetry = resolve; }));
+    const onBegin = vi.fn();
+    const view = render(<MemoryRouter><SoccerCareerCreator onBegin={onBegin} loadSupport={loadSupport} /></MemoryRouter>);
+    const name = view.getByPlaceholderText('Enter your player name...');
+    fireEvent.change(name, { target: { value: 'Roll Tester' } });
+    for (const [index, value] of ['England', 'ST', '2020-24'].entries()) {
+      fireEvent.change(view.container.querySelectorAll('select')[index], { target: { value } });
+    }
+    const generate = view.getByRole('button', { name: /Generate Starting Potential/ });
+    generate.focus();
+    fireEvent.click(generate);
+    act(() => { vi.advanceTimersByTime(14_999); });
+    expect(generate).toHaveAttribute('aria-disabled', 'true');
+    expect(view.queryByRole('alert')).not.toBeInTheDocument();
+
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(view.getByRole('alert')).toHaveTextContent('The clubs took too long to load.');
+    expect(view.getByRole('button', { name: 'Reload page' })).toBeEnabled();
+    expect(generate).not.toHaveAttribute('aria-disabled');
+    expect(generate).toHaveFocus();
+    expect(name).toHaveValue('Roll Tester');
+    expect(view.container.querySelectorAll('select')[1]).toHaveValue('ST');
+    expect(localStorage.getItem(KEY)).toBeNull();
+
+    fireEvent.click(generate);
+    await act(async () => { finishFirst(engine); });
+    settle();
+    expect(loadSupport).toHaveBeenCalledTimes(2);
+    expect(view.getByRole('status')).toHaveTextContent('Loading clubs');
+    expect(startRoll).not.toHaveBeenCalled();
+    expect(begin(view)).toBeDisabled();
+
+    await act(async () => { finishRetry(engine); });
+    settle();
+    expect(view.getByText(/^Roll 1\./)).toBeVisible();
+    fireEvent.click(begin(view));
+    expect(onBegin).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      playerName: 'Roll Tester', nationality: 'England', position: 'ST', era: '2020-24',
+    }));
   });
 
   it('creation roll preservation: a fresh settled roll starts and saves the displayed player', () => {
@@ -348,6 +514,39 @@ function rating98CostObservation(name: string, input: E.CareerState, after: E.Ca
 }
 
 describe('Soccer Career rating98 diagnostic', () => {
+  it('keeps a mismatched saved rating through a morale-only choice and explains the gap on demand', () => {
+    const legacy = rating98Guard(23);
+    for (const key of RATING98_KEYS) legacy[key] = 75;
+    const { after } = rating98Neutral(legacy);
+    expect(after.overall).toBe(98);
+    expect(E.calcOverall(after, after.position)).toBe(75);
+    localStorage.setItem(KEY, serializeSoccerCareerSave({ ...after, phase: 'playing', pendingEvents: [] }));
+    const view = mount();
+    const bytes = localStorage.getItem(KEY);
+    fireEvent.click(view.getByRole('button', { name: /Saved OVR 98.*Skills give 75/ }));
+    const panel = within(view.getByRole('region', { name: 'Overall breakdown' }));
+    expect(panel.getByText(/This save shows 98/)).toBeVisible();
+    fireEvent.change(panel.getByLabelText('Skill to train'), { target: { value: 'pace' } });
+    expect(panel.getByRole('status')).toHaveTextContent('Pace 75 → 77');
+    fireEvent.click(panel.getByRole('button', { name: '50 to 79' }));
+    expect(panel.getByRole('status')).toHaveTextContent('Pace 75 → 76');
+    fireEvent.click(view.getByRole('button', { name: 'Overall breakdown, 98 OVR' }));
+    expect(localStorage.getItem(KEY)).toBe(bytes);
+    expect(saved()?.overall).toBe(98);
+  });
+
+  it('recalculates after a choice that actually improves the player', () => {
+    const state = rating98Guard(23);
+    for (const key of RATING98_KEYS) state[key] = 75;
+    state.overall = 75;
+    const events = E.getAllEvents(state);
+    const next = E.applyEventChoice({ ...state, phase: 'random_events',
+      pendingEvents: [events.find(e => e.id === 3)!, events.find(e => e.id === 2)!] }, 0, E.FALLBACK_CLUBS);
+    expect(next.defending).toBe(77);
+    expect(next.physical).toBe(77);
+    expect(next.overall).toBe(76);
+    expect(next.overall).toBe(E.calcOverall(next, next.position));
+  });
   it('lets the creator set a ceiling and starts a save with the number shown', async () => {
     const view = prepare();
     roll(view); settle();

@@ -137,7 +137,7 @@ export function ContinueRow() {
             const line = savedDescription ?? lines[entry.path];
             const description = slot === undefined ? line ?? SAVED_FALLBACK : [`Slot ${slot}`, line].filter(Boolean).join(' · ');
             return (
-              <li key={entry.path}>
+              <li key={game.path === '/fight-promoter' ? game.path : entry.path}>
                 <Link
                   to={entry.path}
                   state={resumeState}

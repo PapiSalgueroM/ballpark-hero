@@ -10,8 +10,10 @@
  * open is drawn alone: StatsScreen hides everything else while `board` is set, and Back puts the tiles
  * back where they were.
  */
-import { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, HelpCircle } from 'lucide-react';
+import { WorldCoachHonour } from '@/components/club-manager/WorldCoachHonour';
+import { useMemo, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, HelpCircle, Search, X } from 'lucide-react';
+import { clubPlayerSearch } from '@/lib/clubPlayerSearch';
 import { cn } from '@/lib/utils';
 import { REAL_LEAGUES, careerLeagueOf, leagueBoardsOf, leagueBookRules, leagueGoldenBootOf } from '@/lib/clubManager';
 import type { CareerState, LeagueGoldenBoot, SeasonRecord } from '@/lib/clubManager';
@@ -140,7 +142,7 @@ function PastWinners({ career, onBack }: { career: CareerState; onBack: () => vo
     type AwardRecord = Pick<SeasonRecord, 'season' | 'club'> & Partial<SeasonRecord> & {
       domesticAwardClub?: string; uclAwardClub?: string; unreviewedBoots?: UnreviewedBoot[];
     };
-    const reviewed = career.history.filter(h => h.awards || h.leagueGoldenBoot || h.ballonDor || h.leagueCoachAward || h.clubSeasonAward
+    const reviewed = career.history.filter(h => h.awards || h.leagueGoldenBoot || h.ballonDor || h.leagueCoachAward || h.worldCoachAward || h.clubSeasonAward
       || h.uclScorerAward?.length || h.uelScorerAward?.length || h.domesticScorerAward?.winners?.length);
     const records = new Map<number, AwardRecord>(reviewed.map(rec => [rec.season, rec]));
     for (const receipt of Array.isArray(career.unreviewedLeagueGoldenBoot) ? career.unreviewedLeagueGoldenBoot : []) {
@@ -200,6 +202,7 @@ function PastWinners({ career, onBack }: { career: CareerState; onBack: () => vo
             {rec.ballonDor && !rec.ballonDorShortlist?.length && (
               <p className="text-xs text-muted-foreground">Shortlists are kept for the five most recent seasons.</p>
             )}
+            {rec.worldCoachAward && <WorldCoachHonour award={rec.worldCoachAward} />}
             {rec.leagueCoachAward && <LeagueCoachHonour award={rec.leagueCoachAward} />}
             {rec.clubSeasonAward && <ClubSeasonHonour key={`club-${rec.season}`} award={rec.clubSeasonAward} />}
           </div>
@@ -230,6 +233,12 @@ export function LeagueLeadersCard({ career, board, onBoard }: CardProps) {
   const [help, setHelp] = useState(false);
   const [goalView, setGoalView] = useState<'league' | 'squad'>('league');
   const [goalPage, setGoalPage] = useState(0);
+  const [goalQuery, setGoalQuery] = useState('');
+  const searchField = useRef<HTMLInputElement>(null);
+  const filterGoals = (query: string) => {
+    setGoalQuery(query);
+    setGoalPage(0);
+  };
   const changeGoalView = (next: typeof goalView) => {
     if (next === goalView) return;
     setGoalView(next);
@@ -237,6 +246,16 @@ export function LeagueLeadersCard({ career, board, onBoard }: CardProps) {
   };
   const lb = useMemo(() => leagueBoardsOf(career), [career]);
   const goalRows = useMemo(() => lb && board === 'goals' ? leagueGoalRows(lb.input) : null, [lb, board]);
+  // Keep each official place and squad ID. Filtering before ranking would
+  // give every exact name search the Golden Boot leader's place.
+  const matches = useMemo(() => {
+    if (!goalRows) return null;
+    const lookup = clubPlayerSearch(goalQuery);
+    if (!lookup.active) return null;
+    const match = ({ man }: LeagueGoalEntry) => lookup.matches(man.name, man.club);
+    const squad = goalRows.squad.filter(match);
+    return { league: goalRows.league.filter(match), squad, unranked: squad.filter(row => row.place === null).length };
+  }, [goalRows, goalQuery]);
   const boot = useMemo(() => board === 'goals' ? leagueGoldenBootOf(career, lb) : undefined, [career, lb, board]);
   const tops = useMemo(() => (lb ? Object.fromEntries(KINDS.map(k => [k.kind, leaders(lb.input, k.kind)])) as Record<BoardKind, BoardMan[]> : null), [lb]);
   const leagueName = careerLeagueOf(career).name;
@@ -260,7 +279,7 @@ export function LeagueLeadersCard({ career, board, onBoard }: CardProps) {
   const closeBoard = () => {
     if (board === 'goals') {
       setGoalView('league');
-      setGoalPage(0);
+      filterGoals('');
     }
     onBoard(null);
   };
@@ -277,7 +296,7 @@ export function LeagueLeadersCard({ career, board, onBoard }: CardProps) {
     || (Array.isArray(career.unreviewedUclScorerAwards) && career.unreviewedUclScorerAwards.length > 0)
     || (Array.isArray(career.unreviewedUelScorerAwards) && career.unreviewedUelScorerAwards.length > 0)
     || (Array.isArray(career.unreviewedLeagueGoldenBoot) && career.unreviewedLeagueGoldenBoot.length > 0)
-    || career.history.some(h => h.awards || h.leagueGoldenBoot || h.ballonDor || h.leagueCoachAward || h.uclScorerAward?.length || h.uelScorerAward?.length
+    || career.history.some(h => h.awards || h.leagueGoldenBoot || h.ballonDor || h.leagueCoachAward || h.worldCoachAward || h.uclScorerAward?.length || h.uelScorerAward?.length
       || h.domesticScorerAward?.winners?.length);
   const pastTile = hasPast && (
     <button type="button" data-cm-leaders-tile="past" onClick={() => onBoard('past')}
@@ -306,7 +325,7 @@ export function LeagueLeadersCard({ career, board, onBoard }: CardProps) {
   const open = KINDS.find(k => k.kind === board);
   if (open && (!noLeaders || goalRows)) {
     const squadView = goalRows !== null && goalView === 'squad';
-    const scorerList = goalRows?.[goalView];
+    const scorerList = (matches ?? goalRows)?.[goalView];
     const goalCount = scorerList?.length ?? 0;
     const lastPage = Math.max(0, Math.ceil(goalCount / BOARD_ROWS) - 1);
     const page = Math.min(goalPage, lastPage);
@@ -314,7 +333,7 @@ export function LeagueLeadersCard({ career, board, onBoard }: CardProps) {
     const rows: LeagueGoalEntry[] = scorerList
       ? scorerList.slice(start, start + BOARD_ROWS)
       : tops[open.kind].map((man, i) => ({ man, place: i + 1 }));
-    const best = squadView || (goalRows && page !== 0) || rows.some(({ man }) => man.mine) ? null : bestOfMine(lb.input, open.kind);
+    const best = matches || squadView || (goalRows && page !== 0) || rows.some(({ man }) => man.mine) ? null : bestOfMine(lb.input, open.kind);
     const squadById = new Map(career.squad.map(p => [p.id, p]));
     const squadNames = goalRows ? new Set(career.squad.map(p => p.name)) : null;
     return (
@@ -344,6 +363,28 @@ export function LeagueLeadersCard({ career, board, onBoard }: CardProps) {
               <button type="button" aria-pressed={squadView} onClick={() => changeGoalView('squad')}
                 className={cn(stepButton, squadView && 'border-primary text-primary')}>My squad</button>
             </div>
+            <div className="flex min-h-11 items-center rounded-xl border border-border bg-background pl-3 focus-within:border-primary">
+              <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
+              <input ref={searchField} type="search" aria-label="Find a player or club" placeholder="Find a player or club"
+                value={goalQuery} onChange={event => filterGoals(event.currentTarget.value)}
+                className="min-h-11 min-w-0 flex-1 bg-transparent px-2 text-base outline-none [&::-webkit-search-cancel-button]:hidden" />
+              {goalQuery && <button type="button" aria-label="Clear scorer search"
+                onClick={() => { filterGoals(''); searchField.current?.focus(); }}
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:text-foreground">
+                <X aria-hidden="true" className="h-4 w-4" />
+              </button>}
+            </div>
+            {matches && <>
+              <p role="status" className="text-xs text-muted-foreground">
+                {goalCount ? `${goalCount} ${goalCount === 1 ? 'match' : 'matches'} · Original league ranks shown`
+                  : squadView ? 'No matching players in your current squad.' : 'No matching scorers in the recorded league games.'}
+              </p>
+              {!squadView && matches.unranked > 0 && <button type="button"
+                onClick={() => { changeGoalView('squad'); searchField.current?.focus(); }}
+                className="min-h-11 w-full rounded-xl bg-primary/10 px-3 py-2 text-left text-sm text-primary">
+                {matches.unranked === 1 ? '1 matching squad player has' : `${matches.unranked} matching squad players have`} no ranked goals. View squad totals
+              </button>}
+            </>}
             {lastPage > 0 && (
               <div role="group" aria-label="Scorer pages" className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
                 <button type="button" onClick={() => setGoalPage(page - 1)} disabled={page === 0} className={stepButton}>
@@ -358,33 +399,44 @@ export function LeagueLeadersCard({ career, board, onBoard }: CardProps) {
           </>
         )}
         {rows.length === 0
-          ? <p className="text-xs text-muted-foreground">{squadView ? 'No squad players are on record.' : 'Nobody on this board yet.'}</p>
+          ? !matches && <p className="text-xs text-muted-foreground">{squadView ? 'No squad players are on record.' : 'Nobody on this board yet.'}</p>
           : <ol start={goalRows && !squadView ? start + 1 : undefined} className="space-y-0.5">
             {rows.map(({ man: m, place, squadPlayerId }) => {
               const player = squadPlayerId ? squadById.get(squadPlayerId) : undefined;
               const fullLeague = player?.comp?.league?.goals;
               const allGoals = player?.seasonGoals;
               const showFullLeague = squadView && lb.from !== null && fullLeague !== undefined && fullLeague !== m.n;
+              const otherGoals = player && (squadView || matches) ? ([
+                ['cup', 'Cup'], ['ucl', 'Champions League'], ['uel', 'Europa League'], ['other', 'Other'],
+              ] as const).flatMap(([key, name]) => {
+                const n = player.comp?.[key]?.goals;
+                return n && n > 0 ? [`${name} ${n}`] : [];
+              }) : [];
               const mine = player ? { k: 'mine' as const, id: player.id } : goalRows ? null : mineCard(career.squad, m.name, m.pos);
               const rival = squadNames?.has(m.name) ? null : { k: 'man' as const, name: m.name, pos: m.pos, club: m.club };
               const playerCard = m.departed ? null : m.mine ? mine : rival;
               return (
-                <li key={squadPlayerId ?? `${m.name}|${m.club}|${m.pos}|${place}`} data-cm-board-row data-mine={m.mine ? '' : undefined}
+                <li key={squadPlayerId ?? `${m.name}|${m.club}|${m.pos}|${place}`} value={place ?? undefined} data-cm-board-row data-mine={m.mine ? '' : undefined}
                   className={cn('flex items-center gap-2 text-xs py-1 border-b border-border/30 last:border-0', m.mine && 'bg-primary/5 rounded')}>
                   <CmCardLink card={playerCard} className="flex w-full min-w-0 min-h-[44px] items-center gap-2 text-left">
                     <span data-cm-board-place className={cn('shrink-0 text-muted-foreground font-bold', squadView ? 'w-14' : 'min-w-5')}>{place ?? 'Unranked'}</span>
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-1">
-                        <span data-cm-board-name className={cn(nameClass(m), 'min-w-0 break-words')}>{m.name}</span>
+                        <span data-cm-board-name className={cn(nameClass(m), 'min-w-0 [overflow-wrap:anywhere]')}>{m.name}</span>
                         {m.gen && <MadeUpTag />}
                       </span>
                       <span data-cm-board-club className="block truncate text-[10px] text-muted-foreground">{m.club}</span>
                       {showFullLeague && (
                         <span className="block text-[10px] text-muted-foreground">{fullLeague} league {fullLeague === 1 ? 'goal' : 'goals'} this season</span>
                       )}
-                      {squadView && allGoals !== undefined && allGoals !== (fullLeague ?? m.n) && (
+                      {showFullLeague && fullLeague > m.n && (
+                        <span className="block text-[11px] text-muted-foreground">{fullLeague - m.n} before tracking began</span>
+                      )}
+                      {(squadView || matches) && allGoals !== undefined && allGoals !== (fullLeague ?? m.n) && (
                         <span className="block text-[10px] text-muted-foreground">{allGoals} in all competitions</span>
                       )}
+                      {otherGoals.length > 0 && <span className="block text-[11px] text-muted-foreground">{otherGoals.join(' · ')}</span>}
+                      {squadView && fullLeague === undefined && <span className="block text-[11px] text-muted-foreground">No league line recorded</span>}
                     </span>
                     <span className="shrink-0 text-right font-bold text-foreground">
                       <span data-cm-board-n>{m.n}</span>

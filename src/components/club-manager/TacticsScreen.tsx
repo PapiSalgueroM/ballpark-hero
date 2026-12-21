@@ -3,9 +3,9 @@ import { cn } from '@/lib/utils';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { ArrowLeft, ChevronDown, Wand2, X } from 'lucide-react';
 import {
-  FORMATIONS, MENTALITIES, resolveXI, isAvailable, xiFitReport, fitGrade, FIT_PENALTY,
+  FORMATIONS, MENTALITIES, resolveXI, isAvailable, matchOvr, xiFitReport, fitGrade, FIT_PENALTY,
   slotPosition, defensiveLineY, lineLabel,
-  benchFor, dutyOptions, slotDuty,
+  benchFor, dutyOptions, slotDuty, outfieldChanceShares,
   SET_PIECE_KEYS, setPieceCandidates,
   SHOOTOUT_MAX_ORDER, shootoutOrderOf, instructionsOf, withUpcomingMatchAvailability,
 } from '@/lib/clubManager';
@@ -16,6 +16,7 @@ import { instructionsSummary, opponentStyle, type TeamInstructions } from '@/lib
 import { InstructionsPicker } from '@/components/club-manager/InstructionsPicker';
 import { ratingTint, SecondPositionChips } from '@/components/club-manager/SquadScreen';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
+import { LineupUndo, type RestoreLineup } from '@/components/club-manager/LineupUndo';
 import { MatchPlansCard } from '@/components/club-manager/MatchPlansCard';
 import { readCustomShape, type CustomShapePoint } from '@/lib/clubManagerPositions';
 
@@ -36,7 +37,7 @@ const DUTY_SHORT: Record<Duty, string> = {
   boxToBox: 'Box to box', playmaker: 'Playmaker',
   creator: 'Creator', shadowStriker: 'Shadow',
   winger: 'Winger', insideForward: 'Inside',
-  poacher: 'Poacher', targetMan: 'Target', falseNine: 'False 9',
+  poacher: 'Poacher', targetMan: 'Target', falseNine: 'False 9', primaryFinisher: 'Finish',
 };
 
 /** What a fit grade costs, in the words the screen uses. */
@@ -45,6 +46,15 @@ function fitWord(g: FitGrade): string {
   if (g === 'wrong') return `wrong line, ${FIT_PENALTY.wrong} points`;
   if (g === 'keeper') return `keeper swap, ${FIT_PENALTY.keeper} points`;
   return '';
+}
+
+// Grade the exact proposed XI, including the starter displaced in a swap.
+// A null source also covers dragging an empty spot onto a filled one.
+function proposedFit(career: CareerState, target: number, id: string | null, from: number) {
+  const xiIds = [...career.xiIds];
+  if (from >= 0) xiIds[from] = xiIds[target];
+  xiIds[target] = id;
+  return xiFitReport({ ...career, xiIds });
 }
 
 /** Round 505: the shapes grouped by how many sit in the back line. */
@@ -64,6 +74,7 @@ interface TacticsScreenProps {
   /** Round 1522: the next opponent, for the line on how they play and what tends to work against it. */
   theirOpponent?: string | null;
   onSlot: (slotIdx: number, playerId: string | null) => void;
+  onRestoreLineup?: RestoreLineup;
   onSwap: (a: number, b: number) => void;
   onAutoPick: (fresh?: boolean) => void;
   /** Round 505: a duty on a slot, null to clear it. */
@@ -126,6 +137,7 @@ interface TacticsScreenProps {
  * takers with the same-position-first lists the engine ranks.
  */
 export function TacticsScreen({
+  onRestoreLineup,
   career: savedCareer, onFormation, onMentality, onInstructions, theirOpponent, onSlot, onSwap, onAutoPick, onDuty, onSetPiece, onAutoSetPieces,
   onShootoutOrder, openTileRequest, onOpenTileRequestDone, onSaveMatchPlan, onApplyMatchPlan, onDeleteMatchPlan, onHalftimePlan, onCustomShape,
 }: TacticsScreenProps) {
@@ -142,10 +154,13 @@ export function TacticsScreen({
   // Held off for one frame so the shape does not slide in from nowhere on mount.
   const [ready, setReady] = useState(false);
   const [drag, setDrag] = useState<{ from: number; dx: number; dy: number; over: number } | null>(null);
-  const pressRef = useRef<{ from: number; startX: number; startY: number; moved: boolean } | null>(null);
-  // A drag ends in a click event on most engines. This stops that click from
-  // opening the picker on top of the swap you just made.
-  const clickGuard = useRef(0);
+  const pressRef = useRef<{
+    from: number; startX: number; startY: number; moved: boolean;
+    pointerId: number; target: HTMLButtonElement; source: CareerState;
+  } | null>(null);
+  // Saving a swap can take longer than the gap normally expected between
+  // pointerup and click. Only a new press can start a new pointer gesture.
+  const suppressPointerClick = useRef(false);
 
   const [moveMode, setMoveMode] = useState(false);
   const [positionSlot, setPositionSlot] = useState(0);
@@ -219,10 +234,30 @@ export function TacticsScreen({
   useEffect(() => {
     setMoveMode(false); setPositionSlot(0); cancelPosition();
   }, [career.formationIndex, cancelPosition]);
+  const cancelSwap = useCallback(() => {
+    const held = pressRef.current;
+    if (!held) return;
+    pressRef.current = null;
+    suppressPointerClick.current = true;
+    setDrag(null);
+    try { held.target.releasePointerCapture(held.pointerId); } catch { /* capture already ended */ }
+  }, []);
+  useLayoutEffect(() => { cancelSwap(); }, [savedCareer, moveMode, cancelSwap]);
   useEffect(() => {
-    window.addEventListener('blur', cancelPosition);
-    return () => { window.removeEventListener('blur', cancelPosition); };
-  }, [cancelPosition]);
+    const cancel = () => { cancelSwap(); cancelPosition(); };
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && (pressRef.current || positionPress.current)) {
+        e.preventDefault();
+        cancel();
+      }
+    };
+    window.addEventListener('blur', cancel);
+    window.addEventListener('keydown', escape);
+    return () => {
+      window.removeEventListener('blur', cancel);
+      window.removeEventListener('keydown', escape);
+    };
+  }, [cancelPosition, cancelSwap]);
 
   const savePositions = (points: readonly CustomShapePoint[] | null) => {
     if (!canMovePositions || positionWaiting || !onCustomShape) return;
@@ -271,7 +306,7 @@ export function TacticsScreen({
     const moved = held.moved || Math.abs(e.clientX - held.startX) + Math.abs(e.clientY - held.startY) >= DRAG_SLOP;
     cancelPosition();
     if (!valid || !moved || !point) return;
-    clickGuard.current = Date.now();
+    suppressPointerClick.current = true;
     const before = held.points[held.index];
     if (point.x !== before.x || point.y !== before.y)
       savePositions(held.points.map((p, i) => i === held.index ? point : { x: p.x, y: p.y }));
@@ -313,7 +348,7 @@ export function TacticsScreen({
   const shootoutPool = useMemo(() => {
     const xiIds = career.xiIds.filter((id): id is string => !!id);
     const xiMen = xiIds.map(id => career.squad.find(p => p.id === id)).filter((p): p is CMPlayer => !!p);
-    const rest = career.squad.filter(p => !xiIds.includes(p.id)).sort((a, b) => b.rating - a.rating || a.name.localeCompare(b.name));
+    const rest = career.squad.filter(p => !xiIds.includes(p.id)).sort((a, b) => matchOvr(b) - matchOvr(a) || a.name.localeCompare(b.name));
     return [...xiMen, ...rest];
   }, [career.squad, career.xiIds]);
   const toggleShootout = (id: string) => {
@@ -352,6 +387,7 @@ export function TacticsScreen({
     if (!r.width || !r.height) return -1;
     const px = ((clientX - r.left) / r.width) * 100;
     const py = ((clientY - r.top) / r.height) * 100;
+    if (px < 0 || px > 100 || py < 0 || py > 100) return -1;
     let best = -1;
     let bestDist = Infinity;
     for (let i = 0; i < formation.slots.length; i++) {
@@ -382,14 +418,16 @@ export function TacticsScreen({
   };
 
   const handleDown = (i: number) => (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (e.button > 0) return;
-    pressRef.current = { from: i, startX: e.clientX, startY: e.clientY, moved: false };
+    if (e.button > 0 || e.isPrimary === false || pressRef.current || savedCareer.live) return;
+    suppressPointerClick.current = false;
+    pressRef.current = { from: i, startX: e.clientX, startY: e.clientY, moved: false,
+      pointerId: e.pointerId, target: e.currentTarget, source: savedCareer };
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* engine without capture, drag still tracks */ }
   };
 
   const handleMove = (e: React.PointerEvent<HTMLButtonElement>) => {
     const p = pressRef.current;
-    if (!p) return;
+    if (!p || p.pointerId !== e.pointerId || p.source !== savedCareer) return;
     const rawX = e.clientX - p.startX;
     const rawY = e.clientY - p.startY;
     if (!p.moved && Math.abs(rawX) + Math.abs(rawY) < DRAG_SLOP) return;
@@ -400,23 +438,30 @@ export function TacticsScreen({
 
   const handleUp = (e: React.PointerEvent<HTMLButtonElement>) => {
     const p = pressRef.current;
-    pressRef.current = null;
-    try { e.currentTarget.releasePointerCapture(e.pointerId); } catch { /* nothing to release */ }
-    if (!p) return;
-    if (p.moved) {
-      clickGuard.current = Date.now();
-      const target = slotUnder(e.clientX, e.clientY);
-      if (target >= 0 && target !== p.from) onSwap(p.from, target);
+    if (!p || p.pointerId !== e.pointerId) return;
+    const moved = p.moved || Math.abs(e.clientX - p.startX) + Math.abs(e.clientY - p.startY) >= DRAG_SLOP;
+    if (!moved) {
+      // Let the browser finish the tap and dispatch the picker click.
+      pressRef.current = null;
+      return;
     }
-    setDrag(null);
+    cancelSwap();
+    const target = slotUnder(e.clientX, e.clientY);
+    if (p.source === savedCareer && target >= 0 && target !== p.from) {
+      setBenchPick(null);
+      setSelSlot(null);
+      onSwap(p.from, target);
+    }
   };
 
-  const handleCancel = () => { pressRef.current = null; setDrag(null); };
+  const handleCancel = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (pressRef.current?.pointerId === e.pointerId) cancelSwap();
+  };
 
   /** A tap on a spot: the second half of a bench pick, or the first half of one plus the picker. */
-  const openPicker = (i: number) => {
+  const openPicker = (i: number, keyboard: boolean) => {
     if (moveMode) { setPositionSlot(i); return; }
-    if (Date.now() - clickGuard.current < 500) return;
+    if (!keyboard && suppressPointerClick.current) return;
     if (benchPick !== null) {
       onSlot(i, benchPick);
       setBenchPick(null);
@@ -448,7 +493,7 @@ export function TacticsScreen({
         .filter(p => isAvailable(p))
         .sort((a, b) => {
           const tier = (p: CMPlayer) => { const g = fitGrade(p, slot); return g === 'natural' ? 0 : g === 'family' ? 1 : g === 'wrong' ? 2 : 3; };
-          return tier(a) - tier(b) || b.rating - a.rating;
+          return tier(a) - tier(b) || matchOvr(b) - matchOvr(a);
         })
     : [];
 
@@ -463,7 +508,7 @@ export function TacticsScreen({
        from the tab. */
     const list = benchFor({ ...career, live: undefined }, undefined, selSlot ?? undefined);
     if (selSlot !== null) return list;
-    return [...list].sort((a, b) => (isAvailable(a) ? 0 : 1) - (isAvailable(b) ? 0 : 1) || b.rating - a.rating);
+    return [...list].sort((a, b) => (isAvailable(a) ? 0 : 1) - (isAvailable(b) ? 0 : 1) || matchOvr(b) - matchOvr(a));
   }, [career, selSlot]);
   const benchSlot = selSlot !== null ? formation.slots[selSlot] : null;
 
@@ -493,17 +538,27 @@ export function TacticsScreen({
     ? (xi[drag.over] ? lastName(xi[drag.over]!.name) : formation.slots[drag.over].label)
     : '';
 
+  const from = drag?.from ?? -1;
+  const to = drag?.over ?? -1;
+  const proposed = useMemo(() => from >= 0 && to >= 0 && from !== to
+    ? proposedFit(career, to, career.xiIds[from], from) : null, [career, from, to]);
   const hint = moveMode ? 'Select a numbered spot, then drag its base position or use the movement controls.' : drag
     ? (overName ? `Drop to swap ${dragName} with ${overName}` : `Moving ${dragName}, let go on someone to swap`)
     : benchMan
       ? `Tap a spot on the pitch for ${lastName(benchMan.name)}.`
       : benchSlot
         ? `${benchSlot.label} picked. Tap a bench man below to put him there.`
-        : 'Drag a player onto another to swap them. Tap a spot to pick someone else, or a bench man below then a spot.';
+        : 'Tap a position on the pitch, then tap a player in the list to put them in your starting XI. Drag one starter onto another to swap. Press Escape to cancel a drag.';
 
   const dutySheetSlot = dutySlot !== null ? formation.slots[dutySlot] ?? null : null;
   const dutyNow = dutySlot !== null ? slotDuty(career, formation, dutySlot) : null;
   const sp = career.setPieces;
+  const chances = outfieldChanceShares(career);
+  const shareLabel = (duty: Duty | null) => {
+    if (dutySlot === null) return null;
+    const row = outfieldChanceShares(career, { slot: dutySlot, duty }).find(r => r.slot === dutySlot);
+    return row ? <span className="float-right ml-2 text-xs font-bold tabular-nums">{(row.share * 100).toFixed(1)}%</span> : null;
+  };
 
   return (
     <div className="space-y-4">
@@ -615,7 +670,7 @@ export function TacticsScreen({
           <button type="button" aria-pressed={!moveMode} onClick={() => { cancelPosition(); setMoveMode(false); }}
             className="min-h-11 flex-1 rounded-lg border border-border px-2 text-xs font-bold">Swap players</button>
           <button type="button" aria-pressed={moveMode} disabled={!canMovePositions || positionWaiting}
-            onClick={() => { handleCancel(); setOpenSlot(null); setSelSlot(null); setBenchPick(null); setDutySlot(null); setMoveMode(true); }}
+            onClick={() => { cancelSwap(); setOpenSlot(null); setSelSlot(null); setBenchPick(null); setDutySlot(null); setMoveMode(true); }}
             className="min-h-11 flex-1 rounded-lg border border-border px-2 text-xs font-bold disabled:opacity-50">Move players</button>
           <button type="button" aria-label="Position rules" aria-expanded={positionHelp} onClick={() => setPositionHelp(v => !v)}
             className="min-h-11 min-w-11 rounded-lg border border-border text-sm font-bold">?</button>
@@ -667,7 +722,7 @@ export function TacticsScreen({
           </div>
         </div>
         <p className="text-[10px] text-muted-foreground mb-1.5">
-          Fresh XI prefers 80+ fitness in each position, then rating. Tired players fill gaps.
+          Fresh XI prefers 80+ fitness in each position, then match OVR. Tired players fill gaps.
         </p>
         {fit.penalty > 0 && (
           <p className="text-[9px] text-amber-400 mb-1" data-cm-fit-adjusted={fit.penalty}>
@@ -808,12 +863,14 @@ export function TacticsScreen({
                 onPointerMove={moveMode ? positionMove : handleMove}
                 onPointerUp={moveMode ? positionUp : handleUp}
                 onPointerCancel={moveMode ? cancelPosition : handleCancel}
-                onLostPointerCapture={moveMode ? cancelPosition : undefined}
+                onLostPointerCapture={moveMode ? event => {
+                  if (positionPress.current?.pointerId === event.pointerId) cancelPosition();
+                } : handleCancel}
                 onBlur={moveMode ? e => { if (positionPress.current?.target === e.currentTarget) cancelPosition(); } : undefined}
                 onFocus={() => { if (moveMode) setPositionSlot(i); }}
                 onKeyDown={positionKey(i)}
                 onDragStart={e => e.preventDefault()}
-                onClick={() => openPicker(i)}
+                onClick={event => openPicker(i, event.detail === 0)}
                 className={cn(
                   'cm-token cm-slot absolute flex flex-col items-center',
                   moveMode && 'min-h-11 min-w-11',
@@ -841,7 +898,7 @@ export function TacticsScreen({
                   calm && selSlot !== i && !benchMan && grade === 'family' && 'ring-2 ring-amber-400',
                   calm && selSlot !== i && !benchMan && (grade === 'wrong' || grade === 'keeper') && 'ring-2 ring-red-500',
                 )}>
-                  {p ? p.rating : sl.label}
+                  {p ? matchOvr(p) : sl.label}
                   {p && p.id === captainId && (
                     <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-yellow-400 text-black text-[7px] font-black flex items-center justify-center border border-black/30">C</span>
                   )}
@@ -857,12 +914,36 @@ export function TacticsScreen({
             );
           })}
         </div>
-        <p className="text-[10px] text-muted-foreground text-center mt-1.5 min-h-[1.2em]" data-cm-hint>
+        <p aria-live="polite" className="text-xs text-muted-foreground text-center mt-1.5 min-h-[1.2em]" data-cm-hint>
           {hint}
+          {proposed && <span className="block font-semibold text-foreground" data-cm-preview={proposed.rating}>
+            XI rating {fit.rating} → {proposed.rating} · Position cost {fit.penalty} → {proposed.penalty}
+          </span>}
         </p>
+        {onRestoreLineup && !moveMode && <LineupUndo career={savedCareer} restore={onRestoreLineup} />}
         {keeperWarnings.map(w => (
           <p key={w} className="text-[10px] text-red-400 text-center" data-cm-keeper-warning>{w}</p>
         ))}
+
+        {chances.length > 0 && !moveMode && (
+          <details className="mt-2 rounded-xl border border-border bg-card text-xs">
+            <summary className="cursor-pointer px-3 py-3 font-bold">Chance distribution · {lastName(chances[0].player.name)} leads at {Math.round(chances[0].share * 100)}%</summary>
+            <p className="px-3 pb-2 text-muted-foreground">Estimated open-play shot share for the selected XI. Choose a player to change the duty for that spot. Substitutes inherit the duty. Set pieces are separate.</p>
+            {chances.map(({ slot, player, duty, share }) => (
+              <button type="button" key={slot} className="block w-full border-t border-border px-3 py-2 text-left hover:bg-muted/50"
+                onClick={() => setDutySlot(slot)} data-cm-shot-share={slot}>
+                <span className="flex items-baseline justify-between gap-2 font-bold">
+                  <span>{formation.slots[slot].label} · {player.name}</span>
+                  <span className="text-primary tabular-nums">{(share * 100).toFixed(1)}%</span>
+                </span>
+                <span className="my-1 block h-1 rounded-full bg-muted">
+                  <span className="block h-full rounded-full bg-primary" style={{ width: (share * 100) + '%' }} />
+                </span>
+                <span className="text-[11px] text-muted-foreground">{duty ? DUTY_INFO[duty].label : 'No duty'}{sp?.penalties === player.id && ' · Penalties'} · {player.seasonGoals} goals in {player.apps} appearances</span>
+              </button>
+            ))}
+          </details>
+        )}
 
         {/* Round 505: the duty sheet, under the pitch, for the chip you tapped. */}
         {dutySlot !== null && dutySheetSlot && (
@@ -881,6 +962,9 @@ export function TacticsScreen({
               </button>
             </div>
             <div className="space-y-1 mt-1">
+              {chances.some(row => row.slot === dutySlot) && (
+                <p className="pb-1 text-[11px] text-muted-foreground">Estimated share of open-play shots with this XI. Other finishers compete for the same chances.</p>
+              )}
               {dutyOptions(dutySheetSlot).map(d => (
                 <button
                   key={d}
@@ -892,6 +976,7 @@ export function TacticsScreen({
                     dutyNow === d ? 'border-primary bg-primary/10' : 'border-border hover:border-primary/50',
                   )}
                 >
+                  {shareLabel(d)}
                   <span className={cn('block text-xs font-bold', dutyNow === d ? 'text-primary' : 'text-foreground')}>{DUTY_INFO[d].label}</span>
                   <span className="block text-[9px] text-muted-foreground leading-tight">{DUTY_INFO[d].blurb}</span>
                 </button>
@@ -905,6 +990,7 @@ export function TacticsScreen({
                   dutyNow === null ? 'border-primary bg-primary/10' : 'border-border hover:border-primary/50',
                 )}
               >
+                {shareLabel(null)}
                 <span className={cn('block text-xs font-bold', dutyNow === null ? 'text-primary' : 'text-foreground')}>No duty</span>
                 <span className="block text-[9px] text-muted-foreground leading-tight">Plays the spot straight, no nudge either way.</span>
               </button>
@@ -992,7 +1078,7 @@ export function TacticsScreen({
                       : <span className="text-red-400">{why}</span>}
                   </span>
                 </span>
-                <span className={cn('text-sm font-bold font-display', ratingTint(p.rating))}>{p.rating}</span>
+                <span className={cn('text-sm font-bold font-display', ratingTint(matchOvr(p)))}>{matchOvr(p)}</span>
               </button>
             );
           })}
@@ -1051,7 +1137,7 @@ export function TacticsScreen({
                   {man ? man.name : 'picked at kick off'}
                 </span>
                 {man && <span className="w-9 shrink-0 text-[10px] font-bold text-muted-foreground bg-secondary rounded px-1 py-0.5 text-center">{man.position}</span>}
-                {man && <span className={cn('text-sm font-bold font-display', ratingTint(man.rating))}>{man.rating}</span>}
+                {man && <span className={cn('text-sm font-bold font-display', ratingTint(matchOvr(man)))}>{matchOvr(man)}</span>}
               </button>
               {open && (
                 <div ref={spRef} className="mt-1 mb-2 rounded-lg border border-border/60 p-2" data-cm-sp-list={k}>
@@ -1073,7 +1159,7 @@ export function TacticsScreen({
                           {p.name}
                           {usedIds.has(p.id) && <span className="text-[8px] text-primary ml-1">XI</span>}
                         </span>
-                        <span className={cn('text-sm font-bold font-display', ratingTint(p.rating))}>{p.rating}</span>
+                        <span className={cn('text-sm font-bold font-display', ratingTint(matchOvr(p)))}>{matchOvr(p)}</span>
                       </button>
                     ))}
                   </div>
@@ -1181,7 +1267,7 @@ export function TacticsScreen({
                     {lastName(p.name)}
                     {usedIds.has(p.id) && <span className="text-[8px] text-primary ml-1">XI</span>}
                   </span>
-                  <span className={cn('text-xs font-bold font-display', ratingTint(p.rating))}>{p.rating}</span>
+                  <span className={cn('text-xs font-bold font-display', ratingTint(matchOvr(p)))}>{matchOvr(p)}</span>
                 </button>
               );
             })}
@@ -1197,31 +1283,39 @@ export function TacticsScreen({
             <DialogTitle className="text-xl font-display text-primary text-center">
               Pick your {slot ? slot.label : ''}
             </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              XI rating includes both players’ positions. Position cost is the average rating lost across the team.
+            </DialogDescription>
           </DialogHeader>
           <div className="space-y-1">
             {candidates.map(p => {
               const grade = slot ? fitGrade(p, slot) : 'natural';
               const isHere = openSlot !== null && career.xiIds[openSlot] === p.id;
               const elsewhere = usedIds.has(p.id) && !isHere;
+              const preview = !isHere && openSlot !== null
+                ? proposedFit(career, openSlot, p.id, career.xiIds.indexOf(p.id)) : null;
               return (
                 <button
                   key={p.id}
                   onClick={() => { if (openSlot !== null) { onSlot(openSlot, p.id); setOpenSlot(null); setSelSlot(null); } }}
                   className={cn(
-                    'w-full flex items-center gap-2 rounded-lg border p-2 text-left transition-all',
+                    'w-full min-h-11 flex items-center gap-2 rounded-lg border p-2 text-left transition-all',
                     isHere ? 'border-primary bg-primary/10' : 'border-border bg-surface-1 hover:border-primary',
                   )}
                 >
                   <span className="w-9 shrink-0 text-[10px] font-bold text-muted-foreground bg-secondary rounded px-1 py-0.5 text-center">{p.position}</span>
-                  <span className={cn('flex-1 text-xs truncate', p.isYouth ? 'text-muted-foreground italic' : 'text-foreground')}>
+                  <span className={cn('min-w-0 flex-1 break-words text-xs', p.isYouth ? 'text-muted-foreground italic' : 'text-foreground')}>
                     {p.name}
-                    {elsewhere && <span className="text-[8px] text-primary ml-1">(swaps places)</span>}
+                    {elsewhere && <span className="block text-primary">Swaps places</span>}
                     {grade !== 'natural' && (
-                      <span className={cn('text-[8px] ml-1', grade === 'family' ? 'text-yellow-400' : 'text-red-400')}>({fitWord(grade)})</span>
+                      <span className={cn('block', grade === 'family' ? 'text-yellow-400' : 'text-red-400')}>{fitWord(grade)}</span>
                     )}
+                    <span className="block text-muted-foreground">
+                      {preview ? `XI rating ${fit.rating} → ${preview.rating} · Position cost ${preview.penalty}` : 'In this position'}
+                    </span>
                   </span>
                   <span className="text-[9px] text-muted-foreground">fit {p.fitness}</span>
-                  <span className={cn('text-sm font-bold font-display', ratingTint(p.rating))}>{p.rating}</span>
+                  <span className={cn('text-sm font-bold font-display', ratingTint(matchOvr(p)))}>{matchOvr(p)}</span>
                 </button>
               );
             })}

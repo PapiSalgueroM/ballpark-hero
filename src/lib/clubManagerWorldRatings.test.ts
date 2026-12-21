@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ensureEraRosters, projectedRoster, projectedRosterAtProgress, type ProjectedPlayer } from '@/lib/clubManagerEras';
-import { buildMarket, buyPlayer, freeAgentsAtCurrentRatings, loanIn, marketForScreen, oppRosterFor, oppStrengthVsMe, playNextEntry, recordAiDeals,
-  refreshWorldRoster, startCareer, startNextSeason, summerFreeAgents, worldRosterFor, type CareerState } from '@/lib/clubManager';
+import { buildMarket, buyPlayer, freeAgentsAtCurrentRatings, loanIn, makeOffer, marketForScreen, offerTerms, oppRosterFor, oppStrengthVsMe, playNextEntry, recordAiDeals,
+  refreshWorldRoster, startCareer, startNegotiation, startNextSeason, summerFreeAgents, worldRosterFor, type CareerState } from '@/lib/clubManager';
+import { signingReleasePrice, signingWageTarget } from '@/lib/clubManagerDeals';
 import { readWorldRoster } from '@/lib/clubManagerWorldRoster';
 import { joinClubNow, startMidSeason } from '@/lib/clubManagerCalendar';
 import { emptyJobHunt } from '@/lib/clubManagerJobHunt';
@@ -168,6 +169,34 @@ describe('Club Manager projected opponent ratings', () => {
       rng.mockRestore();
     }
   }, 20_000);
+
+  it('holds the quoted contract release price when a saved negotiation resumes at a new market rating', () => {
+    const rng = vi.spyOn(Math, 'random').mockImplementation(keyedRng('world timing clause quote'));
+    try {
+      const options = { inSeasonRatings: true, worldRatingTiming: true } as const;
+      const opening = startCareer('Everton', 'now', undefined, undefined, undefined, null, options);
+      const career = { ...opening, budget: 9999, wageCap: 9999, squad: opening.squad.slice(0, 26) };
+      const progressed = { ...career, worldRatingFloor: 0.5 };
+      const byName = new Map(buildMarket(progressed).map(player => [player.name, player]));
+      const target = buildMarket(career).find(player => {
+        const current = byName.get(player.name);
+        return current && player.age >= 18 && current.club === player.club && current.rating !== player.rating
+          && signingReleasePrice(current) !== signingReleasePrice(player);
+      })!;
+      expect(target).toBeDefined();
+      const opened = startNegotiation(career, target)!;
+      const fee = makeOffer(opened, opened.negotiation!.theirAsk)!;
+      const reloaded = JSON.parse(JSON.stringify({ ...fee, worldRatingFloor: progressed.worldRatingFloor })) as CareerState;
+      const quote = signingReleasePrice(reloaded.negotiation!.player);
+      const want = reloaded.negotiation!.terms!.want;
+      const current = byName.get(target.name)!;
+      const signed = offerTerms(reloaded, { ...want, wage: signingWageTarget(want, true), grantReleaseClause: true })!;
+      expect(signed.squad.find(player => player.name === target.name)).toMatchObject({
+        rating: current.rating, value: current.value, releaseClause: quote,
+      });
+      expect(signed.negotiation?.status).toBe('agreed');
+    } finally { rng.mockRestore(); }
+  });
 
   it('keeps the world clock and moves a January signing to managed credit at his current rating', () => {
     const rng = vi.spyOn(Math, 'random').mockImplementation(keyedRng('world timing January purchase'));

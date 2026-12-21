@@ -318,7 +318,7 @@ const BASEB = await bundle('base', BASE);
    data round with its own sources, and that round moves these numbers too. Section 0 holds the module to them.
    Everything else (monthAwards, the feed's two lines) is the module's own, as the thing under test. */
 const PIN = { season: 2025, summer: 2026, realNames: 2032, minApps: 10, minRating: 6.8 };
-const FINALS_PINNED = new Set(['Group Stage', 'Round of 32', 'Round of 16', 'Quarter-final', 'Semi-final', 'Runner-up', 'Winner']);
+const FINALS_PINNED = new Set(['Group Stage', 'Round of 32', 'Round of 16', 'Quarter-final', 'Semi-final', 'Third place', 'Fourth place', 'Runner-up', 'Winner']);
 const MONTHS_PINNED = ['August', 'September', 'October', 'November', 'December', 'January', 'February', 'March', 'April', 'May'];
 const T = {
   ...HEAD.truth,

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,11 +9,14 @@ import { CentreMountBoundary } from "@/components/soccer-career/SoccerCareerOver
 import { useAuth } from "@/contexts/AuthContext";
 import { useRevealScroll } from "@/hooks/useRevealScroll";
 import { groupByConfederation } from "@/lib/confederationGroups";
-import { attrTreeFor, deriveAttributes, defaultPhysique, POSITION_OFFSETS, type AttrShape, type PlayerPhysique } from "@/lib/soccerCareerAttributes";
+import { attrTreeFor, deriveAttributes, defaultPhysique, referenceLine, type AttrShape, type PlayerPhysique } from "@/lib/soccerCareerAttributes";
 import { defaultAppearance, type PlayerAppearance } from "@/lib/soccerCareerAppearance";
+import { alignOpeningSkills, skillOverall } from "@/lib/soccerCareerOverall";
+import { earlyAcademyRating } from "@/lib/soccerCareerYouth";
 import type { ClubData } from "@/lib/soccerCareerEngine";
 
 const BuildEditor = lazy(() => import("@/components/soccer-career/SoccerCareerBuildEditor"));
+const CREATION_SUPPORT_WAIT_MS = 15_000;
 
 export type CareerCreationSupport = {
   clubs: ClubData[];
@@ -31,6 +34,8 @@ export type SoccerCareerDraft = {
   stats: Stats; overall: number; potential?: number; startYear: number; clubs: ClubData[];
   appearance: PlayerAppearance; physique: PlayerPhysique; attrShape: AttrShape; academyPreview: string | null;
   preferPlayedLeague?: true;
+  academyStartAge?: 13;
+  competitiveAwards?: true;
 };
 
 const NATIONALITIES = [
@@ -82,34 +87,7 @@ const ERAS = [
 type Stats = { pace: number; shooting: number; passing: number; dribbling: number; defending: number; physical: number; reflexes: number };
 
 function generateStatsFromOverall(overall: number, position: string): Stats {
-  /* Round 131: the offsets moved into soccerCareerAttributes because the
-     engine now needs the same table to work out what a neutral player at this
-     overall looks like. One copy, imported in both places, so the reference
-     the season maths measures a build against can never drift from the line
-     the creation screen hands out. */
-  const o = POSITION_OFFSETS[position] || [0, 0, 0, 0, 0, 0, 0];
-  const clamp = (v: number) => Math.max(25, Math.min(99, v));
-  const vals = o.map(off => clamp(overall + off));
-
-  // Adjust so the average equals exactly the rolled overall
-  let avg = Math.round(vals.reduce((a, b) => a + b, 0) / 7);
-  while (avg !== overall) {
-    if (avg < overall) {
-      // Find the largest stat that can go up
-      let idx = vals.indexOf(Math.max(...vals.filter(v => v < 99)));
-      if (idx === -1) idx = 0;
-      vals[idx] = Math.min(99, vals[idx] + 1);
-    } else {
-      // Find the largest stat that can go down
-      let idx = vals.indexOf(Math.max(...vals.filter(v => v > 25)));
-      if (idx === -1) idx = 0;
-      vals[idx] = Math.max(25, vals[idx] - 1);
-    }
-    avg = Math.round(vals.reduce((a, b) => a + b, 0) / 7);
-  }
-
-  const s: Stats = { pace: vals[0], shooting: vals[1], passing: vals[2], dribbling: vals[3], defending: vals[4], physical: vals[5], reflexes: vals[6] };
-  return s;
+  return alignOpeningSkills(referenceLine(position, overall), position, overall);
 }
 
 /* ─── Position-specific attribute display ───
@@ -199,6 +177,8 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
   const [nationalityOpen, setNationalityOpen] = useState(false);
   const [position, setPosition] = useState("");
   const [era, setEra] = useState("");
+  const [earlyAcademy, setEarlyAcademy] = useState(false);
+  const [competitiveAwards, setCompetitiveAwards] = useState(false);
   const [preferPlayedLeague, setPreferPlayedLeague] = useState(false);
   const [previewStats, setPreviewStats] = useState<Stats | null>(null);
   const [appearance, setAppearance] = useState(() => defaultAppearance());
@@ -206,8 +186,14 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
   const [attrShape, setAttrShape] = useState<AttrShape>({});
   const [support, setSupport] = useState(initialSupport);
   const [clubsLoading, setClubsLoading] = useState(false);
-  const [clubsError, setClubsError] = useState(false);
+  const [clubsError, setClubsError] = useState<"failed" | "timeout" | "roll" | null>(null);
   const loadGeneration = useRef(0);
+  const loadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stopSupportLoad = useCallback(() => {
+    loadGeneration.current++;
+    if (loadTimer.current !== null) clearTimeout(loadTimer.current);
+    loadTimer.current = null;
+  }, []);
   const [rolledOvr, setRolledOvr] = useState<number | null>(null);
   const [rolledPot, setRolledPot] = useState<number | null>(null);
   const [rollCount, setRollCount] = useState(0);
@@ -235,11 +221,11 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
     setIsRolling(false);
     setAcademyClub(null);
     return () => {
-      loadGeneration.current++;
+      stopSupportLoad();
       if (rollTimer.current !== null) clearInterval(rollTimer.current);
       rollTimer.current = null;
     };
-  }, [position]);
+  }, [position, stopSupportLoad]);
   // Round 79: the attribute point-spend build editor drill-in
   const [buildOpen, setBuildOpen] = useState(false);
   /* Coming back OUT of the build editor has the same problem in reverse, so
@@ -251,8 +237,9 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
   const canGenerate = playerName.trim().length > 0 && nationality && position && era;
 
   const handlePositionChange = (pos: string) => {
-    loadGeneration.current++;
+    stopSupportLoad();
     setClubsLoading(false);
+    setClubsError(null);
     setPosition(pos);
     setPreviewStats(null);
     setPhysique(defaultPhysique(pos));
@@ -268,54 +255,69 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
        and opening it again, which is a worse game and the same outcome. The
        odds behind the roll have not moved a point, so a generational ceiling is
        exactly as rare per roll as it has always been. */
-    setIsRolling(true);
-    showAcademy(null);
-    // Slot machine animation: cycle through random numbers
-    let ticks = 0;
-    const totalTicks = 18;
-    const interval = setInterval(() => {
-      ticks++;
-      setDisplayOvr(engine.rollStartingOverall(position));
-      if (ticks >= totalTicks) {
-        clearInterval(interval);
-        rollTimer.current = null;
+    setClubsError(null);
+    const frames = 18;
+    let drawn = 0;
+    const start = performance.now();
+    // Keep the same draws for every motion setting. If a background tab
+    // throttled the timers, finish on return instead of waiting 18 more ticks.
+    const tick = (finish: boolean) => {
+      try {
+        const last = finish || performance.now() - start >= frames * 60;
+        let display: number;
+        do {
+          display = engine.rollStartingOverall(position);
+          drawn++;
+        } while (last && drawn < frames);
+        if (drawn < frames) { setDisplayOvr(display); return; }
         const finalOvr = engine.rollStartingOverall(position);
-        // Round 78: potential rolled alongside the overall. Weighted low,
-        // tiny chance of a generational ceiling, exactly like he asked.
+        if (!Number.isInteger(finalOvr) || finalOvr < 25 || finalOvr > 99) throw new Error("Invalid starting rating");
         const pot = engine.rollPotential(finalOvr);
+        if (!Number.isInteger(pot) || pot < finalOvr || pot > 99) throw new Error("Invalid potential");
+        const stats = generateStatsFromOverall(finalOvr, position);
+        // Publish a complete preview together, keeping a previous roll if this fails.
+        placeAcademy(engine, finalOvr, nationality, era);
         setDisplayOvr(finalOvr);
         setRolledOvr(finalOvr);
         setRolledPot(pot);
+        setPreviewStats(stats);
         setRollCount(prev => prev + 1);
         setBestPotSeen(prev => Math.max(prev, pot));
-        // Generate stats that average to exactly this overall
-        const stats = generateStatsFromOverall(finalOvr, position);
-        setPreviewStats(stats);
-        setIsRolling(false);
-        // Preview academy (era-adjusted, and the one initCareer is handed)
-        placeAcademy(engine, finalOvr, nationality, era);
+      } catch {
+        setClubsError("roll");
       }
-    }, 60);
-    rollTimer.current = interval;
+      if (rollTimer.current !== null) clearInterval(rollTimer.current);
+      rollTimer.current = null;
+      setIsRolling(false);
+    };
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) { tick(true); return; }
+    setIsRolling(true);
+    rollTimer.current = setInterval(() => tick(false), 60);
   };
 
   const doRoll = () => {
-    if (!canGenerate || clubsLoading || isRolling) return;
+    if (!canGenerate || loadTimer.current !== null || rollTimer.current !== null) return;
     if (support) { startRoll(support); return; }
     if (!loadSupport) return;
     const generation = ++loadGeneration.current;
-    setClubsError(false);
+    setClubsError(null);
     setClubsLoading(true);
-    loadSupport().then(engine => {
+    const failSupportLoad = (error: "failed" | "timeout") => {
       if (generation !== loadGeneration.current) return;
+      stopSupportLoad();
+      setClubsLoading(false);
+      setClubsError(error);
+    };
+    loadTimer.current = setTimeout(() => failSupportLoad("timeout"), CREATION_SUPPORT_WAIT_MS);
+    let loading: Promise<CareerCreationSupport>;
+    try { loading = loadSupport(); } catch { failSupportLoad("failed"); return; }
+    loading.then(engine => {
+      if (generation !== loadGeneration.current) return;
+      stopSupportLoad();
       setSupport(engine);
       setClubsLoading(false);
       startRoll(engine);
-    }, () => {
-      if (generation !== loadGeneration.current) return;
-      setClubsLoading(false);
-      setClubsError(true);
-    });
+    }, () => failSupportLoad("failed"));
   };
 
   const beginCareer = () => {
@@ -323,10 +325,18 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
     onBegin({ playerName: playerName.trim(), nationality, position, era, stats: previewStats,
       overall: rolledOvr, potential: rolledPot ?? undefined, startYear: ERAS.find(e => e.value === era)?.startYear ?? 2020,
       clubs: support.clubs, appearance, physique, attrShape, academyPreview: academyClub?.name ?? null,
-      ...(preferPlayedLeague && { preferPlayedLeague: true as const }) });
+      ...(preferPlayedLeague && { preferPlayedLeague: true as const }),
+      ...(competitiveAwards && { competitiveAwards: true as const }),
+      ...(earlyAcademy && { academyStartAge: 13 as const }) });
   };
 
-  const tier = rolledOvr !== null ? getOverallTier(rolledOvr) : (isRolling ? getOverallTier(displayOvr) : null);
+  const openingStats = previewStats && earlyAcademy
+    ? Object.fromEntries(Object.entries(previewStats).map(([stat, value]) => [stat, earlyAcademyRating(value)])) as Stats
+    : previewStats;
+  const openingOverall = earlyAcademy && openingStats && rolledOvr !== null
+    ? skillOverall(openingStats, position) : rolledOvr ?? displayOvr;
+  const rollOverall = isRolling ? (earlyAcademy ? earlyAcademyRating(displayOvr) : displayOvr) : openingOverall;
+  const tier = rolledOvr !== null ? getOverallTier(openingOverall) : isRolling ? getOverallTier(rollOverall) : null;
   const rollPending = clubsLoading || isRolling;
   const reserveRollResults = rollPending || rolledOvr !== null;
 
@@ -435,6 +445,22 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
             <SelectContent>{ERAS.map(e => <SelectItem key={e.value} value={e.value}><span>{e.label}</span></SelectItem>)}</SelectContent>
           </Select>
         </div>
+        <label className="flex min-h-11 items-start gap-3 rounded-lg border border-border bg-muted/30 p-3">
+          <input type="checkbox" checked={earlyAcademy} onChange={event => setEarlyAcademy(event.currentTarget.checked)}
+            className="mt-1 h-4 w-4 shrink-0" />
+          <span className="text-sm font-bold">
+            Start in the academy at 13
+            <span className="mt-1 block text-xs font-normal text-muted-foreground">Start with lower attributes and three extra development years before first-team training. The standard start is age 16.</span>
+          </span>
+        </label>
+        <label className="flex min-h-11 items-start gap-3 rounded-lg border border-border bg-muted/30 p-3">
+          <input type="checkbox" checked={competitiveAwards} onChange={event => setCompetitiveAwards(event.currentTarget.checked)}
+            className="mt-1 h-4 w-4 shrink-0" />
+          <span className="text-sm font-bold">
+            Competitive Ballon d'Or voting
+            <span className="mt-1 block text-xs font-normal text-muted-foreground">Both modes reward performance and trophies. Standard voting protects standout seasons. Competitive voting uses points alone, even after 45 goals.</span>
+          </span>
+        </label>
       </div>
 
       {/* Round 54: create your appearance */}
@@ -457,15 +483,15 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
           </div>
         )}
         {!clubsLoading && clubsError && (
-          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-center text-xs text-amber-400">
-            Couldn't load the clubs. Try generating again.
-          </div>
+          <p role="alert" className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-center text-xs text-amber-400">
+            {clubsError === "roll" ? "Couldn’t generate a new player. Your choices are safe. Try rolling again." : clubsError === "timeout" ? "The clubs took too long to load. Try generating again." : "Couldn't load the clubs. Try generating again."}
+          </p>
         )}
 
         {(rolledOvr !== null || isRolling) && (
           <div className={`min-h-[180px] rounded-xl border p-5 text-center space-y-2 transition-all ${tier ? tier.bgColor : "bg-muted/20 border-border"}`}>
-            <div className={`text-6xl font-black tabular-nums transition-all ${isRolling ? "animate-pulse" : "animate-scale-in"} ${tier ? tier.color : "text-foreground"}`}>
-              {isRolling ? displayOvr : rolledOvr}
+            <div className={`text-6xl font-black tabular-nums transition-all ${isRolling ? "motion-safe:animate-pulse" : "motion-safe:animate-scale-in"} ${tier ? tier.color : "text-foreground"}`}>
+              {rollOverall}
             </div>
             <div className={`text-sm font-bold ${tier ? tier.color : "text-muted-foreground"}`}>
               {isRolling ? "Rolling..." : tier?.label}
@@ -473,7 +499,7 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
             {/* Round 78: scout projection. Potential is rolled once and the
                 engine walls growth at it, so this number actually matters. */}
             {!isRolling && rolledPot !== null && (
-              <div className="pt-1 border-t border-border/50 space-y-0.5 animate-fade-in">
+              <div className="pt-1 border-t border-border/50 space-y-0.5 motion-safe:animate-fade-in">
                 <div className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">Scout Projection</div>
                 <div className={`text-sm font-bold ${support!.potentialTier(rolledPot).color}`}>
                   {support!.potentialTier(rolledPot).label} · {rolledPot} ceiling
@@ -494,6 +520,14 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
             {clubsLoading && canGenerate ? "Loading..." : isRolling ? "🎰 Rolling..." : rolledOvr !== null ? "🎲 Roll again" : "🎲 Generate Starting Potential"}
           </Button>
         </div>
+        {!clubsLoading && clubsError && (
+          <div className="space-y-1 text-center">
+            <Button type="button" variant="outline" className="min-h-11" onClick={() => window.location.reload()}>
+              Reload page
+            </Button>
+            <p className="text-xs text-muted-foreground">Reloading resets your setup choices.</p>
+          </div>
+        )}
         {!canGenerate && <p className="text-[11px] text-muted-foreground text-center">{missingLine}</p>}
         {rolledOvr !== null && !isRolling && (
           <p className="text-[11px] text-muted-foreground text-center">
@@ -525,17 +559,17 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
       </div>
 
       {/* Stats preview */}
-      {previewStats ? (
+      {openingStats ? (
         <div className="min-h-[420px] bg-card border border-border rounded-xl p-4 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-bold">Starting Stats</h2>
-            <span className={`text-2xl font-black ${(rolledOvr ?? 0) >= 55 ? 'text-green-400' : 'text-yellow-400'}`}>{(rolledOvr ?? 0)}</span>
+            <span className={`text-2xl font-black ${openingOverall >= 55 ? 'text-green-400' : 'text-yellow-400'}`}>{openingOverall}</span>
           </div>
           <div className="space-y-2">
-            {getPositionStatBars(position, { ...previewStats, physique, attrShape }).map(s => <StatBarGame key={s.l} label={s.l} value={s.v} color={s.c} top={s.top} />)}
+            {getPositionStatBars(position, { ...openingStats, physique, attrShape }).map(s => <StatBarGame key={s.l} label={s.l} value={s.v} color={s.c} top={s.top} />)}
           </div>
           {/* Round 79: who your build plays like, live off the actual numbers */}
-          {!isRolling && (() => { const comp = support!.playsLike(previewStats, position); return (
+          {!isRolling && (() => { const comp = support!.playsLike(openingStats, position); return (
             <div className="rounded-lg border border-border/60 bg-muted/10 px-3 py-2 text-center">
               <span className="text-[11px] text-muted-foreground">Scouts say you play like </span>
               <span className="text-[12px] font-black">{comp.name}</span>
@@ -544,7 +578,7 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
           ); })()}
           {rolledOvr !== null && !isRolling && (
             <Button variant="outline" className="w-full h-10 text-sm font-bold" onClick={() => setBuildOpen(true)}>
-              🎮 Customize your build
+              🎮 {earlyAcademy ? "Shape your projected build" : "Customize your build"}
             </Button>
           )}
         </div>
@@ -556,7 +590,7 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
             <input type="checkbox" checked={preferPlayedLeague} onChange={event => setPreferPlayedLeague(event.target.checked)} aria-describedby="played-league-creation" />
             Prefer played league seasons
           </label>
-          <p id="played-league-creation" className="text-xs text-muted-foreground">At Premier League clubs from 2026 onward, play one matchday at a time. A late chance can change the score, the table and next year's Champions League places. Fast season is always available before kickoff.</p>
+          <p id="played-league-creation" className="text-xs text-muted-foreground">From 2026, play one matchday at a time in the Premier League or Championship. A late goal can change Champions League qualification or your promotion chances. Fast season is always available before kickoff.</p>
         </div>
       )}
       <Button onClick={beginCareer} disabled={!canGenerate || rolledOvr === null || !previewStats || isRolling || !support}

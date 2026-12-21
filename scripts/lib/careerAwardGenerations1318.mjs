@@ -39,6 +39,39 @@ const ROWS = awardGenerationsInverse.map((row, index) => {
 });
 export const AWARD_GENERATIONS_ADDITIONS = ROWS.map(row => row.addition);
 
+// Modern ballots also store assists and defensive contributions. Revert the
+// generated pool exactly as before, retaining independent scoring inputs and
+// the draw counter used by the newer ballot.
+function performanceRows(source) {
+  const roles = source.includes('  rolePoints?: number;');
+  const scoring = [
+    '  assists?: number;', '  performance?: BallotPerformance;',
+    ...(roles ? ['  /** Absent for ballots from before performance voting. */',
+      '  rolePoints?: number;', '  protection?: "dominant" | "podium";'] : []),
+  ].join('\n') + '\n';
+  const counter = roles ? '  // Consume the former reputation draws so later players keep their stat lines.\n  let priorDraws = 0;\n' : '';
+  const identity = '  generatedDefenderSeed?: number;\n  isCareerRival?: true;\n}';
+  return ROWS.map(row => {
+    const { from, to } = row;
+    const both = change => ({ ...row, from: change(from), to: change(to) });
+    switch (row.id) {
+      case 'award-generations-06':
+        return roles ? both(text => text.replace('points: rand(30, 50), goals: rand(5, 15), trophies: []',
+          'points: calcBdorPoints(goals, assists, trophies), goals, assists, rolePoints: 0, trophies')) : row;
+      case 'award-generations-08':
+        return both(text => text.replace('goals, trophies,', 'goals, assists, trophies, performance,' + (roles ? ' rolePoints,' : '')));
+      case 'award-generations-10':
+        return { ...row, from: from.replace('      const { startAge, ...profile }',
+          '      for (const back of readBallonDefenders(pool, year)) reserved.add(back.name);\n      const { startAge, ...profile }')
+          .replace('  const allNomineeData:', counter + '  const allNomineeData:'), to: counter + to };
+      case 'award-generations-14':
+        return both(text => text.replace('  entries: GeneratedBallonCandidate[];', '  entries: GeneratedBallonCandidate[];\n  defensiveEntries?: BallonDefender[];')
+          .replace('  trophies: string[];', scoring + '  trophies: string[];').replace(/}$/, identity));
+      default: return row;
+    }
+  });
+}
+
 /** The same edits as patch rows ({ id, addition, file, from, to }), for a harness that patches a copy itself in order. */
 export function awardGenerationsPatches() {
   return ROWS.map(row => ({ ...row }));
@@ -51,7 +84,8 @@ export function awardGenerationsPatches() {
 export function inverseAwardGenerations(relative, source, receipt = []) {
   if (relative !== AWARD_GENERATIONS_FILE) return source;
   let out = source.split('\r\n').join('\n');
-  for (const row of ROWS) {
+  const rows = out.includes('  defensiveEntries?: BallonDefender[];') ? performanceRows(out) : ROWS;
+  for (const row of rows) {
     assert.equal(out.split(row.from).length, 2, `${row.id} of the award generations inverse (Rounds 1280 to 1282 and 1318) must be in ${row.file} exactly once at its turn`);
     out = out.replace(row.from, () => row.to);
     receipt.push({ addition: row.addition, file: row.file });
