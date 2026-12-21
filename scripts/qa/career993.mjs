@@ -210,6 +210,23 @@ try {
             // choice can already fit even when its reveal hook is disabled.
             // Never scroll after playing or while inspecting the new choice.
             await frames(page);
+            // The season's reveal hook starts a smooth scroll on its second
+            // frame. A driver scroll during that animation can be overwritten
+            // by the last compositor update. Let the real card settle first.
+            result.seasonRest = await playSeason.evaluate(async el => {
+              await document.fonts.ready;
+              const start = performance.now();
+              let stable = 0, previous = '';
+              while (performance.now() - start < 5000) {
+                await new Promise(requestAnimationFrame);
+                const { top, bottom } = el.getBoundingClientRect();
+                const position = [scrollY, innerHeight, top, bottom].join(',');
+                stable = previous === position ? stable + 1 : 1;
+                if (stable >= 4 && el.isConnected) return { scrollY, top, bottom, stable };
+                previous = position;
+              }
+              throw new Error('The first season did not settle before positioning Play');
+            });
             // Position against the viewport, not the card's scroll margin.
             // This is the last driver scroll before measuring the reveal.
             await playSeason.evaluate(el => window.scrollBy({

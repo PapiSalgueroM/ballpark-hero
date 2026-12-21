@@ -1,6 +1,7 @@
 // Play the production careers, save choices, advance a season and reload.
 import './lib/offlineTransport.cjs';
 import assert from 'node:assert/strict';
+import { closeCareerContext, serveCareerAsset } from './lib/closeCareerContext.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -9,6 +10,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import pw from './lib/playwrightLoader.mjs';
 import { answerConsent, storedConsent } from './lib/answerConsent.mjs';
 import { captureShippedFonts } from './lib/captureShippedFonts.mjs';
+import { prepareCareerActivity } from './lib/prepareCareerActivity.mjs';
 assert(process.env.CI, 'Native programme checks run remotely');
 const out=path.resolve('career-programme-artifacts/native');fs.mkdirSync(out,{recursive:true});
 const sha=v=>createHash('sha256').update(v).digest('hex'),fixtures=JSON.parse(fs.readFileSync('career-programme-artifacts/native-fixtures.json','utf8'));
@@ -26,17 +28,40 @@ try{for(const width of[320,390,1280])for(const fixture of fixtures){const id=wid
   const verifyFonts=captureShippedFonts(page,base);
   const check=(value,label)=>{assert(value,id+': '+label);report.checks++;row.checks++;};
   const bodyState=()=>page.evaluate(()=>({y:scrollY,overflow:document.body.style.overflow,computed:getComputedStyle(document.body).overflow,locked:document.body.getAttribute('data-scroll-locked')}));
-  try{await context.route('**/*',async route=>{const req=route.request(),url=req.url();if(url.startsWith(base+'/'))return route.continue();if(url.startsWith('data:'))return route.continue();row.blocked.push({url,method:req.method()});if(req.method()!=='GET')return route.fulfill({status:200,contentType:'application/json',body:'{}'});if(url.includes('/rest/v1/'))return route.fulfill({status:200,contentType:'application/json',body:'[]'});return route.abort();});
+  try{await context.route('**/*',async route=>{const req=route.request(),url=req.url();if(url.startsWith(base+'/'))return serveCareerAsset(route,base);if(url.startsWith('data:'))return route.continue();row.blocked.push({url,method:req.method()});if(req.method()!=='GET')return route.fulfill({status:200,contentType:'application/json',body:'{}'});if(url.includes('/rest/v1/'))return route.fulfill({status:200,contentType:'application/json',body:'[]'});return route.abort();});
     await context.addInitScript(({key,value})=>{if(!sessionStorage.getItem('programme-seeded:'+key)){localStorage.setItem(key,JSON.stringify(value));sessionStorage.setItem('programme-seeded:'+key,'1');}let n=1197;Math.random=()=>{n+=0x6D2B79F5;let t=n;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296;};},fixture);
     page.on('pageerror',e=>row.errors.push(String(e)));
     page.on('requestfailed',r=>{if(r.url().startsWith(base+'/assets/'))row.assetErrors.push({url:r.url(),error:r.failure()?.errorText});});
     page.on('response',r=>{if(r.url().startsWith(base+'/assets/')&&r.status()>=400)row.assetErrors.push({url:r.url(),status:r.status()});});
     await page.goto(base+'/'+fixture.slug,{waitUntil:'networkidle'});
     row.fontsUsed=await verifyFonts();
-    const bytes=()=>page.evaluate(key=>localStorage.getItem(key),fixture.key),entryBefore=await bytes();
-    const consent=page.getByRole('region',{name:'Cookie choices',exact:true});
+    const bytes=()=>page.evaluate(key=>localStorage.getItem(key),fixture.key);
+    if (soccer) {
+      // Preserve the original unversioned input. The lazy page writes the
+      // version header once, independently of the visitor's consent choice.
+      assert(!Object.hasOwn(fixture.value,'saveVersion'));
+      await page.waitForFunction(key=>JSON.parse(localStorage.getItem(key))?.saveVersion===1,fixture.key);
+    }
+    const entryBefore=await bytes();
+    if (soccer) check(entryBefore===JSON.stringify({...fixture.value,saveVersion:1}),'First save adds only the career version');
+    // On a first US visit the guide owns the interactive consent region.
+    // Bring the entire action row into view, including on short touch screens.
+    const consentHost=soccer?page:page.getByRole('dialog',{name:'How to play',exact:true});
+    const consent=consentHost.getByRole('region',{name:'Cookie choices',exact:true});
     await consent.waitFor();let cookieLayout;
-    try{await page.evaluate(async()=>{await document.fonts.ready;});await consent.scrollIntoViewIfNeeded();cookieLayout=await measure('cookie-choice',consent);check(cookieFailures(cookieLayout).length===0,'Every actual consent button is painted and unclipped before the pointer choice');await answerConsent(page);}
+    try{
+      await page.evaluate(async()=>{await document.fonts.ready;});
+      await consent.scrollIntoViewIfNeeded();
+      if (!soccer) {
+        // Centering the buttons in the short guide can push the top of
+        // the consent region off screen. Align the last row at the bottom.
+        await consent.getByRole('button',{name:'Reject all',exact:true}).locator('..')
+          .evaluate(element=>element.scrollIntoView({block:'end',behavior:'instant'}));
+      }
+      cookieLayout=await measure('cookie-choice',consent);
+      check(cookieFailures(cookieLayout).length===0,'Every actual consent button is painted and unclipped before the pointer choice');
+      await answerConsent(page);
+    }
     catch(error){row.consentFailure=await consent.evaluate(e=>{const rect=n=>{const r=n.getBoundingClientRect();return{x:r.x,y:r.y,width:r.width,height:r.height,top:r.top,bottom:r.bottom,left:r.left,right:r.right};};return{viewport:{width:innerWidth,height:innerHeight},fonts:document.fonts.status,region:rect(e),paragraph:[...e.querySelectorAll('p')].map(p=>({text:p.textContent,rect:rect(p),style:{flex:getComputedStyle(p).flex,minWidth:getComputedStyle(p).minWidth}})),buttons:[...e.querySelectorAll('button')].map(b=>{const r=rect(b),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return{text:b.textContent,rect:r,centerHit:hit?.outerHTML,painted:!!hit&&(hit===b||b.contains(hit))};})};}).catch(()=>null);throw error;}
     await consent.waitFor({state:'hidden'});
     check(await storedConsent(page)==='rejected','Actual Essential only choice dismisses consent without enabling optional scripts');
@@ -82,7 +107,12 @@ try{for(const width of[320,390,1280])for(const fixture of fixtures){const id=wid
       row.layouts.push({name,...v});check(v.controls.length>0,name+': actual controls observed');check(layoutFailures(v).length===0,name+': painted usable layout');return v;
     }
     async function shot(name,target=dialog){await measure(name+'-capture',target);const file=id+'-'+name+'.png';await target.screenshot({path:path.join(out,file)});row.shots.push({file,sha256:sha(fs.readFileSync(path.join(out,file)))});}
-    async function reloadHeld(name,held){await page.reload({waitUntil:'networkidle'});const actual=await bytes(),file=id+'-reload-'+name+'.json';fs.writeFileSync(path.join(out,file),JSON.stringify({before:held,after:actual,beforeSha256:sha(held),afterSha256:sha(actual)},null,2));row.reloads.push({name,file,beforeSha256:sha(held),afterSha256:sha(actual)});check(actual===held,name+': reload preserves complete raw saved bytes');return actual;}
+    async function reloadHeld(name,held){
+      // Finish the account client's lazy activity import before navigation
+      // can cancel it. Retain request failures and compare all save bytes.
+      if (name==='settled') await prepareCareerActivity(page,bytes);
+      await page.reload({waitUntil:'networkidle'});
+      const actual=await bytes(),file=id+'-reload-'+name+'.json';fs.writeFileSync(path.join(out,file),JSON.stringify({before:held,after:actual,beforeSha256:sha(held),afterSha256:sha(actual)},null,2));row.reloads.push({name,file,beforeSha256:sha(held),afterSha256:sha(actual)});check(actual===held,name+': reload preserves complete raw saved bytes');return actual;}
     if(fixture.id==='wheel'){
       const initial=JSON.parse(before);await page.getByRole('button',{name:/Push for more money/}).click();await dialog.waitFor();
       const committed=await bytes(),state=JSON.parse(committed),receipt=state.chanceWheel;
@@ -222,6 +252,6 @@ try{for(const width of[320,390,1280])for(const fixture of fixtures){const id=wid
     fs.writeFileSync(path.join(out,id+'-saves.json'),JSON.stringify({before:JSON.parse(before),chosen:saved,advanced:actual},null,2));const reloaded=JSON.parse(await reloadHeld('settled',advanced));check((soccer?reloaded.seasons:reloaded.c.seasons).length===oldLength+1,'Settled season survives reload without replay');check(row.errors.length===0&&row.assetErrors.length===0,'No app or local asset exceptions');
     if(!report.controls.some(c=>c.name==='touch-size')){const held=await bytes(),faulty=structuredClone(healthy),height=faulty.controls[0].height;faulty.controls[0].height=1;check(JSON.stringify(faulty)!==JSON.stringify(healthy),'Copied layout control changes an observed height');const failures=layoutFailures(faulty);assert.deepEqual(failures,['touch-size']);check(true,'Effective copied layout control detects only the unusable button');faulty.controls[0].height=height;check(JSON.stringify(faulty)===JSON.stringify(healthy)&&layoutFailures(faulty).length===0,'Copied layout detector restores the full observed layout');check(await bytes()===held,'Copied detector preserves actual saved bytes');report.controls.push({name:'touch-size',effective:true,failed:failures,restored:true,scope:'Copied actual observation, not a served product mutation'});}
     row.ok=true;
-  }catch(error){row.ok=false;row.error=String(error.stack);console.log('FAIL '+id+': '+row.error);await page.screenshot({path:path.join(out,id+'-failure.png')}).catch(()=>{});}finally{await context.close();}
+  }catch(error){row.ok=false;row.error=String(error.stack);console.log('FAIL '+id+': '+row.error);await page.screenshot({path:path.join(out,id+'-failure.png')}).catch(()=>{});}finally{await closeCareerContext(context);}
 }}finally{await browser.close();server.kill();fs.writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,2));}
 console.log('Career programme native: '+report.checks+' checks, '+report.cases.filter(v=>v.ok).length+'/'+report.cases.length+' completed gameplay journeys');assert.equal(report.cases.length,21);assert(report.cases.every(v=>v.ok));assert.equal(report.controls.length,4);

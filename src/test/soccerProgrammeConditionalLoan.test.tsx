@@ -79,7 +79,14 @@ describe('Soccer programme conditional loan', () => {
     }
     const view = render(<App />), help = document.body.textContent ?? '';
     fireEvent.click(view.getByRole('button', { name: 'See my plans' }));
-    fireEvent.click(view.getByRole('button', { name: /Loan option to stay/ }));
+
+    // Avoid computing the accessible name of every unrelated plan in jsdom.
+    // Require the unique title, visible button, original name and matching ID.
+    const plan = view.getByText('Loan option to stay', { selector: 'button[data-programme-tile] > span' }).closest('button')!;
+    expect(plan).toBeVisible();
+    expect(plan).toHaveAccessibleName(/Loan option to stay/);
+    expect(plan).toHaveAttribute('data-programme-tile', 'loan');
+    fireEvent.click(plan);
     const button = view.queryByRole('button', { name: 'Choose Stay after 18 league appearances' });
     const detail = document.body.textContent ?? '';
     if (button) fireEvent.click(button);

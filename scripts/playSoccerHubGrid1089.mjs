@@ -152,7 +152,12 @@ try {
   const { build: viteBuild } = await import('vite');
   await viteBuild({ configFile: path.join(ROOT, 'vite.config.ts'), build: { outDir: controlDist, emptyOutDir: true }, plugins: [{
     name: '1089-actual-old-page-copy', enforce: 'pre',
-    resolveId(source, importer) { if (source === './pages/SoccerCareer' && importer?.replaceAll('\\', '/').endsWith('/src/App.tsx')) return copy; },
+    resolveId(source, importer) {
+      // The split entry defers the full page until slot selection or creation.
+      const parent = importer?.replaceAll('\\', '/');
+      if (source === './pages/SoccerCareer' && parent?.endsWith('/src/App.tsx')) return copy;
+      if (source === './SoccerCareer' && parent?.endsWith('/src/pages/SoccerCareerEntry.tsx')) return copy;
+    },
     transform(code, id) { if ([copy, path.join(ROOT, PAGE)].includes(id)) report.control.transforms.push({ id: path.relative(ROOT, id), sha256: sha(code), copied: id === copy }); },
   }] });
   assert.equal(report.control.transforms.length, 1); assert.equal(report.control.transforms[0].copied, true);

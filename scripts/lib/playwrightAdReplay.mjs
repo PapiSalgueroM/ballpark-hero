@@ -37,11 +37,12 @@ export function isSiteAsset(url) {
 // The region check only runs on this origin. Intercept the same CA trace as
 // playGameDesktopRails and read only documents and static files from the build.
 export const adVisitOrigin = 'https://douknowball.com';
+export const optInTrace = 'h=douknowball.com\nloc=CA\n';
 export async function replaySiteRequest(route, source) {
   const request = route.request(), url = new URL(request.url());
   if (request.method() !== 'GET' || url.origin !== adVisitOrigin) return route.abort();
   if (url.href === adVisitOrigin + '/cdn-cgi/trace') {
-    return route.fulfill({ contentType: 'text/plain', body: 'h=douknowball.com\nloc=CA\n' });
+    return route.fulfill({ contentType: 'text/plain', body: optInTrace });
   }
   const document = request.resourceType() === 'document' && /^\/(?:[a-z0-9-]+\/)*[a-z0-9-]*$/.test(url.pathname);
   if (!document && !isSiteAsset(url)) return route.abort();

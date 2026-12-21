@@ -1,6 +1,7 @@
 // Actual built-route cup calendar proof. Fixtures are retained real engine outputs.
 import './lib/offlineTransport.cjs';
 import assert from 'node:assert/strict';
+import { closeCareerContext, serveCareerAsset } from './lib/closeCareerContext.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -42,7 +43,7 @@ try {
     check(run.opening && typeof run.opening.opp === 'string' && run.opening.won === early.won, 'New modern engine fixture holds a named opening match');
     const initialStats = JSON.stringify([season.apps, season.leagueApps, season.goals, season.assists, season.cleanSheets, season.rating]);
     try {
-      await context.route('**/*', async route => { const request = route.request(), url = request.url(); if (url.startsWith(base + '/')) return route.continue(); if (url.startsWith('data:')) return route.continue(); row.blocked.push({ url, method: request.method(), forwarded: false }); if (request.method() !== 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }); if (url.includes('/rest/v1/')) return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }); return route.abort(); });
+      await context.route('**/*', async route => { const request = route.request(), url = request.url(); if (url.startsWith(base + '/')) return serveCareerAsset(route, base); if (url.startsWith('data:')) return route.continue(); row.blocked.push({ url, method: request.method(), forwarded: false }); if (request.method() !== 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }); if (url.includes('/rest/v1/')) return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }); return route.abort(); });
       await context.addInitScript(({ key, state }) => { if (!sessionStorage.getItem('calendar-seeded')) { localStorage.setItem(key, JSON.stringify(state)); sessionStorage.setItem('calendar-seeded', '1'); } localStorage.setItem('dukb-guest-handle', 'CalendarVisitor'); }, { key, state });
       page.on('pageerror', error => row.errors.push(String(error)));
       page.on('requestfailed', request => { if (request.url().startsWith(base + '/assets/')) row.assets.push({ url: request.url(), error: request.failure()?.errorText }); });
@@ -129,11 +130,18 @@ try {
       await page.locator('[data-matchday="6"]').waitFor(); check(await active().locator('[data-centre-table]').count() > 0 || await active().getByText('Table', { exact: true }).count() > 0, 'League competition returns to its own table');
       await heldRead('league-six');
       await active().locator('[data-centre-exit]').click(); await page.locator('[data-watch-week-by-week]').waitFor();
+      // Closing matchday six saves a local viewing position and lazy-loads
+      // the resume button. A premature reload cancels that real asset request.
+      const resume = page.locator('[data-season-resume]');
+      await resume.waitFor({ state: 'visible' });
+      const resumeLabel = await resume.innerText();
       await heldRead('closed'); await page.reload({ waitUntil: 'networkidle' });
+      await resume.waitFor({ state: 'visible' });
+      check(await resume.innerText() === resumeLabel, 'Reload restores the same season resume control');
       const after = await bytes(), file = id + '-save-hold.json'; fs.writeFileSync(path.join(out, file), JSON.stringify({ before, after, originalFixture: fixture, beforeSha256: sha(before), afterSha256: sha(after) }, null, 2)); row.reloads.push({ file, beforeSha256: sha(before), afterSha256: sha(after) });
       check(after === before, 'Reload preserves whole raw career without replaying the season');
       check(row.errors.length === 0 && row.assets.length === 0, 'No application or local asset errors'); row.ok = true;
-    } catch (error) { row.error = String(error); row.ok = false; } finally { await context.close(); }
+    } catch (error) { row.error = String(error); row.ok = false; } finally { await closeCareerContext(context); }
   }
 } finally { await browser.close(); server.kill(); report.sourceAfter = held.map(({ file }) => ({ file, sha256: sha(fs.readFileSync(file)) })); report.sourceHeld = held.every(({ file, bytes }) => fs.readFileSync(file).equals(bytes)); fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2)); }
 console.log('Calendar native: ' + report.cases.length + ' cases, ' + report.checks + ' checks, ' + report.controls.length + ' effective copied observation control');

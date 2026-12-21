@@ -107,7 +107,14 @@ describe('Soccer selected offer negotiation', () => {
     }
     const view = render(<App />);
     fireEvent.click(view.getByRole('button', { name: 'See my plans' }));
-    fireEvent.click(view.getByRole('button', { name: /Contract counteroffer/ }));
+
+    // Avoid computing the accessible name of every unrelated plan in jsdom.
+    // Require the unique title, visible button, original name and matching ID.
+    const plan = view.getByText('Contract counteroffer', { selector: 'button[data-programme-tile] > span' }).closest('button')!;
+    expect(plan).toBeVisible();
+    expect(plan).toHaveAccessibleName(/Contract counteroffer/);
+    expect(plan).toHaveAttribute('data-programme-tile', 'negotiation');
+    fireEvent.click(plan);
     const picker = view.queryByRole('combobox', { name: 'Offer to negotiate' });
     if (picker) fireEvent.change(picker, { target: { value: '1' } });
     fireEvent.click(view.getByRole('button', { name: 'Choose Ask for more pay' }));

@@ -13,7 +13,17 @@ import { answerConsent, storedConsent } from './lib/answerConsent.mjs';
 import {OUT,NOW,copy,sha,git,bundleInternationalReturn,sourceReceipt} from './qa/soccerInternationalReturnKit.mjs';
 assert(process.env.CI,'Soccer comeback native proof runs remotely');
 const out=path.join(OUT,'native');fs.mkdirSync(out,{recursive:true});
-const fixtures=JSON.parse(fs.readFileSync(path.join(OUT,'native-fixtures.json'),'utf8'));
+const recorded=JSON.parse(fs.readFileSync(path.join(OUT,'native-fixtures.json'),'utf8'));
+// The original engine used seed 4 for Ghana's qualified summer. With
+// in-season ratings enabled this exact input misses qualification. Keep
+// that full journey too, and play the qualified summer on fixed seed 5.
+const summer=recorded.find(f=>f.id==='tournament');
+assert.equal(summer.seed,4);
+assert(summer.played.value.pendingTournament.qualified && summer.played.value.pendingTournament.squad?.called);
+const fixtures=[
+  ...recorded.map(f=>f===summer?{...f,seed:5}:f),
+  {...summer,id:'missed-qualification'},
+];
 const fontCache=process.env.FREE_KICK_FONT_CACHE;
 assert.deepEqual(JSON.parse(fs.readFileSync(path.join(fontCache,'manifest.json'),'utf8')),[],'No external font dependencies');
 const fontManifest=JSON.parse(fs.readFileSync(path.join(fontCache,'shipped-fonts.json'),'utf8'));
@@ -22,11 +32,12 @@ const heldFiles=['scripts/lib/closeCareerContext.mjs','scripts/lib/prepareCareer
 const sourceBefore=sourceReceipt(heldFiles),oracleBundle=(await bundleInternationalReturn({browser:true})).value;
 const port=await new Promise((resolve,reject)=>{const s=createServer();s.once('error',reject);s.listen(0,'127.0.0.1',()=>{const n=s.address().port;s.close(()=>resolve(n));});}),base='http://127.0.0.1:'+port;
 const host=spawn(process.execPath,['scripts/lib/hostLikeServer.mjs','dist',String(port)],{stdio:['ignore','pipe','pipe']});await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Host startup timeout')),15000);host.stdout.on('data',v=>{if(String(v).includes('host-like server:')){clearTimeout(timer);resolve();}});host.once('error',reject);host.once('exit',v=>reject(Error('Host exited '+v)));});
-const browser=await pw.chromium.launch({headless:true}),report={head:git('rev-parse','HEAD'),tree:git('rev-parse','HEAD^{tree}'),cases:[],checks:0,controls:[],forwarded:0,fontManifest,sourceBefore,bootstrapSources:[],bootstrapScope:'Unfiltered site reload-to-ready observations retain every startup value and caller stack. These observations are not paired with the already-loaded engine oracle. Exact read/action RNG comparisons begin after app startup.',scope:'Actual production actions and complete unchanged Chromium helper/engine outputs. Observation controls are copied retained data, not served source mutations.'};
+const browser=await pw.chromium.launch({headless:true}),report={head:git('rev-parse','HEAD'),tree:git('rev-parse','HEAD^{tree}'),cases:[],missedQualification:[],checks:0,controls:[],forwarded:0,fontManifest,sourceBefore,bootstrapSources:[],bootstrapScope:'Unfiltered site reload-to-ready observations retain every startup value and caller stack. These observations are not paired with the already-loaded engine oracle. Exact read/action RNG comparisons begin after app startup.',scope:'Actual production actions and complete unchanged Chromium helper/engine outputs. Observation controls are copied retained data, not served source mutations.'};
 const layoutFailures=v=>[...(Math.abs(v.viewport.inner.width-v.viewport.requested.width)>1||v.viewport.client.width>v.viewport.requested.width+1||(v.viewport.visual&&Math.abs(v.viewport.visual.scale-1)>0.01)?['viewport-scale']:[]),...(v.overflow?['overflow']:[]),...(v.stableFrames<4||v.finiteAnimations||v.fonts!=='loaded'||v.fontFaces.some(f=>f.status==='error')?['readiness']:[]),...(v.required.some(c=>!c.inside||!c.painted)?['painted-target']:[]),...(v.required.some(c=>c.touchFloor>0&&(c.width<c.touchFloor-0.5||c.height<c.touchFloor-0.5))?['touch-size']:[])];
 const returnFailures=v=>[...(v.focus?[]:['focus']),...(JSON.stringify(v.before)===JSON.stringify(v.after)?[]:['body-page'])];
 function diffs(a,b,p='$'){if(JSON.stringify(a)===JSON.stringify(b))return[];if(!a||!b||typeof a!=='object'||typeof b!=='object')return[{path:p,expected:a,actual:b}];return [...new Set([...Object.keys(a),...Object.keys(b)])].flatMap(k=>diffs(a[k],b[k],p+'.'+k));}
-try{for(const width of [320,390,1280])for(const fixture of fixtures){const id=width+'-'+fixture.id,row={id,width,fixture:fixture.id,checks:0,shots:[],layouts:[],pairs:[],reloads:[],rng:[],bootstrap:[],restorations:[],errors:[],assetErrors:[],blocked:[],fontsUsed:[],preparationScope:fixture.scope};report.cases.push(row);
+try{for(const width of [320,390,1280])for(const fixture of fixtures){const id=width+'-'+fixture.id,row={id,width,fixture:fixture.id,checks:0,shots:[],layouts:[],pairs:[],reloads:[],rng:[],bootstrap:[],restorations:[],errors:[],assetErrors:[],blocked:[],fontsUsed:[],preparationScope:fixture.scope};if(fixture.id==='missed-qualification')report.missedQualification.push(row);
+ else report.cases.push(row);
  const context=await browser.newContext({viewport:{width,height:width===320?568:width===390?844:900},hasTouch:width<1000,isMobile:width<1000}),page=await context.newPage(),oracleContext=await browser.newContext(),oracle=await oracleContext.newPage();
  await oracleContext.route('**/*',r=>r.fulfill({status:200,contentType:'text/html',body:'<!doctype html><html><body>Isolated engine oracle</body></html>'}));await oracle.goto(base+'/oracle');await oracle.addScriptTag({content:oracleBundle});
  const verifyFonts=captureShippedFonts(page,base);
@@ -125,11 +136,21 @@ try{for(const width of [320,390,1280])for(const fixture of fixtures){const id=wi
   if(fixture.id==='selected')check(initial.age>33&&actualSeason.intApps>0&&played.intStats.caps===initial.intStats.caps+actualSeason.intApps,'Capped older returnee earns actual appearances beyond first-debut cutoff');
   if(fixture.id==='not-selected')check(actualSeason.intApps===0&&played.intStats.caps===initial.intStats.caps,'Poor-form returnee still earns no caps');
   if(fixture.id==='ban')check(actualSeason.club==='BANNED'&&actualSeason.apps===0&&actualSeason.intApps===0&&played.intStats.caps===initial.intStats.caps,'Actual ban row and re-retirement retain no appearances');
+  if(fixture.id==='missed-qualification'){
+    const summer=played.pendingTournament;
+    check(summer?.qualified===false && !summer.squad?.called && summer.playerApps===0,'Missing qualification awards no tournament appearances');
+    check(played.intlHistory.length===initial.intlHistory.length+1 && played.intlHistory.at(-1).myResult==='Did Not Qualify','Missing qualification records the actual result');
+  }
+  if(fixture.id==='tournament'||fixture.id==='missed-qualification'){
+    assert.deepEqual(played.intlHistory.slice(0,-1),initial.intlHistory,'Existing international history is unchanged');
+    const summer=played.pendingTournament, saved=played.intlHistory.at(-1);
+    check(summer?.year===2030 && summer.nation==='Ghana' && saved.year===summer.year && saved.apps===summer.playerApps,'The actual tournament and saved history agree');
+  }
   if(fixture.id==='tournament')check(played.pendingTournament?.qualified&&played.pendingTournament?.squad?.called&&played.pendingTournament.playerApps>0&&played.intlHistory.length===initial.intlHistory.length+1,'Actual qualified selected summer adds its genuine saved history');
   check(played.intStats.debutYear===initial.intStats.debutYear&&played.intStats.debutAge===initial.intStats.debutAge,'Comeback never writes another debut');
   if(played.phase==='newspaper'){const paper=page.getByRole('button',{name:/^Continue/});await centerControl('legacy-newspaper',paper);await measure('legacy-newspaper',paper,['@target'],0);held=await commit('actual-paper','newspaper',paper,90);await reload('summary',held);}
   const final=JSON.parse(held);check(final.phase==='season_summary','Actual year presents its saved summary before any later gameplay');const summary=page.getByRole('heading',{name:'Season Summary',exact:true}).locator('..');await centerControl('summary',summary);await seedPage(24);await shot('actual-summary',summary,['@target'],0);await pair('readonly-summary',final,final,await bytes());await stopSeed('readonly-summary',[]);
-  if(fixture.id==='tournament'){
+  if(fixture.id==='tournament'||fixture.id==='missed-qualification'){
    await seedPage(25);const history=page.getByRole('button',{name:/Tournaments/});await centerControl('legacy-history',history);await measure('legacy-history',history,['@target'],0);await activate(history);const list=page.getByText('Every tournament',{exact:true}).locator('..');await centerControl('history-list',list);
    const actual=await list.locator(':scope > div.space-y-1 > div').evaluateAll(nodes=>nodes.map(n=>{
     // Release AW: since the results layout round a row is two lines, the year and the competition, then the champion and the result.
@@ -144,5 +165,5 @@ try{for(const width of [320,390,1280])for(const fixture of fixtures){const id=wi
   if(!report.controls.some(v=>v.name==='whole-save')){const fault=copy(final);fault.morale++;assert.deepEqual(diffs(final,fault).map(v=>v.path),['$.morale']);const changed=copy(fault);fault.morale=final.morale;assert.deepEqual(fault,final);check(JSON.stringify(fault)===held&&await bytes()===held,'Copied complete-state detector full undo and actual raw-save hold');report.controls.push({name:'whole-save',effective:true,failed:['$.morale'],observed:final,faulty:changed,restoredObservation:fault,restored:true});}
   check(row.errors.length===0&&row.assetErrors.length===0,'No production page or owned asset exception');check(row.fontsUsed.length>0&&row.fontResponses.every(asset=>fontManifest.some(file=>file.sha256===asset.sha256)),'Actual app loads verified shipped fonts');row.ok=true;console.log('PASS '+id+' '+row.checks+' checks');
  }catch(error){row.ok=false;row.error=String(error.stack);row.failureBody=await bodyState().catch(()=>null);row.failureState=await bytes().catch(()=>null);row.failureViewport=await page.evaluate(()=>({width:innerWidth,height:innerHeight,clientWidth:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth,scale:visualViewport?.scale})).catch(()=>null);await page.screenshot({path:path.join(out,id+'-failure.png')}).catch(()=>{});console.log('FAIL '+id+' '+row.error);}finally{await closeCareerContext(context);await closeCareerContext(oracleContext);}
-}}finally{await browser.close();host.kill();report.sourceAfter=sourceReceipt(heldFiles);assert.deepEqual(report.sourceAfter,sourceBefore);report.bootstrapSourceAfter=sourceReceipt(report.bootstrapSources.map(v=>v.file));assert.deepEqual(report.bootstrapSourceAfter,report.bootstrapSources.map(({file,sha256})=>({file,sha256})));report.failed=report.cases.filter(v=>!v.ok).length;fs.writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,2));}
-assert.equal(report.cases.length,12);assert.equal(report.controls.length,3);assert.equal(report.forwarded,0);assert.equal(report.failed,0);console.log('Soccer international return native '+report.checks+' checks,12 journeys,3 copied observation controls,0 failures.');
+}}finally{await browser.close();host.kill();report.sourceAfter=sourceReceipt(heldFiles);assert.deepEqual(report.sourceAfter,sourceBefore);report.bootstrapSourceAfter=sourceReceipt(report.bootstrapSources.map(v=>v.file));assert.deepEqual(report.bootstrapSourceAfter,report.bootstrapSources.map(({file,sha256})=>({file,sha256})));report.failed=[...report.cases,...report.missedQualification].filter(v=>!v.ok).length;fs.writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,2));}
+assert.equal(report.missedQualification.length,3);assert.equal(report.cases.length,12);assert.equal(report.controls.length,3);assert.equal(report.forwarded,0);assert.equal(report.failed,0);console.log('Soccer international return native '+report.checks+' checks,12 journeys plus 3 missed qualifications,3 copied observation controls,0 failures.');

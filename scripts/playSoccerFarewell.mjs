@@ -10,7 +10,7 @@ import pw from './lib/playwrightLoader.mjs';
 import { answerConsent, storedConsent } from './lib/answerConsent.mjs';
 import { prepareCareerActivity } from './lib/prepareCareerActivity.mjs';
 import { captureShippedFonts } from './lib/captureShippedFonts.mjs';
-import {OUT,NOW,copy,sha,git,bundleFarewell,sourceReceipt} from './qa/soccerFarewellKit.mjs';
+import {OUT,NOW,copy,sha,git,bundleFarewell,sourceReceipt,assertFarewellRehab} from './qa/soccerFarewellKit.mjs';
 assert(process.env.CI,'Soccer farewell native proof runs remotely');
 const out=path.join(OUT,'native');fs.mkdirSync(out,{recursive:true});
 const fixtures=JSON.parse(fs.readFileSync(path.join(OUT,'native-fixtures.json'),'utf8'));
@@ -127,6 +127,7 @@ try{for(const width of [320,390,1280])for(const fixture of fixtures){const id=wi
   if(fixture.id==='rehab')check(played.phase==='rehab_choice','Actual seeded final-year injury opens real rehab decision');
   else check(played.seasons.length===sourceCount+1,'Actual final year appends exactly one saved record');
   await reload('played',held);
+  let recovered;
   for(let step=0;step<12&&!JSON.parse(held).retired;step++){
    const state=JSON.parse(held),phase=state.phase;check(['newspaper','season_summary','ballon_dor','international_debut','world_cup','rivalry_event','rehab_choice'].includes(phase),'Actual endpoint stays before any new gameplay window: '+phase);
    if(phase==='ballon_dor'&&!state.pendingBallonDor.revealed){
@@ -143,10 +144,17 @@ try{for(const width of [320,390,1280])for(const fixture of fixtures){const id=wi
    // The final-year banner is already present, so all original finite animation and paint checks still apply.
    await measure('legacy-'+phase+'-'+step,control,['@target'],0);
    held=await commit('finish-'+phase+'-'+step,op,control,900+step,phase==='rehab_choice'?1:null);
+   if(phase==='rehab_choice')recovered=JSON.parse(held);
   }
   const final=JSON.parse(held);check(final.retired&&final.phase==='retirement_ceremony','Actual results and queued ceremonies lead to retirement');check(final.seasons.length===sourceCount+1&&final.seasons[sourceCount].year===plan.year,'Endpoint appends no extra season or year');check(final.age===plan.sourceAge+1,'Endpoint adds no birthday');
   if(fixture.id==='ban'||fixture.id==='prison')check(final.seasons[sourceCount].apps===0&&final.seasons[sourceCount].club===(fixture.id==='ban'?'BANNED':'PRISON'),'Interrupted endpoint retains exact zero-appearance reason');
-  if(fixture.id==='rehab'){check(final.seasons[sourceCount].injurySevere===true,'Actual generated severe injury remains recorded');check(JSON.stringify(final.seasons[sourceCount])===JSON.stringify(played.seasons[sourceCount]),'Rehab and retirement retain the entire actually generated injury-year row, including real pre-injury appearances');}
+  if(fixture.id==='rehab'){
+    check(final.seasons[sourceCount].injurySevere===true,'Actual generated severe injury remains recorded');
+    check(!!recovered,'Recorded the actual choice before completing retirement');
+    const ratings=await oracle.evaluate(states=>states.map(s=>FarewellOracle.engine.calcOverall(s,s.position)),[played,recovered]);
+    assertFarewellRehab(played,recovered,final,sourceCount,ratings);
+    check(final.seasons[sourceCount].apps===played.seasons[sourceCount].apps,'Rehab and retirement retain all pre-injury appearances');
+  }
   if(fixture.id==='ceremonies'){check(row.actions.some(v=>v.op==='ballon_dor')&&row.actions.some(v=>v.op==='world_cup'),'Actual award and international queues are shown and continued before retirement');check(!final.pendingBallonDor&&!final.pendingTournament&&!final.pendingWorldCup,'All queued recorded ceremonies have been consumed');}
   check(await page.locator('[data-farewell-open]').count()===0&&await page.getByRole('button',{name:'Next Season',exact:true}).count()===0,'Retired endpoint has no farewell replay or next-season action');
   const retirement=page.getByRole('heading',{name:'RETIREMENT',exact:true});await retirement.scrollIntoViewIfNeeded();await shot('retirement-endpoint',retirement,['@target'],0);
