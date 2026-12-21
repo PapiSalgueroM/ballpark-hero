@@ -1,3 +1,4 @@
+import { skillOverall } from "./soccerCareerOverall";
 // Soccer Career Simulation Engine v2, Youth Academy + Pro System
 
 import { recordSoccerHistoricalArrivals, type SoccerHistoricalArrivals } from './soccerHistoricalArrivals';
@@ -2795,10 +2796,7 @@ export function getYouthAcademyClub(clubs: ClubData[], nationality: string, over
 }
 
 export function calcOverall(s: { pace: number; shooting: number; passing: number; dribbling: number; defending: number; physical: number; reflexes: number }, position: string): number {
-  if (position === "GK") {
-    return Math.round(s.reflexes * 0.3 + s.defending * 0.2 + s.physical * 0.2 + s.pace * 0.1 + s.passing * 0.1 + s.dribbling * 0.05 + s.shooting * 0.05);
-  }
-  return Math.round((s.pace + s.shooting + s.passing + s.dribbling + s.defending + s.physical) / 6);
+  return skillOverall(s, position);
 }
 
 /* ─── Prime window helpers ─── */
@@ -5198,7 +5196,7 @@ export function initCareer(
       dribbling: earlyAcademyRating(stats.dribbling), defending: earlyAcademyRating(stats.defending), physical: earlyAcademyRating(stats.physical),
       reflexes: earlyAcademyRating(stats.reflexes),
     };
-    overall = earlyAcademyRating(overall);
+    overall = calcOverall(stats, position);
   }
   const created: CareerState = {
     playerName, nationality, position, era, age,
@@ -5990,10 +5988,22 @@ function seasonAverageOvr([opening, early, middle, late, closing]: NonNullable<S
   return Math.round((opening + 2 * (early + middle + late) + closing) / 8);
 }
 
-function growProAttributes(s: CareerState, dev: number, random = Math.random): void {
+/** Use the same caps for the training preview and the senior growth step. */
+function applyQueuedSkills(s: CareerState) {
+  if (!s.statBoostNextSeason || typeof s.statBoostNextSeason !== 'object') return;
   for (const key of DEVELOPMENT_STATS) {
     if (key in s.statBoostNextSeason) s[key] = clamp(s[key] + (s.statBoostNextSeason[key] || 0), 20, 99);
   }
+}
+
+export function previewQueuedSkills(career: CareerState) {
+  const projected = { ...career };
+  applyQueuedSkills(projected);
+  return projected;
+}
+
+function growProAttributes(s: CareerState, dev: number, random = Math.random): void {
+  applyQueuedSkills(s);
   s.statBoostNextSeason = {};
   const pot = effectivePotential(s);
   for (const key of DEVELOPMENT_STATS) {
@@ -9274,7 +9284,11 @@ export function applyEventChoice(prev: CareerState, choiceIndex: number, clubs: 
   let s = followLoyaltyWage(prev, choice.apply({ ...prev }));
   s.lastEventId = event.id;
   s.pendingEvents = s.pendingEvents.slice(1);
-  s.overall = calcOverall(s, s.position);
+  // A message or morale choice must not reprice an older save made with a
+  // different rating formula. Recalculate only when a rating input changes.
+  if (s.position !== prev.position || DEVELOPMENT_STATS.some(key => s[key] !== prev[key])) {
+    s.overall = calcOverall(s, s.position);
+  }
   // Show the appeal result before any remaining event cards.
   if (s.phase === "red_card_appeal_result" as any) return s;
   if (s.pendingEvents.length > 0) {

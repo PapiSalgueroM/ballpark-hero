@@ -9,8 +9,9 @@ import { CentreMountBoundary } from "@/components/soccer-career/SoccerCareerOver
 import { useAuth } from "@/contexts/AuthContext";
 import { useRevealScroll } from "@/hooks/useRevealScroll";
 import { groupByConfederation } from "@/lib/confederationGroups";
-import { attrTreeFor, deriveAttributes, defaultPhysique, POSITION_OFFSETS, type AttrShape, type PlayerPhysique } from "@/lib/soccerCareerAttributes";
+import { attrTreeFor, deriveAttributes, defaultPhysique, referenceLine, type AttrShape, type PlayerPhysique } from "@/lib/soccerCareerAttributes";
 import { defaultAppearance, type PlayerAppearance } from "@/lib/soccerCareerAppearance";
+import { alignOpeningSkills, skillOverall } from "@/lib/soccerCareerOverall";
 import { earlyAcademyRating } from "@/lib/soccerCareerYouth";
 import type { ClubData } from "@/lib/soccerCareerEngine";
 
@@ -86,34 +87,7 @@ const ERAS = [
 type Stats = { pace: number; shooting: number; passing: number; dribbling: number; defending: number; physical: number; reflexes: number };
 
 function generateStatsFromOverall(overall: number, position: string): Stats {
-  /* Round 131: the offsets moved into soccerCareerAttributes because the
-     engine now needs the same table to work out what a neutral player at this
-     overall looks like. One copy, imported in both places, so the reference
-     the season maths measures a build against can never drift from the line
-     the creation screen hands out. */
-  const o = POSITION_OFFSETS[position] || [0, 0, 0, 0, 0, 0, 0];
-  const clamp = (v: number) => Math.max(25, Math.min(99, v));
-  const vals = o.map(off => clamp(overall + off));
-
-  // Adjust so the average equals exactly the rolled overall
-  let avg = Math.round(vals.reduce((a, b) => a + b, 0) / 7);
-  while (avg !== overall) {
-    if (avg < overall) {
-      // Find the largest stat that can go up
-      let idx = vals.indexOf(Math.max(...vals.filter(v => v < 99)));
-      if (idx === -1) idx = 0;
-      vals[idx] = Math.min(99, vals[idx] + 1);
-    } else {
-      // Find the largest stat that can go down
-      let idx = vals.indexOf(Math.max(...vals.filter(v => v > 25)));
-      if (idx === -1) idx = 0;
-      vals[idx] = Math.max(25, vals[idx] - 1);
-    }
-    avg = Math.round(vals.reduce((a, b) => a + b, 0) / 7);
-  }
-
-  const s: Stats = { pace: vals[0], shooting: vals[1], passing: vals[2], dribbling: vals[3], defending: vals[4], physical: vals[5], reflexes: vals[6] };
-  return s;
+  return alignOpeningSkills(referenceLine(position, overall), position, overall);
 }
 
 /* ─── Position-specific attribute display ───
@@ -356,14 +330,15 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
       ...(earlyAcademy && { academyStartAge: 13 as const }) });
   };
 
-  const openingOverall = earlyAcademy ? earlyAcademyRating(rolledOvr ?? displayOvr) : rolledOvr ?? displayOvr;
+  const openingStats = previewStats && earlyAcademy
+    ? Object.fromEntries(Object.entries(previewStats).map(([stat, value]) => [stat, earlyAcademyRating(value)])) as Stats
+    : previewStats;
+  const openingOverall = earlyAcademy && openingStats && rolledOvr !== null
+    ? skillOverall(openingStats, position) : rolledOvr ?? displayOvr;
   const rollOverall = isRolling ? (earlyAcademy ? earlyAcademyRating(displayOvr) : displayOvr) : openingOverall;
   const tier = rolledOvr !== null ? getOverallTier(openingOverall) : isRolling ? getOverallTier(rollOverall) : null;
   const rollPending = clubsLoading || isRolling;
   const reserveRollResults = rollPending || rolledOvr !== null;
-  const openingStats = previewStats && earlyAcademy
-    ? Object.fromEntries(Object.entries(previewStats).map(([stat, value]) => [stat, earlyAcademyRating(value)])) as Stats
-    : previewStats;
 
   const handleBuildConfirm = (stats: Stats, calcOvr: number, ceiling: number) => {
     const overallChanged = rolledOvr !== calcOvr;

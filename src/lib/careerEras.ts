@@ -1,3 +1,4 @@
+import { skillOverall } from "./soccerCareerOverall";
 import { rollCareerChance } from "./careerChanceWheel";
 /* ────────────────────────────────────────────────────────────────────────────
    careerEras.ts, era engine for Soccer Career ("My Player")
@@ -689,10 +690,7 @@ export function allocRowsFor(position: string): AllocRow[] {
 
 /** EXACT mirror of soccerCareerEngine.calcOverall. Sim-asserted in lockstep. */
 export function allocOverall(s: AllocStats, position: string): number {
-  if (position === "GK") {
-    return Math.round(s.reflexes * 0.3 + s.defending * 0.2 + s.physical * 0.2 + s.pace * 0.1 + s.passing * 0.1 + s.dribbling * 0.05 + s.shooting * 0.05);
-  }
-  return Math.round((s.pace + s.shooting + s.passing + s.dribbling + s.defending + s.physical) / 6);
+  return skillOverall(s, position);
 }
 
 /** Nudge a generated stat line so allocOverall lands EXACTLY on targetOvr,

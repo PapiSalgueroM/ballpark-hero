@@ -33,7 +33,9 @@ vi.mock('@/components/soccer-career/AppearanceBuilder', () => ({ default: () => 
 vi.mock('@/components/soccer-career/PlayerAvatar', () => ({ default: () => null }));
 vi.mock('@/components/ui/select', () => ({
   Select: ({ value, onValueChange, children }: any) => <select value={value} onChange={event => onValueChange(event.target.value)}>{children}</select>,
-  SelectContent: ({ children }: any) => <>{children}</>, SelectItem: ({ value, children }: any) => <option value={value}>{children}</option>,
+  // Native options in this fixture accept text only. The production Radix
+  // menu also renders the flag and decorative spans beside each country.
+  SelectContent: ({ children }: any) => <>{children}</>, SelectItem: ({ value }: { value: string }) => <option value={value}>{value}</option>,
   SelectGroup: ({ children }: any) => <>{children}</>, SelectLabel: () => null, SelectTrigger: () => null, SelectValue: () => null,
 }));
 
@@ -101,6 +103,7 @@ function assertStarted(view: ReturnType<typeof render>, pos: string, shown: NonN
   expect(state!.era).toBe('2020-24'); expect(state!.age).toBe(16); expect(state!.phase).toBe('youth');
   expect(state!.academyStartAge).toBeUndefined();
   expect(state!.startingOverall).toBe(shown.overall); expect(state!.overall).toBe(shown.overall);
+  expect(E.calcOverall(state!, pos)).toBe(shown.overall);
   for (const [key, value] of Object.entries(shown.stats)) expect(state![key as keyof E.CareerState]).toBe(value);
   expect(state!.physique).toEqual(defaultPhysique(pos)); expect(state!.attrShape).toEqual({});
   expect(state!.potential).toBeGreaterThanOrEqual(state!.overall); expect(state!.potential).toBeLessThanOrEqual(99);
@@ -132,6 +135,7 @@ describe('Soccer Career creation roll belongs to its selected position', () => {
     expect(early.stats.pace).toBe(earlyAcademyRating(standard.stats.pace));
     fireEvent.click(begin(view));
     expect(saved()).toMatchObject({ age: 13, academyStartAge: 13, phase: 'youth', overall: early.overall, weeklyWage: 0 });
+    expect(E.calcOverall(saved()!, 'ST')).toBe(early.overall);
     for (const age of [14, 15, 16]) {
       expect(view.queryByRole('checkbox', { name: /Train with the first team/ })).toBeNull();
       fireEvent.click(view.getByRole('button', { name: /Next Year/ }));
@@ -510,6 +514,39 @@ function rating98CostObservation(name: string, input: E.CareerState, after: E.Ca
 }
 
 describe('Soccer Career rating98 diagnostic', () => {
+  it('keeps a mismatched saved rating through a morale-only choice and explains the gap on demand', () => {
+    const legacy = rating98Guard(23);
+    for (const key of RATING98_KEYS) legacy[key] = 75;
+    const { after } = rating98Neutral(legacy);
+    expect(after.overall).toBe(98);
+    expect(E.calcOverall(after, after.position)).toBe(75);
+    localStorage.setItem(KEY, serializeSoccerCareerSave({ ...after, phase: 'playing', pendingEvents: [] }));
+    const view = mount();
+    const bytes = localStorage.getItem(KEY);
+    fireEvent.click(view.getByRole('button', { name: /Saved OVR 98.*Skills give 75/ }));
+    const panel = within(view.getByRole('region', { name: 'Overall breakdown' }));
+    expect(panel.getByText(/This save shows 98/)).toBeVisible();
+    fireEvent.change(panel.getByLabelText('Skill to train'), { target: { value: 'pace' } });
+    expect(panel.getByRole('status')).toHaveTextContent('Pace 75 → 77');
+    fireEvent.click(panel.getByRole('button', { name: '50 to 79' }));
+    expect(panel.getByRole('status')).toHaveTextContent('Pace 75 → 76');
+    fireEvent.click(view.getByRole('button', { name: 'Overall breakdown, 98 OVR' }));
+    expect(localStorage.getItem(KEY)).toBe(bytes);
+    expect(saved()?.overall).toBe(98);
+  });
+
+  it('recalculates after a choice that actually improves the player', () => {
+    const state = rating98Guard(23);
+    for (const key of RATING98_KEYS) state[key] = 75;
+    state.overall = 75;
+    const events = E.getAllEvents(state);
+    const next = E.applyEventChoice({ ...state, phase: 'random_events',
+      pendingEvents: [events.find(e => e.id === 3)!, events.find(e => e.id === 2)!] }, 0, E.FALLBACK_CLUBS);
+    expect(next.defending).toBe(77);
+    expect(next.physical).toBe(77);
+    expect(next.overall).toBe(76);
+    expect(next.overall).toBe(E.calcOverall(next, next.position));
+  });
   it('lets the creator set a ceiling and starts a save with the number shown', async () => {
     const view = prepare();
     roll(view); settle();

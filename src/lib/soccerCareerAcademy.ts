@@ -267,13 +267,8 @@ export function buildAcademyReport(before: ReportSave, after: ReportSave, potent
   const h = academyHash(`${before.playerName}|${row.year}|${before.currentClub}|${before.position}`);
   const lift = before.overall >= 70 ? 2 : before.overall >= 62 ? 1 : 0;
   const cupStage = Math.min(ACADEMY_CUP_STAGES.length - 1, (h % 4) + lift);
-  /* The overall the skills were really worth going in. A new career's saved
-     overall is the creation screen's average of all seven stats, while the
-     game's overall (allocOverall, the exact mirror of the engine's
-     calcOverall) weighs six for an outfielder and seven by weight for a
-     keeper, so the saved number can sit a point (five for a keeper) under the
-     skills. Reading the start off the skills keeps the year's gain to what
-     the year did; the end is the overall the year itself saved. */
+  /* Older creators averaged all seven skills. Read the real opening
+     ability for them too, so only this year's growth counts here. */
   const overallBefore = allocOverall(before, before.position);
   const path = row.ratingPath;
   const ratingPath = Array.isArray(path) && path.length === 5 && path[0] === overallBefore && path[4] === after.overall

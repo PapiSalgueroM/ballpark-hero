@@ -12,7 +12,7 @@ Of 361 August sections, 361 have detailed checks for all source text and 0 still
 
 **Implementation by action row**
 
-1,326 review · 99 partial · 11 local tests · 0 blocked · 0 verified live · 0 inapplicable
+1,322 review · 103 partial · 11 local tests · 0 blocked · 0 verified live · 0 inapplicable
 
 Unchecked entries need review. Local tests cover the cited behavior in a fixture. Partial work still has known gaps. Every grouped ID and check must pass before a shared result can be marked verified live. Historical grades never establish current behavior.
 
@@ -181,8 +181,8 @@ August [49 · Player development](MASTER-BUILD-SPEC-2026-08.md#L1679) · [106 ·
 
 ### D12 · Profile
 
-- [ ] [D12.1](roadmap/december-index.txt#L113) Inspect base skills · [August 39 L1424-1425](MASTER-BUILD-SPEC-2026-08.md#L1424-L1425) · [August D35 L5288-5293](MASTER-BUILD-SPEC-2026-08.md#L5288-L5293)
-- [ ] [D12.2](roadmap/december-index.txt#L114) Open role-specific overall · [August 40 L1452-1453](MASTER-BUILD-SPEC-2026-08.md#L1452-L1453) · [August D23 L4999-5001](MASTER-BUILD-SPEC-2026-08.md#L4999-L5001)
+- [ ] [D12.1](roadmap/december-index.txt#L113) Inspect base skills · [August 39 L1424-1425](MASTER-BUILD-SPEC-2026-08.md#L1424-L1425) · [August D35 L5288-5293](MASTER-BUILD-SPEC-2026-08.md#L5288-L5293) · [Partial](../src/test/soccerCareerCreationRoll.test.tsx) — Soccer Career exposes each skill, the keeper weights and the last recorded development checkpoints. New rolls matched the season formula in 600 academy years. On older saves a morale-only event keeps the stored rating. Outfield positions still share a six-skill average. Distinct role fit and full cross-sport coverage remain open.
+- [ ] [D12.2](roadmap/december-index.txt#L114) Open role-specific overall · [August 40 L1452-1453](MASTER-BUILD-SPEC-2026-08.md#L1452-L1453) · [August D23 L4999-5001](MASTER-BUILD-SPEC-2026-08.md#L4999-L5001) · [Partial](../src/test/soccerCareerCreationRoll.test.tsx) — Soccer Career exposes each skill, the keeper weights and the last recorded development checkpoints. New rolls matched the season formula in 600 academy years. On older saves a morale-only event keeps the stored rating. Outfield positions still share a six-skill average. Distinct role fit and full cross-sport coverage remain open.
 - [ ] [D12.3](roadmap/december-index.txt#L115) Compare percentile by league
 - [ ] [D12.4](roadmap/december-index.txt#L116) Trace weekly changes · [August 6 L275-279](MASTER-BUILD-SPEC-2026-08.md#L275-L279) · [August 39 L1424-1425](MASTER-BUILD-SPEC-2026-08.md#L1424-L1425) · [August 39 L1435-1436](MASTER-BUILD-SPEC-2026-08.md#L1435-L1436) · [August D23 L4999-5001](MASTER-BUILD-SPEC-2026-08.md#L4999-L5001) · [August D23 L5006](MASTER-BUILD-SPEC-2026-08.md#L5006) · [August D35 L5294](MASTER-BUILD-SPEC-2026-08.md#L5294) · [August D35 L5301](MASTER-BUILD-SPEC-2026-08.md#L5301) · [Partial](../src/test/clubManagerPlayerForm.test.tsx) — A Club Manager match report keeps the grade that left the window, temporary form, base and match OVR and before-and-after sale estimates. The squad and match strength use the rolling grades from the third appearance. Review the complete weekly timeline across clubs and other sports. The seeded match audit checks each expired grade, replacement grade and value against the current squad.
 - [ ] [D12.5](roadmap/december-index.txt#L117) Separate current fitness · [August 39 L1430](MASTER-BUILD-SPEC-2026-08.md#L1430)
@@ -214,7 +214,7 @@ Check — A temporary boost expiring cannot remove earned skill.
 - [ ] [X017.2](roadmap/december-index.txt#L785) Inspect earned source
 - [ ] [X017.3](roadmap/december-index.txt#L786) View decay date
 - [ ] [X017.4](roadmap/december-index.txt#L787) See ceiling reason · [Partial](../src/test/clubManagerPotential.test.tsx) — Club Manager staff can revise the development outlook for young first-team players after a sustained run of form or a long injury. Scout notes keep the reason for one season. Full injury histories, other roles and sports remain open.
-- [ ] [X017.5](roadmap/december-index.txt#L788) Compare trained and natural ability
+- [ ] [X017.5](roadmap/december-index.txt#L788) Compare trained and natural ability · [Partial](../src/test/soccerOverallBreakdown.test.tsx) — Soccer Career previews a drill against the current skill queue before natural growth. The same award thresholds and caps apply in training. This does not reconstruct how much of a veteran’s ability came from past training.
 - [ ] [X017.6](roadmap/december-index.txt#L789) Trace temporary modifiers · [Partial](../src/test/clubManagerPlayerForm.test.tsx) — Recent grades change match OVR and sale prices. Compare the expired grade, new score, underlying rating and match adjustment. Check other modifiers and sports separately.
 - [ ] [X017.7](roadmap/december-index.txt#L790) Preview role conversion
 - [ ] [X017.8](roadmap/december-index.txt#L791) Compare to own peak
@@ -619,7 +619,7 @@ August [39 · Squad page](MASTER-BUILD-SPEC-2026-08.md#L1419) · [40 · Tactics]
 - [ ] [D48.3](roadmap/december-index.txt#L367) Assign penalty order
 - [ ] [D48.4](roadmap/december-index.txt#L368) Change pressing after a red card
 - [ ] [D48.5](roadmap/december-index.txt#L369) Review shot map
-- [ ] [D48.6](roadmap/december-index.txt#L370) Compare goals and assists by competition
+- [ ] [D48.6](roadmap/december-index.txt#L370) Compare goals and assists by competition · [Partial](../src/test/cmLeagueLeadersCard.test.tsx) — Club Manager searches the full scorer table without changing rank. Cup-only scorers remain unranked. My squad separates competition goals and explains incomplete tracking. A four-club check reconciled scorer credit in 214 matches including substitute goals, own goals and a shootout. Historical records without a league line remain incomplete.
 
 ### X025 · Team sheets
 

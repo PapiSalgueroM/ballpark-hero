@@ -1,6 +1,6 @@
 # DoUKnowBall implementation checkpoint
 
-Updated 20 December 2026. Work is in progress on [player feedback and careers](https://github.com/PapiSalgueroM/ballpark-hero/pull/1255) and [the career engine](https://github.com/PapiSalgueroM/ballpark-hero/pull/1256). No production release, migration or change to a live report is included in this checkpoint.
+Updated 21 December 2026. Work is in progress on [player feedback and careers](https://github.com/PapiSalgueroM/ballpark-hero/pull/1255) and [the career engine](https://github.com/PapiSalgueroM/ballpark-hero/pull/1256). No production release, migration or change to a live report is included in this checkpoint.
 
 ## Product scope and evidence
 
@@ -22,7 +22,7 @@ The December 20 snapshot had 219 open submissions, including 102 new and 117 und
 
 Of the 45 submissions in that interval, six have proposed changes, 29 have related existing behavior, seven remain partial and three need reproduction details. The private local review also covers 155 earlier and 19 later open submissions. These are review labels. They do not certify live fixes. Historical reopening dates cannot be inferred from the current status.
 
-The separate review of all 219 open reports records 57 proposed changes, 50 with related behavior already present, 58 with partial coverage, 47 that need more detail, one factual check, two open requests for verified league squads and four test submissions. Each submission has one review label. Several reports can describe the same issue.
+The separate review of all 219 open reports records 57 proposed changes, 50 with related behavior already present, 61 with partial coverage, 44 that need more detail, one factual check, two open requests for verified league squads and four test submissions. Each submission has one review label. Several reports can describe the same issue.
 
 - [x] **Club Manager appearance** received two new hair reports during club selection. In the manager preview two locks began below the hairline and crossed the eyes. The [manager portrait](src/components/club-manager/ManagerAvatar.tsx) now uses connected strands that follow the temples. This covers creation, editing and the saved career panel. The original style ID, hair colour, other hairstyles and Soccer Career portraits stay intact.
 - [x] Compared the previous and current manager rendering in Chromium with a range of skin tones, ages, hair colours and outfits, including both 56 and 88 pixel sizes. The test sampled the region between the brows and eyes in half-unit steps. Each of five earlier portraits had 294 covered points and each corrected portrait had zero. All 176 other style, age and size comparisons matched the earlier SVG exactly.
@@ -43,6 +43,16 @@ The separate review of all 219 open reports records 57 proposed changes, 50 with
 - [x] **Linked duplicates** keep both submissions, notes and private threads. Search for an original across games, confirm the link and follow it from either report. The database rejects cycles and chains. Reopening detaches the link and logs the change. Existing unlinked duplicates stay intact.
 - [x] **Build verification** records the release or commit entered by a reviewer. Search finds the label. A new fix, reopening or withdrawn verification clears the current label and retains the private history. Older verifications have no inferred label. The field cannot authenticate which build ran in a browser.
 - [ ] Reproduce outstanding device, progression, competition, player data and rejected answer cases. Verify individual fixes against a published build. Check duplicate handling and release labels with a real team on a staging deployment. Reconcile remaining reports with verified data sources. Keep raw messages, contact details and report links private.
+
+## Player ratings and scorer records
+
+- [x] The two branches built together locally. All 131 focused tests in ten suites passed, along with the scoped TypeScript check, 186 inline snapshots, 138 SEO entries, 177 sitemap entries and 132 guide headings.
+- [x] In [600 academy years](scripts/simCareerAcademy.mjs), each fresh roll matched the skills the season engine used. A separate legacy keeper retained the original report calculation. The controls caught both a wrong phase guard and use of a stale saved rating.
+- [x] The [creation and reload tests](src/test/soccerCareerCreationRoll.test.tsx) keep a mismatched 98 OVR through a morale choice. A real skill change still moves a 75-rated player to 76. The [OVR panel](src/components/soccer-career/OverallBreakdown.tsx) displays skill weights, recorded season checkpoints and drill effects with pending changes and caps.
+- [x] [Club Manager scorer coverage](src/lib/clubManagerReportedScorers.test.ts) verified four campaigns and 214 matches. There were 144 league, 13 cup and 57 European games, with five own goals, one shootout and 27 league goals by substitutes. [Search](src/components/club-manager/LeagueLeadersCard.tsx) preserves original league place, distinguishes scorers with the same name and explains cup-only goals and late records.
+- [x] The [production browser check](scripts/qa/careerRatingsBrowser.mjs) exercised 320 and 360 pixels by touch and 1,366 by keyboard. A keeper preview showed a two-point reflexes improvement moving OVR from 75 to 76. A one-point pace increase left it at 75. Returning from training restored focus. Search found the player in 89th place and correctly left a different player with three cup goals unranked. Both saves remained byte-identical.
+- [x] The [Continental form audit](scripts/qa/soccerContinentalFormAudit.mjs) compared 1,000 seeds at each of three clubs. At 92 OVR and 34 league appearances, changing the match grade from 6.3 to 8.1 raised total titles from 168 to 262. Increasing goals from 28 to 51 raised that count to 288. Team entry, league phase and play-off results held across each triple. At 19 league games, changing only the grade had no effect. These are simulations using tier-based entry, separate from qualification by a played league table. No difficulty change was made.
+- [ ] Keep both reports open for affected-save and release checks. The original 23-point gap and a missing league credit have not been reproduced from the players’ saves. A season transition can still reconcile a previously inconsistent rating.
 
 ## Award disputes, admin search and dynamic OVR
 

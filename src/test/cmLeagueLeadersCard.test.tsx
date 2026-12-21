@@ -16,7 +16,7 @@ import path from 'node:path';
 import { EXAMPLE_ELEVEN, LeagueLeadersCard, ordinal, type LeadersBoard } from '@/components/club-manager/LeagueLeadersCard';
 import { StatsScreen } from '@/components/club-manager/StatsScreen';
 import ClubManagerSeasonSummary from '@/components/club-manager/ClubManagerSeasonSummary';
-import { REAL_LEAGUES, bookAwardsState, finishSeason, keepTeams, leagueBoardsOf, leagueBookRules, leagueGoldenBootOf, loadCareer, playNextEntry, startNextSeason, type CareerState } from '@/lib/clubManager';
+import { REAL_LEAGUES, bookAwardsState, careerLeagueOf, finishSeason, keepTeams, leagueBoardsOf, leagueBookRules, leagueGoldenBootOf, loadCareer, playNextEntry, startNextSeason, type CareerState } from '@/lib/clubManager';
 import { AWARD_FLOOR, BOARD_ROWS, BOOK_FULL_SHARE, bestOfMine, leaders, seasonAwards, type BoardKind } from '@/lib/clubManagerLeagueBoards';
 import { dealShares } from '@/lib/clubManagerLeagueBook';
 
@@ -137,6 +137,55 @@ describe('the league leaders card', () => {
     expect(screen.qa('[data-cm-board-place]')[0]?.textContent).toBe('1');
   });
 
+  it('finds scorers beyond page one by folded player and club, without reranking or saving', () => {
+    const state = everton();
+    const scorer = state.squad.find(row => row.comp?.league?.goals === 1)!;
+    scorer.name = "Úna Øst-D'Ávila";
+    const initial = JSON.stringify(state);
+    const rank = leaders(leagueBoardsOf(state)!.input, 'goals', Infinity).findIndex(m => m.mine && m.name === scorer.name) + 1;
+    expect(rank).toBeGreaterThan(BOARD_ROWS);
+    const view = draw(state, 'goals');
+    fireEvent.click(view.getByRole('button', { name: 'Next' }));
+    const field = view.getByRole('searchbox', { name: 'Find a player or club' });
+    fireEvent.change(field, { target: { value: 'DAVILA   everton ost Una' } });
+    expect(view.qa('[data-cm-board-row]')).toHaveLength(1);
+    expect(view.q('[data-cm-board-place]')).toHaveTextContent(String(rank));
+    expect(view.q('[data-cm-board-row]')).toHaveAttribute('value', String(rank));
+    expect(view.q('[data-cm-leaders-best]')).toBeNull();
+    fireEvent.change(field, { target: { value: 'Nobody matches this' } });
+    expect(view.getByRole('status')).toHaveTextContent('No matching scorers');
+    fireEvent.click(view.getByRole('button', { name: 'Clear scorer search' }));
+    expect(field).toHaveFocus();
+    expect(field).toHaveValue('');
+    expect(view.q('[data-cm-board-place]')?.textContent).toBe('1');
+    expect(JSON.stringify(state)).toBe(initial);
+  });
+
+  it('finds an unranked namesake and separates recorded goals by competition', () => {
+    const state = everton();
+    const keeper = state.squad.find(row => row.comp?.league?.goals === 0)!;
+    const scorer = state.squad.find(row => row.comp?.league?.goals === 1)!;
+    scorer.name = keeper.name = 'Milo Kovač';
+    keeper.seasonGoals = 8;
+    for (const [comp, goals] of [['cup', 2], ['ucl', 3], ['uel', 1], ['other', 2]] as const) {
+      keeper.comp![comp] = { ...keeper.comp!.league!, goals };
+    }
+    const view = draw(state, 'goals');
+    const field = view.getByRole('searchbox');
+    fireEvent.change(field, { target: { value: 'Milo Kovac' } });
+    expect(view.qa('[data-cm-board-row]')).toHaveLength(1);
+    fireEvent.click(view.getByRole('button', { name: /1 matching squad player/ }));
+    expect(field).toHaveValue('Milo Kovac');
+    expect(field).toHaveFocus();
+    const rows = view.qa('[data-cm-board-row]');
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).not.toHaveTextContent('Unranked');
+    expect(rows[1]).toHaveTextContent('Unranked');
+    expect(rows[1]).toHaveTextContent('8 in all competitions');
+    expect(rows[1]).toHaveTextContent('Cup 2 · Champions League 3 · Europa League 1 · Other 2');
+    expect(rows[1]).toHaveTextContent('0 league goals');
+  });
+
   it('a thin league carries the honest line with the save\'s own number', () => {
     const s = hertha();
     const lb = leagueBoardsOf(s)!;
@@ -161,6 +210,11 @@ describe('the league leaders card', () => {
     const c = draw(next);
     expect(c.q('[data-cm-leaders-late]')?.textContent).toBe(`Counting from round ${lb.from! + 1}. Everything before that is off these boards, your players too.`);
     expect(c.q('[data-cm-leaders-thin]')).toBeNull();
+    const player = s.squad.find(p => (p.comp?.league?.goals ?? 0) > 0)!;
+    const view = draw(next, 'goals');
+    fireEvent.change(view.getByRole('searchbox'), { target: { value: player.name } });
+    fireEvent.click(view.getByRole('button', { name: 'My squad' }));
+    expect(view.q('[data-cm-board-row]')).toHaveTextContent(`${player.comp!.league!.goals} before tracking began`);
   });
 
   it('the ? holds the rules and a worked example computed from the book\'s own rule', () => {
@@ -187,6 +241,27 @@ describe('the league leaders card', () => {
 });
 
 describe('the Stats screen with a board open', () => {
+  it('keeps a squad player’s goals and assists separate when moving between competition tabs', () => {
+    const career = everton();
+    const player = career.squad[0];
+    const stat = (goals: number, assists: number) => ({ apps: 1, goals, assists, yellows: 0, reds: 0, ratingSum: 7 });
+    Object.assign(player, { name: 'Leo Vale', apps: 3, seasonGoals: 4, seasonAssists: 3,
+      comp: { league: stat(1, 2), cup: stat(2, 1), ucl: stat(1, 0) } });
+    career.resultLog = [{ week: 10, opp: 'Bayern Munich', comp: 'Champions League', competition: 'uclKo', home: true, score: '1-2', res: 'L' }];
+    const view = render(<StatsScreen career={career} />);
+    for (const [competition, line] of [
+      ['League', ['1', '1', '2']],
+      [careerLeagueOf(career).cupName!, ['1', '2', '1']],
+      ['Champions League', ['1', '1', '0']],
+      ['All comps', ['3', '4', '3']],
+    ] as const) {
+      fireEvent.click(view.getByRole('button', { name: competition }));
+      fireEvent.click(view.getByRole('button', { name: 'A' }));
+      const row = view.getAllByText('Leo Vale').find(el => el.parentElement?.children.length === 7)!.parentElement!;
+      expect(Array.from(row.children).slice(1, 4).map(cell => cell.textContent)).toEqual(line);
+    }
+  });
+
   it('labels the club top scorer for recorded European games after the campaign has closed', () => {
     const career = everton();
     career.uclGroup = null;

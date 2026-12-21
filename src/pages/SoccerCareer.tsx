@@ -1,3 +1,4 @@
+import { OverallBreakdown } from "@/components/soccer-career/OverallBreakdown";
 import { CupScoringReport } from '@/components/soccer-career/CupScoringReport';
 import { SoccerTransferNoticeTarget } from "@/components/BrokenSaveRestore";
 import { SoccerCareerFrame } from "@/components/soccer-career/SoccerCareerFrame";
@@ -888,9 +889,12 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
   // Round 81: the training ground overlay
   const [trainingOpen, setTrainingOpen] = useState(false);
   const trainingTriggerRef = useRef<HTMLButtonElement>(null);
+  const trainingReturn = useRef<HTMLButtonElement | null>(null);
   const closeTraining = () => {
     setTrainingOpen(false);
-    queueMicrotask(() => trainingTriggerRef.current?.focus({ preventScroll: true }));
+    const origin = trainingReturn.current;
+    trainingReturn.current = null;
+    queueMicrotask(() => (origin?.isConnected ? origin : trainingTriggerRef.current)?.focus({ preventScroll: true }));
   };
   const [showNewCareerConfirm, setShowNewCareerConfirm] = useState(false);
   const acknowledgedCareer = useRef<CareerSaveAcknowledgement | null>(null);
@@ -1934,6 +1938,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
               onShare={handleShare}
               onNewCareer={handleNewCareer}
               onOpenSaves={openCareerSaves}
+              onOpenTraining={button => { trainingReturn.current = button; setTrainingOpen(true); }}
               onOpenPhone={() => setPhoneOpen(true)}
               onSocialMediaAction={handleSocialMediaAction}
               onCoverAthlete={handleCoverAthlete}
@@ -3637,7 +3642,7 @@ function SocialMediaActionCard({ career, onAction, onCoverAthlete, onDismiss }: 
 /* ─── Game Screen ─── */
 const SOCCER_VIEW_KEY = "dukb:soccer-career:view";
 
-function GameScreen({ career, clubs, resumeGame, onRecoverDecision, onNextSeason, onPlayShieldKick, onPlayContinentalFinal, onPlayPlayedLeague, playedLeagueDisabled, onAcceptOffer, onDismissSummary, onDismissNewspaper, onStay, onSignExtension, onRequestTransfer, onAcceptLoan, onEventChoice, onDismissDebut, onDismissWorldCup, onWorldCupSpeech, onRetireInternational, onReturnInternational, onDismissRivalryEvent, onDismissBallonDor, onBdorSpeech, onManualRetire, onPostRetirement, onCoachingStart, onAdvanceManager, onManagerReviewModeChange, onManagerJobResolve, onAcceptManagerOffer, onEndManager, onShare, onNewCareer, onOpenSaves, onOpenPhone, onSocialMediaAction, onCoverAthlete, onDismissSocialMedia, onMoralDilemmaChoice, onRehabChoice, onDismissMoralDilemma, onDismissAppeal, onAcceptRetirement, onDeclineRetirement, onAnnounceFarewell, onPunditAction, onEndPundit, onAdvanceOwner, onEndOwner, onCurrencyChange, onAgentChange, timelineRef, signedNote, onAcademyFocus, onCareerPatch, arrival }: {
+function GameScreen({ career, clubs, resumeGame, onRecoverDecision, onNextSeason, onPlayShieldKick, onPlayContinentalFinal, onPlayPlayedLeague, playedLeagueDisabled, onAcceptOffer, onDismissSummary, onDismissNewspaper, onStay, onSignExtension, onRequestTransfer, onAcceptLoan, onEventChoice, onDismissDebut, onDismissWorldCup, onWorldCupSpeech, onRetireInternational, onReturnInternational, onDismissRivalryEvent, onDismissBallonDor, onBdorSpeech, onManualRetire, onPostRetirement, onCoachingStart, onAdvanceManager, onManagerReviewModeChange, onManagerJobResolve, onAcceptManagerOffer, onEndManager, onShare, onNewCareer, onOpenSaves, onOpenPhone, onOpenTraining, onSocialMediaAction, onCoverAthlete, onDismissSocialMedia, onMoralDilemmaChoice, onRehabChoice, onDismissMoralDilemma, onDismissAppeal, onAcceptRetirement, onDeclineRetirement, onAnnounceFarewell, onPunditAction, onEndPundit, onAdvanceOwner, onEndOwner, onCurrencyChange, onAgentChange, timelineRef, signedNote, onAcademyFocus, onCareerPatch, arrival }: {
   /** Round 1330: set once per Begin Career ("begin-" and a count), null otherwise; the hub lands on the player card when it changes. */
   arrival?: string | null;
   career: CareerState;
@@ -3681,6 +3686,7 @@ function GameScreen({ career, clubs, resumeGame, onRecoverDecision, onNextSeason
   onShare: () => void;
   onNewCareer: () => void;
   onOpenSaves: () => void;
+  onOpenTraining: (origin: HTMLButtonElement) => void;
   onOpenPhone: () => void;
   onSocialMediaAction: (actionId: string) => void;
   onCoverAthlete: (accept: boolean) => void;
@@ -3744,6 +3750,8 @@ function GameScreen({ career, clubs, resumeGame, onRecoverDecision, onNextSeason
   const [storyOpen, setStoryOpen] = useState(false);
   const [programmeOpen, setProgrammeOpen] = useState(false);
   // Round 1011: every season's rating and the overall it was played at
+  const [overallOpen, setOverallOpen] = useState(false);
+  const skillRating = calcOverall(career, career.position);
   const [ratingsOpen, setRatingsOpen] = useState(false);
   const [derbyHistoryOpen, setDerbyHistoryOpen] = useState(false);
   const [trophyCategory, setTrophyCategory] = useState<TrophyCategory | null>(null);
@@ -3962,7 +3970,9 @@ function GameScreen({ career, clubs, resumeGame, onRecoverDecision, onNextSeason
           <Button onClick={onNewCareer} variant="outline" className="text-xs font-bold px-3 h-11 border-border text-muted-foreground hover:text-red-400 hover:border-red-400/60">
             🔄 New Career
           </Button>
-          <div className="text-center">
+          <button type="button" aria-expanded={overallOpen} aria-label={`Overall breakdown, ${career.overall} OVR`}
+            onClick={() => setOverallOpen(open => !open)}
+            className="min-h-11 min-w-11 text-center rounded-lg hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-primary">
             <div className={`text-3xl sm:text-4xl font-black ${career.overall >= 80 ? 'text-green-400' : career.overall >= 65 ? 'text-emerald-400' : career.overall >= 50 ? 'text-yellow-400' : 'text-red-400'}`}>
               {career.overall}
             </div>
@@ -3971,9 +3981,17 @@ function GameScreen({ career, clubs, resumeGame, onRecoverDecision, onNextSeason
             {typeof shownPotential === "number" && !career.retired && career.age < 30 && (
               <div className={`text-[10px] font-bold ${potentialTier(shownPotential).color}`}>POT {shownPotential}</div>
             )}
-          </div>
+            <span aria-hidden="true" className="block text-xs leading-none text-primary">{overallOpen ? "▴" : "▾"}</span>
+          </button>
         </div>
       </div>
+      {!overallOpen && skillRating !== career.overall && (
+        <button type="button" onClick={() => setOverallOpen(true)}
+          className="min-h-11 w-full rounded-xl border border-amber-500/40 bg-amber-500/10 p-2 text-sm text-foreground">
+          Saved OVR {career.overall} · Skills give {skillRating} · See why
+        </button>
+      )}
+      {overallOpen && <OverallBreakdown career={career} onTrain={onOpenTraining} />}
 
       {/* Finances Bar, always visible */}
       {!career.retired && (

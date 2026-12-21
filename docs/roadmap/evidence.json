@@ -647,5 +647,30 @@
     "state": "Partial",
     "evidence": "src/test/soccerBallotTarget.test.tsx",
     "detail": "The season review and career records show the shortfall or why a target was interrupted. Coverage includes injuries, suspensions, conviction, zero games, a short rating sample and a missing ballot. Match goals and substitution-specific credit remain open."
+  },
+  {
+    "ids": [
+      "D12.1",
+      "D12.2"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/soccerCareerCreationRoll.test.tsx",
+    "detail": "Soccer Career exposes each skill, the keeper weights and the last recorded development checkpoints. New rolls matched the season formula in 600 academy years. On older saves a morale-only event keeps the stored rating. Outfield positions still share a six-skill average. Distinct role fit and full cross-sport coverage remain open."
+  },
+  {
+    "ids": [
+      "X017.5"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/soccerOverallBreakdown.test.tsx",
+    "detail": "Soccer Career previews a drill against the current skill queue before natural growth. The same award thresholds and caps apply in training. This does not reconstruct how much of a veteran’s ability came from past training."
+  },
+  {
+    "ids": [
+      "D48.6"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/cmLeagueLeadersCard.test.tsx",
+    "detail": "Club Manager searches the full scorer table without changing rank. Cup-only scorers remain unranked. My squad separates competition goals and explains incomplete tracking. A four-club check reconciled scorer credit in 214 matches including substitute goals, own goals and a shootout. Historical records without a league line remain incomplete."
   }
 ]
