@@ -210,7 +210,7 @@ const { cm, meters, fin, LeagueTableCard, render } = createRequire(import.meta.u
 await cm.ensureAllEraRosters();
 const {
   startCareer, playNextEntry, finishSeason, startNextSeason, answerPress, respondApproach,
-  sortedLeagueTable, sortedWorldTable, sortedTable, careerLeagueOf, worldLeagueDefs,
+  sortedLeagueTable, sortedWorldTable, sortedUclGroup, evalWorldUcl, careerLeagueOf, worldLeagueDefs,
 } = cm;
 const {
   boardMeter, fanMeter, BOARD_SAFE, BOARD_EDGE, FAN_BASE, FAN_RESULT_WEIGHT, FAN_TABLE_PER_PLACE, FAN_TABLE_CAP,
@@ -517,9 +517,23 @@ for (const s of keptStates.end.slice(0, 1)) { rowsChecked += checkTable(`${caree
 }
 if (keptStates.era) { rowsChecked += checkTable(`${careerLeagueOf(keptStates.era).name} 2015-16`, sortedLeagueTable(keptStates.era), keptStates.era); tables += 1; }
 {
-  const s = [...keptStates.mid, ...keptStates.end].find(x => x.uclGroup && x.uclGroup.table?.length);
-  if (s) { rowsChecked += checkTable('UCL group', sortedTable(s.uclGroup.table), s); tables += 1; }
-  else fail('no Champions League group table to render');
+  // Today's competition has a league phase. The 2015 Leicester sample did
+  // not qualify for a group, so also play two nights with a qualified side.
+  const modern = keptStates.mid.find(s => s.worldComps?.ucl?.f === 'l36' && evalWorldUcl(s)?.table?.length);
+  const phase = modern && evalWorldUcl(modern).table;
+  if (!phase || phase.length !== 36 || !phase.every(r => r.w + r.d + r.l > 0)) fail('no played 36-club Champions League table to render');
+  else { rowsChecked += checkTable('UCL league phase', phase, modern); tables += 1; }
+  let historic = startCareer('Barcelona', 'era2015');
+  for (let i = 0; i < 30 && !historic.sacked && historic.uclGroup?.matchday < 2; i++) {
+    historic = playNextEntry(historic, { skipHalftime: true }).state;
+  }
+  const group = historic.uclGroup;
+  if (group?.matchday !== 2 || group.table.length !== 4 || !group.table.every(r => r.w + r.d + r.l === 2)) {
+    fail('no four-club Champions League group after two matchdays');
+  } else {
+    rowsChecked += checkTable('UCL group', sortedUclGroup(historic, group.table), historic);
+    tables += 1;
+  }
 }
 console.log(`   ${rowsChecked} rows across ${tables} tables rendered through react-dom/server, every pair its row's own goals and every GD the pair's difference`);
 if (rowsChecked < 60) fail(`only ${rowsChecked} rows rendered`);

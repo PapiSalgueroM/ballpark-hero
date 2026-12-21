@@ -906,12 +906,22 @@ console.log('9) SAVE_VERSION did not move and the new field is optional');
   console.log(`   useClubManager still has ${pings} match pings`);
   if (pings < 3) fail(`only ${pings} recordActivity pings left; simSessionMarks section 5 and simActivityNotCompletion's control both string match that literal`);
   try {
-    const settlement = execFileSync(process.execPath, [
+    const report = path.join(TMP, 'settlement.json');
+    execFileSync(process.execPath, [
       path.join(ROOT, 'node_modules/vitest/vitest.mjs'), 'run', 'src/test/clubManagerCheckpoint.test.tsx',
       '-t', 'Club Manager season settlement', '--maxWorkers=1', '--minWorkers=1',
+      '--reporter=json', '--outputFile=' + report,
     ], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, FORCE_COLOR: '0' } });
-    if (!/Tests\s+4 passed\b/.test(settlement)) fail('the four season review actions did not all verify their scored completion');
-    else console.log('   play, quick play, calendar fast-forward and the last report each recorded the reviewed score exactly once');
+    // Check named outcomes directly. Other checkpoint tests in the same
+    // file are outside the settlement filter and must not stand in for them.
+    const result = JSON.parse(fs.readFileSync(report, 'utf8'));
+    const cases = result.testResults.flatMap(file => file.assertionResults)
+      .filter(test => test.ancestorTitles.includes('Club Manager season settlement'));
+    const missing = ['play', 'quickPlay', 'simToWeek', 'continueFromReport'].filter(action =>
+      cases.filter(test => test.title === `records the reviewed score once when ${action} is pressed twice` && test.status === 'passed').length !== 1);
+    if (!result.success || result.numFailedTests !== 0 || cases.some(test => test.status !== 'passed')) fail('the season settlement suite did not pass in full');
+    if (missing.length) fail('missing or repeated season review actions: ' + missing.join(', '));
+    else console.log(`   ${cases.length} settlement checks including all four actions that record the reviewed score exactly once`);
   } catch (error) {
     console.error(error.stdout || error.stderr || error.message);
     fail('the season settlement behavior check failed');

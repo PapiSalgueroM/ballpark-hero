@@ -40,7 +40,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: c176be815dc4af57dfd7185a485e28357aa0d41e
+          # AZ first pinned the continuity kit at 96cdd328. Its immediate
+          # child pinned the size proof to the same AX parent. Later builds
+          # include shirt sales and different budget and event inputs.
+          ref: d550fa68d1ad20138b751c5215b6724761afc28b
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -49,8 +52,12 @@ jobs:
           cache: npm
       - name: Verify the recorded release and install its dependencies
         run: |
-          test "$(git rev-parse HEAD)" = c176be815dc4af57dfd7185a485e28357aa0d41e
-          test "$(git rev-parse 'HEAD^{tree}')" = ed8df22d172568a61506fc9448414a5c86f58e80
+          test "$(git rev-parse HEAD)" = d550fa68d1ad20138b751c5215b6724761afc28b
+          test "$(git rev-parse 'HEAD^{tree}')" = 7ba675d402f4dda3f29d341beb8703b39301a05c
+          test "$(git rev-parse HEAD^)" = 96cdd328f734364070457c96e057987ffffe7236
+          test "$(git diff --name-only HEAD^ HEAD)" = scripts/qa/managerWorldSizeDiagnostic.mjs
+          test "$(git rev-parse HEAD:scripts/simManagerWorldContinuity.mjs)" = b677d02a4d6e9378aa40ec1a7cdcadf3f9f43313
+          test "$(git rev-parse 'c176be815dc4af57dfd7185a485e28357aa0d41e^{tree}')" = ed8df22d172568a61506fc9448414a5c86f58e80
           mkdir -p manager-world-continuity-artifacts
           git rev-parse HEAD > manager-world-continuity-artifacts/source-head.txt
           git rev-parse 'HEAD^{tree}' > manager-world-continuity-artifacts/source-tree.txt

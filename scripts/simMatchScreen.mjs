@@ -96,7 +96,8 @@
 */
 /* Round 299: seeded stream, see scripts/lib/seedRandom.mjs. First import on purpose. */
 import './lib/seedRandom.mjs';
-import { execSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
+import { build } from 'esbuild';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -237,10 +238,27 @@ import React from '${ROOT_URL}/node_modules/react/index.js';
 import { renderToStaticMarkup } from '${ROOT_URL}/node_modules/react-dom/server.node.js';
 export const render = (Component, props) => renderToStaticMarkup(React.createElement(Component, props));
 `);
-execSync(`"${ROOT}/node_modules/.bin/esbuild" "${ENTRY}" --bundle --format=cjs --platform=node --jsx=automatic --alias:@=${ROOT_URL}/src --outfile="${BUNDLE}" --log-level=error`, {
-  stdio: 'inherit',
-  env: { ...process.env, NODE_PATH: `${ROOT}/node_modules` },
+// A mutation changes only its declared source. Resolve its sibling imports
+// from the original directory, even when the copy lives in the OS temp dir.
+const copies = new Map([[path.resolve(noCoachPath), ENGINE]]);
+if (path.resolve(cardPath) !== CARD) copies.set(path.resolve(cardPath), CARD);
+if (path.resolve(enginePath) !== ENGINE) copies.set(path.resolve(enginePath), ENGINE);
+const seenCopies = new Set();
+await build({
+  entryPoints: [ENTRY], outfile: BUNDLE, bundle: true, format: 'cjs',
+  platform: 'node', jsx: 'automatic', alias: { '@': path.join(ROOT, 'src') },
+  logLevel: 'error', nodePaths: [path.join(ROOT, 'node_modules')],
+  plugins: [{ name: 'match-copy-imports', setup(builder) {
+    builder.onLoad({ filter: /\.tsx?$/ }, ({ path: file }) => {
+      const source = copies.get(file);
+      if (!source) return;
+      seenCopies.add(file);
+      return { contents: fs.readFileSync(file), resolveDir: path.dirname(source),
+        loader: source.endsWith('.tsx') ? 'tsx' : 'ts' };
+    });
+  } }],
 });
+assert.deepEqual(seenCopies, new Set(copies.keys()), 'Every declared copy was actually bundled');
 const store = new Map();
 globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k), clear: () => store.clear() };
 const { cm, noCoach, MatchReportCard, LiveSimScreen, MatchCentre, render } = createRequire(import.meta.url)(BUNDLE);
