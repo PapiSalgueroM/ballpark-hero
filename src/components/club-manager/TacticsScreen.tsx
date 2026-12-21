@@ -16,7 +16,7 @@ import { instructionsSummary, opponentStyle, type TeamInstructions } from '@/lib
 import { InstructionsPicker } from '@/components/club-manager/InstructionsPicker';
 import { ratingTint, SecondPositionChips } from '@/components/club-manager/SquadScreen';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
-import { LineupUndo, type RestoreLineup } from './LineupUndo';
+import { LineupUndo, type RestoreLineup } from '@/components/club-manager/LineupUndo';
 import { MatchPlansCard } from '@/components/club-manager/MatchPlansCard';
 import { readCustomShape, type CustomShapePoint } from '@/lib/clubManagerPositions';
 

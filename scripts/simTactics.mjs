@@ -24,12 +24,13 @@
  *   npm run build && npx serve -s dist -l 4173
  * Then: node scripts/simTactics.mjs
  * ENGINES=chromium narrows it while iterating.
- * SIM_TACTICS_ASSET_CACHE accepts a prefetched font/flag manifest for offline runs.
+ * SIM_TACTICS_ASSET_CACHE accepts a flag manifest alongside the shipped font hashes for offline runs.
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+import { captureShippedFonts, shippedFontSources } from './lib/captureShippedFonts.mjs';
 import pw from './lib/playwrightLoader.mjs';
 import { answerConsent } from './lib/answerConsent.mjs';
 const { chromium, webkit } = pw;
@@ -42,9 +43,11 @@ const usedAssets = new Set(), uncachedAssets = new Set();
 if (process.env.SIM_TACTICS_ASSET_CACHE) {
   const manifest = path.resolve(process.env.SIM_TACTICS_ASSET_CACHE);
   const entries = JSON.parse(fs.readFileSync(manifest, 'utf8'));
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(path.dirname(manifest), 'bundled-fonts.json'), 'utf8')),
+    shippedFontSources(), 'Tactics font preflight matches the current shipped WOFF2 files');
   assert(Array.isArray(entries), 'Tactics asset manifest is an array');
   for (const entry of entries) {
-    assert(['https://fonts.googleapis.com', 'https://fonts.gstatic.com', 'https://flagcdn.com'].includes(new URL(entry.url).origin), 'Only actual font and flag assets belong in the tactics cache');
+    assert.equal(new URL(entry.url).origin, 'https://flagcdn.com', 'Only actual flag assets belong in the tactics cache');
     assert(/^[a-f0-9]{64}$/.test(entry.file) && /^[a-f0-9]{64}$/.test(entry.sha256), 'Tactics cache paths and hashes are valid');
     assert(!assetCache.has(entry.url), 'Tactics cache URLs are unique');
     const body = fs.readFileSync(path.join(path.dirname(manifest), entry.file));
@@ -103,9 +106,11 @@ async function openTactics(ctx) {
     return route.continue();
   });
   const page = await ctx.newPage();
+  const verifyFonts = process.env.SIM_TACTICS_ASSET_CACHE ? captureShippedFonts(page, new URL(BASE).origin) : null;
   const errs = [];
   page.on('pageerror', e => errs.push(String(e).split('\n')[0].slice(0, 160)));
   await page.goto(`${BASE}/club-manager`, { waitUntil: 'domcontentloaded', timeout: 25000 });
+  if (verifyFonts) console.log(`TACTICS FONTS: ${(await verifyFonts()).length} bundled font responses verified.`);
   await page.waitForTimeout(1400);
   await answerConsent(page, { wait: 2000 });
   await page.waitForTimeout(300);
@@ -360,7 +365,7 @@ for (const engine of wantEngines) {
 }
 
 console.log('');
-if (assetCache.size) console.log(`TACTICS ASSETS: ${usedAssets.size} verified cached font/flag assets fulfilled locally.`);
+if (assetCache.size) console.log(`TACTICS ASSETS: ${usedAssets.size} verified cached flags fulfilled locally.`);
 if (uncachedAssets.size) console.log(`TACTICS ASSET LIMIT: ${uncachedAssets.size} uncached external assets were aborted; their appearance is not verified: ${[...uncachedAssets].join(', ')}`);
 if (fails.length) {
   console.log(`${fails.length} TACTICS CHECKS FAILED`);

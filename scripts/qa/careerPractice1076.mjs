@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
+import { captureShippedFonts, shippedFontSources } from '../lib/captureShippedFonts.mjs';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -11,36 +12,16 @@ const ARTIFACTS = path.join(ROOT, 'career-practice-lifecycle-artifacts');
 const OUT = path.join(ARTIFACTS, 'native');
 const CACHE = path.resolve(process.env.CAREER_PRACTICE_FONT_CACHE || path.join(ARTIFACTS, 'font-cache'));
 const digest = value => createHash('sha256').update(value).digest('hex');
-const sheets = [...fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').matchAll(/<link\s+href="(https:\/\/fonts\.googleapis\.com\/[^\"]+)"\s+rel="stylesheet"/g)].map(row => new URL(row[1]).href);
-assert.equal(sheets.length, 1, 'Read the actual template font stylesheet');
 assert(process.env.CI, 'Practice native execution runs only in remote CI');
 if (process.argv.includes('--prefetch-fonts-only')) {
   fs.mkdirSync(CACHE, { recursive: true });
-  const manifest = [];
-  const download = async url => {
-    assert(['https://fonts.googleapis.com', 'https://fonts.gstatic.com'].includes(new URL(url).origin));
-    const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(20000), headers: { 'User-Agent': 'Mozilla/5.0 Chrome/131.0.0.0 Safari/537.36' } });
-    assert(response.ok, 'Font dependency response succeeds');
-    const body = Buffer.from(await response.arrayBuffer()), file = digest(url);
-    fs.writeFileSync(path.join(CACHE, file), body);
-    manifest.push({ url, file, contentType: response.headers.get('content-type'), sha256: digest(body) });
-    return body.toString('utf8');
-  };
-  const css = await download(sheets[0]);
-  const urls = [...new Set([...css.matchAll(/url\(\s*['"]?(https:\/\/[^)'"\s]+)/g)].map(row => row[1]))];
-  assert(urls.length > 0, 'Actual stylesheet declares font files');
-  for (const url of urls) { assert.equal(new URL(url).origin, 'https://fonts.gstatic.com'); await download(url); }
+  const manifest = shippedFontSources();
   fs.writeFileSync(path.join(CACHE, 'manifest.json'), JSON.stringify(manifest, null, 2));
   console.log(`Prepared ${manifest.length} career practice font dependencies.`);
   process.exit(0);
 }
-const fonts = new Map(JSON.parse(fs.readFileSync(path.join(CACHE, 'manifest.json'), 'utf8')).map(entry => {
-  assert(['https://fonts.googleapis.com', 'https://fonts.gstatic.com'].includes(new URL(entry.url).origin));
-  assert(/^[a-f0-9]{64}$/.test(entry.file));
-  const body = fs.readFileSync(path.join(CACHE, entry.file)); assert.equal(digest(body), entry.sha256);
-  return [entry.url, { body, contentType: entry.contentType }];
-}));
-assert(fonts.has(sheets[0]), 'Prefetch current fonts before the guarded native run');
+assert.deepEqual(JSON.parse(fs.readFileSync(path.join(CACHE, 'manifest.json'), 'utf8')), shippedFontSources(),
+  'The bundled WOFF2 files must match the preflight manifest');
 const sourceFiles = [
   'src/components/soccer-career/TrainingPanel.tsx', 'src/components/career/TrainingGround.tsx',
   'src/components/career/drills/ConeRunDrill.tsx', 'src/components/career/drills/BurstTapDrill.tsx',
@@ -91,7 +72,7 @@ function App() {
 }
 createRoot(document.getElementById('root')).render(<App />);`;
 fs.writeFileSync(path.join(temp, 'entry.tsx'), entry);
-fs.writeFileSync(path.join(temp, 'index.html'), `<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link href="${sheets[0]}" rel="stylesheet"></head><body><div id="root"></div><script type="module" src="./entry.tsx"></script></body></html>`);
+fs.writeFileSync(path.join(temp, 'index.html'), `<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="root"></div><script type="module" src="./entry.tsx"></script></body></html>`);
 report.fixture = { sha256: digest(entry), mode: 'Actual mounted panels and reducers; callbacks and in-memory state only', productionPersistence: false };
 const dist = path.join(temp, 'dist');
 let browser, server;
@@ -164,11 +145,15 @@ try {
       const request = route.request(), url = new URL(request.url());
       if (url.origin === BASE) { assert(['GET', 'HEAD'].includes(request.method()), 'No local write transport'); return route.continue(); }
       row.network.push({ method: request.method(), url: url.href, body: request.postData(), fulfilledLocally: true });
-      if (fonts.has(url.href)) { const cached = fonts.get(url.href); row.fontResponses.push({ url: url.href, sha256: digest(cached.body), bytes: cached.body.length }); return route.fulfill({ status: 200, ...cached }); }
+      if (request.resourceType() === 'font') {
+        row.assetErrors.push(`Unexpected external font ${url.href}`);
+        return route.abort('blockedbyclient');
+      }
       const type = request.resourceType();
       return route.fulfill({ status: 200, contentType: type === 'stylesheet' ? 'text/css' : type === 'script' ? 'application/javascript' : 'application/json', body: ['stylesheet', 'script'].includes(type) ? '' : '[]' });
     });
     const page = await context.newPage(); page.setDefaultTimeout(15000); await nativeFocus(page);
+    const verifyFonts = captureShippedFonts(page, BASE);
     await page.clock.install({ time: new Date('2026-10-07T16:00:00Z') });
     await page.addInitScript(() => {
       window.__practiceEvents = []; window.__practiceWrites = [];
@@ -223,6 +208,7 @@ try {
         }
         return result;
       });
+      row.fontResponses = await verifyFonts();
       for (const font of row.loadedFonts) assert(font.faces.length > 0 && font.faces.every(face => face.status === 'loaded' && face.family.replaceAll('"', '') === font.family), `Loaded actual ${font.family} ${font.weight}`);
       await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
       await page.bringToFront(); assert(await page.evaluate(() => document.hasFocus()));
