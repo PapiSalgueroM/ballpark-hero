@@ -26290,20 +26290,23 @@ export function benchFor(career: CareerState, outId?: string, slotIdx?: number):
   const slot = idx !== undefined ? formation.slots[idx] ?? null : null;
   const on = new Set(lineup.filter((id): id is string => !!id));
   const gone = live ? liveGoneIds(live, live.et ? live.et.to : 90) : new Set<string>();
+  const bench = career.squad.filter(p => !on.has(p.id) && !gone.has(p.id) && (!live || isAvailable(p))
+    && (!Array.isArray(live?.uclSquad) || live.uclSquad.includes(p.id)));
+  // Defensive cover is an emergency choice. When a fit keeper can come
+  // on, rank the rest of the bench by the usual fitness and rating rules.
+  const emergency = slot?.allowed.includes('GK')
+    && !bench.some(p => isAvailable(p) && keeperCoverTier(p) === 0);
   const tierOf = (p: CMPlayer): number => {
     if (!slot) return 2;
-    if (slot.allowed.includes('GK')) return keeperCoverTier(p);
+    if (emergency) return keeperCoverTier(p);
     const g = fitGrade(p, slot);
     return g === 'natural' ? 0 : g === 'family' ? 1 : 2;
   };
-  return career.squad
-    .filter(p => !on.has(p.id) && !gone.has(p.id) && (!live || isAvailable(p))
-      && (!Array.isArray(live?.uclSquad) || live.uclSquad.includes(p.id)))
-    .sort((a, b) =>
-      (isAvailable(a) ? 0 : 1) - (isAvailable(b) ? 0 : 1)
-      || tierOf(a) - tierOf(b)
-      || b.fitness - a.fitness
-      || b.rating - a.rating);
+  return bench.sort((a, b) =>
+    (isAvailable(a) ? 0 : 1) - (isAvailable(b) ? 0 : 1)
+    || tierOf(a) - tierOf(b)
+    || b.fitness - a.fitness
+    || b.rating - a.rating);
 }
 
 /** The bench for the halftime screen: benchFor with no slot, so one tier, freshest then best. */

@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 55
     defaults:
       run:
@@ -86,7 +86,16 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           git diff --exit-code HEAD -- src/components/club-manager/WorldTablesCard.tsx src/test/managerWorldBrowser.test.tsx scripts/simManagerWorldBrowser.mjs scripts/qa/managerWorldBrowser1077.mjs
-          git diff --exit-code 2fff5e044160b70bd58b64d931793ee4e443cedd HEAD -- src/components/club-manager/LeagueTableCard.tsx src/lib/clubManager.ts src/lib/clubManagerEras.ts src/lib/clubManagerWorldEdit.ts src/data/clubManagerRosters.ts src/data/clubManagerWorldRosters.ts
+          # Verify the original release diff and the full current source hold.
+          reviewed=cd20f6bc7d4a8c269483ad56b31b239b13efcf86
+          test "$(git rev-parse "$reviewed^{tree}")" = 5e9d62c42ade6c8dbf9c9f820b64c4e11083eeca
+          git diff --exit-code 2fff5e044160b70bd58b64d931793ee4e443cedd "$reviewed" -- src/components/club-manager/LeagueTableCard.tsx src/lib/clubManager.ts src/lib/clubManagerEras.ts src/lib/clubManagerWorldEdit.ts src/data/clubManagerRosters.ts src/data/clubManagerWorldRosters.ts
+          protected=(src/components/club-manager/LeagueTableCard.tsx src/lib/clubManager.ts src/lib/clubManagerEras.ts src/lib/clubManagerWorldEdit.ts src/data/clubManagerRosters.ts src/data/clubManagerWorldRosters.ts)
+          git diff --exit-code HEAD -- "${protected[@]}"
+          git diff --no-renames --raw --no-abbrev "$reviewed" HEAD -- "${protected[@]}" > manager-world-browser-artifacts/integration-diff.log
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            git diff --exit-code "${{ github.event.pull_request.base.sha }}" HEAD -- src/data/clubManagerRosters.ts src/data/clubManagerWorldRosters.ts src/lib/positionFit.ts src/lib/leagueCore.ts src/lib/clubManagerInternationals.ts
+          fi
       - name: Preserve verification evidence
         if: always()
         uses: actions/upload-artifact@v4

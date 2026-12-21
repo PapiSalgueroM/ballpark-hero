@@ -5,6 +5,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { inverseProgrammePlayingSizes, inverseProgrammePool, programmePlayingSizeReceiptProblem, programmePoolReceiptProblem } from '../lib/careerProgrammePoolAttribution.mjs';
+import { boardControls, replayWithFault } from '../lib/usBoardReplayControls.mjs';
 import { transformSync } from 'esbuild';
 import { inverseAwardGenerations, AWARD_GENERATIONS_ADDITIONS } from '../lib/careerAwardGenerations1318.mjs';
 import { inverseDeckFair, DECK_FAIR_ADDITIONS } from '../lib/careerDeckFair1327.mjs';
@@ -133,5 +135,58 @@ test('the feed inverse keeps each champion binding and rejects missing or mixed 
   }
   for (const broken of [current.replace(from, ''), current + from, current + earlier]) {
     assert.throws(() => inverseWorldTruth(file, broken), /phone-10/);
+  }
+});
+
+test('each US replay fault reaches its own module without replacing the healthy projection', () => {
+  const sports = ['nfl', 'nba', 'mlb', 'nhl'];
+  const controls = boardControls('.', sports);
+  const board = '@/components/us-career/UsCareerBoard';
+  const projection = { [board]: 'historical.tsx', '@/components/us-career/CoachCareerPanel': 'coach.tsx' };
+  assert.deepEqual(Object.keys(controls), ['label', 'draw', 'binding', 'restore', 'era', 'talk']);
+  for (const [name, fault] of Object.entries(controls)) {
+    const source = readFileSync(fault.file, 'utf8').replaceAll('\r\n', '\n');
+    assert.equal(source.split(fault.from).length, 2, name);
+    const changed = source.replace(fault.from, fault.to);
+    assert.notEqual(source, changed);
+    transformSync(changed, { loader: fault.file.endsWith('.tsx') ? 'tsx' : 'ts' });
+    assert.equal(fault.alias, fault.file.replace(/^src\//, '@/').replace(/\.tsx?$/, ''));
+    assert.deepEqual(fault.red, name === 'binding' ? ['nhl'] : name === 'era' ? ['nfl'] : sports);
+    const env = { US_BOARD_CONTROL_ALIAS: fault.alias, US_BOARD_CONTROL_FILE: 'fault-' + name };
+    const copies = [env.US_BOARD_CONTROL_FILE];
+    assert.deepEqual(replayWithFault(projection, fault, env, copies), { ...projection, [fault.alias]: copies[0] });
+    assert.throws(() => replayWithFault(projection, fault, env, []), /locally prepared/);
+    assert.throws(() => replayWithFault(projection, fault, { ...env, US_BOARD_CONTROL_ALIAS: 'other' }, copies));
+  }
+  assert.equal(projection[board], 'historical.tsx');
+  assert.deepEqual(replayWithFault(projection, undefined, {}, []), projection);
+});
+
+test('programme edits keep the original pool and size proofs intact beside later leagues', () => {
+  const historical = 'c176be815dc4af57dfd7185a485e28357aa0d41e';
+  const rows = [
+    ['src/lib/soccerCareerLeague.ts', inverseProgrammePlayingSizes, programmePlayingSizeReceiptProblem,
+      '3e253f8c244a487bb9c6281d95503ec7030782d415ed26a36aab1f9292f5177d',
+      '  "Russian Premier League": [{ from: 2026, size: 16 }],', '  "Serie B": [{ from: 2026, size: 20 }],'],
+    ['src/data/soccerCareerClubPool.ts', inverseProgrammePool, programmePoolReceiptProblem,
+      'bb226d5bd095cb228625a71ded01ecf3c9062643d9b110909ed8ef1891199635',
+      '  { id: "cm-real-oviedo", name: "Real Oviedo",', '  { id: "cm-cremonese", name: "Cremonese",'],
+  ];
+  for (const [file, undo, check, hash, later, added] of rows) {
+    const original = execFileSync('git', ['show', historical + ':' + file], { encoding: 'utf8' });
+    const current = readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
+    for (const source of [original, current]) {
+      const receipts = [];
+      const out = undo(file, source, receipts);
+      assert.equal(check(receipts), '');
+      assert(!out.includes(added));
+      if (source === original) assert.equal(createHash('sha256').update(out).digest('hex'), hash);
+      else assert.equal(out.split(later).length, 2);
+      transformSync(out, { loader: 'ts' });
+      for (const corrupt of [source.replace(added, ''), source + source]) {
+        assert.throws(() => undo(file, corrupt, []), /Unique owned Programme/);
+      }
+    }
+    assert.throws(() => undo(file, current.replace(later, 'unknown'), []), /Unique owned Programme/);
   }
 });

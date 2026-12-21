@@ -42,9 +42,17 @@ The full corrected diagnostic walk on the feedback branch reached 24 seasons and
 
 For a separate control I changed only the one-year eligibility check in a disposable copy of the corrected walkthrough and kept the historical panel aliases. The NFL path returned to all 475 recorded actions and all 3,907 game draws. I discarded an earlier diagnostic that omitted the alias setting. It had exposed the new staff role at step 193. With the correct panel the coach sits out 2045 and 2046 at steps 193 and 198, matching the recording. The game’s eligibility rule is unchanged.
 
-Across the 1,403 NFL observations in this control, every phase, season count and gameplay draw count matched. One rookie News label changed. Of 906 changed saves, the only differing fields were champion team, playoff stats, net worth, pending rivalry outcome and one-year signing. The control still differed on 367 markup hashes. These figures describe the diagnostic copy only.
+Of the 76 fixed starts with the current rule, 74 matched the full phase and season sequence. The NFL legacy save without a role first played the signed year at step 51. The MLB pending market wheel did so at step 16, then reached six additional wheel actions. Restoring the old eligibility rule in the diagnostic copy brought both starts back into line. The NBA path returned to 521 actions and 3,653 draws.
 
-Of the 76 fixed starts, 74 matched the full phase and season sequence. The remaining two hit the same immediate-extension issue. The NFL legacy save without a role first played the signed year at step 51. The MLB pending market wheel did so at step 16, then reached six additional wheel actions. These two and the NFL and NBA paths still need a separate check of everything downstream of the first changed season.
+The table compares the original source with that isolated control. All 5,518 steps matched on phase, number of seasons and game draw count. The full comparison still fails. Each count includes every later step carrying a changed value.
+
+| Sport | Observations | Phase, season or draw count differences | Action labels changed | Saves changed | Markup hashes changed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| NFL | 1,403 | 0 | 1 | 906 | 367 |
+| NBA | 1,453 | 0 | 2 | 847 | 469 |
+| MLB | 1,341 | 0 | 1 | 865 | 466 |
+| NHL | 1,321 | 0 | 0 | 777 | 413 |
+| Total | 5,518 | 0 | 4 | 3,395 | 1,715 |
 
 Three other fixed starts changed the label on a matching button. The NFL rookie missed five games in 2027. The new feed explains that playing 12 of 17 games applies 71% of the rating effect. That adds one headline to the News tile at step 33 with identical saved headlines. The NBA and MLB suspended starts show a different balance on the Bank tile. The [four progress functions](../src/lib/nbaMyCareer.ts) now use the played season's actual salary. A suspended season records zero pay. The original credited 45% of the full contract even when no salary was earned.
 
@@ -55,4 +63,28 @@ Three other fixed starts changed the label on a matching button. The NFL rookie 
 | MLB | 26 | 17.6 | 10.7 | 2.8 |
 | NHL | 28 | 5.1 | 8.6 | 6.3 |
 
-Keep the complete historical comparisons. Before considering a new reference, verify every downstream branch independently and classify remaining markup and save hashes. A matching action sequence can still hide a changed screen or a bad write.
+The NBA Bank labels differ at steps 35 and 48. At step 38, saving 25% put $7.78M in the vault instead of $11.48M. The $3.70M gap is a quarter of the $14.8M salary correction. The MLB label differs at step 32. Saving half at step 33 put $5.30M in the vault instead of $9.25M. The $3.95M gap is half of $7.9M. Subsequent interest and ledger entries reflect those lower deposits. The only differing save fields across the control are the championship and playoff fields above, pending rivalry outcome, one-year signing, net worth and the vault, ledger amount and interest totals.
+
+The source fault checks now target the creator label, rotation-aware camp and team-filtered saved talk. Vitest applied the historical board alias after the injected fault, silently loading the healthy module on a board fault. The harness now lets only its own prepared copy replace that alias. The original board and panel still have to match their expected contents.
+
+## Screen differences in the control
+
+A second run captured the full markup of each step. Its saved sport objects and markup hashes had to match the first run, and the original run had to reproduce the checked-in fixture again. The counts classify the first changed part of each screen. A screen may also have later changes.
+
+| First change | NFL | NBA | MLB | NHL |
+| --- | ---: | ---: | ---: | ---: |
+| Creator draft message | 17 | 17 | 17 | 17 |
+| Named champion on the season reveal | 80 | 76 | 88 | 80 |
+| News tab selection and close or dismiss buttons | 119 | 101 | 100 | 68 |
+| Added injury explanation in the headline count | 21 | 0 | 0 | 0 |
+| Explicit button type on retirement action | 80 | 2 | 15 | 0 |
+| Expired deal and free agency notice | 40 | 34 | 26 | 28 |
+| Bank balance or ledger after suspension | 6 | 11 | 12 | 12 |
+| Ad blocking marker on restart overlay | 4 | 4 | 4 | 4 |
+| Trade, release or investment request controls | 0 | 148 | 0 | 204 |
+| Rest plan or batting approach | 0 | 40 | 203 | 0 |
+| Franchise contact selector | 0 | 27 | 0 | 0 |
+| Training effect wording | 0 | 9 | 1 | 0 |
+| Total | 367 | 469 | 466 | 413 |
+
+Keep the complete historical comparisons. Verify the current one-year signing branches and check all changes within each screen before considering a new reference. A matching action sequence can still hide a changed screen or a bad write.

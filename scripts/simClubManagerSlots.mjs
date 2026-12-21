@@ -674,6 +674,8 @@ else {
   if (!ok1 || !ok2 || !back) fail(`the trip through slot 2 did not come back (${ok1}, ${ok2}, ${!!back})`, 'roundtrip');
   else {
     if (digest(back) !== digest(oldOpened)) fail(`the old save came back changed at ${firstPath(JSON.parse(digest(oldOpened)), JSON.parse(digest(back)))}`, 'roundtrip');
+    const last6 = c => { const by = {}; for (const h of c.h2h ?? []) (by[h.opp] ??= []).push(JSON.stringify(h)); return JSON.stringify(Object.keys(by).sort().map(k => [k, by[k].slice(-6)])); };
+    if (last6(back) !== last6(oldOpened)) fail('the old save came back without the last six meetings per opponent', 'roundtrip');
     // Derive the expected contents independently, including the order
     // between opponents and the absence of every older meeting.
     const rows = oldOpened.h2h ?? [];

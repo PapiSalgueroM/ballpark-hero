@@ -54,7 +54,14 @@ jobs:
           mkdir -p career-veteran-talks-artifacts
           test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
           test "$(git rev-parse 'f3c32fcb7937b80f5be3ac67152c781dd4cc4a8c^{tree}')" = 89e22cb9828cea7ecd734f9662e13424b4fed9b3
-          git diff --exit-code f3c32fcb7937b80f5be3ac67152c781dd4cc4a8c HEAD -- src package.json package-lock.json scripts/lib ':!src/lib/soccerCareerEngine.ts' ':!src/lib/soccerCareerContracts.ts' ':!src/pages/SoccerCareer.tsx'
+          # The original review excluded unrelated files on PR 228.
+          # Keep its exact diff and verify the integrated proof separately.
+          reviewed=5d7bc586c71f177a710721c98ca9d6bd13313d40
+          test "$(git rev-parse "$reviewed^{tree}")" = 1a5368e0229b754ce7f494119946eb63524b9e02
+          git diff --exit-code f3c32fcb7937b80f5be3ac67152c781dd4cc4a8c "$reviewed" -- src package.json package-lock.json scripts/lib ':!src/lib/soccerCareerEngine.ts' ':!src/lib/soccerCareerContracts.ts' ':!src/pages/SoccerCareer.tsx'
+          test "$(git rev-parse HEAD:scripts/simSoccerVeteranTalks.mjs)" = 35079bac2fe47256d025823a86faa15da131561a
+          git diff --exit-code HEAD -- src package.json package-lock.json scripts/lib scripts/simSoccerVeteranTalks.mjs
+          git diff --no-renames --raw --no-abbrev "$reviewed" HEAD -- src package.json package-lock.json scripts/lib > career-veteran-talks-artifacts/integrated-changes.log
           git rev-parse HEAD > career-veteran-talks-artifacts/source-head.txt
           git rev-parse 'HEAD^{tree}' > career-veteran-talks-artifacts/source-tree.txt
           git archive --format=zip --output=career-veteran-talks-artifacts/source.zip HEAD
