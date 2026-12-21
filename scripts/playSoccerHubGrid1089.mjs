@@ -21,6 +21,9 @@ function expectedReceipt(career, time, opening) {
   const raw = JSON.stringify(career), at = new Date(time).toISOString();
   let sum = 0x811c9dc5;
   for (let i = 0; i < raw.length; i++) sum = Math.imul(sum ^ raw.charCodeAt(i), 0x01000193);
+  // The pre-visit release wrote the timestamp first and never recorded a
+  // visit. Select its exact contract by source, never by observed output.
+  if (legacyReceipt) return JSON.stringify({ at, length: raw.length, sum: sum >>> 0 });
   const receipt = { length: raw.length, sum: sum >>> 0, at };
   if (opening) {
     const skills = ['pace', 'shooting', 'passing', 'dribbling', 'defending', 'physical', 'reflexes'];
@@ -36,6 +39,8 @@ function expectedReceipt(career, time, opening) {
   return JSON.stringify(receipt);
 }
 const sha = value => createHash('sha256').update(value).digest('hex');
+const receiptSource = fs.readFileSync(path.join(ROOT, 'src/lib/soccerCareerSaveReceipt.ts'), 'utf8').replaceAll('\r\n', '\n');
+const legacyReceipt = sha(receiptSource) === '81779f5afeb0e273dd70e27cbf156e5d8dc243813aefbc73ebb3476ec0a61e3c';
 function fileSha(file) { let digest; { const bytes = fs.readFileSync(file); digest = sha(bytes); } return digest; }
 const clone = value => JSON.parse(JSON.stringify(value));
 const json = (file, value) => fs.writeFileSync(path.join(OUT, file), JSON.stringify(value, null, 2));

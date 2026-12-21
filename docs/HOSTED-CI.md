@@ -1,5 +1,55 @@
 # Hosted workflow review
 
+## 21 December 2026, 19:23 UTC
+
+- [PR #1255 at 5738dae78](https://github.com/PapiSalgueroM/ballpark-hero/commit/5738dae789f32e803b7bcdfe21539ecc8ea2a9db) had 38 runs, 36 passed, 2 failed.
+- [PR #1256 at f19fbeb81](https://github.com/PapiSalgueroM/ballpark-hero/commit/f19fbeb813e9f7508c0b8bae02f1ff4d9cc88835) had 39 runs, 32 passed, 5 in progress, 2 failed.
+
+Each result belongs to its listed commit. Pending jobs and local passes do not establish a hosted pass. See the [US replay investigation](US-CAREER-REPLAY.md) for both generations.
+
+| Workflow | #1255 | #1256 | Investigation |
+| --- | --- | --- | --- |
+| Boxing show cash forecast | No run | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858078663) |  |
+| Buzzer contest recap verification | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858028483) | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858078672) |  |
+| Cage Clash verification | [failure](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858028057) | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858079115) | #1255 reached the ground on both sides but missed a 50ms clinch. Refresh stale controls when the position changes. Sample the same inputs at up to 32ms until the first clinch and ground. Require the rendered frame and the controls to agree. The deliberately stale copy fails its mounted check. |
+| Career Agent Destination Brief | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858028776) | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858079301) |  |
+| Career Press and Market decisions | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858028750) | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858088526) |  |
+| Career appearance verification | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858028699) | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858078966) |  |
+| Career decision outcome verification | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858027921) | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858078925) |  |
+| Career entry guide verification | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858028227) | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858078848) |  |
+| Career gameplay programmes | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858028033) | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858079106) |  |
+| Career practice lifecycle | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858027645) | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858078886) |  |
+| Career season review verification | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858028931) | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858078815) |  |
+| Club Manager quick sim substitutions | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858028659) | [failure](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858078917) | Both full finance simulations and both saved-slot and halftime jobs passed. #1256 stopped at a board showing seven minutes for a half with six final stoppages. Added-time changes replace future play after the board is fixed. Count the original stoppages when announced, preserve every played incident through each change and require both the full-time clock and all later play to fit that board. Reproduced mismatches in both directions. Keep all earlier limits. |
+| Club Manager world roster continuity | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858028107) | [in progress](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858078874) | Local 14-arm check passed every outcome and caught all 13 faults. Hosted #1255 passed the original ownership job and current comparison in full. |
+| Four career practice verification | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858028738) | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858079032) |  |
+| Four career prospect verification | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858028005) | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858079084) |  |
+| Game desktop side rails | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858027978) | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858079023) |  |
+| Game picks verification | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858028229) | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858078920) |  |
+| Home launch deck verification | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858028660) | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858079521) |  |
+| Home search failure recovery | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858028754) | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858079100) |  |
+| Large number display | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858027777) | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858078720) |  |
+| MMA promotion verification | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858027750) | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858078638) |  |
+| Manager World Save Size Diagnostic | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858028203) | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858079034) |  |
+| Manager appeal isolation | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858028119) | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858079234) |  |
+| Manager genuine press coverage | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858028009) | [in progress](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858078622) |  |
+| Manager match plans | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858028767) | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858078721) |  |
+| Manager world browser | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858029246) | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858079173) |  |
+| NBA shared season | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858028029) | No run |  |
+| NHL waiver verification | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858027806) | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858078968) |  |
+| Rugby League review verification | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858027655) | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858079166) |  |
+| Soccer Agent Review | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858027944) | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858078985) | Both workflows passed the previously failing 1280px contract journey. |
+| Soccer Farewell Season | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858027814) | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858079031) | Both hosted routes passed 18 cases and the complete shipped asset verification. |
+| Soccer International Return | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858027919) | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858078918) | Both fresh hosted runs passed the tournament history and statistics checks. |
+| Soccer Results Layout | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858027876) | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858078841) |  |
+| Soccer career hub grid | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858028620) | [failure](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858078850) | #1256 failed its first exact storage check on the old receipt field order. The timestamp, 6,347 characters and checksum of 3,386,983,309 matched. Pin the earlier contract to the hash of its source. Require the full visit on later versions. Direct Reveal passed. |
+| Soccer career save retry | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858028594) | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858078739) |  |
+| Soccer offer review | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858027687) | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858078736) |  |
+| Soccer veteran contract talks | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858029253) | [in progress](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858078690) |  |
+| Soccer veteran transfer terms | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858028664) | [in progress](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858078681) |  |
+| Sport hub experience verification | No run | [success](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858079004) |  |
+| US career save recovery | [failure](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858028918) | [in progress](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/50858078959) | Local full output identified the previous Hall failed. The NBA calibration declaration moved to nbaCareerHallRules.ts. Use the source that defines the table for all 13 weight controls and verify that nbaMyCareer.ts exports the same object. Calibrations, seeds, rules and all recordings stay intact. Both hosted verify logs confirm this was their only failing harness. All four #1255 summer jobs passed. |
+
 ## 21 December 2026, 17:27 UTC
 
 - [PR #1255 at cabb01e40](https://github.com/PapiSalgueroM/ballpark-hero/commit/cabb01e40035aad52842a2a8013befdc1d4034e8) had 38 runs, 31 passed, 5 failed, 2 cancelled.

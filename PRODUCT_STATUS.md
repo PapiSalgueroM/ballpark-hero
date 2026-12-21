@@ -17,13 +17,29 @@ Run `python3 scripts/sportStatus.py --check` each batch. The [count](scripts/spo
 
 Verified requires all eleven section 34.6 checks, including release evidence for the actual report. Soccer must also meet chapter 19 and sections 34.2 through 34.4. Basketball needs chapter 22 and X035 through X041. Pro football needs chapter 20 and X042 through X049. College football needs chapter 21 and X050 through X053.
 
-**Next action** Inspect the first Hall of Fame failure in the unabridged run. Finish local type, finance and roster checks and review both new hosted runs before starting the soccer gates.
+**Next action** Confirm that hosted NBA Hall, Cage Clash and match detail pass on the corrected branches, including the older hub receipt on the engine branch. Finish all hosted workflows before starting soccer acceptance.
 
 ## Hosted CI repair
 
 See the [workflow and job inventory](docs/HOSTED-CI.md) and the [US career replay investigation](docs/US-CAREER-REPLAY.md). The original reference remains in force. Both branches still have failing checks. Counts above are unchanged.
 
 ### Latest local checks
+
+#### 21 December, batch 11
+
+- [x] Completed both local finance simulations. Every original check passed, including the error bands for the 33 and 34 season runs.
+- [x] The new hosted International Return checks passed on both revisions. The feedback Farewell, prospect, offer, results, programme and appeal workflows passed.
+- [x] The full local Hall run passed all 34 NFL checks and found the NBA runner stopped before any career. The NBA engine now imports and exports its scoring table from a separate rules file. Read and modify the actual declaration for all 13 weight controls. Require the public engine export to be the very same object. No changes to production scoring, inputs, recordings or limits.
+- [x] Four independent NBA controls each played 2,000 careers. Version 1 drift changed 14 recorded saves and 951 formula readings. The two later versions share a table. The one-point changes tripped both recordings and the ledger despite zero changed save readings. Planting a new point guard term tripped the base check.
+- [x] GitHub's 390px #1256 save has the correct timestamp, length and checksum, with the timestamp written first. This release has no visit summary. Select its contract by the exact digest of the source file, never the observed receipt. Keep byte equality across the whole storage record and the newer visit checks. Tested 18 current observations, 18 old writer outputs and the actual hosted receipt. All 185 changed examples failed comparison.
+- [x] The unabridged hosted feedback report passed the original board baseline and integrated results, 34 NFL, 34 MLB and 35 NHL Hall checks. Only the moved NBA table blocked that step. The fixed NBA run passed all 34 checks, all 60 historical save readings and 1,600 retirement stamps. All 24 seeds were played from scratch, giving 48,000 rows with the original bands intact.
+- [x] Local world continuity held every saved byte and draw vector for the original engine at 588ac11c5 in 14 runs of eleven groups. The new storage fault left mixed inactive records unpacked, failed its intended group only and kept the older summer behavior. Feedback passed both hosted jobs.
+- [x] Both hosted Quick Sim jobs for halftime and saved slots passed at the original deadline. The 21 forecast and hub tests passed on the engine, along with the full finance reader. Match detail still failed in an unseeded half that ended with six stoppages and seven added minutes. The log lacked the match events. Reproduced the counting error on real added-time substitutions with both more and fewer events after the change. A 45+2 injury and a 90+1 injury triggered substitutions that changed the remaining minutes. The new goals came one minute later in each case. The original +4 and +6 announcements never moved.
+- [x] Both full match-detail harnesses now pass with the standard seeded stream, original bounds, two additional matches with the previously incorrect counts, all six clock faults and no gameplay changes. Verify the board against the incidents at announcement, use the final timeline on every other half, compare the played portion after each change, and bound all replacement events by the board.
+- [x] Hosted feedback missed a clinch between the 250ms press and the next sample after its 112ms release. The canvas advances every 50ms and the buttons previously waited 100ms. Update stale controls on position changes and check both surfaces during that same input. Both branches passed all 23 mounted checks. Reinstating the old refresh broke the new check and left the promotion save baseline passing. The full hosted native tests still need to run on these changes.
+- [x] The engine's local app type check ran out of memory with simultaneous simulations. It passed after the world and NBA simulations finished. The same hosted type check passed too.
+- [x] All 38 hosted feedback workflows finished. 36 passed, including both historically slow gameplay and Quick Sim runs. Both full US verification logs attribute their only failed harness to the NBA table lookup. The base replay and the integrated board comparisons passed on both branches. All four summer jobs on feedback passed.
+- [ ] Require new hosted results for the changes above. Finish checking the engine's outstanding jobs and keep testing the timing corrections.
 
 #### 21 December, batch 10
 
