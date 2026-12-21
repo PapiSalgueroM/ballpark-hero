@@ -96,7 +96,7 @@ try {
       if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'market-search-' + width + '.png') });
       await button('Clear search').click();
       await button('Next players').click();
-      await page.getByText(/^51–100 of /).waitFor();
+      await page.getByText(/^51 to 100 of /).waitFor();
       await checkLayout();
       await buy.fill(player);
       await button('Save ' + player).waitFor();

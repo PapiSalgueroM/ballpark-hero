@@ -1134,7 +1134,7 @@ export function TransferScreen({
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
             <p aria-live="polite" aria-atomic="true" className="mr-auto text-muted-foreground">
               {!visible.length ? '0 results' : visible.length === 1 ? `${start + 1} of ${filtered.length}`
-                : `${start + 1}–${start + visible.length} of ${filtered.length}`}
+                : `${start + 1} to ${start + visible.length} of ${filtered.length}`}
               {!!hidden && ` · ${hidden} hidden by filters`}
             </p>
             {hidden > 0 && <button type="button" className="min-h-11 px-2 font-semibold text-primary"

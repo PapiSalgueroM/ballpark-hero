@@ -17,13 +17,24 @@ Run `python3 scripts/sportStatus.py --check` each batch. The [count](scripts/spo
 
 Verified requires all eleven section 34.6 checks, including release evidence for the actual report. Soccer must also meet chapter 19 and sections 34.2 through 34.4. Basketball needs chapter 22 and X035 through X041. Pro football needs chapter 20 and X042 through X049. College football needs chapter 21 and X050 through X053.
 
-**Next action** Inspect the first failed jobs on each new head. For Career gameplay programmes, compare the first complete divergent season in simCareerProgramme with the archived eligibility and award inputs. Check simTransfers, the 13 manager faults, all 15 veteran contract browser cases and the full six-fault veteran offer run. Keep soccer acceptance pending until hosted CI is green.
+**Next action** Recheck both new GitHub heads and trace the two extra random draws in the Press and Market opening against the actual browser calls. Reproduce the career branch losing the slot after slash-only navigation and the desktop results layout with rail space reserved. Run the full search suite and all programme faults together at the original limits. Close the remaining Hub failures before starting soccer acceptance.
 
 ## Hosted CI repair
 
 See the [workflow and job inventory](docs/HOSTED-CI.md) and the [US career replay investigation](docs/US-CAREER-REPLAY.md). The original reference remains in force. Both branches still have failing checks. Counts above are unchanged.
 
 ### Latest local checks
+
+#### 21 December, batch 6
+
+- [x] The full archived manager size diagnostic passed, including both groups that failed on GitHub. Keep the separate integrated check. Four match-screen faults on each branch failed only the intended section. Each untouched baseline passed.
+- [x] The feedback build passed all seven transfer groups. Blocked players drew no bids in 120 windows. Listed players drew bids in 116 of 120 careers, compared to zero without listing.
+- [x] The scoring-record simulation covered 48 feedback careers and 1,112 seasons. All 28 awards landed the season the national record fell. The real fast-season handler moved both youth and senior careers. The first 60 retirement comparisons matched up to each interruption, including all 29 complete uninterrupted careers.
+- [x] Replayed the feedback programme comparisons with 13 compiled bundles. The original, integrated and pristine sets each covered 50 cases. The ten unchanged overall checks, 30 chance wheels and 134 secondary actions passed in that diagnostic.
+- [ ] Finish the full fault run. The standalone archived scroll fault triggered its three intended assertions and a separate timeout under heavy local load. The 101-player pagination example also timed out in the two-file group. Keep the five-second budget and verify the full suites together.
+- [ ] Recheck every original Hub simulation and browser journey, including the actual trophy ceremony and the four-era scorer validation. No published-build checks or section 34.6 promotions in this batch.
+
+#### Prior checks
 
 - [x] Contract preview passed the 15 original cases and three early renewal cases together. Budget, fee, cap and missing-cap faults produced exactly 11, 12, two and three intended failures. A copied card had failed before collecting cases because the relative VeteranTalks import was outside its directory. The controls now resolve the real sibling and exercise the current wage-cap calculation.
 
@@ -34,7 +45,7 @@ See the [workflow and job inventory](docs/HOSTED-CI.md) and the [US career repla
 - [x] Both branches matched 150 and 300 full pinned cup results and draws, plus the 782113 old-save reload. The original opening drew New York City FC for Güler. A new budget filter chose Chelsea. Modern fullback cover changed the European match on draw 4,583. At 782184 a historic one-week injury became a dated Achilles absence. The copied old-rules game now has pinned setup functions and the earlier injury rules. The live game keeps its current rules. The original 2026-10-01 golden file is untouched. Both engines still differ from that file in 150 rows, which the historical check records and requires to match in count. The separate draw shift changes the 15 and 39 shootouts and the old reload.
 - [x] Restricted veteran fallback seed 1 used generic Albacete in the original engine. The later lookup substituted the registered ID and colour. Using the archived catalogue for both lookups matched all seven healthy groups, 5,376 routes and 5,582 signatures in a feedback-branch diagnostic. The full copied faults and both hosted runs are separate.
 - [x] The career-engine branch ran the original and current US boards together, each matching all 5,518 expected observations. All four fixture faults fired. The hosted recovery reader now validates 33 existing passes, five additional cases in each sport, 23 original faults and three ownership and receipt faults. It passed the locally retained 53-case report.
-- [ ] Verify the cold-load condition in the full contract browser run. In a preview of the feedback build, the first five 320px cases each differed only by the version-one save header. During a fresh load the consent panel could close before the game upgraded its save. Keep the old input, wait for the playable choice and compare the full versioned bytes.
+- [x] The feedback build passed 15 veteran contract journeys at 320, 390 and 1280 pixels with legacy input, versioned bytes, reloads, currency display, action vectors and three fault controls. The desktop case now waits for the actual contract decision before starting the original five-second action check.
 
 - [x] Both branches passed all four league sections. The feedback branch ran 941 playing seasons and the career engine ran 943. Each compared all 425 rows from 12 modern careers with its fixed gameplay release. The workflows also require the original Offer Review and Hub Grid release comparisons.
 - [x] Traced the first ballot difference in seed 7777. Newcastle 2032 kept all 6,666 draws, 49 appearances, 8 goals and 12 assists. The older formula gave 12 points including the cup. Current scoring awards 14 for production plus 3 for the cup and 4 for the Nations League. That moves 13th to 11th. Sporting CP 2036 and Marseille 2027 also first moved at the rank.

@@ -201,7 +201,8 @@ import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { probeAwardsNight, mulberry32 } from './lib/careerAwardsNightProbe.mjs';
 import { bundleAwardsNight } from './lib/careerAwardsNightBundle.mjs';
-import { awardsNight1172Attribution } from './lib/careerAwardsNight1172.mjs';
+import { inverseAwardGenerations, AWARD_GENERATIONS_ADDITIONS } from './lib/careerAwardGenerations1318.mjs';
+import { awardsNight1172Attribution, awardGenerationsInverse } from './lib/careerAwardsNight1172.mjs';
 import { careerLeagueWorld1175Attribution } from './lib/careerLeagueWorld1175.mjs';
 import { careerDiscipline1176Attribution } from './lib/careerDiscipline1176.mjs';
 import { SOCCER_CONTRACT_1177_BASELINE_PATCHES } from './lib/soccerContractBaseline1177.mjs';
@@ -243,9 +244,14 @@ const CHAIN_REF = lifeChainRef('SIM_AWARDS_NIGHT_CHAIN_REF');
    with their two development edits reversed, against the actual tree they were cut from, which is older
    than the train. The merged tree carries both, so the one attributed bundle takes both out: the train's
    lists first, as Release AQ applied them, then any control, then the development inverse. */
-const TRAIN_OUT = [...awardsNight1172Attribution, ...careerLeagueWorld1175Attribution, ...careerDiscipline1176Attribution, ...SOCCER_CONTRACT_1177_BASELINE_PATCHES];
+// Use the same generation inverse as the other historical bundles so the
+// later performance fields survive. The remaining train edits stay in order.
+assert.deepEqual(awardsNight1172Attribution.slice(0, awardGenerationsInverse.length), awardGenerationsInverse);
+const TRAIN_OUT = [...awardsNight1172Attribution.slice(awardGenerationsInverse.length), ...careerLeagueWorld1175Attribution, ...careerDiscipline1176Attribution, ...SOCCER_CONTRACT_1177_BASELINE_PATCHES];
 function trainOutOf(file, source) {
-  let text = source;
+  const receipt = [];
+  let text = inverseAwardGenerations(file, source, receipt);
+  assert.deepEqual(receipt.map(row => row.addition), AWARD_GENERATIONS_ADDITIONS);
   for (const p of TRAIN_OUT.filter(q => q.file === file)) {
     if (!text.includes(p.from)) throw new Error(`train out refused: ${file} does not contain ${JSON.stringify(p.from.slice(0, 80))}`);
     text = text.replace(p.from, () => p.to);

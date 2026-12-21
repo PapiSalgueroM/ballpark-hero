@@ -716,7 +716,8 @@ console.log('6) Real names become made up ones gracefully, and it is labelled');
     'src/components/club-manager/SquadScreen.tsx': ['MADE UP', 'p.generated'],
     'src/components/club-manager/TransferScreen.tsx': ['MadeUpTag', 'm.generated', 'p.generated'],
     'src/components/club-manager/ClubDetailScreen.tsx': ['MadeUpTag', 'p.g &&'],
-    'src/pages/ClubManager.tsx': ['REAL DATA', 'PROJECTION', 'No future eras'],
+    'src/pages/ClubManager.tsx': ['from \'@/components/club-manager/ClubManagerEraPicker\'', '<ClubManagerEraPicker onPick='],
+    'src/components/club-manager/ClubManagerEraPicker.tsx': ['REAL DATA', 'PROJECTION', 'No future eras', 'CM_ERA_CARDS.map('],
   };
   for (const [file, needles] of Object.entries(files)) {
     const src = fs.readFileSync(path.join(ROOT, file), 'utf8');
@@ -875,6 +876,7 @@ console.log('9) Copy check');
     'src/lib/clubManagerEras.ts',
     'src/lib/clubManager.ts',
     'src/pages/ClubManager.tsx',
+    'src/components/club-manager/ClubManagerEraPicker.tsx',
     'src/components/club-manager/ClubManagerHelp.tsx',
     'src/components/club-manager/ClubManagerSeasonSummary.tsx', 'src/components/club-manager/ClubManagerCareerPanel.tsx', 'src/components/club-manager/ClubManagerBoardPanel.tsx', 'src/components/club-manager/ClubManagerTreatmentPanel.tsx',
     'src/components/club-manager/SquadScreen.tsx',

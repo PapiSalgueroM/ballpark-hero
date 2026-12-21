@@ -1,12 +1,16 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, beforeAll, expect, it } from 'vitest';
 import { SquadScreen } from '@/components/club-manager/SquadScreen';
 import { startCareer } from '@/lib/clubManager';
 
+let source: ReturnType<typeof startCareer>;
+beforeAll(() => {
+  source = startCareer('Inter Miami');
+});
 afterEach(cleanup);
 
 it('finds unaccented names, distinguishes loaned players and explains missing names', () => {
-  const career = startCareer('Inter Miami');
+  const career = structuredClone(source);
   const player = career.squad.find(p => p.name === 'Sergio Reguilón')!;
   career.squad = career.squad.filter(p => p !== player);
   career.loanedOut = [{ player, club: 'Toronto FC', fee: 0, season: 1 }];
@@ -14,9 +18,12 @@ it('finds unaccented names, distinguishes loaned players and explains missing na
   const search = screen.getByRole('searchbox');
   fireEvent.change(search, { target: { value: 'reguilon' } });
   expect(screen.getByText(/Reguilón · LB · Toronto FC/)).toBeVisible();
-  expect(screen.getByRole('status')).toHaveTextContent('0 in squad · 1 out on loan');
+  const status = screen.getByRole('status');
+  expect(status).toHaveTextContent('0 in squad · 1 out on loan');
   fireEvent.change(search, { target: { value: 'messi' } });
-  expect(screen.getByRole('status')).toHaveTextContent('1 in squad · 0 out on loan');
+  expect(status).toBeVisible();
+  expect(status).toHaveTextContent('1 in squad · 0 out on loan');
   fireEvent.change(search, { target: { value: 'no-such-player' } });
-  expect(screen.getByRole('status')).toHaveTextContent('Transfers');
+  expect(status).toBeVisible();
+  expect(status).toHaveTextContent('Transfers');
 });

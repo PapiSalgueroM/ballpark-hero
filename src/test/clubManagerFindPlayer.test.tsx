@@ -1,5 +1,5 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { beforeAll, afterEach, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { beforeAll, beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { SquadScreen } from '@/components/club-manager/SquadScreen';
 import { TransferScreen } from '@/components/club-manager/TransferScreen';
 import { playerRecords } from '@/lib/clubManagerPlayerRecords';
@@ -12,11 +12,24 @@ import { gameScreenSummary } from '@/lib/gameScreenSummary';
 
 let career: CareerState;
 let pool: MarketPlayer[];
+let start2005: CareerState, start2010: CareerState, start2020: CareerState;
+let opening2005: MarketPlayer[], opening2020: MarketPlayer[];
 const path = location.href;
-beforeAll(() => {
+beforeAll(async () => {
   career = startCareer('Brentford');
   pool = marketForScreen(career).filter(p => !p.generated).sort((a, b) => b.rating - a.rating).slice(0, 101);
   expect(pool).toHaveLength(101);
+  // Prepare each real market once. Cold roster imports and league generation
+  // should not consume the test's interaction or rollover budget.
+  await Promise.all([ensureEraRosters('era2005'), ensureEraRosters('era2010'), ensureEraRosters('era2020')]);
+  const rng = vi.spyOn(Math, 'random').mockReturnValue(0.6);
+  try {
+    start2005 = startCareer('Barcelona', 'era2005');
+    opening2005 = marketForScreen(start2005);
+  } finally { rng.mockRestore(); }
+  start2010 = startCareer('Barcelona', 'era2010');
+  start2020 = { ...startCareer('Barcelona', 'era2020'), wageCap: 5000 };
+  opening2020 = marketForScreen(start2020);
 }, 60000);
 afterEach(() => { cleanup(); window.history.replaceState({}, '', path); });
 
@@ -42,24 +55,41 @@ it('matches accents, reordered words, apostrophes and player plus club without g
   expect(clubPlayerSearch('Madrid Mbappe').matches('Kylian Mbappé', 'Paris')).toBe(false);
 });
 
-it('reaches the last legal listing beyond 50 and starts a fresh query on the first page', () => {
-  const original = JSON.stringify(career);
-  const { offer } = openMarket(career, pool);
-  expect(button('Previous players')).toBeDisabled();
-  expect(screen.queryByText(pool[100].name)).toBeNull();
-  fireEvent.click(button('Next players'));
-  expect(screen.getByText('51–100 of 101')).toBeVisible();
-  fireEvent.click(button('Next players'));
-  expect(button('Next players')).toBeDisabled();
-  expect(screen.getByText('101 of 101')).toBeVisible();
-  expect(screen.getByText(pool[100].name)).toBeVisible();
-  fireEvent.click(button('Previous players'));
-  search(pool[0].name);
-  expect(screen.getByText(pool[0].name)).toBeVisible();
-  fireEvent.click(button('Clear search'));
-  expect(screen.getByText('1–50 of 101')).toBeVisible();
-  expect(offer).not.toHaveBeenCalled();
-  expect(JSON.stringify(career)).toBe(original);
+describe('Buy market pagination', () => {
+  let original: string;
+  let market: ReturnType<typeof openMarket>;
+  let prev: HTMLElement, next: HTMLElement;
+
+  beforeEach(() => {
+    original = JSON.stringify(career);
+    market = openMarket(career, pool);
+    // Locate the pager once during initial render. Accessible-name queries
+    // across every action on all 50 rows dominated the interaction budget.
+    const pager = within(screen.getByRole('navigation', { name: 'Market results' }));
+    prev = pager.getByRole('button', { name: 'Previous players' });
+    next = pager.getByRole('button', { name: 'Next players' });
+  });
+
+  it('reaches the last legal listing beyond 50 and starts a fresh query on the first page', () => {
+    const range = (text: string) => screen.getByText(text, { selector: 'p[aria-live]' });
+    const listing = { selector: '[data-market-name]' };
+    expect(prev).toBeDisabled();
+    expect(screen.queryByText(pool[100].name, listing)).toBeNull();
+    fireEvent.click(next);
+    expect(range('51 to 100 of 101')).toBeVisible();
+    fireEvent.click(next);
+    expect(next).toBeDisabled();
+    expect(range('101 of 101')).toBeVisible();
+    expect(screen.getByText(pool[100].name, listing)).toBeVisible();
+    fireEvent.click(prev);
+    expect(range('51 to 100 of 101')).toBeVisible();
+    fireEvent.change(screen.getByLabelText('Search player or club', { selector: 'input' }), { target: { value: pool[0].name } });
+    expect(screen.getByText(pool[0].name, listing)).toBeVisible();
+    fireEvent.click(button('Clear search'));
+    expect(range('1 to 50 of 101')).toBeVisible();
+    expect(market.offer).not.toHaveBeenCalled();
+    expect(JSON.stringify(career)).toBe(original);
+  });
 });
 
 it('separates hidden players from absent ones and sends only search counts through optional reports', () => {
@@ -148,14 +178,14 @@ it('keeps the current Barcelona winger in the active squad and rival market with
   expect(screen.queryByRole('button', { name: 'Review historical arrivals' })).toBeNull();
 });
 
-it('follows a 2005 Barcelona squad to 2008 and keeps a former player separate from the two Ronaldos', async () => {
-  await ensureEraRosters('era2005');
+it('follows a 2005 Barcelona squad to 2008 and keeps a former player separate from the two Ronaldos', () => {
   const rng = vi.spyOn(Math, 'random').mockReturnValue(0.6);
   try {
-    let c = startCareer('Barcelona', 'era2005');
+    let c = structuredClone(start2005);
     const name = 'Lionel Messi';
     expect(c.squad.find(p => p.name === name)).toMatchObject({ age: 17, contractYears: 1 });
-    const opening = marketForScreen(c).filter(p => clubPlayerSearch('Ronaldo').matches(p.name));
+    const ronaldo = clubPlayerSearch('Ronaldo');
+    const opening = opening2005.filter(p => ronaldo.matches(p.name));
     expect(opening.map(p => p.name)).toEqual(expect.arrayContaining(['Ronaldo', 'Cristiano Ronaldo']));
     for (let season = 1; season <= 3; season++) {
       c = startNextSeason({ ...c, pendingSummary: { season, club: c.clubName, position: 3 } as NonNullable<CareerState['pendingSummary']> });
@@ -168,9 +198,8 @@ it('follows a 2005 Barcelona squad to 2008 and keeps a former player separate fr
   } finally { rng.mockRestore(); }
 });
 
-it('shows the actual 2010 expiry after rollover and forwards the exact name to free agency even with a closed window', async () => {
-  await ensureEraRosters('era2010');
-  const original = startCareer('Barcelona', 'era2010');
+it('shows the actual 2010 expiry after rollover and forwards the exact name to free agency even with a closed window', () => {
+  const original = structuredClone(start2010);
   const name = 'Lionel Messi';
   expect(original.squad.find(p => p.name === name)).toMatchObject({ age: 22, contractYears: 1 });
   const c = { ...startNextSeason({ ...original, pendingSummary: { season: 1, club: 'Barcelona', position: 3 } as NonNullable<CareerState['pendingSummary']> }), transferWindow: null };
@@ -213,12 +242,11 @@ it('keeps retirement, previous names, league exits and identical names separate 
   expect(button('Show all 7 records')).toHaveAttribute('aria-expanded', 'false');
 });
 
-it('finds a future graduate, opens the real desk, and requires the usual registration and wages', async () => {
-  await ensureEraRosters('era2020');
-  const start = { ...startCareer('Barcelona', 'era2020'), wageCap: 5000 };
+it('finds a future graduate, opens the real desk, and requires the usual registration and wages', () => {
+  const start = structuredClone(start2020);
   const name = 'Lamine Yamal';
   const before = JSON.stringify(start);
-  const ui = openMarket(start, marketForScreen(start));
+  const ui = openMarket(start, opening2020);
   search('Yamal Barcelona');
   expect(screen.getByText(/Barcelona · 2022-23 · Historical arrivals are off/)).toBeVisible();
   fireEvent.click(button('Review historical arrivals'));

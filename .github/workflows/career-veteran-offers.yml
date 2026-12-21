@@ -54,7 +54,14 @@ jobs:
           reviewed=4318ee72e2c0a94e8b1af93cb5501de7855410b2
           test "$(git rev-parse "$reviewed^{tree}")" = 23a7123d302798ec42bae43e84ea450de463039c
           git diff --exit-code f78037dcddea12c1a02586c7d5c0e185efb86121 "$reviewed" -- src package.json package-lock.json scripts/lib ':!src/lib/soccerCareerEngine.ts' ':!src/lib/soccerCareerContracts.ts'
-          test "$(git rev-parse HEAD:scripts/simSoccerVeteranOffers.mjs)" = bf6873ebb241bfe23178e675c2c6f42b813fb6fa
+          # Retain the reviewed driver and the pre-pool-fix driver. The only
+          # additions bind all bundles to the same recorded clubs and check it.
+          driver=scripts/simSoccerVeteranOffers.mjs
+          previous=c3912a4d0861bd0fb75cf89ab6842c81aac02ba5
+          test "$(git rev-parse "$reviewed:$driver")" = afa174e35b3459993bc3c5b5f49727d5b570352d
+          test "$(git rev-parse "$previous:$driver")" = bf6873ebb241bfe23178e675c2c6f42b813fb6fa
+          test "$(git rev-parse "HEAD:$driver")" = 7df5c5b59c182beb2fce1e00d0a4d68c547bf67c
+          test "$(git diff --numstat "$previous" HEAD -- "$driver")" = "$(printf '14\t0\t%s' "$driver")"
           git diff --exit-code HEAD -- src package.json package-lock.json scripts/lib scripts/simSoccerVeteranOffers.mjs
           git diff --no-renames --raw --no-abbrev "$reviewed" HEAD -- src package.json package-lock.json scripts/lib > career-veteran-offers-artifacts/integrated-changes.log
           git rev-parse HEAD > career-veteran-offers-artifacts/source-head.txt

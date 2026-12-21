@@ -210,8 +210,14 @@ try {
             // choice can already fit even when its reveal hook is disabled.
             // Never scroll after playing or while inspecting the new choice.
             await frames(page);
-            await playSeason.evaluate(el => el.scrollIntoView({ block: 'end', behavior: 'instant' }));
+            // Position against the viewport, not the card's scroll margin.
+            // This is the last driver scroll before measuring the reveal.
+            await playSeason.evaluate(el => window.scrollBy({
+              top: el.getBoundingClientRect().bottom - window.innerHeight, behavior: 'instant',
+            }));
+            await frames(page);
             const gap = await playSeason.evaluate(el => innerHeight - el.getBoundingClientRect().bottom);
+            result.playStartGap = gap;
             assert(Math.abs(gap) <= 2, 'Play starts fully visible at the lower viewport edge');
           }
           await activate(playSeason, touch);

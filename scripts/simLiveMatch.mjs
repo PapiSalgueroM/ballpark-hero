@@ -199,7 +199,7 @@ const CONTROLS = {
     must: [3], also: [],
     what: 'the count line in drawOppSubs',
     edits: [[
-      '  const count = Math.min(room, Math.round(ri(1, 3) * len));\n',
+      '  const count = Math.min(room, Math.round(ri(rule.subs - 2, rule.subs) * len));\n',
       '  const count = 0;\n',
     ]],
     note: 'drawOppSubs hands back the subs already made and draws none; section 3 must go red',
@@ -237,8 +237,8 @@ const CONTROLS = {
     must: [3], also: [],
     what: 'the ledger read at the top of worldRosterFor',
     edits: [[
-      '  if (!worldRosterView(current)) return fallback;\n  const base = fallback.map(bakedToCMPlayer);\n',
-      '  if (current) return fallback;\n  const base = fallback.map(bakedToCMPlayer);\n',
+      '  const held = worldRosterView(current);\n  if (!held) return fallback;\n  const base = fallback.map(bakedToCMPlayer);\n',
+      '  const held = undefined;\n  if (!held) return fallback;\n  const base = fallback.map(bakedToCMPlayer);\n',
     ]],
     note: 'worldRosterFor never reads the world ledger, so a man another club bought plays for the club he left; section 3 must go red',
   },

@@ -276,7 +276,7 @@ async function scrollAndResize(path) {
     const beforeConsent = await measure(page);
     assert.equal(beforeConsent.modules.length, 0);
     await choices.getByRole('button', { name: 'Accept all', exact: true }).click();
-    await requested(page);
+    const initialSlots = await requested(page);
     const afterConsent = await measure(page);
     for (const key of ['width', 'left']) assert(Math.abs(afterConsent.main[key] - beforeConsent.main[key]) <= 1, path + ': consent changed content ' + key);
     for (const width of [1366, 390, 1280]) {
@@ -295,6 +295,14 @@ async function scrollAndResize(path) {
       }
     }
     if (path === '/') {
+      // Shrinking to mobile retires issued rails for this visit. Check
+      // that growing the viewport cannot buy replacement impressions.
+      assert.equal(initialSlots, 3, 'Home initially requested its footer and both sides');
+      assert.equal(await page.locator('[data-ad-rail] ins.adsbygoogle').count(), 0);
+      assert.equal(await page.evaluate(() => window.adsbygoogle.length), initialSlots);
+      // Exercise the one-sided fill on a new page with a fresh pair.
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      assert.equal(await requested(page), 3, 'New Home document has both original side slots');
       await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
       const before = await measure(page);
       const left = page.locator('[data-ad-rail="left"] ins.adsbygoogle');

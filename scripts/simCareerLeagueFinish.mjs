@@ -76,12 +76,12 @@ import { AWARD_GENERATIONS_ADDITIONS, inverseAwardGenerations } from './lib/care
 /* Round 1327: the event deck draws on a keyed stream and the paper picks by weight, which moves every seeded
    career from its first deck or paper on. Both historical bundles take that out first, the newest change first:
    scripts/lib/careerDeckFair1327.mjs. */
-import { inverseDeckFair, deckFairPatches, DECK_FAIR_ADDITIONS } from './lib/careerDeckFair1327.mjs';
+import { inverseDeckFair, DECK_FAIR_ADDITIONS } from './lib/careerDeckFair1327.mjs';
 /* Round 1329: the world truth round (the month award, the phone's world, the quiz, the International panel) comes
    off first, in front of Round 1327, in both historical bundles: scripts/lib/careerWorldTruth1329.mjs. */
 import { inverseWorldTruth, worldTruthPatches, worldTruthOutPlugin, worldTruthReceiptProblem } from './lib/careerWorldTruth1329.mjs';
 /* Round 1334: the soccer deck's three engine lines come out first, in front of Round 1329 (scripts/lib/careerSoccerDeck1334.mjs), every row once, in order. */
-import { inverseSoccerDeck, soccerDeckPatches, soccerDeckReceiptProblem } from './lib/careerSoccerDeck1334.mjs';
+import { inverseSoccerDeck, soccerDeckReceiptProblem } from './lib/careerSoccerDeck1334.mjs';
 /* Release BF (Round BFH): the Soccer Career life chain (Rounds 1350 to 1363) deals more Life cards and holds some
    choices over a reload, so every historical career parts from its recording (the join's rBFg-gA: 16 careers moved,
    16 draw vectors differ). Its three changed engine inputs are read as at Release BE's head 4ae7a534 in the attributed
@@ -152,6 +152,7 @@ const backToSrc = rel => path.posix.join(lib, rel);
 const relocate = (src, keep = '') => src
   .replace(/from (['"])(\.\.?\/[A-Za-z0-9_./-]+)\1/g, (m, q, rel) => rel === `./${keep}` ? m : `from ${q}${backToSrc(rel)}${q}`)
   .replace(/import\((['"])(\.\.?\/[A-Za-z0-9_./-]+)\1\)/g, (m, q, rel) => rel === `./${keep}` ? m : `import(${q}${backToSrc(rel)}${q})`);
+let authoredEngine = fs.readFileSync(`${ROOT}/src/lib/soccerCareerEngine.ts`, 'utf8');
 let enginePath = `${ROOT}/src/lib/soccerCareerEngine.ts`;
 if (CONTROL === 'notitle') {
   const league = mutate('soccerCareerLeague.ts', 'if (input.leagueTitle) return { leagueFinish: 1', 'if (false) return { leagueFinish: 1');
@@ -166,6 +167,7 @@ if (CONTROL === 'notitle') {
 } else if (CONTROL === 'eliteblind') {
   const engine = mutate('soccerCareerEngine.ts', 'const isElite = eliteInYear(ELITE_CLUBS, state.currentClub, seasonYear);', 'const isElite = ELITE_CLUBS.includes(state.currentClub);');
   enginePath = path.join(WORK, 'soccerCareerEngine.ts');
+  authoredEngine = engine;
   fs.writeFileSync(enginePath, relocate(engine));
 }
 
@@ -204,8 +206,8 @@ function wheelOutPlugin() {
     });
   } };
 }
-/* Round 1327's rows come off first. A control's copy of the engine has its imports pointed back at src/lib
-   (relocate), so the rows are read through the same relocation as the copy they are applied to. */
+// Run each inverse before relocating imports. A copied engine must still
+// carry the selected fault, including the league import for a league fault.
 /* Round 1329: the files of the eighth inverse that no other plugin of a historical bundle loads, and the receipt of
    the both out bundle's own loader. */
 const WORLD_TRUTH_REST = ['src/lib/soccerArcade.ts', 'src/components/soccer-career/InternationalPanel.tsx'];
@@ -214,29 +216,22 @@ const bothSoccerDeck = [];
 function deckFairOut(text) {
   const copied = enginePath !== `${ROOT}/src/lib/soccerCareerEngine.ts`;
   const keep = CONTROL === 'stream' || CONTROL === 'notitle' ? 'soccerCareerLeague' : '';
-  let out = text;
-  for (const row of soccerDeckPatches()) {
-    const from = copied ? relocate(row.from, keep) : row.from, to = copied ? relocate(row.to, keep) : row.to;
-    assert.equal(out.split(from).length, 2, `${row.id} of Round 1334's inverse is in the engine exactly once at its turn`);
-    out = out.replace(from, () => to);
-  }
-  for (const row of worldTruthPatches().filter(r => r.file === ENGINE_REL)) {
-    const from = copied ? relocate(row.from, keep) : row.from, to = copied ? relocate(row.to, keep) : row.to;
-    assert.equal(out.split(from).length, 2, `${row.id} of Round 1329's inverse is in the engine exactly once at its turn`);
-    out = out.replace(from, () => to);
-    proof.worldTruthAttribution.push({ addition: row.addition, file: ENGINE_REL, bundle: 'attributed' });
-  }
-  for (const row of deckFairPatches()) {
-    const from = copied ? relocate(row.from, keep) : row.from, to = copied ? relocate(row.to, keep) : row.to;
-    assert.equal(out.split(from).length, 2, `${row.id} of Round 1327's inverse is in the engine exactly once at its turn`);
-    out = out.replace(from, () => to);
-    proof.deckFairAttribution.push({ addition: row.addition, file: ENGINE_REL, bundle: 'attributed' });
-  }
-  return out;
+  const deck = [], world = [], fair = [];
+  const out = inverseDeckFair(ENGINE_REL, inverseWorldTruth(ENGINE_REL,
+    inverseSoccerDeck(ENGINE_REL, text, deck), world), fair);
+  assert.equal(soccerDeckReceiptProblem(deck), '', 'All Round 1334 engine edits applied exactly once');
+  assert.deepEqual(world.map(row => row.addition), worldTruthPatches().filter(row => row.file === ENGINE_REL).map(row => row.addition));
+  assert.deepEqual(fair.map(row => row.addition), DECK_FAIR_ADDITIONS);
+  proof.worldTruthAttribution.push(...world.map(row => ({ ...row, bundle: 'attributed' })));
+  proof.deckFairAttribution.push(...fair.map(row => ({ ...row, bundle: 'attributed' })));
+  return copied ? relocate(out, keep) : out;
 }
 async function attributionEngine() {
   const before = fs.readFileSync(enginePath, 'utf8').replaceAll('\r\n', '\n');
-  const attributed = inverseCareerStoryRole(inverseCareerDevelopment(inverseAwardGenerations(ENGINE_REL, deckFairOut(before), proof.awardGenerationsAttribution), proof.attribution), proof.storyRoleAttribution);
+  const raw = authoredEngine.replaceAll('\r\n', '\n');
+  const keep = CONTROL === 'stream' || CONTROL === 'notitle' ? 'soccerCareerLeague' : '';
+  assert.equal(before, enginePath === `${ROOT}/src/lib/soccerCareerEngine.ts` ? raw : relocate(raw, keep));
+  const attributed = inverseCareerStoryRole(inverseCareerDevelopment(inverseAwardGenerations(ENGINE_REL, deckFairOut(raw), proof.awardGenerationsAttribution), proof.attribution), proof.storyRoleAttribution);
   assert.notEqual(attributed, before, 'Historical attribution changes its copied engine');
   assert.equal(proof.awardGenerationsAttribution.length, AWARD_GENERATIONS_ADDITIONS.length, 'The copied engine had the award generations of Rounds 1280 to 1282 and 1318 taken out, once for each row');
   const file = path.join(WORK, 'attributedEngine.ts'), entry = path.join(WORK, 'attributedEntry.mjs'), out = path.join(WORK, 'attributedBundle.mjs'), veteranOut = [], worldTruthOut = [];

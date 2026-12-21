@@ -63,7 +63,9 @@ if (process.argv.includes('--prepare-assets-only')) {
       const newspaper = E.repairCareer(E.advanceProSeason(clone(playing), E.FALLBACK_CLUBS));
       attempts.push({ attempt, before, after: { seed, draws }, initial, youth, offer, playing, newspaper });
       if (newspaper.phase !== 'newspaper' || !newspaper.pendingSummary || !newspaper.pendingNews.length) continue;
-      const beforeDismiss = { seed, draws }, input = clone(newspaper);
+      // Structured cloning retains optional own properties whose value is
+      // undefined. Verify the in-memory object and the persisted form.
+      const beforeDismiss = { seed, draws }, input = structuredClone(newspaper);
       const summary = E.dismissNewspaper(input);
       assert.deepEqual(input, newspaper, 'Summary oracle does not mutate the saved input');
       assert.deepEqual({ seed, draws }, beforeDismiss, 'Actual Continue consumes no engine RNG');
@@ -71,7 +73,8 @@ if (process.argv.includes('--prepare-assets-only')) {
       fixtures = { playing, newspaper, summary, selectedAttempt: attempt, engineSha256: sha(built.outputFiles[0].contents), dismissalRngBefore: beforeDismiss, dismissalRngAfter: { seed, draws } };
       for (const state of [playing, newspaper, summary]) {
         assert(E.isSoccerCareerSave(state));
-        assert.deepEqual(E.repairCareer(clone(state)), state, 'Actual load repair leaves generated fixture unchanged');
+        assert.deepEqual(E.repairCareer(structuredClone(state)), state, 'Actual load repair leaves generated fixture unchanged');
+        assert.deepEqual(E.repairCareer(clone(state)), clone(state), 'Loading the saved JSON preserves all persisted fields');
       }
       const strings = [];
       const visit = value => { if (typeof value === 'string') strings.push(value); else if (value && typeof value === 'object') Object.values(value).forEach(visit); };
@@ -110,6 +113,11 @@ if (process.argv.includes('--prepare-assets-only')) {
 }
 
 const fixtures = JSON.parse(fs.readFileSync(path.join(OUT, 'fixtures.json')));
+const unversioned = structuredClone(fixtures);
+for (const phase of ['playing', 'newspaper', 'summary']) {
+  assert(!Object.hasOwn(unversioned[phase], 'saveVersion'));
+  fixtures[phase] = { ...unversioned[phase], saveVersion: 1 };
+}
 assert.deepEqual(JSON.parse(fs.readFileSync(path.join(OUT, 'preparation.json'))).sourceAfter, sourceBefore, 'Fixture generation and native run use identical actual source');
 assert.equal(fileSha(path.join(OUT, 'independent-engine.mjs')), fixtures.engineSha256);
 assert.deepEqual(JSON.parse(fs.readFileSync(path.join(CACHE, 'shipped-fonts.json'))), shippedFontSources());
@@ -164,7 +172,7 @@ try {
     await new Promise((resolve, reject) => { const timer = setTimeout(() => reject(new Error('Owned server startup timeout')), 15000); server.once('error', reject); server.once('exit', code => reject(new Error(`Owned server exited ${code}`))); server.stdout.on('data', bytes => { if (String(bytes).includes('host-like server:')) { clearTimeout(timer); resolve(); } }); });
     for (const profile of profiles) for (const scene of ['playing', 'newspaper']) {
       const row = { arm, profile, scene, observations: [], requests: [], sockets: [], errors: [], checks: [], transitions: [] }; report.cases.push(row); persist();
-      const context = await browser.newContext({ viewport: { width: profile.width, height: profile.height }, hasTouch: profile.touch, isMobile: profile.touch, deviceScaleFactor: 1, reducedMotion: 'reduce', colorScheme: 'dark', serviceWorkers: 'block', storageState: { cookies: [], origins: [{ origin: base, localStorage: Object.entries({ ...baselineStorage, [SAVE]: JSON.stringify(fixtures[scene]) }).map(([name, value]) => ({ name, value })) }] } });
+      const context = await browser.newContext({ viewport: { width: profile.width, height: profile.height }, hasTouch: profile.touch, isMobile: profile.touch, deviceScaleFactor: 1, reducedMotion: 'reduce', colorScheme: 'dark', serviceWorkers: 'block', storageState: { cookies: [], origins: [{ origin: base, localStorage: Object.entries({ ...baselineStorage, [SAVE]: JSON.stringify(unversioned[scene]) }).map(([name, value]) => ({ name, value })) }] } });
       contexts.add(context);
       const pending = new Set();
       await context.routeWebSocket('**/*', route => {
