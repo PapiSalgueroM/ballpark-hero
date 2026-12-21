@@ -169,8 +169,8 @@ try {
       }
     };
     try {
-      await page.goto(`${BASE}${result.route}`, { waitUntil: 'domcontentloaded' });
-      const begin = page.getByRole('button', { name: 'Play your road to the draft', exact: true });
+      await page.goto(`${BASE}${result.route}`, { waitUntil: 'load' });
+      const begin = page.locator('[data-career-prospect-entry]').getByRole('button', { name: 'Play your road to the draft', exact: true });
       await begin.waitFor(); await page.evaluate(() => document.fonts.ready);
       await page.getByRole('textbox', { name: 'Your player name', exact: true }).fill('Native Prospect');
       await activate(begin, touch);
@@ -247,7 +247,7 @@ try {
       assert((await archive.innerText()).includes(`rated ${outcome.ratingAfter}`), 'The archive lost the earned entry rating');
       await inspect('scout-archive');
       assert.equal(await readSave(page, sport.saveKey), before, 'Viewing the scout archive changed the career save');
-      await page.reload({ waitUntil: 'domcontentloaded' }); await play.waitFor();
+      await page.reload({ waitUntil: 'load' }); await play.waitFor();
       assert.equal(await readSave(page, sport.saveKey), before, 'Pro-career reload changed its save');
       const firstYear = expected.c.year, entryRating = expected.c.ovr;
       const advanced = structuredClone(expected.c);

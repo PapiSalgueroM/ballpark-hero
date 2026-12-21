@@ -17,13 +17,27 @@ Run `python3 scripts/sportStatus.py --check` each batch. The [count](scripts/spo
 
 Verified requires all eleven section 34.6 checks, including release evidence for the actual report. Soccer must also meet chapter 19 and sections 34.2 through 34.4. Basketball needs chapter 22 and X035 through X041. Pro football needs chapter 20 and X042 through X049. College football needs chapter 21 and X050 through X053.
 
-**Next action** Read the new GitHub jobs by commit. Complete the remaining downstream US branch comparisons with the recorded coaching panel and original extension rule in a disposable copy. Check the individual Hall of Fame results because the hosted summary retained only the green NHL tail. Trace the first remaining historical Soccer Career differences in the unabridged season and draw pairs.
+**Next action** Check both PR heads in Actions, starting with the original US board replay and Soccer Offer Review. Trace the first Cremonese 1991-92 league mismatch against the independent ledger. Compare every field of the first current inactive season against the retained pair. Keep the original US recording while testing current one-year signings and the remaining changes within each screen. Soccer stays first after CI.
 
 ## Hosted CI repair
 
 See the [workflow and job inventory](docs/HOSTED-CI.md) and the [US career replay investigation](docs/US-CAREER-REPLAY.md). The original reference remains in force. Both branches still have failing checks. Counts above are unchanged.
 
+### Latest local checks
+
+- [x] The [three historical soccer suites](scripts/qa/compareSoccerHistory.mjs) matched 378 full state and random draw pairs across 25 groups. All 19 deliberate faults fired. This diagnostic uses the recorded league inputs and is separate from the failing current inactive-season comparisons.
+- [x] Classified the first markup change on each of the 1,715 changed US screens in the controlled replay. The historical source reproduced the fixture again. Later differences on those screens and the current one-year decisions remain open.
+- [x] Fixed the substitute list when a fit goalkeeper is on the bench. The full tactics run passed, including 1,122 lineup checks. The manager decision simulation passed 2,212 answers. All 24 original appeal comparisons and three generated-position pairs matched. The six historical differences were reproduced and 20 deliberately broken copies failed.
+- [x] The original hosted signing log contained the single signed career and a separate time receipt. Verified the exact save, order, visit, clock and receipt against that evidence. Six corrupted logs failed. The current end-to-end route and all league checks still need hosted confirmation.
+- [x] All 62 career, event and scrolling tests passed in one career-branch run with the original deadlines. All four native event and boxing-save journeys passed, with seven effective controls. This is a clipping fix only. No feature scope was added.
+- [ ] Require both PR 222 controls and current Soccer Results Layout checks to run in Actions. Both updated utility and history copies compiled on both branches and rejected missing or duplicate anchors. Also require all six prospect journeys with no cancelled local asset requests after reload.
+
+### Previous checks and outstanding comparisons
+
 - [x] Replayed all 5,518 historical observations on the identified recording source. Isolated the first changed fields in NFL 10, NBA 20, MLB 10 and NHL 12. The same gameplay draws produced new championship and playoff records. The current replay still differs later in the career.
+- [x] With the historical coaching panel and one-year eligibility rule in a disposable control, every phase, season count and game draw count matched across all 80 walks. The full saves still differed at 3,395 observations. No new reference was accepted.
+- [x] Reran Manager meters on the current code. The 47 seasons contained 1,401 calendar entries, 503 answers and 25 sackings. All 25 occurred exactly at zero confidence. The separate world continuity check still fails on inactive careers, constructors and unseeded projections.
+- [ ] Confirm hosted press, transfer and talk proofs on the exact historical source and current game. The source checks ran locally. A 403 at the Ubuntu 26.04 package repository blocked the hosted International Return browser installation. The three affected Soccer Career jobs now target Ubuntu 24.04.
 - [x] The current walker confirms real signings, ignores hidden choices and checks save ownership. All four feedback-branch paths reached two retirements and 24 seasons. The new signing and headline tests ran with the existing five-second test limit. All 75 focused assertions passed together.
 - [x] Exercised 16 saved-season journeys and six prospect routes on local builds. Checked the actual shipped font files and rejected a wrong family, MIME, hash or weight. All 71 ordered historical engine edits and 11 feed edits reproduced the earlier outputs byte for byte for both c176be815 and 6d109b351 on both branches. Broken and duplicate anchors still fail.
 - [x] The save runner now writes full evidence to the test output directory. The healthy run kept all 277 comparisons identical to the earlier output across 53 tests, without sending several megabytes over the Vitest reporter connection. All 26 deliberate faults failed at their intended assertions. All 5,682 source and fixture entries held.

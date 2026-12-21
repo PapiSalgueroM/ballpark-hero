@@ -52,7 +52,7 @@ save();
 const { build } = await import('esbuild');
 const { chromium } = await import('./lib/playwrightLoader.mjs');
 const baselineFile = path.join(OUT, 'independent-engine.mjs');
-const built = await build({ absWorkingDir: ROOT, stdin: { contents: `export { initCareer, advanceYouthYear, acceptOffer, generateContractOffers, repairCareer, nextSeasonYear, formatWage, FALLBACK_CLUBS } from './src/lib/soccerCareerEngine'; export { depthChart, GROUP_LABEL } from './src/lib/soccerClubSquad'; export { isSoccerCareerSave } from './src/lib/soccerCareerSave';`, resolveDir: ROOT }, bundle: true, write: false, format: 'esm', platform: 'node', metafile: true, alias: { '@': path.join(ROOT, 'src') }, logLevel: 'silent' });
+const built = await build({ absWorkingDir: ROOT, stdin: { contents: `export { initCareer, advanceYouthYear, acceptOffer, generateContractOffers, repairCareer, nextSeasonYear, formatWage, FALLBACK_CLUBS } from './src/lib/soccerCareerEngine'; export { depthChart, GROUP_LABEL } from './src/lib/soccerClubSquad'; export { isSoccerCareerSave } from './src/lib/soccerCareerSave'; export { soccerCareerReceiptKey, readSoccerCareerReceipt, startCareerVisit } from './src/lib/soccerCareerSaveReceipt';`, resolveDir: ROOT }, bundle: true, write: false, format: 'esm', platform: 'node', metafile: true, alias: { '@': path.join(ROOT, 'src') }, logLevel: 'silent' });
 fs.writeFileSync(baselineFile, built.outputFiles[0].contents);
 writeJSON('independent-engine-metafile.json', built.metafile);
 function oracleEnvironment(initial = { seed: 1082, draws: 0 }) {
@@ -434,9 +434,23 @@ try {
     assert.equal(await page.locator('[data-sonner-toast]').filter({ hasText: `Signed with ${fixture.offer.club.name}!` }).count(), 1, 'One signature produces one actual handler toast');
     const after = await stage('signed');
     assert.deepEqual(JSON.parse(after.storage[SAVE_KEY]), signed, 'One actual page signature equals the complete independent engine outcome');
-    const signatureWrites = after.writes.slice(start.writes.length);
+    const receiptKey = engine.soccerCareerReceiptKey(SAVE_KEY);
+    const writes = after.writes.slice(start.writes.length);
+    const signatureWrites = writes.filter(write => write.key !== receiptKey);
     assert.equal(signatureWrites.length, 1, 'Exactly one persistent write for the actual signature');
     assert.equal(signatureWrites[0].key, SAVE_KEY); assert.equal(signatureWrites[0].method, 'setItem');
+    // The signature commits exactly one career followed by one receipt.
+    // Require the complete ordered log so a second receipt cannot hide.
+    const bytes = after.storage[SAVE_KEY];
+    assert.deepEqual(writes, [
+      { method: 'setItem', key: SAVE_KEY, value: bytes },
+      { method: 'setItem', key: receiptKey, value: after.storage[receiptKey] },
+    ]);
+    const receipt = engine.readSoccerCareerReceipt({ getItem: key => after.storage[key] }, SAVE_KEY, bytes);
+    const at = new Date(FROZEN_NOW).toISOString();
+    const visit = engine.startCareerVisit(before);
+    assert.deepEqual(receipt, { at, playedAt: at, favorite: false,
+      visit: { ...visit.before, clubChanged: visit.club !== signed.currentClub } });
     for (const [key, value] of Object.entries(protectedStorage)) assert.equal(after.storage[key], value, 'Signature does not write another career or scores');
     assert.equal(signed.events.filter(text => text.includes(`Signed with ${fixture.offer.club.name}`)).length, before.events.filter(text => text.includes(`Signed with ${fixture.offer.club.name}`)).length + 1);
     await picture('signed');

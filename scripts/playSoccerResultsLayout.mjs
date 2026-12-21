@@ -7,14 +7,25 @@ import os from 'node:os';
 import {createServer} from 'node:net';
 import {spawn} from 'node:child_process';
 import pw from './lib/playwrightLoader.mjs';
+import { captureShippedFonts } from './lib/captureShippedFonts.mjs';
 import { answerConsent, consentButton } from './lib/answerConsent.mjs';
 import {ROOT,BASE,OUT,NOW,KEY,copy,sha,git,held,oracleBundle,prepare,originalLayout} from './qa/soccerResultsLayout.mjs';
 assert(process.env.CI,'Results layout browser proof is remote-only');fs.mkdirSync(OUT,{recursive:true});const out=path.join(OUT,'native');fs.mkdirSync(out,{recursive:true});
 const files=['src/pages/SoccerCareer.tsx','src/components/soccer-career/InternationalPanel.tsx','src/components/soccer-career/PhonePanel.tsx','src/components/soccer-career/TrainingPanel.tsx','src/lib/soccerCareerEngine.ts','src/lib/soccerCareerCup.ts','scripts/playSoccerResultsLayout.mjs','scripts/qa/soccerResultsLayout.mjs','package.json','package-lock.json'],sourceBefore=held(files);
-const engineOriginal=git('show',BASE+':src/lib/soccerCareerEngine.ts').replaceAll('\r\n','\n'),engineCurrent=fs.readFileSync('src/lib/soccerCareerEngine.ts','utf8').replaceAll('\r\n','\n').trim();assert.equal(engineCurrent,engineOriginal,'Engine is exactly the unchanged original base');
+// Release AW changed the layout kit's base. Verify its recorded engine
+// pair too, independently of both PR 222 and the live gameplay assertions.
+const layoutRevision = '501249d695a647d7c73b6f6c3cab0361960a6ba7';
+assert.equal(git('rev-parse', layoutRevision + '^{tree}'), 'ecdd5c33e1c6c63d1ef2cedbd0044d55226e4302');
+const engineFile = 'src/lib/soccerCareerEngine.ts';
+const readEngine = ref => git('show', ref + ':' + engineFile).replaceAll('\r\n', '\n');
+const engineOriginal = readEngine(BASE);
+const engineCurrent = readEngine(layoutRevision);
+assert.equal(engineCurrent,engineOriginal,'Engine is exactly the unchanged original base');
+const productionEngine = fs.readFileSync(engineFile, 'utf8').replaceAll('\r\n', '\n').trim();
+assert.equal(productionEngine, readEngine('HEAD'), 'The shipped engine is exactly the checked out engine');
 const nodeBundle=await oracleBundle(),fixtures=prepare(nodeBundle.value),browserBundle=await oracleBundle(true);
 const fontManifest=JSON.parse(fs.readFileSync(path.join(process.env.FREE_KICK_FONT_CACHE,'manifest.json'),'utf8')),fonts=new Map();for(const item of fontManifest){const body=fs.readFileSync(path.join(process.env.FREE_KICK_FONT_CACHE,item.file));assert.equal(sha(body),item.sha256);fonts.set(item.url,{body,contentType:item.contentType});}
-const report={head:git('rev-parse','HEAD'),tree:git('rev-parse','HEAD^{tree}'),base:BASE,sourceBefore,engineOriginalSha256:sha(engineOriginal),oracleLoaded:nodeBundle.loaded,browserOracleLoaded:browserBundle.loaded,fontManifest,cases:[],controls:[],observationControls:[],checks:0,forwarded:0,bootstrapSources:[],limits:['History Back remains an existing32px control, result Continue remains40px. No44px claim is made for these unchanged controls.','Training previously lacks opener-focus restoration. Actual open/read/close/save/body outcomes are recorded without claiming a focus repair.','World Cup and transfer-window layouts are authentic engine continuation saves, prepared through actual handlers; the newspaper-to-summary Continue is clicked in the actual route.','No release, publication, database or whole-repository acceptance.']};
+const report={head:git('rev-parse','HEAD'),tree:git('rev-parse','HEAD^{tree}'),base:BASE,sourceBefore,engineOriginalSha256:sha(engineOriginal),layoutRevision,productionEngineSha256:sha(productionEngine),oracleLoaded:nodeBundle.loaded,browserOracleLoaded:browserBundle.loaded,fontManifest,cases:[],controls:[],observationControls:[],checks:0,forwarded:0,bootstrapSources:[],limits:['History Back remains an existing32px control, result Continue remains40px. No44px claim is made for these unchanged controls.','Training previously lacks opener-focus restoration. Actual open/read/close/save/body outcomes are recorded without claiming a focus repair.','World Cup and transfer-window layouts are authentic engine continuation saves, prepared through actual handlers; the newspaper-to-summary Continue is clicked in the actual route.','No release, publication, database or whole-repository acceptance.']};
 function diff(a,b,p='$'){if(JSON.stringify(a)===JSON.stringify(b))return[];if(!a||!b||typeof a!=='object'||typeof b!=='object')return[{path:p,expected:a,actual:b}];return[...new Set([...Object.keys(a),...Object.keys(b)])].flatMap(k=>diff(a[k],b[k],p+'.'+k));}
 const layoutFailures=v=>[...(Math.abs(v.viewport.inner.width-v.viewport.requested.width)>1||Math.abs(v.viewport.inner.height-v.viewport.requested.height)>1||Math.abs(v.viewport.client.width-v.viewport.requested.width)>1||Math.abs(v.viewport.client.height-v.viewport.requested.height)>1||(v.viewport.visual&&(Math.abs(v.viewport.visual.scale-1)>.01||Math.abs(v.viewport.visual.width-v.viewport.requested.width)>1||Math.abs(v.viewport.visual.height-v.viewport.requested.height)>1))?['viewport-scale']:[]),...(v.overflow?['overflow']:[]),...(v.stableFrames<4||v.finiteAnimations||v.fonts!=='loaded'||v.fontFaces.some(f=>f.status==='error')?['readiness']:[]),...(v.required.some(c=>!c.inside||!c.painted)?['painted-target']:[]),...(v.required.some(c=>c.touchFloor>0&&(c.width<c.touchFloor-.5||c.height<c.touchFloor-.5))?['touch-size']:[])];
 const saveFailures=v=>v.actualBytes!==v.expectedBytes?['whole-save']:[],vectorFailures=v=>JSON.stringify(v.actual)!==JSON.stringify(v.expected)?['vector']:[];
@@ -27,6 +38,7 @@ try{
   const port=await new Promise((resolve,reject)=>{const s=createServer();s.once('error',reject);s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>resolve(p));});}),base='http://127.0.0.1:'+port,host=spawn(process.execPath,['scripts/lib/hostLikeServer.mjs',mode.dir,String(port)],{stdio:['ignore','pipe','pipe']});
   await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Host startup timeout')),15000);host.stdout.on('data',v=>{if(String(v).includes('host-like server:')){clearTimeout(timer);resolve();}});host.once('error',reject);host.once('exit',v=>reject(Error('Host exited '+v)));});
   const context=await browser.newContext({viewport:{width:mode.width,height},hasTouch:mode.width<1000,isMobile:mode.width<1000}),page=await context.newPage(),oc=await browser.newContext(),oracle=await oc.newPage();
+  const shippedFonts = captureShippedFonts(page, base);
   await oc.route('**/*',r=>r.fulfill({status:200,contentType:'text/html',body:'<!doctype html><html><body>Unchanged Chromium engine oracle</body></html>'}));await oracle.goto(base+'/oracle');await oracle.addScriptTag({content:browserBundle.value});
   const save=(name,v)=>{const file=id+'-'+name+'.json';fs.writeFileSync(path.join(out,file),JSON.stringify(v,null,2));return file;};
   const check=(ok,label,group='unchanged')=>{row.checks.push({ok:!!ok,label,group});report.checks++;};
@@ -107,7 +119,8 @@ try{
      ['viewport',layout,layoutFailures,v=>{v.viewport.inner.width+=12;v.viewport.inner.height+=12;v.viewport.visual.scale=1.1;},'viewport-scale']
     ]){const baseline=copy(observed),fault=copy(observed);assert.deepEqual(predicate(baseline),[]);mutate(fault);assert.notEqual(JSON.stringify(fault),JSON.stringify(baseline));const failures=predicate(fault);assert.deepEqual(failures,[label]);const restored=copy(baseline);assert.deepEqual(restored,observed);assert.deepEqual(predicate(restored),[]);assert.equal(await bytes(),heldBytes);report.observationControls.push({id,changed:true,restored:true,failures,expectedFailures:[label],file:save('observation-'+id,{baseline,fault,restored,scope:'Copied actual observation detector, not a served product source fault',beforeBytes:heldBytes,afterBytes:await bytes()})});}
    }
-   check(row.errors.length===0&&row.assetErrors.length===0,'No page or owned asset exception');check(row.fontsUsed.length>0,'Actual loaded cached fonts used');
+   check(row.errors.length===0&&row.assetErrors.length===0,'No page or owned asset exception');row.shippedFonts = await shippedFonts();
+   check(row.shippedFonts.length >= 2,'Actual shipped fonts used');
    if(mode.id==='original-utilities')check(row.phaseLayouts.some(v=>!v.disjoint||!v.painted),'Original utility dock really intersects saved result text or Continue');
    const failedGroups=[...new Set(row.checks.filter(v=>!v.ok).map(v=>v.group))];row.failedGroups=failedGroups;
    if(mode.id==='current'){assert.deepEqual(failedGroups,[],'Healthy actual route outcomes all pass');row.ok=true;}

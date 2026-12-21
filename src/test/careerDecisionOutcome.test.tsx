@@ -27,6 +27,21 @@ const rows = () => [...document.querySelectorAll('[data-decision-change]')].map(
   before: el.querySelector('[data-change-before]')?.textContent, after: el.querySelector('[data-change-after]')?.textContent,
   delta: el.querySelector('[data-change-delta]')?.textContent ?? null,
 }));
+// The career hub contains the full player editor and navigation. Find the
+// season button by its visible label, then check the button itself.
+function playButton() {
+  const name = /^Play the \d+ season$/;
+  const play = screen.getByText(name, { selector: 'button' });
+  expect(play).toHaveRole('button');
+  expect(play).toHaveAccessibleName(name);
+  expect(play).toBeVisible();
+  return play;
+}
+function continueDecision() {
+  const outcome = document.querySelector<HTMLElement>('[data-career-decision-outcome]');
+  expect(outcome).not.toBeNull();
+  return within(outcome!).getByRole('button', { name: 'Continue' });
+}
 function click(name: string | RegExp) {
   const button = screen.queryByRole('button', { name });
   expect(button, `Action ${name} exists`).not.toBeNull(); fireEvent.click(button!);
@@ -50,7 +65,7 @@ function mountEvent(slug: string, id = 'training', edit?: (c: UsCareerCore) => v
   localStorage.setItem(sport.saveKey, decisionSave(initial));
   localStorage.setItem('decision-unrelated-save', 'held bytes');
   const view = render(<MemoryRouter><UsCareerBoard sport={sport} /></MemoryRouter>);
-  click(/^Play the \d+ season$/); dismissSeason();
+  fireEvent.click(playButton()); dismissSeason();
   const before = read(slug);
   expect(before.phase).toBe('event'); expect(before.c.seasons).toHaveLength(1);
   const expected = (index: number) => {
@@ -98,7 +113,7 @@ describe('ordinary career decision outcomes', () => {
     const mounted = render(<MemoryRouter><UsCareerBoard sport={sport} /></MemoryRouter>);
     const setupTape = [...fixture.tape];
     vi.mocked(Math.random).mockClear().mockImplementation(() => setupTape.shift() ?? .5);
-    click(/^Play the \d+ season$/); dismissSeason();
+    fireEvent.click(playButton()); dismissSeason();
     expect(document.querySelector('[data-career-decision-event]')?.getAttribute('data-career-decision-event')).toBe(fixture.eventId);
     expect(localStorage.getItem(sport.saveKey)).toBe(fixture.pendingBytes);
     expect(read('nba').c.seasons.map((row: { championTeam?: string }) => row.championTeam))
@@ -117,14 +132,14 @@ describe('ordinary career decision outcomes', () => {
     expect(localStorage.getItem(sport.saveKey)).toBe(fixture.appliedBytes);
     expect(writes.mock.calls.filter(([key]) => key === sport.saveKey)).toHaveLength(1);
     const appliedWrites = [...writes.mock.calls];
-    const next = screen.getByRole('button', { name: 'Continue' });
+    const next = continueDecision();
     act(() => { next.click(); next.click(); });
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Play the \d+ season$/ }));
+    expect(document.activeElement).toBe(playButton());
     expect(localStorage.getItem(sport.saveKey)).toBe(fixture.appliedBytes);
     expect(writes.mock.calls).toEqual(appliedWrites); expect(Math.random).toHaveBeenCalledTimes(3);
     mounted.unmount();
     const restored = render(<MemoryRouter><UsCareerBoard sport={sport} /></MemoryRouter>);
-    expect(screen.queryByRole('button', { name: /^Play the \d+ season$/ })).not.toBeNull();
+    expect(playButton()).not.toBeNull();
     expect(document.querySelector('[data-career-decision-outcome], [data-career-decision-event]')).toBeNull();
     expect(read('nba')).toEqual(JSON.parse(fixture.appliedBytes));
     expect(localStorage.getItem(sport.saveKey)).toBe(fixture.appliedBytes);
@@ -197,7 +212,7 @@ describe('ordinary career decision outcomes', () => {
     expect(Math.random).toHaveBeenCalledTimes(expected.draws);
     expect(writes.mock.calls.filter(([key]) => key === mounted.sport.saveKey)).toHaveLength(1);
     expect(read('nba')).toEqual(expected.save);
-    click('Continue'); click(/^Play the \d+ season$/); dismissSeason();
+    click('Continue'); fireEvent.click(playButton()); dismissSeason();
     const nextBefore = read('nba'), nextCareer = copyCareer(nextBefore.c), tape = [.1, .9];
     const referenceRng = vi.fn(() => tape.shift() ?? .5);
     mounted.event.options[0].apply(nextCareer, referenceRng);
@@ -221,10 +236,10 @@ describe('ordinary career decision outcomes', () => {
       const bytes = localStorage.getItem(mounted.sport.saveKey), seasons = read(slug).c.seasons.length;
       const writes = vi.spyOn(Storage.prototype, 'setItem'), removes = vi.spyOn(Storage.prototype, 'removeItem');
       vi.mocked(Math.random).mockClear(); vi.mocked(recordActivity).mockClear();
-      const next = screen.getByRole('button', { name: 'Continue' });
+      const next = continueDecision();
       act(() => { next.click(); next.click(); });
       expect(document.querySelector('[data-career-decision-outcome]')).toBeNull();
-      const play = screen.queryByRole('button', { name: /^Play the \d+ season$/ });
+      const play = playButton();
       expect(play).not.toBeNull(); expect(document.activeElement).toBe(play);
       expect(localStorage.getItem(mounted.sport.saveKey)).toBe(bytes); expect(read(slug).c.seasons).toHaveLength(seasons);
       expect(Math.random).not.toHaveBeenCalled(); expect(writes).not.toHaveBeenCalled(); expect(removes).not.toHaveBeenCalled();
@@ -239,7 +254,7 @@ describe('ordinary career decision outcomes', () => {
       const bytes = localStorage.getItem(mounted.sport.saveKey); mounted.unmount();
       const writes = vi.spyOn(Storage.prototype, 'setItem');
       const view = render(<MemoryRouter><UsCareerBoard sport={mounted.sport} /></MemoryRouter>);
-      expect(screen.queryByRole('button', { name: /^Play the \d+ season$/ })).not.toBeNull();
+      expect(playButton()).not.toBeNull();
       expect(document.querySelector('[data-career-decision-outcome]')).toBeNull();
       expect(document.querySelector('[data-career-decision-event]')).toBeNull();
       expect(read(slug)).toEqual(expected.save); expect(localStorage.getItem(mounted.sport.saveKey)).toBe(bytes);
@@ -325,7 +340,7 @@ describe('ordinary career decision outcomes', () => {
       expect(applied.c.pendingRivalryChoice).toBeFalsy();
       const writes = vi.spyOn(Storage.prototype, 'setItem');
       click('Continue');
-      expect(screen.queryByRole('button', { name: /^Play the \d+ season$/ })).not.toBeNull();
+      expect(playButton()).not.toBeNull();
       // Only the acknowledged receipt may disappear. Keep the complete applied career.
       delete applied.c.pendingRivalryOutcome;
       const acknowledged = JSON.stringify(applied);
