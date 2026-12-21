@@ -42,6 +42,7 @@ import {
   freeAgencyCarry, restoreRivalInjuries, worldRatingHandover, snapshotRatingDeparture, PREMIER_LEAGUE_RIVAL_AVAILABILITY_2026_V1,
 } from '@/lib/clubManager';
 import type { WorldCompKey } from '@/lib/worldCompetition';
+import { readSaleApproach } from '@/lib/clubManagerBuyerFinder';
 import { returnAfterJob } from '@/lib/clubManagerReturnToPlay';
 import { settleTransferInstalments } from '@/lib/clubManagerTransferInstalments';
 import { closePlayingTimeAgreements } from '@/lib/clubManagerPlayingTimeAgreement';
@@ -781,7 +782,7 @@ export function targetWeekForDate(entryDates: CalDate[], week: number, date: Cal
   return target > week ? target : null;
 }
 
-export type SimHalt = 'window' | 'seasonOver' | 'sacked' | 'approach' | 'position-state-invalid' | 'ucl-registration-cover' | null;
+export type SimHalt = 'window' | 'seasonOver' | 'sacked' | 'approach' | 'sale-reply' | 'position-state-invalid' | 'ucl-registration-cover' | null;
 
 export interface SimRun {
   state: CareerState;
@@ -807,6 +808,7 @@ export function simToWeek(career: CareerState, targetWeek: number, opts?: { varR
   const target = Math.min(targetWeek, career.calendar.length);
   while (state.week < target) {
     const suitorBefore = state.approach?.club ?? null;
+    const awaitingBuyer = readSaleApproach(state)?.result === 'pending';
     const res = playNextEntry(state, { skipHalftime: true, untilWeek: target, ...(opts?.varReviews ? { varReviews: opts.varReviews } : {}) });
     if (res.blocked === 'position-state-invalid' || res.blocked === 'ucl-registration-cover') return { state: res.state, lastReport, halt: res.blocked };
     state = res.state;
@@ -815,6 +817,10 @@ export function simToWeek(career: CareerState, targetWeek: number, opts?: { varR
     if (res.kind === 'match' && res.report) lastReport = res.report;
     if (state.sacked) return { state, lastReport, halt: 'sacked' };
     if (state.approach && state.approach.club !== suitorBefore) return { state, lastReport, halt: 'approach' };
+    // Stop once on a requested response, while there's time to act on it.
+    // An ordinary weekly offer or a previously read reply never stops a run.
+    const reply = awaitingBuyer && readSaleApproach(state);
+    if (reply && reply.result !== 'pending' && reply.result !== 'cancelled') return { state, lastReport, halt: 'sale-reply' };
     if (res.kind === 'reached') break;
   }
   return { state, lastReport, halt: null };

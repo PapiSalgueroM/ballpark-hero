@@ -12,7 +12,7 @@ Of 361 August sections, 361 have detailed checks for all source text and 0 still
 
 **Implementation by action row**
 
-1,316 review · 109 partial · 11 local tests · 0 blocked · 0 verified live · 0 inapplicable
+1,312 review · 113 partial · 11 local tests · 0 blocked · 0 verified live · 0 inapplicable
 
 Unchecked entries need review. Local tests cover the cited behavior in a fixture. Partial work still has known gaps. Every grouped ID and check must pass before a shared result can be marked verified live. Historical grades never establish current behavior.
 
@@ -1049,7 +1049,7 @@ Check — Two same-day decisions are both surfaced in a stable order.
 - [ ] [X008.1](roadmap/december-index.txt#L694) Jump to today
 - [ ] [X008.2](roadmap/december-index.txt#L695) Skip to next start
 - [ ] [X008.3](roadmap/december-index.txt#L696) Stop on injury
-- [ ] [X008.4](roadmap/december-index.txt#L697) Stop on rival bid
+- [ ] [X008.4](roadmap/december-index.txt#L697) Stop on rival bid · [Partial](../src/lib/clubManagerCalendar.ts) — Fast-forward pauses once on the requested buyer response. A rival bid can arrive before that reply. The match report still opens, and Home leads to Sell to review the outcome. Automatic rival bids and the calendars of other sports need separate review.
 - [ ] [X008.5](roadmap/december-index.txt#L698) Stop on record chance
 - [ ] [X008.6](roadmap/december-index.txt#L699) Preview skipped events
 - [ ] [X008.8](roadmap/december-index.txt#L701) Resume after review
@@ -1082,11 +1082,11 @@ August [58 · Draft night presentation](MASTER-BUILD-SPEC-2026-08.md#L1910) · [
 
 ### D32 · Trade finder
 
-- [ ] [D32.1](roadmap/december-index.txt#L253) Shop a player or package · [August 59 L1941-1942](MASTER-BUILD-SPEC-2026-08.md#L1941-L1942) · [August 61 L1989](MASTER-BUILD-SPEC-2026-08.md#L1989) · [August 141 L3589-3593](MASTER-BUILD-SPEC-2026-08.md#L3589-L3593) · [August D34 L5272-5277](MASTER-BUILD-SPEC-2026-08.md#L5272-L5277)
-- [ ] [D32.2](roadmap/december-index.txt#L254) Ask what a target costs · [August 61 L1989](MASTER-BUILD-SPEC-2026-08.md#L1989)
+- [ ] [D32.1](roadmap/december-index.txt#L253) Shop a player or package · [August 59 L1941-1942](MASTER-BUILD-SPEC-2026-08.md#L1941-L1942) · [August 61 L1989](MASTER-BUILD-SPEC-2026-08.md#L1989) · [August 141 L3589-3593](MASTER-BUILD-SPEC-2026-08.md#L3589-L3593) · [August D34 L5272-5277](MASTER-BUILD-SPEC-2026-08.md#L5272-L5277) · [Partial](../src/test/clubManagerBuyerFinder.test.tsx) — Club Manager can shop one listed player to a chosen buyer each transfer week. The manager sees estimated interest, the price and net proceeds. A reply survives reload, can be refused and requires a separate decision before a sale. Multi-player packages, picks and other sports remain open.
+- [ ] [D32.2](roadmap/december-index.txt#L254) Ask what a target costs · [August 61 L1989](MASTER-BUILD-SPEC-2026-08.md#L1989) · [Partial](../src/lib/clubManager.ts) — In Club Manager the transfer approach quotes a selling fee, a rivalry floor for protected transfers and expected wage pressure. The sale finder gives the reverse view for a listed player. Asking about a complete trade package across other sports remains open.
 - [ ] [D32.3](roadmap/december-index.txt#L255) Lock protected assets · [August 61 L1989](MASTER-BUILD-SPEC-2026-08.md#L1989)
 - [ ] [D32.4](roadmap/december-index.txt#L256) Require a position back · [August 61 L1989](MASTER-BUILD-SPEC-2026-08.md#L1989)
-- [ ] [D32.5](roadmap/december-index.txt#L257) Compare legal packages · [August 59 L1941-1942](MASTER-BUILD-SPEC-2026-08.md#L1941-L1942) · [August 60 L1963-1963](MASTER-BUILD-SPEC-2026-08.md#L1963) · [August 61 L1989](MASTER-BUILD-SPEC-2026-08.md#L1989) · [August 141 L3589-3593](MASTER-BUILD-SPEC-2026-08.md#L3589-L3593)
+- [ ] [D32.5](roadmap/december-index.txt#L257) Compare legal packages · [August 59 L1941-1942](MASTER-BUILD-SPEC-2026-08.md#L1941-L1942) · [August 60 L1963-1963](MASTER-BUILD-SPEC-2026-08.md#L1963) · [August 61 L1989](MASTER-BUILD-SPEC-2026-08.md#L1989) · [August 141 L3589-3593](MASTER-BUILD-SPEC-2026-08.md#L3589-L3593) · [Partial](../src/components/club-manager/SaleBuyerFinder.tsx) — Compare three asking prices and named buyers for a listed player. A bid must fit the budget after other purchases and reservations, the foreign player limit, the squad floor and contract clauses. Multiple assets, draft rights and side-by-side trade packages are still open.
 - [ ] [D32.6](roadmap/december-index.txt#L258) Save a search alert · [August D126 L6741-6748](MASTER-BUILD-SPEC-2026-08.md#L6741-L6748)
 
 ### D33 · Trade desk

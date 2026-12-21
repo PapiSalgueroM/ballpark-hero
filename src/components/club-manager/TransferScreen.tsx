@@ -5,6 +5,8 @@ import { uclDepartureOutlook, uclTransferOutlook } from '@/lib/clubManagerUclReg
 import type { RecruitmentCommit, RecruitmentPick } from '@/lib/clubManagerRecruitment';
 import { clubPlayerSearch, type ClubSearchTarget } from '@/lib/clubPlayerSearch';
 import { PlayerSearchRecords } from './PlayerSearchRecords';
+import { SaleBuyerFinder, type OpenBuyerFinder, type SaleCommit } from './SaleBuyerFinder';
+import { readSaleApproach } from '@/lib/clubManagerBuyerFinder';
 import { playerRecords } from '@/lib/clubManagerPlayerRecords';
 import { usePlayerSearchReport } from './usePlayerSearchReport';
 import { cn } from '@/lib/utils';
@@ -77,6 +79,7 @@ const MARKET_PAGE_SIZE = 50;
 
 interface TransferScreenProps {
   initialSearch?: ClubSearchTarget | null;
+  initialSell?: boolean;
   onReviewArrivals?: () => void;
   career: CareerState;
   market: MarketPlayer[];
@@ -92,6 +95,7 @@ interface TransferScreenProps {
   onStartBuybackNegotiation?: (id: string) => void;
   /* Round 94: the transfer-status controls. */
   onSetStatus: (playerId: string, status: TransferStatus | null) => void;
+  onCommitSale?: SaleCommit;
   onLoanOut: (playerId: string) => void;
   onCommitLoanPlan?: (make: (c: CareerState) => CareerState | null) => boolean;
   onCommitRecruitment?: RecruitmentCommit;
@@ -130,9 +134,9 @@ const STATUS_META: Record<TransferStatus, { short: string; tint: string; blurb: 
 export function TransferScreen({
   career, market,
   onNegotiate, onOffer, onWalk, onDismissNegotiation, onClause, onLoan,
-  onAcceptBid, onRejectBid, onStartBuybackNegotiation, onSetStatus, onLoanOut,
+  onAcceptBid, onRejectBid, onStartBuybackNegotiation, onSetStatus, onCommitSale, onLoanOut,
   onProposeTerms, onBuyLoanee, onEndLoanEarly, onRecallLoanee, onSignFreeAgent,
-  deskNote, onClearNote, onCommitLoanPlan, onCommitRecruitment, initialSearch, onReviewArrivals,
+  deskNote, onClearNote, onCommitLoanPlan, onCommitRecruitment, initialSearch, initialSell, onReviewArrivals,
 }: TransferScreenProps) {
   /* Round 514: the money symbol follows the start option. Shadowing the
      import here is one line instead of a career argument on every call. */
@@ -143,7 +147,7 @@ export function TransferScreen({
   const [freeSearch, setFreeSearch] = useState(initialSearch?.mode === 'free' ? initialSearch.query : '');
   const [marketPage, setMarketPage] = useState(0);
   const queryField = useRef<HTMLInputElement>(null);
-  const [mode, setMode] = useState<'buy' | 'sell' | 'news' | 'free'>(initialSearch?.mode ?? 'buy');
+  const [mode, setMode] = useState<'buy' | 'sell' | 'news' | 'free'>(initialSell ? 'sell' : initialSearch?.mode ?? 'buy');
   const [shortlist, setShortlist] = useState<RecruitmentPick | null | false>(false);
   const shortlistOpener = useRef<HTMLButtonElement | null>(null);
   /* Release BS fix: a row's Save opens the board in place of the market list, so Back puts the
@@ -197,6 +201,13 @@ export function TransferScreen({
   const openingBuyback = useRef<string | null>(null);
   const sellingWithBuyback = useRef<string | null>(null);
   const sellTab = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (!initialSell) return;
+    sellTab.current?.focus({ preventScroll: true });
+    sellTab.current?.scrollIntoView?.({ block: 'center' });
+  }, [initialSell]);
+  const openBuyerFinder = useRef<OpenBuyerFinder>(null);
+  const saleContact = readSaleApproach(career);
   const termsHeading = useRef<HTMLSpanElement>(null);
   const buybackTermsId = neg?.status === 'open' && neg.phase === 'terms' ? neg.buybackId : undefined;
   const revealBuyback = buybackTermsId !== undefined && openingBuyback.current === buybackTermsId;
@@ -1234,6 +1245,7 @@ export function TransferScreen({
 
       {mode === 'sell' && (
         <div className="space-y-2">
+          {onCommitSale && <SaleBuyerFinder career={career} commit={onCommitSale} openRef={openBuyerFinder} />}
           {onCommitLoanPlan && (
             <Suspense fallback={<p className="text-xs text-muted-foreground">Opening loan plans...</p>}>
               <LoanPlanCard career={career} onCommit={onCommitLoanPlan} />
@@ -1371,8 +1383,13 @@ export function TransferScreen({
               </p>
               {sellable.map(p => {
                 const st = p.transferStatus;
-                const listedUpdate = st === 'listed' && (squadDepartureRefusal(career, p)
-                  ?? (windowOpen && bids.some(b => b.playerId === p.id) ? 'See Bids on the table above.' : noBidMessage));
+                const pending = saleContact?.playerId === p.id && saleContact.result === 'pending';
+                const refusal = st === 'listed' && squadDepartureRefusal(career, p);
+                const hasBid = windowOpen && bids.some(b => b.playerId === p.id);
+                const listedUpdate = st === 'listed' && (refusal || (hasBid ? 'See Bids on the table above.'
+                  : pending ? `Waiting for ${saleContact.buyer} to reply next transfer week.` : noBidMessage));
+                const canContact = onCommitSale && st === 'listed' && !refusal && !hasBid && windowOpen
+                  && (career.windowWeeksLeft ?? 0) > 1 && saleContact?.left !== career.windowWeeksLeft;
                 const pill =(key: TransferStatus, label: string) => (
                   <button
                     key={key}
@@ -1412,6 +1429,11 @@ export function TransferScreen({
                       <span className={cn('text-sm font-bold font-display', ratingTint(p.rating))}>{p.rating}</span>
                     </div>
                     {listedUpdate && <p className="mt-1 text-xs text-muted-foreground">{listedUpdate}</p>}
+                    {canContact && <button type="button" aria-label={`Find buyers for ${p.name}`}
+                      onClick={() => openBuyerFinder.current?.(p.id)}
+                      className="mt-1 min-h-11 rounded-md border border-primary/40 bg-primary/10 px-3 text-xs font-bold text-primary">
+                      Find buyers
+                    </button>}
                     {europeanPlaces && career.uclRegistration?.ids.includes(p.id) && <p className="mt-1 text-xs text-muted-foreground">{uclDepartureOutlook(career, p.id)}</p>}
                     <div className="flex items-center gap-1 mt-1.5 pl-11 flex-wrap">
                       {/* Round 506: a borrowed man is not for sale and cannot be

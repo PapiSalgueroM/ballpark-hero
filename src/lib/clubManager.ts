@@ -63,6 +63,7 @@ import { ALL_POSITIONS, eligiblePositions, FIT_PENALTY, gradeFit, type FitGrade 
 import { ownGoalRole, ownGoalTagged } from '@/lib/ownGoalRule';
 /* Round 1146: a roll keyed on a match (the quick sim coach's two minutes), never the seeded stream. */
 import { keyedRng } from '@/lib/keyedRng';
+import { askingFee, askingPrices, buyerInterest, buyerWillBid, readSaleApproach, type AskingPrice, type SaleApproach } from '@/lib/clubManagerBuyerFinder';
 import { bindReturn, departReturn, finishReturn, noteReturnTraining, returnAfterJob, returnCoachCue, type ReturnBook, type ReturnReceipt } from '@/lib/clubManagerReturnToPlay';
 /* Round 1510: the shared night of a participant and the one match cups. Pure modules: no cycle. */
 import { nightsDoneAt, placeNights, tickingWeeksDone, tickingWeeksIn } from '@/lib/worldNights';
@@ -3945,6 +3946,8 @@ export interface CareerState {
   negotiation?: Negotiation | null;
   /** Round 71: AI clubs bidding for my players this window. */
   incomingBids?: IncomingBid[];
+  /** One contact for the next weekly market update. Absent in older careers. */
+  saleApproach?: SaleApproach;
   /** Round 94: my players out on loan, returning at the end of the season. */
   loanedOut?: LoanOut[];
   /** Round 95: live standings for every league that is not mine, by league id. */
@@ -13981,7 +13984,90 @@ export function setTransferStatus(
   const bids = status === 'blocked'
     ? (career.incomingBids ?? []).filter(b => b.playerId !== playerId || b.clauseMet)
     : (career.incomingBids ?? []);
-  return { ...career, squad, incomingBids: bids };
+  const contact = readSaleApproach(career);
+  return { ...career, squad, incomingBids: bids,
+    ...(contact?.result === 'pending' && contact.playerId === playerId && status !== 'listed'
+      ? { saleApproach: { ...contact, result: 'cancelled' as const } } : {}) };
+}
+
+function saleContactFee(career: CareerState, player: CMPlayer, price: AskingPrice) {
+  const worth = sellValue(player);
+  const fee = askingFee(worth, price);
+  const ceiling = Math.min(activeRelegationExit(career, player) ?? Infinity,
+    player.releaseClause && player.releaseClause > 0 ? player.releaseClause : Infinity);
+  return { worth, fee, ceiling, ...saleProceeds(fee, player.sellOnOwed?.pct ?? 0) };
+}
+
+function saleContactRefusal(career: CareerState, player: CMPlayer): string | null {
+  if (player.transferStatus !== 'listed') return 'Transfer list this player first.';
+  if (career.incomingBids?.some(bid => bid.playerId === player.id)) return 'Review the existing offer first.';
+  if (career.transferWindow === null) return 'Approach a club when the next transfer window opens.';
+  if (!Number.isSafeInteger(career.windowWeeksLeft) || (career.windowWeeksLeft ?? 0) < 2) {
+    return 'There is no further weekly bid round before the deadline. Try again next window.';
+  }
+  const contact = readSaleApproach(career);
+  if (contact && contact.left === career.windowWeeksLeft) return 'You have used this week’s approach.';
+  return squadDepartureRefusal(career, player);
+}
+
+function saleContactFit(career: CareerState, player: CMPlayer, buyer: string, price: AskingPrice, mine: Set<string>) {
+  const peers = oppRosterFor(career, buyer, mine).filter(row => row.p === player.position);
+  return buyerInterest(player, peers.map(row => row.r), price);
+}
+
+/** A quote reserves neither the player nor a buyer's money. Only an actual
+ * bid can do that. Recheck both sides again on the next transfer week. */
+export function findSaleBuyers(career: CareerState, playerId: string, price: AskingPrice) {
+  const player = career.squad.find(p => p.id === playerId);
+  if (!player || !Object.prototype.hasOwnProperty.call(askingPrices, price)) return null;
+  const terms = saleContactFee(career, player, price);
+  const refusal = saleContactRefusal(career, player)
+    ?? (terms.fee >= terms.ceiling ? 'This price reaches a contract clause. Choose a lower price to keep control of the sale.' : null);
+  const canAfford = incomingBidBudget(career, career.incomingBids ?? []);
+  const mine = mySquadNames(career);
+  let overBudget = 0, noSlot = 0;
+  const buyers = refusal ? [] : buyerPool(career).flatMap(club => {
+    if (!canAfford(club, terms.fee)) { overBudget++; return []; }
+    if (!rivalHasForeignRoom(career, club.name, player)) { noSlot++; return []; }
+    return [{ club: club.name, ...saleContactFit(career, player, club.name, price, mine) }];
+  }).sort((a, b) => b.chance - a.chance || a.club.localeCompare(b.club));
+  return { ...terms, refusal, buyers, overBudget, noSlot };
+}
+
+export function approachSaleBuyer(career: CareerState, playerId: string, buyer: string, price: AskingPrice, quoted: number): CareerState | null {
+  const player = career.squad.find(p => p.id === playerId);
+  if (!player || !career.transferWindow || !career.windowWeeksLeft || saleContactRefusal(career, player)
+    || !Object.prototype.hasOwnProperty.call(askingPrices, price)) return null;
+  const terms = saleContactFee(career, player, price);
+  if (terms.fee !== quoted || quoted >= terms.ceiling) return null;
+  const club = buyerPool(career).find(item => item.name === buyer);
+  if (!club || !incomingBidBudget(career, career.incomingBids ?? [])(club, quoted)
+    || !rivalHasForeignRoom(career, buyer, player)) return null;
+  const next: CareerState = { ...career, saleApproach: {
+    season: career.season, window: career.transferWindow, left: career.windowWeeksLeft, seller: career.clubName,
+    playerId, playerName: player.name, buyer, price, worth: terms.worth, fee: quoted, result: 'pending',
+  } };
+  return readSaleApproach(next) ? next : null;
+}
+
+function answerSaleApproach(state: CareerState) {
+  if (!state.saleApproach) return;
+  const row = readSaleApproach(state);
+  if (!row) { delete state.saleApproach; return; }
+  if (row.result !== 'pending' || row.left !== (state.windowWeeksLeft ?? 0) + 1) return;
+  const player = state.squad.find(p => p.id === row.playerId && p.name === row.playerName);
+  const club = buyerPool(state).find(item => item.name === row.buyer);
+  const bid = state.incomingBids?.find(item => item.playerId === row.playerId);
+  const answer = (result: SaleApproach['result']) => { state.saleApproach = { ...row, result }; };
+  if (bid) return answer('other');
+  if (!club || !player || player.transferStatus !== 'listed' || squadDepartureRefusal(state, player)
+    || !rivalHasForeignRoom(state, club.name, player) || !incomingBidBudget(state, state.incomingBids ?? [])(club, row.fee)
+    || row.fee >= saleContactFee(state, player, row.price).ceiling) return answer('unavailable');
+  const fit = saleContactFit(state, player, row.buyer, row.price, mySquadNames(state));
+  if (!buyerWillBid(row, fit.chance, worldSeedOf(state))) return answer('declined');
+  state.incomingBids = [...(state.incomingBids ?? []), { playerId: player.id, playerName: player.name, club: club.name,
+    offer: row.fee, status: 'open', fromListing: true, listedSale: true }];
+  answer('bid');
 }
 
 /** What a rival pays to borrow him for the season. */
@@ -14422,6 +14508,8 @@ export function generateIncomingBids(state: CareerState, topUp = false): void {
     if (!buyerClubs.some(club => club.name === b.club && club.budget >= exit)) return [];
     return [{ ...b, offer: exit, clauseMet: true, relegationExit: true }];
   });
+  if (topUp) answerSaleApproach(state);
+  else if (state.saleApproach) delete state.saleApproach;
 }
 
 /* Round 141: sellPlayer is GONE, on the owner's review: "U shouldnt be able
@@ -24302,6 +24390,7 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
         }
       }
       state.transferWindow = null;
+      delete state.saleApproach;
       if (state.academy?.familyTrial) delete state.academy.familyTrial;
       state.negotiation = null;
       state.incomingBids = [];

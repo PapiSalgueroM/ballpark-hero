@@ -713,5 +713,37 @@
     "state": "Partial",
     "evidence": "src/test/soccerTournamentRoutes.test.tsx",
     "detail": "A missed qualifying group, a squad omission, an unused player and an unavailable player now have separate explanations. A full season away still records international finals without adding a cap or a trophy. Verify calendar overlaps and histories for all national competitions and eras."
+  },
+  {
+    "ids": [
+      "D32.1"
+    ],
+    "state": "Partial",
+    "evidence": "src/test/clubManagerBuyerFinder.test.tsx",
+    "detail": "Club Manager can shop one listed player to a chosen buyer each transfer week. The manager sees estimated interest, the price and net proceeds. A reply survives reload, can be refused and requires a separate decision before a sale. Multi-player packages, picks and other sports remain open."
+  },
+  {
+    "ids": [
+      "D32.2"
+    ],
+    "state": "Partial",
+    "evidence": "src/lib/clubManager.ts",
+    "detail": "In Club Manager the transfer approach quotes a selling fee, a rivalry floor for protected transfers and expected wage pressure. The sale finder gives the reverse view for a listed player. Asking about a complete trade package across other sports remains open."
+  },
+  {
+    "ids": [
+      "D32.5"
+    ],
+    "state": "Partial",
+    "evidence": "src/components/club-manager/SaleBuyerFinder.tsx",
+    "detail": "Compare three asking prices and named buyers for a listed player. A bid must fit the budget after other purchases and reservations, the foreign player limit, the squad floor and contract clauses. Multiple assets, draft rights and side-by-side trade packages are still open."
+  },
+  {
+    "ids": [
+      "X008.4"
+    ],
+    "state": "Partial",
+    "evidence": "src/lib/clubManagerCalendar.ts",
+    "detail": "Fast-forward pauses once on the requested buyer response. A rival bid can arrive before that reply. The match report still opens, and Home leads to Sell to review the outcome. Automatic rival bids and the calendars of other sports need separate review."
   }
 ]

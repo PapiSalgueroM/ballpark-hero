@@ -8,6 +8,7 @@ import { ChevronRight, ChevronLeft, Trophy, Briefcase } from 'lucide-react';
 import { useClubManager } from '@/hooks/useClubManager';
 import { clubManagerSeasonReport } from '@/lib/clubManagerSeasonReport';
 import type { ClubSearchTarget } from '@/lib/clubPlayerSearch';
+import { readSaleApproach } from '@/lib/clubManagerBuyerFinder';
 import { registerClubManagerReport } from '@/lib/reportContext';
 import type { HubTab } from '@/hooks/useClubManager';
 import {
@@ -302,7 +303,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
   /* Round 782: the pre match card's shortcut to the shootout order asks the
      tactics tab to open that tile on arrival; the tab hands the request back. */
   const [tacticsTile, setTacticsTile] = useState<'shootout' | 'setpieces' | null>(null);
-  const [transferSearch, setTransferSearch] = useState<ClubSearchTarget | null>(null);
+  const [transferSearch, setTransferSearch] = useState<ClubSearchTarget | 'sell' | null>(null);
   useEffect(() => {
     if (g.activeTab !== 'transfers' || g.phase !== 'hub') setTransferSearch(null);
   }, [g.activeTab, g.phase]);
@@ -869,6 +870,10 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
   /* Round 202: does a federation want him this season? Recomputed on every
      render because it depends on the record, which moves every week. */
   const nationOffer = nationOfferFor(c);
+  const contact = readSaleApproach(c);
+  const saleReply = contact && contact.result !== 'pending' && contact.result !== 'cancelled'
+    && (contact.result === 'declined' || contact.result === 'unavailable'
+      || c.incomingBids?.some(b => b.playerId === contact.playerId)) ? contact : null;
   const fx = g.nextFx;
   const objStatuses = objectiveStatuses(c);
   // Round 74: tile summaries.
@@ -993,6 +998,14 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
             </div>
           ) : (
           <>
+          {saleReply && <button type="button" onClick={() => { setTransferSearch('sell'); g.setActiveTab('transfers'); }}
+            className="block min-h-11 w-full rounded-xl border border-primary/40 bg-primary/5 p-3 text-left text-xs leading-relaxed [overflow-wrap:anywhere]">
+            <span className="block font-bold text-primary">Buyer finder · {saleReply.playerName}</span>
+            {saleReply.result === 'declined' ? `${saleReply.buyer} declined.`
+              : saleReply.result === 'unavailable' ? `The deal with ${saleReply.buyer} fell through.`
+                : saleReply.result === 'other' ? 'Another offer came in first.' : `${saleReply.buyer} made an offer.`}
+            <span className="ml-1 font-bold underline">Review in Sell</span>
+          </button>}
           <ScreenLoading hub><OverviewIntro
             summerBudget={!leagueStarted(c) && c.summerBudget?.club === c.clubName ? {
               ...c.summerBudget, format: n => `${currencySymbol(c)}${formatNumber(Math.round(n * 1_000_000))}`,
@@ -1453,7 +1466,8 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
           <ScreenLoading><TransferScreen
             career={c}
             market={g.market}
-            initialSearch={transferSearch}
+            initialSearch={transferSearch === 'sell' ? null : transferSearch}
+            initialSell={transferSearch === 'sell'}
             onReviewArrivals={reviewArrivals}
             onSignFreeAgent={g.signFree}
             onNegotiate={g.negotiate}
@@ -1466,6 +1480,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
             onStartBuybackNegotiation={g.negotiateBuyback}
             onRejectBid={g.rejectIncomingBid}
             onSetStatus={g.setStatus}
+            onCommitSale={g.commitClubAction}
             onLoanOut={g.loanOut}
             onCommitLoanPlan={g.commitLoanPlan}
             onCommitRecruitment={g.commitRecruitment}
