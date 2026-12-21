@@ -344,13 +344,19 @@ addPath('loan out, then the summer (no buy back)', () => {
   /* 25 or 26 and under 78: the borrowing club's option (Round 508) needs a
      growth of 3 or a rating of 80 after it, neither reachable from here, and
      retirement odds at that age are negligible, so one of him must come home. */
-  const him = base.squad.find(p => !p.isYouth && p.rating < 78 && p.age >= 25 && p.age < 27 && (p.contractYears ?? 3) >= 2) ?? base.squad[base.squad.length - 1];
-  const out = loanOutPlayer(base, him.id, 'Elsewhere', 1);
+  // Madrid has no qualifying player in the current roster. Sending its last
+  // squad member instead used a veteran whose contract ended that summer.
+  const parent = startCareer('Arsenal');
+  const him = parent.squad.find(p => !p.isYouth && !p.onLoan && p.rating < 78 && p.age >= 25 && p.age < 27
+    && p.contractYears >= 2 && cm.loanOutRefusal(parent, p.id) === null);
+  if (!him) return { state: null, name: '(none)', why: 'no contracted loan candidate aged 25 or 26 and rated under 78 at Arsenal' };
+  const beforeLoan = buildMarket(parent);
+  const out = loanOutPlayer(parent, him.id, 'Elsewhere', 1);
   if (!out) return { state: null, name: him.name, why: 'the loan out was refused' };
   const listed = buildMarket(out).find(m => m.name === him.name);
   if (listed) return { state: null, name: him.name, why: `the market lists him at ${listed.club} while he is out on loan from me` };
   /* The stale card: the one the market showed before he left. */
-  const stale = market.find(m => m.name === him.name) ?? { name: him.name, club: out.clubName, position: him.position, age: him.age, rating: him.rating, price: 1, value: him.value };
+  const stale = beforeLoan.find(m => m.name === him.name) ?? { name: him.name, club: out.clubName, position: him.position, age: him.age, rating: him.rating, price: 1, value: him.value };
   const bought = buyPlayer({ ...out, budget: 1e6 }, stale);
   if (bought) return { state: null, name: him.name, why: 'a stale market card bought back a man who is out on loan from me' };
   let s = out;

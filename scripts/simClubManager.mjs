@@ -35,7 +35,7 @@ const {
   playableClubs, clubPreviewRating, startCareer, playNextEntry,
   finishSeason, startNextSeason, buildMarket, buyPlayer, objectiveStatuses,
   xiAverageRating, sortedTable, leagueOf, nextFixture,
-  startNegotiation, makeOffer, offerTerms, walkAway, payClause, releaseClauseOf, loanIn, loanEligible,
+  doorRefusal, startNegotiation, makeOffer, offerTerms, walkAway, payClause, releaseClauseOf, loanIn, loanEligible,
   loanFeeOf, activeLoans, acceptBid, rejectBid,
 } = cm;
 
@@ -272,13 +272,24 @@ console.log('5) Fixture preview');
 console.log('6) Negotiations and the deadline-day machinery');
 {
   // 300 negotiations with random strategies must always terminate legally.
-  let agreed = 0, collapsed = 0, hijacked = 0, walked = 0;
+  let agreed = 0, collapsed = 0, hijacked = 0, walked = 0, refused = 0;
   for (let i = 0; i < 300; i++) {
     let s = startCareer(['Arsenal', 'Como', 'Sunderland', 'Real Madrid', 'Mainz', 'Lens'][i % 6]);
     const market = buildMarket(s);
     const affordable = market.filter(m => m.price <= s.budget * 0.9);
     if (!affordable.length) { fail('no affordable targets at all'); break; }
-    const target = affordable[Math.floor(Math.random() * Math.min(affordable.length, 60))];
+    // The seller can still refuse an affordable approach to a protected rival.
+    // Check the refusal against the actual button action, then open a legal deal.
+    const offset = Math.floor(Math.random() * Math.min(affordable.length, 60));
+    let target;
+    for (let j = 0; j < affordable.length; j++) {
+      const player = affordable[(offset + j) % affordable.length];
+      const reason = doorRefusal(s, player, 'talk');
+      if (reason === null) { target = player; break; }
+      if (!reason.trim() || startNegotiation(s, player) !== null) fail(`${s.clubName} could open refused talks for ${player.name}: ${reason}`);
+      refused += 1;
+    }
+    if (!target) { fail(`no approachable targets for ${s.clubName}`); break; }
     const s1 = startNegotiation(s, target);
     if (!s1) { fail(`startNegotiation refused ${target.name}`); continue; }
     s = s1;
@@ -339,7 +350,8 @@ console.log('6) Negotiations and the deadline-day machinery');
       if (!s.goneNames.includes(s.negotiation.player.name)) fail('hijacked player still on the market');
     }
   }
-  console.log(`   300 negotiations: ${agreed} agreed, ${collapsed} collapsed, ${hijacked} hijacked, ${walked} walked`);
+  console.log(`   300 negotiations: ${agreed} agreed, ${collapsed} collapsed, ${hijacked} hijacked, ${walked} walked. Also checked ${refused} refused approaches.`);
+  if (agreed + collapsed + hijacked + walked !== 300) fail('the sample must contain 300 completed negotiations');
   if (agreed === 0) fail('no negotiation ever agreed (broken convergence)');
   if (collapsed === 0) fail('no negotiation ever collapsed (patience never burns)');
 
