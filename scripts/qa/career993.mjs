@@ -149,10 +149,16 @@ try {
     };
     let expected;
     const expectSave = async () => assert.deepEqual(JSON.parse(await readSave(page, sport.saveKey)), expected, 'Whole save differs from the expected transition');
+    // The draft screen mounts before its split presentation module. A
+    // reload at that point cancels real JS requests. Wait for the mounted
+    // component to receive the module on both sides of this transition.
+    const draftReady = () => page.locator('[data-prospect-phase="draft"][data-prospect-night-ready="true"]').waitFor();
     const reload = async phase => {
+      if (phase === 'draft') await draftReady();
       const bytes = await readSave(page, sport.saveKey);
       await page.reload({ waitUntil: 'domcontentloaded' });
       await page.locator(`[data-prospect-phase="${phase}"]`).waitFor();
+      if (phase === 'draft') await draftReady();
       await page.evaluate(() => document.fonts.ready);
       assert.equal(await readSave(page, sport.saveKey), bytes, `Reload wrote the ${phase} save`);
       await expectSave();

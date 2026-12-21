@@ -4,6 +4,11 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CareerState, CMPlayer, Formation } from '@/lib/clubManager';
 import type { Position } from '@/types/game';
+// Collect the game and its screen before any timed interaction or seeded draw.
+import * as E from '@/lib/clubManager';
+import { saveFence } from '@/lib/saveFence';
+import { useClubManager } from '@/hooks/useClubManager';
+import { TacticsScreen } from '@/components/club-manager/TacticsScreen';
 
 vi.mock('@/lib/completions', () => ({ recordCompletion: vi.fn(), recordActivity: vi.fn(), recordStreakDay: vi.fn() }));
 type Engine = typeof import('@/lib/clubManager');
@@ -26,7 +31,6 @@ const pickFresh = (E: Engine, squad: CMPlayer[], formation: Formation) =>
   (E.autoPickXI as (s: CMPlayer[], f: Formation, fresh?: boolean) => (string | null)[])(squad, formation, true);
 
 async function fixture() {
-  const E = await import('@/lib/clubManager');
   const made = E.startCareer('Rotation Borough', E.DEFAULT_ERA_ID, {
     name: 'Rotation Borough', stadium: 'Rotation Park', budgetTier: 'mid', quality: 70,
     leagueId: E.leagueOf('Auckland FC').id, replacedClub: 'Auckland FC',
@@ -60,17 +64,12 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
   localStorage.clear(); sessionStorage.clear();
 });
-afterEach(async () => {
+afterEach(() => {
   cleanup();
-  const { saveFence } = await import('@/lib/saveFence');
-  const E = await import('@/lib/clubManager');
   saveFence.release(E.SAVE_KEY); vi.restoreAllMocks(); localStorage.clear(); sessionStorage.clear();
 });
 
 async function mountTactics(c: CareerState, E: Engine) {
-  const { saveFence } = await import('@/lib/saveFence');
-  const { useClubManager } = await import('@/hooks/useClubManager');
-  const { TacticsScreen } = await import('@/components/club-manager/TacticsScreen');
   saveFence.release(E.SAVE_KEY);
   expect(E.saveCareer(c), 'SETUP actual career save accepts fixture').toBe(true);
   let current: Api | null = null;
@@ -86,8 +85,13 @@ async function mountTactics(c: CareerState, E: Engine) {
   const read = (): Api => { if (!current) throw new Error('Real hook not mounted'); return current; };
   await waitFor(() => expect(read().phase).toBe('resume'), { timeout: 10000 });
   act(() => read().resume());
-  await waitFor(() => expect(screen.queryByRole('button', { name: 'Auto Pick' })).not.toBeNull());
-  return { view, read };
+  // One accessible name scan of the two picking actions is enough.
+  // The rest of the tactics screen includes the whole squad and duty menus.
+  const anchor = await view.findByText('Auto Pick', { selector: 'button' });
+  const picking = within(anchor.parentElement!);
+  const autoPick = picking.getByRole('button', { name: 'Auto Pick' });
+  expect(autoPick).toBe(anchor);
+  return { view, read, picking, autoPick };
 }
 
 describe('Club Manager fresh XI', () => {
@@ -200,7 +204,7 @@ describe('Club Manager fresh XI', () => {
   it('offers Fresh XI through the real tactics hook and preserves it through save reload', async () => {
     const { E, c } = await fixture();
     const f = await mountTactics(c, E), before = copy(f.read().career!), at = draws.length;
-    const button = screen.queryByRole('button', { name: 'Fresh XI' });
+    const button = f.picking.queryByRole('button', { name: 'Fresh XI' });
     raw('saved-action', { offered: !!button, beforeIds: before.xiIds });
     expect(button !== null, 'CM_FRESH_XI_SAVED_ACTION').toBe(true);
     if (!button) return;
@@ -266,7 +270,7 @@ describe('Club Manager fresh XI', () => {
     expect(picked).toEqual(ORDINARY);
     expect(JSON.stringify(c)).toBe(before); expect(draws.length - at).toBe(0);
     const f = await mountTactics(c, E), actionBefore = copy(f.read().career!), actionDraws = draws.length;
-    fireEvent.click(screen.getByRole('button', { name: 'Auto Pick' }));
+    fireEvent.click(f.autoPick);
     await waitFor(() => expect(f.read().career!.xiIds).toEqual(ORDINARY));
     raw('ordinary', { picked, career: f.read().career, drawDelta: draws.length - actionDraws });
     expect(f.read().career).toStrictEqual(actionBefore);

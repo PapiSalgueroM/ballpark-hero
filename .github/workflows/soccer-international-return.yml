@@ -24,7 +24,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    # Playwright Chromium dependencies use the supported Noble package set.
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     defaults:
       run:

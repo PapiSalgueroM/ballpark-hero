@@ -86,7 +86,30 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           git diff --exit-code HEAD -- src/pages/SoccerCareer.tsx src/test/soccerCareerSaveRetry.test.tsx scripts/lib/soccerCareerSaveRetryCases.mjs scripts/simSoccerCareerSaveRetry.mjs scripts/qa/soccerCareerSaveRetry1078.mjs
-          git diff --exit-code 0d4767c5a1ebae67b7a7a8d2e53e60f63f166b36 HEAD -- src/lib/soccerCareerEngine.ts src/lib/soccerCareerSave.ts src/lib/careerTraining.ts src/lib/careerSeasonRatings.ts src/hooks/usePracticeClock.ts src/components/career src/components/soccer-career/TrainingPanel.tsx src/test/soccerCareerSaveRecovery.test.tsx scripts/simSoccerCareerSaveRecovery.mjs
+          # The original save-retry proof changed none of these rules.
+          reviewed=e7edff98d72e2db71cfd26a542d9559ffef5674b
+          test "$(git rev-parse "$reviewed^{tree}")" = c1983b47fc8fdb40973e346998dfa4e0e4523c02
+          git diff --exit-code 0d4767c5a1ebae67b7a7a8d2e53e60f63f166b36 "$reviewed" -- src/lib/soccerCareerEngine.ts src/lib/soccerCareerSave.ts src/lib/careerTraining.ts src/lib/careerSeasonRatings.ts src/hooks/usePracticeClock.ts src/components/career src/components/soccer-career/TrainingPanel.tsx src/test/soccerCareerSaveRecovery.test.tsx scripts/simSoccerCareerSaveRecovery.mjs
+          protected=(src/lib/soccerCareerEngine.ts src/lib/soccerCareerSave.ts src/lib/careerTraining.ts src/lib/careerSeasonRatings.ts src/hooks/usePracticeClock.ts src/components/career src/components/soccer-career/TrainingPanel.tsx src/test/soccerCareerSaveRecovery.test.tsx scripts/simSoccerCareerSaveRecovery.mjs)
+          git diff --exit-code HEAD -- "${protected[@]}"
+          git diff --no-renames --raw --no-abbrev "$reviewed" HEAD -- "${protected[@]}" > soccer-career-save-retry-artifacts/integration-diff.log
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            baseline="${{ github.event.pull_request.base.sha }}"
+            git merge-base --is-ancestor "$baseline" HEAD
+            git diff --exit-code "$baseline" HEAD -- src/lib/careerTraining.ts src/lib/careerSeasonRatings.ts src/hooks/usePracticeClock.ts src/components/soccer-career/TrainingPanel.tsx
+            node --input-type=module - "$baseline" <<'JS'
+          import { execFileSync } from 'node:child_process';
+          import assert from 'node:assert/strict';
+          const validator = ref => execFileSync('git', ['show', ref + ':src/lib/soccerCareerSave.ts'], {encoding: 'utf8'});
+          const base = validator(process.argv[2]), head = validator('HEAD');
+          // The agency career added one phase. Existing save rules must hold.
+          const at = "'manager_season', 'pundit_season'";
+          if (base !== head) {
+            assert.equal(base.split(at).length, 2);
+            assert.equal(head, base.replace(at, "'manager_season', 'agent_season', 'pundit_season'"));
+          }
+          JS
+          fi
       - name: Preserve verification evidence
         if: always()
         uses: actions/upload-artifact@v4

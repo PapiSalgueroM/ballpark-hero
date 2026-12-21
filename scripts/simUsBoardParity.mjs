@@ -483,7 +483,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { US_CAREER_BOARD, usCareerSport, wrapperProblems } from './lib/usCareerFiles.mjs';
+import { US_CAREER_BOARD } from './lib/usCareerFiles.mjs';
+import { boardControls, replayWithFault } from './lib/usBoardReplayControls.mjs';
 import { NFL_STAFF_RECOVERY_PANEL_HUNKS, stripNflStaffRecoveryPanelHunks } from './lib/usNflStaffRecoveryHunks.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -536,72 +537,8 @@ const replayAliases = { ...historicalAliases, ...inheritedAliases };
 console.log('Round1424 historical presentation: proved main775 coaching Panel SHA9390fab969844b20ca4f7adbc097664191d3f5ea082090553f479305fe85d321, current engine and unchanged fixture. This replay gives no current-Panel visual parity credit.');
 console.log('Historical installed aliases: ' + JSON.stringify(Object.entries(historicalAliases).filter(([id]) => !id.startsWith('@/')).map(([id, file]) => ({ id, file, sha256: createHash('sha256').update(fs.readFileSync(file)).digest('hex') }))));
 
-/* The source controls. Each changes one thing in a copy of one file and
-   points the replay at the copy. `red` is which sports that file draws: the
-   shared board draws every sport whose wrapper hands it a binding (read off
-   the four wrappers, so this stays true if a board ever leaves the shared
-   one), and a binding draws only its own. */
 const BOARD = US_CAREER_BOARD;
-const onSharedBoard = SPORTS.filter(slug => wrapperProblems(ROOT, usCareerSport(slug)).length === 0);
-const SOURCE_CONTROLS = {
-  label: {
-    file: BOARD,
-    alias: '@/components/us-career/UsCareerBoard',
-    from: '>Create your player</p>',
-    to: '>Create your athlete</p>',
-    red: onSharedBoard,
-    says: 'the screen reads',
-  },
-  draw: {
-    file: BOARD,
-    alias: '@/components/us-career/UsCareerBoard',
-    from: 'const campNote = sport.campBattle(c, teamQuality, Math.random);',
-    to: 'Math.random(); const campNote = sport.campBattle(c, teamQuality, Math.random);',
-    red: onSharedBoard,
-    says: 'the save differs',
-  },
-  binding: {
-    file: usCareerSport('nhl').binding,
-    alias: '@/lib/nhlCareerSport',
-    from: "'⭐ Top of the lineup'",
-    to: "'⭐ Top line'",
-    red: ['nhl'],
-    says: 'the screen reads',
-  },
-  /* The restore's first repair dropped from the shared board: only the old
-     shape save with no role can see it, so this is what proves those saves
-     are in the fixture and replayed. */
-  restore: {
-    file: BOARD,
-    alias: '@/components/us-career/UsCareerBoard',
-    from: "if (!s.c.role) s.c.role = 'starter';",
-    to: '',
-    red: onSharedBoard,
-    says: 'save "noRole"',
-  },
-  /* The NFL binding stops handing the era to its engine: only an older-era
-     career can see it, so this proves the path starts one in the NFL. */
-  era: {
-    file: usCareerSport('nfl').binding,
-    alias: '@/lib/nflCareerSport',
-    from: "rng, appearance, eraId as 'now' | 'y2005', entry)",
-    to: 'rng, appearance, undefined, entry)',
-    red: ['nfl'],
-    says: 'the save differs',
-  },
-  /* Release AX: the restore no longer reads a saved talk. Only a save taken
-     inside a talk can see it, so this proves the named saves are in the
-     fixture and reopen their talk. The click path never reloads inside a
-     talk, so it stays as it was. */
-  talk: {
-    file: BOARD,
-    alias: '@/components/us-career/UsCareerBoard',
-    from: 'const heldTalk = restoreMarketTalk(s.contractTalk, loaded, sport.slug);',
-    to: 'const heldTalk = null;',
-    red: onSharedBoard,
-    says: 'save "extTalk"',
-  },
-};
+const SOURCE_CONTROLS = boardControls(ROOT, SPORTS);
 
 /* Section A as a function, so the wheel control can ask it of a changed copy. */
 const REQUIRED_SAVES = ['rookie', 'mid', 'ext', 'fa', 'retired', 'coach', 'noRole', 'negNet', 'noCoachKey', 'coachPhaseNoCoach', 'retiredNoCoachKey'];
@@ -642,6 +579,7 @@ function wholeProblems(fx) {
 }
 
 function replay(env) {
+  const aliases = replayWithFault(replayAliases, SOURCE_CONTROLS[CONTROL], env, litter);
   assert.equal(read(historicalPanelFile), historicalCoachPanel, 'Proved historical Panel copy held');
   assert.equal(read(historicalBoardFile), historicalBoard, 'Only the restored last-season display fallback is excluded from the legacy replay');
   const out = path.join(tmp, `report-${Date.now()}.json`);
@@ -652,7 +590,7 @@ function replay(env) {
     [VITEST, 'run', TEST, '--reporter=json', `--outputFile.json=${out}`, '--reporter=default'],
     {
       cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024,
-      env: { ...process.env, ...env, NO_DOUBLE_SWAP: JSON.stringify(replayAliases), US_BOARD_FIXTURE: 'replay', US_BOARD_FIXTURE_REPORT: report, CI: '1', FORCE_COLOR: '0', NO_COLOR: '1' },
+      env: { ...process.env, ...env, NO_DOUBLE_SWAP: JSON.stringify(aliases), US_BOARD_FIXTURE: 'replay', US_BOARD_FIXTURE_REPORT: report, CI: '1', FORCE_COLOR: '0', NO_COLOR: '1' },
     },
   );
   const text = (r.stdout || '') + (r.stderr || '');
