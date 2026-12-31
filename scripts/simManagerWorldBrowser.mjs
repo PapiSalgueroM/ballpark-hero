@@ -40,7 +40,7 @@ const faults = {
   order: { from: 'sortedWorldTable(career, active.id, world.table)', to: 'sortedWorldTable(career, active.id, world.table).reverse()', test: names.table },
   round: { from: 'world?.round ?? 0', to: '0', test: names.table },
   // Target the standings table. Historical rules have their own club link.
-  scout: { from: 'preseason={preseason}\n            onClubClick={onClubClick}', to: 'preseason={preseason}\n            onClubClick={undefined}', test: names.table },
+  scout: { from: '            onClubClick={onClubClick}', to: '            onClubClick={undefined}', test: names.table },
   fallback: { from: 'leagues.find(l => l.id === pick) ?? myLeague', to: 'leagues.find(l => l.id === pick) ?? leagues[1]', test: names.fallback },
 };
 const control = process.env.MANAGER_WORLD_BROWSER_CONTROL || '';

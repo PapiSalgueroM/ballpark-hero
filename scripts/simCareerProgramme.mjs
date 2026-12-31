@@ -88,6 +88,55 @@ for(const fixture of saved)for(let seed=1;seed<=10;seed++){const input=copy(fixt
   assert.deepEqual(historicalOff,a,'Historical pool and playing-size attribution preserves full original season and RNG');assert.deepEqual(historicalActual.normalized,historicalCompatible.normalized,'Historical pool arm only adds saved opening ties');assert.deepEqual(historicalOn.draws,a.draws,'Historical opening tie preserves original global RNG');assert.deepEqual(actual.normalized,compatible.normalized,'Actual product only adds saved opening ties');assert.deepEqual(b.draws,a.draws,'Opening tie preserves original global RNG');assert.deepEqual(b.draws,c.draws,'Inherited current-league opening pair preserves full global RNG');assert.deepEqual(input,before);report.neutral.push({id:fixture.id,seed,file,output:sha(JSON.stringify(a.value)),draws:sha(JSON.stringify(a.draws)),drawCount:a.draws.length,openingFields:actual.removed,historicalOpeningFields:historicalActual.removed,historicalPoolAttributed:true,historicalPlayingSizesAttributed:true,inheritedCurrentLeaguePair:true});}
 assert.equal(report.neutral.length,50);assert(report.neutral.every(v=>v.drawCount>0));
 }
+// Opening ties now carry a shot log. Keep the original opening-only
+// assertion, then independently require the live output to match the
+// recorded game with that log enabled, including the full draw vector.
+const highlights = revision('8ae2ef355e8c5d0c3e2ad68dd3d94937ba3f28eb',
+  'b61a0a323ebb0204ae3fa42a3d015bbbb7acbf42', 'highlights');
+const beforeHighlights = { ...highlights, label: 'before-highlights', read(file, location) {
+  const raw = highlights.read(file, location);
+  if (file !== 'src/lib/soccerCareerEngine.ts') return raw;
+  const source = raw.toString('utf8'), anchor = '    recordMoments: true,';
+  assert.equal(source.split(anchor).length, 2, 'Unique cup recording switch');
+  const prior = source.replace(anchor, '    recordMoments: false,');
+  assert.equal(prior.replace('    recordMoments: false,', anchor), source);
+  return Buffer.from(prior);
+} };
+report.references.highlights = highlights.commit;
+report.cupRecordings = [];
+async function recordingPair(label, pool, pristine) {
+  const prior = await bundle(false, false, pool, pristine, beforeHighlights);
+  const recorded = await bundle(false, false, pool, pristine, highlights);
+  return (fixture, seed, current) => {
+    const play = arm => seeded(seed, () => arm.engine.advanceProSeason(copy(fixture.state), arm.engine.FALLBACK_CLUBS));
+    const before = play(prior), expected = play(recorded);
+    const file = 'highlights-' + label + '-' + fixture.id + '-' + seed + '.json';
+    fs.writeFileSync(path.join(out, file), JSON.stringify({ before, expected }));
+    assert.deepEqual(current, expected, label + ' full season, attempts and draws match the pinned replay');
+    // Start from the opening-only season. Add the pinned sheet on the new
+    // result and its summary only. No previous fixtures may change.
+    const rebuilt = structuredClone(before);
+    const latest = value => [value.seasons.at(-1), value.pendingSummary];
+    const rows = latest(rebuilt.value);
+    const updated = new Set();
+    for (const [index, row] of latest(expected.value).entries()) {
+      const moments = row?.cupRun?.moments;
+      if (!moments) continue;
+      const run = rows[index]?.cupRun;
+      // A pending summary can point to the same season object.
+      if (updated.has(run)) continue;
+      assert(run?.opening && !('moments' in run) && moments.ties.length);
+      run.moments = moments;
+      updated.add(run);
+    }
+    assert.deepEqual(rebuilt, current, label + ' only the recorded cup attempts may change');
+    report.cupRecordings.push({ label, id: fixture.id, seed, file, sheets: updated.size, sha256: sha(fs.readFileSync(path.join(out, file))) });
+    return before;
+  };
+}
+const beforeCurrent = await recordingPair('current', false, false);
+const beforeHistorical = await recordingPair('historical', true, false);
+const beforePristine = await recordingPair('pristine', false, true);
 const referenceOff = await bundle(false, true, false, false, integrated);
 const referencePoolOff = await bundle(false, true, true, false, integrated);
 report.integratedNeutral = [];
@@ -101,7 +150,8 @@ for (const fixture of saved) for (let seed = 1; seed <= 10; seed++) {
     historicalOpeningOn, historicalOpeningOff, poolExpected }, null, 2));
   assert.deepEqual(compatibility, expected, 'Integrated opening-off full season and draw tape');
   assert.deepEqual(historicalOpeningOff, poolExpected, 'Integrated historical-pool full season and draw tape');
-  for (const [on, off] of [[current, compatibility], [historicalOpeningOn, historicalOpeningOff]]) {
+  for (const [on, off] of [[beforeCurrent(fixture, seed, current), compatibility],
+    [beforeHistorical(fixture, seed, historicalOpeningOn), historicalOpeningOff]]) {
     assert.equal(withoutOpening(off.value).removed, 0);
     assert.deepEqual(withoutOpening(on.value).normalized, withoutOpening(off.value).normalized,
       'Only the recorded opening ties may change');
@@ -111,9 +161,14 @@ for (const fixture of saved) for (let seed = 1; seed <= 10; seed++) {
   report.integratedNeutral.push({ id: fixture.id, seed, file, output: sha(JSON.stringify(current)) });
 }
 assert.equal(report.integratedNeutral.length, 50);
-for(const fixture of saved)for(let seed=1;seed<=10;seed++){const input=copy(fixture.state),before=copy(input),on=seeded(seed,()=>POn.engine.advanceProSeason(copy(input),POn.engine.FALLBACK_CLUBS)),off=seeded(seed,()=>POff.engine.advanceProSeason(copy(input),POff.engine.FALLBACK_CLUBS)),actual=withoutOpening(on.value),compatible=withoutOpening(off.value),file='pristine-'+fixture.id+'-'+seed+'.json';const observed={id:fixture.id,seed,file,openingFieldsOn:actual.removed,openingFieldsOff:compatible.removed,outsideOpeningEqual:isDeepStrictEqual(actual.normalized,compatible.normalized),drawTapeEqual:isDeepStrictEqual(on.draws,off.draws),inputHeld:isDeepStrictEqual(input,before),drawCount:on.draws.length};fs.writeFileSync(path.join(out,file),JSON.stringify({input,before,pristineOpeningOn:on,pristineOpeningOff:off,sourceControl:attributionControl,observed},null,2));fs.appendFileSync(path.join(out,'pristine-pairs.jsonl'),JSON.stringify({...observed,sha256:sha(fs.readFileSync(path.join(out,file)))})+'\n');
+for(const fixture of saved)for(let seed=1;seed<=10;seed++){const input=copy(fixture.state),before=copy(input),on=seeded(seed,()=>POn.engine.advanceProSeason(copy(input),POn.engine.FALLBACK_CLUBS)),off=seeded(seed,()=>POff.engine.advanceProSeason(copy(input),POff.engine.FALLBACK_CLUBS)),actual=withoutOpening(beforePristine(fixture,seed,on).value),compatible=withoutOpening(off.value),file='pristine-'+fixture.id+'-'+seed+'.json';const observed={id:fixture.id,seed,file,openingFieldsOn:actual.removed,openingFieldsOff:compatible.removed,outsideOpeningEqual:isDeepStrictEqual(actual.normalized,compatible.normalized),drawTapeEqual:isDeepStrictEqual(on.draws,off.draws),inputHeld:isDeepStrictEqual(input,before),drawCount:on.draws.length};fs.writeFileSync(path.join(out,file),JSON.stringify({input,before,pristineOpeningOn:on,pristineOpeningOff:off,sourceControl:attributionControl,observed},null,2));fs.appendFileSync(path.join(out,'pristine-pairs.jsonl'),JSON.stringify({...observed,sha256:sha(fs.readFileSync(path.join(out,file)))})+'\n');
   assert.equal(compatible.removed,0,'SC_PROGRAMME_PRISTINE_C_OPENING_PRESENT');assert.deepEqual(actual.normalized,compatible.normalized,'SC_PROGRAMME_PRISTINE_NON_OPENING_STATE');assert.deepEqual(on.draws,off.draws,'SC_PROGRAMME_PRISTINE_GLOBAL_DRAW_TAPE');assert.deepEqual(input,before,'SC_PROGRAMME_PRISTINE_INPUT_HELD');report.modernNeutral.push(observed);}
 assert.equal(report.modernNeutral.length,50);assert(report.modernNeutral.some(row=>row.openingFieldsOn>0),'SC_PROGRAMME_PRISTINE_ACTUAL_OPENING_WITNESS');
+for (const label of ['current', 'historical', 'pristine']) {
+  const comparisons = report.cupRecordings.filter(row => row.label === label);
+  assert.equal(comparisons.length, 50);
+  assert.equal(comparisons.filter(row => row.sheets > 0).length, 45);
+}
 const carrier=B.engine.repairCareer(copy(saved[0].state));Object.assign(carrier,{phase:'playing',age:26,overall:85,position:'ST',currentClub:'Arsenal',currentClubCountry:'England',currentClubTier:1,currentLeague:'Premier League',currentClubColor:'#EF4444',contractYearsLeft:4,weeklyWage:50000,netWorth:2,isClubCaptain:true,captainClub:'Arsenal',loan:{parentClub:'Chelsea',parentCountry:'England',parentTier:1,parentLeague:'Premier League',parentColor:'#2563EB'}});carrier.seriousInjuries=[{year:carrier.seasons.at(-1).year,name:'Knee injury',weeks:16,path:'plan',setback:false}];
 for(const [name,choices,field]of[['tactical output',['finisher','creator'],'goals'],['captain discipline',['calm','rally'],'yellowCards']]){const totals=[];for(const choice of choices){let sum=0,played=0;for(let seed=100;seed<160;seed++){const input=B.programme.chooseProgramme(copy(carrier),name==='tactical output'?'tactics':'captain',choice),step=seeded(seed,()=>B.engine.advanceProSeason(input,B.engine.FALLBACK_CLUBS)).value,row=step.seasons.at(-1);if(row.type==='playing'){sum+=row[field];played++;}}totals.push({choice,sum,played});}assert(totals.every(v=>v.played>=50));assert(name==='tactical output'?totals[0].sum>totals[1].sum:totals[0].sum<totals[1].sum,name+': decisions change actual recorded outcomes');report.fleets.push({name,totals});}
 const squad=B.squad.squadView(carrier);assert(squad);const expectedSquad={club:squad.club,year:squad.year,source:squad.source,carried:squad.carried,eleven:['ATT','MID','DEF','GK'].flatMap(group=>squad.eleven[group]).map(({name,pos,ovr,me,role,id})=>({name,pos,ovr,me:!!me,role:role??null,id:id??null,source:me?'you':role?'role':id!==undefined?'generated':'real'}))};assert.equal(expectedSquad.eleven.length,11);
@@ -186,7 +241,55 @@ assert.equal(report.preservedRatings.length, 10);
 function mergePatch(target,patch){for(const[key,value]of Object.entries(patch)){if(value&&typeof value==='object'&&!Array.isArray(value)){if(!target[key]||typeof target[key]!=='object'||Array.isArray(target[key]))target[key]={};mergePatch(target[key],value);}else target[key]=copy(value);}return target;}
 function heldCatalog(engine,input,roll){const random=Math.random,now=Date.now,draws=[];Math.random=()=>{draws.push(roll);return roll;};Date.now=()=>1791586800000;try{return{events:engine.getAllEvents(copy(input)),draws};}finally{Math.random=random;Date.now=now;}}
 const actionCases=JSON.parse(fs.readFileSync('scripts/data/careerChanceActions1197.json','utf8'));assert.equal(actionCases.base,base);assert.equal(actionCases.baseTree,baseTree);assert.equal(actionCases.actions.length,67);report.secondaryWheels=[];
-for(const action of actionCases.actions)for(const seed of[3,15]){const actionLabel=action.file+'/'+action.id+' choice '+action.choice+' seed '+seed;const input=mergePatch(copy(carrier),{netWorth:100,...action.patch});delete input.programme;delete input.chanceWheel;const before=copy(input),catalogA=heldCatalog(A.engine,input,action.catalogRoll),catalogB=heldCatalog(B.engine,input,action.catalogRoll);assert.deepEqual(catalogB.draws,catalogA.draws,'Catalog eligibility stream held: '+actionLabel);const eventA=catalogA.events.find(e=>e.id===action.id),eventB=catalogB.events.find(e=>e.id===action.id);assert(eventA&&eventB,'Actual event remains eligible: '+actionLabel);assert.equal(eventB.title,eventA.title,'Actual catalogue title held: '+actionLabel);assert(eventA.choices[action.choice]&&eventB.choices[action.choice],'Actual choice exists: '+actionLabel);const a=seeded(seed,()=>eventA.choices[action.choice].apply(copy(input))),b=seeded(seed,()=>eventB.choices[action.choice].apply(copy(input)));const receipt=b.value.chanceWheel,normalized=copy(b.value),expected=copy(a.value);delete normalized.chanceWheel;
+// The old fixture only set intStats.isRetired. Reproduce that exact event
+// against both old games. The current game must refuse the contradictory
+// active career, then offer the armband to the genuinely retired player.
+report.captaincy = [];
+function checkCaptaincy(action, seed, input) {
+  assert.equal(action.choice, 2);
+  assert.equal(input.internationalCareer, true);
+  assert.equal(input.intStats.isRetired, true);
+  assert.equal(input.intStats.caps, 12);
+  const find = (engine, state) => {
+    const catalog = heldCatalog(engine, state, action.catalogRoll);
+    return { event: catalog.events.find(e => e.id === action.id), draws: catalog.draws };
+  };
+  const original = find(A.engine, input), recorded = find(recordedB.engine, input);
+  const active = find(B.engine, input);
+  assert.deepEqual(recorded.draws, original.draws);
+  assert.deepEqual(active.draws, original.draws);
+  assert.equal(active.event, undefined, 'Already active players cannot return again');
+  assert.equal(original.event.title, action.title);
+  assert.equal(recorded.event.title, action.title);
+  const play = event => seeded(seed, () => event.choices[action.choice].apply(copy(input)));
+  const old = play(original.event), previous = play(recorded.event);
+  const normalized = copy(previous.value);
+  delete normalized.chanceWheel;
+  assert.deepEqual(normalized, old.value, 'Historical captaincy outcome, including the former caps award');
+  assert.deepEqual(previous.draws, old.draws);
+  const wheel = previous.value.chanceWheel;
+  assert.equal(wheel.chance, action.chance);
+  assert.equal(wheel.title, action.title);
+  assert.equal(wheel.result, wheel.roll < wheel.chance);
+  assert.equal(wheel.seen, false);
+  const retired = { ...input, internationalCareer: false };
+  const uncapped = find(B.engine, { ...retired, intStats: { ...retired.intStats, caps: 0 } });
+  assert.equal(uncapped.event.choices.length, 2, 'Captaincy requires a previous cap');
+  const file = 'captaincy-history-' + seed + '.json';
+  fs.writeFileSync(path.join(out, file), JSON.stringify({ input, old, previous, retired, activeRejected: true }));
+  report.captaincy.push({ seed, file, won: wheel.result, previousCaps: old.value.intStats.caps });
+  return retired;
+}
+for(const action of actionCases.actions)for(const seed of[3,15]){const actionLabel=action.file+'/'+action.id+' choice '+action.choice+' seed '+seed;const fixture=mergePatch(copy(carrier),{netWorth:100,...action.patch});delete fixture.programme;delete fixture.chanceWheel;
+  const captaincy = action.file === 'soccerCareerRealismB.ts' && action.id === 456;
+  const input = captaincy ? checkCaptaincy(action, seed, fixture) : fixture;
+  const before=copy(input),catalogA=heldCatalog(A.engine,input,action.catalogRoll),catalogB=heldCatalog(B.engine,input,action.catalogRoll);assert.deepEqual(catalogB.draws,catalogA.draws,'Catalog eligibility stream held: '+actionLabel);const eventA=catalogA.events.find(e=>e.id===action.id),eventB=catalogB.events.find(e=>e.id===action.id);assert(eventA&&eventB,'Actual event remains eligible: '+actionLabel);assert.equal(eventB.title,eventA.title,'Actual catalogue title held: '+actionLabel);assert(eventA.choices[action.choice]&&eventB.choices[action.choice],'Actual choice exists: '+actionLabel);const a=seeded(seed,()=>eventA.choices[action.choice].apply(copy(input))),b=seeded(seed,()=>eventB.choices[action.choice].apply(copy(input)));const receipt=b.value.chanceWheel,normalized=copy(b.value),expected=copy(a.value);delete normalized.chanceWheel;
+  if (captaincy) {
+    assert.equal(receipt.result, report.captaincy.at(-1).won);
+    assert.equal(expected.intStats.caps, input.intStats.caps + (receipt.result ? 7 : 0));
+    assert.equal(b.value.intStats.caps, input.intStats.caps, 'A recall alone earns no caps');
+    expected.intStats.caps = input.intStats.caps;
+  }
   const corrected=action.file==='soccerCareerLife.ts'&&action.id===218&&action.choice===0&&receipt?.result===true;
   if(corrected){const q=input.statBoostNextSeason;expected.statBoostNextSeason={...q,pace:(q.pace??0)+1,shooting:(q.shooting??0)+1,passing:(q.passing??0)+1,dribbling:(q.dribbling??0)+1,defending:(q.defending??0)+1,physical:(q.physical??0)+1,reflexes:(q.reflexes??0)+1};report.rewardCorrections.push({actionLabel,inputQueue:copy(q),expectedQueue:copy(expected.statBoostNextSeason)});}
   const file='wheel-secondary-'+action.id+'-'+action.choice+'-'+seed+'.json';fs.writeFileSync(path.join(out,file),JSON.stringify({scope:actionCases.scope,action,input,catalog:{title:eventB.title,choice:eventB.choices[action.choice].label,originalDraws:catalogA.draws,currentDraws:catalogB.draws},original:a,current:b,expected,receipt,correctedReward:corrected},null,2));
@@ -194,5 +297,10 @@ for(const action of actionCases.actions)for(const seed of[3,15]){const actionLab
   if(corrected){assert.equal(input.statBoostNextSeason.physical,1,'Held original queued Physical');assert.equal(expected.statBoostNextSeason.physical,2,'Literal additive Physical');assert.equal(expected.statBoostNextSeason.reflexes,1,'Literal earned Reflexes');}
   assert.deepEqual(normalized,expected,(corrected?'Secondary wheel preserves complete approved choice outcome: ':'Secondary wheel preserves complete original choice outcome: ')+actionLabel);assert.deepEqual(b.draws,a.draws,'Secondary wheel uses exact original draw stream: '+actionLabel);assert.deepEqual(input,before,'Held action input unchanged: '+actionLabel);report.secondaryWheels.push({file,id:action.id,choice:action.choice,seed,source:action.file,receipt,drawCount:b.draws.length});}
 assert.equal(report.secondaryWheels.length,134);
+assert.deepEqual(report.captaincy.map(row => [row.seed, row.won, row.previousCaps]), [[3, false, 12], [15, true, 19]]);
 assert.equal(report.rewardCorrections.length,1,'Exactly one approved additive hit among the original chance pairs');
-fs.writeFileSync(path.join(out,'outcomes.json'),JSON.stringify(report,null,2));console.log('Career programme:50 historical pool and playing size original/on/off pairs,50 inherited-current opening pairs and50 pristine-production opening pairs with exact RNG,240 opted gameplay seasons,21 effective loaded faults,163 unchanged chance outcomes and1 approved additive reward correction,7 native career fixtures.');
+fs.writeFileSync(path.join(out,'outcomes.json'),JSON.stringify(report,null,2));
+console.log('Career programme passed 50 historical, 50 integrated and 50 production opening pairs,',
+  report.cupRecordings.length, 'cup recording comparisons, 240 gameplay seasons,',
+  report.controls.length, 'effective faults and', report.wheels.length + report.secondaryWheels.length,
+  'chance outcomes including the additive reward and both captaincy decisions.');

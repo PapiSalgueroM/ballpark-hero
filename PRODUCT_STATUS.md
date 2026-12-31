@@ -27,7 +27,7 @@ Run `python3 scripts/sportStatus.py --check` each batch. The [count](scripts/spo
 
 Verified requires all eleven section 34.6 checks, including release evidence for the actual report. Soccer must also meet chapter 19 and sections 34.2 through 34.4. Basketball needs chapter 22 and X035 through X041. Pro football needs chapter 20 and X042 through X049. College football needs chapter 21 and X050 through X053.
 
-**Next action** Check the new #1255 run for veteran offers, full career replays, the NBA schedule and built-site checks. Follow every unfinished job on both #1255 and #1256. Keep the original assertions, limits and historical comparisons. Once both heads are green, resume Club Manager 19.6 and 34.4. Rebuild the 2014/15 Lega Pro draw with three groups of 20. Match 1,140 results, the four single quarterfinals, six remaining promotion legs and 12 survival legs. Keep the original sporting ranks separate from later rulings on Torres, Vigor Lamezia and Teramo. Account for Bassano, Foggia, Monza and SPAL already in the career before filling the 27 new places. Preserve older seasons, the Serie B waiting list, the inactive pool and all handoffs. Continue the budget, age and role checks, historical rosters and loans, cross-border cups, Spanish reserves, stadium income, live leagues, cup playback, long careers and published retests.
+**Next action** Follow the new #1255 runs for the shared harness check, career programmes, save retry and the three manager source checks. Verify the full veteran job and the NBA combined regression step. Check every remaining job on #1255 and #1256. Once both heads are green, resume Club Manager 19.6 and 34.4. Rebuild the 2014/15 Lega Pro draw with three groups of 20. Match 1,140 results, the four single quarterfinals, six remaining promotion legs and 12 survival legs. Keep the original sporting ranks separate from later rulings on Torres, Vigor Lamezia and Teramo. Account for Bassano, Foggia, Monza and SPAL already in the career before filling the 27 new places. Preserve older seasons, the Serie B waiting list, the inactive pool and all handoffs. Continue the budget, age and role checks, historical rosters and loans, cross-border cups, Spanish reserves, stadium income, live leagues, cup playback, long careers and published retests.
 
 ## Hosted CI repair
 
@@ -40,6 +40,16 @@ Checked the pull request refs and workflow lists again at 17:04 UTC on 31 Decemb
 ### Latest local checks
 
 Batches 231 through 281 each closed with the same Verified / Partial / Review / Missing counts, 0 / 172 / 651 / 0 for soccer, 0 / 11 / 789 / 0 for basketball, 0 / 11 / 798 / 0 for pro football and 0 / 9 / 744 / 0 for college football. No push, release or migration in these batches.
+
+#### 31 December, batch 411, opening matches, captaincy and protected source checks
+
+The [hosted failure log](docs/HOSTED-CI-2e2a9d525.md) links the 14 compiler failures and 13 subsequent failed workflows observed on the two earlier commits. On [2e2a9d525](https://github.com/PapiSalgueroM/ballpark-hero/commit/2e2a9d525258791f8902545340ac867ca4068843), GitHub passed the [veteran terms preflight](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53014871490) and retained the complete evidence. That step covers both the 430 MB proof cap and the 500 MB combined cap. The post-build job remains a separate requirement.
+
+The complete local career programme check passed 50 historical, 50 integrated and 50 production opening comparisons. A separate read of the saved results confirmed 1,556, 1,545 and 1,594 shots in the current, historical and production recording comparisons. Each had 45 of 50 seasons with highlights. The check preserves every draw and every field outside the opening and shot records. All 21 intentional faults were caught. All 30 primary and 134 secondary chance outcomes passed. Both historical captaincy outcomes remain covered, including the old seven-cap award on seed 15. The new team callback requires actual retirement and awards no caps for answering the phone.
+
+The training and international duty checks now distinguish the original review, the exact integrated change and the current source. Four workflow source comparisons, four deliberately mismatched file checks, 25 focused tests and 10 CI regression tests passed locally. The shared harness scan checked all 1,122 scripts. The standings test still rejected a missing scout callback. The historic season comparison still checks the World Cup priority in both directions.
+
+Verified / Partial / Review / Missing remain 0 / 218 / 605 / 0 for soccer, 0 / 11 / 789 / 0 for basketball, 0 / 11 / 798 / 0 for pro football and 0 / 9 / 744 / 0 for college football. No published retest, release or migration in this batch.
 
 #### 31 December, batch 410, hosted regression checks and career save size
 

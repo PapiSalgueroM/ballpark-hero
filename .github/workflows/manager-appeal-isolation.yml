@@ -8,6 +8,8 @@ on:
   pull_request:
     paths:
       - .github/workflows/manager-appeal-isolation.yml
+      - scripts/qa/checkSoccerIntegration.mjs
+      - src/lib/clubManagerInternationals.ts
       - scripts/simManagerAppealIsolation.mjs
       - scripts/qa/managerAppealIsolation1081.mjs
       - scripts/qa/managerAppealCompatibility1081.mjs
@@ -177,7 +179,8 @@ jobs:
           git diff --exit-code HEAD -- "${protected[@]}"
           git diff --no-renames --raw --no-abbrev "$reviewed" HEAD -- "${protected[@]}" > manager-appeal-isolation-artifacts/integration-diff.log
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
-            git diff --exit-code "${{ github.event.pull_request.base.sha }}" HEAD -- src/lib/leagueCore.ts src/lib/positionFit.ts src/lib/clubManagerInternationals.ts src/data/clubManagerRosters.ts src/data/clubManagerWorldRosters.ts scripts/simClubManagerDecisions.mjs
+            git diff --exit-code "${{ github.event.pull_request.base.sha }}" HEAD -- src/lib/leagueCore.ts src/lib/positionFit.ts src/data/clubManagerRosters.ts src/data/clubManagerWorldRosters.ts scripts/simClubManagerDecisions.mjs
+            node scripts/qa/checkSoccerIntegration.mjs "${{ github.event.pull_request.base.sha }}" duty | tee manager-appeal-isolation-artifacts/checked-source.log
           fi
           sha256sum package.json package-lock.json > manager-appeal-isolation-artifacts/dependencies-after.txt
           cmp manager-appeal-isolation-artifacts/dependencies-before.txt manager-appeal-isolation-artifacts/dependencies-after.txt

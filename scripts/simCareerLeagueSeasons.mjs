@@ -718,7 +718,7 @@ const withoutPriority = { name: 'without-omission-priority', setup(builder) {
 } };
 const releasePins = (release, withPriority = false) => ({ name: 'pins', setup(b) {
   b.onLoad({ filter: /soccerCareerEngine\.ts$/ }, args => {
-    let src = fs.readFileSync(args.path, 'utf8');
+    let src = fs.readFileSync(args.path, 'utf8').replaceAll('\r\n', '\n');
     if (release) {
       for (const [id, old] of RELEASED) {
         const row = PINS[id];

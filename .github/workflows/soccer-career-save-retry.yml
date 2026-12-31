@@ -6,6 +6,8 @@ on:
     paths:
       - scripts/lib/soccerCareerSaveRetryCases.mjs
       - .github/workflows/soccer-career-save-retry.yml
+      - scripts/qa/checkSoccerIntegration.mjs
+      - src/components/soccer-career/TrainingPanel.tsx
       - src/pages/SoccerCareer.tsx
       - src/lib/soccerCareerSave.ts
       - src/test/soccerCareerSaveRetry.test.tsx
@@ -96,7 +98,9 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
             baseline="${{ github.event.pull_request.base.sha }}"
             git merge-base --is-ancestor "$baseline" HEAD
-            git diff --exit-code "$baseline" HEAD -- src/lib/careerTraining.ts src/lib/careerSeasonRatings.ts src/hooks/usePracticeClock.ts src/components/soccer-career/TrainingPanel.tsx
+            git diff --exit-code "$baseline" HEAD -- src/lib/careerTraining.ts src/lib/careerSeasonRatings.ts src/hooks/usePracticeClock.ts
+            node scripts/qa/checkSoccerIntegration.mjs "$baseline" training | tee soccer-career-save-retry-artifacts/checked-source.log
+            NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node node_modules/vitest/vitest.mjs run src/test/trainingClassicPractice.test.tsx --maxWorkers=1 --minWorkers=1
             node --input-type=module - "$baseline" <<'JS'
           import { execFileSync } from 'node:child_process';
           import assert from 'node:assert/strict';
