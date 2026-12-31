@@ -101,7 +101,7 @@ jobs:
       - name: Actual app types and build
         id: build
         run: |
-          node_modules/.bin/tsc --noEmit -p tsconfig.app.json 2>&1 | tee home-search-recovery-artifacts/types.log
+          node --max-old-space-size=6144 node_modules/typescript/bin/tsc --noEmit -p tsconfig.app.json 2>&1 | tee home-search-recovery-artifacts/types.log
           npm run build 2>&1 | tee home-search-recovery-artifacts/build.log
       - name: Cache actual baked-poll flags
         id: assets

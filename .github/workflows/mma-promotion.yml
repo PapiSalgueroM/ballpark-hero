@@ -85,7 +85,7 @@ jobs:
       - name: Type check and build
         id: build
         run: |
-          node_modules/.bin/tsc --noEmit -p tsconfig.app.json 2>&1 | tee mma-promotion-artifacts/types.log
+          node --max-old-space-size=6144 node_modules/typescript/bin/tsc --noEmit -p tsconfig.app.json 2>&1 | tee mma-promotion-artifacts/types.log
           npm run build 2>&1 | tee mma-promotion-artifacts/build.log
       - name: Preserve old fight saves and route each mode to its existing storage
         run: |

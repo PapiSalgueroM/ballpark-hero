@@ -107,7 +107,7 @@ jobs:
       - name: Actual app types and production build
         id: build
         run: |
-          node_modules/.bin/tsc --noEmit -p tsconfig.app.json 2>&1 | tee soccer-hub-grid-artifacts/types.log
+          node --max-old-space-size=6144 node_modules/typescript/bin/tsc --noEmit -p tsconfig.app.json 2>&1 | tee soccer-hub-grid-artifacts/types.log
           npm run build 2>&1 | tee soccer-hub-grid-artifacts/build.log
       - name: Generate actual engine fixtures and cache declared presentation assets
         id: assets

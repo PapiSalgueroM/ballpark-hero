@@ -92,7 +92,7 @@ jobs:
           sha256sum package.json package-lock.json > career-veteran-talks-artifacts/packages-after-setup.txt
           cmp career-veteran-talks-artifacts/packages-before.txt career-veteran-talks-artifacts/packages-after-setup.txt
       - name: Actual app type gate
-        run: NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node_modules/.bin/tsc --noEmit -p tsconfig.app.json 2>&1 | tee career-veteran-talks-artifacts/types.log
+        run: NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node --max-old-space-size=6144 node_modules/typescript/bin/tsc --noEmit -p tsconfig.app.json 2>&1 | tee career-veteran-talks-artifacts/types.log
       - name: Existing saved-wheel units, actual results retained
         run: |
           NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node node_modules/vitest/vitest.mjs run src/lib/careerChanceWheel.test.ts src/test/careerChanceWheelUi.test.tsx --maxWorkers=1 --minWorkers=1 --reporter=default --reporter=json --outputFile=career-veteran-talks-artifacts/wheel-units.json 2>&1 | tee career-veteran-talks-artifacts/wheel-units.log

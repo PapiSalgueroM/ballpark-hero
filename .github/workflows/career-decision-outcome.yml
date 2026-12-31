@@ -78,7 +78,7 @@ jobs:
       - name: Type check and build
         id: build
         run: |
-          node_modules/.bin/tsc --noEmit -p tsconfig.app.json 2>&1 | tee career-decision-outcome-artifacts/types.log
+          node --max-old-space-size=6144 node_modules/typescript/bin/tsc --noEmit -p tsconfig.app.json 2>&1 | tee career-decision-outcome-artifacts/types.log
           npm run build 2>&1 | tee career-decision-outcome-artifacts/build.log
       - name: Actual decision changes and effective controls
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}

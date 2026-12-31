@@ -90,7 +90,7 @@ jobs:
           sha256sum package.json package-lock.json > career-veteran-offers-artifacts/packages-after-setup.txt
           cmp career-veteran-offers-artifacts/packages-before.txt career-veteran-offers-artifacts/packages-after-setup.txt
       - name: Actual app type gate
-        run: NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node_modules/.bin/tsc --noEmit -p tsconfig.app.json 2>&1 | tee career-veteran-offers-artifacts/types.log
+        run: NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node --max-old-space-size=6144 node_modules/typescript/bin/tsc --noEmit -p tsconfig.app.json 2>&1 | tee career-veteran-offers-artifacts/types.log
       - name: Actual veteran method preflight, no final build credit
         run: |
           SOCCER_VETERAN_OFFERS_OUT=career-veteran-preflight-artifacts NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/simSoccerVeteranOffers.mjs 2>&1 | tee career-veteran-offers-artifacts/preflight-proof.log

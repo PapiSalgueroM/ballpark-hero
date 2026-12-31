@@ -59,7 +59,7 @@ jobs:
       - name: Type check and build
         id: build
         run: |
-          node_modules/.bin/tsc --noEmit -p tsconfig.app.json 2>&1 | tee manager-match-plans-artifacts/types.log
+          node --max-old-space-size=6144 node_modules/typescript/bin/tsc --noEmit -p tsconfig.app.json 2>&1 | tee manager-match-plans-artifacts/types.log
           npm run build 2>&1 | tee manager-match-plans-artifacts/build.log
       - name: Actual outcomes and effective copied faults
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}

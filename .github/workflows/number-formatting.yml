@@ -114,7 +114,7 @@ jobs:
       - name: Actual application type gate and build
         id: build
         run: |
-          node_modules/.bin/tsc --noEmit -p tsconfig.app.json 2>&1 | tee number-formatting-artifacts/types.log
+          node --max-old-space-size=6144 node_modules/typescript/bin/tsc --noEmit -p tsconfig.app.json 2>&1 | tee number-formatting-artifacts/types.log
           npm run build 2>&1 | tee number-formatting-artifacts/build.log
       - name: Actual display outcomes and effective copied faults
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}

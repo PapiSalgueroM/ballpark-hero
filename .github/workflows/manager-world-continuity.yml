@@ -235,7 +235,7 @@ jobs:
       - name: Actual app types then production build
         id: build
         run: |
-          node_modules/.bin/tsc --noEmit -p tsconfig.app.json 2>&1 | tee manager-world-continuity-artifacts/types.log
+          node --max-old-space-size=6144 node_modules/typescript/bin/tsc --noEmit -p tsconfig.app.json 2>&1 | tee manager-world-continuity-artifacts/types.log
           npm run build:seo 2>&1 | tee manager-world-continuity-artifacts/build.log
           git diff --binary HEAD -- public scripts/data/lastmod.json > manager-world-continuity-artifacts/generated-public.patch
           find public -type f -print0 | sort -z | xargs -0 sha256sum > manager-world-continuity-artifacts/generated-public-sha256.txt

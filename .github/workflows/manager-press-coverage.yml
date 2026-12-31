@@ -98,7 +98,7 @@ jobs:
           sha256sum package.json package-lock.json > manager-press-coverage-artifacts/packages-after-setup.txt
           cmp manager-press-coverage-artifacts/packages-before.txt manager-press-coverage-artifacts/packages-after-setup.txt
       - name: Actual app type gate
-        run: NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node_modules/.bin/tsc --noEmit -p tsconfig.app.json 2>&1 | tee manager-press-coverage-artifacts/types.log
+        run: NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node --max-old-space-size=6144 node_modules/typescript/bin/tsc --noEmit -p tsconfig.app.json 2>&1 | tee manager-press-coverage-artifacts/types.log
       - name: Diagnostic genuine press preflight, no final build credit
         run: |
           NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/simClubManagerMeters.mjs 2>&1 | tee manager-press-coverage-artifacts/preflight-meters.log

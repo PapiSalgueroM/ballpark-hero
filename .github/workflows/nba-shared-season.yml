@@ -53,7 +53,7 @@ jobs:
           python -m pip install fonttools pillow
       - name: Type-check and build
         run: |
-          node_modules/.bin/tsc --noEmit -p tsconfig.app.json
+          node --max-old-space-size=6144 node_modules/typescript/bin/tsc --noEmit -p tsconfig.app.json
           npm run build
       - name: Shared season and legacy save tests
         run: |

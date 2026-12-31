@@ -75,7 +75,7 @@ jobs:
       - name: Type check and build
         id: build
         run: |
-          node_modules/.bin/tsc --noEmit -p tsconfig.app.json 2>&1 | tee cm-quick-subs-artifacts/types.log
+          node --max-old-space-size=6144 node_modules/typescript/bin/tsc --noEmit -p tsconfig.app.json 2>&1 | tee cm-quick-subs-artifacts/types.log
           npm run build 2>&1 | tee cm-quick-subs-artifacts/build.log
       - name: Automatic coaching outcomes and effective copied faults
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}

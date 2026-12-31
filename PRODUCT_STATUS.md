@@ -27,11 +27,11 @@ Run `python3 scripts/sportStatus.py --check` each batch. The [count](scripts/spo
 
 Verified requires all eleven section 34.6 checks, including release evidence for the actual report. Soccer must also meet chapter 19 and sections 34.2 through 34.4. Basketball needs chapter 22 and X035 through X041. Pro football needs chapter 20 and X042 through X049. College football needs chapter 21 and X050 through X053.
 
-**Next action** Club Manager 19.6 and 34.4. Rebuild the 2014/15 Lega Pro draw with three groups of 20. Match 1,140 results, the four single quarterfinals, six remaining promotion legs and 12 survival legs. Keep the original sporting ranks separate from later rulings on Torres, Vigor Lamezia and Teramo. Account for Bassano, Foggia, Monza and SPAL already in the career before filling the 27 new places. Preserve older seasons, the Serie B waiting list, the inactive pool and all handoffs. Continue the budget, age and role checks, historical rosters and loans, cross-border cups, Spanish reserves, stadium income, live leagues, cup playback, long careers and published retests.
+**Next action** Inspect every hosted run on both new PR heads, starting with the compiler and subsequent build and browser jobs on #1255. Preserve the original assertions and historical comparisons. Once both heads are green, resume Club Manager 19.6 and 34.4. Rebuild the 2014/15 Lega Pro draw with three groups of 20. Match 1,140 results, the four single quarterfinals, six remaining promotion legs and 12 survival legs. Keep the original sporting ranks separate from later rulings on Torres, Vigor Lamezia and Teramo. Account for Bassano, Foggia, Monza and SPAL already in the career before filling the 27 new places. Preserve older seasons, the Serie B waiting list, the inactive pool and all handoffs. Continue the budget, age and role checks, historical rosters and loans, cross-border cups, Spanish reserves, stadium income, live leagues, cup playback, long careers and published retests.
 
 ## Hosted CI repair
 
-See the [workflow and job inventory][b7] and the [US career replay investigation][b15]. Hosted CI is green on both PR heads, with 77 workflows and 99 jobs passed. No verification step was skipped. The later local edits have separate evidence below.
+The [workflow and job inventory][b7] and [US career replay investigation][b15] record the earlier green heads. Both PRs received new commits on 31 December. Their hosted results are pending. No release or migration.
 
 ### Pushed and local work
 
@@ -40,6 +40,14 @@ Checked the pull request refs and workflow lists again at 17:04 UTC on 31 Decemb
 ### Latest local checks
 
 Batches 231 through 281 each closed with the same Verified / Partial / Review / Missing counts, 0 / 172 / 651 / 0 for soccer, 0 / 11 / 789 / 0 for basketball, 0 / 11 / 798 / 0 for pro football and 0 / 9 / 744 / 0 for college football. No push, release or migration in these batches.
+
+#### 31 December, batch 409, hosted checks after the push
+
+[PR #1255 at 8ae2ef355](https://github.com/PapiSalgueroM/ballpark-hero/commit/8ae2ef355e8c5d0c3e2ad68dd3d94937ba3f28eb) includes the 1,412 files through batch 408. [PR #1256 at 18269c180](https://github.com/PapiSalgueroM/ballpark-hero/commit/18269c180a2c40d0dbbc29e51b4c449498c58be6) includes the nine pending test and replay files. All 66 affected tests on that branch passed together. The two original Chelsea tests passed at 4b66afb8d.
+
+At 17:16 UTC the first 12 failed workflows on #1255 had exhausted Node’s 4 GiB heap during the full application type check. Examples include [Career appearance](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53005473230) and [Soccer offer review](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53005473026). Locally, the same project passed with a 4,640 MiB compiler heap. TypeScript reported 5,002 files, 4,606,668 KiB used and 235.18 seconds. The 37 affected workflows give that compiler process 6,144 MiB. The same locked compiler, project, offline checks, timings and comparisons still apply. No test or source file is excluded.
+
+All sport counts above are unchanged. The 408 build and archive checks remain local evidence. Production still needs an approved release and report verification.
 
 #### 31 December, batch 408, Italy’s third tier through 2013/14
 
