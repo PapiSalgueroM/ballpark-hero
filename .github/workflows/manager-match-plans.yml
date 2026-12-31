@@ -24,7 +24,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 65
     defaults:
       run:
@@ -75,9 +75,15 @@ jobs:
             SIM_TACTICS_ASSET_CACHE="$PWD/manager-match-plans-artifacts/flag-cache/manifest.json" ONLY="$harness" node scripts/runAllSims.mjs --browser 2>&1 | tee "manager-match-plans-artifacts/$harness.log" || failed=1
           done
           exit "$failed"
-      - name: Compare unchanged baseline failures
+      - name: Verify current captaincy, shootout order and slots
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/qa/managerLegacy1079.mjs 2>&1 | tee manager-match-plans-artifacts/legacy.log
+        run: |
+          failed=0
+          for harness in simClubCaptaincy simCmShootoutOrder simClubManagerSlots; do
+            ONLY="$harness" node scripts/runAllSims.mjs 2>&1 | tee "manager-match-plans-artifacts/$harness.log" || failed=1
+            grep -Eq "PASS[[:space:]]+$harness\.mjs([[:space:]]|$)" "manager-match-plans-artifacts/$harness.log" || failed=1
+          done
+          exit "$failed"
       - name: Retain actual set piece presentation outcomes
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
@@ -101,8 +107,18 @@ jobs:
       - name: Hold the reviewed source and protected game rules
         if: ${{ !cancelled() }}
         run: |
+          git diff --exit-code 5bd61605cae9cd472b0030d946ad514e3c998d51 HEAD -- scripts/qa/managerLegacy1079.mjs scripts/qa/managerLegacy1079Clock.cjs
           git diff --exit-code HEAD -- src scripts/simManagerMatchPlans.mjs scripts/simTactics.mjs scripts/qa/managerMatchPlans1079.mjs scripts/qa/managerLegacy1079.mjs scripts/qa/managerLegacy1079Clock.cjs
-          git diff --exit-code 2fff5e044160b70bd58b64d931793ee4e443cedd HEAD -- src/lib/leagueCore.ts src/lib/positionFit.ts src/lib/clubManagerInternationals.ts src/lib/clubManagerSlots.ts src/lib/clubManagerEras.ts src/lib/clubManagerWorldEdit.ts src/data/clubManagerRosters.ts src/data/clubManagerWorldRosters.ts
+          # Verify the original release diff and the full current source hold.
+          reviewed=5bd61605cae9cd472b0030d946ad514e3c998d51
+          test "$(git rev-parse "$reviewed^{tree}")" = 4e54264404f145ee9232005531feae52c2f5932e
+          git diff --exit-code 2fff5e044160b70bd58b64d931793ee4e443cedd "$reviewed" -- src/lib/leagueCore.ts src/lib/positionFit.ts src/lib/clubManagerInternationals.ts src/lib/clubManagerSlots.ts src/lib/clubManagerEras.ts src/lib/clubManagerWorldEdit.ts src/data/clubManagerRosters.ts src/data/clubManagerWorldRosters.ts
+          protected=(src/lib/leagueCore.ts src/lib/positionFit.ts src/lib/clubManagerInternationals.ts src/lib/clubManagerSlots.ts src/lib/clubManagerEras.ts src/lib/clubManagerWorldEdit.ts src/data/clubManagerRosters.ts src/data/clubManagerWorldRosters.ts)
+          git diff --exit-code HEAD -- "${protected[@]}"
+          git diff --no-renames --raw --no-abbrev "$reviewed" HEAD -- "${protected[@]}" > manager-match-plans-artifacts/integration-diff.log
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            git diff --exit-code "${{ github.event.pull_request.base.sha }}" HEAD -- src/data/clubManagerRosters.ts src/data/clubManagerWorldRosters.ts src/lib/positionFit.ts src/lib/leagueCore.ts src/lib/clubManagerInternationals.ts
+          fi
       - name: Preserve verification evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -110,3 +126,43 @@ jobs:
           name: manager-match-plans-${{ github.run_id }}-${{ github.run_attempt }}
           retention-days: 3
           path: manager-match-plans-artifacts/
+
+  # The historical harness requires identical transpiled engines and the
+  # exact three legacy failures on the type-only Round 1079 candidate.
+  historical:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    defaults:
+      run:
+        shell: bash
+    env:
+      SIM_NETWORK: offline
+      ENGINES: chromium
+      VITEST_MAX_FORKS: 1
+      VITEST_MIN_FORKS: 1
+      SEO_SPLIT_BASE_REF: HEAD
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 5bd61605cae9cd472b0030d946ad514e3c998d51
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Check recorded candidate and install its locked dependencies
+        run: |
+          test "$(git rev-parse HEAD)" = 5bd61605cae9cd472b0030d946ad514e3c998d51
+          test "$(git rev-parse HEAD^{tree})" = 4e54264404f145ee9232005531feae52c2f5932e
+          mkdir -p manager-match-plans-artifacts
+          npm ci
+      - name: Compare unchanged baseline failures
+        run: NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/qa/managerLegacy1079.mjs 2>&1 | tee manager-match-plans-artifacts/legacy.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: manager-match-plans-historical-${{ github.run_id }}-${{ github.run_attempt }}
+          path: manager-match-plans-artifacts/
+          retention-days: 5
+          if-no-files-found: error

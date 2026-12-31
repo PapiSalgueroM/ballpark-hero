@@ -1,3 +1,5 @@
+import CounterDesk from './CounterDesk';
+import type { CounterBid } from '@/lib/usCareerCounter';
 /* Round 207: the extension screen, one file, four games.
 
    The sibling of FreeAgencyPanel (Round 179). The engine is
@@ -32,7 +34,8 @@ interface Props {
   talk: ExtensionTalk;
   /** The sport's word for the year you are about to play. */
   seasonWord: string;
-  onPush: () => void;
+  onPush: (bid?: CounterBid) => void;
+  leverage?: number;
   onSign: () => void;
   onDecline: () => void;
   wheel?: MarketWheel;
@@ -50,7 +53,7 @@ interface Props {
   retire?: ReactNode;
 }
 
-export default function ExtensionCard({ talk, seasonWord, onPush, onSign, onDecline, wheel, onWheelContinue, odds, why, lastSeason, retire }: Props) {
+export default function ExtensionCard({ talk, seasonWord, leverage, onPush, onSign, onDecline, wheel, onWheelContinue, odds, why, lastSeason, retire }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const returnFromWheel = useRef(false);
   useLayoutEffect(() => {
@@ -135,6 +138,8 @@ export default function ExtensionCard({ talk, seasonWord, onPush, onSign, onDecl
             {' · '}<span data-market-chance="held" data-probability={odds.held}>Held {Math.round(odds.held * 1000) / 10}%</span>
             {' · '}<span data-market-chance="withdrawn" data-probability={odds.withdrawn}>Withdrawn {Math.round(odds.withdrawn * 1000) / 10}%</span>
           </p>}
+          {!talk.pushed && leverage !== undefined && <CounterDesk label={talk.label} offer={o}
+            context={{ leverage, maxYears: 5, canWalk: true }} send={bid => onPush(bid)} />}
           <div className="mt-3 grid gap-1.5">
             <button
               data-ext-sign={onWheelContinue ? '' : undefined}
@@ -145,7 +150,7 @@ export default function ExtensionCard({ talk, seasonWord, onPush, onSign, onDecl
             </button>
             <button
               data-ext-push={onWheelContinue ? '' : undefined}
-              onClick={onPush}
+              onClick={() => onPush()}
               disabled={talk.pushed}
               className={cn('w-full rounded-full border border-border px-4 py-2 text-xs font-semibold text-muted-foreground hover:border-primary hover:text-foreground disabled:opacity-40', onWheelContinue && 'min-h-11')}
             >

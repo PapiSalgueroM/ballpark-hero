@@ -99,7 +99,13 @@ describe('actual MLB whole-roster trade access', () => {
     expect(offers.length).toBeGreaterThan(0); const calls = state.random.mock.calls.length;
     fireEvent.click(state.view.getByRole('button', { name: 'Shop him around the league' }));
     expect(within(panel(state.view, 'finder')).getAllByRole('button', { name: 'Accept' })).toHaveLength(offers.length);
-    offers.forEach(offer => expect(panel(state.view, 'finder')).toHaveTextContent(`${offer.playerName} (${offer.playerPos})`)); quiet(state, calls);
+    for (const offer of offers) {
+      const card = panel(state.view, 'finder').querySelector<HTMLElement>(`[data-trade-offer="${offer.teamId}"]`)!;
+      const incoming = within(card).getByText('You receive').parentElement!;
+      expect(incoming).toHaveTextContent(offer.playerName);
+      expect(incoming).toHaveTextContent(`${offer.playerPos} · Age`);
+    }
+    quiet(state, calls);
     const expected = clone(state.base), offer = offers[0];
     expected.league.inSeasonRatings = true;
     expect(engine.mlbTrade(expected.league.teams.BOS, expected.league.teams[offer.teamId], ownId, offer.playerId, offer.sweeten, expected.league.cap)).toBe('accepted');

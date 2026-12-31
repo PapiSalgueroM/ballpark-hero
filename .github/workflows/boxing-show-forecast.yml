@@ -52,6 +52,18 @@ jobs:
       - name: Prepare remote verification
         run: |
           mkdir -p boxing-show-forecast-artifacts
+          # Hold PR 175 to its reviewed scope, then hold all those paths
+          # byte for byte while exercising the current application.
+          base=5b70b05f6df7b15f64b8c5ddf1f4b7d0c7cd4c7f
+          reviewed=5e08c392f7960a2ba69eeaa302585b80d2d358d5
+          test "$(git rev-parse "$base^{tree}")" = b0a6a3c4419f295eba8726a53a554bcff054da30
+          test "$(git rev-parse "$reviewed^{tree}")" = 832e1260c0f94b42aa431345bb841e432934ca62
+          test "$(git rev-parse d77a32e6f88983f4e6b4f4979386ec1d73cb56bf^2)" = "$reviewed"
+          rules=(src/lib src/data src/hooks src/integrations src/types scripts/fixtures package.json package-lock.json)
+          git diff --exit-code "$base" "$reviewed" -- "${rules[@]}"
+          git diff --raw --no-renames --no-abbrev "$reviewed" HEAD -- "${rules[@]}" > boxing-show-forecast-artifacts/integrated-rules.log
+          git diff --exit-code HEAD -- "${rules[@]}"
+          git ls-files -z -- "${rules[@]}" | xargs -0 sha256sum -- > boxing-show-forecast-artifacts/rules-before.sha256
           git rev-parse HEAD > boxing-show-forecast-artifacts/source-head.txt
           git rev-parse 'HEAD^{tree}' > boxing-show-forecast-artifacts/source-tree.txt
           sha256sum package.json package-lock.json > boxing-show-forecast-artifacts/dependencies-before.txt
@@ -112,7 +124,7 @@ jobs:
       - name: Preserve engines data fixtures dependencies and source
         if: ${{ !cancelled() }}
         run: |
-          git diff --exit-code 5b70b05f6df7b15f64b8c5ddf1f4b7d0c7cd4c7f HEAD -- src/lib src/data src/hooks src/integrations src/types scripts/fixtures package.json package-lock.json
+          sha256sum --check --quiet boxing-show-forecast-artifacts/rules-before.sha256
           git diff --exit-code HEAD -- src scripts .github/workflows/boxing-show-forecast.yml
           sha256sum package.json package-lock.json > boxing-show-forecast-artifacts/dependencies-after.txt
           cmp boxing-show-forecast-artifacts/dependencies-before.txt boxing-show-forecast-artifacts/dependencies-after.txt

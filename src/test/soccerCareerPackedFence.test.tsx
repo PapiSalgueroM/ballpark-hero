@@ -150,7 +150,7 @@ afterEach(() => {
 
 describe('Soccer Career packed save and fence seam', () => {
   it('restores a complete packed synthetic edge and persists one actual academy action under the cap', () => {
-    caseId = 'cold-action'; const m = mount(), before = opened(m), expected = copy(E.advanceYouthYear(copy(before), E.FALLBACK_CLUBS));
+    caseId = 'cold-action'; const m = mount(), before = opened(m), expected = copy(E.advanceYouthYear(copy(before), E.FALLBACK_CLUBS, true));
     clearReplayCounts(); pressNext(m.view);
     pair('earned', read(), expected); expect(Math.random).toHaveBeenCalled();
     expect(expected.age).toBe(before.age + 1); expect(expected.seasons).toHaveLength(before.seasons.length + 1);
@@ -159,7 +159,7 @@ describe('Soccer Career packed save and fence seam', () => {
   });
   it('a refused packed action rolls the fence back and retries the exact earned state without replay', () => {
     caseId = 'refused-retry'; const m = mount(), before = opened(m), old = localStorage.getItem(KEY), fence = localStorage.getItem(FENCE);
-    const expected = copy(E.advanceYouthYear(copy(before), E.FALLBACK_CLUBS)); m.refuse(true); pressNext(m.view);
+    const expected = copy(E.advanceYouthYear(copy(before), E.FALLBACK_CLUBS, true)); m.refuse(true); pressNext(m.view);
     const earned = m.attempts[m.attempts.length - 1]; pair('refused-earned', S.parseSoccerCareerSave(earned), expected);
     expect(warning(m.view)).toHaveAttribute('role', 'alert'); expect(localStorage.getItem(KEY)).toBe(old); expect(localStorage.getItem(FENCE)).toBe(fence);
     const count = m.attempts.length; clearReplayCounts(); m.refuse(false); fireEvent.click(m.view.getByRole('button', { name: 'Retry save' }));

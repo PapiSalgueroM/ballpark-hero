@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import NbaMyCareer from '@/pages/NbaMyCareer';
+import { nbaCreatorOption } from './nbaCreatorOption';
 
 const board = vi.hoisted(() => ({ loads: 0 }));
 vi.mock('@/components/nba-my-career/NbaMyCareerBoard', async importOriginal => {
@@ -27,9 +28,9 @@ describe('NBA My Career cold creation', () => {
     const name = screen.getByRole('textbox', { name: 'Your player name' });
     expect(board.loads).toBe(0);
     fireEvent.change(name, { target: { value: 'Casey Grant' } });
-    fireEvent.click(screen.getByRole('button', { name: /2003-04 throwback/ }));
-    fireEvent.click(screen.getByRole('button', { name: /^C$/ }));
-    fireEvent.click(screen.getByRole('button', { name: /Paint Beast/ }));
+    fireEvent.click(nbaCreatorOption(/2003-04 throwback/));
+    fireEvent.click(nbaCreatorOption(/^C$/));
+    fireEvent.click(nbaCreatorOption(/Paint Beast/));
     expect(board.loads).toBe(0);
     expect(localStorage.getItem(key)).toBeNull();
 

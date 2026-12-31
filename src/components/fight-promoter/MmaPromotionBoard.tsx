@@ -1,5 +1,6 @@
+import MmaCardBuilder from '@/components/fight-promoter/MmaCardBuilder';
 import { useEffect, useRef, useState } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import ShareButtons from '@/components/game/ShareButtons';
 import MmaBoutRecap from '@/components/fight-promoter/MmaBoutRecap';
 import { useGameCompletion } from '@/hooks/useGameCompletion';
@@ -26,7 +27,16 @@ function MmaRulesText() {
 }
 
 function MmaRules() {
-  return <Dialog><DialogTrigger asChild><button aria-label="MMA rules" className={`${action} min-w-[44px]`}>?</button></DialogTrigger><DialogContent className="max-h-[85vh] overflow-y-auto [&>button:last-child]:min-h-[44px] [&>button:last-child]:min-w-[44px]"><DialogHeader><DialogTitle>How to run an MMA promotion</DialogTitle></DialogHeader><MmaRulesText /></DialogContent></Dialog>;
+  return <Dialog>
+    <DialogTrigger asChild><button aria-label="MMA rules" className={`${action} min-w-[44px]`}>?</button></DialogTrigger>
+    <DialogContent className="max-h-[85vh] overflow-y-auto [&>button:last-child]:min-h-[44px] [&>button:last-child]:min-w-[44px]">
+      <DialogHeader>
+        <DialogTitle>How to run an MMA promotion</DialogTitle>
+        <DialogDescription className="sr-only">Read the rules for booking fights, paying fighters and earning a promotion score.</DialogDescription>
+      </DialogHeader>
+      <MmaRulesText />
+    </DialogContent>
+  </Dialog>;
 }
 
 export default function MmaPromotionBoard() {
@@ -52,7 +62,7 @@ export default function MmaPromotionBoard() {
   const returnToBout = useRef<number | null>(null);
   const recap = view === 'result' && result && recapIndex !== null ? result.bouts[recapIndex] : null;
   const active = !state ? 'setup' : recap ? 'recap' : view === 'dashboard' ? panel : view;
-  const reveal = useRevealScroll<HTMLDivElement>(active);
+  const reveal = useRevealScroll<HTMLDivElement>(active, { revealWholeIfFits: active === 'card' });
   useGameCompletion('fight-promoter', !!state?.closed && state.history.length > 0, state ? mmaPromotionScore(state) : 0);
   useEffect(() => {
     if (active === 'dashboard') tiles.current[opener.current]?.focus({ preventScroll: true });
@@ -131,6 +141,7 @@ export default function MmaPromotionBoard() {
         {plan.bookings.map((b, i) => <div key={`${b.aId}:${b.bId}`} data-mma-booking="" className="flex items-center justify-between gap-2 rounded-lg border bg-card px-2 py-1"><div className="min-w-0 text-sm"><p className="truncate font-semibold">{fighterName(b.aId)} vs {fighterName(b.bId)}</p><p className="text-xs text-muted-foreground">{b.title ? 'Title fight, 5 rounds' : '3 rounds'}{i === 0 ? ', main event' : ''}</p></div><button aria-label={`Remove bout ${i + 1}`} className={`${action} shrink-0`} onClick={() => game.removeBout(i)}>Remove</button></div>)}
         {plan.bookings.length === 0 && <p className="rounded-lg border p-3 text-sm text-muted-foreground">Choose two fighters to start your card.</p>}
       </div>
+      {plan.bookings.length < 3 && <MmaCardBuilder state={state} plan={plan} apply={p => game.setPlan(p)} />}
       {plan.bookings.length < 3 && <button className={`${action} w-full`} onClick={() => { setAId(''); setBId(''); setTitle(false); setPanel('matchup'); }}>Choose fighters</button>}
       {projection && <div className="rounded-lg border bg-muted/30 p-3 text-xs" aria-label="Event estimate"><p>{projection.attendance} expected seats, gate {dollars(projection.gate)}</p><p>Purses {dollars(projection.purses)}, venue {dollars(projection.rent)}</p><p className="mt-1 font-semibold">Estimated {projection.profit >= 0 ? 'profit' : 'loss'} {dollars(Math.abs(projection.profit))}</p></div>}
       {planError && <p className="text-xs text-muted-foreground">{planError}</p>}

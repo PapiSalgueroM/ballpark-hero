@@ -101,7 +101,15 @@ export interface UsSeasonCtx {
   confSlots: number;
 }
 
+export interface SeriesReplay {
+  games: Array<{ round: string; series: number; no: number; won: boolean; mine: number; theirs: number; need: number }>;
+  finish: string;
+  line: string | null;
+}
+
 export interface UsSeasonBind {
+  /** The sport's lazy season module owns optional playoff reconstruction. */
+  playoffReplay?: (bind: UsSeasonBind, row: UsRow, ctx: UsSeasonCtx | null, key: string) => SeriesReplay | null;
   slug: 'nba' | 'nfl' | 'mlb' | 'nhl';
   /** 'NBA' */
   league: string;

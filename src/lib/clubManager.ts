@@ -28934,20 +28934,22 @@ function repairAiMoves(state: CareerState): void {
   }
 }
 
-export function clearCareer(): void {
-  registerCustomClub(null);
-  // Round 310: the deleted save's promotions go with it.
-  registerLeagueOverrides(null);
+export function clearCareer(): boolean {
   /* Round 1323: fenced too, so a stale tab cannot clear a career another tab
      has played on since. */
-  saveFence.write(SAVE_KEY, () => {
+  const cleared = saveFence.write(SAVE_KEY, () => {
     try {
       localStorage.removeItem(SAVE_KEY);
-      return true;
+      return localStorage.getItem(SAVE_KEY) === null;
     } catch {
       return false;
     }
   });
+  if (cleared !== 'written') return false;
+  registerCustomClub(null);
+  // The deleted save's promotions go with it.
+  registerLeagueOverrides(null);
+  return true;
 }
 
 

@@ -42,11 +42,12 @@ export function realDecisionEvent(slug: string, id = 'training'): UsCareerEvent<
   throw new Error(`The real ${slug} deck no longer offers ${id} for its eligible fixture`);
 }
 
-export function advanceDecisionSeason(slug: string, initial: UsCareerCore, quality: number, rng: () => number) {
-  const sport = decisionSports[slug], c = copyCareer(initial);
+export function advanceDecisionSeason(slug: string, initial: UsCareerCore, quality: number, rng: () => number, inSeasonRating = false) {
+  const sport = (inSeasonRating ? nativeDecisionSports : decisionSports)[slug], c = copyCareer(initial);
   sport.campBattle(c, quality, rng);
-  const { line } = sport.simSeason(c, quality, rng);
-  sport.progress(c, rng);
+  const { line } = sport.simSeason(c, quality, rng, inSeasonRating);
+  if (inSeasonRating && !line.seasonRating) throw new Error(`Missing ${slug} native season rating`);
+  sport.progress(c, rng, line.seasonRating);
   c.headlines = pushHeadlines(c.headlines, sport.headlinesFor(c, line));
   return c;
 }
@@ -95,11 +96,12 @@ export function nativeDecisionFixture(slug: string, expanded = false) {
 
 // The third season and its card come from the real NBA binding. The expected
 // trade is independent of both the option application and the quality roller.
-export function nativeTradeDecisionFixture() {
+export function nativeTradeDecisionFixture(startingOverall = 82) {
   const slug = 'nba', sport = decisionSports[slug], quality = 80;
   const eventId = 'nbaC_rule_salary_match', optionIndex = 1;
   for (const roll of [.5, .61, .75, .9, .37]) {
     let initial = makeDecisionCareer(slug);
+    initial.ovr = startingOverall;
     for (let season = 0; season < 2; season++) initial = advanceDecisionSeason(slug, initial, quality, () => roll);
     if (initial.pendingRivalryEvent || initial.pendingRivalryChoice) continue;
     const tape: number[] = [];
@@ -145,41 +147,41 @@ const nativeDecisionSports: Record<string, UsCareerSport> = {
 
 function withCurrentSummer(fixture: ReturnType<typeof nativeDecisionFixture> | ReturnType<typeof nativeTradeDecisionFixture>) {
   const { slug, quality } = fixture, sport = nativeDecisionSports[slug], roll = fixture.tape[0];
-  const season = advanceDecisionSeason(slug, fixture.initial, quality, () => roll);
-  for (let salt = 0; salt < 4096; salt++) {
-    const initial = copyCareer(fixture.initial), probe = copyCareer(season);
-    initial.summerSalt = probe.summerSalt = `native-decision-${salt}`;
-    const offered = startSummer(probe, sport, () => roll, talkDeckFilter(probe, sport.hall));
-    if (offered?.id !== fixture.eventId) continue;
-    const tape: number[] = [];
-    const pending = advanceDecisionSeason(slug, initial, quality, () => { tape.push(roll); return roll; });
-    const event = startSummer(pending, sport, () => { tape.push(roll); return roll; }, talkDeckFilter(pending, sport.hall));
-    if (event?.id !== fixture.eventId) continue;
-    const after = copyCareer(pending), choiceTape: number[] = [];
-    const preset = 'choiceTape' in fixture ? fixture.choiceTape : [];
-    const choiceRng = () => { const value = preset[choiceTape.length] ?? .5; choiceTape.push(value); return value; };
-    const next = answerSummerCard(after, sport, event, fixture.optionIndex, choiceRng, talkDeckFilter(after, sport.hall)).next;
-    const nextQuality = next ? quality : sport.rollTeamQuality(quality, choiceRng);
-    const cursor = copyCareer(after), followUps = [];
-    let currentQuality = nextQuality, card = seekSummerCard(cursor, sport, talkDeckFilter(cursor, sport.hall));
-    for (let slot = 0; card && slot < sport.summer.cards; slot++) {
-      const eventId = card.id, choice = card.options[0].label, values: number[] = [];
-      const rng = () => { values.push(.5); return .5; };
-      const more = answerSummerCard(cursor, sport, card, 0, rng, talkDeckFilter(cursor, sport.hall)).next;
-      if (!more) currentQuality = sport.rollTeamQuality(currentQuality, rng);
-      followUps.push({ eventId, choice, optionIndex: 0, choiceTape: values,
-        appliedBytes: decisionSave(cursor, currentQuality, more ? 'event' : 'season') });
-      card = seekSummerCard(cursor, sport, talkDeckFilter(cursor, sport.hall));
-    }
-    if (card) throw new Error('The real summer exceeded its declared card bound');
-    return { ...fixture, initial, tape, choiceTape, before: pending, after, eventTitle: event.title,
-      choice: event.options[fixture.optionIndex].label, pendingBytes: decisionSave(pending, quality, 'event'),
-      appliedBytes: decisionSave(after, nextQuality, next ? 'event' : 'season'), followUps,
-      finishedBytes: decisionSave(cursor, currentQuality) };
+  // Recorded first-card draws for each scenario. Keep the same save if a
+  // future deck changes so that an eligibility regression is visible.
+  const salt = 'caseId' in fixture ? 0 : fixture.expanded ? 6 : { nba: 137, nfl: 7, mlb: 46, nhl: 52 }[slug];
+  if (salt === undefined) throw new Error(`No recorded decision for ${slug}`);
+  const initial = copyCareer(fixture.initial);
+  initial.summerSalt = `native-decision-${salt}`;
+  const tape: number[] = [];
+  const pending = advanceDecisionSeason(slug, initial, quality, () => { tape.push(roll); return roll; }, true);
+  const event = startSummer(pending, sport, () => { tape.push(roll); return roll; }, talkDeckFilter(pending, sport.hall));
+  if (event?.id !== fixture.eventId) throw new Error(`Expected ${fixture.eventId} in ${slug}, received ${event?.id}`);
+  const after = copyCareer(pending), choiceTape: number[] = [];
+  const preset = 'choiceTape' in fixture ? fixture.choiceTape : [];
+  const choiceRng = () => { const value = preset[choiceTape.length] ?? .5; choiceTape.push(value); return value; };
+  const next = answerSummerCard(after, sport, event, fixture.optionIndex, choiceRng, talkDeckFilter(after, sport.hall)).next;
+  const nextQuality = next ? quality : sport.rollTeamQuality(quality, choiceRng);
+  const cursor = copyCareer(after), followUps = [];
+  let currentQuality = nextQuality, card = seekSummerCard(cursor, sport, talkDeckFilter(cursor, sport.hall));
+  for (let slot = 0; card && slot < sport.summer.cards; slot++) {
+    const eventId = card.id, choice = card.options[0].label, values: number[] = [];
+    const rng = () => { values.push(.5); return .5; };
+    const more = answerSummerCard(cursor, sport, card, 0, rng, talkDeckFilter(cursor, sport.hall)).next;
+    if (!more) currentQuality = sport.rollTeamQuality(currentQuality, rng);
+    followUps.push({ eventId, choice, optionIndex: 0, choiceTape: values,
+      appliedBytes: decisionSave(cursor, currentQuality, more ? 'event' : 'season') });
+    card = seekSummerCard(cursor, sport, talkDeckFilter(cursor, sport.hall));
   }
-  throw new Error(`No current ${slug} summer offered the real ${fixture.eventId} fixture first`);
+  if (card) throw new Error('The real summer exceeded its declared card bound');
+  return { ...fixture, initial, tape, choiceTape, before: pending, after, eventTitle: event.title,
+    choice: event.options[fixture.optionIndex].label, pendingBytes: decisionSave(pending, quality, 'event'),
+    appliedBytes: decisionSave(after, nextQuality, next ? 'event' : 'season'), followUps,
+    finishedBytes: decisionSave(cursor, currentQuality) };
 }
 
 export const nativeSummerDecisionFixture = (slug: string, expanded = false) =>
   withCurrentSummer(nativeDecisionFixture(slug, expanded));
-export const nativeSummerTradeDecisionFixture = () => withCurrentSummer(nativeTradeDecisionFixture());
+// The real route applies in-season development. Starting at 81 produces an
+// eligible 86 after year three. The one-card test still starts at 82.
+export const nativeSummerTradeDecisionFixture = () => withCurrentSummer(nativeTradeDecisionFixture(81));

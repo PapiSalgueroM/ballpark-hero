@@ -196,12 +196,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { createGzip } from 'node:zlib';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { probeAwardsNight, mulberry32 } from './lib/careerAwardsNightProbe.mjs';
 import { bundleAwardsNight } from './lib/careerAwardsNightBundle.mjs';
-import { awardsNight1172Attribution } from './lib/careerAwardsNight1172.mjs';
+import { inverseAwardGenerations, AWARD_GENERATIONS_ADDITIONS } from './lib/careerAwardGenerations1318.mjs';
+import { awardsNight1172Attribution, awardGenerationsInverse } from './lib/careerAwardsNight1172.mjs';
 import { careerLeagueWorld1175Attribution } from './lib/careerLeagueWorld1175.mjs';
 import { careerDiscipline1176Attribution } from './lib/careerDiscipline1176.mjs';
 import { SOCCER_CONTRACT_1177_BASELINE_PATCHES } from './lib/soccerContractBaseline1177.mjs';
@@ -243,9 +245,14 @@ const CHAIN_REF = lifeChainRef('SIM_AWARDS_NIGHT_CHAIN_REF');
    with their two development edits reversed, against the actual tree they were cut from, which is older
    than the train. The merged tree carries both, so the one attributed bundle takes both out: the train's
    lists first, as Release AQ applied them, then any control, then the development inverse. */
-const TRAIN_OUT = [...awardsNight1172Attribution, ...careerLeagueWorld1175Attribution, ...careerDiscipline1176Attribution, ...SOCCER_CONTRACT_1177_BASELINE_PATCHES];
+// Use the same generation inverse as the other historical bundles so the
+// later performance fields survive. The remaining train edits stay in order.
+assert.deepEqual(awardsNight1172Attribution.slice(0, awardGenerationsInverse.length), awardGenerationsInverse);
+const TRAIN_OUT = [...awardsNight1172Attribution.slice(awardGenerationsInverse.length), ...careerLeagueWorld1175Attribution, ...careerDiscipline1176Attribution, ...SOCCER_CONTRACT_1177_BASELINE_PATCHES];
 function trainOutOf(file, source) {
-  let text = source;
+  const receipt = [];
+  let text = inverseAwardGenerations(file, source, receipt);
+  assert.deepEqual(receipt.map(row => row.addition), AWARD_GENERATIONS_ADDITIONS);
   for (const p of TRAIN_OUT.filter(q => q.file === file)) {
     if (!text.includes(p.from)) throw new Error(`train out refused: ${file} does not contain ${JSON.stringify(p.from.slice(0, 80))}`);
     text = text.replace(p.from, () => p.to);
@@ -254,6 +261,7 @@ function trainOutOf(file, source) {
   return text;
 }
 
+import { withHubRelease } from './lib/careerHubRelease.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CONTROL = process.env.SIM_AWARDS_NIGHT_CONTROL ?? '';
 const CONTROLS = {
@@ -458,7 +466,7 @@ export const cards = {
 
 /* Preserve every selected fault before reversing only the two certified
    development edits. The whole copied engine and effective receipts are kept. */
-async function attributedAwardsBundle() {
+async function attributedAwardsBundle(ROOT) {
   const file = 'src/lib/soccerCareerEngine.ts';
   const authored = fs.readFileSync(path.join(ROOT, file), 'utf8').replaceAll('\r\n', '\n');
   const soccerDeckOut = [];
@@ -498,10 +506,23 @@ async function attributedAwardsBundle() {
   assert.equal(chain.problem(), '', "The attributed bundle reads the life chain's three engine inputs at its ref");
   proof.lifeChainAttribution = chain.served.map(file => ({ file, ref: CHAIN_REF }));
   console.log(`   life chain attribution: ${CHAIN_REF ? `${chain.served.join(', ')} read at ${CHAIN_REF} in the attributed bundle` : 'none, SIM_AWARDS_NIGHT_CHAIN_REF is empty'}`);
-  fs.writeFileSync(path.join(ARTIFACTS, 'current-engine.ts'), authored);
+  fs.writeFileSync(path.join(ARTIFACTS, 'historical-engine.ts'), authored);
   fs.writeFileSync(path.join(ARTIFACTS, 'controlled-engine.ts'), controlled);
   fs.writeFileSync(path.join(ARTIFACTS, 'attributed-engine.ts'), inverse);
-  return bundleAwardsNight(ROOT, { patches: [...worldTruthWhole, ...TRAIN_OUT.filter(p => p.file !== file), ...patches.filter(p => p.file !== file), { file, from: authored, to: inverse }, { file: NEXT_TEN_WHEEL_FILE, from: wheelAuthored, to: wheelInverse }, { file: VETERAN_PAY_FILE, from: contractsAuthored, to: contractsInverse }, ...chainWhole] });
+  // The pre-development replay drew opponents and offers from 271
+  // generated clubs. The later 308-club table changes those saved identities
+  // even when every draw is identical. Change only this historical bundle.
+  const poolFile = 'src/data/soccerCareerClubPool.ts';
+  const from = fs.readFileSync(path.join(ROOT, poolFile), 'utf8').replaceAll('\r\n', '\n');
+  const to = execFileSync('git', ['show', proof.base.head + ':' + poolFile],
+    { cwd: ROOT, encoding: 'utf8' }).replaceAll('\r\n', '\n');
+  const digest = text => createHash('sha256').update(text).digest('hex');
+  const originalPool = proof.originalSources.find(row => row.relative === poolFile);
+  assert.equal(originalPool?.head, proof.base.head, 'The frozen original loaded its club table');
+  assert.equal(digest(to), originalPool.sha256, 'The historical bundle uses the exact original opponents and offers');
+  assert.notEqual(digest(from), digest(to), 'The two recorded pools must be distinct');
+  proof.clubTable = { file: poolFile, head: proof.base.head, before: digest(from), after: digest(to) };
+  return bundleAwardsNight(ROOT, { patches: [{ file: poolFile, from, to }, ...worldTruthWhole, ...TRAIN_OUT.filter(p => p.file !== file), ...patches.filter(p => p.file !== file), { file, from: authored, to: inverse }, { file: NEXT_TEN_WHEEL_FILE, from: wheelAuthored, to: wheelInverse }, { file: VETERAN_PAY_FILE, from: contractsAuthored, to: contractsInverse }, ...chainWhole] });
 }
 
 /* Observe assignments of the probe's existing seeded generators. A wrapper
@@ -511,7 +532,7 @@ async function attributedAwardsBundle() {
 async function observedReplay(label, bundle, callbacks = {}) {
   const statesFile = path.join(ARTIFACTS, `${label}-states.jsonl`), drawsFile = path.join(ARTIFACTS, `${label}-draws.jsonl`);
   const statesFd = fs.openSync(statesFile, 'w'), drawsFd = fs.openSync(drawsFile, 'w');
-  const stateHash = createHash('sha256'), drawHash = createHash('sha256');
+  const complete = createHash('sha256'), stateHash = createHash('sha256'), drawHash = createHash('sha256');
   const descriptor = Object.getOwnPropertyDescriptor(Math, 'random');
   const originals = new WeakMap(), wrappers = new WeakMap();
   let active = descriptor.value, steps = 0, draws = 0, output;
@@ -536,6 +557,7 @@ async function observedReplay(label, bundle, callbacks = {}) {
     output = JSON.parse(JSON.stringify(probeAwardsNight(bundle, { ...callbacks, onStep(save, career) {
       /* Release AT: the three fields the train writes on a save that no list takes back (they draw
          nothing) are left out on every side, the same replacer Release AQ's own compares use. */
+      complete.update(JSON.stringify({ step: steps, career, save }) + '\n');
       const line = JSON.stringify({ step: steps++, career, save }, withoutTrainFields) + '\n';
       fs.writeSync(statesFd, line); stateHash.update(line);
       callbacks.onStep?.(save, career);
@@ -549,7 +571,7 @@ async function observedReplay(label, bundle, callbacks = {}) {
     await pipeline(fs.createReadStream(file), createGzip(), fs.createWriteStream(`${file}.gz`));
     fs.unlinkSync(file);
   }
-  proof.replays[label] = { steps, draws, statesSha256: stateHash.digest('hex'), drawsSha256: drawHash.digest('hex'),
+  proof.replays[label] = { steps, draws, completeSha256: complete.digest('hex'), statesSha256: stateHash.digest('hex'), drawsSha256: drawHash.digest('hex'),
     probeSha256: createHash('sha256').update(JSON.stringify(output)).digest('hex') };
   return output;
 }
@@ -577,6 +599,8 @@ section = 1;
 console.log('1) Soccer Career replays the pre-lift fixture byte for byte');
 {
   const fixture = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts/data/careerAwardsNightFixture.json'), 'utf8'));
+  proof.releases = [];
+  fs.copyFileSync(path.join(ROOT, 'src/lib/soccerCareerEngine.ts'), path.join(ARTIFACTS, 'current-engine.ts'));
   const current = await observedReplay('current', B, {
     onNight: (s, bdor) => {
       if (bdor.playerRank === 1) { liveNights.won += 1; if (soccer.bdorSpeechOpen(s)) liveNights.offered += 1; }
@@ -598,6 +622,16 @@ console.log('1) Soccer Career replays the pre-lift fixture byte for byte');
      attributedAwardsBundle() applies the same lists in the same order and then reverses Rounds 1185
      and 1187, and `fresh` is its replay. */
   console.log('   Round 1172 attribution: exact copied new-generation, newspaper and ceremony changes restored for the old fixture; current outcomes still checked in sections 2 to 7 and simSoccerAwardReveal');
+  if (!CONTROL) {
+    const integrated = await withHubRelease('integrated', proof.releases, dir => bundleAwardsNight(dir));
+    await observedReplay('integrated', integrated);
+    const live = proof.replays.current, reference = proof.replays.integrated;
+    check(live.steps === reference.steps && live.completeSha256 === reference.completeSha256,
+      'Current careers match every field of every integrated save before any historical projection');
+    check(live.draws === reference.draws && live.drawsSha256 === reference.drawsSha256,
+      'Every current awards draw matches the integrated reference');
+    check(live.probeSha256 === reference.probeSha256, 'Current finalists, speeches and rendered cards match the integrated reference');
+  }
   const original = await observedReplay('original', await originalAwardsBundle());
   /* Round 834 part 2 changed the winner's and the podium's ceremony cards on
      purpose (the speech is offered, the lines say what the night does), so
@@ -638,7 +672,7 @@ console.log('1) Soccer Career replays the pre-lift fixture byte for byte');
   proof.originalFixtureMatches = exactFixture(comparable(original));
   check(proof.originalFixtureMatches && oldCards === cardsWant, 'the independent actual frozen original must replay every unchanged fixture field and tournament card count');
   proof.currentFixtureMatches = exactFixture(comparable(current));
-  const replay = proof.currentFixtureMatches ? current : await observedReplay('attributed', await attributedAwardsBundle());
+  const replay = proof.currentFixtureMatches ? current : await observedReplay('attributed', await withHubRelease('historical', proof.releases, attributedAwardsBundle));
   const cardsGot = replay.tournaments.filter(t => 'ui' in t).length;
   const fresh = comparable(replay);
   proof.fixtureMatches = exactFixture(fresh);

@@ -259,7 +259,12 @@ console.log('4) every phase whose bar shows the Next button gets a handler that 
   const barAt = pageSrc.indexOf('data-career-action-bar=');
   const genericAt = barAt < 0 ? -1 : pageSrc.indexOf(') : showActionButton ? (', barAt);
   const genericBtn = genericAt < 0 ? '' : pageSrc.slice(genericAt, pageSrc.indexOf('</Button>', genericAt));
-  const prop = genericBtn.match(/<Button onClick=\{(\w+)\}/)?.[1];
+  // A saved preference promotes Play league to the first button. Check the
+  // same season handler stays reachable on both sides of that preference.
+  const prop = genericBtn.match(/<Button onClick=\{playedLeaguePreferred \? onPlayPlayedLeague : (\w+)\}/)?.[1];
+  if (prop && !pageSrc.slice(genericAt).includes('playedLeaguePreferred ? <Button onClick={' + prop + '}')) {
+    throw new Error('Fast season lost the Next Season action');
+  }
   const handlerName = prop ? pageSrc.match(new RegExp(`${prop}=\\{(\\w+)\\}`))?.[1] : undefined;
   if (genericAt < 0 || !prop || !handlerName) {
     console.error('could not find the action bar, its generic Next button or the handler wired to it; refusing to run rather than pass on nothing');
@@ -267,28 +272,15 @@ console.log('4) every phase whose bar shows the Next button gets a handler that 
   }
   const own = new Set([...pageSrc.slice(barAt, genericAt).matchAll(/career\.phase === "([a-z_]+)" \?/g)].map(m => m[1]));
   const generic = [...withButton].filter(p => !own.has(p));
-  /* The handler's own text, from its arrow to its closing brace, with
-     comments and strings skipped so an apostrophe in a comment cannot
-     unbalance the count. */
-  const declAt = pageSrc.indexOf(`const ${handlerName} = `);
-  const arrowAt = declAt < 0 ? -1 : pageSrc.indexOf('=>', declAt);
-  const openAt = arrowAt < 0 ? -1 : pageSrc.indexOf('{', arrowAt);
-  let depth = 0, end = -1;
-  for (let i = openAt; openAt >= 0 && i < pageSrc.length; i += 1) {
-    const c = pageSrc[i], d = pageSrc[i + 1];
-    if (c === '/' && d === '*') { i = pageSrc.indexOf('*/', i + 2) + 1; continue; }
-    if (c === '/' && d === '/') { i = pageSrc.indexOf('\n', i); continue; }
-    if (c === '"' || c === "'" || c === '`') {
-      let j = i + 1;
-      while (j < pageSrc.length && pageSrc[j] !== c) j += pageSrc[j] === '\\' ? 2 : 1;
-      i = j; continue;
-    }
-    if (c === '{') depth += 1;
-    if (c === '}') { depth -= 1; if (depth === 0) { end = i; break; } }
+  // Compile the actual two-step page action. One version also records the
+  // last press for recovery. The other guards against duplicate advances.
+  const start = pageSrc.indexOf('const advanceSeason = ');
+  const next = pageSrc.indexOf('const ' + handlerName + ' = ', start);
+  const end = pageSrc.indexOf('const handlePlayShieldKick = ', next);
+  if (start < 0 || next <= start || end <= next || !pageSrc.slice(next, end).includes("advanceSeason('fast')")) {
+    throw new Error('Could not locate the fast advance and its page handler');
   }
-  if (end < 0) { console.error(`could not lift ${handlerName} out of the page; refusing to run`); process.exit(1); }
-  const fnText = pageSrc.slice(pageSrc.indexOf('(', declAt), end + 1);
-  const js = (await transform(`const __h = ${fnText};`, { loader: 'ts' })).code;
+  const js = (await transform(pageSrc.slice(start, end) + '\nconst __h = ' + handlerName + ';', { loader: 'ts' })).code;
   const compile = new Function('scope', `with (scope) { ${js} return __h; }`);
   const clubs = E.FALLBACK_CLUBS ?? [];
   const stubbed = new Set();
@@ -299,7 +291,8 @@ console.log('4) every phase whose bar shows the Next button gets a handler that 
   const press = career => {
     let saved = null;
     const known = {
-      career, clubs,
+      career, clubs, lastStep: { current: null }, careerNow: { current: career },
+      seasonAdvancePress: { current: null }, seasonSaveIsCurrent: () => true,
       setCareer: v => { saved = typeof v === 'function' ? v(career) : v; },
       stepWithMomentsBanked: step => { saved = step(career); },
     };

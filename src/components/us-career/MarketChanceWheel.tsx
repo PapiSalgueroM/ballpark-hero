@@ -32,12 +32,12 @@ export default function MarketChanceWheel({ wheel, onContinue }: Props) {
       </div>
     </div>
     <ul className="grid grid-cols-3 gap-2 text-center text-[11px]">
-      <li>Raise accepted<br /><strong>{percent(wheel.probabilities.raised)}</strong></li>
+      <li>{wheel.counter ? 'Terms accepted' : 'Raise accepted'}<br /><strong>{percent(wheel.probabilities.raised)}</strong></li>
       <li>Held<br /><strong>{percent(wheel.probabilities.held)}</strong></li>
       <li>Withdrawn<br /><strong>{percent(wheel.probabilities.withdrawn)}</strong></li>
     </ul>
     {stage === 'revealed' ? <>
-      <p ref={result} role="status" tabIndex={-1} className="rounded-lg bg-secondary p-3 text-center text-sm font-bold" data-market-wheel-outcome>{words[wheel.result]}</p>
+      <p ref={result} role="status" tabIndex={-1} className="rounded-lg bg-secondary p-3 text-center text-sm font-bold" data-market-wheel-outcome>{wheel.counter && wheel.result === 'raised' ? 'Counteroffer accepted' : words[wheel.result]}</p>
       <button type="button" data-market-continue onClick={onContinue} className="min-h-11 w-full rounded-xl bg-primary px-3 py-2 text-sm font-bold text-primary-foreground">Continue to the offers</button>
     </> : <div className="grid grid-cols-2 gap-2">
       <button type="button" data-market-spin disabled={stage !== 'ready'} onClick={spin} className="min-h-11 rounded-xl bg-primary px-3 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50">{stage === 'spinning' ? 'Revealing...' : 'Spin'}</button>

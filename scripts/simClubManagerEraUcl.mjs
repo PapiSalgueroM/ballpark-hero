@@ -247,8 +247,8 @@ if (CONTROL === 'uclgd') {
    control takes one of them back out; the section 7 twin takes both out, so
    the modern digest is compared against the engine as it was before them. */
 const POOL_GUARD = [
-  '  const oppPool = isHistoricEra(eraId) ? [] : getPool().filter(p =>\n',
-  '  const oppPool = getPool().filter(p =>\n',
+  '  const oppPool = isHistoricEra(eraId) || usesGeneratedOpeningSquad(opp) ? [] : getPool().filter(p =>\n',
+  '  const oppPool = usesGeneratedOpeningSquad(opp) ? [] : getPool().filter(p =>\n',
 ];
 const OLD_NAME_MAP = [
   '  const name = eraEuroName(eraId, club);\n  return (career ? worldRosterFor(career, name, yearsOnNow) : projectedRoster(name, yearsOnNow, eraId)).filter(p => !exclude.has(p.n));\n',
@@ -257,7 +257,7 @@ const OLD_NAME_MAP = [
 function rewriteEngine(pairs, outName, what) {
   let src = lf(fs.readFileSync(ENGINE, 'utf8'));
   for (const [from, to] of pairs) {
-    if (!src.includes(from)) {
+    if (src.split(from).length !== 2) {
       console.error(`cannot run: ${what} is not in the shape this harness rewrites`);
       process.exit(1);
     }
@@ -279,8 +279,8 @@ if (CONTROL === 'oldname') {
    takes the ledger read out of worldRosterFor, so a man another club bought scores for the club he left. */
 if (CONTROL === 'noledger') {
   enginePath = rewriteEngine([[
-    '  if (!worldRosterView(current)) return fallback;\n  const base = fallback.map(bakedToCMPlayer);\n',
-    '  if (current) return fallback;\n  const base = fallback.map(bakedToCMPlayer);\n',
+    '  const held = worldRosterView(current);\n  if (!held) return fallback;\n  const base = fallback.map(bakedToCMPlayer);\n',
+    '  const held = undefined;\n  if (!held) return fallback;\n  const base = fallback.map(bakedToCMPlayer);\n',
   ]], 'clubManagerEraUcl.noledger.ts', 'the ledger read at the top of worldRosterFor');
   console.log('NEGATIVE CONTROL ON: worldRosterFor never reads the world ledger, so a man another club bought plays for the club he left; section 7 must go red');
 }
@@ -306,6 +306,7 @@ export const render = (Component, props) => renderToStaticMarkup(React.createEle
 /* Round 1028: the static pool (today's squads) and the era rosters, for section 7. */
 export { players as staticPool } from '${ROOT_URL}/src/data/players.ts';
 export { eraRosters } from '${ROOT_URL}/src/lib/clubManagerEras.ts';
+export { HISTORIC_2005_CUP_ROSTERS } from '${ROOT_URL}/src/data/clubManagerHistoricCupRosters.ts';
 /* Release BI: the save's world ledger, read by section 7's roster oracle. */
 export { worldRosterView } from '${ROOT_URL}/src/lib/clubManagerWorldRoster.ts';
 `);
@@ -324,7 +325,7 @@ execSync(`"${ROOT}/node_modules/.bin/esbuild" "${TWIN_ENTRY}" --bundle --format=
 });
 const store = new Map();
 globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k), clear: () => store.clear() };
-const { cm, UclGroupsCard, UclBracketCard, render, staticPool, eraRosters, worldRosterView } = createRequire(import.meta.url)(BUNDLE);
+const { cm, UclGroupsCard, UclBracketCard, render, staticPool, eraRosters, worldRosterView, HISTORIC_2005_CUP_ROSTERS } = createRequire(import.meta.url)(BUNDLE);
 const twinCm = createRequire(import.meta.url)(TWIN_BUNDLE).cm;
 /* Round 832: an era's squads load with the era, so the harness fetches all three first. */
 await cm.ensureAllEraRosters();
@@ -1273,6 +1274,21 @@ function containsName(text, name) {
   return false;
 }
 const attOrMid = pos => ['ATT', 'MID'].includes(cm.groupOf(pos));
+// The opening cup has documented partial teams even where the league
+// database has no full squad. They are scorer records only. Never use them
+// to approve a preview, another club, another year or a transferred player.
+function verifiedCupNames(era, state, club, records) {
+  if (era !== 'era2005' || state.startYear !== 2005 || state.season !== 1) return new Set();
+  const unavailable = new Set([...(state.goneNames ?? []), ...state.squad.map(p => p.name),
+    ...(state.loanedOut ?? []).map(loan => loan.player.name)]);
+  for (const record of records) if (record.owner !== club) unavailable.add(record.player.name);
+  const valid = new Set();
+  for (const player of HISTORIC_2005_CUP_ROSTERS.get(club) ?? []) {
+    if (player.line === 'GK' || unavailable.has(player.name) || unavailable.has(player.legacyName)) continue;
+    valid.add(player.name);
+  }
+  return valid;
+}
 function checkEraNights(tally) {
   for (const eraId of Object.keys(ERA_UCL_FIELDS)) {
     const world = eraRosters(eraId);
@@ -1302,6 +1318,7 @@ function checkEraNights(tally) {
          roster it always was. The ledger is the save's before the night: the week's deals are recorded after it. */
       const gone = new Map();
       const records = worldRosterView(s)?.records ?? [];
+      const cupNames = verifiedCupNames(eraId, s, opp, records);
       for (const r of records) {
         if (r.origin.club === rosterKey && (r.owner !== rosterKey || r.status !== 'owned')) gone.set(r.origin.name, r.owner ?? r.status);
       }
@@ -1358,6 +1375,8 @@ function checkEraNights(tally) {
           } else if (eraSquad) {
             if (roster.has(who)) tally.rosterGoals += 1;
             else note('eranames', `${eraId} at ${opp}: ${who} scored, and he is not in the ${eraId} ${rosterKey} roster or held there by the save's world ledger`);
+          } else if (!sc.og && !roster.size && cupNames.has(who)) {
+            tally.rosterGoals += 1;
           } else if (who.startsWith(`${opp} No. `) && [7, 8, 9, 10, 11].includes(Number(who.slice(opp.length + 5)))) {
             tally.numberGoals += 1;
           } else if (roster.has(who)) {
@@ -1480,6 +1499,7 @@ section('7) An era European night names only men of that era, at every club of e
      club, plus the long names, PLAYS_PER_CLUB times, and one preview each. */
   const targets = Object.entries(ERA_UCL_FIELDS).reduce((n, [eraId, f]) => n + f.length - 1 + Object.keys(LONG_NAMES[eraId] ?? {}).length, 0);
   if (tally.eraNights !== targets * PLAYS_PER_CLUB) note('eranames', `${tally.eraNights} era nights played where ${targets * PLAYS_PER_CLUB} were due`);
+  if (tally.eraGoals !== tally.rosterGoals + tally.numberGoals) note('eranames', 'Every goal needs a club roster entry or neutral shirt number');
   if (tally.previews !== targets) note('eranames', `${tally.previews} Match Centre previews read where ${targets} were due`);
   /* Floors from the measured spread. Over its own seed and SIM_SEED 1 to 5
      (Round 1028, three eras): 911 to 1088 opposition goals, 82 to 95 of them

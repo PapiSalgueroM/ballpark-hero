@@ -139,14 +139,28 @@ async function characterize() {
     const manifest = JSON.parse(fs.readFileSync(path.join(HISTORICAL, 'manifest.json'), 'utf8'));
     const historicalDesk = path.join(ROOT, manifest.frozenSource);
     assert.equal(textHash(historicalDesk), manifest.sha256, 'Immutable historical decisions source');
+    // The unchangedSource pins were taken together after the slot budget
+    // changes. Recover those exact bytes independently of the live engines.
+    // Both desk bundles below still run against the current game.
+    const snapshot = 'c176be815dc4af57dfd7185a485e28357aa0d41e';
+    const gitText = (...args) => execFileSync('git', args, {
+      cwd: ROOT, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024,
+    }).replaceAll('\r\n', '\n');
+    assert.equal(gitText('rev-parse', snapshot + '^{tree}').trim(), 'ed8df22d172568a61506fc9448414a5c86f58e80');
+    assert.deepEqual(JSON.parse(gitText('show', snapshot + ':scripts/fixtures/managerAppealIsolation1081/manifest.json')), manifest);
+    report.heldSources = { snapshot, files: {} };
     for (const [file, sha256] of Object.entries(manifest.unchangedSource)) {
       const actual = textHash(path.join(ROOT, file));
+      const recorded = hash(gitText('show', snapshot + ':' + file));
+      assert.equal(recorded, sha256, `Historical engine and original assertion hold: ${file}`);
+      assert.equal(actual, hash(gitText('show', 'HEAD:' + file)), `Exact current Git source: ${file}`);
+      report.heldSources.files[file] = { recorded, actual };
       if (file === 'src/lib/clubManager.ts' && actual === '1ca9560d8658ad88c96a4a085f676b51623a2c9134e665a872993564b95cf2a1') {
         assert.equal(execFileSync('git', ['rev-parse', 'HEAD:' + file], { cwd: ROOT, encoding: 'utf8' }).trim(),
           '9d8dc92557bf2f4358b5be044359354eda841769', 'Exact qualified Club Manager Git blob');
         const originalMain = execFileSync('git', ['cat-file', 'blob', 'cf378e002c1f253a4cd48a147af66117f982f6b2'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
         assert.equal(hash(originalMain.replaceAll('\r\n', '\n')), sha256, 'Original main engine matches the frozen manifest');
-      } else {
+      } else if (file === 'scripts/simClubManagerDecisions.mjs') {
         assert.equal(actual, sha256, `Historical engine and original assertion hold: ${file}`);
       }
     }

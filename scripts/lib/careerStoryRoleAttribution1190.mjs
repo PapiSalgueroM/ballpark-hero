@@ -38,6 +38,7 @@ const BLOCKS = [
   ['hundred-goal-article', 'totalGoals >= 100 && totalGoals - season.goals < 100,', 's.intStats.caps >= 100 && (s.intStats.caps'],
 ];
 const MILESTONE_RETURN = 'return personalGoalMilestoneNews(out, s, season, NEWSPAPERS[0]);';
+const COMPLETE_TALLY = 'const news = personalGoalMilestoneNews(annualNews, newsCareer, newsRow, NEWSPAPERS[0], totalGoals);';
 
 let original = null;
 function originalEngine() {
@@ -65,10 +66,31 @@ export function inverseCareerStoryRole(source, receipts = []) {
     assert.equal(cut(after, block, 'restored'), theirs, `${block[0]}: the whole original block was restored`);
     blocks.push(block[0]);
   }
-  assert.equal(count(after, MILESTONE_RETURN), 2, 'Both milestone news returns are in the copied engine');
-  after = after.split(MILESTONE_RETURN).join('return out;');
+  const combined = after.includes(COMPLETE_TALLY);
+  if (combined) {
+    // Both exits now feed a single call after the regular-season draw so
+    // cup goals can be counted. Reject mixed or partially restored engines.
+    assert.equal(count(after, MILESTONE_RETURN), 0);
+    assert.equal(count(after, COMPLETE_TALLY), 1);
+    const regular = 'const annualNews = generateNewsArticles(s, season, totalGoals, totalApps);';
+    assert.equal(count(after, regular), 1);
+    assert(after.indexOf(regular) < after.indexOf(COMPLETE_TALLY));
+    const start = 'function generateNewsArticles(';
+    assert.equal(count(after, start), 1);
+    const news = after.slice(after.indexOf(start)).split('\n}\n')[0];
+    assert.equal(count(news, 'if (eligible.length === 0) return out;'), 1);
+    assert.equal(count(news, 'return out;'), 2);
+    assert(news.trimEnd().endsWith('return out;'));
+    assert.equal(count(after, 'personalGoalMilestoneNews('), 1);
+    after = after.replace(COMPLETE_TALLY, 'const news = annualNews;');
+    assert.equal(count(after, 'personalGoalMilestoneNews('), 0);
+  } else {
+    assert.equal(count(after, MILESTONE_RETURN), 2, 'Both milestone news returns are in the copied engine');
+    after = after.split(MILESTONE_RETURN).join('return out;');
+  }
   assert.equal(count(after, MILESTONE_RETURN), 0, 'Both milestone news returns were restored');
   assert.notEqual(after, before, 'The copied story and role inverse changes actual source');
-  receipts.push({ head: CAREER_STORY_ROLE_BASE, engineBaseSha256: sha(old), beforeSha256: sha(before), afterSha256: sha(after), blocks, returns: 2, effective: true });
+  receipts.push({ head: CAREER_STORY_ROLE_BASE, engineBaseSha256: sha(old), beforeSha256: sha(before), afterSha256: sha(after), blocks, returns: 2,
+    ...(combined ? { combinedTallyCalls: 1 } : {}), effective: true });
   return after;
 }

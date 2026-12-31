@@ -77,6 +77,7 @@ describe.each(sports)('$label season programme', sport => {
     const offer = usProgrammeMenus(c, sport.slug).find(m => m.id === 'bonus')!.options.find(o => o.id === 'steady')!;
     const row = heldLine(c, { games: 1, passTd: 50, apg: 20, hr: 50, goals: 60, assists: 90 });
     const result = settleUsCareerProgramme(c, row, sport.slug)!;
+    expect(result).toMatchObject({ decisions: expect.arrayContaining([expect.objectContaining({ section: 'bonus' })]) });
     const bonus = result.decisions.find(d => d.section === 'bonus')!;
     const minimum = Number(offer.effect.match(/and (\d+) games/)![1]);
     expect(bonus.actual).toBeGreaterThanOrEqual(bonus.target!);

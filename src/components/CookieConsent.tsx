@@ -252,6 +252,11 @@ export function CookieConsent({ inline = false, compactInitial = false, waitForR
     advertisingEdited.current = false;
     analyticsEdited.current = false;
     personalizationEdited.current = false;
+    // Move focus before removing the chosen button. First-visit help has
+    // no settings opener, and the player is still reading the instructions.
+    if (insideHelp && !opener.current && ref.current?.contains(document.activeElement)) {
+      helpTarget?.closest<HTMLElement>('[role="region"][aria-label="Game instructions"]')?.focus({ preventScroll: true });
+    }
     setShowDetails(false);
     setVisible(false);
     if (personalized !== undefined) saveAdPersonalizationChoice(personalized, scope === 'personalization');

@@ -831,7 +831,7 @@ export function campGain(cur: number, potential: number, weeks: number): number 
 }
 
 /** Round 916: the fighter as he is on one sharpened (or blunted) night. */
-function sharpened(f: Fighter, sharp: number): Fighter {
+export function sharpened(f: Fighter, sharp: number): Fighter {
   const s = Math.round(sharp);
   if (!s) return f;
   const up = (v: number) => clampi(v + s, 15, 99);

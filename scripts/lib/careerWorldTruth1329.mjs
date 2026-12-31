@@ -188,6 +188,14 @@ const HISTORICAL_PHONE_ROW = { name: "phone-3", file: "src/lib/soccerPhone.ts",
     to: "\n  // Seed anybody new into the map at their era club, then let the map rule.\n  for (const st of stars) if (!p.clubs[st.name]) p.clubs[st.name] = st.club;\n" };
 const HISTORICAL_EDITS = EDITS.flatMap(row => row.name === 'phone-3-entry' ? [HISTORICAL_PHONE_ROW] : row.name === 'phone-3-legacy' ? [] : [row]);
 
+// The feed now reads the champion from the settled world. Preserve this
+// binding on both sides of the historical season filter.
+const earlyChampion = EDITS.find(row => row.name === 'phone-10');
+const settledChampion = {
+  ...earlyChampion,
+  from: earlyChampion.from.replaceAll(/\bucl\b/g, 'world.ucl'),
+  to: earlyChampion.to.replaceAll(/\bucl\b/g, 'world.ucl'),
+};
 function rowsForSource(relative, source) {
   if (relative !== PHONE) return EDITS.filter(row => row.file === relative);
   const historical = source.split(HISTORICAL_PHONE_ROW.from).length - 1;
@@ -195,7 +203,11 @@ function rowsForSource(relative, source) {
   const legacy = source.split(EDITS.find(row => row.name === 'phone-3-legacy').from).length - 1;
   assert((historical === 1 && entry === 0 && legacy === 0) || (historical === 0 && entry === 1 && legacy === 1),
     'Round 1329 phone layout must be exactly historical phone-3 or current phone-3-entry plus phone-3-legacy');
-  return (historical === 1 ? HISTORICAL_EDITS : EDITS).filter(row => row.file === relative);
+  const previous = source.split(earlyChampion.from).length - 1;
+  const settled = source.split(settledChampion.from).length - 1;
+  assert.equal(previous + settled, 1, 'Expected exactly one complete phone-10 champion feed');
+  return (historical === 1 ? HISTORICAL_EDITS : EDITS).filter(row => row.file === relative)
+    .map(row => row === earlyChampion && settled ? settledChampion : row);
 }
 
 export const WORLD_TRUTH_FILES = Object.keys(WORLD_TRUTH_SHA256);
@@ -203,7 +215,7 @@ export const WORLD_TRUTH_ADDITIONS = EDITS.map(row => row.name);
 
 /** The rows as patches ({ id, addition, file, from, to }), for a harness that applies a list in order. */
 export function worldTruthPatches() {
-  return EDITS.map(row => ({ id: `world-truth-${row.name}`, addition: row.name, file: row.file, from: row.from, to: row.to }));
+  return EDITS.map(row => row === earlyChampion ? settledChampion : row).map(row => ({ id: `world-truth-${row.name}`, addition: row.name, file: row.file, from: row.from, to: row.to }));
 }
 
 /**

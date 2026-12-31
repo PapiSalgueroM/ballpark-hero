@@ -1,3 +1,4 @@
+import { appendFileSync } from 'node:fs';
 import { StrictMode, type ComponentType } from 'react';
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -53,7 +54,12 @@ function rng() { let state = rngState; return { state, draws: rngDraws, next: Ar
 const values = () => Object.fromEntries(Object.keys(localStorage).sort().map(key => [key, localStorage.getItem(key)]));
 const observe = () => ({ values: values(), attempts: clone(attempts), rng: rng(), errors: spies.error.mock.calls.length, completions: clone(spies.completion.mock.calls) });
 function check(id: string, actual: unknown, expected: unknown, evidence: unknown = {}) {
-  console.log('US_SAVE_RECORD|' + JSON.stringify({ id, actual, expected, evidence }));
+  // Whole saves are several MB per suite. Write directly to the per-run
+  // evidence file so Vitest's task-update channel only carries test results.
+  const record = JSON.stringify({ id, actual, expected, evidence });
+  const file = process.env.US_SAVE_RECORD_PATH;
+  if (file) appendFileSync(file, record + '\n');
+  else console.log('US_SAVE_RECORD|' + record);
   expect(actual, id).toEqual(expected);
 }
 function fixture(row: SportCase, retired = false): Save {

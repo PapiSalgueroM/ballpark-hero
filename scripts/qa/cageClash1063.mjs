@@ -1,3 +1,5 @@
+import { templateSheets } from '../lib/templateFonts.mjs';
+import { captureShippedFonts } from '../lib/captureShippedFonts.mjs';
 /* Real built-game input and clock. No injected fight state or application test API. */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -14,7 +16,7 @@ fs.mkdirSync(OUT, { recursive: true }); assert(fs.existsSync(path.join(ROOT, 'di
 const sourceBytes = ['src/lib/cageClash.ts', 'src/lib/cagePractice.ts', 'src/lib/cageCircuit.ts', 'src/hooks/useCageClash.ts',
   'src/components/cage-clash/CageClashBoard.tsx', 'src/components/cage-clash/CageClashCanvas.tsx', 'src/components/cage-clash/CagePracticeFeedback.tsx']
   .map(file => ({ file, bytes: fs.readFileSync(path.join(ROOT, file)) }));
-const fontLinks = [...fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').matchAll(/<link\s+href="(https:\/\/fonts\.googleapis\.com\/[^\"]+)"\s+rel="stylesheet"/g)].map(m => new URL(m[1]).href);
+const fontLinks = templateSheets(ROOT, [...fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').matchAll(/<link\s+href="(https:\/\/fonts\.googleapis\.com\/[^\"]+)"\s+rel="stylesheet"/g)].map(m => new URL(m[1]).href));
 assert.equal(fontLinks.length, 1, 'Fonts use the actual template stylesheet');
 const profiles = [
   { width: 1280, height: 720, input: 'keyboard', theme: 'light', reduced: true },
@@ -180,32 +182,34 @@ try {
     });
     await context.routeWebSocket('**/*', socket => socket.close());
     const page = await context.newPage(); page.setDefaultTimeout(15000);
+    const verifyFonts = fontLinks[0].startsWith('/') ? captureShippedFonts(page, BASE) : null;
     page.on('pageerror', error => row.errors.push(String(error))); page.on('console', message => { if (message.type() === 'error') row.errors.push(message.text()); });
     page.on('requestfailed', request => { if (request.url().startsWith(BASE)) row.assetErrors.push(`${request.url()}: ${request.failure()?.errorText}`); });
     page.on('response', response => { if (response.url().startsWith(BASE) && response.status() >= 400) row.assetErrors.push(`${response.status()} ${response.url()}`); });
     const cdp = await context.newCDPSession(page);
     const control = name => page.locator(`[data-cage-control="${name}"]`);
     const button = name => page.getByRole('button', { name, exact: true });
-    async function hold(name, ms, cancel = false) {
+    const runClock = ms => page.clock.runFor(ms);
+    async function hold(name, ms, cancel = false, advance = runClock) {
       assert(!(await control(name).isDisabled()), `${name} is a contextual legal control`); row.inputs++;
       if (profile.input === 'keyboard') {
-        await page.locator('canvas').focus(); await page.keyboard.down(keys[name]); await page.clock.runFor(ms); await page.keyboard.up(keys[name]);
+        await page.locator('canvas').focus(); await page.keyboard.down(keys[name]); await advance(ms); await page.keyboard.up(keys[name]);
       } else {
         const box = await control(name).boundingBox(); assert(box); const x = box.x + box.width / 2, y = box.y + box.height / 2;
         if (profile.input === 'touch') {
-          await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 7 }] }); await page.clock.runFor(ms);
+          await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 7 }] }); await advance(ms);
           await cdp.send('Input.dispatchTouchEvent', { type: cancel ? 'touchCancel' : 'touchEnd', touchPoints: [] });
-        } else { await page.mouse.move(x, y); await page.mouse.down(); await page.clock.runFor(ms); await page.mouse.move(profile.width - 2, 2); await page.mouse.up(); }
+        } else { await page.mouse.move(x, y); await page.mouse.down(); await advance(ms); await page.mouse.move(profile.width - 2, 2); await page.mouse.up(); }
       }
-      await page.clock.runFor(112);
+      await advance(112);
     }
-    async function combatStep(state) {
-      if (state.player.stamina < 26) { await page.clock.runFor(700); return; }
+    async function combatStep(state, advance = runClock) {
+      if (state.player.stamina < 26) { await advance(700); return; }
       const next = state.position === 'standing' ? Math.abs(state.player.x - state.cpu.x) > 8.5 ? (state.player.x < state.cpu.x ? 'right' : 'left') : 'grapple'
         : state.position === 'clinch' ? 'grapple'
         : state.top === 'player' ? /Mount/.test(state.status) && !(await control('submit').isDisabled()) ? 'submit' : 'grapple'
         : /· Guard$/.test(state.status) ? 'grapple' : 'kick';
-      await hold(next, 250);
+      await hold(next, 250, false, advance);
     }
     async function inspectFeedback(stage, state = null) {
       state ??= await hud(page);
@@ -504,6 +508,7 @@ try {
         }
         return faces;
       });
+      if (verifyFonts) row.fontReceipts = await verifyFonts();
       assert.equal(row.fonts.length, 8); assert(row.fonts.every(face => face.loaded), 'All eight actual site font faces load before native geometry');
       assert.equal(await page.locator('html').evaluate(el => el.classList.contains('light')), profile.theme === 'light');
       assert.equal(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches), profile.reduced);
@@ -733,6 +738,27 @@ try {
       await page.clock.runFor(500); assert.equal((await hud(page)).phase, 'setup'); assert.equal(row.blockedWrites.length, writesBeforeQuit, 'Leaving unfinished combat sends no completion attempt');
       await activate(button('Fight'), profile); await page.clock.runFor(112);
       const seen = new Set(['standing']);
+      // A 250ms press plus its 112ms release can span seven simulation ticks.
+      // Until both positions are captured, keep the same total input time
+      // and read the rendered canvas between ticks, including during release.
+      const observeFight = async ms => {
+        while (ms > 0) {
+          if (seen.has('clinch') && (seen.has('ground-player') || seen.has('ground-cpu'))) return runClock(ms);
+          const slice = Math.min(32, ms);
+          await runClock(slice);
+          ms -= slice;
+          const painted = await page.locator('canvas').evaluate(canvas => canvas.dataset.position);
+          if (painted === 'standing' || seen.has(painted)) continue;
+          assert(['clinch', 'ground'].includes(painted), 'A live frame reports its fight position');
+          await page.locator(`[data-cage-screen][data-cage-position="${painted}"]`).waitFor();
+          const frame = await hud(page);
+          assert.equal(frame.position, painted, 'Contextual controls match the painted position');
+          const position = frame.position === 'ground' ? `ground-${frame.top}` : frame.position;
+          if (seen.has(position)) continue;
+          seen.add(position); coverage.add(position);
+          await inspect(position);
+        }
+      };
       for (let turn = 0; turn < 620; turn++) {
         const state = await hud(page);
         if (state.phase === 'finished') { coverage.add('result'); row.result = state.text; await inspect('result'); break; }
@@ -741,7 +767,7 @@ try {
         coverage.add(position);
         if (!seen.has(position)) { seen.add(position); await inspect(position); }
         if (state.player.submission > 0 && !seen.has('submission')) { seen.add('submission'); coverage.add('submission'); await inspect('submission'); }
-        await combatStep(state);
+        await combatStep(state, observeFight);
       }
       assert.equal((await hud(page)).phase, 'finished', 'A whole real fight completes with actual controls');
       assert.match(row.result, /(?:KO|Submission|Decision).*\/100/); const terminal = await hud(page); await page.clock.runFor(1500); assert.deepEqual(await hud(page), terminal, 'Finished combat does not step or pay twice');

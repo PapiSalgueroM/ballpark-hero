@@ -69,6 +69,18 @@ jobs:
         run: |
           mkdir -p number-formatting-artifacts
           git rev-parse HEAD > number-formatting-artifacts/source-head.txt
+          # PR 172 has its own walker, recording, display manifest and package lock.
+          # Its raw replay must still fail only on the documented presentation changes.
+          original="$RUNNER_TEMP/number-formatting-1085"
+          reviewed=59e808d3a2c8b74af93718527ef36d95762b3264
+          test "$(git rev-parse c0eac5dcbb653a2dfbb96b3bb29a319deb6153f6^2)" = "$reviewed"
+          test "$(git rev-parse "$reviewed^{tree}")" = 3de489b55b70cf8ec2935a411e7c9d80c2f13647
+          test "$(git rev-parse bde6b1c3797fd728dbd583a28623c34fe8452917^{tree})" = f2657a3ef5a2eb4bf976b67e440e465c3613a1c0
+          git diff --exit-code "$reviewed" HEAD -- scripts/qa/numberFormatting1085Parity.mjs scripts/qa/numberFormatting1085-expectations.json
+          git clone --shared --no-checkout "$PWD" "$original"
+          git -C "$original" checkout --detach "$reviewed"
+          git diff --raw --no-renames --no-abbrev "$reviewed" HEAD -- src/lib src/test scripts > number-formatting-artifacts/integration.log
+          git ls-files -z -- src scripts | xargs -0 sha256sum -- > number-formatting-artifacts/current-before.sha256
           git rev-parse 'HEAD^{tree}' > number-formatting-artifacts/source-tree.txt
           sha256sum package.json package-lock.json > number-formatting-artifacts/dependencies-before.txt
           npm ci
@@ -174,7 +186,14 @@ jobs:
       - name: Classify unchanged historical replay without hiding its red
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
-          NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/qa/numberFormatting1085Parity.mjs 2>&1 | tee number-formatting-artifacts/parity.log
+          original="$RUNNER_TEMP/number-formatting-1085"
+          export SIM_OFFLINE_RECEIPT="$PWD/number-formatting-artifacts/transport.log"
+          (
+            cd "$original"
+            npm ci
+            NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/qa/numberFormatting1085Parity.mjs
+          ) 2>&1 | tee number-formatting-artifacts/parity.log
+          cp -R "$original/number-formatting-artifacts/parity" number-formatting-artifacts/
           node --input-type=module <<'NODE'
           import assert from 'node:assert/strict';
           import fs from 'node:fs';
@@ -250,6 +269,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           git diff --exit-code HEAD -- src scripts .github/workflows/number-formatting.yml
+          sha256sum --quiet --check number-formatting-artifacts/current-before.sha256
+          pushd "$RUNNER_TEMP/number-formatting-1085"
+          test "$(git rev-parse HEAD)" = 59e808d3a2c8b74af93718527ef36d95762b3264
+          git diff --exit-code HEAD -- src scripts package.json package-lock.json
           git diff --exit-code bde6b1c3797fd728dbd583a28623c34fe8452917 HEAD -- src/lib ':!src/lib/formatNumber.ts' ':!src/lib/usCareerStatLine.ts' ':!src/lib/usCareerSeasonReview.ts' src/data src/integrations src/types src/hooks scripts/fixtures scripts/data package.json package-lock.json
           git diff --exit-code bde6b1c3797fd728dbd583a28623c34fe8452917 HEAD -- src/test ':!src/test/numberFormatting.test.tsx' ':!src/test/usCareerStatLines.test.tsx' ':!src/test/careerSeasonReview.test.tsx'
           git diff --exit-code bde6b1c3797fd728dbd583a28623c34fe8452917 HEAD -- scripts ':!scripts/simNumberFormatting.mjs' ':!scripts/simResultMoment.mjs' ':!scripts/qa/numberFormatting1085.mjs' ':!scripts/qa/numberFormatting1085Parity.mjs' ':!scripts/qa/numberFormatting1085-expectations.json'
@@ -285,6 +308,7 @@ jobs:
           assert.equal(boardBefore.split(oldSummary).length - 1, 1);
           assert.equal(fs.readFileSync(boardFile, 'utf8').replaceAll('\r\n', '\n'), boardBefore.replace(oldSummary, newSummary), 'Only career summary text size changes; all gameplay and save handlers hold');
           NODE
+          popd
           sha256sum package.json package-lock.json > number-formatting-artifacts/dependencies-after.txt
           cmp number-formatting-artifacts/dependencies-before.txt number-formatting-artifacts/dependencies-after.txt
           node --input-type=module <<'NODE'

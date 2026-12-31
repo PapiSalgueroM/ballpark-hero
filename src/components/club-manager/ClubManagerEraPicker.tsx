@@ -58,7 +58,7 @@ export function ClubManagerEraPicker({ onPick, pendingEra = null, preserveFocus 
               <span className="text-xl leading-none">{e.emoji}</span>
               <div className="min-w-0">
                 <div className="text-base font-bold font-display text-foreground">{e.label}</div>
-                <div className="text-[10px] text-muted-foreground">{e.id === DEFAULT_ERA_ID ? 'Current clubs; K League squads are generated.' : e.blurb}</div>
+                <div className="text-[10px] text-muted-foreground">{e.id === DEFAULT_ERA_ID ? 'Current clubs. K League squads are generated.' : e.blurb}</div>
               </div>
               <ChevronRight className="w-4 h-4 text-muted-foreground ml-auto shrink-0" />
             </div>
@@ -74,10 +74,9 @@ export function ClubManagerEraPicker({ onPick, pendingEra = null, preserveFocus 
           (nobody knows the future). Round 146 delivered the first real
           past season from real historical records. */}
       <p className="text-[9px] text-muted-foreground text-center mt-2.5 leading-snug max-w-lg mx-auto">
-        No future eras, ever: nobody knows the future and we will not pretend to. The 2020-21, 2015-16, 2010-11 and
-        2005-06 seasons are built from real market data records, real squads with their real ages and values from those
-        years, not recreations. 2005-06 is as far back as the records honestly reach, so there is no 2000 era and
-        there will not be an invented one. No made up name ever appears on a teamsheet unmarked.
+        No future eras. Start in 2020-21, 2015-16, 2010-11 or 2005-06 with player ages and values from that season.
+        Generated players have a tag on the team sheet. <strong>PROJECTION</strong> means the game estimates
+        how squads develop after your start date.
       </p>
       {/* Round 520: the competition's real format, season by season, one tap
           from the era you are about to pick. */}

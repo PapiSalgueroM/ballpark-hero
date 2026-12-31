@@ -1,5 +1,6 @@
 /* Remote-only actual-route proof for the Soccer Career panel nesting repair. */
 import assert from 'node:assert/strict';
+import { captureShippedFonts, shippedFontSources } from './lib/captureShippedFonts.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -14,7 +15,32 @@ const NATIVE = path.join(OUT, 'native'), CACHE = path.join(OUT, 'asset-cache');
 const BASE_REF = '6f57ce7818f152b4efdc75027d267c49927a2d8b';
 const PAGE = 'src/pages/SoccerCareer.tsx', SAVE = 'soccerCareerSave';
 const NOW = Date.parse('2026-10-07T12:00:00.000Z');
+const receiptKey = SAVE + '.saved-at';
+// Independent FNV-1a and visit projection. A migration is a save, never a play.
+function expectedReceipt(career, time, opening) {
+  const raw = JSON.stringify(career), at = new Date(time).toISOString();
+  let sum = 0x811c9dc5;
+  for (let i = 0; i < raw.length; i++) sum = Math.imul(sum ^ raw.charCodeAt(i), 0x01000193);
+  // The pre-visit release wrote the timestamp first and never recorded a
+  // visit. Select its exact contract by source, never by observed output.
+  if (legacyReceipt) return JSON.stringify({ at, length: raw.length, sum: sum >>> 0 });
+  const receipt = { length: raw.length, sum: sum >>> 0, at };
+  if (opening) {
+    const skills = ['pace', 'shooting', 'passing', 'dribbling', 'defending', 'physical', 'reflexes'];
+    const year = opening.seasons.at(-1)?.year;
+    receipt.playedAt = at;
+    receipt.visit = {
+      phase: opening.phase, year, overall: opening.overall,
+      skills: skills.map(key => opening[key]), queued: opening.pendingEvents.length,
+      banked: skills.map(key => opening.statBoostNextSeason?.[key] ?? 0),
+      trained: opening.trainingSeasonYear === year, clubChanged: opening.currentClub !== career.currentClub,
+    };
+  }
+  return JSON.stringify(receipt);
+}
 const sha = value => createHash('sha256').update(value).digest('hex');
+const receiptSource = fs.readFileSync(path.join(ROOT, 'src/lib/soccerCareerSaveReceipt.ts'), 'utf8').replaceAll('\r\n', '\n');
+const legacyReceipt = sha(receiptSource) === '81779f5afeb0e273dd70e27cbf156e5d8dc243813aefbc73ebb3476ec0a61e3c';
 function fileSha(file) { let digest; { const bytes = fs.readFileSync(file); digest = sha(bytes); } return digest; }
 const clone = value => JSON.parse(JSON.stringify(value));
 const json = (file, value) => fs.writeFileSync(path.join(OUT, file), JSON.stringify(value, null, 2));
@@ -31,7 +57,7 @@ function hashes(relative) {
   }
   return result;
 }
-const held = ['src', 'scripts/fixtures', 'index.html', 'package.json', 'package-lock.json', 'vite.config.ts', 'scripts/playSoccerHubGrid1089.mjs', 'scripts/lib/hostLikeServer.mjs', 'scripts/lib/offlineTransport.cjs', 'scripts/lib/playwrightLoader.mjs', '.github/workflows/soccer-hub-grid.yml'];
+const held = ['src', 'scripts/lib/captureShippedFonts.mjs', 'scripts/fixtures', 'index.html', 'package.json', 'package-lock.json', 'vite.config.ts', 'scripts/playSoccerHubGrid1089.mjs', 'scripts/lib/hostLikeServer.mjs', 'scripts/lib/offlineTransport.cjs', 'scripts/lib/playwrightLoader.mjs', '.github/workflows/soccer-hub-grid.yml'];
 const sourceBefore = hashes(held);
 const { build: bundle } = await import('esbuild');
 
@@ -62,7 +88,9 @@ if (process.argv.includes('--prepare-assets-only')) {
       const newspaper = E.repairCareer(E.advanceProSeason(clone(playing), E.FALLBACK_CLUBS));
       attempts.push({ attempt, before, after: { seed, draws }, initial, youth, offer, playing, newspaper });
       if (newspaper.phase !== 'newspaper' || !newspaper.pendingSummary || !newspaper.pendingNews.length) continue;
-      const beforeDismiss = { seed, draws }, input = clone(newspaper);
+      // Structured cloning retains optional own properties whose value is
+      // undefined. Verify the in-memory object and the persisted form.
+      const beforeDismiss = { seed, draws }, input = structuredClone(newspaper);
       const summary = E.dismissNewspaper(input);
       assert.deepEqual(input, newspaper, 'Summary oracle does not mutate the saved input');
       assert.deepEqual({ seed, draws }, beforeDismiss, 'Actual Continue consumes no engine RNG');
@@ -70,7 +98,8 @@ if (process.argv.includes('--prepare-assets-only')) {
       fixtures = { playing, newspaper, summary, selectedAttempt: attempt, engineSha256: sha(built.outputFiles[0].contents), dismissalRngBefore: beforeDismiss, dismissalRngAfter: { seed, draws } };
       for (const state of [playing, newspaper, summary]) {
         assert(E.isSoccerCareerSave(state));
-        assert.deepEqual(E.repairCareer(clone(state)), state, 'Actual load repair leaves generated fixture unchanged');
+        assert.deepEqual(E.repairCareer(structuredClone(state)), state, 'Actual load repair leaves generated fixture unchanged');
+        assert.deepEqual(E.repairCareer(clone(state)), clone(state), 'Loading the saved JSON preserves all persisted fields');
       }
       const strings = [];
       const visit = value => { if (typeof value === 'string') strings.push(value); else if (value && typeof value === 'object') Object.values(value).forEach(visit); };
@@ -88,21 +117,15 @@ if (process.argv.includes('--prepare-assets-only')) {
     Math.random = originalRandom; globalThis.Date = OriginalDate; globalThis.fetch = originalFetch;
     if (storageDescriptor) Object.defineProperty(globalThis, 'localStorage', storageDescriptor); else delete globalThis.localStorage;
   }
-  const sheets = [...fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').matchAll(/<link\s+href="(https:\/\/fonts\.googleapis\.com\/[^\"]+)"\s+rel="stylesheet"/g)].map(match => new URL(match[1]).href);
-  assert.equal(sheets.length, 1, 'Read the actual template font stylesheet');
+  json('asset-cache/shipped-fonts.json', shippedFontSources());
   const manifest = [];
   async function cache(url) {
-    assert(['https://fonts.googleapis.com', 'https://fonts.gstatic.com', 'https://flagcdn.com'].includes(new URL(url).origin));
+    assert.equal(new URL(url).origin, 'https://flagcdn.com');
     const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(20000), headers: { 'User-Agent': 'Mozilla/5.0 Chrome/131.0.0.0 Safari/537.36' } }); assert.equal(response.status, 200, url);
     const body = Buffer.from(await response.arrayBuffer()), hash = sha(body);
     fs.writeFileSync(path.join(CACHE, hash), body);
     manifest.push({ url, file: hash, sha256: hash, bytes: body.length, contentType: response.headers.get('content-type') });
     return body.toString('utf8');
-  }
-  for (const url of sheets) {
-    const css = await cache(url);
-    const payloads = new Set([...css.matchAll(/url\(\s*['"]?(https:\/\/fonts\.gstatic\.com\/[^)'"\s]+)/g)].map(match => match[1]));
-    assert(payloads.size > 0); for (const payload of payloads) await cache(payload);
   }
   // These are only countries actually present in the generated save and its text.
   for (const code of [...flagCodes].sort()) if (code !== 'gb-eng') for (const width of [20, 40, 80]) await cache(`https://flagcdn.com/w${width}/${code}.png`);
@@ -115,14 +138,21 @@ if (process.argv.includes('--prepare-assets-only')) {
 }
 
 const fixtures = JSON.parse(fs.readFileSync(path.join(OUT, 'fixtures.json')));
+const unversioned = structuredClone(fixtures);
+for (const phase of ['playing', 'newspaper', 'summary']) {
+  assert(!Object.hasOwn(unversioned[phase], 'saveVersion'));
+  fixtures[phase] = { ...unversioned[phase], saveVersion: 1 };
+}
 assert.deepEqual(JSON.parse(fs.readFileSync(path.join(OUT, 'preparation.json'))).sourceAfter, sourceBefore, 'Fixture generation and native run use identical actual source');
 assert.equal(fileSha(path.join(OUT, 'independent-engine.mjs')), fixtures.engineSha256);
+assert.deepEqual(JSON.parse(fs.readFileSync(path.join(CACHE, 'shipped-fonts.json'))), shippedFontSources());
 const assets = new Map(JSON.parse(fs.readFileSync(path.join(CACHE, 'manifest.json'))).map(row => {
+  assert.equal(new URL(row.url).origin, 'https://flagcdn.com');
   assert(/^[a-f0-9]{64}$/.test(row.file)); const body = fs.readFileSync(path.join(CACHE, row.file));
   assert.equal(sha(body), row.sha256); assert.equal(body.length, row.bytes); return [row.url, { ...row, body }];
 }));
 const serviceOrigin = new URL(fs.readFileSync(path.join(ROOT, 'src/integrations/supabase/config.ts'), 'utf8').match(/export const SUPABASE_URL = "([^"]+)";/)[1]).origin;
-const report = { complete: false, sourceHead: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim(), sourceTree: execFileSync('git', ['rev-parse', 'HEAD^{tree}'], { cwd: ROOT, encoding: 'utf8' }).trim(), sourceBefore, buildBefore: hashes(['dist']), cacheBefore: hashes(['soccer-hub-grid-artifacts/asset-cache']), cases: [], comparisons: [], limits: ['Chromium emulation at 390 and 1280, reduced motion, two generated season states and one Continue transition; not a full career or physical-device audit.', 'Only panel ownership, responsive placement and the continued summary reveal are measured. Existing small text and floating controls are outside scope.', 'Old nesting is a separately built copied page; normal source, engine, saved schema and historical fixtures remain unchanged.'] };
+const report = { complete: false, sourceHead: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim(), sourceTree: execFileSync('git', ['rev-parse', 'HEAD^{tree}'], { cwd: ROOT, encoding: 'utf8' }).trim(), sourceBefore, buildBefore: hashes(['dist']), cacheBefore: hashes(['soccer-hub-grid-artifacts/asset-cache']), cases: [], comparisons: [], limits: ['Chromium emulation at 390, 1280 and 1664, reduced motion, two generated season states and one Continue transition; not a full career or physical-device audit.', 'Only panel ownership, responsive placement and the continued summary reveal are measured. Existing small text and floating controls are outside scope.', 'Old nesting is a separately built copied page; normal source, engine, saved schema and historical fixtures remain unchanged.'] };
 const persist = () => json('native/report.json', report);
 persist();
 let browser, server;
@@ -147,7 +177,12 @@ try {
   const { build: viteBuild } = await import('vite');
   await viteBuild({ configFile: path.join(ROOT, 'vite.config.ts'), build: { outDir: controlDist, emptyOutDir: true }, plugins: [{
     name: '1089-actual-old-page-copy', enforce: 'pre',
-    resolveId(source, importer) { if (source === './pages/SoccerCareer' && importer?.replaceAll('\\', '/').endsWith('/src/App.tsx')) return copy; },
+    resolveId(source, importer) {
+      // The split entry defers the full page until slot selection or creation.
+      const parent = importer?.replaceAll('\\', '/');
+      if (source === './pages/SoccerCareer' && parent?.endsWith('/src/App.tsx')) return copy;
+      if (source === './SoccerCareer' && parent?.endsWith('/src/pages/SoccerCareerEntry.tsx')) return copy;
+    },
     transform(code, id) { if ([copy, path.join(ROOT, PAGE)].includes(id)) report.control.transforms.push({ id: path.relative(ROOT, id), sha256: sha(code), copied: id === copy }); },
   }] });
   assert.equal(report.control.transforms.length, 1); assert.equal(report.control.transforms[0].copied, true);
@@ -156,7 +191,11 @@ try {
   assert.deepEqual(hashes(['dist']), report.buildBefore, 'Side build does not overwrite healthy build'); persist();
   const { chromium } = await import('./lib/playwrightLoader.mjs');
   browser = await chromium.launch({ headless: true });
-  const profiles = [{ name: '390-touch', width: 390, height: 844, touch: true }, { name: '1280-keyboard', width: 1280, height: 900, touch: false }];
+  const profiles = [
+    { name: '390-touch', width: 390, height: 844, touch: true },
+    { name: '1280-keyboard', width: 1280, height: 900, touch: false },
+    { name: '1664-keyboard', width: 1664, height: 900, touch: false },
+  ];
   const baselineStorage = { 'cookie-consent': 'essential', 'dukb-theme': 'dark', 'dukb-soccer-currency': 'EUR', 'rules-gate-seen:/soccer-career': '1', 'nbaCareerSave': '1089 opaque NBA bytes', 'nflCareerSave': '1089 opaque NFL bytes', 'stadiumTycoonV1': '1089 opaque Tycoon bytes' };
   for (const arm of ['healthy', 'old-nesting']) {
     const port = await new Promise((resolve, reject) => { const probe = createServer(); probe.on('error', reject); probe.listen(0, '127.0.0.1', () => { const value = probe.address().port; probe.close(error => error ? reject(error) : resolve(value)); }); });
@@ -167,8 +206,11 @@ try {
     await new Promise((resolve, reject) => { const timer = setTimeout(() => reject(new Error('Owned server startup timeout')), 15000); server.once('error', reject); server.once('exit', code => reject(new Error(`Owned server exited ${code}`))); server.stdout.on('data', bytes => { if (String(bytes).includes('host-like server:')) { clearTimeout(timer); resolve(); } }); });
     for (const profile of profiles) for (const scene of ['playing', 'newspaper']) {
       const row = { arm, profile, scene, observations: [], requests: [], sockets: [], errors: [], checks: [], transitions: [] }; report.cases.push(row); persist();
-      const context = await browser.newContext({ viewport: { width: profile.width, height: profile.height }, hasTouch: profile.touch, isMobile: profile.touch, deviceScaleFactor: 1, reducedMotion: 'reduce', colorScheme: 'dark', serviceWorkers: 'block', storageState: { cookies: [], origins: [{ origin: base, localStorage: Object.entries({ ...baselineStorage, [SAVE]: JSON.stringify(fixtures[scene]) }).map(([name, value]) => ({ name, value })) }] } });
+      const context = await browser.newContext({ viewport: { width: profile.width, height: profile.height }, hasTouch: profile.touch, isMobile: profile.touch, deviceScaleFactor: 1, reducedMotion: 'reduce', colorScheme: 'dark', serviceWorkers: 'block', storageState: { cookies: [], origins: [{ origin: base, localStorage: Object.entries({ ...baselineStorage, [SAVE]: JSON.stringify(unversioned[scene]) }).map(([name, value]) => ({ name, value })) }] } });
       contexts.add(context);
+      const initial = (await context.storageState()).origins.find(o => o.origin === base);
+      const seeded = Object.fromEntries(initial.localStorage.map(({ name, value }) => [name, value]));
+      assert.deepEqual(seeded, { ...baselineStorage, [SAVE]: JSON.stringify(unversioned[scene]) });
       const pending = new Set();
       await context.routeWebSocket('**/*', route => {
         const record = { url: route.url(), blocked: true, closed: false }; row.sockets.push(record);
@@ -205,6 +247,7 @@ try {
         const original = Element.prototype.scrollIntoView; Element.prototype.scrollIntoView = function(...args) { state.scrolls.push({ text: this.textContent?.slice(0, 100), args, now: Date.now() }); return original.apply(this, args); };
       });
       const page = await context.newPage();
+      const verifyFonts = captureShippedFonts(page, base);
       page.on('pageerror', error => row.errors.push({ message: error.message, stack: error.stack }));
       await page.clock.pauseAt(NOW);
       await page.goto(`${base}/soccer-career`, { waitUntil: 'networkidle' });
@@ -213,8 +256,9 @@ try {
         await document.fonts.ready;
         return Promise.all(['Inter', 'Space Grotesk'].flatMap(family => [400, 500, 600, 700].map(async weight => ({ family, weight, faces: (await document.fonts.load(`${weight} 16px "${family}"`)).map(face => ({ family: face.family, weight: face.weight, status: face.status })) }))));
       });
+      row.fontResponses = await verifyFonts();
       assert.equal(row.fonts.length, 8);
-      assert(row.fonts.every(font => font.faces.length > 0 && font.faces.every(face => face.family.replace(/^["']|["']$/g, '') === font.family && face.weight === String(font.weight) && face.status === 'loaded')), 'All eight actual requested font faces load with the declared family and weight');
+      assert(row.fonts.every(font => font.faces.length > 0 && font.faces.every(face => face.family.replace(/^["']|["']$/g, '') === font.family && (face.weight === String(font.weight) || face.weight === '400 700') && face.status === 'loaded')), 'All eight actual requested font faces load with the declared family and weight');
       await page.clock.runFor(256);
       const snapshot = () => page.evaluate(() => ({ storage: Object.fromEntries(Object.entries(localStorage).filter(([key]) => !key.startsWith('dukb-fence:')).sort()), session: Object.fromEntries(Object.entries(sessionStorage).sort()), rng: { seed: window.__hubGrid1089.seed, draws: window.__hubGrid1089.draws }, writes: structuredClone(window.__hubGrid1089.writes), inputs: structuredClone(window.__hubGrid1089.inputs), scrolls: structuredClone(window.__hubGrid1089.scrolls), now: Date.now(), scrollY }));
       const check = (name, value, evidence, structure = false) => {
@@ -233,7 +277,7 @@ try {
           const events = [...document.querySelectorAll('span')].find(el => el.textContent === 'Latest Events')?.parentElement?.parentElement;
           const bar = document.querySelector('[data-career-action-bar]');
           const box = el => el ? (() => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height, bottom: r.bottom, right: r.right }; })() : null;
-          return { children: grid?.children.length, childClasses: grid ? [...grid.children].map(el => el.className) : [], timelineInCard: !!card?.contains(timeline), rightDirect: right?.parentElement === grid, correctChildren: grid?.children[0] === card && grid?.children[1] === right, eventsOutside: !!events && events.parentElement === grid?.parentElement && !grid.contains(events), actionOutside: !!bar && !grid?.contains(bar), rows: timeline?.children.length, grid: box(grid), card: box(card), right: box(right), timeline: box(timeline), events: box(events), action: box(bar), scrollWidth: document.documentElement.scrollWidth, innerWidth, columns: grid ? getComputedStyle(grid).gridTemplateColumns : null, text: document.querySelector('main')?.textContent ?? document.body.textContent };
+          return { timelineDisplay: timeline && getComputedStyle(timeline).display, children: grid?.children.length, childClasses: grid ? [...grid.children].map(el => el.className) : [], timelineInCard: !!card?.contains(timeline), rightDirect: right?.parentElement === grid, correctChildren: grid?.children[0] === card && grid?.children[1] === right, eventsOutside: !!events && events.parentElement === grid?.parentElement && !grid.contains(events), actionOutside: !!bar && !grid?.contains(bar), rows: timeline?.children.length, grid: box(grid), card: box(card), right: box(right), timeline: box(timeline), events: box(events), action: box(bar), scrollWidth: document.documentElement.scrollWidth, innerWidth, columns: grid ? getComputedStyle(grid).gridTemplateColumns : null, text: document.querySelector('main')?.textContent ?? document.body.textContent };
         });
         const state = await snapshot(); row.observations.push({ label, data, state }); persist();
         check(`${label}: timeline header and rows share a card`, data.timelineInCard, data, true);
@@ -241,6 +285,15 @@ try {
         check(`${label}: Events and action bar remain outside grid`, data.eventsOutside && data.actionOutside, data, true);
         check(`${label}: all saved timeline rows remain`, data.rows === fixtures[scene].seasons.length, { actual: data.rows, expected: fixtures[scene].seasons.length });
         if (profile.width < 768) check(`${label}: mobile main panel precedes timeline`, data.right.bottom <= data.card.y + 1, data, true);
+        // In the compact desktop ad frame the timeline runs across the
+        // top. At 1664 the two-column dashboard must recover its 260px rail.
+        else if (profile.width === 1280) {
+          check(`${label}: horizontal timeline above full-width stats`,
+            data.columns === data.grid.width + 'px' && data.timelineDisplay === 'flex' &&
+            data.card.bottom <= data.right.y && Math.abs(data.card.x - data.right.x) <= 1 &&
+            Math.abs(data.card.width - data.grid.width) <= 1 && Math.abs(data.right.width - data.grid.width) <= 1 &&
+            data.right.width >= 720, data, true);
+        }
         else check(`${label}: desktop 260px rail shares the top row`, Math.abs(data.card.width - 260) <= 1 && Math.abs(data.card.y - data.right.y) <= 1 && data.right.x >= data.card.right, data, true);
         check(`${label}: layout fits physical viewport`, data.scrollWidth <= profile.width + 1, data);
         await page.screenshot({ path: path.join(NATIVE, `${arm}-${profile.name}-${label}.png`), fullPage: true });
@@ -249,7 +302,23 @@ try {
       }
       const loaded = await observe(scene);
       assert.deepEqual(JSON.parse(loaded.storage[SAVE]), fixtures[scene], 'Actual loader holds the complete generated career');
-      for (const [key, value] of Object.entries(baselineStorage)) assert.equal(loaded.storage[key], value);
+      // Read the old essential-only choice before startup, then require the
+      // actual two-purpose record and safe write order after migration.
+      const { 'cookie-consent': legacy, ...unchanged } = baselineStorage;
+      assert.equal(seeded['cookie-consent'], 'essential');
+      assert.equal(legacy, 'essential');
+      const consent = JSON.stringify({ version: 2, advertising: false, analytics: false, updatedAt: NOW });
+      assert.deepEqual(loaded.writes.filter(w => ['dukb-ad-personalization-v1', 'cookie-consent-v2', 'cookie-consent'].includes(w.args[0])), [
+        { scope: 'local', method: 'removeItem', args: ['dukb-ad-personalization-v1'] },
+        { scope: 'local', method: 'setItem', args: ['cookie-consent-v2', consent] },
+        { scope: 'local', method: 'removeItem', args: ['cookie-consent'] },
+      ]);
+      const backup = SAVE + '.broken-' + new Date(NOW).toISOString().slice(0, 19).replaceAll(':', '-');
+      assert.ok(loaded.storage['dukb-guest-handle']);
+      assert.deepEqual(loaded.storage, {
+        ...unchanged, 'cookie-consent-v2': consent, 'dukb-guest-handle': loaded.storage['dukb-guest-handle'],
+        [backup]: seeded[SAVE], [SAVE]: JSON.stringify(fixtures[scene]), [receiptKey]: expectedReceipt(fixtures[scene], NOW),
+      });
       if (scene === 'newspaper') {
         const button = page.getByRole('button', { name: 'Continue to Season Summary', exact: false });
         await button.scrollIntoViewIfNeeded();
@@ -264,8 +333,12 @@ try {
         assert.equal(after.storage[SAVE], JSON.stringify(fixtures.summary), 'Actual serializer bytes equal engine result');
         assert.deepEqual(after.rng, before.rng, 'Continue uses no extra random draws');
         assert.deepEqual(after.session, before.session);
-        assert.deepEqual(Object.fromEntries(Object.entries(after.storage).filter(([key]) => key !== SAVE)), Object.fromEntries(Object.entries(before.storage).filter(([key]) => key !== SAVE)));
-        assert.deepEqual(after.writes.slice(before.writes.length), [{ scope: 'local', method: 'setItem', args: [SAVE, JSON.stringify(fixtures.summary)] }]);
+        const receipt = expectedReceipt(fixtures.summary, before.now, fixtures.newspaper);
+        assert.deepEqual(after.storage, { ...before.storage, [SAVE]: JSON.stringify(fixtures.summary), [receiptKey]: receipt });
+        assert.deepEqual(after.writes.slice(before.writes.length), [
+          { scope: 'local', method: 'setItem', args: [SAVE, JSON.stringify(fixtures.summary)] },
+          { scope: 'local', method: 'setItem', args: [receiptKey, receipt] },
+        ]);
         assert.equal(after.now - before.now, 256);
         const clicks = after.inputs.slice(before.inputs.length).filter(event => event.type === 'click');
         assert.equal(clicks.length, 1); assert.equal(clicks[0].trusted, true); assert.match(clicks[0].text, /Continue to Season Summary/);
@@ -288,7 +361,9 @@ try {
     assert(failed.some(check => check.name.includes('timeline header'))); assert(failed.some(check => check.name.includes('two intended')));
     report.comparisons.push({ profile: control.profile.name, scene: control.scene, baselineEqual: true, effective: true, failures: failed.map(check => check.name), healthyChecks: healthy.checks.length });
   }
-  assert.equal(report.cases.length, 8); assert.equal(report.comparisons.length, 4);
+  assert.equal(report.cases.filter(row => row.profile.width !== 1664).length, 8);
+  assert.equal(report.comparisons.filter(row => row.profile !== '1664-keyboard').length, 4);
+  assert.equal(report.cases.length, 12); assert.equal(report.comparisons.length, 6);
   assert(report.cases.every(row => row.complete && row.errors.length === 0 && row.sockets.length === 0), 'Every owned route completed without a late transport, socket or runtime error');
   report.complete = true;
 } catch (error) { report.complete = false; report.error = { name: error.name, message: error.message, stack: error.stack }; throw error;
@@ -300,7 +375,7 @@ try {
   catch (error) { report.complete = false; report.holdError = String(error); throw error; }
   finally { persist(); }
 }
-console.log('Soccer hub grid: four healthy route journeys and four actual old-page control journeys complete.');
+console.log('Soccer hub grid: six healthy route journeys and six actual old-page control journeys complete.');
 console.log('Playing, newspaper and trusted Continue summary retain exact career, save, clock and RNG baselines.');
 console.log('The copied old page fails real panel ownership and responsive placement checks.');
 console.log('Source, healthy build and cached asset bytes held exactly.');

@@ -1,4 +1,5 @@
 import type { CareerDraftEntry, PreDraftState } from './careerPreDraft';
+import { applyUsCareerDevelopmentStats, usCareerCampRating, type UsCareerDevelopmentState } from './usCareerDevelopment';
 import { keyedRng } from './keyedRng';
 /**
  * NFL My Career engine (2026-08-05, the career-for-every-sport push).
@@ -240,6 +241,7 @@ export interface SeasonLine {
 }
 
 export interface CareerState {
+  development?: UsCareerDevelopmentState;
   name: string;
   pos: CareerPos;
   archetype: Archetype;
@@ -451,9 +453,10 @@ export function nflCampBattle(c: CareerState, teamQuality: number, rng: () => nu
   if (c.pos === 'K') { c.role = 'starter'; return null; }
   if (!c.role) c.role = 'starter'; /* pre-182 save repair */
   const incumbent = nflIncumbentOvr(teamQuality, rng);
+  const campRating = usCareerCampRating(c, 'nfl');
   if (c.role === 'starter') {
     /* Hysteresis: you lose the job only when you are clearly worse. */
-    if (c.ovr < incumbent - 5) {
+    if (campRating < incumbent - 5) {
       c.role = 'backup';
       c.morale = Math.max(20, c.morale - 10);
       return '🪑 Benched. The new man outplayed you all camp and the coaches went with him.';
@@ -461,8 +464,8 @@ export function nflCampBattle(c: CareerState, teamQuality: number, rng: () => nu
     return null;
   }
   /* The backup's push: close the gap and the job flips. */
-  const p = Math.max(0.05, Math.min(0.9, 0.1 + (c.ovr - incumbent) * 0.07));
-  if (c.ovr >= incumbent - 1 || rng() < p) {
+  const p = Math.max(0.05, Math.min(0.9, 0.1 + (campRating - incumbent) * 0.07));
+  if (campRating >= incumbent - 1 || rng() < p) {
     c.role = 'starter';
     c.morale = Math.min(100, c.morale + 10);
     return '🚀 You won the camp battle. The huddle is yours now.';
@@ -614,6 +617,7 @@ export function simSeason(
   };
   if (seasonRating) line.seasonRating = seasonRating;
   Object.assign(line, nflStatLineFor({ form, pos: c.pos, games, passingDown, designedRuns }, rng));
+  applyUsCareerDevelopmentStats(c, 'nfl', line, games);
   if ((c.pos === 'LB' || c.pos === 'EDGE') && programme?.plan.sport === 'nfl' && programme.plan.tactics === 'third-down-rush') {
     const pressureRng = keyedRng(JSON.stringify(['third-down rush', c.name, c.team, c.year]));
     const rush = applyNflThirdDownRush(line, form, pressureRng);

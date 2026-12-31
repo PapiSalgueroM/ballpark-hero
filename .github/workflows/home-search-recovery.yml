@@ -23,7 +23,9 @@ concurrency:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    # Keep Playwright's OS packages on Noble. The Resolute hosted image
+    # fails apt update on its Microsoft feed before Chromium can install.
+    runs-on: ubuntu-24.04
     timeout-minutes: 65
     defaults:
       run:
@@ -120,7 +122,11 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.assets.outcome == 'success' }}
         run: |
           set +e
-          NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" xvfb-run -a timeout --verbose --signal=TERM --kill-after=15s 30s node scripts/playHomeSearchRecovery1088.mjs --deadline-control 2>&1 | tee home-search-recovery-artifacts/deadline-control.log
+          # Give Xvfb its own file outside the temporary directory it removes
+          # on TERM, so its cleanup cannot overwrite the deadline exit status.
+          auth_file=$(mktemp "$RUNNER_TEMP/home-search-xauth.XXXXXXXX")
+          test -f "$auth_file" || exit 1
+          NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" xvfb-run -a --auth-file="$auth_file" timeout --verbose --signal=TERM --kill-after=15s 30s node scripts/playHomeSearchRecovery1088.mjs --deadline-control 2>&1 | tee home-search-recovery-artifacts/deadline-control.log
           result=${PIPESTATUS[0]}
           set -e
           printf '%s\n' "$result" > home-search-recovery-artifacts/deadline-control-exit.txt
@@ -156,7 +162,11 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.assets.outcome == 'success' }}
         run: |
           set +e
-          NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" xvfb-run -a timeout --verbose --signal=TERM --kill-after=15s 8m node scripts/playHomeSearchRecovery1088.mjs 2>&1 | tee home-search-recovery-artifacts/native.log
+          # Give Xvfb its own file outside the temporary directory it removes
+          # on TERM, so its cleanup cannot overwrite the deadline exit status.
+          auth_file=$(mktemp "$RUNNER_TEMP/home-search-xauth.XXXXXXXX")
+          test -f "$auth_file" || exit 1
+          NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" xvfb-run -a --auth-file="$auth_file" timeout --verbose --signal=TERM --kill-after=15s 8m node scripts/playHomeSearchRecovery1088.mjs 2>&1 | tee home-search-recovery-artifacts/native.log
           result=${PIPESTATUS[0]}
           set -e
           printf '%s\n' "$result" > home-search-recovery-artifacts/native-exit.txt
@@ -202,7 +212,36 @@ jobs:
           git cat-file -e "${baseline}^{commit}"
           git merge-base --is-ancestor "$baseline" HEAD
           printf '%s\n' "$baseline" > home-search-recovery-artifacts/protected-baseline.txt
-          git diff --exit-code "$baseline" HEAD -- src/lib src/data src/hooks src/integrations src/types scripts/fixtures package.json package-lock.json
+          # Round 1088 was a search-only change. Preserve its whole proof
+          # against the exact commit, including all original protected paths.
+          reviewed=dfad7d698ebb8b1d910a228ba415adb7ea7d99b8
+          test "$(git rev-parse "$reviewed^{tree}")" = 0c9c78e4de5c7c4a3f131333381c894c32c963cb
+          protected=(src/lib src/data src/hooks src/integrations src/types scripts/fixtures package.json package-lock.json)
+          git diff --exit-code 5b70b05f6df7b15f64b8c5ddf1f4b7d0c7cd4c7f "$reviewed" -- "${protected[@]}"
+          git diff --exit-code HEAD -- "${protected[@]}"
+          git diff --no-renames --raw --no-abbrev "$baseline" HEAD -- "${protected[@]}" > home-search-recovery-artifacts/integration-diff.log
+          # On a mixed game PR hold the actual search and reload dependencies
+          # against the PR base. Keep the original change scope for the search branch.
+          if [[ "$GITHUB_EVENT_NAME" == pull_request && "$GITHUB_HEAD_REF" != codex/home-search-recovery-1088 ]]; then
+            git diff --exit-code "$baseline" HEAD -- src/lib/siteSearch.ts src/lib/freshBuild.ts scripts/fixtures package.json package-lock.json
+            node --input-type=module - "$baseline" <<'JS'
+          import { execFileSync } from 'node:child_process';
+          import assert from 'node:assert/strict';
+          const page = ref => execFileSync('git', ['show', ref + ':src/pages/Index.tsx'], {encoding: 'utf8'});
+          const base = page(process.argv[2]), head = page('HEAD');
+          const before = '{narrowHome && !isSearching && <HomeTagline />}';
+          const after = '{narrowHome && !isSearching && <HomeTagline className="mt-4" />}';
+          if (base !== head) {
+            assert.equal(base.split(before).length, 2);
+            const rail = '          <DailyRail />';
+            assert.equal(base.split(rail).length, 2);
+            const moved = base.replace('          ' + before + '\n', '').replace(rail, rail + '\n          ' + after);
+            assert.equal(head, moved, 'Only the tagline moved below the daily games on Home');
+          }
+          JS
+          else
+            git diff --exit-code "$baseline" HEAD -- "${protected[@]}"
+          fi
           git diff --exit-code HEAD -- src scripts .github/workflows/home-search-recovery.yml
           sha256sum package.json package-lock.json > home-search-recovery-artifacts/dependencies-after.txt
           cmp home-search-recovery-artifacts/dependencies-before.txt home-search-recovery-artifacts/dependencies-after.txt

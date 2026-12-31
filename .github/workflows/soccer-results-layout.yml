@@ -2,6 +2,7 @@ name: Soccer Results Layout
 on:
   pull_request:
     paths:
+      - scripts/lib/closeCareerContext.mjs
       - .github/workflows/soccer-results-layout.yml
       - src/pages/SoccerCareer.tsx
       - src/components/soccer-career/InternationalPanel.tsx
@@ -17,7 +18,13 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    # PR 222 still contains the unchanged full-file control builds and the
+    # exact production engine they were accepted with. Run both revisions.
+    strategy:
+      fail-fast: false
+      matrix:
+        source: [current, historical]
     timeout-minutes: 60
     defaults:
       run:
@@ -30,7 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ matrix.source == 'historical' && '0018d9163376eeb4c0ae7decbd2c4b9136c725a5' || github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -42,6 +49,13 @@ jobs:
           python-version: '3.12'
       - name: Locked dependencies and actual font bytes
         run: |
+          if [[ "${{ matrix.source }}" == historical ]]; then
+            test "$(git rev-parse HEAD)" = 0018d9163376eeb4c0ae7decbd2c4b9136c725a5
+            test "$(git rev-parse 'HEAD^{tree}')" = af7d7ac9110c464ca46b34032f102457953c1160
+            git diff --exit-code 09df145abfb241679022b41903d2f19bc254ebf9 HEAD -- src/lib/soccerCareerEngine.ts
+          else
+            test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          fi
           mkdir -p soccer-results-layout-artifacts
           git rev-parse HEAD > soccer-results-layout-artifacts/source-head.txt
           git rev-parse "HEAD^{tree}" > soccer-results-layout-artifacts/source-tree.txt
@@ -70,7 +84,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: soccer-results-layout-early-${{ github.run_id }}
+          name: soccer-results-layout-early-${{ matrix.source }}-${{ github.run_id }}
           path: soccer-results-layout-artifacts/
           retention-days: 5
       - name: Related result and international source regressions
@@ -101,6 +115,6 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: soccer-results-layout-final-${{ github.run_id }}
+          name: soccer-results-layout-final-${{ matrix.source }}-${{ github.run_id }}
           path: soccer-results-layout-artifacts/
           retention-days: 5

@@ -329,7 +329,10 @@ head('3', 'WIRING: the season calls the award, nothing else grants it, no fallba
 const code = stripComments(engineCode);
 const calls = code.split('awardAllTimeTopScorer(s, thisYear);').length - 1;
 ok(calls === 1, `the season calls awardAllTimeTopScorer(s, thisYear) ${calls} times, 1 expected`);
-const summerAt = code.indexOf('runTournamentSummer(s, season, thisYear);');
+// The explicit first-cap flag is captured before the international fixtures.
+const summerCall = 'runTournamentSummer(s, season, thisYear, false, firstInternationalSeason);';
+ok(code.split(summerCall).length === 2, 'the pro season must play its tournament exactly once');
+const summerAt = code.indexOf(summerCall);
 ok(summerAt > 0 && code.indexOf('awardAllTimeTopScorer(s, thisYear);') > summerAt, 'the award is checked before the summer tournament, so tournament goals count a season late');
 const grants = code.split('name: "All Time Top Scorer"').length - 1;
 ok(grants === 1, `"All Time Top Scorer" is granted at ${grants} places in the engine, only awardAllTimeTopScorer may grant it`);

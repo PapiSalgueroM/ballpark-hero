@@ -9,7 +9,7 @@ import MlbMyCareerBoard from '@/components/mlb-my-career/MlbMyCareerBoard';
 import { GameNav } from '@/components/game/GameNav';
 import PageSeo from '@/components/seo/PageSeo';
 import GameSeoContent from '@/components/seo/GameSeoContent';
-import styles from './MlbMyCareer.module.css';
+import styles from '@/pages/MlbMyCareer.module.css';
 
 const MlbMyCareer = () => {
   return (

@@ -39,10 +39,14 @@ afterEach(() => {
 
 describe('pending cookie choices belong to the open help focus scope', () => {
   it('lets a new Build Your XI player reject inside the guide and keep reading', async () => {
-    render(<MemoryRouter>
-      <CookieConsent inline />
-      <LineupHowToPlay open onOpenChange={() => {}} />
-    </MemoryRouter>);
+    // Let the cookie portal move inside the dialog before the accessible
+    // role queries inspect the full rules and scoring guide.
+    await act(async () => {
+      render(<MemoryRouter>
+        <CookieConsent inline />
+        <LineupHowToPlay open onOpenChange={() => {}} />
+      </MemoryRouter>);
+    });
     const guide = screen.getByRole('dialog', { name: 'How to Play: Build Your XI' });
     const choices = await within(guide).findByRole('region', { name: 'Cookie choices' });
     expect(within(choices).getByRole('checkbox', { name: 'Advertising' })).not.toBeChecked();
@@ -67,7 +71,7 @@ describe('pending cookie choices belong to the open help focus scope', () => {
       });
       observer.observe(document.body, { childList: true, subtree: true });
     });
-    fireEvent.click(opener);
+    await act(async () => { fireEvent.click(opener); });
 
     expect(await firstDelivery).toBe(true);
   });
@@ -91,6 +95,7 @@ describe('pending cookie choices belong to the open help focus scope', () => {
       expect(consent.load).toHaveBeenCalledTimes(choice === 'Accept all' ? 1 : 0);
       expect(screen.getByRole('dialog')).toBe(dialog);
       expect(dialog).toHaveTextContent('Fixture instructions.Fixture worked example.');
+      expect(within(dialog).getByRole('region', { name: 'Game instructions' })).toHaveFocus();
       fireEvent.click(screen.getByRole('button', { name: "Let's Play!" }));
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
       await waitFor(() => expect(screen.getByRole('button', { name: 'How to play' })).toHaveFocus());

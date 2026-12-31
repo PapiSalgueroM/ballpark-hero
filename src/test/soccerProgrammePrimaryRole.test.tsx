@@ -79,7 +79,14 @@ describe('Soccer programme primary role', () => {
     }
     const view = render(<App />), help = view.container.ownerDocument.body.textContent ?? '';
     fireEvent.click(view.getByRole('button', { name: 'See my plans' }));
-    fireEvent.click(view.getByRole('button', { name: /Second position/ }));
+
+    // Avoid computing the accessible name of every unrelated plan in jsdom.
+    // Require the unique title, visible button, original name and matching ID.
+    const plan = view.getByText('Second position', { selector: 'button[data-programme-tile] > span' }).closest('button')!;
+    expect(plan).toBeVisible();
+    expect(plan).toHaveAccessibleName(/Second position/);
+    expect(plan).toHaveAttribute('data-programme-tile', 'position');
+    fireEvent.click(plan);
     const button = view.queryByRole('button', { name: 'Choose Make LW my primary position' });
     const detail = view.container.ownerDocument.body.textContent ?? '';
     if (button) fireEvent.click(button);

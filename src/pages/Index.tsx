@@ -385,10 +385,10 @@ export default function Index() {
           <ContinueRow />
           <GamePicksRow paths={gamePicks} onToggle={toggleGamePick} onEmpty={() => launchGamesRef.current?.querySelector<HTMLAnchorElement>('[data-stage-card]')?.focus({ preventScroll: true })} />
           <FeaturedStage />
-          {narrowHome && !isSearching && <HomeTagline />}
         </div>
         <div className="min-w-0">
           <DailyRail />
+          {narrowHome && !isSearching && <HomeTagline className="mt-4" />}
         </div>
       </div>
 

@@ -76,14 +76,64 @@ if (FOLD_CONTROL && !FOLD_CONTROLS.includes(FOLD_CONTROL)) {
 const NON_GAME = /^\/(login|signup|auth|privacy|terms|about|contact|leaderboard|records|whats-new|profile|reset-password|soccer|pro-football|pro-basketball|baseball|hockey|college)(\/|$)/;
 
 const browser = await chromium.launch();
+const site = new URL(BASE).origin;
+
+// Use the runner's guarded fetch for the local files. Playwright's request
+// client uses a custom HTTP agent that the offline guard correctly rejects.
+async function localFile(request) {
+  const response = await fetch(request.url(), { redirect: 'error', signal: AbortSignal.timeout(30000) });
+  return {
+    status: response.status,
+    headers: { 'cache-control': response.headers.get('cache-control') ?? 'no-store' },
+    contentType: response.headers.get('content-type') ?? 'application/octet-stream',
+    body: Buffer.from(await response.arrayBuffer()),
+  };
+}
+
+const allowed = request => request.method() === 'GET' && new URL(request.url()).origin === site;
+
+async function homeContext(options) {
+  const ctx = await browser.newContext({ ...options, serviceWorkers: 'block' });
+  await ctx.route('**/*', async route => allowed(route.request()) ? route.fulfill(await localFile(route.request())) : route.abort());
+  return ctx;
+}
+
+async function closeHome(ctx) {
+  // Finish the page rewrite, block new loads and let ongoing fetches settle
+  // before closing the context. Keep route errors visible.
+  for (const page of ctx.pages()) {
+    await page.unrouteAll({ behavior: 'wait' });
+    await page.route('**/*', route => route.abort());
+  }
+  await ctx.unrouteAll({ behavior: 'wait' });
+  await ctx.close();
+}
+
+// A context init script also runs in the initial blank page and child frames.
+function seedConsent({ origin, light }) {
+  if (window !== window.top || location.origin !== origin) return;
+  localStorage.setItem('cookie-consent', 'essential');
+  if (light) localStorage.setItem('dukb-theme', 'light');
+}
+
+async function waitForCatalogue(page) {
+  // The header and ticker can paint while the game catalogue is still loading.
+  // Missing content must fail explicitly, even when checking an absent feature.
+  await page.locator('#dukb-main #browse-sports-heading').waitFor();
+  await page.evaluate(() => document.fonts.ready.then(() => true));
+}
+
+async function openHome(page, hash = '') {
+  await page.goto(BASE + '/' + hash, { waitUntil: 'domcontentloaded' });
+  await waitForCatalogue(page);
+}
 
 async function look(width, height) {
-  const ctx = await browser.newContext({ viewport: { width, height } });
+  const ctx = await homeContext({ viewport: { width, height } });
   const page = await ctx.newPage();
   /* Supabase hangs rather than fails without egress, so it is aborted here the
      same way every other harness in this repo does it. The tiles this measures
      render from the registry, not from the database. */
-  await page.route('**/*', r => new URL(r.request().url()).origin === new URL(BASE).origin ? r.continue() : r.abort());
   /* HOMEFOLD_CONTROL=h1text: the moment the app draws its h1, a word is
      added to it, so section 1's exact h1 check must go red. */
   if (FOLD_CONTROL === 'h1text') {
@@ -111,9 +161,10 @@ async function look(width, height) {
       mo.observe(document, { childList: true, subtree: true });
     });
   }
-  await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded', timeout: 30000 });
-  await page.waitForFunction(() => (document.body?.innerText ?? '').trim().length > 200, { timeout: 20000 }).catch(() => {});
-  await page.waitForTimeout(2000);
+  await openHome(page);
+  // The ticker has its own lazy import. Measure the links after it mounts
+  // even when the game catalogue wins the race.
+  await page.locator('section[aria-label="Live scores ticker"]').waitFor();
   const out = await page.evaluate(({ nonGameSrc, vh }) => {
     const NON_GAME = new RegExp(nonGameSrc);
     /* Round 287: the strip is labelled now that it carries scores. The label
@@ -204,7 +255,7 @@ async function look(width, height) {
     }));
     return { first, prompts, subtitles, viewport: vh, tickerPresent, h1s };
   }, { nonGameSrc: NON_GAME.source, vh: height });
-  await ctx.close();
+  await closeHome(ctx);
   return out;
 }
 
@@ -275,10 +326,10 @@ console.log('4) a returning player gets NO checklist, and the record never moves
      the checklist back (re-adding it would overrule him silently), and the
      record must not move the first tile either. */
   const fresh = await look(390, 844);
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const ctx = await homeContext({ viewport: { width: 390, height: 844 } });
   const page = await ctx.newPage();
-  await page.route('**/*', r => new URL(r.request().url()).origin === new URL(BASE).origin ? r.continue() : r.abort());
   await page.addInitScript(() => {
+    if (window !== window.top || location.origin === 'null') return;
     const et = d => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(d);
     const today = et(new Date()), yesterday = et(new Date(Date.now() - 86400000));
     localStorage.setItem('dukb-streaks-v1', JSON.stringify({ version: 1, global: { current: 3, longest: 5, lastDate: yesterday }, perGame: {
@@ -287,9 +338,7 @@ console.log('4) a returning player gets NO checklist, and the record never moves
       'guess-the-year': { current: 0, longest: 2, lastDate: '2026-08-01' },
     }, loginDates: [], totalPlays: 12, totalPoints: 300 }));
   });
-  await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded', timeout: 30000 });
-  await page.waitForFunction(() => (document.body?.innerText ?? '').trim().length > 200, { timeout: 20000 }).catch(() => {});
-  await page.waitForTimeout(2000);
+  await openHome(page);
   const r = await page.evaluate((nonGameSrc) => {
     const NON_GAME = new RegExp(nonGameSrc);
     const sec = document.querySelector('section[aria-label="Your dailies"]');
@@ -300,7 +349,7 @@ console.log('4) a returning player gets NO checklist, and the record never moves
       .sort((a, b) => a.top - b.top)[0] ?? null;
     return { checklist: !!sec, firstTop: firstTile ? firstTile.top : null };
   }, NON_GAME.source);
-  await ctx.close();
+  await closeHome(ctx);
   say(!r.checklist, 'the retired checklist stays retired even for a planted record');
   say(!!fresh.first && r.firstTop != null && Math.abs(r.firstTop - fresh.first.top) <= 2,
     `the planted record does not move the first tile (fresh y=${Math.round(fresh.first?.top ?? 0)}, planted y=${Math.round(r.firstTop ?? 0)})`);
@@ -321,10 +370,9 @@ console.log('5) the maker note lives on the About page, not on the home page');
      what he asked for. HOMEFOLD_CONTROL=notehome plants a note card on the
      home page and notegone strips the heading from /about; each must turn its
      own check red. */
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const ctx = await homeContext({ viewport: { width: 390, height: 844 } });
   const page = await ctx.newPage();
-  await page.route('**/*', r => new URL(r.request().url()).origin === new URL(BASE).origin ? r.continue() : r.abort());
-  await page.addInitScript(() => { try { localStorage.setItem('cookie-consent', 'essential'); } catch { /* fine */ } });
+  await page.addInitScript(seedConsent, { origin: site });
   if (FOLD_CONTROL === 'notehome') {
     await page.addInitScript(() => {
       document.addEventListener('DOMContentLoaded', () => {
@@ -341,19 +389,17 @@ console.log('5) the maker note lives on the About page, not on the home page');
   let noteRewrites = 0;
   if (FOLD_CONTROL === 'notegone') {
     await page.route('**/*', async r => {
-      if (new URL(r.request().url()).origin !== new URL(BASE).origin) return r.abort();
+      if (!allowed(r.request())) return r.abort();
       const type = r.request().resourceType();
-      if (type !== 'document' && type !== 'script') return r.continue();
-      const res = await r.fetch();
-      const body = await res.text();
+      if (type !== 'document' && type !== 'script') return r.fallback();
+      const res = await localFile(r.request());
+      const body = res.body.toString('utf8');
       const swapped = body.split('A note from the maker').join('Something else');
       if (swapped !== body) noteRewrites += 1;
-      await r.fulfill({ response: res, body: swapped });
+      await r.fulfill({ ...res, body: swapped });
     });
   }
-  await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded', timeout: 30000 });
-  await page.waitForFunction(() => (document.body?.innerText ?? '').length > 200, { timeout: 20000 }).catch(() => {});
-  await page.waitForTimeout(1200);
+  await openHome(page);
   const home = await page.evaluate(() => ({
     card: !!document.querySelector('[data-maker-note]'),
     footerAbout: [...document.querySelectorAll('footer a[href]')].some(a => /^\/about\/?$/.test(a.getAttribute('href') || '')),
@@ -361,8 +407,7 @@ console.log('5) the maker note lives on the About page, not on the home page');
   say(!home.card, 'no maker note card on the home page');
   say(home.footerAbout, 'the footer links to About, where the note lives');
   await page.goto(`${BASE}/about`, { waitUntil: 'domcontentloaded', timeout: 30000 });
-  await page.waitForFunction(() => (document.body?.innerText ?? '').length > 200, { timeout: 20000 }).catch(() => {});
-  await page.waitForTimeout(800);
+  await page.getByRole('heading', { name: 'About DoUKnowBall', exact: true }).waitFor();
   const about = await page.evaluate(() => {
     const h = [...document.querySelectorAll('h2')].find(x => /a note from the maker/i.test(x.textContent || ''));
     return { heading: !!h, asksForAccount: h ? /sign up|log in|create.*account/i.test((h.nextElementSibling?.textContent) || '') : false };
@@ -373,7 +418,7 @@ console.log('5) the maker note lives on the About page, not on the home page');
   }
   say(about.heading, 'the About page carries the note under "A note from the maker"');
   say(!about.asksForAccount, 'the note asks for nothing, no account language inside');
-  await ctx.close();
+  await closeHome(ctx);
 }
 
 console.log('6) a returning player: saves bring a Continue row before the stage, and a sport pick leads the list');
@@ -393,10 +438,10 @@ console.log('6) a returning player: saves bring a Continue row before the stage,
   const WANT_LINES = { '/club-manager?slot=1': 'Slot 1 · Planted FC, season 3', '/soccer-career': 'Slot 1 · Planted Town, age 24' };
 
   const visit = async ({ saves = false, fav = null, choose = null }) => {
-    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const ctx = await homeContext({ viewport: { width: 390, height: 844 } });
     const page = await ctx.newPage();
-    await page.route('**/*', r => new URL(r.request().url()).origin === new URL(BASE).origin ? r.continue() : r.abort());
     await page.addInitScript(({ saves, list, shaped, fav, control }) => {
+      if (window !== window.top || location.origin === 'null') return;
       try {
         if (saves) for (const s of list) localStorage.setItem(s.key, JSON.stringify(shaped[s.key] ?? {}));
         if (fav) localStorage.setItem('dukb-fav-sport', fav);
@@ -419,9 +464,7 @@ console.log('6) a returning player: saves bring a Continue row before the stage,
         mo.observe(document, { childList: true, subtree: true });
       }
     }, { saves, list: SAVES, shaped: SHAPED, fav, control: FOLD_CONTROL });
-    await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded', timeout: 30000 });
-    await page.waitForFunction(() => (document.body?.innerText ?? '').trim().length > 200, { timeout: 20000 }).catch(() => {});
-    await page.waitForTimeout(2000);
+    await openHome(page);
     let chosen = null;
     if (choose) {
       // Measure order updates without Playwright scrolling to the control first.
@@ -470,7 +513,7 @@ console.log('6) a returning player: saves bring a Continue row before the stage,
         pageWide: document.documentElement.scrollWidth,
       };
     }, NON_GAME.source);
-    await ctx.close();
+    await closeHome(ctx);
     return { ...r, chosen };
   };
 
@@ -505,13 +548,12 @@ console.log('6) a returning player: saves bring a Continue row before the stage,
 
 console.log('7) legacy Home links reach All games with the first game visible');
 for (const [width, height] of [[320, 568], [390, 640], [430, 844], [1440, 844]]) {
-  const ctx = await browser.newContext({ viewport: { width, height } });
+  const ctx = await homeContext({ viewport: { width, height } });
   try {
-    await ctx.route('**/*', r => new URL(r.request().url()).origin === new URL(BASE).origin ? r.continue() : r.abort());
-    await ctx.addInitScript(() => localStorage.setItem('cookie-consent', 'essential'));
+    await ctx.addInitScript(seedConsent, { origin: site });
     for (const hash of ['#browse-sports', '#home-career-sims', '#home-game-picks']) {
       const page = await ctx.newPage();
-      await page.goto(BASE + '/' + hash, { waitUntil: 'domcontentloaded' });
+      await openHome(page, hash);
       const measureCatalogue = () => {
         const catalogue = document.getElementById('browse-sports');
         const order = document.querySelector('[data-home-fav-sport] select')?.getBoundingClientRect();
@@ -545,19 +587,18 @@ for (const [width, height] of [[320, 568], [390, 640], [430, 844], [1440, 844]])
       await page.close();
     }
   } finally {
-    await ctx.close();
+    await closeHome(ctx);
   }
 }
 
 console.log('8) Browse sports jumps to a heading without changing the favourite');
 for (const [width, height] of [[320, 568], [390, 640], [1280, 250], [1440, 844]]) {
   const touch = width === 390;
-  const ctx = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce', hasTouch: touch });
+  const ctx = await homeContext({ viewport: { width, height }, reducedMotion: 'reduce', hasTouch: touch });
   try {
     const page = await ctx.newPage();
-    await page.route('**/*', r => new URL(r.request().url()).origin === new URL(BASE).origin ? r.continue() : r.abort());
-    await page.addInitScript(() => localStorage.setItem('cookie-consent', 'essential'));
-    await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
+    await page.addInitScript(seedConsent, { origin: site });
+    await openHome(page);
     const picker = page.getByRole('button', { name: 'Browse sports', exact: true });
     const menu = page.getByRole('dialog', { name: 'Browse sports' });
     await picker.waitFor();
@@ -618,25 +659,23 @@ for (const [width, height] of [[320, 568], [390, 640], [1280, 250], [1440, 844]]
       say(visible, '320px to 1280px Back reveals the same Browse sports trigger');
       await page.setViewportSize({ width, height });
     }
-    await page.goto(BASE + '/#sport-rugby', { waitUntil: 'domcontentloaded' });
+    await openHome(page, '#sport-rugby');
+    say(await land(), `${width}px a direct Rugby League link reaches the section before reload`);
     await page.reload({ waitUntil: 'domcontentloaded' });
+    await waitForCatalogue(page);
     say(await land(), `${width}px a direct Rugby League link remains reachable on reload`);
   } finally {
-    await ctx.close();
+    await closeHome(ctx);
   }
 }
 
 console.log('9) the Home header offers a sport before leaving the first screen');
 for (const width of [320, 390, 430, 1440]) {
-  const ctx = await browser.newContext({ viewport: { width, height: width === 320 ? 568 : 844 }, reducedMotion: 'reduce', hasTouch: width < 768 });
+  const ctx = await homeContext({ viewport: { width, height: width === 320 ? 568 : 844 }, reducedMotion: 'reduce', hasTouch: width < 768 });
   try {
-    await ctx.route('**/*', r => new URL(r.request().url()).origin === new URL(BASE).origin ? r.continue() : r.abort());
-    await ctx.addInitScript(light => {
-      localStorage.setItem('cookie-consent', 'essential');
-      if (light) localStorage.setItem('dukb-theme', 'light');
-    }, width === 320 || width === 430);
+    await ctx.addInitScript(seedConsent, { origin: site, light: width === 320 || width === 430 });
     const page = await ctx.newPage();
-    await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
+    await openHome(page);
     const trigger = page.getByRole('button', { name: 'Browse sports', exact: true });
     const ready = await trigger.waitFor({ timeout: 5000 }).then(() => true, () => false);
     if (!ready) {
@@ -672,21 +711,26 @@ for (const width of [320, 390, 430, 1440]) {
     if (width < 768) await rugby.tap();
     else { await rugby.focus(); await rugby.press('Enter'); }
     await quick.waitFor({ state: 'hidden' });
-    const target = page.locator('#sport-rugby');
-    const entered = await target.evaluate(heading => document.activeElement === heading
-      && location.hash === '#sport-rugby'
-      && Math.abs(heading.getBoundingClientRect().top - parseFloat(getComputedStyle(heading).scrollMarginTop)) <= 3
-      && localStorage.getItem('dukb-fav-sport') === null);
+    // A same-document history traversal completes before the router's layout
+    // effect. Check the final focus and geometry together for each direction.
+    const reachesRugby = () => page.waitForFunction(() => {
+      const heading = document.getElementById('sport-rugby');
+      return heading && document.activeElement === heading && location.hash === '#sport-rugby'
+        && Math.abs(heading.getBoundingClientRect().top - parseFloat(getComputedStyle(heading).scrollMarginTop)) <= 3
+        && localStorage.getItem('dukb-fav-sport') === null;
+    }, null, { timeout: 2500 }).then(() => true, () => false);
+    const returnsToOpener = () => page.waitForFunction(id => document.activeElement?.id === id && !location.hash && scrollY === 0,
+      'home-browse-sports-trigger', { timeout: 2500 }).then(() => true, () => false);
+    const entered = await reachesRugby();
     say(entered, width + 'px header selection focuses Rugby League and keeps the sport order');
     await page.goBack();
-    const returned = await trigger.evaluate(button => document.activeElement === button && !location.hash && scrollY === 0);
+    const returned = await returnsToOpener();
     say(returned, width + 'px browser Back restores the Browse sports button and its scroll position');
     await page.goForward();
-    const advanced = await target.evaluate(heading => document.activeElement === heading
-      && location.hash === '#sport-rugby'
-      && Math.abs(heading.getBoundingClientRect().top - parseFloat(getComputedStyle(heading).scrollMarginTop)) <= 3);
+    const advanced = await reachesRugby();
     say(advanced, width + 'px browser Forward restores the selected sport heading');
     await page.goBack();
+    say(await returnsToOpener(), width + 'px Back from Rugby League restores the opener after Forward');
 
     for (const shortcut of [
       { label: 'Daily puzzles', hash: '#home-dailies', card: '[data-daily-spotlight]' },
@@ -717,8 +761,6 @@ for (const width of [320, 390, 430, 1440]) {
         destination.waitForFunction(reachesCard, { ...shortcut, direct }, { timeout: 2500 }).then(() => true, () => false);
       say(await lands(page), width + 'px jump focuses ' + shortcut.label + ' with a full game visible');
       await page.goBack();
-      const returnsToOpener = () => page.waitForFunction(id => document.activeElement?.id === id && !location.hash && scrollY === 0,
-        'home-browse-sports-trigger', { timeout: 2500 }).then(() => true, () => false);
       say(await returnsToOpener(), width + 'px Back from ' + shortcut.label + ' restores the opener at the top');
       await page.goForward();
       say(await lands(page), width + 'px Forward restores ' + shortcut.label + ' and its first full game');
@@ -728,7 +770,7 @@ for (const width of [320, 390, 430, 1440]) {
       if (width === 320) {
         const direct = await ctx.newPage();
         try {
-          await direct.goto(BASE + '/' + shortcut.hash, { waitUntil: 'domcontentloaded' });
+          await openHome(direct, shortcut.hash);
           say(await lands(direct, true), width + 'px direct ' + shortcut.label + ' link shows a game with no focus change');
         } finally {
           await direct.close();
@@ -736,18 +778,17 @@ for (const width of [320, 390, 430, 1440]) {
       }
     }
   } finally {
-    await ctx.close();
+    await closeHome(ctx);
   }
 }
 
 console.log('10) long sport lists preview games and restore the opened game on Back');
 for (const width of [320, 390, 430, 1440]) {
-  const ctx = await browser.newContext({ viewport: { width, height: 844 }, reducedMotion: 'reduce' });
+  const ctx = await homeContext({ viewport: { width, height: 844 }, reducedMotion: 'reduce' });
   try {
     const page = await ctx.newPage();
-    await page.route('**/*', r => new URL(r.request().url()).origin === new URL(BASE).origin ? r.continue() : r.abort());
-    await page.addInitScript(() => localStorage.setItem('cookie-consent', 'essential'));
-    await page.goto(BASE + '/#sport-soccer', { waitUntil: 'domcontentloaded' });
+    await page.addInitScript(seedConsent, { origin: site });
+    await openHome(page, '#sport-soccer');
     const sport = page.locator('section[data-sport="soccer"]');
     const cards = sport.locator('[data-catalog-card] a');
     const open = sport.getByRole('button', { name: /^Show \d+ more Soccer games$/ });
@@ -788,18 +829,17 @@ for (const width of [320, 390, 430, 1440]) {
     say(await cards.count() === 12 && await open.evaluate(button => button === document.activeElement),
       width + 'px the list folds and focus stays on its control');
   } finally {
-    await ctx.close();
+    await closeHome(ctx);
   }
 }
 
 console.log('11) going Back after a resize reveals the exact daily puzzle');
 for (const [from, to] of [[390, 1440], [1440, 390], [390, 390]]) {
-  const ctx = await browser.newContext({ viewport: { width: from, height: 844 }, reducedMotion: 'reduce' });
+  const ctx = await homeContext({ viewport: { width: from, height: 844 }, reducedMotion: 'reduce' });
   try {
     const page = await ctx.newPage();
-    await page.route('**/*', r => new URL(r.request().url()).origin === new URL(BASE).origin ? r.continue() : r.abort());
-    await page.addInitScript(() => localStorage.setItem('cookie-consent', 'essential'));
-    await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
+    await page.addInitScript(seedConsent, { origin: site });
+    await openHome(page);
     const daily = page.getByRole('region', { name: 'Daily puzzles' });
     const filter = daily.getByRole('combobox', { name: 'Filter daily puzzles by sport' });
     await filter.selectOption('basketball');
@@ -822,7 +862,7 @@ for (const [from, to] of [[390, 1440], [1440, 390], [390, 390]]) {
     say(reveal && await filter.inputValue() === 'basketball',
       from + 'px to ' + to + 'px Back restores the filtered and visible daily puzzle with focus');
   } finally {
-    await ctx.close();
+    await closeHome(ctx);
   }
 }
 

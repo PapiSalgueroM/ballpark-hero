@@ -225,12 +225,19 @@ if (!process.env.SOCCER_FAREWELL_IMPORT_ONLY) {
     }
     report.groups = groups(B);
     assert(report.groups.every(row => row.ok), JSON.stringify(report.groups.filter(row => !row.ok)));
+    // Disable only the repeat-year guard. Keep the pending cup and league
+    // protections on the integrated game and the exact older signature on the archive.
+    const advanceHeader = process.env.SOCCER_SEASON_PROOF === 'integrated'
+      ? `export function advanceProSeason(prev: CareerState, clubs: ClubData[], inSeasonRatings = false, offerShieldKick = false,
+  offerContinentalFinal = false, offerPlayedLeague = false): CareerState {
+  if (prev.phase === "shield_kick" || prev.phase === "continental_final" || prev.phase === 'played_league' || prev.pendingPlayedLeague !== undefined) return prev;`
+      : 'export function advanceProSeason(prev: CareerState, clubs: ClubData[]): CareerState {';
     const faults = [
       { id: 'playing-plays-now', groups: ['declaration-readonly'], file: 'src/lib/soccerCareerEngine.ts', from: 'return prev.phase === "retirement_suggestion" ? declineRetirementSuggestion(announced, clubs) : announced;', to: 'return prev.phase === "retirement_suggestion" ? declineRetirementSuggestion(announced, clubs) : advanceProSeason(announced, clubs);' },
       { id: 'suggestion-extra-birthday', groups: ['suggestion-one-birthday'], file: 'src/lib/soccerCareerEngine.ts', from: 'return prev.phase === "retirement_suggestion" ? declineRetirementSuggestion(announced, clubs) : announced;', to: 'return prev.phase === "retirement_suggestion" ? advanceProSeason(announced, clubs) : announced;' },
       { id: 'wrong-source-year', groups: ['invalid-context'], file: 'src/lib/soccerCareerFarewell.ts', from: 'source.year !== value.sourceYear', to: 'false' },
       { id: 'early-retirement', groups: ['queued-ceremony-order'], file: 'src/lib/soccerCareerEngine.ts', from: 'function advanceToNextPhase(s: CareerState, clubs: ClubData[]): CareerState {\n  // Check for Ballon', to: 'function advanceToNextPhase(s: CareerState, clubs: ClubData[]): CareerState {\n  if (farewellSeasonComplete(s)) return manualRetire(s);\n  // Check for Ballon' },
-      { id: 'replay-final-year', groups: ['repeated-boundary'], file: 'src/lib/soccerCareerEngine.ts', from: 'export function advanceProSeason(prev: CareerState, clubs: ClubData[]): CareerState {\n  if (readSoccerFarewell(prev) && (prev.retired || farewellSeasonComplete(prev))) return prev;', to: 'export function advanceProSeason(prev: CareerState, clubs: ClubData[]): CareerState {\n  if (false) return prev;' },
+      { id: 'replay-final-year', groups: ['repeated-boundary'], file: 'src/lib/soccerCareerEngine.ts', from: advanceHeader + '\n  if (readSoccerFarewell(prev) && (prev.retired || farewellSeasonComplete(prev))) return prev;', to: advanceHeader + '\n  if (false) return prev;' },
       { id: 'keep-loan-parent', groups: ['interrupted-loan-return'], file: 'src/lib/soccerCareerEngine.ts', from: 'if (readSoccerFarewell(s) && s.loan) {', to: 'if (false && s.loan) {' },
     ];
     for (const fault of faults) {

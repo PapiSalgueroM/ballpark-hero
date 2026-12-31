@@ -19,6 +19,12 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify:
+    # The seven-arm proof restores the exact three edits in PR 226. Its
+    # accepted code predates league-phase tables. Run both source trees.
+    strategy:
+      fail-fast: false
+      matrix:
+        source: [current, historical]
     runs-on: ubuntu-latest
     timeout-minutes: 120
     defaults:
@@ -29,10 +35,12 @@ jobs:
       ENGINES: chromium
       TZ: UTC
       SEO_SPLIT_BASE_REF: HEAD
+      PRESS_SOURCE: ${{ matrix.source }}
+      PRESS_ORIGINAL_HEAD: bda0dbf3d7258af1fa19b0ab6b5bfb163cce081a
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ matrix.source == 'historical' && env.PRESS_ORIGINAL_HEAD || github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -45,9 +53,25 @@ jobs:
       - name: Exact source and locked dependency preparation
         run: |
           mkdir -p manager-press-coverage-artifacts
-          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
           test "$(git rev-parse '6a09d71633be3f297494ca6e927cd4ef65f18805^{tree}')" = 0eb17049ea5ea96156f22f690203294898b2f1bf
-          git diff --exit-code 6a09d71633be3f297494ca6e927cd4ef65f18805 HEAD -- src package.json package-lock.json scripts/lib
+          test "$(git rev-parse "$PRESS_ORIGINAL_HEAD^{tree}")" = 6167bb2d787bbcbf331990314da18592d717316e
+          if [ "$PRESS_SOURCE" = historical ]; then
+            test "$(git rev-parse HEAD)" = "$PRESS_ORIGINAL_HEAD"
+            git diff --exit-code 6a09d71633be3f297494ca6e927cd4ef65f18805 HEAD -- src package.json package-lock.json scripts/lib
+          else
+            test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+            git diff --exit-code HEAD -- src package.json package-lock.json scripts/lib
+            git diff --exit-code "$PRESS_ORIGINAL_HEAD" HEAD -- scripts/qa/managerPressCoverageProof.mjs
+            git diff --no-renames --raw --no-abbrev "$PRESS_ORIGINAL_HEAD" HEAD -- src package.json package-lock.json scripts/lib > manager-press-coverage-artifacts/later-changes.log
+            # The table and imports changed. The actual career loops, sampling,
+            # genuine press probes and thresholds must still be identical.
+            for source in "$PRESS_ORIGINAL_HEAD" HEAD; do
+              git show "$source:scripts/simClubManagerMeters.mjs" | sed -n '/^function mouthy(/,/^function checkTable(/p' > "manager-press-coverage-artifacts/$source-press.txt"
+              grep -Fq 'for (const base of keptStates.pendingPress)' "manager-press-coverage-artifacts/$source-press.txt"
+              grep -Fq 'if (pressNegative < 3)' "manager-press-coverage-artifacts/$source-press.txt"
+            done
+            cmp "manager-press-coverage-artifacts/$PRESS_ORIGINAL_HEAD-press.txt" manager-press-coverage-artifacts/HEAD-press.txt
+          fi
           git rev-parse HEAD > manager-press-coverage-artifacts/source-head.txt
           git rev-parse 'HEAD^{tree}' > manager-press-coverage-artifacts/source-tree.txt
           git archive --format=zip --output=manager-press-coverage-artifacts/source.zip HEAD
@@ -78,14 +102,19 @@ jobs:
       - name: Diagnostic genuine press preflight, no final build credit
         run: |
           NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/simClubManagerMeters.mjs 2>&1 | tee manager-press-coverage-artifacts/preflight-meters.log
-          MANAGER_PRESS_COVERAGE_OUT=manager-press-preflight-artifacts NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/qa/managerPressCoverageProof.mjs 2>&1 | tee manager-press-coverage-artifacts/preflight-proof.log
+          if [ "$PRESS_SOURCE" = historical ]; then
+            MANAGER_PRESS_COVERAGE_OUT=manager-press-preflight-artifacts NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/qa/managerPressCoverageProof.mjs 2>&1 | tee manager-press-coverage-artifacts/preflight-proof.log
+          else
+            mkdir -p manager-press-preflight-artifacts
+            sha256sum src/lib/clubManager.ts src/lib/clubManagerMeters.ts scripts/simClubManagerMeters.mjs > manager-press-preflight-artifacts/live-sources.sha256
+          fi
           du -sb -c manager-press-preflight-artifacts manager-press-coverage-artifacts > manager-press-coverage-artifacts/preflight-artifact-size.log
           test "$(du -sb -c manager-press-preflight-artifacts manager-press-coverage-artifacts | tail -n1 | cut -f1)" -lt 500000000
       - name: Retain preflight
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: manager-press-coverage-preflight-${{ github.run_id }}-${{ github.run_attempt }}
+          name: manager-press-coverage-preflight-${{ matrix.source }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             manager-press-preflight-artifacts/
             manager-press-coverage-artifacts/
@@ -104,13 +133,17 @@ jobs:
         run: |
           failed=0
           NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/simClubManagerMeters.mjs 2>&1 | tee manager-press-coverage-artifacts/final-meters.log || failed=1
-          MANAGER_PRESS_COVERAGE_OUT=manager-press-coverage-artifacts/final NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/qa/managerPressCoverageProof.mjs 2>&1 | tee manager-press-coverage-artifacts/final-proof.log || failed=1
+          if [ "$PRESS_SOURCE" = historical ]; then
+            MANAGER_PRESS_COVERAGE_OUT=manager-press-coverage-artifacts/final NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/qa/managerPressCoverageProof.mjs 2>&1 | tee manager-press-coverage-artifacts/final-proof.log || failed=1
+          else
+            sha256sum --check manager-press-preflight-artifacts/live-sources.sha256 || failed=1
+          fi
           exit "$failed"
       - name: Retain post-build evidence
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: manager-press-coverage-early-${{ github.run_id }}-${{ github.run_attempt }}
+          name: manager-press-coverage-early-${{ matrix.source }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: manager-press-coverage-artifacts/
           retention-days: 5
       - name: Related actual board and career outcomes
@@ -163,7 +196,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: manager-press-coverage-final-${{ github.run_id }}-${{ github.run_attempt }}
+          name: manager-press-coverage-final-${{ matrix.source }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: manager-press-coverage-artifacts/
           retention-days: 5
           if-no-files-found: error

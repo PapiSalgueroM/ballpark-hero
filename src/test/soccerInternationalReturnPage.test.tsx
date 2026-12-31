@@ -57,13 +57,17 @@ vi.mock('@/components/ui/select', () => ({
 
 import * as E from '@/lib/soccerCareerEngine';
 import * as R from '@/lib/soccerInternationalReturn';
-import { isSoccerCareerSave } from '@/lib/soccerCareerSave';
+import { decodeSoccerCareerSave, isSoccerCareerSave, SOCCER_CAREER_SAVE_VERSION } from '@/lib/soccerCareerSave';
 import SoccerCareer from '@/pages/SoccerCareer';
 
 const KEY = 'soccerCareerSave', OTHER = 'unrelated-career-progress';
 const RETURN_EVENT = 'Made yourself available for national-team selection again. A squad place still has to be earned.';
 const copy = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
-const read = (): E.CareerState => JSON.parse(localStorage.getItem(KEY)!);
+const read = (): E.CareerState => {
+  const { version, value } = decodeSoccerCareerSave(localStorage.getItem(KEY)!);
+  expect(version).toBe(SOCCER_CAREER_SAVE_VERSION);
+  return value as E.CareerState;
+};
 class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }

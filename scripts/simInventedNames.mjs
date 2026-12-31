@@ -49,6 +49,9 @@ const GENERATORS = [
   { file: 'src/lib/aussieRulesManager.ts', first: 'FIRST', last: 'LAST', what: 'fictional Aussie rules seniors' },
   /* Round 1014: the full season's own 60 x 60 banks, for its 648 players and every draft class. */
   { file: 'src/lib/aussieRulesLeague.ts', first: 'FIRST', last: 'LAST', what: 'fictional Aussie rules full season players and draftees' },
+  { file: 'src/lib/nrlManager.ts', first: 'FIRST_NAMES', last: 'LAST_NAMES', what: 'rugby league starting squad' },
+  { file: 'src/lib/nrlCareer.ts', first: 'FIRST', last: 'LAST', what: 'rugby league career players' },
+  { file: 'src/lib/nrlCareer.ts', first: 'COACH_FIRST', last: 'COACH_LAST', what: 'rugby league assistant coaches' },
   { file: 'src/lib/frontOffice.ts', first: 'FIRST', last: 'LAST', what: 'GM game draft classes' },
   { file: 'src/lib/careerRival.ts', first: 'FIRST', last: 'LAST', what: 'career rivals' },
   { file: 'src/lib/clubManager.ts', first: 'YOUTH_FIRST', last: 'YOUTH_LAST', what: 'academy kids' },
@@ -442,6 +445,9 @@ console.log('4) A new generator cannot ship unregistered');
         const rel = path.relative(ROOT, p).replaceAll('\\', '/');
         const t = fs.readFileSync(p, 'utf-8');
         for (const m of t.matchAll(/const ([A-Z_]*FIRST[A-Z_]*)\s*(?::[^=]+)?=\s*\[/g)) {
+          // Numeric probabilities such as FIRST_HALF_SHARE are not name pools.
+          // Keep flagging mixed arrays and non-literal lists for review.
+          if (/^\s*\d+(?:\.\d+)?(?:\s*,\s*\d+(?:\.\d+)?)*\s*,?\s*\]/.test(t.slice(m.index + m[0].length))) continue;
           found.push(`${rel}::${m[1]}`);
         }
       }

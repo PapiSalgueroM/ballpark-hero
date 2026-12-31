@@ -71,12 +71,23 @@ describe('Soccer Career European champion', () => {
     expect(career.pendingBallonDor?.nominees.some(nominee => nominee.club !== final.opponent && nominee.trophies.includes('UCL'))).toBe(false);
   });
 
-  it('preserves the player club champion when it wins the saved final', () => {
+  it('keeps the former final fixture on the current European scoring model', () => {
     const { career, season, calls, lcg } = playSeason(10);
-    expect(season.clubCupRun).toMatchObject({ result: 'Winner', cup: 'ucl' });
+    expect(season.clubCupRun).toMatchObject({ result: 'R16', cup: 'ucl' });
+    expect(season.championsLeague).toBe(false);
+    expect(career.phone?.world?.ucl).toBe('PSG');
+    expect([calls, lcg]).toEqual([965, 123649637]);
+  });
+
+  it('preserves the player club champion when it wins the saved final', () => {
+    const { career, season, calls, lcg } = playSeason(3);
+    const run = season.clubCupRun!;
+    expect(run).toMatchObject({ result: 'Winner', cup: 'ucl' });
+    expect(run.matches.at(-1)).toMatchObject({ round: 'Final', opponent: 'Inter Milan', won: true,
+      goalsFor: 3, goalsAgainst: 0 });
     expect(season.championsLeague).toBe(true);
     expect(career.phone?.world?.ucl).toBe(season.club);
-    expect([calls, lcg]).toEqual([1016, 3946041378]);
+    expect([calls, lcg]).toEqual([1000, 2672552427]);
   });
 
   it('preserves the existing seeded winner when the player club drops out before the final', () => {

@@ -507,7 +507,15 @@ async function main() {
     if (all.length !== 1) { fail(`${PAGE}: expected ${what} once, found it ${all.length} times`); return null; }
     return all[0];
   };
-  once(/setCareer\(advanceYouthYear\(career, clubs, true\)\)/g, 'the academy press that records the rating path');
+  once(/\badvanceYouthYear\(/g, 'one youth advancement call on the page');
+  if (code.includes('const advanceSeason =')) {
+    // The guarded handler shares a season helper with the match choices.
+    // Require the full youth path, including its return and state write.
+    once(/const handleNextSeason = \(\) => advanceSeason\('fast'\)/g, 'the fast season press');
+    once(/const playSeason = \(current: CareerState\) => \{\s*const next = current\.phase === 'youth'\s*\? advanceYouthYear\(current, clubs, true\)\s*: advanceProSeason\([^;]+\);\s*recordActivity\('\/soccer-career'\);\s*recordStreakDay\('\/soccer-career'\);\s*return next;\s*\};\s*if \(career\.phase === 'youth'\) setCareer\(playSeason\(career\)\);/g, 'the guarded academy press that records the rating path');
+  } else {
+    once(/setCareer\(advanceYouthYear\(career, clubs, true\)\)/g, 'the academy press that records the rating path');
+  }
   once(/const academyReport = career\.phase === "contract_offer" \? savedAcademyReport\(career\) : null/g, 'the saved report on the contract screen');
   const guard = once(/\{academyReport && <AcademyReportCard report=\{academyReport\} \/>\}/g, 'the report card and its guard');
   const overlay = code.indexOf('career.phase === "contract_offer" && career.pendingOffers.length > 0 && (');

@@ -87,14 +87,24 @@ function oracle(teams, myTeamId, myPlayerId, cap, tradeFn, valueFn, maxOffers = 
         const fresh = JSON.parse(JSON.stringify({ my: myTeam, their: theirTeam }));
         if (tradeFn(fresh.my, fresh.their, myPlayerId, target.id, sweeten, cap) === 'accepted') {
           const gain = valueFn(target) - valueFn(mine) - (sweeten ? pickPenalty : 0);
-          if (!best || gain > best.gain) best = { teamId, playerId: target.id, playerName: target.name, playerPos: target.pos, playerOvr: target.ovr, playerAge: target.age, playerSalary: target.salary, sweeten, gain: Math.round(gain * 10) / 10 };
+          // Rank at full precision. A rounded display value can flip a close
+          // comparison or displace the first player in a tie.
+          const optionSalary = target.fifthYearOption?.salary;
+          const round = myTeam.picks.at(-1);
+          if (!best || gain > best.gain) best = {
+            teamId, playerId: target.id, playerName: target.name, playerPos: target.pos,
+            playerOvr: target.ovr, playerAge: target.age, playerSalary: target.salary, playerYears: target.years,
+            ...(optionSalary != null && { optionSalary }),
+            sweeten, pickRound: sweeten && typeof round === 'number' ? round : undefined, gain,
+          };
           break;
         }
       }
     }
     if (best) offers.push(best);
   }
-  return offers.sort((a, b) => b.gain - a.gain).slice(0, maxOffers);
+  return offers.sort((a, b) => b.gain - a.gain).slice(0, maxOffers)
+    .map(o => ({ ...o, gain: Math.round(o.gain * 10) / 10 }));
 }
 const mulberry = seed => () => {
   seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
@@ -163,6 +173,32 @@ for (const sport of SPORTS) {
   console.log(`   ${shops} players shopped, ${offersSeen} offers, ${accepted} executed clean, ${ms}ms total (the oracle took ${oracleMs}ms more and agreed on ${shops - (oracleMisses - missesBefore)} of ${shops})`);
   if (ms > 3000) fail(`${sport.name}: shopping too slow (${ms}ms)`);
   if (offersSeen === 0) fail(`${sport.name}: zero offers for the entire top 8, market is dead`);
+
+  // Check each outgoing option against a fresh, direct call to the
+  // simulator. Include targets outside the ordinary four best offers.
+  let options = 0, checks = 0;
+  for (const [teamId, club] of Object.entries(league.teams).filter(([id]) => id !== myTeam).slice(0, 3)) {
+    const byRating = [...club.players].sort((a, b) => b.ovr - a.ovr);
+    for (const wanted of [byRating[0], byRating.at(-1)]) {
+      for (const piece of league.teams[myTeam].players) {
+        const target = { teamId, playerId: wanted.id };
+        const offers = findTrades(league.teams, myTeam, piece.id, league.cap, sport.tradeFn, sport.valueFn, { ...sport.opts, target });
+        const required = [false, true].find(pick => {
+          const my = structuredClone(league.teams[myTeam]);
+          if (pick && !my.picks.length) return false;
+          return sport.tradeFn(my, structuredClone(club), piece.id, wanted.id, pick, league.cap) === 'accepted';
+        });
+        checks++;
+        if (required !== undefined) options++;
+        if (required === undefined ? offers.length !== 0 : offers.length !== 1 || offers[0].teamId !== teamId
+          || offers[0].playerId !== wanted.id || offers[0].sweeten !== required) {
+          fail(sport.name + ': wrong return for ' + wanted.name + ' sending ' + piece.name);
+        }
+      }
+    }
+  }
+  if (JSON.stringify(league) !== snapshot || !options) fail(sport.name + ': target search changed the league or found no deals');
+  console.log('   ' + checks + ' target checks, ' + options + ' legal packages');
 
   // garbage inputs never throw
   try {

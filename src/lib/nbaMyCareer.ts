@@ -1,4 +1,5 @@
 import type { CareerDraftEntry, PreDraftState } from './careerPreDraft';
+import { applyUsCareerDevelopmentStats, usCareerCampRating, type UsCareerDevelopmentState } from './usCareerDevelopment';
 import { formatNumber } from './formatNumber';
 import { NBA_ARCHETYPES, NBA_CAREER_ERAS } from './nbaCareerCreation';
 export { NBA_ARCHETYPES } from './nbaCareerCreation';
@@ -137,6 +138,7 @@ export interface NbaSeasonLine {
 export const isNbaNewLine = (s: Pick<NbaSeasonLine, 'mpg'>): boolean => typeof s.mpg === 'number';
 
 export interface NbaCareerState {
+  development?: UsCareerDevelopmentState;
   name: string;
   pos: NbaCareerPos;
   archetype: NbaArchetype;
@@ -575,8 +577,9 @@ function ordinaryCampNote(before: 'starter' | 'backup', after: 'starter' | 'back
 export function nbaCampBattle(c: NbaCareerState, teamQuality: number, rng: () => number = Math.random): string | null {
   if (!c.role) c.role = 'starter'; /* pre-182 save repair */
   const before: { role: 'starter' | 'backup'; morale: number } = { role: c.role, morale: c.morale };
-  const comparison = drawRotationComparison(c.ovr, c.role, teamQuality, rng);
-  applyRotationRole(c, before.role, ordinaryRotationRole(c.ovr, before.role, comparison));
+  const rating = usCareerCampRating(c, 'nba');
+  const comparison = drawRotationComparison(rating, c.role, teamQuality, rng);
+  applyRotationRole(c, before.role, ordinaryRotationRole(rating, before.role, comparison));
   return finishNbaDraft2004Camp(c, comparison.incumbent, before, ordinaryCampNote(before.role, c.role));
 }
 
@@ -870,6 +873,7 @@ export function simNbaSeason(
      league's level that year), and a season now records its minutes, steals and blocks too. */
   const seasonsPlayed = c.seasons.length;
   const stat = nbaStatLineFor({ form, pos: c.pos, archetype: a, role: regularRole, seasonsPlayed, year: c.year }, rng);
+  applyUsCareerDevelopmentStats(c, 'nba', stat, games);
   if (programme?.plan.tactics === 'defend') {
     const { label, stat: key, unit } = nbaDefensiveAssignment(c.pos);
     const cap = NBA_DEFENSIVE_CAP[key];

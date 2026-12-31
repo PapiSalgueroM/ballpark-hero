@@ -65,7 +65,7 @@ async function detail(id: ProgrammeId) {
   await press(tile);
   return document.querySelector<HTMLElement>(`[data-programme-detail="${id}"]`)!;
 }
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe("Soccer career programme UI", () => {
   it("shows rules and a worked example before any choices and can reopen them", async () => {
@@ -175,12 +175,19 @@ describe("Soccer career programme UI", () => {
 
   it.each(["Close", "Escape"] as const)("restores the original page focus and body lock after %s", async close => {
     const career = fixture(), before = JSON.stringify(career), overflow = document.body.style.overflow;
+    const scroll = vi.fn();
+    vi.stubGlobal("scrollTo", scroll);
+    vi.stubGlobal("scrollY", 1414);
     const { changed } = mount(career), { trigger, dialog } = await open();
     expect(document.body).toHaveAttribute("data-scroll-locked");
+    // A short screen lost 28px when the counteroffer changed behind the dialog.
+    if (close === "Escape") vi.stubGlobal("scrollY", 1386);
     if (close === "Escape") await act(async () => { fireEvent.keyDown(dialog, { key: "Escape" }); });
     else await press(screen.getByRole("button", { name: "Close career programme" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     await waitFor(() => expect(trigger).toHaveFocus());
+    if (close === "Escape") expect(scroll).toHaveBeenCalledWith({ top: 1414, behavior: "instant" });
+    else expect(scroll).not.toHaveBeenCalled();
     expect(document.body.style.overflow).toBe(overflow);
     expect(document.body).not.toHaveAttribute("data-scroll-locked");
     expect(JSON.stringify(career)).toBe(before);

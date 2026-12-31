@@ -49,7 +49,7 @@ vi.mock('@/components/ui/select', () => ({
 
 import * as E from '@/lib/soccerCareerEngine';
 import { adjustClubsForYear } from '@/lib/careerEras';
-import { isSoccerCareerSave, parseSoccerCareerSave, serializeSoccerCareerSave } from '@/lib/soccerCareerSave';
+import { isSoccerCareerSave, parseSoccerCareerSave, serializeSoccerCareerSave, SOCCER_CAREER_SAVE_VERSION } from '@/lib/soccerCareerSave';
 import { FLAG_CODES } from '@/components/FlagImg';
 import { groupByConfederation } from '@/lib/confederationGroups';
 import SoccerCareer from '@/pages/SoccerCareer';
@@ -159,7 +159,7 @@ describe('Soccer Career Segunda creation bridge', () => {
       currentClub: 'FC Andorra Youth', currentClubCountry: 'Andorra', currentClubTier: 4, currentLeague: 'Segunda Division',
       currentClubColor: '#1b458f' });
     expect(state.seasons).toHaveLength(1); expect(state.seasons[0]).toMatchObject({ year: 2026, club: 'FC Andorra Youth', clubCountry: 'Andorra', type: 'youth' });
-    expect(serializeSoccerCareerSave(state)).toBe(accepted.raw);
+    expect(serializeSoccerCareerSave(state, SOCCER_CAREER_SAVE_VERSION)).toBe(accepted.raw);
     expect(current.view.queryByText('Create Your Player')).toBeNull();
     expect(localStorage.getItem(OTHER)).toBe('untouched');
     expect(FLAG_CODES.Andorra).toBe('ad');

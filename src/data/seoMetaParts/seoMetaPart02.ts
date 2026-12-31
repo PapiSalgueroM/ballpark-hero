@@ -2,10 +2,14 @@
    edit this folder: edit src/data/seoMeta.ts. Every vite build rewrites what
    has fallen behind, and simSeoTitles section 6 fails if the committed copy
    is not what the source makes. */
-/* Part 2 of 32: 3 entries. */
+/* Part 2 of 32: 4 entries. */
 import type { SeoMeta } from '../seoMeta';
 
 export const SEO_META_PART: Record<string, SeoMeta> = {
+  "/career-hub": {
+    title: "Career Hub: Sports Career and Manager Games",
+    description: "Play free sports career games as an athlete or manager. Choose from 16 competitions, develop skills, negotiate contracts and chase titles.",
+  },
   "/missing-xi": {
     title: "Missing XI: Guess the Missing Soccer Player",
     description: "A famous real starting lineup with one player blanked out. Name the missing man in three guesses. Free daily soccer puzzle plus an unlimited archive.",

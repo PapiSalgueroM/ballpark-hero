@@ -4,7 +4,7 @@
  * file holds the storage rules one at a time.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { SAVE_KEY, startCareer, leanCareer, trimCareer, worldSeasonLabel, loadCareer, sortedWorldTable } from '@/lib/clubManager';
+import { SAVE_KEY, saveCareer, startCareer, leanCareer, trimCareer, worldSeasonLabel, loadCareer, sortedWorldTable } from '@/lib/clubManager';
 import { fenceKeyOf } from '@/lib/saveFence';
 import { compressToUTF16 } from 'lz-string';
 import { PARKED_PAIR_SAVE_VERSION, pairLedgerSignature, readableClubManagerSave } from '@/lib/clubManagerSaveKeys';
@@ -85,6 +85,25 @@ describe('lossless pair storage for parked careers', () => {
     c.pairResults = { premier: pairs, ucl: { 'A|B': [0, 2] } };
     return c;
   };
+
+  it('retains compact results across an empty summer ledger and the next played season', () => {
+    const first = career('Everton');
+    const next = { ...first, season: 2, week: 0, pairResults: {} };
+    expect(saveCareer(next)).toBe(true);
+    expect(switchSlot(2, next)).toBe(true);
+    const parked = localStorage.getItem(parkedKey(1))!;
+    expect(JSON.parse(parked).saveVersion).toBe(PARKED_PAIR_SAVE_VERSION);
+    expect(unpackParkedCareer(parked)).toBe(JSON.stringify(leanCareer(next)));
+    expect(switchSlot(1)).toBe(true);
+    const played = { ...next, week: 5, pairResults: fullLedger().pairResults };
+    expect(saveCareer(played)).toBe(true);
+    const stored = localStorage.getItem(SAVE_KEY)!;
+    const plain = JSON.stringify(trimCareer(played));
+    expect(JSON.parse(stored).saveVersion).toBe(PARKED_PAIR_SAVE_VERSION);
+    expect(unpackParkedCareer(stored)).toBe(plain);
+    expect(stored.length).toBeLessThan(plain.length - 5000);
+    expect(keys().some(key => key.startsWith(SAVE_KEY + '.broken-'))).toBe(false);
+  });
 
   it('packs a parked ledger and restores every result without expanding its active bytes', () => {
     const original = fullLedger();

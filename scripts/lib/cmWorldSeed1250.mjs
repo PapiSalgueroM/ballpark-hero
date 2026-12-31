@@ -44,15 +44,26 @@ const NAMED_BLOCKS = [
   '  /* Round 1502: a club not in the Champions League watches it, opened after the seed it is keyed on. */\n  openWorldUclOnStart(state, world);\n',
   /* Round 1510 (the lead's ruling 2d): the domestic super cup's season one edition, keyed on the seed the same way. */
   "  /* Round 1510: the country's super cup, season one's edition, followed, opened after the seed it is keyed on. */\n  openOneOffsOnStart(state, world);\n",
+  "  if (state.worldComps?.ucl?.me === state.clubName) insertWorldNights(state, 'ucl');\n",
   /* Round 1600 fix: the stamped ledger of a new seeded career on today's world; with the seed block cut it writes none. */
   "  /* Round 1600 fix: a new seeded career on today's world as it reads now (never the dailies' curve 1 view) starts a stamped ledger, so its identity stays exact (nearAges). */\n  if (!world && state.worldSeed !== undefined && (state.eraId ?? 'now') === 'now' && cmWorldReadsAge()) state.worldRoster = { version: 1, eraId: 'now', records: [], curve: CM_AGE_CURVE };\n",
 ];
+// The loan snapshot uses a guarded ledger initializer. Preserve the whole
+// pair. Accept the older initializer on trees that predate the loan.
+const oldLedger = NAMED_BLOCKS.at(-1);
+const loanLedger = oldLedger.replace('!world && state.worldSeed', '!world && state.worldRoster === undefined && state.worldSeed')
+  + "  if (awayOnLoan && worldRosterOwner(state, LJUBICIC_LOAN.key) === undefined) {\n"
+  + "    const player = state.loanedOut?.find(loan => loan.player.worldRosterKey === LJUBICIC_LOAN.key)?.player;\n"
+  + "    if (player) state.worldRoster = recordWorldRosterTransfer(state, {\n"
+  + "      player, from: LJUBICIC_LOAN.parent, to: LJUBICIC_LOAN.parent, kind: 'snapshot', since: awayOnLoan.since,\n"
+  + "    }).worldRoster;\n  }\n";
 const afterSeedBlock = (text, end) => {
   let at = end;
-  for (let moved = true; moved;) {
-    moved = false;
-    for (const block of NAMED_BLOCKS) if (text.startsWith(block, at)) { at += block.length; moved = true; }
+  for (const block of NAMED_BLOCKS.slice(0, -1)) {
+    if (text.startsWith(block, at)) at += block.length;
   }
+  if (text.startsWith(loanLedger, at)) at += loanLedger.length;
+  else if (text.startsWith(oldLedger, at)) at += oldLedger.length;
   return AFTERS.some(after => text.startsWith(after, at));
 };
 /* Round 1508: the line of startNextSeason that adopts a career with no seed into the living world (one source). */

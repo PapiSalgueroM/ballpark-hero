@@ -45,6 +45,7 @@
    No React, no Math.random. The engine import is its own exported result
    words and the era's team ids (the engine is already in the route's chunk). */
 import { shuffled, type DerivedGame, type DerivedSeason, type Rng, type SeasonEvent, type StatTotal } from './core';
+import { buildMlbPlayoffReplay } from './mlbPlayoffReplay';
 import { splitTotal, usHelp, type UsRow, type UsSeasonBind, type UsSeasonCtx, type UsSeasonFormat } from './us';
 import { MLB_MISSED_PLAYOFFS, MLB_PLAYOFF_LADDER, mlbEraTeamIds, mlbPlayoffResults } from '../mlbMyCareer';
 import { MLB_DIVISIONS_2026, MLB_FORMULAS, MLB_GAME_RULES, MLB_PLAYOFF_FORMAT, MLB_RIVALS, MLB_SCORING } from '@/data/usSeasonLedgerMlb';
@@ -630,6 +631,7 @@ function noPathNote(row: UsRow): string | null {
 }
 
 export const MLB_SEASON: UsSeasonBind = {
+  playoffReplay: buildMlbPlayoffReplay,
   slug: 'mlb',
   league: 'MLB',
   fullSeason: MLB_FORMULAS[0].games,

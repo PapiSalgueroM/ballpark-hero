@@ -32,9 +32,10 @@ export const BRIDGE_EDITS_1520 = [
   [ENGINE, 'a release sends his own flag',
     'generated: madeUp(p) || undefined, ...(p.nation ? { nation: p.nation } : {}), since: career.season,',
     'generated: p.generated, since: career.season,'],
+  // noteExpiry uses the incoming season for both a manager who moves and one who stays.
   [ENGINE, 'an expiry sends his own flag',
-    'generated: madeUp(p) || undefined, ...(p.nation ? { nation: p.nation } : {}), since: career.season + 1,',
-    'generated: p.generated, since: career.season + 1,'],
+    'generated: madeUp(p) || undefined, ...(p.nation ? { nation: p.nation } : {}),\n      since: season, founderSaleRatio: p.founderSaleRatio,',
+    'generated: p.generated,\n      since: season, founderSaleRatio: p.founderSaleRatio,'],
   /* The review's fix: the Welsh and Canadian clubs of the English league and MLS read their own country. */
   [ENGINE, 'the Welsh Championship clubs read England',
     "    clubCountry: { 'Cardiff City': 'Wales', 'Swansea City': 'Wales', Wrexham: 'Wales' },\n", ''],

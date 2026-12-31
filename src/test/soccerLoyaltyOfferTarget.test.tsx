@@ -65,7 +65,14 @@ describe('Soccer selected loyalty offer', () => {
   it('chooses B in the real plans screen and signs and reloads its reduced wage and fixed payout', () => {
     const initial = fixture(), before = held(initial), changed = vi.fn(); let current = initial;
     function App() { const [career, setCareer] = useState(initial); return <SoccerCareerProgramme career={career} onClose={() => undefined} onChange={next => { current = next; changed(next); setCareer(next); }} />; }
-    const view = render(<App />); fireEvent.click(view.getByRole('button', { name: 'See my plans' })); fireEvent.click(view.getByRole('button', { name: /Loyalty contract/ }));
+    const view = render(<App />); fireEvent.click(view.getByRole('button', { name: 'See my plans' }));
+    // Avoid computing the accessible name of every unrelated plan in jsdom.
+    // Require the unique title, visible button, original name and matching ID.
+    const plan = view.getByText('Loyalty contract', { selector: 'button[data-programme-tile] > span' }).closest('button')!;
+    expect(plan).toBeVisible();
+    expect(plan).toHaveAccessibleName(/Loyalty contract/);
+    expect(plan).toHaveAttribute('data-programme-tile', 'loyalty');
+    fireEvent.click(plan);
     const picker = view.queryByRole('combobox', { name: 'Offer for loyalty terms' }); if (picker) fireEvent.change(picker, { target: { value: '1' } });
     expect(changed).not.toHaveBeenCalled(); fireEvent.click(view.getByRole('button', { name: 'Choose Loyalty payout' }));
     const staged = current, loaded = signed(staged, offers(staged)[1]), deal = readLoyalty(loaded)?.deals[0];

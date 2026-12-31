@@ -10,6 +10,11 @@ import { serializeParkedCareer } from './clubManagerParkedSave';
 
 const copy = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
 
+// Pin a fixture with an away win for Liverpool, a neutral-site final and
+// a top scorer from another club.
+const LIVERPOOL_CUP_SEED = 987432;
+const LIVERPOOL_CUP_TOP_SCORER = { name: 'Yankuba Minteh', club: 'Brighton', goals: 4 };
+
 function tape<T>(seed: number, run: () => T): { value: T; draws: number[] } {
   const original = Math.random;
   const draws: number[] = [];
@@ -83,12 +88,15 @@ describe('Domestic cup scorer settlement', () => {
     expect(played.state.domesticCupScorers?.players.filter(([, , club]) => club === 'Everton')).toEqual(known);
     expectReconciled(played.state);
     expect(domesticCupScorerRace(played.state)).toMatchObject({
-      status: 'winner', leaders: [expect.objectContaining({ name: 'João Pedro', club: 'Chelsea', goals: 3 })],
+      status: 'shared', leaders: [
+        expect.objectContaining({ name: 'Emiliano Buendía', club: 'Aston Villa', goals: 3 }),
+        expect.objectContaining({ name: 'João Pedro', club: 'Chelsea', goals: 3 }),
+      ],
     });
   });
 
   it('credits the played match by club through away and neutral fixtures when Liverpool wins', () => {
-    const seed = 987427;
+    const seed = LIVERPOOL_CUP_SEED;
     const initial = tape(seed, () => startCareer('Liverpool')).value;
     const played = playTo(initial, seed, 49);
     expect(played.state.cupRound).toBe('won');
@@ -104,12 +112,13 @@ describe('Domestic cup scorer settlement', () => {
       expect(goals).toBe(ownGoals.filter(goal => goal.name === player).length);
     }
     expect(recorded.reduce((sum, row) => sum + row[3], 0)).toBe(ownGoals.length);
-    const winner = { name: 'Brandon Thomas-Asante', club: 'Coventry City', goals: 4 };
-    expect(domesticCupScorerRace(played.state)).toMatchObject({ status: 'winner', leaders: [expect.objectContaining(winner)] });
+    expect(domesticCupScorerRace(played.state)).toMatchObject({
+      status: 'winner', leaders: [expect.objectContaining(LIVERPOOL_CUP_TOP_SCORER)],
+    });
 
     const season = playTo(played.state, seed, played.state.calendar.length).state;
     const finished = tape(seed + 200, () => finishSeason(season)).value;
-    const award = { competition: 'FA Cup', winners: [winner] };
+    const award = { competition: 'FA Cup', winners: [LIVERPOOL_CUP_TOP_SCORER] };
     expect(finished.summary.domesticScorerAward).toEqual(award);
     expect(saveCareer(finished.state)).toBe(true);
     const reloaded = loadCareer();
@@ -169,7 +178,7 @@ describe('Domestic cup scorer settlement', () => {
   });
 
   it('archives a completed FA Cup award after taking an accepted job before the season ends', () => {
-    const seed = 987427;
+    const seed = LIVERPOOL_CUP_SEED;
     const initial = tape(seed, () => startCareer('Liverpool')).value;
     const beforeFinal = playTo(initial, seed, 43).state;
     const random = vi.spyOn(Math, 'random').mockReturnValue(0.01);
@@ -183,7 +192,7 @@ describe('Domestic cup scorer settlement', () => {
     const moved = tape(seed + 202, () => joinClubNow(final)).value;
     expect(moved?.clubName).toBe('Bayern Munich');
     expect(domesticCupScorerRace(moved!).status).toBe('unavailable');
-    const award = { competition: 'FA Cup', winners: [{ name: 'Brandon Thomas-Asante', club: 'Coventry City', goals: 4 }] };
+    const award = { competition: 'FA Cup', winners: [LIVERPOOL_CUP_TOP_SCORER] };
     expect(moved?.pendingDomesticScorerAward).toEqual({ club: 'Liverpool', award });
     expect(moved?.domesticCupScorers).toBeUndefined();
     const stored = loadCareer(JSON.stringify(moved));
@@ -217,11 +226,9 @@ describe('Domestic cup scorer settlement', () => {
     expect(domesticCupScorerRace(final)).toMatchObject({
       status: 'winner', leaders: [expect.objectContaining({ name: 'Dejan Kulusevski', club: 'Tottenham', goals: 3 })],
     });
-    let dismissed = final;
-    while (!dismissed.sacked && dismissed.week < dismissed.calendar.length) {
-      dismissed = next(dismissed, seed + 1).value.state;
-    }
-    expect(dismissed).toMatchObject({ week: 52, sacked: true, pendingSummary: null });
+    // Set up a board on its last warning after the cup award is settled.
+    const dismissed = next({ ...final, boardConfidence: 1 }, seed + 1).value.state;
+    expect(dismissed).toMatchObject({ week: final.week + 1, sacked: true, pendingSummary: null });
     const original = JSON.stringify(dismissed);
     let out = enterWilderness(dismissed);
     for (let week = 0; week < 12 && !out.wilderness?.offers.length; week++) {

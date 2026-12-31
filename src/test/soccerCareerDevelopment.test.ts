@@ -8,8 +8,11 @@ import { planLine, trustLines } from '@/lib/soccerClubSquadSheet';
 import { applyCareerPreparation, pickCareerPreparation, preparationForSeason, preparationInjuryDelta,
   preparationSkill, settleCareerPreparation } from '@/lib/soccerCareerPreparation';
 import { bankMentorClinic, canVolunteerAtAcademy, createCareerMentor, endCareerMentorForMove, endCareerMentorForRetirement, mentorClinicYear, recordMentorSeason, validMentor } from '@/lib/soccerCareerMentor';
-import { applyTrainingResult, trainingAvailable } from '@/lib/soccerCareerEngine';
+import { advanceCareerPlayedLeague, advanceProSeason, applyTrainingResult, FALLBACK_CLUBS, readPendingPlayedLeague, trainingAvailable } from '@/lib/soccerCareerEngine';
 import { parseSoccerCareerSave, serializeSoccerCareerSave } from '@/lib/soccerCareerSave';
+import { careerDevelopmentEffects, developmentBranches, developmentProgress, developmentScheduleOf,
+  planDevelopmentSchedule, readCareerDevelopment, settleCareerDevelopment, trainDevelopmentBranch } from '@/lib/soccerCareerDevelopment';
+import { keyedRng } from '@/lib/keyedRng';
 
 function career(): CareerState {
   const data = JSON.parse(readFileSync(resolve(process.cwd(), 'scripts/data/careerLeagueWorldSaves1100.json'), 'utf8'));
@@ -19,6 +22,129 @@ function previous(c: CareerState, extra: Partial<SeasonRecord> = {}): SeasonReco
   return { ...c.seasons[c.seasons.length - 1], club: c.currentClub, type: 'playing', apps: 30, leagueApps: 30,
     rating: 7, injurySevere: false, ...extra };
 }
+
+describe('Soccer Career player development tree', () => {
+  it('earns each branch rank from distinct senior years and refuses a branch change or a second claim in the same season', () => {
+    const c = career();
+    c.phase = 'playing';
+    c.position = 'ST';
+    c.seasons = [previous(c, { year: 2024, apps: 14 }), previous(c, { year: 2024, apps: 14 }), previous(c, { year: 2025, type: 'youth' })];
+    expect(trainDevelopmentBranch(c, 'specialist')).toBe(c);
+    expect(developmentProgress(c, 'specialist').apps).toBe(14);
+    const a = { ...c, seasons: [previous(c, { year: 2025, goals: 12 })] };
+    const one = trainDevelopmentBranch(a, 'specialist');
+    expect(careerDevelopmentEffects(one).goalMult).toBe(1.08);
+    expect(trainDevelopmentBranch(one, 'team')).toBe(one);
+    expect(trainDevelopmentBranch(one, 'specialist')).toBe(one);
+    const b = { ...one, seasons: [...one.seasons, previous(c, { year: 2026 })] };
+    const two = trainDevelopmentBranch(b, 'specialist');
+    expect(two.developmentTree?.milestones).toEqual([2025, 2026]);
+    const d = { ...two, seasons: [...two.seasons, previous(c, { year: 2027 })] };
+    const three = trainDevelopmentBranch(d, 'specialist');
+    expect(three.developmentTree?.milestones).toEqual([2025, 2026, 2027]);
+    expect(careerDevelopmentEffects(three).goalMult).toBe(1.16);
+    expect(trainDevelopmentBranch(three, 'specialist')).toBe(three);
+  });
+
+  it('ties the two branches to the player’s position and rejects invalid legacy data safely', () => {
+    const c = career();
+    expect(developmentBranches('GK').specialist.metric).toBe('cleanSheets');
+    expect(developmentBranches('CB').team.metric).toBe('assists');
+    expect(developmentBranches('CM').team.metric).toBe('goals');
+    expect(developmentBranches('RW').specialist.metric).toBe('goals');
+    const corrupted = { ...c, developmentTree: { version: 1 as const, branch: 'team' as const, milestones: [2025, 2025] } };
+    expect(readCareerDevelopment(c)).toBeNull();
+    expect(readCareerDevelopment(corrupted)).toBeNull();
+    expect(careerDevelopmentEffects(corrupted)).toEqual(careerDevelopmentEffects(c));
+    expect(planDevelopmentSchedule(corrupted, 'extra')).toBe(corrupted);
+  });
+
+  it('spends the schedule once and persists the actual morale and partner relationship changes', () => {
+    const c = career();
+    c.phase = 'playing';
+    c.seasons = [previous(c, { year: 2026 })];
+    c.hasRelationship = true;
+    c.morale = 82;
+    c.phone = { ...c.phone!, threads: [{ id: 'partner', c: 'partner', name: 'Partner', emoji: '', rel: 54,
+      lines: [], cold: 0, pending: null, waiting: null, seen: [], lastReplyYear: null }] };
+    const tree = trainDevelopmentBranch(c, 'team');
+    const plan = planDevelopmentSchedule(tree, 'personal');
+    const restored = parseSoccerCareerSave(serializeSoccerCareerSave(plan, 1)) as CareerState;
+    const row = previous(restored, { year: 2027 });
+    const random = vi.spyOn(Math, 'random').mockImplementation(() => { throw new Error('Development choices and settlement draw no randomness'); });
+    try {
+      expect(developmentScheduleOf(restored)).toBe('personal');
+      settleCareerDevelopment(restored, row);
+      settleCareerDevelopment(restored, row);
+      expect(restored.morale).toBe(88);
+      expect(restored.phone?.threads[0].rel).toBe(59);
+      expect(c.phone.threads[0].rel).toBe(54);
+      expect(restored.developmentTree?.schedule).toBeUndefined();
+      expect(row.development).toEqual({ branch: 'team', rank: 1, schedule: 'personal', morale: 6, partnerTrust: 5 });
+    } finally { random.mockRestore(); }
+  });
+
+  it('changes the actual season line under the same seed, with neutral effects on an unused save', () => {
+    const c = career();
+    c.phase = 'playing';
+    c.position = 'ST';
+    c.retired = false;
+    c.seasons = [previous(c, { year: 2026, goals: 18 })];
+    const focus = trainDevelopmentBranch(c, 'specialist');
+    const run = (state: CareerState, key: string) => {
+      const random = vi.spyOn(Math, 'random').mockImplementation(keyedRng(key));
+      try { return { career: advanceProSeason(structuredClone(state), FALLBACK_CLUBS, true), draws: random.mock.calls.length }; }
+      finally { random.mockRestore(); }
+    };
+    const neutral = run(c, 'development-neutral');
+    const restored = parseSoccerCareerSave(serializeSoccerCareerSave(c, 1)) as CareerState & { saveVersion?: number };
+    delete restored.saveVersion;
+    expect(run(restored, 'development-neutral')).toEqual(neutral);
+    const seasons = Array.from({ length: 4 }, (_, index) => {
+      const key = `development-on-pitch-${index}`;
+      const standard = run(c, key).career.seasons.at(-1)!;
+      const specialism = run(focus, key).career.seasons.at(-1)!;
+      expect(specialism.apps).toBe(standard.apps);
+      expect(specialism.development).toMatchObject({ branch: 'specialist', rank: 1, schedule: 'regular' });
+      return specialism.goals - standard.goals;
+    });
+    expect(seasons.some(delta => delta > 0)).toBe(true);
+  });
+
+  it('holds an active development plan through a played season and only settles it when that league closes', () => {
+    const c = career();
+    const club = FALLBACK_CLUBS.find(row => row.name === 'Arsenal')!;
+    Object.assign(c, { phase: 'playing', retired: false, position: 'ST', currentClub: club.name,
+      currentLeague: club.league, currentClubCountry: club.country, currentClubTier: club.tier, playedLeagueCareer: true, morale: 77 });
+    c.seasons = [previous(c, { year: 2026, goals: 18 })];
+    const plan = planDevelopmentSchedule(trainDevelopmentBranch(c, 'team'), 'personal');
+    const random = vi.spyOn(Math, 'random').mockImplementation(keyedRng('development played season'));
+    try {
+      const neutral = advanceProSeason(structuredClone(c), FALLBACK_CLUBS, true, false, false, true);
+      random.mockImplementation(keyedRng('development played season'));
+      const held = advanceProSeason(plan, FALLBACK_CLUBS, true, false, false, true);
+      expect(held.phase).toBe('played_league');
+      expect(held.pendingPlayedLeague!.baseline.ratingDelta - neutral.pendingPlayedLeague!.baseline.ratingDelta).toBeCloseTo(0.04);
+      let state = parseSoccerCareerSave(serializeSoccerCareerSave(held, 1)) as CareerState;
+      expect(readPendingPlayedLeague(state)?.roundsPlayed).toBe(0);
+      expect(state.developmentTree?.schedule).toMatchObject({ id: 'personal', year: 2027 });
+      for (let i = 0; i < 16; i++) {
+        const league = readPendingPlayedLeague(state)!;
+        if (league.state === 'finished') {
+          state = advanceCareerPlayedLeague(state, FALLBACK_CLUBS, { kind: 'finish' });
+          break;
+        }
+        if (league.pending) state = advanceCareerPlayedLeague(state, FALLBACK_CLUBS, { kind: 'goal', id: league.pending.id, choice: 'fast' });
+        else if (league.defensePending) state = advanceCareerPlayedLeague(state, FALLBACK_CLUBS, { kind: 'defense', id: league.defensePending.id, choice: 'fast' });
+        else if (league.tiebreak) state = advanceCareerPlayedLeague(state, FALLBACK_CLUBS, { kind: 'tiebreak', id: league.tiebreak.id });
+        else state = advanceCareerPlayedLeague(state, FALLBACK_CLUBS, { kind: 'next-decision' });
+      }
+      expect(state.seasons.at(-1)).toMatchObject({ year: 2027, development: { branch: 'team', schedule: 'personal', morale: 6 } });
+      expect(state.developmentTree?.schedule).toBeUndefined();
+      expect(advanceCareerPlayedLeague(state, FALLBACK_CLUBS, { kind: 'finish' })).toBe(state);
+    } finally { random.mockRestore(); }
+  });
+});
 
 describe('Soccer Career development selection', () => {
   it.each([[7.6, 2], [10, 2], [6.4, -2], [0, -2], [7.599, 0], [6.401, 0]])(

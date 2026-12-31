@@ -107,19 +107,31 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('US career prospect on the actual boards', () => {
-  it.each(SPORTS)('$label quiet legacy restore preserves the existing career unchanged', row => {
-    const sport = row.sport, pos = sport.create.defaultPos;
-    const c = sport.startCareer('Legacy Player', pos, sport.create.archetypes[pos][0], () => 0.4, defaultAppearance(), 'now');
-    sport.assignRole(c, 75, () => 0.4);
-    seed(row, { c, phase: 'season', teamQuality: 75, coach: null });
-    const bytes = localStorage.getItem(sport.saveKey), view = mount(row);
-    expect(view.getByRole('button', { name: /^Play the \d+ season$/ })).toBeEnabled();
-    expect(journey(view)).toBeNull();
-    expect(localStorage.getItem(sport.saveKey)).toBe(bytes);
-    view.unmount();
-    const again = mount(row);
-    expect(again.getByRole('button', { name: /^Play the \d+ season$/ })).toBeEnabled();
-    expect(localStorage.getItem(sport.saveKey)).toBe(bytes);
+  // Establish the mounted legacy save in the fixture. A cold board boot and
+  // an independent second restore should not race the same test deadline.
+  describe.each(SPORTS)('saved $label player', row => {
+    let bytes: string | null;
+    beforeEach(() => {
+      const sport = row.sport, pos = sport.create.defaultPos;
+      const c = sport.startCareer('Legacy Player', pos, sport.create.archetypes[pos][0], () => 0.4, defaultAppearance(), 'now');
+      sport.assignRole(c, 75, () => 0.4);
+      seed(row, { c, phase: 'season', teamQuality: 75, coach: null });
+      bytes = localStorage.getItem(sport.saveKey);
+      expect(bytes).not.toBeNull();
+      const view = mount(row);
+      expect(view.getByRole('button', { name: /^Play the \d+ season$/ })).toBeEnabled();
+      expect(journey(view)).toBeNull();
+      expect(localStorage.getItem(sport.saveKey)).toBe(bytes);
+      view.unmount();
+      expect(localStorage.getItem(sport.saveKey)).toBe(bytes);
+    });
+
+    it(`'${row.label}' quiet legacy restore preserves the existing career unchanged`, () => {
+      const again = mount(row);
+      expect(again.getByRole('button', { name: /^Play the \d+ season$/ })).toBeEnabled();
+      expect(journey(again)).toBeNull();
+      expect(localStorage.getItem(row.sport.saveKey)).toBe(bytes);
+    });
   });
 
   it.each(SPORTS)('$label plays every saved prospect stage into the earned career and first season', row => {

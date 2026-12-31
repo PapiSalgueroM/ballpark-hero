@@ -1,3 +1,5 @@
+import CounterDesk from './CounterDesk';
+import type { CounterBid } from '@/lib/usCareerCounter';
 /* Round 179: one free agency screen, four games.
 
    Same move as CoachCareerPanel (Round 126): the four US career games all
@@ -40,7 +42,8 @@ interface Props {
   sportNoun: string;
   /** The one line from the last push, shown under the header. */
   talkLine: string | null;
-  onPush: (index: number) => void;
+  onPush: (index: number, bid?: CounterBid) => void;
+  custom?: { leverage: number; maxYears: number };
   onSign: (index: number) => void;
   wheel?: MarketWheel;
   onWheelContinue?: () => void;
@@ -64,7 +67,7 @@ interface SigningReview {
   offer: FaOffer;
 }
 
-export default function FreeAgencyPanel({ window: w, sportNoun, talkLine, onPush, onSign, wheel, onWheelContinue, compare = false, reviewSigning = false, odds, contact }: Props) {
+export default function FreeAgencyPanel({ window: w, sportNoun, talkLine, onPush, onSign, wheel, onWheelContinue, compare = false, reviewSigning = false, odds, custom, contact }: Props) {
   const [intent, setIntent] = useState<PushIntent | null>(null);
   const [comparing, setComparing] = useState(false);
   const [review, setReview] = useState<SigningReview | null>(null);
@@ -136,13 +139,14 @@ export default function FreeAgencyPanel({ window: w, sportNoun, talkLine, onPush
     if (active === intent.opener || active === document.body || !active?.isConnected) receipt.current?.focus({ preventScroll: true });
   }, [intent, outcome]);
 
-  const push = (index: number, opener: HTMLButtonElement) => {
+  const push = (index: number, opener: HTMLButtonElement, bid?: CounterBid) => {
     const offer = w.offers[index];
     if (!offer || offer.pushed || offer.gone) return;
     const request = { index, offer: { ...offer }, window: w, opener };
     focusRequest.current = request;
     setIntent(request);
-    onPush(index);
+    if (bid) onPush(index, bid);
+    else onPush(index);
   };
 
   const sameSigningQuote = (request: SigningReview) => reviewSigning && w === request.window
@@ -282,6 +286,9 @@ export default function FreeAgencyPanel({ window: w, sportNoun, talkLine, onPush
                 {' · '}<span data-market-chance="held" data-probability={odds[i].held}>Held {Math.round(odds[i].held * 1000) / 10}%</span>
                 {' · '}<span data-market-chance="withdrawn" data-probability={odds[i].withdrawn}>Withdrawn {Math.round(odds[i].withdrawn * 1000) / 10}%</span>
               </p>}
+              {!o.pushed && !o.gone && custom && <CounterDesk label={o.label} offer={o}
+                context={{ ...custom, canWalk: !o.incumbent && w.offers.filter(item => !item.gone).length > 1 }}
+                send={(bid, button) => push(i, button, bid)} />}
               {!o.gone && (
                 <div className="mt-2 grid grid-cols-2 gap-1.5">
                   <button

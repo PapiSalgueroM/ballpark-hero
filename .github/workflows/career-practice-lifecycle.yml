@@ -54,6 +54,18 @@ jobs:
           mkdir -p career-practice-lifecycle-artifacts
           git rev-parse HEAD > career-practice-lifecycle-artifacts/source-head.txt
           git rev-parse HEAD^{tree} > career-practice-lifecycle-artifacts/source-tree.txt
+          # PR 167 was reviewed against Release AH. The integration merge
+          # already contained unrelated engine and shared board changes.
+          reviewed=27423dd081198152e6b679ab976aa695e7cd23bf
+          base=eeedbf433b07423b8fd27f0b8863b0ff9dddac8f
+          test "$(git rev-parse "$base^{tree}")" = 6421b5fcbe4c723473db7fadba19aa6eae4268db
+          test "$(git rev-parse "$reviewed^{tree}")" = c3fa872327f705b5cec5b3fc0af6d1c98e0eca36
+          test "$(git rev-parse 7568c8ae1fe9d1547422d8914a5acc7a8ce09147^2)" = "$reviewed"
+          rules=(src/lib/soccerCareerEngine.ts src/lib/careerTraining.ts src/lib/careerDrills.ts src/components/soccer-career/ThroughBallBoard.tsx src/components/soccer-career/FirstTouchBoard.tsx src/components/soccer-career/DrillBoard.tsx src/components/us-career/UsCareerBoard.tsx)
+          git diff --exit-code "$base" "$reviewed" -- "${rules[@]}"
+          git diff --raw --no-renames --no-abbrev "$reviewed" HEAD -- "${rules[@]}" > career-practice-lifecycle-artifacts/integrated-rules.log
+          git diff --exit-code HEAD -- "${rules[@]}"
+          sha256sum -- "${rules[@]}" > career-practice-lifecycle-artifacts/rules-before.sha256
           npm ci
           npm install --no-save playwright
           npx playwright install --with-deps chromium
@@ -107,7 +119,8 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           git diff --exit-code HEAD -- src/pages/SoccerCareer.tsx src/components/career src/components/soccer-career/TrainingPanel.tsx src/hooks/usePracticeClock.ts src/test scripts/simCareerPracticeLifecycle.mjs scripts/simSoccerPracticeLifecycle.mjs scripts/simCareerTraining.mjs scripts/simCareerRecordedStats.mjs scripts/qa/careerPractice1076.mjs
-          git diff --exit-code eeedbf433b07423b8fd27f0b8863b0ff9dddac8f HEAD -- src/lib/soccerCareerEngine.ts src/lib/careerTraining.ts src/lib/careerDrills.ts src/components/soccer-career/ThroughBallBoard.tsx src/components/soccer-career/FirstTouchBoard.tsx src/components/soccer-career/DrillBoard.tsx src/components/us-career/UsCareerBoard.tsx
+          git diff --exit-code HEAD -- src/lib/soccerCareerEngine.ts src/lib/careerTraining.ts src/lib/careerDrills.ts src/components/soccer-career/ThroughBallBoard.tsx src/components/soccer-career/FirstTouchBoard.tsx src/components/soccer-career/DrillBoard.tsx src/components/us-career/UsCareerBoard.tsx
+          sha256sum --check career-practice-lifecycle-artifacts/rules-before.sha256
       - name: Preserve verification evidence
         if: always()
         uses: actions/upload-artifact@v4

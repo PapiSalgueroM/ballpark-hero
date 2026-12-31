@@ -61,7 +61,16 @@ jobs:
           npx playwright install --with-deps chromium
           python -m pip install fonttools pillow
       - name: Preserve accepted MMA and boxing engines and saves
-        run: git diff --exit-code 1c10e7e5c11a3d502afb16070af462086874014d HEAD -- src/lib/mmaPromotion.ts src/hooks/useMmaPromotion.ts src/lib/fightPromoter.ts src/hooks/useFightPromoter.ts
+        env:
+          MMA_PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # The checked-out PR merge must preserve all four files as accepted
+          # on the target branch when this run was created.
+          [[ "$MMA_PR_BASE" =~ ^[0-9a-f]{40}$ ]]
+          git cat-file -e "${MMA_PR_BASE}^{commit}"
+          git merge-base --is-ancestor "$MMA_PR_BASE" HEAD
+          printf '%s\n' "$MMA_PR_BASE" > mma-promotion-artifacts/protected-baseline.txt
+          git diff --exit-code "$MMA_PR_BASE" HEAD -- src/lib/mmaPromotion.ts src/hooks/useMmaPromotion.ts src/lib/fightPromoter.ts src/hooks/useFightPromoter.ts
       - name: Type check and build
         id: build
         run: |

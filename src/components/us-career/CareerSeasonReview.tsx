@@ -41,7 +41,9 @@ export default function CareerSeasonReview({ career, sport, onBack, backLabel, c
   const picker = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const back = useRef<HTMLButtonElement>(null);
-  const area = useRevealScroll<HTMLDivElement>(`${selected}:${tab}:${comparing}:${highs}`, { skipFirst: false });
+  const area = useRevealScroll<HTMLDivElement>(`${selected}:${tab}:${comparing}:${highs}`, {
+    skipFirst: false, revealWholeIfFits: true,
+  });
   const season = selected === null ? undefined : career.seasons[selected];
   const previous = selected !== null && selected > 0 ? career.seasons[selected - 1] : undefined;
   const detail = season ? sport.reviewStats(season, career.pos) : null;

@@ -48,7 +48,7 @@
  * VERBOSE=1 prints every press including the quiet ones.
  */
 import pw from './lib/playwrightLoader.mjs';
-import { answerConsent } from './lib/answerConsent.mjs';
+import { answerConsent, consentBanner, storedConsent } from './lib/answerConsent.mjs';
 import os from 'node:os';
 const { chromium } = pw;
 import { execSync } from 'node:child_process';
@@ -184,10 +184,18 @@ const WANT = /^(?!how to\b)(next year|next season|continue|next|start|begin|play
    is the opposite. Track stats and Report a bug sit on every single game page,
    and leaving them off this list is what had the harness pressing Track stats
    ten times in a row on Dart Draft and calling it a clean run. */
-const AVOID = /^(back|home|track stats|douknowball|how to play|report|share|copy|privacy|terms|about|contact|log ?in|sign ?up|reject all|essential only|accept all|save choices|give up|quit|forfeit|restart|new game|play again|start over|new career|reset|fire yourself|retire|walk away|sell club|end |menu)/i;
+const AVOID = /^(back|home|across sports|import a career|browse clubs by league|track stats|douknowball|how to play|report|share|copy|privacy|terms|about|contact|log ?in|sign ?up|reject all|essential only|accept all|save choices|give up|quit|forfeit|restart|new game|play again|start over|new career|reset|fire yourself|retire|walk away|sell club|end |menu)/i;
+
+async function clearConsent(page) {
+  // Once the real refusal has been recorded, do not spend the two banner
+  // timeouts on every press. Still check for a pending or returning prompt.
+  if (await storedConsent(page) === 'rejected' && !await consentBanner(page).isVisible()
+    && !await page.locator('body[data-consent-pending]').count()) return;
+  await answerConsent(page, { wait: 1200 });
+}
 
 async function clearOverlays(page) {
-  await answerConsent(page, { wait: 1200 });
+  await clearConsent(page);
   for (let i = 0; i < 3; i++) {
     const open = page.locator('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]');
     if (await open.count().catch(() => 0) === 0) break;
@@ -196,7 +204,7 @@ async function clearOverlays(page) {
     else await page.keyboard.press('Escape').catch(() => {});
     await page.waitForTimeout(250);
   }
-  await answerConsent(page, { wait: 1200 });
+  await clearConsent(page);
 }
 
 /* A smooth scroll is an animation, so scrollY has to be watched until it stops
@@ -235,13 +243,16 @@ async function settle(page) {
    judging the label. */
 const key = (label) => label.replace(/^[^\p{L}\p{N}]+/u, '').trim();
 
-async function press(page, duds, used, step) {
-  const all = page.locator('button:visible');
-  const total = Math.min(await all.count().catch(() => 0), 45);
+async function press(page, duds, used, step, pickerTarget) {
+  const all = pickerTarget || page.locator('button:visible');
+  // Snapshot the labels together. Repeated nth() reads can refer to
+  // different buttons while the manager's lazy picker is being replaced.
+  const labels = await all.evaluateAll(nodes => nodes.slice(0, 45).map(node => node.innerText.trim().replace(/\s+/g, ' ')));
+  const total = labels.length;
   const cands = [];
   for (let i = 0; i < total; i++) {
     const b = all.nth(i);
-    const label = ((await b.innerText().catch(() => '')) || '').trim().replace(/\s+/g, ' ').slice(0, 34);
+    const label = labels[i].slice(0, 34);
     if (!label) continue;
     /* Some controls are ONLY an emoji, and Rebuild's face down fortune cards
        are the ones that mattered: they are labelled "❓", key() strips them to
@@ -264,11 +275,7 @@ async function press(page, duds, used, step) {
      two presses" on its own is indistinguishable from a game that broke, and
      the harness would be handing over a mystery instead of a measurement. */
   if (!cands.length) {
-    const saw = [];
-    for (let i = 0; i < total; i++) {
-      const t = ((await all.nth(i).innerText().catch(() => '')) || '').trim().replace(/\s+/g, ' ').slice(0, 24);
-      if (t) saw.push(t);
-    }
+    const saw = labels.filter(Boolean).map(t => t.slice(0, 24));
     return { label: null, saw };
   }
 
@@ -309,7 +316,10 @@ async function press(page, duds, used, step) {
       window.__rs.calls = []; window.__rs.scrollTos = []; window.__rs.el = null;
       return Math.round(window.scrollY);
     });
-    if (await b.click({ timeout: 2500 }).then(() => true).catch(() => false)) {
+    if (await b.click({ timeout: 2500 }).then(() => true).catch(error => {
+      if (pickerTarget) throw error;
+      return false;
+    })) {
       used.set(label, (used.get(label) || 0) + 1);
       return { label, yBefore };
     }
@@ -342,6 +352,14 @@ async function playGame(browser, { route, steps, seed, deep }) {
       rec.reachedGame = true;
     }
 
+    // Exercise the actual picker. The footer and the season breadcrumb
+    // also contain buttons, but neither advances a manager through setup.
+    const picker = route === '/club-manager' ? [
+      page.getByRole('button', { name: /2005-06.*REAL DATA/i }),
+      page.getByRole('button', { name: /\d+ leagues? · \d+ clubs/ }).last(),
+      page.getByRole('button', { name: /Strongest sides:/ }).last(),
+      page.locator('[data-cm-club-grid] button').filter({ hasText: /budget/i }).last(),
+    ] : [];
     const duds = new Set();
     const used = new Map();
     for (let s = 0; s < steps; s++) {
@@ -360,13 +378,18 @@ async function playGame(browser, { route, steps, seed, deep }) {
         await page.waitForTimeout(400);
       }
       const shot = (await page.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
-      const hit = await press(page, duds, used, s);
+      const pickerTarget = picker[s];
+      if (pickerTarget) await pickerTarget.waitFor({ state: 'visible' });
+      const hit = await press(page, duds, used, s, pickerTarget);
       if (!hit.label) {
         rec.note = rec.note || `ran out of controls after ${s} presses, screen was offering: ${hit.saw.slice(0, 8).join(' | ') || 'nothing'}`;
         break;
       }
       const { label, yBefore } = hit;
       rec.presses += 1;
+      if (picker[s + 1]) {
+        await picker[s + 1].waitFor({ state: 'visible' });
+      }
       const yAfter = await settle(page);
       const probe = await page.evaluate(`(() => {
         const ins = ${INSETS};

@@ -110,22 +110,31 @@ export function FeaturedStage() {
           </Link>
         ))}
       </div>
-      <details className={styles.careerMenu}>
-        <summary>More career games<ChevronDown aria-hidden="true" /></summary>
-        <div className={styles.careerChoices}>
-          {moreCareerPaths.map(path => {
-            const game = ALL_GAMES.find(candidate => candidate.path === path);
-            if (!game) return null;
-            const sport = sportOf(path);
-            return (
-              <Link key={path} to={path} data-google-vignette="false" style={sportStyle(sport)} className={styles.managerLaunch}>
-                <SportGlyph sport={sport} className={styles.managerGlyph} />
-                <span>{game.label}</span><ArrowRight aria-hidden="true" className={styles.launchArrow} />
-              </Link>
-            );
-          })}
-        </div>
-      </details>
+      <div className={styles.careerRow}>
+        <Link to="/career-hub" data-google-vignette="false" className={styles.hubLink}>
+          <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <strong className="font-display font-bold">Career Hub</strong>
+            <span className="hidden text-sm sm:inline">All sports · My Career &amp; Manager</span>
+          </span>
+          <ArrowRight className="h-5 w-5 shrink-0" aria-hidden="true" />
+        </Link>
+        <details className={styles.careerMenu}>
+          <summary>More career games<ChevronDown aria-hidden="true" /></summary>
+          <div className={styles.careerChoices}>
+            {moreCareerPaths.map(path => {
+              const game = ALL_GAMES.find(candidate => candidate.path === path);
+              if (!game) return null;
+              const sport = sportOf(path);
+              return (
+                <Link key={path} to={path} data-google-vignette="false" style={sportStyle(sport)} className={styles.managerLaunch}>
+                  <SportGlyph sport={sport} className={styles.managerGlyph} />
+                  <span>{game.label}</span><ArrowRight aria-hidden="true" className={styles.launchArrow} />
+                </Link>
+              );
+            })}
+          </div>
+        </details>
+      </div>
     </section>
   );
 }
