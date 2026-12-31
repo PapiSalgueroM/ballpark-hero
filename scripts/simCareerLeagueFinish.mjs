@@ -97,7 +97,7 @@ import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { soccerTrainOut, SOCCER_TRAIN_FILES, withoutTrainFields } from './lib/soccerTrain1178.mjs';
 
-import { withHubRelease } from './lib/careerHubRelease.mjs';
+import { withHubRelease, hubEarlierRules, applyHubRules } from './lib/careerHubRelease.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CONTROL = process.env.SIM_LEAGUE_FINISH_CONTROL || '';
 /* Release AQ: notitle reddens section 4 beside section 1 now, and has to.
@@ -233,13 +233,20 @@ function deckFairOut(text) {
   proof.deckFairAttribution.push(...fair.map(row => ({ ...row, bundle: 'attributed' })));
   return out;
 }
-async function pinnedLeagueEngine(tree, label) {
+async function pinnedLeagueEngine(tree, label, rules = []) {
   const out = path.join(WORK, label + '.mjs');
+  const plugins = rules.length ? [{ name: 'hub-earlier-rules', setup(builder) {
+    builder.onLoad({ filter: /\.ts$/ }, ({ path: source }) => {
+      const file = path.relative(tree, source).replaceAll('\\', '/');
+      if (!rules.some(rule => rule.file === file)) return;
+      return { contents: applyHubRules(rules, file, fs.readFileSync(source, 'utf8')), loader: 'ts' };
+    });
+  } }] : [];
   await build({
     stdin: { contents: 'globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };\n' +
       'export * from "./src/lib/soccerCareerEngine.ts";', resolveDir: tree },
     bundle: true, format: 'esm', platform: 'node', outfile: out,
-    alias: { '@': './src' }, absWorkingDir: tree, logLevel: 'error',
+    alias: { '@': './src' }, absWorkingDir: tree, logLevel: 'error', plugins,
   });
   return import(pathToFileURL(out).href);
 }
@@ -726,13 +733,25 @@ console.log('4) the unchanged historical digests hold directly or after guarded 
   proof.releases = [];
   const integrated = await withHubRelease('integrated', proof.releases, dir => pinnedLeagueEngine(dir, 'integrated'));
   assert.deepEqual(integrated.FALLBACK_CLUBS, engine.FALLBACK_CLUBS, 'Integrated club pool is intact');
+  proof.earlierRules = [];
+  const earlier = await pinnedLeagueEngine(ROOT, 'earlier', hubEarlierRules(proof.earlierRules));
+  const gameplay = await withHubRelease('gameplay', proof.releases, dir => pinnedLeagueEngine(dir, 'gameplay'));
+  assert.deepEqual(gameplay.FALLBACK_CLUBS, engine.FALLBACK_CLUBS, 'Gameplay club pool is intact');
   for (let i = 1; i <= DIGEST_SEEDS; i++) {
     const draws = [], state = runCareer(i, { engineModule: integrated, draws });
     write(i + '-integrated-state.json', state);
     write(i + '-integrated-draws.json', draws);
-    const row = current[i - 1];
-    if (JSON.stringify(state) !== JSON.stringify(row.state) || JSON.stringify(draws) !== JSON.stringify(row.draws)) {
+    const earlierDraws = [], earlierState = runCareer(i, { engineModule: earlier, draws: earlierDraws });
+    write(i + '-earlier-state.json', earlierState);
+    write(i + '-earlier-draws.json', earlierDraws);
+    if (JSON.stringify(state) !== JSON.stringify(earlierState) || JSON.stringify(draws) !== JSON.stringify(earlierDraws)) {
       fail('Integrated save or random draw mismatch for seed ' + i);
+    }
+    const forwardDraws = [], forward = runCareer(i, { engineModule: gameplay, draws: forwardDraws }), row = current[i - 1];
+    write(i + '-gameplay-state.json', forward);
+    write(i + '-gameplay-draws.json', forwardDraws);
+    if (JSON.stringify(forward) !== JSON.stringify(row.state) || JSON.stringify(forwardDraws) !== JSON.stringify(row.draws)) {
+      fail('Complete gameplay save or random draw mismatch for seed ' + i);
     }
   }
   const original = await originalEngine();

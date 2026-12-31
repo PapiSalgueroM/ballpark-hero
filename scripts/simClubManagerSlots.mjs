@@ -320,10 +320,16 @@ await build({
         if (name === slotControl?.file) return { contents: slotControl.src, loader: 'ts', resolveDir: path.dirname(file) };
         if (name !== 'clubManager.ts') return;
         let contents = readLF(file);
-        contents = swap(contents, '  youthSeq += 1;', '  youthSeq = globalThis.__cmSlotsYouthSequence();', 'youth ID sequence');
-        for (const prefix of ['youth', 'sc', 'pr']) {
-          const clock = prefix + '-${Date.now().toString(36)}';
-          contents = swap(contents, clock, prefix + '-${globalThis.__cmSlotsGeneratedTime().toString(36)}', prefix + ' ID clock');
+        // A named academy slot already supplies a repeatable ID. Leave that
+        // path alone and pin only the old clock and counter fallbacks.
+        const slotted = contents.includes('  if (!slot) youthSeq += 1;');
+        const guard = slotted ? '  if (!slot) ' : '  ';
+        contents = swap(contents, guard + 'youthSeq += 1;', guard + 'youthSeq = globalThis.__cmSlotsYouthSequence();', 'youth ID sequence');
+        const clocks = slotted
+          ? ['youth-${slot ?? `${Date.now().toString(36)}-${youthSeq}`}', 'sc-${Date.now().toString(36)}', 'pr-${slot ?? Date.now().toString(36)}']
+          : ['youth', 'sc', 'pr'].map(prefix => prefix + '-${Date.now().toString(36)}');
+        for (const clock of clocks) {
+          contents = swap(contents, clock, clock.replace('Date.now()', 'globalThis.__cmSlotsGeneratedTime()'), clock.split('-')[0] + ' ID clock');
         }
         return { contents, loader: 'ts', resolveDir: path.dirname(file) };
       });

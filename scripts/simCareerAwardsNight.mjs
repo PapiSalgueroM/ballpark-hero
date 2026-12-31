@@ -261,7 +261,7 @@ function trainOutOf(file, source) {
   return text;
 }
 
-import { withHubRelease } from './lib/careerHubRelease.mjs';
+import { withHubRelease, hubEarlierRules } from './lib/careerHubRelease.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CONTROL = process.env.SIM_AWARDS_NIGHT_CONTROL ?? '';
 const CONTROLS = {
@@ -625,12 +625,18 @@ console.log('1) Soccer Career replays the pre-lift fixture byte for byte');
   if (!CONTROL) {
     const integrated = await withHubRelease('integrated', proof.releases, dir => bundleAwardsNight(dir));
     await observedReplay('integrated', integrated);
-    const live = proof.replays.current, reference = proof.replays.integrated;
-    check(live.steps === reference.steps && live.completeSha256 === reference.completeSha256,
-      'Current careers match every field of every integrated save before any historical projection');
-    check(live.draws === reference.draws && live.drawsSha256 === reference.drawsSha256,
-      'Every current awards draw matches the integrated reference');
-    check(live.probeSha256 === reference.probeSha256, 'Current finalists, speeches and rendered cards match the integrated reference');
+    proof.earlierRules = [];
+    const earlier = hubEarlierRules(proof.earlierRules, { ceremony: true });
+    await observedReplay('earlier', await bundleAwardsNight(ROOT, { patches: earlier }));
+    await observedReplay('gameplay', await withHubRelease('gameplay', proof.releases, dir => bundleAwardsNight(dir)));
+    for (const [side, base] of [['earlier', 'integrated'], ['current', 'gameplay']]) {
+      const live = proof.replays[side], reference = proof.replays[base];
+      check(live.steps === reference.steps && live.completeSha256 === reference.completeSha256,
+        side + ' careers match every field of every ' + base + ' save before any historical projection');
+      check(live.draws === reference.draws && live.drawsSha256 === reference.drawsSha256,
+        'Every ' + side + ' awards draw matches the ' + base + ' reference');
+      check(live.probeSha256 === reference.probeSha256, side + ' finalists, speeches and rendered cards match ' + base);
+    }
   }
   const original = await observedReplay('original', await originalAwardsBundle());
   /* Round 834 part 2 changed the winner's and the podium's ceremony cards on

@@ -182,7 +182,7 @@ import { inverseNoAgentLoanLine } from './lib/careerNoAgentLoanLineBA.mjs';
 import { lifeChain, lifeChainRef } from './lib/careerLifeChainBF.mjs';
 const CHAIN_REF = lifeChainRef('SOCIAL_BRANDS_CHAIN_REF');
 
-import { withHubRelease } from './lib/careerHubRelease.mjs';
+import { withHubRelease, hubEarlierRules, applyHubRules } from './lib/careerHubRelease.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FIXTURE = path.join(ROOT, 'scripts', 'data', 'soccerBrandFixture835.json');
 const CONTROL = process.env.SOCIAL_BRANDS_CONTROL || '';
@@ -208,6 +208,49 @@ function retain(name, value) {
   if (!ARTIFACTS) return;
   fs.mkdirSync(ARTIFACTS, { recursive: true });
   fs.writeFileSync(path.join(ARTIFACTS, name), JSON.stringify(value, null, 2) + '\n');
+}
+
+// The 835 fixture deliberately projects later cup fields out. Preserve that
+// probe byte for byte, and independently hash raw career results and every
+// global draw before the probe can project anything out of its step hashes.
+function completeReplay(label, { soccer, life }) {
+  const states = createHash('sha256'), draws = createHash('sha256');
+  let count = 0, randomCount = 0;
+  const observed = Object.fromEntries(Object.entries(soccer).map(([key, value]) =>
+    [key, typeof value !== 'function' ? value : (...args) => {
+      const result = value(...args);
+      if (typeof result?.phase === 'string' && Array.isArray(result.seasons)) {
+        states.update(JSON.stringify([count++, key, result]) + '\n');
+      }
+      return result;
+    }]));
+  const previous = Object.getOwnPropertyDescriptor(Math, 'random');
+  const originals = new WeakMap(), wrapped = new WeakMap();
+  let active = previous.value;
+  Object.defineProperty(Math, 'random', { configurable: true, enumerable: previous.enumerable,
+    set: fn => { active = originals.get(fn) ?? fn; },
+    get() {
+      const fn = active;
+      if (!wrapped.has(fn)) {
+        const next = () => {
+          const value = fn();
+          draws.update(JSON.stringify([randomCount++, value]) + '\n');
+          return value;
+        };
+        originals.set(next, fn);
+        wrapped.set(fn, next);
+      }
+      return wrapped.get(fn);
+    },
+  });
+  try {
+    const result = probeSoccerBrand({ soccer: observed, life });
+    assert(count > 0 && randomCount > 0, 'The full state and draw observers both ran');
+    report.complete[label] = { count, randomCount, saves: states.digest('hex'), draws: draws.digest('hex') };
+    return result;
+  } finally {
+    Object.defineProperty(Math, 'random', previous);
+  }
 }
 
 async function loadOriginal() {
@@ -365,7 +408,8 @@ if (SECTIONS.includes('1')) {
   }
   const want = JSON.stringify(rec);
   const t0 = Date.now();
-  const got = probeSoccerBrand({ soccer: E, life: L });
+  report.complete = {};
+  const got = CONTROL || ATTRIBUTION ? probeSoccerBrand({ soccer: E, life: L }) : completeReplay('current', B);
   const gotText = JSON.stringify(got);
   console.log(`     probe ran in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
   const steps = rec.careers.reduce((n, c) => n + c.steps.split(' ').length, 0);
@@ -389,10 +433,21 @@ if (SECTIONS.includes('1')) {
   report.releases = [];
   if (!CONTROL && !ATTRIBUTION) {
     const integrated = await withHubRelease('integrated', report.releases, tree => loadSoccerBrand(tree));
-    const expected = probeSoccerBrand(integrated);
+    const expected = completeReplay('integrated', integrated);
     retain('integrated.json', expected);
     report.integrated = { sha256: sha(JSON.stringify(expected)) };
-    check(gotText === JSON.stringify(expected), 'The integrated career, old saves, brand grid and every recorded step match the pre-CI engine');
+    report.earlierRules = [];
+    const rules = hubEarlierRules(report.earlierRules);
+    const earlier = completeReplay('earlier', await loadSoccerBrand(ROOT, (file, source) => applyHubRules(rules, file, source)));
+    retain('earlier.json', earlier);
+    const gameplay = completeReplay('gameplay', await withHubRelease('gameplay', report.releases, tree => loadSoccerBrand(tree)));
+    retain('gameplay.json', gameplay);
+    check(JSON.stringify(earlier) === JSON.stringify(expected), 'The integrated career, old saves, brand grid and every recorded step match the earlier rules');
+    check(gotText === JSON.stringify(gameplay), 'The current career, old saves, brand grid and every recorded step match the pre-CI gameplay engine with the archive');
+    for (const [side, base] of [['earlier', 'integrated'], ['current', 'gameplay']]) {
+      check(JSON.stringify(report.complete[side]) === JSON.stringify(report.complete[base]),
+        side + ' unprojected saves and draws match ' + base);
+    }
   }
   let compared = got;
   if (gotText !== want) {

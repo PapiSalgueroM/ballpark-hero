@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { build } from 'esbuild';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -77,13 +78,13 @@ const controls = {
   /* Round 1331: the cap is the match's rule now (three here, see freshCareer); same meaning, new line. */
   fourth: { from: '  if (live.subsUsed >= rule.subs) return false;', to: '  if (live.subsUsed > rule.subs) return false;', test: 'legal' },
   red: { from: '  if (reds.length) return false;', to: '', test: 'legal' },
-  unavailable: { from: '  if (!coming || !isAvailable(coming)) return false;', to: '  if (!coming) return false;', test: 'legal' },
+  unavailable: { from: '  if (!coming || !isAvailable(coming) || parentLoanAbsences(state).has(coming.id)) return false;', to: '  if (!coming || parentLoanAbsences(state).has(coming.id)) return false;', test: 'legal' },
   fresh: { from: 'for (const out of tiringAtHalftime(state)) {', to: 'for (const out of [] as CMPlayer[]) {', test: 'fatigue' },
   /* Round 1331: the break's keep back reads the match's rule (three here, see freshCareer); same meaning, new line. */
   reserve: { from: 'if (state.live!.subsUsed >= rule.subs - 1 || (rule.stops !== null && state.live!.subsUsed - atBreak >= 2)) break;', to: 'if (state.live!.subsUsed >= rule.subs || (rule.stops !== null && state.live!.subsUsed - atBreak >= 2)) break;', test: 'fatigue' },
-  paused: { from: "      return resumeMatch(coached(state));", to: '      return resumeMatch(state);', test: 'paths' },
-  entry: { from: '    state.live = live;\n    return resumeMatch(coached(state));', to: '    state.live = live;\n    return resumeMatch(state);', test: 'manual' },
-  immutable: { from: '  let state: CareerState = JSON.parse(JSON.stringify(career));\n  if (isFitnessBenchPlan(state.live!.fitnessBenchPlan))', to: '  let state: CareerState = career;\n  if (isFitnessBenchPlan(state.live!.fitnessBenchPlan))', test: 'immutable' },
+  paused: { from: '      return resumeMatch(coached(state), false, opts?.previousResults);', to: '      return resumeMatch(state, false, opts?.previousResults);', test: 'paths' },
+  entry: { from: '    state.live = live;\n    return resumeMatch(coached(state), false, opts?.previousResults);', to: '    state.live = live;\n    return resumeMatch(state, false, opts?.previousResults);', test: 'manual' },
+  immutable: { from: '    : JSON.parse(JSON.stringify(career));\n  if (isFitnessBenchPlan(state.live!.fitnessBenchPlan))', to: '    : career;\n  if (isFitnessBenchPlan(state.live!.fitnessBenchPlan))', test: 'immutable' },
 };
 
 function forced(cm, phase, minute, clock = phase === 'early' ? 8 : 46) {
@@ -180,7 +181,7 @@ async function main() {
     verifyBytes.push(() => readFile(file).then(current => assert.deepEqual(current, bytes, 'Original engine source bytes held')));
   }
   const source = (await readFile(path.join(root, engine), 'utf8')).replaceAll('\r\n', '\n');
-  const controlRoot = path.join(root, '.sim-control'); await mkdir(controlRoot, { recursive: true });
+  const controlRoot = path.resolve(tmpdir());
   const folder = await mkdtemp(path.join(controlRoot, 'cm-quick-subs-'));
   const unhandled = [];
   const captureUnhandled = error => unhandled.push({ name: error?.name, message: String(error?.message ?? error) });
@@ -195,9 +196,21 @@ async function main() {
       return require(output);
     };
     async function bundle(text, name) {
-      const target = path.join(folder, `${name}.ts`), output = path.join(folder, `${name}.cjs`);
-      await writeFile(target, text);
-      await build({ entryPoints: [target], bundle: true, platform: 'node', format: 'cjs', outfile: output, logLevel: 'silent', alias: { '@/lib/clubManager': target, '@': path.join(root, 'src') } });
+      const target = path.join(root, engine), output = path.join(folder, `${name}.cjs`);
+      // Supply the copied engine at its actual path. Both relative and @/
+      // imports then resolve back to this one copy, even across cycles.
+      let loaded = 0;
+      await build({ entryPoints: [target], bundle: true, platform: 'node', format: 'cjs', outfile: output,
+        logLevel: 'error', alias: { '@': path.join(root, 'src') },
+        plugins: [{ name: 'quick-subs-engine', setup(builder) {
+          builder.onLoad({ filter: /clubManager\.ts$/ }, ({ path: file }) => {
+            if (file !== target) return;
+            loaded++;
+            return { contents: text, loader: 'ts', resolveDir: path.dirname(target) };
+          });
+        } }],
+      });
+      assert.equal(loaded, 1, 'One copied engine supplied to the complete bundle');
       bundles.set(name, output);
       return freshEngine(name);
     }

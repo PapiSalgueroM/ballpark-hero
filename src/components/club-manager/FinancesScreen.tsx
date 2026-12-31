@@ -163,7 +163,7 @@ export function FinancesScreen({ career: c, onCommit, onTickets, onConcessions, 
           </tbody>
         </table>
         <p className="text-xs text-muted-foreground mt-1.5">
-          You have {fmtWageAmount(c.budget)} left to spend. The board covers wages and team travel. Recorded scout trips, academy upgrades and U21 fees come out of your transfer budget. So do signing fees when you promote players.
+          You have {fmtWageAmount(c.budget)} left to spend. The board covers player wages, staff wages and team travel, so those costs never leave the kitty. Recorded scout trips, academy upgrades and U21 fees come out of your transfer budget. So do signing fees when you promote players.
           {' '}Older saves may leave out past academy costs. Ground expansion, renewals, role settlements, loan recalls, broken loans, fines, board top ups and decisions can also change your budget outside this table. {p.caveat}
           {p.possibleBonus > 0 && c.sponsor?.bonusFor ? ` A ${money(p.possibleBonus)} sponsor bonus pays at the summer for ${BONUS_FOR[c.sponsor.bonusFor]}, not counted until it is earned.` : ''}
         </p>

@@ -471,16 +471,38 @@ function legacyCup(source, original) {
     return text.slice(start, end + 2);
   };
   const blocks = names.map(name => definition(source, name));
+  const archiveSetupHash = '14d175c217f516c02406cbb0a6463986e7fdab2eabb4dc54db025366c389c42d';
+  const reviewed = [...blocks];
+  const setupHash = () => createHash('sha256').update(reviewed.join('\n')).digest('hex');
+  // The next two additions were buyer capacity (including Premier League
+  // loans) and the warm-up saving. Reconstruct the exact earlier setup
+  // before checking its digest too. No changes to the coached arm.
+  if (setupHash() === '79d1f5630ebcf98cbbee4e40d73b037f945e22df0e593b1ddf6c720e48cab794') {
+    const bids = names.indexOf('generateIncomingBids');
+    reviewed[bids] = blocks[bids].replace(
+      `  const room = buyerRoom(state, bids);
+  const buyersFor = (p: CMPlayer, kind: 'sale' | 'clause' | 'loan' = 'sale') => buyerClubs.filter(club =>
+    room(club.name) && rivalHasForeignRoom(state, club.name, p)
+    && (kind !== 'loan' || !premierHostLimit(state, p, club.name, bids))
+    && (kind !== 'sale' || acceptableMove(state, p, state.clubName, club)));`,
+      `  const buyersFor = (p: CMPlayer, permanent = true) => buyerClubs.filter(club => rivalHasForeignRoom(state, club.name, p)
+    && (!permanent || acceptableMove(state, p, state.clubName, club)));`)
+      .replace("buyersFor(p, 'clause')", 'buyersFor(p, false)')
+      .replace("buyersFor(p, 'loan')", 'buyersFor(p, false)');
+    const fitness = names.indexOf('fitnessAfterWeek');
+    reviewed[fitness] = blocks[fitness].replace(', ready = false', '')
+      .replace('ready && played ? Math.max(0, charged - WARMUP_SAVING) : charged', 'charged');
+    if (setupHash() !== archiveSetupHash) abort('Cup setup did not restore the archive edition rules');
+  }
   // Historical team sheets pass the archive edition into intoSlots. Check
   // the complete revised setup, then undo only those two additions for
   // the original source check. The live engine keeps the edition.
-  const reviewed = [...blocks];
-  if (createHash('sha256').update(blocks.join('\n')).digest('hex') === '14d175c217f516c02406cbb0a6463986e7fdab2eabb4dc54db025366c389c42d') {
+  if (setupHash() === archiveSetupHash) {
     const i = names.indexOf('pickOppSquad');
     reviewed[i] = blocks[i].replace('  edition?: Archive;\n', '')
       .replace('FORMATIONS[1], match?.edition);', 'FORMATIONS[1]);');
   }
-  const digest = createHash('sha256').update(reviewed.join('\n')).digest('hex');
+  const digest = setupHash();
   if (digest !== 'a6c669bfdf53514ebab956b2e35525d97b91313738a36847b2ed96d0ba4690c2') abort('Cup setup rules changed. Review their original and current sources.');
 
   let text = source;

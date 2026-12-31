@@ -15,6 +15,8 @@ on:
       - scripts/qa/managerAppealCompatibility1081.mjs
       - scripts/qa/managerAppealAssets1081.mjs
       - scripts/qa/managerDecisionRegression1081.mjs
+      - scripts/qa/managerDecisionProgress.mjs
+      - scripts/qa/managerDecisionProgress.test.mjs
       - scripts/fixtures/managerAppealIsolation1081/**
       - scripts/simTactics.mjs
       - src/lib/clubManagerDecisions.ts
@@ -150,7 +152,9 @@ jobs:
       - name: Preserve original decision assertions and explicit default coverage red
         id: decisions
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/qa/managerDecisionRegression1081.mjs 2>&1 | tee manager-appeal-isolation-artifacts/decision-regressions.log
+        run: |
+          node --test scripts/qa/managerDecisionProgress.test.mjs
+          NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/qa/managerDecisionRegression1081.mjs 2>&1 | tee manager-appeal-isolation-artifacts/decision-regressions.log
       - name: Retain direct regression evidence promptly
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         uses: actions/upload-artifact@v4
@@ -170,7 +174,7 @@ jobs:
       - name: Hold source, original assertions and protected game rules
         if: ${{ !cancelled() }}
         run: |
-          git diff --exit-code HEAD -- src scripts/simManagerAppealIsolation.mjs scripts/simTactics.mjs scripts/qa/managerAppealIsolation1081.mjs scripts/qa/managerAppealCompatibility1081.mjs scripts/qa/managerAppealAssets1081.mjs scripts/qa/managerDecisionRegression1081.mjs scripts/fixtures/managerAppealIsolation1081
+          git diff --exit-code HEAD -- src scripts/simManagerAppealIsolation.mjs scripts/simTactics.mjs scripts/qa/managerAppealIsolation1081.mjs scripts/qa/managerAppealCompatibility1081.mjs scripts/qa/managerAppealAssets1081.mjs scripts/qa/managerDecisionRegression1081.mjs scripts/qa/managerDecisionProgress.mjs scripts/qa/managerDecisionProgress.test.mjs scripts/fixtures/managerAppealIsolation1081
           # Original release tree and full rule hold. Keep live input and assertion checks separate.
           reviewed=5fbb52cb30b86605a3f545d857601ab36a743e16
           test "$(git rev-parse "$reviewed^{tree}")" = f6a57252640c57ae016e6464b328018755fa607d

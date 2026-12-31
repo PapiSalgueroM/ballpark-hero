@@ -185,6 +185,10 @@ const { default: RarityRound } = await pick(process.env.SCORE_SHOWN_RARITY_PAGE,
 const { default: FantasyDraft } = await pick(process.env.SCORE_SHOWN_FANTASY_PAGE, () => import('@/pages/FantasyDraft'));
 const { QuizBoard } = await pick(process.env.SCORE_SHOWN_QUIZ_BOARD, () => import('@/components/quiz-board/QuizBoard'));
 const { default: NFLCareer } = await pick(process.env.SCORE_SHOWN_NFL_PAGE, () => import('@/pages/NFLCareer'));
+// Collect the real lazy manager module with the pages. A cold transform
+// inside a timed click can outlive its test and leak into the next career.
+// Leave the click, rendered controls and recorded score on their real path.
+await E.loadManagerMarket();
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const recorded = (path: string) =>
@@ -329,6 +333,7 @@ const studio: { tile: string | null; label: string | null; paid: number } = { ti
 const roads = {
   retire: async (root: HTMLElement) => { await click(root, 'Retire and Enjoy Life'); },
   manager: async (root: HTMLElement) => {
+    expect(E.managerMarketReady()).toBe(true);
     await click(root, 'Become a Manager');
     await waitFor(() => !!buttonExactly(root, ['Retire', 'Walk Away']), 'the manager season');
     await act(async () => { fireEvent.click(buttonExactly(root, ['Retire', 'Walk Away'])!); });

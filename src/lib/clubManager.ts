@@ -1,13 +1,13 @@
 import { MAX_RIVAL_RELEASES, MAX_WAITING_RELEASES, surplusPlayers } from '@/lib/clubManagerRivalReleases';
 import { worldCoachBallot, worldCoachBonus, type CoachLeague, type WorldCoachAward } from '@/lib/clubManagerWorldCoach';
-import { returnEnglishSlot } from './clubManagerEnglishSlot';
+import { returnEnglishSlot } from '@/lib/clubManagerEnglishSlot';
 import { checkedMembership, sameLeagueMembers, type Membership } from '@/lib/clubManagerMembership';
 import { closeGlobalCups, type CupSeries } from '@/lib/clubManagerCupSeries';
 import { canRegisterUcl, lockUclList, uclMatchIds, uclMatchSelection, uclNeedsCover, type UclRegistration } from '@/lib/clubManagerUclRegistration';
 import { endTrainingLoan, settleTrainingYear, startTrainingLoan, trainingForSigning, type TrainingHistory } from '@/lib/clubManagerTrainingHistory';
 import { finishIntake, logScouting, nextOut, pathFor, restoreAcademyPath, scoutLead, startIntake, tickAcademyTrial,
   type AcademyPath, type ScoutMonth } from '@/lib/clubManagerAcademyPath';
-import { exchangeAcademies, rememberGraduates, restoreAcademyVisits, type AcademyVisit } from './clubManagerAcademyVisits';
+import { exchangeAcademies, rememberGraduates, restoreAcademyVisits, type AcademyVisit } from '@/lib/clubManagerAcademyVisits';
 import { playYouthFixture, restoreYouthTeam } from '@/lib/clubManagerYouthTeam';
 import { recordMentoringMatch, restoreMentoring, type AcademyMentoring } from '@/lib/clubManagerMentoring';
 import { closeSeniorSeason, seniorCoachingPoint, type SeniorClub } from '@/lib/clubManagerSecondClub';
@@ -73,7 +73,7 @@ import { ownGoalRole, ownGoalTagged } from '@/lib/ownGoalRule';
 /* Round 1146: a roll keyed on a match (the quick sim coach's two minutes), never the seeded stream. */
 import { keyedRng } from '@/lib/keyedRng';
 import { historicalOpponentSquad } from '@/lib/clubManagerEraMatchday';
-import { closeWindow, type ClosedWindow } from './clubManagerDeadline';
+import { closeWindow, type ClosedWindow } from '@/lib/clubManagerDeadline';
 import { askingFee, askingPrices, buyerInterest, buyerWillBid, readSaleApproach, type AskingPrice, type SaleApproach } from '@/lib/clubManagerBuyerFinder';
 import { acceptsDestination, recentPermanentMove, recruitmentReason, recruitmentScheduled, usesMarketFit, type RecruitmentReason } from '@/lib/clubManagerMarketFit';
 import { bindReturn, departReturn, finishReturn, noteReturnTraining, returnAfterJob, returnCoachCue, returnToPlayDesk, type ReturnBook, type ReturnReceipt } from '@/lib/clubManagerReturnToPlay';
@@ -110,7 +110,7 @@ import { currentSummerOffer, eligibleForSummer, offerIdentity, offerLimits, offe
 import { bornNear, compactWorldRoster, nearAges, plainCopy, recordWorldRosterTransfer, snapshotWorldRosterClub, worldRosterClub, worldRosterKey, worldRosterOwner, worldRosterTouches, worldRosterView } from '@/lib/clubManagerWorldRoster';
 import type { WorldRosterContext, WorldRosterState } from '@/lib/clubManagerWorldRoster';
 import { sellOnHistory, sellOnReceipt, type SellOnReceipt } from '@/lib/clubManagerSellOns';
-import { sellBackPrices, readSellBacks, sellBackBalance, paidBySellBack, sellBackId, type SellBack } from './clubManagerSellBack';
+import { sellBackPrices, readSellBacks, sellBackBalance, paidBySellBack, sellBackId, type SellBack } from '@/lib/clubManagerSellBack';
 import { buybackId, counterBuyback, negotiatedBuybackId, priceBuyback, type BuybackChoice, type BuybackCounter, readBuybackOptions, saleProceeds, seasonExchangeSpend, type BuybackOption, type BuybackSaleTerms, type BuybackStatus } from '@/lib/clubManagerBuybacks';
 import {
   cupScorerRace, isCupScorerLedger, newCupScorerLedger, recordCupScorerRound,
@@ -185,11 +185,11 @@ import { DEFENCES_2005, loans05 } from '@/data/clubManagerBackLines2005';
 import {
   BARI_2010, bari10, bariExchangeDay, bariLoans10, bariRoles10, bariSummer, bariWinter, bentivoglio10, dAlessandro10, pulzetti10,
 } from '@/data/clubManagerBari2010';
-import { italianTopOrder, italianSerieBOrder } from './clubManagerItalianMovement';
-import { italianA, italianB, italianChanges, italianLeague, italianMembership, italianReturningSide } from './clubManagerItalianPyramid';
-import { prima2011, primaArrivals } from './clubManagerPrimaClubs';
-import { italianOpeningField } from './clubManagerItalianSlot';
-import { prepareItalianReturns2010 } from './clubManagerItalianSummer';
+import { italianTopOrder, italianSerieBOrder } from '@/lib/clubManagerItalianMovement';
+import { italianA, italianB, italianChanges, italianLeague, italianMembership, italianReturningSide } from '@/lib/clubManagerItalianPyramid';
+import { prima2011, primaArrivals } from '@/lib/clubManagerPrimaClubs';
+import { italianOpeningField } from '@/lib/clubManagerItalianSlot';
+import { prepareItalianReturns2010 } from '@/lib/clubManagerItalianSummer';
 import { FRANCE_2010, promotedLoans10, promotedRoles10 } from '@/data/clubManagerFrance2010';
 import { TOULOUSE_2010, benYedder10, toulouseLoans10, toulouseRoles10 } from '@/data/clubManagerToulouse2010';
 import { SOCHAUX_2010, sochauxRoles10 } from '@/data/clubManagerSochaux2010';
@@ -215,21 +215,21 @@ import type { ProjectedPlayer, ProjectedRatingForecast, CMEra } from '@/lib/club
 import { dropOutChance, historicGermanData } from '@/lib/clubManagerEras';
 import { germanMembership, germanChallengers } from '@/lib/clubManagerGermanMembership';
 import { germanRace, germanExchange, historicGermanRules, type GermanField } from '@/lib/clubManagerGermanMovement';
-import { frenchPlayoffExchange, frenchRace, frenchRun, nationalOrder, validFrenchDraw } from './clubManagerFrenchRace';
-import { englishPoints } from './clubManagerEnglishDeductions';
-import { nationalPoints, lowerEnglishSquad2020, nationalClubs2020, nationalOrder as conferenceOrder, nationalRace, nationalSeason2020 } from './clubManagerNationalLeague';
-import { checkEflDraws, conferenceId, eflChange, eflIds, eflMembership, eflPlaces, eflRace, eflSummer, englishBracket, type EflPlayoffs, type EflSummer } from './clubManagerEfl';
-import { leagueOne2020, leagueTwo2020, eflBoundaries, championshipPoints, englishArrivals, englishChallengers, englishExchange, englishMembership, englishOpening, englishOrder, englishRace, validEnglishDraw } from './clubManagerEnglishMovement';
-import { frenchDivision, frenchDrop, frenchExchange, frenchExpansion, frenchMembership, frenchOpening, modeledFrenchClubs } from './clubManagerFrenchMovement';
-import { frenchMeetingsSeason, frenchMeetingStandings } from './ligue1Meetings';
+import { frenchPlayoffExchange, frenchRace, frenchRun, nationalOrder, validFrenchDraw } from '@/lib/clubManagerFrenchRace';
+import { englishPoints } from '@/lib/clubManagerEnglishDeductions';
+import { nationalPoints, lowerEnglishSquad2020, nationalClubs2020, nationalOrder as conferenceOrder, nationalRace, nationalSeason2020 } from '@/lib/clubManagerNationalLeague';
+import { checkEflDraws, conferenceId, eflChange, eflIds, eflMembership, eflPlaces, eflRace, eflSummer, englishBracket, type EflPlayoffs, type EflSummer } from '@/lib/clubManagerEfl';
+import { leagueOne2020, leagueTwo2020, eflBoundaries, championshipPoints, englishArrivals, englishChallengers, englishExchange, englishMembership, englishOpening, englishOrder, englishRace, validEnglishDraw } from '@/lib/clubManagerEnglishMovement';
+import { frenchDivision, frenchDrop, frenchExchange, frenchExpansion, frenchMembership, frenchOpening, modeledFrenchClubs } from '@/lib/clubManagerFrenchMovement';
+import { frenchMeetingsSeason, frenchMeetingStandings } from '@/lib/ligue1Meetings';
 import { frenchWeeks, isShortFrenchSeason, shortFrenchDraw, shortFrenchStandings } from '@/lib/ligue1ShortSeason';
 import { spanishTable } from '@/lib/laLigaTiebreak';
 import {
   coppaClockSeason, laterCoppaYear, laterCoppaLegs, coppaLegExtraTime, coppaExtraTime, validCoppaClock, coppaLegSeason, twoCoppaLegs, coppaCalendar,
   coppaAwayGoals, cupLegLabel, cupLegsPlayed, cupGoals, openingCoppaField,
 } from '@/lib/clubManagerItalianCup';
-import { editionCalendar, editionCupFits, editionHome, editionLeagues, orderEdition, validEditionOrder, type EditionDates } from './clubManagerEditionDates';
-import { coppaDay, coppaDays, knockoutDay, laterEvening, laterEvenings, dueAfterRound, extraCoppaNights, firstTieAfter, italianMarketRemaining, datedWindows, linkedDate, linkedLeague, appointmentDate, datedFixtures, datedLeague, gamesThrough, type FixtureLeague, otherRounds, spanishCupDays, spanishDates, stamp, openingDay, orderItalianDates, orderSpanishDates, waitingOpponent } from './clubManagerItalianSchedule';
+import { editionCalendar, editionCupFits, editionHome, editionLeagues, orderEdition, validEditionOrder, type EditionDates } from '@/lib/clubManagerEditionDates';
+import { coppaDay, coppaDays, knockoutDay, laterEvening, laterEvenings, dueAfterRound, extraCoppaNights, firstTieAfter, italianMarketRemaining, datedWindows, linkedDate, linkedLeague, appointmentDate, datedFixtures, datedLeague, gamesThrough, type FixtureLeague, otherRounds, spanishCupDays, spanishDates, stamp, openingDay, orderItalianDates, orderSpanishDates, waitingOpponent } from '@/lib/clubManagerItalianSchedule';
 import { openingFields, openingNations } from '@/lib/clubManagerOpeningCalendar';
 import { germanTableOrder } from '@/lib/clubManagerGermanPlaces';
 /* Round 1520: after the eras module, which brings the nationality maps in first, so the chunk keeps its order. */
@@ -346,10 +346,10 @@ import { HISTORICAL_ACCESS_YEAR, historicalGroupVisitors, visitorAssociation } f
 import { historicEuropeanField, historicLeagueDraw } from '@/lib/clubManagerEraLeaguePhase';
 /* Round 781: the match clock with the board in it. The module imports nothing. */
 import { clockOrder, minuteLabel, playedBy } from '@/lib/clubManagerClock';
-import { cleanKickOrders, kickTaker as assignedOnPitch, markLongAttempts, type KickOrders } from './clubManagerKickOrders';
+import { cleanKickOrders, kickTaker as assignedOnPitch, markLongAttempts, type KickOrders } from '@/lib/clubManagerKickOrders';
 import { activeWarmups, canOrderClock, CLOCK_PLANS, clockOrderAt, closingRates, readySub, warmupRemaining,
-  WARMUP_LIMIT, WARMUP_SAVING, type ClockOrder, type ClockPlan, type Warmup } from './clubManagerTouchline';
-import { pencePerMillion, toPence } from './clubManagerTransferCash';
+  WARMUP_LIMIT, WARMUP_SAVING, type ClockOrder, type ClockPlan, type Warmup } from '@/lib/clubManagerTouchline';
+import { pencePerMillion, toPence } from '@/lib/clubManagerTransferCash';
 import { addAppearanceFee, appearanceFeeTerms, canBookAppearanceFee, recordFeeAppearances, seasonAppearanceFeeSpend, settleAppearanceFees, voidAppearanceFee, type AppearanceFee } from '@/lib/clubManagerAppearanceFees';
 import { addTransferInstalment, canBookTransferInstalment, seasonTransferInstalmentSpend, settleTransferInstalments, transferInstalmentPlan, type TransferInstalment } from '@/lib/clubManagerTransferInstalments';
 export { appearanceFeeClubs, appearanceFeeDesk, appearanceFeeTerms, canBookAppearanceFee, type AppearanceFee } from '@/lib/clubManagerAppearanceFees';

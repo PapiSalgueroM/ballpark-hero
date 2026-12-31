@@ -236,10 +236,10 @@ const CONTROLS = {
      unread, a man another club bought turns out for the club he left; section 3 must go red. */
   noledger: {
     must: [3], also: [],
-    what: 'the ledger read at the top of worldRosterFor',
+    what: 'the ledger read in ownedWorldRosterFor',
     edits: [[
-      '  const held = worldRosterView(current);\n  if (!held) return fallback;\n  const base = fallback.map(bakedToCMPlayer);\n',
-      '  const held = undefined;\n  if (!held) return fallback;\n  const base = fallback.map(bakedToCMPlayer);\n',
+      '  const held = worldRosterView(current);\n  if (!held) return fallback;\n',
+      '  const held = undefined;\n  if (!held) return fallback;\n',
     ]],
     note: 'worldRosterFor never reads the world ledger, so a man another club bought plays for the club he left; section 3 must go red',
   },
@@ -275,7 +275,7 @@ if (CONTROL) {
   const spec = CONTROLS[CONTROL];
   let src = lf(fs.readFileSync(ENGINE, 'utf8'));
   for (const [from, to] of spec.edits) {
-    if (!src.includes(from)) {
+    if (src.split(from).length !== 2) {
       console.error(`control cannot run: ${spec.what} is not in the shape LIVE_MATCH_CONTROL=${CONTROL} rewrites (${from.slice(0, 70).replaceAll('\n', '\\n')}...)`);
       process.exit(1);
     }

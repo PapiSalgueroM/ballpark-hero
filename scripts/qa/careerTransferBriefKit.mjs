@@ -35,9 +35,12 @@ function readSource(revision,relative) {
 
 function apiRange(source) {
   const start=source.indexOf('export function transferBriefPreview(');
-  const next=source.indexOf('export function initCareer(',start);
-  const end=source.lastIndexOf('\n}',next)+2;
-  assert(start>=0 && end>start && next>end);
+  const decision=source.indexOf('export function requestTransferDecision(',start);
+  // The academy selectors also precede initCareer. They belong to their
+  // own season engine and must never travel with the transfer functions.
+  const end=source.indexOf('\n}',decision)+2;
+  const next=source.indexOf('export function initCareer(',decision);
+  assert(start>=0 && decision>start && end>decision && next>end);
   assert.deepEqual([...source.slice(start,end).matchAll(/^export function (\w+)/gm)].map(m=>m[1]),['transferBriefPreview','requestTransferDecision']);
   return [start,end];
 }
