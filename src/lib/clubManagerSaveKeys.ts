@@ -8,6 +8,7 @@ export const parkedKey = (slot: number): string => `dukb-cm-slot-${slot}`;
 // Kept in step with the engine's save version by the manager slots harness.
 export const READABLE_SAVE_VERSION = 3;
 export const PARKED_PAIR_SAVE_VERSION = 'parked-pairs-1';
+export const PARKED_HISTORY_SAVE_VERSION = 'parked-pairs-2';
 
 export function readClubManagerActiveSlot(raw: string | null): number {
   return readClubManagerResumeSlot(raw) ?? 1;
@@ -37,6 +38,8 @@ type ReadableCareer = {
   saveVersion: number;
   pairResults?: unknown;
   pairSignature?: unknown;
+  history?: unknown;
+  historySignature?: unknown;
   clubName: string;
   season: number;
   week: number;
@@ -50,9 +53,12 @@ type ReadableCareer = {
 export function readableClubManagerSave(value: unknown, includeParked = false): boolean {
   if (!value || typeof value !== 'object') return false;
   const c = value as Partial<Omit<ReadableCareer, 'saveVersion'>> & { saveVersion?: unknown };
+  const history = c.saveVersion === PARKED_HISTORY_SAVE_VERSION;
+  if (!history && typeof c.history === 'string') return false;
   const readableVersion = c.saveVersion === READABLE_SAVE_VERSION
-    || (includeParked && c.saveVersion === PARKED_PAIR_SAVE_VERSION && typeof c.pairResults === 'string'
-      && Number.isSafeInteger(c.pairSignature) && c.pairSignature === pairLedgerSignature(c.pairResults));
+    || (includeParked && (history || c.saveVersion === PARKED_PAIR_SAVE_VERSION) && typeof c.pairResults === 'string'
+      && Number.isSafeInteger(c.pairSignature) && c.pairSignature === pairLedgerSignature(c.pairResults)
+      && (!history || (typeof c.history === 'string' && c.historySignature === pairLedgerSignature(c.history))));
   return readableVersion && typeof c.clubName === 'string' && typeof c.season === 'number'
     && Number.isInteger(c.week) && c.week >= 0 && Array.isArray(c.leagueClubs) && c.leagueClubs.includes(c.clubName)
     && Array.isArray(c.squad) && Array.isArray(c.calendar) && Array.isArray(c.xiIds) && Array.isArray(c.table);

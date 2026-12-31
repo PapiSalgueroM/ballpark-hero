@@ -395,6 +395,13 @@ export function LivePitchPlayer({ color, keeper, pose, selected, look, keeperCol
   const lunge = Math.abs(challenge);
   const left = { x: -6 - stride * 3 + Math.min(0, challenge) * 12, y: 10 - Math.max(0, -stride) * 6 };
   const right = { x: 5 + kick * 10 + stride * 3 + Math.max(0, challenge) * 12, y: 10 - kick * 15 - Math.max(0, stride) * 6 };
+  // Keep the classic path commands for static, kick and keeper poses.
+  // Only strides and tackles change the feet relative to those poses.
+  const movingFeet = stride !== 0 || challenge !== 0;
+  const legs = movingFeet ? `M-4 0 ${left.x} ${left.y}M4 0 ${right.x} ${right.y}`
+    : `M-4 0-6 10M4 0 ${right.x} ${right.y}`;
+  const boots = movingFeet ? `M${left.x} ${left.y}l-3 1M${right.x} ${right.y}l3 1`
+    : `M-6 10-9 11M${right.x} ${right.y} ${8 + kick * 10} ${11 - kick * 15}`;
   // At full reach both gloves meet the ball's anchor, at (0, 8) in this view box.
   const reachX = -25 * Math.sin(dive * Math.PI / 180) * catching;
   const reachY = (3 + 25 * Math.cos(dive * Math.PI / 180)) * catching;
@@ -410,8 +417,8 @@ export function LivePitchPlayer({ color, keeper, pose, selected, look, keeperCol
     <ellipse cy="12" rx="10" ry="3" fill="#072d3470" />
     {selected && <ellipse cy="11" rx="14" ry="5" fill="none" stroke="#fff" strokeWidth="1.5" />}
     <g transform={`translate(${reachX} ${reachY - hop + lunge * 4}) rotate(${dive + stagger * 19 - challenge * 13} 0 5)${tall}`} strokeLinecap="round" strokeLinejoin="round">
-      <path d={`M-4 0 ${left.x} ${left.y}M4 0 ${right.x} ${right.y}`} fill="none" stroke="#142b40" strokeWidth="5" />
-      <path d={`M${left.x} ${left.y}l-3 1M${right.x} ${right.y}l3 1`} stroke={look?.boots ?? '#e8eef2'} strokeWidth="3" />
+      <path d={legs} fill="none" stroke="#142b40" strokeWidth="5" />
+      <path d={boots} stroke={look?.boots ?? '#e8eef2'} strokeWidth="3" />
       <path d="M0-13V0" stroke={keeper ? keeperColor : color} strokeWidth="12" />
       <path d={`M-5-12 ${-armX} ${handY}M5-12 ${armX} ${handY}`} fill="none" stroke={keeper ? keeperColor : color} strokeWidth="4" />
       <circle data-cm-glove={keeper && catching ? '1' : undefined} cx={-handX} cy={handY} r="2.6" fill={keeper ? '#fff2d3' : skin} />

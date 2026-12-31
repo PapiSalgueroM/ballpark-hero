@@ -12,6 +12,7 @@
                change at 45 and its board is in play and uses a stoppage (the interval starts at 46); the
                season read is the world's start year: a 2020 era Premier League career plays three in its
                2021-22 season and five in its 2022-23 one.
+     double    two changes at the break before extra time, after the last stoppage, with a reload.
      extratime the break before extra time is free for my changes: a 2026-27 Arsenal knockout second leg,
                one change at half time and three in play at 60, 70 and 80; on SUBS_ET_NIGHTS nights that
                go to extra time a change at the break (90) is taken and one at 95 refused.
@@ -75,10 +76,12 @@
 
    Exit 0 green, 1 red or a control fired, 2 could not run, 3 a control did not fire. */
 import './lib/offlineTransport.cjs';
+import assert from 'node:assert/strict';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { build } from 'esbuild';
 import os from 'node:os';
 import path from 'node:path';
@@ -92,7 +95,7 @@ const partArg = process.argv.find(a => a.startsWith('--part='));
 const HS_FILE = 'src/lib/managerHotSeat.ts';
 /* The base arm's sections run only with SUBS_BASE, a checkout of the commit this branch started from. */
 const BASE_PARTS = ['legacy', 'three', 'hotseat'];
-const ALL_PARTS = ['ledger', 'rule', 'extratime', 'cutover', 'oppextratime', 'opponent', 'coach', 'press', ...(process.env.SUBS_BASE ? BASE_PARTS : [])];
+const ALL_PARTS = ['ledger', 'rule', 'extratime', 'cutover', 'oppextratime', 'opponent', 'coach', 'press', 'double', ...(process.env.SUBS_BASE ? BASE_PARTS : [])];
 /** The engine sections past rule register here as they are defined below. */
 const SECTIONS = {};
 
@@ -157,20 +160,27 @@ const OUT = new WeakMap();
 /** The engine (src/lib/clubManager.ts as `text`) bundled with Manager Hot Seat beside it. `srcRoot` is the
  *  src tree everything else comes from (SUBS_BASE's for the base arm); `hsText` a patched Hot Seat file. */
 async function bundleEngine(text, name, folder, { srcRoot = path.join(root, 'src'), hsText = null } = {}) {
-  const target = path.join(folder, `${name}.ts`);
   const output = path.join(folder, `${name}.cjs`);
   const entry = path.join(folder, `${name}-entry.ts`);
-  await writeFile(target, text);
-  const alias = { '@/lib/clubManager': target, '@': srcRoot };
-  if (hsText !== null) {
-    const hsFile = path.join(folder, `${name}-hs.ts`);
-    await writeFile(hsFile, hsText);
-    alias['@/lib/managerHotSeat'] = hsFile;
-  }
+  // Keep the engine at its original path. Its relative imports must come
+  // from the same checkout as its @ imports, even in a control run.
+  srcRoot = path.resolve(srcRoot);
+  const alias = { '@': srcRoot };
+  const overrides = new Map([[path.join(srcRoot, 'lib/clubManager.ts'), text]]);
+  if (hsText !== null) overrides.set(path.join(srcRoot, 'lib/managerHotSeat.ts'), hsText);
+  const plugins = [{
+    name: 'manager-source',
+    setup(bundle) {
+      bundle.onLoad({ filter: /(?:clubManager|managerHotSeat)\.ts$/ }, ({ path: file }) => {
+        const contents = overrides.get(file);
+        if (contents !== undefined) return { contents, loader: 'ts', resolveDir: path.dirname(file) };
+      });
+    },
+  }];
   const view = existsSync(path.join(srcRoot, 'data', 'clubManagerCurve1View.ts'))
     ? "export { onCurve1View } from '@/data/clubManagerWorldRosters';\nexport { CM_CURVE1_VIEW } from '@/data/clubManagerCurve1View';\n" : '';
   await writeFile(entry, "export * as cm from '@/lib/clubManager';\nexport * as hs from '@/lib/managerHotSeat';\n" + view);
-  await build({ entryPoints: [entry], bundle: true, platform: 'node', format: 'cjs', outfile: output, logLevel: 'silent', alias, nodePaths: [path.join(root, 'node_modules')] });
+  await build({ entryPoints: [entry], bundle: true, platform: 'node', format: 'cjs', outfile: output, logLevel: 'silent', alias, plugins, nodePaths: [path.join(root, 'node_modules')] });
   const mod = require(output);
   HS.set(mod.cm, mod.hs);
   setView(mod);
@@ -214,14 +224,14 @@ function ledgerSection(ledger, rule) {
 
 /* ---------------- section rule ---------------- */
 const isGk = (s, id) => s.squad.find(p => p.id === id)?.position === 'GK';
-function legalPair(cm, s, m) {
+function legalPair(cm, s, m, index = 0) {
   const live = s.live;
   const gone = cm.liveGoneIds(live, m);
   const cameOn = new Set((live.subs ?? []).map(x => x.onId));
   const reds = new Set([...(live.h1Cards ?? []), ...(live.h2Cards ?? [])].filter(c => c.kind === 'red' && c.minute <= m).map(c => c.id));
   const outs = live.onPitch.filter(id => !gone.has(id) && !isGk(s, id) && !cameOn.has(id) && !reds.has(id));
   const ins = cm.benchFor(s).filter(p => !gone.has(p.id) && p.position !== 'GK');
-  return outs.length && ins.length ? { outId: outs[0], inId: ins[0].id } : null;
+  return outs.length > index && ins.length > index ? { outId: outs[index], inId: ins[index].id } : null;
 }
 function sub(cm, s, m, plus) {
   const pair = legalPair(cm, s, m);
@@ -303,21 +313,41 @@ function ruleSection(cm) {
    and 80 (four changes, three stoppages), then on the nights that go to extra time a change at 90 (the break)
    and, separately, one at 95 (a fourth stoppage). */
 const ET_NIGHTS = Number(process.env.SUBS_ET_NIGHTS ?? 12);
-/** A 2026-27 Arsenal career (seed 4107, fixed steps) walked to the second leg of its first knockout tie. */
-function arsenalKnockout(cm) {
-  let pre = withSeed(4107, () => cm.startCareer('Arsenal'));
-  for (let step = 1; step < 90; step++) {
-    const next = pre.calendar[pre.week];
-    if (!next || (next.type === 'uclKo' && (next.uclLeg === 2 || !next.uclLeg))) break;
-    pre = withSeed(4107 * 31 + step, () => cm.playNextEntry(pre, { skipHalftime: true, noCoach: true })).state;
+// Start with the original Arsenal seed. A sacked manager can still have
+// a knockout placeholder on the calendar. Require a played first leg
+// and a close aggregate before drawing any of the second-leg seeds.
+function arsenalKnockout(cm, modern = false) {
+  for (let seed = 4107; seed < 4117; seed++) {
+    let pre = withSeed(seed, () => cm.startCareer('Arsenal', undefined, undefined, undefined, undefined, undefined,
+      modern ? undefined : { noWorldComps: true }));
+    for (let step = 1; step < 90; step++) {
+      const next = pre.calendar[pre.week];
+      if (!next || pre.sacked || pre.uclExit) break;
+      if (next.type === (modern ? 'uclNight' : 'uclKo') && cm.entryInvolvesMe(pre, next)) {
+        const leg = cm.secondLegContext(pre, pre.week, 0, 0);
+        if (leg) {
+          if (Math.abs(leg.leg1Mine - leg.leg1Theirs) > 1) break;
+          console.log('   Arsenal return leg', next.type, seed, pre.week, leg.leg1Mine, leg.leg1Theirs);
+          return pre;
+        }
+      }
+      const result = withSeed(seed * 31 + step, () => cm.playNextEntry(pre, { skipHalftime: true, noCoach: true }));
+      if (result.kind === 'seasonOver') break;
+      pre = result.state;
+    }
   }
-  return pre;
+  throw new Error('No active Arsenal second leg with a first-leg margin of one goal or less');
 }
 function extratimeSection(cm) {
+  for (const modern of [false, true]) checkExtraTime(cm, modern);
+}
+function checkExtraTime(cm, modern) {
   const P = 'extratime';
-  const pre = arsenalKnockout(cm);
+  const pre = arsenalKnockout(cm, modern);
   const rule = cm.matchRuleOf(pre);
-  check(P, 'the walk reaches a knockout second leg in a five change season', pre.calendar[pre.week]?.type === 'uclKo' && ruleText(rule) === '5/3', `${pre.calendar[pre.week]?.type} ${ruleText(rule)}`);
+  if (modern) check(P, 'the world competition return leg has five changes in three windows',
+    pre.calendar[pre.week]?.type === 'uclNight' && ruleText(rule) === '5/3', ruleText(rule));
+  else check(P, 'the walk reaches a knockout second leg in a five change season', pre.calendar[pre.week]?.type === 'uclKo' && ruleText(rule) === '5/3', `${pre.calendar[pre.week]?.type} ${ruleText(rule)}`);
   let nights = 0, taken90 = 0, kept90 = 0, refused95 = 0;
   for (let k = 0; k < 2000 && nights < ET_NIGHTS; k++) {
     const seed = 2600 + k;
@@ -367,10 +397,15 @@ const ET_SEEDS = Number(process.env.SUBS_ET_SEEDS ?? 1500);
 const ET_SEED_BASE = Number(process.env.SUBS_ET_SEED_BASE ?? 1700);
 const ET_MIN = Number(process.env.SUBS_ET_MIN ?? 0.5);
 function oppExtratimeSection(cm) {
+  for (const modern of [false, true]) checkOpponentExtraTime(cm, modern);
+}
+function checkOpponentExtraTime(cm, modern) {
   const P = 'oppextratime';
-  const pre = arsenalKnockout(cm);
+  const pre = arsenalKnockout(cm, modern);
   const rule = cm.matchRuleOf(pre);
-  check(P, 'the walk reaches a knockout second leg in a five change season', pre.calendar[pre.week]?.type === 'uclKo' && ruleText(rule) === '5/3', `${pre.calendar[pre.week]?.type} ${ruleText(rule)}`);
+  if (modern) check(P, 'the world competition return leg has five changes in three windows',
+    pre.calendar[pre.week]?.type === 'uclNight' && ruleText(rule) === '5/3', ruleText(rule));
+  else check(P, 'the walk reaches a knockout second leg in a five change season', pre.calendar[pre.week]?.type === 'uclKo' && ruleText(rule) === '5/3', `${pre.calendar[pre.week]?.type} ${ruleText(rule)}`);
   let nights = 0, over = 0, inEt = 0, atBreak = 0, frozen = 0;
   for (let k = 0; k < ET_SEEDS; k++) {
     const seed = ET_SEED_BASE + k;
@@ -395,6 +430,92 @@ function oppExtratimeSection(cm) {
   check(P, 'the other dugout never passes five changes or three stoppages in play, the break before extra time free', over === 0, `${over} of ${nights}`);
   check(P, `their unused changes carry on into extra time: at least ${ET_MIN} a night`, mean >= ET_MIN, mean.toFixed(2));
 }
+// Three in-play changes and no half-time change leave exactly two
+// substitutes and no windows for the interval before extra time.
+function doubleSection(cm) {
+  for (const modern of [false, true]) {
+    const pre = arsenalKnockout(cm, modern);
+    const format = pre.calendar[pre.week].type;
+    let nights = 0, accepted = 0, refused = 0, reloaded = 0;
+    for (let k = 0; k < 2000 && nights < ET_NIGHTS; k++) {
+      const seed = 2600 + k;
+      const ht = withSeed(seed, () => cm.playNextEntry(pre));
+      if (ht.kind !== 'halftime' || !ht.state.live) continue;
+      let s = withSeed(seed + 500000, () => cm.startSecondHalf(ht.state));
+      for (const m of [60, 70, 80]) s = s && legalPair(cm, s, m) ? withSeed(seed + m, () => sub(cm, s, m)) : null;
+      if (!s || s.live.subsUsed !== 3 || cm.stopsUsed(s.live) !== 3) continue;
+      const et = withSeed(seed + 900000, () => cm.startExtraTime(s));
+      if (!et?.live?.et) continue;
+      const first = legalPair(cm, et, 90), second = legalPair(cm, et, 90, 1);
+      if (!first || !second || ![first, second].every(pair =>
+        !cm.liveGoneIds(et.live, 95).has(pair.outId) && !cm.liveGoneIds(et.live, 95).has(pair.inId))) continue;
+      nights++;
+      const both = { kind: 'doubleSub', first, second };
+      const old = JSON.stringify(et);
+      const before = DRAWS.n;
+      if (withSeed(seed + 95, () => cm.changeLive(et, 95, both)) === null &&
+        DRAWS.n === before && JSON.stringify(et) === old) refused++;
+      const at90 = withSeed(seed + 90, () => cm.changeLive(et, 90, both));
+      if (!at90 || at90.live.subsUsed !== 5 || cm.stopsUsed(at90.live) !== 3) continue;
+      const subs = at90.live.subs.slice(-2);
+      if (![first, second].every(({ outId, inId }, i) => subs[i].minute === 90 && !subs[i].stop &&
+        subs[i].offId === outId && subs[i].onId === inId && at90.live.onPitch[et.live.onPitch.indexOf(outId)] === inId)) continue;
+      accepted++;
+      const restored = cm.loadCareer(JSON.stringify(cm.trimCareer(at90)));
+      if (restored?.live?.et && cm.subsLeftOf(restored) === 0 && cm.stopsLeftOf(restored) === 0 &&
+        JSON.stringify(restored.live.onPitch) === JSON.stringify(at90.live.onPitch) &&
+        JSON.stringify(restored.live.subs) === JSON.stringify(at90.live.subs)) reloaded++;
+    }
+    check('double', format + ' reached enough tied return legs', nights >= ET_NIGHTS && nights > 0, String(nights));
+    check('double', format + ' accepts both at the interval without a new stop', accepted === nights, String(accepted));
+    check('double', format + ' refuses both at 95 without a draw or mutation', refused === nights, String(refused));
+    check('double', format + ' retains both changes through reload', reloaded === nights, String(reloaded));
+  }
+}
+// Keep the historical fleet and its original assertions independent. Run with --part=touchline.
+function touchlineSection(cm) {
+  for (const modern of [false, true]) {
+    const pre = arsenalKnockout(cm, modern);
+    let nights = 0;
+    for (let seed = 2600; seed < 4600 && nights < ET_NIGHTS; seed++) {
+      const ht = withSeed(seed, () => cm.playNextEntry(pre));
+      if (ht.kind !== 'halftime') continue;
+      const second = withSeed(seed + 500000, () => cm.startSecondHalf(ht.state));
+      const protect = withSeed(seed + 75, () => cm.changeLive(second, 75, { kind: 'manageClock', plan: 'protect' }));
+      assert.ok(protect);
+      if (!cm.isExtraTimeDue(protect)) continue;
+      const pair = legalPair(cm, protect, 85);
+      assert.ok(pair);
+      const waiting = cm.changeLive(protect, 85, { kind: 'warmup', start: true, playerId: pair.inId });
+      const et = withSeed(seed + 900000, () => cm.startExtraTime(waiting));
+      assert.equal(et.live.et.to, 120);
+      const atBreak = cm.loadCareer(JSON.stringify(cm.trimCareer(et)));
+      assert.equal(atBreak.live.clockOrders.second.plan, 'protect');
+      assert.ok(!atBreak.live.clockOrders.extra);
+      assert.equal(cm.changeLive(atBreak, 90, { kind: 'manageClock', plan: 'hurry' }), null);
+      const subbed = withSeed(seed + 95, () => cm.changeLive(atBreak, 95, { kind: 'sub', ...pair }));
+      assert.equal(subbed.live.subs.at(-1).warmedFrom.minute, 85);
+      const push = withSeed(seed + 96, () => cm.changeLive(subbed, 96, { kind: 'manageClock', plan: 'hurry' }));
+      const saved = cm.loadCareer(JSON.stringify(cm.trimCareer(push)));
+      assert.deepEqual(saved.live.clockOrders, { second: { minute: 75, plan: 'protect' }, extra: { minute: 96, plan: 'hurry' } });
+      assert.equal(cm.changeLive(saved, 110, { kind: 'manageClock', plan: 'protect' }), null);
+      const seen = cm.playedBy(96);
+      for (const key of ['h2Play', 'h2My', 'h2Opp', 'h2Cards', 'h2OppCards', 'h2Injuries', 'oppSubs']) {
+        assert.deepEqual(saved.live[key].filter(seen), subbed.live[key].filter(seen));
+      }
+      const result = withSeed(seed + 120, () => cm.resumeMatch(saved));
+      for (const marker of ['Slow it down', 'Hurry up', 'warmed up']) {
+        assert.equal(result.report.events.filter(line => line.includes(marker)).length, 1, marker);
+      }
+      nights++;
+    }
+    check('touchline', (modern ? 'world' : 'original') + ' knockout returns keep both orders and the prepared sub through two reloads',
+      nights >= ET_NIGHTS, String(nights));
+  }
+}
+SECTIONS.touchline = touchlineSection;
+
+SECTIONS.double = doubleSection;
 SECTIONS.extratime = extratimeSection;
 SECTIONS.cutover = cutoverSection;
 SECTIONS.oppextratime = oppExtratimeSection;
@@ -607,7 +728,51 @@ function pressFleet(cm, onAsk, fleet = PRESS_FLEET) {
   }
   return kinds;
 }
-function pressSection(cm, { base }) {
+// The pre-match-story game asked about the next opponent. The current
+// game also has breaking news from cup exits. Keep the original challenge
+// against the actual release, and test the new story separately.
+async function archivedWesterlo(folder) {
+  const rev = '119486f108376393a216783d120665d48be4fb4f';
+  // For shallow checkouts, SUBS_PRESS_BASE can point to a local copy of this release.
+  const held = process.env.SUBS_PRESS_BASE;
+  let srcRoot;
+  if (held) {
+    srcRoot = path.resolve(held, 'src');
+  } else {
+    const archive = path.join(folder, 'westerlo.tar');
+    execFileSync('git', ['archive', '--output', archive, rev, 'src/lib', 'src/data',
+      'scripts/lib/cmAges.mjs', 'scripts/lib/cmValueCurve.mjs'], { cwd: root, env: { ...process.env, GIT_NO_LAZY_FETCH: '1' } });
+    execFileSync('tar', ['-xf', archive, '-C', folder]);
+    srcRoot = path.join(folder, 'src');
+  }
+  const engine = await readFile(path.join(srcRoot, 'lib/clubManager.ts'), 'utf8');
+  const seat = await readFile(path.join(srcRoot, 'lib/managerHotSeat.ts'), 'utf8');
+  if (createHash('sha256').update(engine).digest('hex') !== 'd3ff2a227577cbdd030f989107d201c7d51740a9bf650eec58c28ab816dd074d'
+    || createHash('sha256').update(seat).digest('hex') !== '8c52aff5152357ee0a3a1cd69167d8e19b1d90c627cf31b8906c9870e110ba3a') {
+    throw new Error('SUBS_PRESS_BASE needs the unedited release ' + rev);
+  }
+  const archived = await bundleEngine(engine, 'westerlo', folder, { srcRoot });
+  await archived.ensureAllEraRosters();
+  return archived;
+}
+
+// Only the isolated archive instance is used here. The October deal
+// predates the K League and specialist fullbacks as well as the age curve.
+function archivedFreeRun(archived, daily, acts) {
+  const seat = HS.get(archived);
+  const original = { ...archived.DAILY_START };
+  try {
+    Object.assign(archived.DAILY_START, seat.dailyStartOptions(daily.daily));
+    return seat.onStaticWorld(() => withSeed(3, () => seat.replayHotSeat({
+      club: daily.club, seed: daily.seed, rules: 1331,
+    }, acts)), daily.daily);
+  } finally {
+    delete archived.DAILY_START.kLeagueActive;
+    Object.assign(archived.DAILY_START, original);
+  }
+}
+
+async function pressSection(cm, { base, folder }) {
   const P = 'press';
   let asked = 0, wrong = 0, first = '';
   /* Review MAJOR 1: the bigGame line claims "on paper are a level above you", which the engine asks only at
@@ -645,8 +810,27 @@ function pressSection(cm, { base }) {
   const daily = withSeed(1, () => hs.dailyHotSeat('2026-10-12'));
   const acts = [{ t: 'match', m: 'balanced', talk: null }, { t: 'match', m: 'balanced', talk: null }];
   const dayRun = withSeed(2, () => hs.replayHotSeat({ club: daily.club, seed: daily.seed, daily: daily.daily }, acts));
-  /* Round 1600: on the curve 1 view, the daily's own world, so the two runs differ in their rules alone */
-  const freeRun = VIEW.get(cm)(() => withSeed(3, () => hs.replayHotSeat({ club: daily.club, seed: daily.seed, rules: 1331 }, acts)));
+  const archived = await archivedWesterlo(folder);
+  const seat = HS.get(archived);
+  const original = withSeed(1, () => seat.dailyHotSeat(daily.daily));
+  const heldDay = withSeed(2, () => seat.replayHotSeat(original, acts));
+  const freeRun = archivedFreeRun(archived, original, acts);
+  const resultsOf = run => JSON.stringify(run.log.map(m => [m.opponent, m.myGoals, m.oppGoals]));
+  check(P, 'both releases deal the same daily and the two archived runs play the same matches',
+    original.seed === daily.seed && original.club === daily.club && original.daily === daily.daily
+    && resultsOf(heldDay) === resultsOf(dayRun) && resultsOf(freeRun) === resultsOf(dayRun)
+    && heldDay.state.press?.pending?.text === dayRun.state.press?.pending?.text, resultsOf(heldDay));
+  const stamped = { club: daily.club, seed: daily.seed, rules: 1331 };
+  const before = VIEW.get(cm)(() => withSeed(3, () => hs.replayHotSeat(stamped, [])));
+  const current = VIEW.get(cm)(() => withSeed(3, () => hs.replayHotSeat(stamped, acts)));
+  const story = before.state.press;
+  check(P, 'the current stamped run opens with the Belgian Cup loss and expires it after four weeks',
+    story?.pending?.kind === 'cupExit' && story.pending.text.includes('Sint-Truiden')
+    && current.state.week - 1 - story.lastWeek > 4 && !current.state.press?.pending
+    && current.state.press?.ducked === story.ducked + 1
+    && current.log.at(-1)?.opponent === 'Cercle Brugge' && cm.nextFixture(current.state).opponent === 'Gent',
+    JSON.stringify([story?.pending?.kind, story?.pending?.text, story?.lastWeek, story?.ducked,
+      current.state.week, current.state.press?.ducked, current.log.at(-1)?.opponent, cm.nextFixture(current.state).opponent]));
   const freeLive = withSeed(3, () => hs.replayHotSeat({ club: daily.club, seed: daily.seed, rules: 1331 }, acts));
   const dayQ = dayRun.state.press?.pending?.text ?? '(none)', freeQ = freeRun.state.press?.pending?.text ?? '(none)';
   console.log(`   2026-10-12 daily at ${daily.club}: "${dayQ}"; the stamped free run on its seed, on the daily's world: "${freeQ}"`);

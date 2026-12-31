@@ -1,0 +1,14 @@
+[
+  {"round": "Pokal Last 16", "games": 8, "dates": ["2008-01-29", "2008-01-30"], "afterLeague": 17, "clashes": [], "exceptions": {}, "adjacent": []},
+  {"round": "Last 16 leg 1", "games": 8, "dates": ["2008-02-19", "2008-02-20"], "afterLeague": 20, "clashes": [], "exceptions": {}, "adjacent": []},
+  {"round": "Pokal Quarter-final", "games": 4, "dates": ["2008-02-26", "2008-02-27"], "afterLeague": 21, "clashes": [], "exceptions": {}, "adjacent": []},
+  {"round": "Last 16 leg 2", "games": 7, "dates": ["2008-03-04", "2008-03-05"], "afterLeague": 22, "clashes": [], "exceptions": {"Energie Cottbus": 21, "Stuttgart": 21}, "adjacent": []},
+  {"round": "Later second leg", "games": 1, "dates": ["2008-03-11"], "afterLeague": 23, "clashes": [["2008-03-11", "Energie Cottbus", "Stuttgart"]], "exceptions": {"Energie Cottbus": 22, "Stuttgart": 22}, "adjacent": []},
+  {"round": "Pokal Semi-final", "games": 2, "dates": ["2008-03-18", "2008-03-19"], "afterLeague": 24, "clashes": [], "exceptions": {}, "adjacent": [["2008-03-20", "Frankfurt", "Energie Cottbus"]]},
+  {"round": "Quarter-final leg 1", "games": 4, "dates": ["2008-04-01", "2008-04-02"], "afterLeague": 26, "clashes": [], "exceptions": {}, "adjacent": []},
+  {"round": "Quarter-final leg 2", "games": 4, "dates": ["2008-04-08", "2008-04-09"], "afterLeague": 27, "clashes": [], "exceptions": {}, "adjacent": []},
+  {"round": "Pokal Final", "games": 1, "dates": ["2008-04-19"], "afterLeague": 29, "clashes": [], "exceptions": {"Nurnberg": 28, "Wolfsburg": 28}, "adjacent": [["2008-04-20", "Nurnberg", "Wolfsburg"]]},
+  {"round": "Semi-final leg 1", "games": 2, "dates": ["2008-04-22", "2008-04-23"], "afterLeague": 29, "clashes": [], "exceptions": {}, "adjacent": []},
+  {"round": "Semi-final leg 2", "games": 2, "dates": ["2008-04-29", "2008-04-30"], "afterLeague": 30, "clashes": [], "exceptions": {}, "adjacent": []},
+  {"round": "Final", "games": 1, "dates": ["2008-05-21"], "afterLeague": 34, "clashes": [], "exceptions": {}, "adjacent": []}
+]

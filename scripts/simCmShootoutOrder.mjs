@@ -292,7 +292,7 @@
  * Run: node scripts/simCmShootoutOrder.mjs
  */
 import './lib/seedRandom.mjs';
-import { buildSync, build } from 'esbuild';
+import { build } from 'esbuild';
 import { withoutWorldSeed } from './lib/cmWorldSeed1250.mjs';
 import { worldReadsAge1600, curve1Plugin1600 } from './lib/cmCurve1World1600.mjs';
 import { withoutMadeUpNations, BRIDGE_FILES_1520 } from './lib/cmNoMadeUpNations1520.mjs';
@@ -471,7 +471,16 @@ function legacyCup(source, original) {
     return text.slice(start, end + 2);
   };
   const blocks = names.map(name => definition(source, name));
-  const digest = createHash('sha256').update(blocks.join('\n')).digest('hex');
+  // Historical team sheets pass the archive edition into intoSlots. Check
+  // the complete revised setup, then undo only those two additions for
+  // the original source check. The live engine keeps the edition.
+  const reviewed = [...blocks];
+  if (createHash('sha256').update(blocks.join('\n')).digest('hex') === '14d175c217f516c02406cbb0a6463986e7fdab2eabb4dc54db025366c389c42d') {
+    const i = names.indexOf('pickOppSquad');
+    reviewed[i] = blocks[i].replace('  edition?: Archive;\n', '')
+      .replace('FORMATIONS[1], match?.edition);', 'FORMATIONS[1]);');
+  }
+  const digest = createHash('sha256').update(reviewed.join('\n')).digest('hex');
   if (digest !== 'a6c669bfdf53514ebab956b2e35525d97b91313738a36847b2ed96d0ba4690c2') abort('Cup setup rules changed. Review their original and current sources.');
 
   let text = source;
@@ -480,6 +489,19 @@ function legacyCup(source, original) {
     text = text.split(from).join(to);
   };
   names.forEach((name, i) => replace(blocks[i], definition(original, name)));
+  // The quick sim now calls its private fast path directly. Route just
+  // the historical engine back through the neutralized public entry so
+  // its second half stays unmanaged, including during the walk to the cup.
+  replace('const coached = (s: CareerState): CareerState => (opts?.noCoach ? s : coachOnCopy(s, opts?.benchOrder, true));',
+    'const coached = (s: CareerState): CareerState => (opts?.noCoach ? s : coachQuickMatch(s, opts?.benchOrder));');
+  // The pinned engine allocated message IDs in module order. The live
+  // game now resumes each inbox's numbering across reloads. Use only the
+  // original counter for this walk and still compare every ID and message.
+  const sender = definition(text, 'pushMessage');
+  if (createHash('sha256').update(sender).digest('hex') !== '47e3f5b1c504188f0011816fd3ac0ad78ea7f20a6c4ae15636fbda616318e7e9') {
+    abort('Review the current inbox counter before replaying the old cup');
+  }
+  replace(sender, 'let cupMessageSequence = 0;\n' + sender.replace('id: prefix + next,', 'id: prefix + (++cupMessageSequence),'));
   // The original buyer list predates the K League. Keep its club order.
   replace('return REAL_LEAGUES.flatMap(l => playableClubs(l.id).slice(0, 8).map(c => c.name))',
     "return REAL_LEAGUES.filter(l => l.id !== 'kleague1').flatMap(l => playableClubs(l.id).slice(0, 8).map(c => c.name))");
@@ -602,7 +624,19 @@ export const leagueOut = ${leagueOutEnginePath ? `await import('${leagueOutEngin
 `);
 /* esbuild through its own module rather than a path under ROOT, so a worktree
    that resolves node_modules by walking up (no junction, ever) bundles too. */
-buildSync({ entryPoints: [ENTRY], bundle: true, format: 'esm', platform: 'node', outfile: BUNDLE, logLevel: 'error', alias: { '@': `${ROOT_URL}/src` } });
+// Keep each engine's bytes intact when a temporary copy imports siblings.
+const engineCopies = new Set([enginePath, historicalEnginePath, baselineEnginePath, leagueOutEnginePath]
+  .filter(Boolean).map(file => path.resolve(file)));
+const engineImports = {
+  name: 'shootout-engine-imports',
+  setup(bundler) {
+    bundler.onLoad({ filter: /\.ts$/ }, ({ path: file }) => {
+      if (!engineCopies.has(file)) return;
+      return { contents: fs.readFileSync(file), loader: 'ts', resolveDir: path.join(ROOT, 'src/lib') };
+    });
+  },
+};
+await build({ entryPoints: [ENTRY], bundle: true, format: 'esm', platform: 'node', outfile: BUNDLE, logLevel: 'error', alias: { '@': `${ROOT_URL}/src` }, plugins: [engineImports] });
 const { cm, historical, baseline, leagueOut } = await import(pathToFileURL(BUNDLE).href);
 /* Round 1600 (2026-10-30): the world before the flip, for sections 4 and 5. Round 1600 put the modern world on
    curve 2 (each man's level plus points for his age, the level kept beside it as lv and read for what a club is),
@@ -629,7 +663,7 @@ export const baseline = await import('${baselineEnginePath}');
 export const leagueOut = ${leagueOutEnginePath ? `await import('${leagueOutEnginePath}')` : 'null'};
 `);
   const bridge = curve1Plugin1600(ROOT);
-  await build({ entryPoints: [ENTRY_1600], bundle: true, format: 'esm', platform: 'node', outfile: BUNDLE_1600, logLevel: 'error', alias: { '@': `${ROOT_URL}/src` }, plugins: [bridge.plugin] });
+  await build({ entryPoints: [ENTRY_1600], bundle: true, format: 'esm', platform: 'node', outfile: BUNDLE_1600, logLevel: 'error', alias: { '@': `${ROOT_URL}/src` }, plugins: [engineImports, bridge.plugin] });
   if (Object.values(bridge.served).some(n => n !== 1)) abort(`Round 1600 arm: the bundle did not take each curve 1 file exactly once (${JSON.stringify(bridge.served)})`);
   curve1Served = bridge.served;
   const loaded = await import(pathToFileURL(BUNDLE_1600).href);

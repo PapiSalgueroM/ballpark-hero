@@ -22,16 +22,23 @@ export function RehearsedCornerReview({ play, routine, live = false }: {
   const shot = play.find(e => e.kind === 'shot' && e.cornerChance === delivery.id);
   const review = play.find(e => e.kind === 'var' && e.cornerChance === delivery.id && e.review?.incident === 'goal')?.review;
   const target = <strong>{delivery.target}{delivery.targetGenerated && <MadeUpTag className="ml-1" />}</strong>;
+  const stopper = delivery.cover?.find(p => p.id === delivery.breakStoppedBy);
   const action = 'min-h-11 min-w-11 rounded-md border border-border px-2.5 text-xs font-semibold disabled:opacity-40';
   return <section aria-label={title} className="space-y-2 rounded-lg border border-border bg-card p-3 text-left text-xs">
     <h3 className="text-sm font-bold">{title}</h3>
     <div aria-live="polite" aria-atomic="true" className="space-y-1 border-l-2 border-primary pl-2.5">
-      <p className="font-bold">{minuteLabel(event)} · {delivery.kind === 'far-post' ? 'Far-post run' : 'Short corner'} · {event.flank} flag</p>
+      <p className="font-bold">{minuteLabel(event)} · {delivery.kind === 'near-post' ? 'Near-post run' : delivery.kind === 'far-post' ? 'Far-post run' : 'Short corner'} · {event.flank} flag</p>
       <p><strong>{event.who}{delivery.takerGenerated && <MadeUpTag className="ml-1" />}</strong>{delivery.kind === 'short'
         ? <> looked for {target} to play the return pass.</>
+        : delivery.kind === 'near-post' ? <> aimed for {target} at the near post.</>
         : <> delivered towards {target} at the far post.</>}</p>
+      {delivery.cover && <p>{delivery.cover.length ? <>Stayed back · {delivery.cover.map(p =>
+        <span className="mr-1" key={p.id}>{p.name}{p.generated && <MadeUpTag className="ml-1" />}</span>)}</> : 'No defenders stayed back.'}</p>}
       {delivery.read && <p>The defence was ready for that routine.</p>}
-      {delivery.outcome === 'cleared' ? <p>The opposition cleared the delivery.</p>
+      {stopper ? <p>{stopper.name} cut out the counter.</p>
+        : delivery.breakDisallowed && (!live || review) ? <p>Their goal on the break was ruled out.</p>
+        : delivery.breakShot && shot ? <p>{shot.who}{shot.whoGenerated && <MadeUpTag className="ml-1" />} {shot.goal ? 'scored' : shot.on ? 'hit the target' : 'shot wide'} on the break.</p>
+        : delivery.outcome === 'cleared' ? <p>The opposition cleared the delivery.</p>
         : delivery.outcome === 'recycled' ? <p>Your side kept possession.</p>
         : live ? (shot || review ? <p>The delivery led to a chance.</p> : null)
         : review?.decision === 'disallowed' ? <p>The goal was ruled out after review.</p>

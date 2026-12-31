@@ -1,19 +1,30 @@
+import { italianWindows } from '@/lib/clubManagerItalianSchedule';
+import { ClubSelect } from './ClubSelect';
+import { marketTerms, termLabel, type MarketTerm } from '@/lib/clubManagerContractWatch';
+import { LoanPermit, WorkPermit } from './WorkPermit';
+import { activeExtension } from '@/lib/clubManagerLoanExtension';
+import { loanBudgetAdvice } from './loanBudgetAdvice';
+import { LoanWageLine } from './LoanWageLine';
+import { loanLabel } from './openingLoanLabel';
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { loanPlanRecordOf } from '@/lib/clubManagerLoanPlan';
-import { matchInjuryLabel } from '@/lib/clubManagerInjuries';
+import { majorInjuryLabel, matchInjuryLabel } from '@/lib/clubManagerInjuries';
 import { uclDepartureOutlook, uclTransferOutlook } from '@/lib/clubManagerUclRegistration';
 import type { RecruitmentCommit, RecruitmentPick } from '@/lib/clubManagerRecruitment';
+import { historicGermanData } from '@/lib/clubManagerEras';
 import { clubPlayerSearch, type ClubSearchTarget } from '@/lib/clubPlayerSearch';
 import { PlayerSearchRecords } from './PlayerSearchRecords';
 import { SaleBuyerFinder, type OpenBuyerFinder, type SaleCommit } from './SaleBuyerFinder';
+import { lastClosedWindow } from '@/lib/clubManagerDeadline';
 import { readSaleApproach } from '@/lib/clubManagerBuyerFinder';
 import { recruitmentLabels, recruitmentScheduled, scheduleRecruitment, usesMarketFit } from '@/lib/clubManagerMarketFit';
-import { saleProceeds } from '@/lib/clubManagerBuybacks';
+import { transferInstalmentPlan } from '@/lib/clubManagerTransferInstalments';
+import { saleProceeds, type BuybackChoice } from '@/lib/clubManagerBuybacks';
 import { playerRecords } from '@/lib/clubManagerPlayerRecords';
 import { usePlayerSearchReport } from './usePlayerSearchReport';
 import { cn } from '@/lib/utils';
 import { bannerClearance } from '@/components/club-manager/deskCue';
-import { useRevealScroll } from '@/hooks/useRevealScroll';
+import { revealChoice } from '@/hooks/useRevealScroll';
 /* Round 194: the nationality filter, CM-7's last open line. Per-world maps
    so a 2010 name never wears a 2026 flag. Round 1520: a made up man reads his
    own country (shownNation), so the filter finds him under it. */
@@ -24,20 +35,24 @@ import { currencySymbol } from '@/lib/clubManagerStart';
 import { FreeAgentPool } from '@/components/club-manager/FreeAgentPool';
 import { AppearanceFeeOffer, type AddOnTiming } from './AppearanceFeeCard';
 import { SummerBudgetForecast } from './SummerBudgetForecast';
+import { sellBackQuote, offerTermsWithSellBack } from '@/lib/clubManager';
+import { SellBackDesk } from './SellBackDesk';
 import { BuybackOptionsCard, BuybackSalePreview } from './TransferBuybackCard';
-import { Newspaper, ArrowDownToLine, ArrowUpFromLine, Handshake, Zap, TrendingUp } from 'lucide-react';
-import { money, moneyIn, sellValue, buyoutPackage, loanEligible, loanFeeOf, activeLoans, loanOutFee, canLeaveSquad, squadDepartureRefusal, dealPackageValue, careerLeagueOf, contractLengthOptions, loanOutRefusal, shownNation, foreignRosterSlots, incomingBidRegistrationRefusal, buybackOptionsOf, buybackSaleTerms } from '@/lib/clubManager';
+import { ChevronDown, Newspaper, ArrowDownToLine, ArrowUpFromLine, Handshake, Zap, TrendingUp } from 'lucide-react';
+import { ForeignPlaces } from './ForeignPlaces';
+import { worldYear, money, moneyIn, sellValue, buyoutPackage, loanEligible, loanFeeOf, loanWageQuotes, loanPurchaseChoices, activeLoans, premierLoanQuota, loanOutFee, exchangeQuote, exchangeRefusal, squadDepartureRefusal, dealPackageValue, careerLeagueOf, contractLengthOptions, loanOutRefusal, shownNation, foreignRosterSlots, buyerSquadFull, incomingBidRegistrationRefusal, buybackOptionsOf, buybackSaleTerms } from '@/lib/clubManager';
 import type { CareerState, CMPlayer, MarketPlayer, TransferStatus, DealExtras } from '@/lib/clubManager';
-import { transferApproach, transferOfferCloseness, transferOfferVerdict } from '@/lib/clubManager';
+import { LoanExtensionCard } from './LoanExtensionCard';
+import { hasCesenaOption, hasHerthaOption, doorRefusal, joinedThisSeasonRefusal, squadPlacesUsed, januarySpotNotice, upcomingLoanReturns, afterTransferCost, signingShortfallPence, listedTransferAsk, transferApproach, transferOfferCloseness, transferOfferVerdict } from '@/lib/clubManager';
 /* Round 506: the deal desk. The screen reads the SAME verdict and the SAME
    meter the engine judges with, so what the bar says while you are typing and
    what happens when you press send can never disagree. */
 import {
   eligibleAskingTerms, longDealBonusFloor, longDealWageFloor, signingReleasePrice, signingWageTarget, termsCloseness,
-  termsVerdict, valuationLine, wageRoom, wageRoomLine, loanOutTermsFor,
+  termsVerdict, valuationLine, wageRoom, wageRoomLine, loanTermsFor, loanOutTermsFor,
 } from '@/lib/clubManagerDeals';
 import type { PersonalTerms } from '@/lib/clubManagerDeals';
-import { ROLE_INFO, ROLE_LADDER, negotiableLengths, wageBill, wageCapOf } from '@/lib/clubManager';
+import { ROLE_INFO, ROLE_LADDER, negotiableLengths, wageBill, wageCapOf, wageFor } from '@/lib/clubManager';
 import { CommitmentEstimate } from '@/components/club-manager/ContractLengthPicker';
 import type { SquadRole } from '@/lib/clubManager';
 import type { Position } from '@/types/game';
@@ -86,13 +101,13 @@ interface TransferScreenProps {
   career: CareerState;
   market: MarketPlayer[];
   /* Round 71: the market grew a brain. */
-  onNegotiate: (mp: MarketPlayer) => void;
+  onNegotiate: (mp: MarketPlayer, swapOnly?: boolean) => void;
   onOffer: (amount: number, extras?: DealExtras) => void;
   onWalk: () => void;
   onDismissNegotiation: () => void;
   onClause: (mp: MarketPlayer) => void;
-  onLoan: (mp: MarketPlayer) => void;
-  onAcceptBid: (playerId: string, structure?: 'buyback') => void;
+  onLoan: (mp: MarketPlayer, wageQuote?: string, purchaseQuote?: string) => void;
+  onAcceptBid: (playerId: string, structure?: BuybackChoice) => void;
   onRejectBid: (playerId: string) => void;
   onStartBuybackNegotiation?: (id: string) => void;
   /* Round 94: the transfer-status controls. */
@@ -103,6 +118,7 @@ interface TransferScreenProps {
   onCommitRecruitment?: RecruitmentCommit;
   /* Round 506: the personal terms table, and the two loan figures. */
   onProposeTerms: (terms: PersonalTerms) => void;
+  onExtendLoan?: (playerId: string, quote: string) => void;
   onBuyLoanee: (playerId: string) => void;
   onEndLoanEarly: (playerId: string) => void;
   /* Round 508: bring one of MY loans back early. */
@@ -128,7 +144,7 @@ const STATUS_META: Record<TransferStatus, { short: string; tint: string; blurb: 
   blocked: {
     short: 'Blocked',
     tint: 'bg-red-600 text-white border-red-600',
-    blurb: 'Not for sale. No bid will ever reach your desk.',
+    blurb: 'Turn down bids. Clubs can still meet a release clause.',
   },
 };
 
@@ -137,7 +153,7 @@ export function TransferScreen({
   career, market,
   onNegotiate, onOffer, onWalk, onDismissNegotiation, onClause, onLoan,
   onAcceptBid, onRejectBid, onStartBuybackNegotiation, onSetStatus, onCommitSale, onLoanOut,
-  onProposeTerms, onBuyLoanee, onEndLoanEarly, onRecallLoanee, onSignFreeAgent,
+  onProposeTerms, onBuyLoanee, onExtendLoan, onEndLoanEarly, onRecallLoanee, onSignFreeAgent,
   deskNote, onClearNote, onCommitLoanPlan, onCommitRecruitment, initialSearch, initialSell, onReviewArrivals,
 }: TransferScreenProps) {
   /* Round 514: the money symbol follows the start option. Shadowing the
@@ -147,6 +163,10 @@ export function TransferScreen({
   const [filter, setFilter] = useState<PosFilter>('ALL');
   const [query, setQuery] = useState(initialSearch?.query ?? '');
   const [freeSearch, setFreeSearch] = useState(initialSearch?.mode === 'free' ? initialSearch.query : '');
+  const [loansOnly, setLoansOnly] = useState(false);
+  const [purchaseQuotes, setPurchaseQuotes] = useState<Record<string, string>>({});
+  const [wageQuotes, setWageQuotes] = useState<Record<string, string>>({});
+  const [contractFilter, setContractFilter] = useState('all');
   const [marketPage, setMarketPage] = useState(0);
   const queryField = useRef<HTMLInputElement>(null);
   const [mode, setMode] = useState<'buy' | 'sell' | 'news' | 'free'>(initialSell ? 'sell' : initialSearch?.mode ?? 'buy');
@@ -192,13 +212,24 @@ export function TransferScreen({
   }, [deskNote]);
 
   const windowOpen = career.transferWindow !== null;
+  const marketDate = italianWindows(career) && windowOpen
+    ? career.transferWindow === 'summer' ? '31 Aug' : '31 Jan' : null;
   const noBidMessage = windowOpen && (career.windowWeeksLeft ?? 1) > 1
     ? 'No bid yet. Check again after your next match week.'
     : 'No bid yet. Clubs can bid again when the next window opens.';
   const neg = career.negotiation ?? null;
   const europeanPlaces = uclTransferOutlook(career);
   const bids = useMemo(() => career.incomingBids ?? [], [career.incomingBids]);
+  const expiredBids = useMemo(() => new Set(bids.filter(bid =>
+    !bid.clauseMet && buyerSquadFull(career, bid))), [career, bids]);
   const log = useMemo(() => career.transferLog ?? [], [career.transferLog]);
+  const [sellBackKey, setSellBackKey] = useState<string>();
+  const [sellBackError, setSellBackError] = useState<string>();
+  const sellBack = useMemo(() => onCommitSale ? sellBackQuote(career) : null, [career, onCommitSale]);
+  useEffect(() => {
+    if (!sellBack) { setSellBackKey(undefined); setSellBackError(undefined); }
+  }, [sellBack]);
+  const protectedFee = sellBack && sellBackKey === sellBack.key ? sellBack : null;
   const buybacks = useMemo(() => buybackOptionsOf(career), [career]);
   const openingBuyback = useRef<string | null>(null);
   const sellingWithBuyback = useRef<string | null>(null);
@@ -210,15 +241,12 @@ export function TransferScreen({
   }, [initialSell]);
   const openBuyerFinder = useRef<OpenBuyerFinder>(null);
   const saleContact = readSaleApproach(career);
+  const closed = lastClosedWindow(career);
   const [rulesSaveFailed, setRulesSaveFailed] = useState(false);
   const scheduled = recruitmentScheduled(career);
   const termsHeading = useRef<HTMLSpanElement>(null);
   const buybackTermsId = neg?.status === 'open' && neg.phase === 'terms' ? neg.buybackId : undefined;
   const revealBuyback = buybackTermsId !== undefined && openingBuyback.current === buybackTermsId;
-  const buybackTermsRef = useRevealScroll<HTMLDivElement>(buybackTermsId, { enabled: revealBuyback, skipFirst: false });
-  useLayoutEffect(() => {
-    if (revealBuyback) termsHeading.current?.focus({ preventScroll: true });
-  }, [buybackTermsId, revealBuyback]);
   useLayoutEffect(() => {
     if (!sellingWithBuyback.current || bids.some(b => b.playerId === sellingWithBuyback.current)) return;
     sellingWithBuyback.current = null;
@@ -230,15 +258,17 @@ export function TransferScreen({
     onStartBuybackNegotiation(id);
   });
 
-  /* Restore the submitted package when reopening an appearance or instalment offer. */
+  /* Restore submitted exchanges, appearance fees and instalments on reload. */
   const table = neg ? JSON.stringify([neg.player.club, neg.player.name]) : null;
   const [lastTable, setLastTable] = useState<string | null>(null);
   if (table !== lastTable) {
     setLastTable(table);
     const previous = neg?.lastExtras;
-    const saved = previous?.appearanceTrigger || previous?.guaranteedNextSummer ? previous : undefined;
+    const saved = previous?.appearanceTrigger || previous?.guaranteedNextSummer || previous?.swapId ? previous : undefined;
     setAddOn(saved?.addOn ?? 0);
-    setAddOnTiming(saved?.guaranteedNextSummer ? 'instalment' : saved?.appearanceTrigger ?? 'summer');
+    const schedule = saved?.guaranteedNextSummer && transferInstalmentPlan(saved.addOn, saved.secondSummer);
+    setAddOnTiming(schedule?.second ? {secondSummer: schedule.second}
+      : saved?.guaranteedNextSummer ? 'instalment' : saved?.appearanceTrigger ?? 'summer');
     setSellOnPct(saved?.sellOnPct ?? 0);
     setSwapId(saved?.swapId ?? null);
     setBid('');
@@ -262,6 +292,20 @@ export function TransferScreen({
       setDealMoment(neg && neg.status !== 'open' ? { status: neg.status, freshFrom: seenDeal.rows } : null);
     }
   }
+  // The negotiation sits above the results. Follow a new table or outcome,
+  // never a keystroke, an edited offer or a previously settled receipt.
+  const stageKey = negKey + '|' + (neg?.phase ?? 'fee');
+  const initialStage = useRef(initialSell || initialSearch ? stageKey : null);
+  const revealTable = revealBuyback || (initialStage.current !== stageKey && (neg?.status === 'open' || !!dealMoment));
+  useLayoutEffect(() => { if (initialStage.current !== stageKey) initialStage.current = null; }, [stageKey]);
+  const dealCard = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!revealTable || !dealCard.current) return;
+    termsHeading.current?.focus({ preventScroll: true });
+    // Smooth scrolling can be cancelled by WebKit restoring the market
+    // list after the button changes. Place the new sheet before paint.
+    revealChoice(dealCard.current, '[data-testid="cm-deal-card"]', 'instant');
+  }, [stageKey, revealTable]);
   const landed = dealMoment?.status === 'agreed';
   const stung = dealMoment !== null && dealMoment.status !== 'agreed';
 
@@ -269,11 +313,14 @@ export function TransferScreen({
      who went the other way has left the squad by now, so his id finds nobody;
      the settlement writes his OUT row straight after the arrival's IN row, and
      that row is where his name is read from. */
+  const agreedPlan = neg?.agreedExtras?.guaranteedNextSummer
+    ? transferInstalmentPlan(neg.agreedExtras.addOn, neg.agreedExtras.secondSummer) : null;
   const slipExtras: string[] = [];
   if (neg && neg.status === 'agreed' && neg.agreedExtras) {
     const x = neg.agreedExtras;
     if (x.addOn) {
-      if (x.guaranteedNextSummer) slipExtras.push(`plus ${money(x.addOn)} guaranteed next summer`);
+      if (agreedPlan?.second) slipExtras.push(`plus ${money(agreedPlan.first)} in season ${career.season + 1} and ${money(agreedPlan.second)} in season ${career.season + 2}`);
+      else if (x.guaranteedNextSummer) slipExtras.push(`plus ${money(x.addOn)} guaranteed next summer`);
       else if (x.appearanceTrigger) slipExtras.push(`plus ${money(x.addOn)} after ${x.appearanceTrigger} league appearances for ${career.clubName}`);
       else slipExtras.push(`plus ${money(x.addOn)} in add-ons`);
     }
@@ -286,6 +333,7 @@ export function TransferScreen({
       slipExtras.push(next && next.dir === 'out' && !next.loan
         ? `${next.name} going the other way`
         : 'one of yours going the other way');
+      if (next?.exchange?.cut) slipExtras.push(`${money(next.exchange.cut)} paid to ${next.exchange.club}`);
     }
   }
 
@@ -307,23 +355,32 @@ export function TransferScreen({
   /* Round 971 closing check: a past season files a man under the league his
      club played in THAT season (Hertha in the 2020-21 Bundesliga, not
      today's second tier), the same lookup the engine's suitors use. */
-  const marketLeagues = useMemo(() => {
-    const names = new Set<string>();
-    for (const m of market) names.add(careerLeagueOf({ clubName: m.club, eraId: career.eraId }).name);
-    return [...names].sort();
-  }, [market, career.eraId]);
+  const browsing = mode === 'buy' && windowOpen;
+  const returns = mode === 'buy' && (career.westHamReturns05 !== undefined || career.cesenaReturns10 !== undefined || career.februaryReturns15 !== undefined) ? upcomingLoanReturns(career) : [];
+  const sellingLeagues = useMemo(() => {
+    const names = new Map<string, string>();
+    if (browsing) for (const clubName of new Set(market.map(m => m.club))) {
+      names.set(clubName, careerLeagueOf({ clubName, eraId: career.eraId, leagueOverrides: career.leagueOverrides }).name);
+    }
+    return names;
+  }, [browsing, market, career.eraId, career.leagueOverrides]);
+  const contractRows = useMemo(() => browsing ? marketTerms(career, market) : new Map<MarketPlayer, MarketTerm>(),
+    [browsing, career, market]);
+  const summer = worldYear(career) + 1;
+  const marketLeagues = useMemo(() => [...new Set(sellingLeagues.values())].sort(), [sellingLeagues]);
 
   /* Round 194: every nationality actually present in THIS world's market,
      busiest first, so the dropdown never offers a nation with no players.
      Era markets automatically offer era nations only. */
   const marketNations = useMemo(() => {
+    if (!browsing) return [];
     const counts = new Map<string, number>();
     for (const m of market) {
       const nat = shownNation(career.eraId, m);
       if (nat) counts.set(nat, (counts.get(nat) ?? 0) + 1);
     }
     return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  }, [market, career.eraId]);
+  }, [browsing, market, career.eraId]);
 
   const maxAskTrimmed = maxAskText.trim();
   const maxAskInvalid = maxAskTrimmed !== ''
@@ -333,24 +390,53 @@ export function TransferScreen({
   const lookup = useMemo(() => clubPlayerSearch(query), [query]);
   const named = useMemo(() => lookup.active ? market.filter(p => lookup.matches(p.name, p.club)) : market,
     [market, lookup]);
+  const loansUsed = activeLoans(career);
+  const domesticLoans = premierLoanQuota(career);
+  const loanLimit = !domesticLoans && loansUsed >= 2;
+  const canEndLoan = career.squad.some(p => p.onLoan && (p.loanOptionFee != null || p.loanBreakFee != null));
+  // The rating sort can put hundreds of permanent-only players first.
+  // Check the same door as the signing action, before slicing any pages.
+  // Keep this separate from the search so typing doesn't repeat every check.
+  const loanPool = useMemo(() => {
+    if (!browsing || !loansOnly) return null;
+    if (loanLimit || squadPlacesUsed(career) >= 30) return new Set<MarketPlayer>();
+    return new Set(market.filter(m => !doorRefusal(career, m, 'loan')));
+  }, [browsing, loansOnly, loanLimit, career, market]);
+  const loanHint = useMemo(() => {
+    if (!loanPool || loanPool.size || loanLimit || squadPlacesUsed(career) >= 30) return null;
+    // A zero balance and a full squad have different remedies. Quote the
+    // cheapest otherwise legal loan, without changing the actual budget.
+    const funded = { ...career, budget: Infinity };
+    let lowest = Infinity;
+    for (const player of market) {
+      const fee = loanFeeOf(player);
+      if (fee < lowest && !doorRefusal(funded, player, 'loan')) lowest = fee;
+    }
+    return Number.isFinite(lowest) ? lowest : null;
+  }, [career, loanPool, loanLimit, market]);
   const filtered = useMemo(() => {
+    if (!browsing) return [];
     const age = AGE_BANDS.find(b => b.id === ageBand) ?? AGE_BANDS[0];
     const price = PRICE_BANDS.find(b => b.id === priceBand) ?? PRICE_BANDS[0];
     const list = named
+      .filter(m => !loanPool || loanPool.has(m))
+      .filter(m => contractFilter === 'all' || (contractFilter === 'known'
+        ? contractRows.has(m) : (contractRows.get(m)?.endYear ?? Infinity) <= summer + Number(contractFilter === 'two')))
       .filter(m => filter === 'ALL' || POS_GROUPS[filter].includes(m.position))
       .filter(m => posExact === 'any' || m.position === posExact)
       .filter(m => m.age >= age.lo && m.age <= age.hi)
-      .filter(m => leaguePick === 'any' || careerLeagueOf({ clubName: m.club, eraId: career.eraId }).name === leaguePick)
+      .filter(m => leaguePick === 'any' || sellingLeagues.get(m.club) === leaguePick)
       .filter(m => natPick === 'any' || shownNation(career.eraId, m) === natPick)
-      .map(player => ({ player, approach: transferApproach(career, player) }))
-      .filter(({ approach }) => approach.askingFee <= price.max && approach.askingFee <= maxAsk);
+      .map(player => ({ player, askingFee: loanPool ? loanFeeOf(player) : listedTransferAsk(player) }))
+      .filter(({ askingFee }) => askingFee <= price.max && askingFee <= maxAsk);
     const sorted = [...list];
     if (sortKey === 'rating') sorted.sort((a, b) => b.player.rating - a.player.rating);
-    else if (sortKey === 'value') sorted.sort((a, b) => (b.player.value ?? b.player.price) - (a.player.value ?? a.player.price));
+    else if (sortKey === 'value') sorted.sort((a, b) => loanPool ? b.askingFee - a.askingFee
+      : (b.player.value ?? b.player.price) - (a.player.value ?? a.player.price));
     else if (sortKey === 'young') sorted.sort((a, b) => a.player.age - b.player.age || b.player.rating - a.player.rating);
-    else sorted.sort((a, b) => a.approach.askingFee - b.approach.askingFee || b.player.rating - a.player.rating);
+    else sorted.sort((a, b) => a.askingFee - b.askingFee || b.player.rating - a.player.rating);
     return sorted;
-  }, [named, filter, posExact, ageBand, priceBand, maxAsk, leaguePick, natPick, sortKey, career]);
+  }, [browsing, named, contractRows, contractFilter, summer, loanPool, filter, posExact, ageBand, priceBand, maxAsk, leaguePick, natPick, sortKey, career.eraId, sellingLeagues]);
 
   const maxPage = Math.max(0, Math.ceil(filtered.length / MARKET_PAGE_SIZE) - 1);
   const page = Math.min(marketPage, maxPage);
@@ -363,14 +449,14 @@ export function TransferScreen({
   const records = useMemo(() => mode === 'buy' && missing && !ours.length && !away.length
     ? playerRecords(career, lookup) : null, [mode, missing, ours.length, away.length, career, lookup]);
   const resetFilters = () => {
-    setFilter('ALL'); setPosExact('any'); setAgeBand('any'); setPriceBand('any');
-    setMaxAskText(''); setLeaguePick('any'); setNatPick('any');
+    setContractFilter('all'); setLoansOnly(false); setFilter('ALL'); setPosExact('any'); setAgeBand('any'); setPriceBand('any');
+    setWageQuotes({}); setMaxAskText(''); setLeaguePick('any'); setNatPick('any');
     setMarketPage(0);
   };
   useLayoutEffect(() => {
     setMarketPage(0);
     if (marketList.current) marketList.current.scrollTop = 0;
-  }, [query, filter, posExact, ageBand, priceBand, maxAsk, leaguePick, natPick, sortKey]);
+  }, [query, loansOnly, filter, posExact, ageBand, priceBand, maxAsk, leaguePick, natPick, sortKey]);
   useLayoutEffect(() => {
     if (marketList.current) marketList.current.scrollTop = 0;
   }, [page]);
@@ -402,15 +488,16 @@ export function TransferScreen({
     if (newsPane.current) newsPane.current.scrollTop = 0;
   }, [newsCurrentPage, newsClub, newsSort, career.clubName]);
 
-  const loansUsed = activeLoans(career);
   const out = career.loanedOut ?? [];
 
   /* Round 161: the structure travels with every offer button. */
+  const schedule = typeof addOnTiming === 'object' || addOnTiming === 'instalment'
+    ? transferInstalmentPlan(addOn, typeof addOnTiming === 'object' ? addOnTiming.secondSummer : undefined) : null;
   const dealExtras: DealExtras | undefined =
     addOn > 0 || sellOnPct > 0 || swapId
       ? { addOn: addOn || undefined, sellOnPct: sellOnPct || undefined, swapId: swapId ?? undefined,
           ...(addOn && typeof addOnTiming === 'number' ? { appearanceTrigger: addOnTiming } : {}),
-          ...(addOn && addOnTiming === 'instalment' ? { guaranteedNextSummer: true as const } : {}) }
+          ...(schedule ? { guaranteedNextSummer: true as const, ...(schedule.second && { secondSummer: schedule.second }) } : {}) }
       : undefined;
   const structureBonus = neg && neg.status === 'open'
     ? dealPackageValue(career, neg.theirAsk, 0, dealExtras)
@@ -445,13 +532,25 @@ export function TransferScreen({
   const behindRival = !!neg && neg.status === 'open' && neg.phase !== 'terms'
     && !!neg.rivalBidder && neg.rivalOffer !== null && typedBid > 0
     && typedPackage <= neg.rivalOffer;
-  const bidTooBig = typedBid > career.budget;
+  const full = squadPlacesUsed(career) >= 30;
+  const chosenId = neg?.phase === 'terms' ? neg.agreedExtras?.swapId : swapId;
+  const outgoing = chosenId ? career.squad.find(player => player.id === chosenId) : null;
+  const quote = outgoing && exchangeQuote(outgoing);
+  const cut = quote?.cut ?? 0;
+  const needsSwap = (full || !!chosenId) && !quote;
+  const swapLine = quote && outgoing && <p className="text-xs text-foreground break-words" role="status">
+    {outgoing.name} counts for <strong>{money(quote.value)}</strong> towards the deal. You get no cash back.
+    {cut > 0 && <> Set aside <strong>{money(cut)}</strong> for {quote.club}’s {quote.pct}% sell-on.</>}
+  </p>;
+  const bidTooBig = signingShortfallPence(career, typedBid, cut) > 0;
   const previewCash = typedBid || Math.round(closingBid * 10) / 10;
 
   /* Round 506: what his side would say to the sheet on the table right now. */
   const minimumLongBonus = want && terms ? longDealBonusFloor(want, terms.years) : 0;
   const minimumLongWage = want && terms ? longDealWageFloor(want, terms) : 0;
-  const shortfall = terms && terms.bonus < minimumLongBonus ? 'Raise the signing bonus'
+  const missingPence = (protectedFee || career.exactTransferCosts === 1 || cut > 0) && neg?.phase === 'terms' && terms
+    ? signingShortfallPence(career, (protectedFee?.fee ?? neg.agreedFee ?? 0) + cut, terms.bonus) : 0;
+  const shortfall = missingPence > 0 ? 'Over budget' : terms && terms.bonus < minimumLongBonus ? 'Raise the signing bonus'
     : terms && terms.wage < minimumLongWage ? 'Raise the weekly wage' : null;
   const termsClose = want && terms && !shortfall ? termsCloseness(want, terms) : 0;
   /* Round 506: the two tables must speak one language. The first draft of this
@@ -461,7 +560,7 @@ export function TransferScreen({
      computes exactly that. The browser walk found it. */
   const termsSay = want && terms && !shortfall ? termsVerdict(want, terms) : 'counter';
   const signOnRoom = neg?.phase === 'terms'
-    ? Math.round((career.budget - (neg.agreedFee ?? 0)) * 10) / 10
+    ? Math.round((career.budget - (protectedFee?.fee ?? neg.agreedFee ?? 0) - cut) * 10) / 10
     : 0;
   /* Round 507 fix: falling back to a cap of 0 was this file inventing a breach.
      wageCap is optional and is only filled by ensureContracts, which loadCareer
@@ -469,15 +568,17 @@ export function TransferScreen({
      and every wage read as over the ceiling. Every other reader in the repo
      falls back to wageCapFrom(bill), and so does this one now. */
   const bill = Math.round(wageBill(career));
-  const room = terms ? wageRoom(bill, wageCapOf(career, bill), terms.wage) : null;
+  const cap = wageCapOf(career, bill);
+  const room = terms ? wageRoom(bill, cap, terms.wage) : null;
   const roomLine = room ? wageRoomLine(room) : '';
 
   const offerBtn = (label: string, amount: number, tone: 'safe' | 'risky' | 'close' = 'safe') => (
     <button
       key={label}
+      disabled={needsSwap || (cut > 0 && signingShortfallPence(career, Math.round(amount * 10) / 10, cut) > 0)}
       onClick={() => onOffer(Math.round(amount * 10) / 10, dealExtras)}
       className={cn(
-        'px-2.5 py-1.5 rounded-lg text-[10px] font-bold border transition-all',
+        'min-h-11 px-2.5 py-1.5 rounded-lg text-[10px] font-bold border transition-all disabled:opacity-50',
         tone === 'close' && 'bg-primary text-primary-foreground border-primary hover:opacity-90',
         tone === 'safe' && 'bg-card border-border text-foreground hover:border-primary',
         tone === 'risky' && 'bg-card border-yellow-500/40 text-yellow-400 hover:border-yellow-400',
@@ -488,10 +589,10 @@ export function TransferScreen({
   );
 
   const swapPool = useMemo(
-    () => career.squad
-      .filter(p => canLeaveSquad(career, p))
-      .sort((a, b) => sellValue(b) - sellValue(a)),
-    [career],
+    () => neg?.status === 'open' && neg.phase !== 'terms' ? career.squad
+      .filter(p => !exchangeRefusal(career, neg.player, p))
+      .sort((a, b) => sellValue(b) - sellValue(a)) : [],
+    [career, neg],
   );
 
   if (shortlist !== false && onCommitRecruitment) {
@@ -506,7 +607,10 @@ export function TransferScreen({
       });
     };
     return <Suspense fallback={<div className="space-y-2"><p role="status">Opening shortlist...</p><button className="min-h-11 min-w-11 px-3 rounded-lg border" onClick={close}>Back</button></div>}>
-      <RecruitmentBoard career={career} market={market} initial={shortlist || undefined} onCommit={onCommitRecruitment} onBack={close} onFind={player => {
+      <RecruitmentBoard career={career} market={market} initial={shortlist || undefined} onCommit={onCommitRecruitment} onBack={close}
+        onFree={onSignFreeAgent && (name => {
+          setMode('free'); setFreeSearch(name); marketPlace.current = null; setShortlist(false);
+        })} onFind={player => {
         setMode('buy'); resetFilters(); setQuery(player.name);
         marketPlace.current = null;
         close();
@@ -518,7 +622,8 @@ export function TransferScreen({
     <div className="space-y-4">
       {/* Window status + budget */}
       <div className={cn(
-        'rounded-xl border p-3 flex items-center justify-between',
+        'rounded-xl border p-3 items-center',
+        domesticLoans ? 'grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2' : 'flex justify-between',
         windowOpen ? 'border-primary/40 bg-primary/10' : 'border-border bg-card',
       )}>
         <div>
@@ -529,25 +634,26 @@ export function TransferScreen({
           </div>
           <div className="text-[10px] text-muted-foreground">
             {windowOpen
-              ? `${(career.windowWeeksLeft ?? 1) <= 1 ? 'DEADLINE: shuts after your next match' : `${career.windowWeeksLeft} match weeks until the deadline`} · offers can arrive any week · loans used ${loansUsed}/2`
+              ? `${marketDate ? career.calendar[career.week]?.marketClose ? `Deadline day · ${marketDate} · Finish deals before closing` : `Open through ${marketDate}` : (career.windowWeeksLeft ?? 1) <= 1 ? 'DEADLINE: shuts after your next match' : `${career.windowWeeksLeft} match weeks until the deadline`} · offers can arrive any week${domesticLoans ? '' : loansUsed > 2 ? ` · ${loansUsed} existing loans` : ` · loans used ${loansUsed}/2`}`
               : 'Reopens in January / next summer · open Free agents here to sign without a window'}
           </div>
-          {foreignSlots && (
-            <p className="text-[10px] text-muted-foreground">
-              Foreign player slots {foreignSlots.used}/{foreignSlots.limit} · Club Manager rule
-            </p>
-          )}
         </div>
         <div className="text-right">
           <div className="text-[10px] text-muted-foreground uppercase tracking-wider">Budget</div>
           <div className="text-lg font-bold font-display text-gold">{money(career.budget)}</div>
         </div>
+        {domesticLoans && (
+          <p data-domestic-loans aria-live="polite" className="col-span-2 border-t border-border pt-2 text-xs font-medium leading-5 text-foreground tabular-nums">
+            {`Domestic loans ${domesticLoans.active.length}/2 now, ${domesticLoans.total}/4 this season`}
+          </p>
+        )}
       </div>
 
+      {foreignSlots && <ForeignPlaces career={career} slots={foreignSlots} />}
       {/* Round 71: live negotiation table */}
       {europeanPlaces && (mode === 'buy' || mode === 'free' || neg?.status === 'open') && <p className="rounded-lg border border-border p-2 text-xs">{europeanPlaces} Manage places in Cups, Champions League.</p>}
       {neg && (
-        <div ref={buybackTermsRef} className={cn(
+        <div ref={dealCard} className={cn(
           'rounded-xl border p-3',
           neg.status === 'agreed' ? 'border-emerald-500/50 bg-emerald-500/10'
             : neg.status === 'open' ? 'border-gold/50 bg-gold/5'
@@ -566,7 +672,7 @@ export function TransferScreen({
                   left edge, so at 1.6 scale it stays inside the card on a 320
                   phone whatever the length of the name beside it. */}
               <span>
-                <span ref={termsHeading} tabIndex={buybackTermsId ? -1 : undefined}
+                <span ref={termsHeading} tabIndex={-1}
                   data-testid="cm-deal-status" className={cn('inline-block origin-left', landed && 'cm-slam')}>
                   {neg.status === 'open'
                     ? (neg.phase === 'terms' ? 'Personal terms' : 'Negotiating')
@@ -630,7 +736,11 @@ export function TransferScreen({
                     <button
                       key={a}
                       aria-pressed={addOn === a}
-                      onClick={() => { setAddOn(a); if (!a) setAddOnTiming('summer'); }}
+                      onClick={() => {
+                        setAddOn(a);
+                        if (!a) setAddOnTiming('summer');
+                        else if (typeof addOnTiming === 'object' && a !== addOn) setAddOnTiming({secondSummer: a / 2});
+                      }}
                       className={cn('min-h-11 min-w-11 px-2 py-0.5 rounded text-xs font-bold border transition-all',
                         addOn === a ? 'bg-primary/15 border-primary text-primary' : 'border-border text-muted-foreground hover:border-primary/50')}
                     >
@@ -641,8 +751,10 @@ export function TransferScreen({
                 {addOn > 0 && <AppearanceFeeOffer career={career} amount={addOn} timing={addOnTiming}
                   cash={previewCash} offerLabel={typedBid ? 'Your bid' : closingLabel}
                   onChange={setAddOnTiming} />}
-                {addOn > 0 && addOnTiming === 'instalment' && (!bid.trim() || typedBid > 0) && previewCash > 0 && previewCash <= career.budget && (
-                  <SummerBudgetForecast career={career} offer={{ cashNow: previewCash, guaranteedNextSummer: addOn }} />
+                {schedule && (!bid.trim() || typedBid > 0) && previewCash > 0 && previewCash + cut <= career.budget && (
+                  <SummerBudgetForecast career={cut ? { ...career, budget: afterTransferCost(career, cut) } : career}
+                    offer={{ cashNow: previewCash, guaranteedNextSummer: schedule.first,
+                    ...(schedule.second && { secondSummer: schedule.second }) }} />
                 )}
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <span className="text-[9px] text-muted-foreground uppercase tracking-wider w-14 shrink-0">Sell-on</span>
@@ -659,18 +771,22 @@ export function TransferScreen({
                 </div>
                 <div className="flex items-center gap-1.5">
                   <span className="text-[9px] text-muted-foreground uppercase tracking-wider w-14 shrink-0">Swap</span>
-                  <select
+                  <ClubSelect
                     value={swapId ?? ''}
                     onChange={e => setSwapId(e.target.value || null)}
-                    className="flex-1 bg-secondary border border-border rounded px-1.5 py-1 text-[10px] text-foreground"
+                    inline
                     aria-label="Part exchange player"
                   >
-                    <option value="">No part exchange</option>
+                    <option value="">{full ? 'Choose a player' : 'No part exchange'}</option>
                     {swapPool.map(p => (
-                      <option key={p.id} value={p.id}>{p.name} ({p.rating}, {money(sellValue(p))})</option>
+                      <option key={p.id} value={p.id}>{p.name} ({p.rating}, {money(exchangeQuote(p)!.value)})</option>
                     ))}
-                  </select>
+                  </ClubSelect>
                 </div>
+                {needsSwap && <p role="status" className="text-xs text-yellow-400">
+                  {swapPool.length ? 'Pick a player to swap before you bid.' : 'No eligible swap. Make room in your squad first.'}
+                </p>}
+                {swapLine}
                 {structureBonus > 0 && (
                   <div className="text-[9px] text-muted-foreground">
                     The seller values these extras at <span className="text-gold font-bold">{money(structureBonus)}</span> on top of your cash offer.
@@ -694,7 +810,7 @@ export function TransferScreen({
                       : typedVerdict === 'walkout' ? 'text-red-400'
                       : typedVerdict === 'insulted' ? 'text-yellow-400' : 'text-foreground',
                   )}>
-                    {typedBid <= 0 ? 'Name your price'
+                    {needsSwap ? 'Pick a player' : bidTooBig ? 'Over budget' : typedBid <= 0 ? 'Name your price'
                       : behindRival ? `${neg.rivalBidder} are still ahead`
                       : typedVerdict === 'agreed' ? 'They will take this'
                       : typedVerdict === 'walkout' ? 'They will end the talks'
@@ -729,9 +845,9 @@ export function TransferScreen({
                   <span className="text-[9px] text-muted-foreground">m</span>
                   <button
                     onClick={() => { onOffer(typedBid, dealExtras); setBid(''); }}
-                    disabled={typedBid <= 0 || bidTooBig}
+                    disabled={typedBid <= 0 || bidTooBig || needsSwap}
                     className={cn('px-2.5 py-1.5 rounded-lg text-[10px] font-bold border transition-all',
-                      typedBid > 0 && !bidTooBig
+                      typedBid > 0 && !bidTooBig && !needsSwap
                         ? 'bg-primary text-primary-foreground border-primary hover:opacity-90'
                         : 'bg-card border-border text-muted-foreground opacity-50 cursor-not-allowed')}
                   >
@@ -740,7 +856,7 @@ export function TransferScreen({
                 </div>
                 {bidTooBig && (
                   <div className="text-[9px] text-red-400">
-                    That is more than the {money(career.budget)} you have.
+                    {cut ? `You have ${money(Math.max(0, career.budget - cut))} left to bid after the sell-on.` : `That is more than the ${money(career.budget)} you have.`}
                   </div>
                 )}
               </div>
@@ -775,16 +891,31 @@ export function TransferScreen({
                 {money(neg.agreedFee ?? 0)} transfer fee at signing. {money(neg.agreedExtras.addOn ?? 0)} more if {neg.player.name} makes {neg.agreedExtras.appearanceTrigger} league appearances for {career.clubName}.
                 {' '}Maximum transfer fee {money((neg.agreedFee ?? 0) + (neg.agreedExtras.addOn ?? 0))}. His signing bonus and wages are separate.
               </p>}
-              {neg.agreedExtras?.guaranteedNextSummer && typeof neg.agreedExtras.addOn === 'number' && typeof neg.agreedFee === 'number' && <p className="mb-2 rounded-md border border-border p-2 text-xs">
-                {money(neg.agreedFee)} at signing and {money(neg.agreedExtras.addOn)} due to {neg.player.club} at the start of season {career.season + 1}.
-                {' '}Guaranteed transfer fee totals {money(neg.agreedFee + neg.agreedExtras.addOn)}. Wages and the signing bonus are separate.
+              {swapLine}
+              {agreedPlan && typeof neg.agreedFee === 'number' && <p className="mb-2 rounded-md border border-border p-2 text-xs">
+                {money(neg.agreedFee)} at signing and {money(agreedPlan.first)} due to {neg.player.club} at the start of season {career.season + 1}.
+                {!!agreedPlan.second && <> Another {money(agreedPlan.second)} is due at the start of season {career.season + 2}.</>}
+                {' '}Guaranteed transfer fee totals {money(neg.agreedFee + agreedPlan.amount)}. Wages and the signing bonus are separate.
               </p>}
               <div className="flex items-center gap-3 text-[11px] mb-1.5">
-                <span className="text-foreground">Fee agreed: <span className="font-bold text-gold">{money(neg.agreedFee ?? 0)}</span></span>
+                <span className="text-foreground">Fee agreed: <span className="font-bold text-gold">{money(protectedFee?.fee ?? neg.agreedFee ?? 0)}</span></span>
                 <span className="text-muted-foreground ml-auto" title="Rounds his agent will keep talking.">
                   {'●'.repeat(Math.max(0, neg.terms?.patience ?? 0))}{'○'.repeat(Math.max(0, 3 - (neg.terms?.patience ?? 0)))}
                 </span>
               </div>
+
+              {sellBack && <div className="mb-3 rounded-lg border border-border bg-card p-2 text-xs [overflow-wrap:anywhere]" data-cm-sell-back-quote>
+                <label className="flex min-h-11 cursor-pointer items-center gap-2 font-bold">
+                  <input type="checkbox" className="size-5 shrink-0 accent-primary" checked={!!protectedFee}
+                    onChange={e => { setSellBackKey(e.target.checked ? sellBack.key : undefined); setSellBackError(undefined); }} />
+                  Add a sell-back for {money(sellBack.premium)}
+                </label>
+                <p>Sell him back to {sellBack.seller} for {money(sellBack.price)} in the summer of season {sellBack.season}. You decide.</p>
+                <p className="mt-1 text-muted-foreground">The extra fee is non-refundable. He has to agree, and {sellBack.seller} need room and funds.</p>
+                {!sellBack.willing && <p className="mt-1 font-semibold text-gold">He wouldn’t go back right now.</p>}
+                {protectedFee && <p className="mt-2 font-bold" aria-live="polite">Due if he signs, including bonus · {money(protectedFee.fee + terms.bonus)}</p>}
+                {sellBackError === sellBack.key && <p className="mt-1 text-red-400" role="alert">We couldn’t save this offer. Check the latest terms and your budget.</p>}
+              </div>}
 
               <div className="rounded-lg border border-border/60 bg-background/40 p-2 mb-2 space-y-2">
                 <div className="flex items-center justify-between gap-2">
@@ -795,7 +926,7 @@ export function TransferScreen({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[9px] text-muted-foreground uppercase tracking-wider w-14 shrink-0">Length</span>
+                  <span className="text-[11px] text-muted-foreground w-14 shrink-0">Length</span>
                   {termLengths.map(y => (
                     <button
                       key={y}
@@ -804,7 +935,7 @@ export function TransferScreen({
                         const bonus = minimumLongBonus > 0 && terms.bonus === minimumLongBonus ? want.bonus : terms.bonus;
                         setTerms({ ...terms, years: y, bonus: Math.max(bonus, longDealBonusFloor(want, y)) });
                       }}
-                      className={cn('min-h-10 min-w-10 px-2 py-0.5 rounded text-xs font-bold border transition-all',
+                      className={cn('min-h-11 min-w-11 px-2 py-0.5 rounded text-xs font-bold border transition-all',
                         terms.years === y ? 'bg-primary/15 border-primary text-primary' : 'border-border text-muted-foreground hover:border-primary/50')}
                     >
                       {y}y
@@ -813,7 +944,7 @@ export function TransferScreen({
                 </div>
 
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[9px] text-muted-foreground uppercase tracking-wider w-14 shrink-0">Wage</span>
+                  <span className="text-[11px] text-muted-foreground w-14 shrink-0">Wage</span>
                   <Input
                     type="number"
                     inputMode="numeric"
@@ -828,22 +959,22 @@ export function TransferScreen({
                     }}
                     onBlur={() => setWageText(String(terms.wage))}
                     aria-label="Weekly wage in thousands"
-                    className="h-7 flex-1 text-[11px]"
+                    className="h-11 min-w-0 flex-1 text-base md:text-sm"
                   />
                   <span className="text-[9px] text-muted-foreground">k/w</span>
                 </div>
 
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[9px] text-muted-foreground uppercase tracking-wider w-14 shrink-0">Signing on</span>
+                  <span className="text-[11px] text-muted-foreground w-14 shrink-0">Signing on</span>
                   <Input
                     type="number"
                     inputMode="decimal"
                     min={0}
-                    step={0.5}
+                    step={0.1}
                     value={terms.bonus}
                     onChange={e => setTerms({ ...terms, bonus: Math.max(0, Math.round((parseFloat(e.target.value) || 0) * 10) / 10) })}
                     aria-label="Signing bonus in millions"
-                    className="h-7 flex-1 text-[11px]"
+                    className="h-11 min-w-0 flex-1 text-base md:text-sm"
                   />
                   <span className="text-[9px] text-muted-foreground">m</span>
                 </div>
@@ -868,14 +999,14 @@ export function TransferScreen({
                 </div>}
 
                 <div className="flex items-start gap-1.5 flex-wrap">
-                  <span className="text-[9px] text-muted-foreground uppercase tracking-wider w-14 shrink-0 pt-0.5">Role</span>
+                  <span className="text-[11px] text-muted-foreground w-14 shrink-0 pt-0.5">Role</span>
                   <div className="flex flex-wrap gap-1 flex-1">
                     {(ROLE_LADDER as SquadRole[]).map(r => (
                       <button
                         key={r}
                         onClick={() => setTerms({ ...terms, role: r })}
                         title={ROLE_INFO[r].promise}
-                        className={cn('px-2 py-0.5 rounded text-[9px] font-bold border transition-all',
+                        className={cn('min-h-11 min-w-11 px-2 py-1 rounded text-xs font-bold border transition-all',
                           terms.role === r ? 'bg-primary/15 border-primary text-primary' : 'border-border text-muted-foreground hover:border-primary/50')}
                       >
                         {ROLE_INFO[r].emoji} {ROLE_INFO[r].label}
@@ -887,7 +1018,12 @@ export function TransferScreen({
                   {ROLE_INFO[terms.role].promise} Going back on it later costs you six weeks of his wage a rung.
                 </div>
 
-                {terms.bonus > signOnRoom && (
+                {missingPence > 0 && (
+                  <p role="status" className="text-xs text-red-400">
+                    You&apos;re {currencySymbol(career)}{(missingPence / 100).toLocaleString('en-GB', { maximumFractionDigits: 2 })} short for the fee{cut > 0 && ', sell-on'} and bonus.
+                  </p>
+                )}
+                {!protectedFee && career.exactTransferCosts !== 1 && !cut && terms.bonus > signOnRoom && (
                   <div className="text-[9px] text-red-400">
                     The fee and this bonus come to more than the budget. You have {money(Math.max(0, signOnRoom))} left after the fee.
                   </div>
@@ -921,9 +1057,14 @@ export function TransferScreen({
 
               <div className="flex flex-wrap gap-1.5">
                 <button
-                  onClick={() => onProposeTerms(terms)}
+                  onClick={() => {
+                    if (!protectedFee) return onProposeTerms(terms);
+                    const ok = onCommitSale?.(now => now === career ? offerTermsWithSellBack(now, terms, protectedFee.key) : null);
+                    setSellBackError(ok ? undefined : protectedFee.key);
+                    if (ok && termsSay === 'agreed') setSellBackKey(undefined);
+                  }}
                   disabled={!!shortfall || !termLengths.includes(terms.years)}
-                  className="px-2.5 py-1.5 rounded-lg text-[10px] font-bold bg-primary text-primary-foreground border border-primary hover:opacity-90 transition-all disabled:opacity-40"
+                  className="min-h-11 px-2.5 py-2 rounded-lg text-xs font-bold bg-primary text-primary-foreground border border-primary hover:opacity-90 transition-all disabled:opacity-40"
                 >
                   Put it to him
                 </button>
@@ -935,13 +1076,13 @@ export function TransferScreen({
                      was proposed and signed at his figure: the screen said 80k
                      and the contract said 120k. */
                   onClick={() => { setTerms({ ...want }); setWageText(String(want.wage)); }}
-                  className="px-2.5 py-1.5 rounded-lg text-[10px] font-bold border border-border bg-card text-foreground hover:border-primary transition-all"
+                  className="min-h-11 px-2.5 py-2 rounded-lg text-xs font-bold border border-border bg-card text-foreground hover:border-primary transition-all"
                 >
                   Give him what he wants
                 </button>
                 <button
                   onClick={onWalk}
-                  className="px-2.5 py-1.5 rounded-lg text-[10px] font-bold border border-border bg-card text-muted-foreground hover:text-foreground transition-all"
+                  className="min-h-11 px-2.5 py-2 rounded-lg text-xs font-bold border border-border bg-card text-muted-foreground hover:text-foreground transition-all"
                 >
                   Walk away
                 </button>
@@ -984,11 +1125,12 @@ export function TransferScreen({
       )}
 
       <BuybackOptionsCard options={buybacks} money={money} onTalk={openBuyback} />
+      {onCommitSale && <SellBackDesk career={career} commit={onCommitSale} />}
 
       {onCommitRecruitment && <button data-cm-shortlist-open className="min-h-11 min-w-11 w-full rounded-lg border border-border px-3 text-sm font-bold" onClick={e => { shortlistOpener.current = e.currentTarget; marketPlace.current = null; setShortlist(null); }}>Shortlist</button>}
 
       {/* Mode toggle */}
-      <div className={cn('grid gap-1.5', onSignFreeAgent ? 'grid-cols-2 sm:grid-cols-4 [&>button]:min-h-11' : 'grid-cols-3')}>
+      <div role="group" aria-label="Transfer sections" className={cn('grid gap-1.5', onSignFreeAgent ? 'grid-cols-2 sm:grid-cols-4 [&>button]:min-h-11' : 'grid-cols-3')}>
         <button
           onClick={() => setMode('buy')}
           className={cn('rounded-lg border py-2 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all',
@@ -1025,8 +1167,65 @@ export function TransferScreen({
         </button>
       </div>
 
+      {onExtendLoan && (mode === 'buy' || mode === 'sell') && (
+        <LoanExtensionCard key={mode} career={career} onRequest={onExtendLoan} />
+      )}
+
+      {mode === 'buy' && <LoanPermit career={career} />}
+      {returns.length > 0 && (
+        <section aria-label="Loan returns" className="space-y-2 rounded-xl border border-border bg-card p-3 text-xs">
+          <h3 className="font-semibold">Loan returns</h3>
+          <ul className="divide-y divide-border">
+            {returns.map(loan => {
+              const home = loan.parent === career.clubName;
+              const pending = !home && !career.squad.some(p => p.name === loan.name && p.openingLoan);
+              return (
+                <li key={loan.name} className="flex items-baseline gap-3 py-2">
+                  <time dateTime={loan.endDate} className="w-12 shrink-0 font-medium tabular-nums">
+                    {new Date(loan.endDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })}
+                  </time>
+                  <div className="min-w-0">
+                    <span className="font-medium">{loan.name}</span>
+                    <p className="text-muted-foreground">{home ? 'Back from ' + loan.club : 'Returns to ' + loan.parent}</p>
+                    {pending && <p className="mt-1 text-gold">{januarySpotNotice(career)}</p>}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          {career.squad.length >= 30 && (
+            <p className="leading-relaxed text-muted-foreground">
+              {returns.some(l => l.parent === career.clubName)
+                ? 'Players can come back to a full squad. Get below 30 before you sign someone.'
+                : 'You have ' + career.squad.length + ' players. You can sign someone once you’re below 30.'}
+            </p>
+          )}
+        </section>
+      )}
+
       {mode === 'buy' && (windowOpen ? (
         <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" aria-pressed={loansOnly} onClick={() => { setWageQuotes({}); setLoansOnly(value => !value); }}
+              className={cn('min-h-11 rounded-lg border px-3 text-xs font-bold', loansOnly
+                ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-card text-foreground')}>
+              Loans only
+            </button>
+            <p role="status" className="min-w-[9rem] flex-1 text-xs leading-relaxed text-muted-foreground">
+              {loanLimit
+                ? canEndLoan ? 'No loan spots left. Open Sell to check buy options and early returns.'
+                  : 'No loan spots left. Wait until fewer than two players are on loan here.'
+                : squadPlacesUsed(career) >= 30 ? januarySpotNotice(career) ?? 'Your squad is full. Make room before borrowing a player.'
+                : loanHint !== null ? `You have ${money(career.budget)}. The cheapest available loan costs ${money(loanHint)}.`
+                : domesticLoans && domesticLoans.total >= 4 ? 'All four domestic loans used. Try clubs outside the English leagues.'
+                : domesticLoans && domesticLoans.active.length >= 2 ? 'Both domestic spots are taken. You can still look abroad.'
+                : domesticLoans && domesticLoans.active.length === 1 ? 'One domestic spot left. Try a different club for your next loan.'
+                : career.managerLoanSquads === 1 && loansOnly ? 'Pick your share of the weekly wage. Pay less each week for a higher fee up front.'
+                : career.managerLoanSquads === 1 ? 'Turn on Loans only to see who’s available and split wages.'
+                : loansOnly ? 'Select a loan fee to borrow a player for the rest of the season.'
+                : 'See who you can borrow, including players further down the list.'}
+            </p>
+          </div>
           <div className="flex gap-1.5 flex-wrap items-center">
             {(['ALL', 'GK', 'DEF', 'MID', 'ATT'] as PosFilter[]).map(f => (
               <button
@@ -1040,46 +1239,42 @@ export function TransferScreen({
             ))}
             {/* Round 161: exact positions, "not just attack but left and
                 right wing and such". Picking one overrides the group chip. */}
-            <select
+            <ClubSelect
               value={posExact}
               onChange={e => { setPosExact(e.target.value as 'any' | Position); if (e.target.value !== 'any') setFilter('ALL'); }}
-              className="min-h-11 min-w-0 bg-card border border-border rounded-full px-2 py-1 text-xs font-bold text-foreground"
+              pill
               aria-label="Exact position"
             >
               <option value="any">Exact position…</option>
               {EXACT_POSITIONS.map(p => <option key={p} value={p}>{p}</option>)}
-            </select>
+            </ClubSelect>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
-            <select
+            <ClubSelect
               value={ageBand}
               onChange={e => setAgeBand(e.target.value as (typeof AGE_BANDS)[number]['id'])}
-              className="min-h-11 min-w-0 bg-card border border-border rounded-lg px-2 py-1.5 text-xs font-bold text-foreground"
               aria-label="Age range"
             >
               {AGE_BANDS.map(b => <option key={b.id} value={b.id}>{b.label}</option>)}
-            </select>
-            <select
+            </ClubSelect>
+            <ClubSelect
               value={priceBand}
               onChange={e => { setPriceBand(e.target.value as (typeof PRICE_BANDS)[number]['id']); setMaxAskText(''); }}
-              className="min-h-11 min-w-0 bg-card border border-border rounded-lg px-2 py-1.5 text-xs font-bold text-foreground"
               aria-label="Price range"
             >
               {PRICE_BANDS.map(b => <option key={b.id} value={b.id}>{b.label}</option>)}
-            </select>
-            <select
+            </ClubSelect>
+            <ClubSelect
               value={leaguePick}
               onChange={e => setLeaguePick(e.target.value)}
-              className="min-h-11 min-w-0 bg-card border border-border rounded-lg px-2 py-1.5 text-xs font-bold text-foreground"
               aria-label="Selling league"
             >
               <option value="any">Any league</option>
               {marketLeagues.map(l => <option key={l} value={l}>{l}</option>)}
-            </select>
-            <select
+            </ClubSelect>
+            <ClubSelect
               value={natPick}
               onChange={e => setNatPick(e.target.value)}
-              className="min-h-11 min-w-0 bg-card border border-border rounded-lg px-2 py-1.5 text-xs font-bold text-foreground"
               aria-label="Nationality"
               data-nat-filter
             >
@@ -1091,22 +1286,29 @@ export function TransferScreen({
                   {g.items.map(([nat, n]) => <option key={nat} value={nat}>{nat} ({n})</option>)}
                 </optgroup>
               ))}
-            </select>
-            <select
+            </ClubSelect>
+            {(contractRows.size > 0 || contractFilter !== 'all') && <ClubSelect
+              aria-label="Contract ending" value={contractFilter}
+              onChange={e => { setContractFilter(e.target.value); setMarketPage(0); }}>
+              <option value="all">All contracts</option>
+              <option value="last">Final year</option>
+              <option value="two">Last 2 years</option>
+              <option value="known">Known terms</option>
+            </ClubSelect>}
+            <ClubSelect
               value={sortKey}
               onChange={e => setSortKey(e.target.value as SortKey)}
-              className="min-h-11 min-w-0 bg-card border border-border rounded-lg px-2 py-1.5 text-xs font-bold text-foreground"
               aria-label="Sort players"
             >
               <option value="rating">Best first</option>
               <option value="value">Priciest first</option>
               <option value="young">Youngest first</option>
               <option value="cheap">Cheapest first</option>
-            </select>
+            </ClubSelect>
           </div>
           <div>
             <label htmlFor="cm-market-max-ask" className="block text-xs font-bold text-foreground mb-1">
-              Maximum asking price ({currencySymbol(career)}m)
+              {loansOnly ? 'Maximum loan fee' : 'Maximum asking price'} ({currencySymbol(career)}m)
             </label>
             <Input
               id="cm-market-max-ask"
@@ -1116,7 +1318,7 @@ export function TransferScreen({
               onChange={e => { setMaxAskText(e.target.value); setPriceBand('any'); }}
               aria-invalid={maxAskInvalid || undefined}
               aria-describedby="cm-market-max-ask-note"
-              placeholder="Any asking price"
+              placeholder={loansOnly ? 'Any loan fee' : 'Any asking price'}
               className="min-h-11 bg-card border-border text-base"
             />
             <p id="cm-market-max-ask-note" className="min-h-4 text-xs text-muted-foreground">
@@ -1150,16 +1352,47 @@ export function TransferScreen({
                 onClick={() => setMarketPage(page + 1)}>Next</button>
             </nav>}
           </div>
+          {contractFilter !== 'all' && <p className="text-xs text-muted-foreground">
+            Only deals with a known end season. Clubs can still renew. Save a player to follow his deal.
+          </p>}
+          <WorkPermit career={career} players={visible.map(o => o.player)} />
           <div ref={marketList} className="bg-card border border-border rounded-xl p-2 max-h-96 overflow-y-auto">
-            {visible.map(({ player: m, approach }) => {
+            {visible.map(({ player: m }) => {
+              const approach = transferApproach(career, m);
+              const term = contractRows.get(m);
+              const positionNote = career.historicalGermanPyramid === 1 && career.startYear
+                ? historicGermanData?.germanPositionNote(career.startYear, m.worldRosterKey) : undefined;
               const packageQuote = buyoutPackage(m, career.season);
               const clause = packageQuote?.total ?? null;
-              const canLoan = loanEligible(career, m) && loansUsed < 2;
+              const recent = m.joinedThisSeason ? joinedThisSeasonRefusal(career, m) : null;
+              const saleIssue = approach.refusal ?? recent;
+              const canPayClause = clause !== null && clause <= career.budget && !approach.declined && !recent;
+              const canLoan = !loanLimit && loanEligible(career, m);
+              const shares = loansOnly ? loanWageQuotes(career, m) : [];
+              const rowKey = m.worldRosterKey ?? m.name + '|' + m.club;
+              const split = shares.find(q => q.quote === wageQuotes[rowKey]);
+              const loanFee = split?.fee ?? loanFeeOf(m);
+              const choices = shares.length ? loanPurchaseChoices(career, m) : null;
+              const selected = purchaseQuotes[rowKey];
+              const mandatory = choices?.january?.quote === selected ? choices?.january : undefined;
+              const purchaseQuote = mandatory?.quote ?? (choices && choices.plain === selected ? selected : undefined);
+              const remaining = mandatory ? afterTransferCost({ ...career, budget: afterTransferCost(career, loanFee) }, mandatory.fee) : 0;
+              const loanLimitFee = Math.min(maxAsk, PRICE_BANDS.find(b => b.id === priceBand)!.max);
+              const loanWage = canLoan ? (shares[0]?.wage ?? wageFor({ ...m, isYouth: false })) - (split?.parentWage ?? 0) : 0;
+              const headroom = cap - bill - loanWage;
+              const loanIssue = !loansOnly && (canLoan || lookup.active) ? doorRefusal(career, m, 'loan')
+                : mandatory && remaining < 0 ? `You need another ${money(-remaining)} for the fee and the January purchase.`
+                : split && loanFee > career.budget ? 'That split costs more than your budget.'
+                : split && loanFee > loanLimitFee
+                  ? 'That split is above your fee filter.' : null;
+              const advice = loansOnly && canLoan && !loanIssue
+                ? loanBudgetAdvice(career, cap - bill, loanWage, loanFee, shares, loanLimitFee, mandatory?.fee) : null;
+              const loanTerms = loansOnly ? loanTermsFor(m, loanFee) : null;
               const negBusy = !!(neg && neg.status === 'open');
               const cold = (career.coldNames ?? []).includes(m.name);
-              const unavailable = negBusy || cold || !!approach.refusal;
+              const unavailable = negBusy || cold || !!saleIssue;
               return (
-                <div key={m.worldRosterKey ?? m.name + '|' + m.club} data-market-result
+                <div key={rowKey} data-market-result
                   className="grid grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-2 py-2.5 sm:flex border-b border-border/30 last:border-0">
                   <span className="w-11 shrink-0 text-xs font-bold text-muted-foreground bg-secondary rounded px-1 py-0.5 text-center">{m.position}</span>
                   <div className="flex-1 min-w-0">
@@ -1179,8 +1412,15 @@ export function TransferScreen({
                           wide band and a good one gives you a figure. */}
                       {m.club} · {m.age}y{m.value !== undefined ? <> · {valuationLine(career, m)}</> : null}
                     </div>
-                    <p className="break-words text-xs text-muted-foreground">{approach.refusal ?? `${approach.attitude}${approach.sellerReason ? ` · ${approach.sellerReason}` : ''}`}</p>
-                    {packageQuote && packageQuote.bonus > 0 && <p className="text-xs text-gold">
+                    {term && <p className="text-xs font-semibold text-primary" data-market-contract>
+                      {termLabel(term)}{term.endYear === summer && ' · Final year'}
+                    </p>}
+                    {positionNote && <p className="break-words text-xs text-muted-foreground">{positionNote}</p>}
+                    {loanTerms ? <p className="break-words text-xs text-muted-foreground">
+                      {mandatory ? 'January purchase ' + money(mandatory.fee) : approach.declined || purchaseQuote ? 'No buy option' : 'Buy option ' + money(loanTerms.optionFee)} · Early return {money(loanTerms.breakFee)}
+                    </p> : <p className="break-words text-xs text-muted-foreground">{saleIssue ?? `${approach.attitude}${approach.sellerReason ? ` · ${approach.sellerReason}` : ''}`}</p>}
+                    {loanIssue && !mandatory && !loanLimit && !recent && <p className="break-words text-xs text-muted-foreground">Loan unavailable. {loanIssue}</p>}
+                    {!loansOnly && packageQuote && packageQuote.bonus > 0 && <p className="text-xs text-gold">
                       {money(packageQuote.fee)} clause + {money(packageQuote.bonus)} signing bonus
                     </p>}
                   </div>
@@ -1188,36 +1428,97 @@ export function TransferScreen({
                   {onCommitRecruitment && <button className="col-start-1 row-start-2 shrink-0 min-h-11 min-w-11 rounded-lg border border-border px-1.5 text-xs font-bold" aria-label={`Save ${m.name}`} onClick={e => { shortlistOpener.current = e.currentTarget; marketPlace.current = { top: marketList.current?.scrollTop ?? 0, name: m.name }; setShortlist({ career, player: m }); }}>Save</button>}
                   <span className={cn('col-start-3 row-start-1 text-base font-bold font-display', ratingTint(m.rating))}>{m.rating}</span>
                   <div className="col-span-2 col-start-2 row-start-2 flex min-w-0 flex-wrap items-stretch gap-1 sm:w-40 sm:flex-col">
-                    <button
-                      onClick={() => onNegotiate(m)}
+                    {!loansOnly && <button
+                      onClick={() => full ? onNegotiate(m, true) : onNegotiate(m)}
                       disabled={unavailable}
-                      title={approach.refusal ?? (cold ? 'They walked away from you this window' : 'Open talks')}
+                      title={saleIssue ?? (cold ? 'They walked away from you this window' : 'Open talks')}
                       className={cn('min-h-11 flex-1 px-2 py-1 rounded-lg text-xs font-bold transition-all min-w-[72px]',
                         !unavailable ? 'bg-primary text-primary-foreground hover:opacity-90' : 'bg-secondary text-muted-foreground cursor-not-allowed')}
                     >
-                      {approach.refusal ? 'Will not sell' : cold ? 'Cold' : <>Talk · {money(approach.askingFee)}</>}
-                    </button>
+                      {approach.declined ? 'Won’t join' : approach.refusal ? 'Will not sell' : cold ? 'Cold' : <>{full ? 'Swap' : 'Talk'} · {money(approach.askingFee)}</>}
+                    </button>}
+                    {shares.length > 0 && (
+                      <label className="flex w-full min-w-0 flex-col gap-1 text-xs">
+                        Your weekly share
+                        <span className="relative block min-w-0">
+                          <select aria-label={`Your weekly share for ${m.name}`} value={split?.quote ?? ''}
+                            onChange={e => setWageQuotes({ ...wageQuotes, [rowKey]: e.target.value })}
+                            className="min-h-11 w-full min-w-0 appearance-none rounded-lg border border-border bg-card pl-2 pr-6 font-bold text-foreground focus-visible:ring-2 focus-visible:ring-primary">
+                            <option value="">{money(shares[0].wage / 1000)} · Full wage</option>
+                            {shares.map(q => <option key={q.quote} value={q.quote}>
+                              {money((q.wage - q.parentWage) / 1000)} · {money(q.fee)} fee
+                            </option>)}
+                          </select>
+                          <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-1.5 top-1/2 h-4 w-4 -translate-y-1/2 text-foreground" />
+                        </span>
+                        <span aria-live="polite" data-loan-cap
+                          className={cn('break-words leading-relaxed', headroom < 0 ? 'font-semibold text-gold' : 'text-muted-foreground')}>
+                          {headroom < 0 ? `${money(-headroom / 1000)} a week over the cap. That costs board confidence.`
+                            : headroom === 0 ? 'Right at the wage cap.' : `${money(headroom / 1000)} a week left under the cap.`}
+                        </span>
+                        {split && <span aria-live="polite" className="break-words leading-relaxed text-muted-foreground">
+                          {m.club} pays {money(split.parentWage / 1000)} a week. The fee goes up by {money(loanFee - loanFeeOf(m))}.
+                        </span>}
+                      </label>
+                    )}
+                    {canLoan && !loanIssue && !shares.length && (loansOnly || headroom < 0) && (
+                      <p data-loan-wage className={cn('w-full break-words text-xs leading-relaxed', headroom < 0 ? 'text-gold' : 'text-muted-foreground')}>
+                        Loan wage {money(loanWage / 1000)} a week.
+                        {headroom < 0 && <> {money(-headroom / 1000)} over the weekly cap.</>}
+                      </p>
+                    )}
+                    {advice && <p data-loan-advice aria-live="polite" className="w-full break-words text-xs leading-relaxed text-primary">
+                      {advice}
+                    </p>}
+                    {choices && (
+                      <div className="w-full min-w-0 space-y-1 text-xs">
+                        <label className="flex min-w-0 flex-col gap-1">
+                          Purchase terms
+                          <span className="relative block min-w-0">
+                            <select aria-label={`Purchase terms for ${m.name}`} value={purchaseQuote ?? ''}
+                              onChange={e => setPurchaseQuotes({ ...purchaseQuotes, [rowKey]: e.target.value })}
+                              className="min-h-11 w-full min-w-0 appearance-none rounded-lg border border-border bg-card pl-2 pr-6 font-bold text-foreground focus-visible:ring-2 focus-visible:ring-primary">
+                              <option value="">Buy option</option>
+                              <option value={choices.plain}>Loan only</option>
+                              {choices.january && <option value={choices.january.quote}>Buy in January</option>}
+                            </select>
+                            <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-1.5 top-1/2 h-4 w-4 -translate-y-1/2 text-foreground" />
+                          </span>
+                        </label>
+                        {mandatory && <p data-purchase-terms aria-live="polite" className="break-words leading-relaxed">
+                          Pay {money(loanFee)} now. Set aside {money(mandatory.fee)} to buy him in January.
+                          {' '}Keep him past the summer deadline and you have to buy him.
+                          {' '}If either club ends the loan first, you get the reserve back.
+                          {' '}You’ll cover his full {money(shares[0].wage / 1000)} a week from January.
+                          {loanIssue
+                            ? <strong data-loan-shortfall className="block text-gold">{loanIssue}</strong>
+                            : <strong className="block text-primary">{money(remaining)} left to spend</strong>}
+                        </p>}
+                      </div>
+                    )}
                     <div className="flex flex-wrap gap-1 empty:hidden">
-                      {clause !== null && (
+                      {!loansOnly && clause !== null && (
                         <button
                           onClick={() => onClause(m)}
-                          disabled={clause > career.budget}
-                          title={`Release clause: pay ${money(clause)} and the deal is instant`}
+                          disabled={!canPayClause}
+                          title={approach.declined ?? recent ?? `Release clause: pay ${money(clause)} and the deal is instant`}
                           className={cn('min-h-11 min-w-11 flex-1 px-1.5 py-1 rounded-lg text-xs font-bold border transition-all inline-flex items-center justify-center gap-0.5',
-                            clause <= career.budget ? 'border-gold/50 text-gold hover:bg-gold/10' : 'border-border text-muted-foreground cursor-not-allowed')}
+                            canPayClause ? 'border-gold/50 text-gold hover:bg-gold/10' : 'border-border text-muted-foreground cursor-not-allowed')}
                         >
                           <Zap aria-hidden="true" className="w-3 h-3" /><span>Clause {money(clause)}</span>
                         </button>
                       )}
                       {canLoan && (
                         <button
-                          onClick={() => onLoan(m)}
-                          disabled={loanFeeOf(m) > career.budget}
-                          title={`Season loan for ${money(loanFeeOf(m))}, with an option to buy and a release figure agreed up front`}
+                          onClick={() => purchaseQuote ? onLoan(m, split?.quote, purchaseQuote) : split ? onLoan(m, split.quote) : onLoan(m)}
+                          disabled={!!loanIssue}
+                          title={loanIssue ?? (mandatory ? `Loan now and commit to buying for ${money(mandatory.fee)} after the summer deadline` : approach.declined || purchaseQuote ? `Season loan for ${money(loanFee)} without a buy option`
+                            : `Season loan for ${money(loanFee)}, with an option to buy and a release figure agreed up front`)}
                           className={cn('min-h-11 min-w-11 flex-1 px-1.5 py-1 rounded-lg text-xs font-bold border transition-all',
-                            loanFeeOf(m) <= career.budget ? 'border-border text-muted-foreground hover:text-foreground hover:border-primary' : 'border-border text-muted-foreground/50 cursor-not-allowed')}
+                            loanIssue ? 'border-border text-muted-foreground/50 cursor-not-allowed' : loansOnly
+                              ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-muted-foreground hover:text-foreground hover:border-primary')}
                         >
-                          Loan {money(loanFeeOf(m))}
+                          {mandatory ? 'Agree January deal' : <>Loan {money(loanFee)}{(approach.declined || purchaseQuote) && ' · No buy option'}</>}
                         </button>
                       )}
                     </div>
@@ -1227,7 +1528,10 @@ export function TransferScreen({
             })}
             {filtered.length === 0 && (
               <div className="space-y-2 break-words py-3 text-center text-xs text-muted-foreground">
-                <p>{records?.rows.length ? 'No transfer listing. Found in this career’s records.' : 'No players match your search.'}</p>
+                <p>{records?.rows.length ? 'No transfer listing. Found in this career’s records.'
+                  : contractFilter !== 'all' && named.length ? 'No matches with these contract filters. Clear filters to see other players.'
+                  : loansOnly && named.length ? loanPool?.size ? 'No loans match. Try a different search or clear your filters.'
+                    : 'No loans available on your current terms.' : 'No players match your search.'}</p>
                 {ours.map(p => <p key={p.id}>{p.name} · Already in your squad</p>)}
                 {away.map(({ player, club }) => <p key={player.id}>{player.name} · Out on loan at {club}</p>)}
                 {records && <PlayerSearchRecords key={query} records={records} onArrivals={onReviewArrivals}
@@ -1237,12 +1541,18 @@ export function TransferScreen({
               </div>
             )}
           </div>
-          {career.squad.length >= 30 && (
-            <p className="text-[10px] text-yellow-400">Squad is full (30). Sell before you buy.</p>
+          {squadPlacesUsed(career) >= 30 && (
+            <p className="text-[10px] text-yellow-400">{januarySpotNotice(career) ?? 'Your squad is full. Swap a player or sell someone first.'}</p>
           )}
         </div>
       ) : (
-        <ClosedWindowBusiness career={career} />
+        <>
+          <p className="text-xs text-muted-foreground">
+            Loans open again {career.calendar.slice(career.week).some(e => e.type === 'window') ? 'in January' : 'next summer'}.
+            Look for Loans only under Buy when the window opens.
+          </p>
+          <ClosedWindowBusiness career={career} />
+        </>
       ))}
 
       {mode === 'free' && <FreeAgentPool career={career} onCommit={onCommitRecruitment} initialQuery={freeSearch} onSignFreeAgent={onSignFreeAgent} />}
@@ -1251,10 +1561,27 @@ export function TransferScreen({
         <div className="space-y-2">
           {onCommitSale && <SaleBuyerFinder career={career} commit={onCommitSale} openRef={openBuyerFinder} />}
           {onCommitLoanPlan && (
-            <Suspense fallback={<p className="text-xs text-muted-foreground">Opening loan plans...</p>}>
-              <LoanPlanCard career={career} onCommit={onCommitLoanPlan} />
-            </Suspense>
+            <div role="group" aria-label="Loan planner">
+              <Suspense fallback={<p className="text-xs text-muted-foreground">Opening loan plans...</p>}>
+                <LoanPlanCard career={career} onCommit={onCommitLoanPlan} />
+              </Suspense>
+            </div>
           )}
+          {closed && <details className="rounded-xl border border-border bg-card px-3 text-xs">
+            <summary className="min-h-11 cursor-pointer py-3 font-semibold">
+              {closed.window === 'summer' ? 'Summer' : 'January'} deadline · {closed.bids.length} expired {closed.bids.length === 1 ? 'offer' : 'offers'}
+            </summary>
+            <p className="mb-2 text-muted-foreground">These offers ran out when the window closed. No money changed hands.</p>
+            <ul className="divide-y divide-border">
+              {closed.bids.map((bid, i) => <li key={i} className="flex flex-wrap items-center justify-between gap-1 py-2">
+                <div className="min-w-0 [overflow-wrap:anywhere]">
+                  <p className="font-semibold">{bid.playerName}</p>
+                  <p className="text-muted-foreground">{bid.club} · {bid.loan ? 'Loan' : 'Transfer'}</p>
+                </div>
+                <span className="font-semibold tabular-nums">{money(bid.offer)}</span>
+              </li>)}
+            </ul>
+          </details>}
           {/* Round 71: incoming bids for my players */}
           {windowOpen && bids.length > 0 && (
             <div className="bg-card border border-gold/40 rounded-xl p-3 space-y-2">
@@ -1271,9 +1598,9 @@ export function TransferScreen({
                       <div className="min-w-0 basis-full text-xs leading-relaxed text-foreground [overflow-wrap:anywhere] sm:flex-1">
                         <div data-sale-bid={b.playerId}>
                           <span className="font-bold">{b.club}</span>
-                          {b.clauseMet ? ' trigger the ' : b.loan ? ' want ' : ' bid '}
+                          {b.clauseMet ? ' trigger the ' : b.loan ? ' offer ' : ' bid '}
                           <span className="font-bold text-gold">{money(b.offer)}</span>
-                          {b.relegationExit ? ' relegation exit in ' : b.clauseMet ? ' release clause in ' : b.loan ? ' to take ' : ' for '}{b.playerName}
+                          {b.relegationExit ? ' relegation exit in ' : b.clauseMet ? ' release clause in ' : b.loan ? ' to borrow ' : ' for '}{b.playerName}
                           {b.clauseMet ? "'s contract" : ''}
                           {b.loan && <span className="text-[9px] text-sky-400 ml-1">(season loan)</span>}
                           {b.status === 'improved' && <span className="text-[9px] text-emerald-400 ml-1">(improved, final)</span>}
@@ -1282,7 +1609,7 @@ export function TransferScreen({
                           Keep {money(payout.netFee)} · {money(payout.cut)} to {p?.sellOnOwed?.club}
                         </p>}
                         {/* Round 193: a met clause is not a negotiation. */}
-                        {p && b.loan && <div className="text-[10px] text-muted-foreground">The host can buy him for {money(loanOutTermsFor(sellValue(p), b.offer).optionFee)}.</div>}
+                        {p && b.loan && !refusal && <div className="text-[10px] text-muted-foreground">The host can buy him for {money(loanOutTermsFor(sellValue(p), b.offer).optionFee)}.</div>}
                         {p && europeanPlaces && <div className="text-xs text-muted-foreground">{uclDepartureOutlook(career, p.id)}</div>}
                         {refusal && <div id={`cm-bid-refusal-${b.playerId}`} className="text-xs text-muted-foreground">{refusal}</div>}
                         {b.relegationExit ? <p data-cm-rider-bid={b.playerId} className="text-xs text-muted-foreground">
@@ -1316,16 +1643,23 @@ export function TransferScreen({
                           onClick={() => onRejectBid(b.playerId)}
                           className="min-h-11 min-w-11 flex-1 rounded-lg bg-secondary px-3 py-1 text-xs font-bold text-foreground transition-all hover:bg-secondary/70 sm:flex-none"
                         >
-                          Reject
+                          {expiredBids.has(b) ? 'Dismiss' : 'Reject'}
                         </button>
                       )}
                     </div>
-                    {buyback && <BuybackSalePreview playerId={b.playerId} offer={b.offer} terms={buyback} money={money}
-                      onAccept={() => { sellingWithBuyback.current = b.playerId; onAcceptBid(b.playerId, 'buyback'); }} />}
+                    {buyback && <BuybackSalePreview key={JSON.stringify([career.season, b.club, b.offer, b.status])}
+                      playerId={b.playerId} buyer={b.club} offer={b.offer} terms={buyback} money={money}
+                      onQuote={counter => buybackSaleTerms(career, b.playerId, counter)}
+                      onAccept={choice => { sellingWithBuyback.current = b.playerId; onAcceptBid(b.playerId, choice); }} />}
                   </div>
                 );
               })}
-              <p className="text-[9px] text-muted-foreground">Reject and they might come back higher, once. Players sometimes sulk when you block a move.</p>
+              {expiredBids.size > 0 && (
+                <p className="text-xs text-muted-foreground">Dismissing an offer from a full squad won’t hurt morale.</p>
+              )}
+              {bids.some(b => !b.clauseMet && !expiredBids.has(b)) && (
+                <p className="text-[9px] text-muted-foreground">Reject and they might come back higher, once. Players sometimes sulk when you block a move.</p>
+              )}
             </div>
           )}
 
@@ -1342,6 +1676,7 @@ export function TransferScreen({
                     </span>
                     <span className={cn('font-bold font-display', ratingTint(l.player.rating))}>{l.player.rating}</span>
                   </div>
+                  <LoanWageLine career={career} player={l.player} />
                   {Number.isFinite(l.player.fitness) && <p className="text-[10px] text-muted-foreground">{l.player.fitness}% fitness{l.player.injuryWeeks > 0 &&
                     ` · ${matchInjuryLabel(l.player.matchInjury, l.player.majorInjury) ?? `Injured for ${l.player.injuryWeeks} more ${l.player.injuryWeeks === 1 ? 'week' : 'weeks'}`}`}</p>}
                   {/* Round 508: the two figures agreed when he left, the mirror
@@ -1353,15 +1688,15 @@ export function TransferScreen({
                           {l.club} can buy him for {money(l.optionFee)}
                         </span>
                       )}
-                      {l.recallFee !== undefined && !(loanPlanRecordOf(career, l) && onCommitLoanPlan) && (
+                      {l.recallFee !== undefined && !activeExtension(career, l.player.worldRosterKey)?.januaryPurchase?.locked && !(loanPlanRecordOf(career, l) && onCommitLoanPlan) && (
                         <button
                           onClick={() => onRecallLoanee(l.player.id)}
-                          disabled={!windowOpen || l.recallFee > career.budget || career.squad.length >= 30}
+                          disabled={!windowOpen || l.recallFee > career.budget || squadPlacesUsed(career) >= 30}
                           title={windowOpen
                             ? `Bring him back now for ${money(l.recallFee)}`
                             : 'A recall needs an open window'}
-                          className={cn('px-2 py-0.5 rounded-md text-[9px] font-bold border transition-all',
-                            windowOpen && l.recallFee <= career.budget && career.squad.length < 30
+                          className={cn('min-h-11 px-3 py-1 rounded-lg text-xs font-bold border transition-all',
+                            windowOpen && l.recallFee <= career.budget && squadPlacesUsed(career) < 30
                               ? 'bg-card border-sky-500/50 text-sky-400 hover:border-sky-400'
                               : 'bg-secondary border-border text-muted-foreground cursor-not-allowed')}
                         >
@@ -1391,6 +1726,11 @@ export function TransferScreen({
                   : 'The window is shut, so no transfers today. Free agents are the exception: open Free agents here or use the contracts desk on the Squad tab. You can still tell the club who is available, who is off limits and who you want out on loan, and it will be waiting when it reopens.'}
               </p>
               {sellable.map(p => {
+                const cesena = hasCesenaOption(career, p);
+                const agreed = cesena || hasHerthaOption(career, p);
+                const canPurchase = windowOpen || agreed;
+                const obligation = activeExtension(career, p.worldRosterKey)?.januaryPurchase;
+                const returnBudget = career.budget + (obligation?.fee ?? 0);
                 const st = p.transferStatus;
                 const pending = saleContact?.playerId === p.id && saleContact.result === 'pending';
                 const refusal = st === 'listed' && squadDepartureRefusal(career, p);
@@ -1399,25 +1739,30 @@ export function TransferScreen({
                   : pending ? `Waiting for ${saleContact.buyer} to reply next transfer week.` : noBidMessage));
                 const canContact = onCommitSale && st === 'listed' && !refusal && !hasBid && windowOpen
                   && (career.windowWeeksLeft ?? 0) > 1 && saleContact?.left !== career.windowWeeksLeft;
-                const pill =(key: TransferStatus, label: string) => (
+                const injury = p.injuryWeeks > 0 && (matchInjuryLabel(p.matchInjury, p.majorInjury)
+                  ?? majorInjuryLabel(p.majorInjury)
+                  ?? `Injured for ${p.injuryWeeks} more ${p.injuryWeeks === 1 ? 'week' : 'weeks'}`);
+                const pill = (key: TransferStatus, label: string, undo: string) => (
                   <button
                     key={key}
+                    type="button"
                     onClick={() => onSetStatus(p.id, st === key ? null : key)}
                     disabled={!!p.onLoan}
                     aria-pressed={st === key}
-                    title={STATUS_META[key].blurb}
+                    title={st === key ? undo : STATUS_META[key].blurb}
                     className={cn(
-                      'px-2 py-1 rounded-md text-[9px] font-bold border transition-all',
+                      'min-h-11 min-w-11 px-2 py-1 rounded-md text-xs font-semibold border transition-colors',
                       p.onLoan ? 'bg-secondary border-border text-muted-foreground cursor-not-allowed'
                         : st === key ? STATUS_META[key].tint
                         : 'bg-card border-border text-muted-foreground hover:border-primary',
                     )}
                   >
-                    {label}
+                    {st === key ? undo : label}
                   </button>
                 );
                 return (
-                  <div key={p.id} className="py-2 border-b border-border/30 last:border-0">
+                  <div key={p.id} role="group" aria-label={`Transfer options for ${p.name}`}
+                    className="py-2 border-b border-border/30 last:border-0">
                     <div className="flex items-center gap-2">
                       <span className="w-9 shrink-0 text-[10px] font-bold text-muted-foreground bg-secondary rounded px-1 py-0.5 text-center">{p.position}</span>
                       <div className="flex-1 min-w-0">
@@ -1428,7 +1773,7 @@ export function TransferScreen({
                           {st && <span className={cn('text-[8px] font-bold rounded px-1 ml-1 border', STATUS_META[st].tint)}>{STATUS_META[st].short}</span>}
                         </div>
                         <div className="text-[9px] text-muted-foreground">
-                          {p.age}y · {p.seasonGoals}g {p.seasonAssists}a · worth {money(sellValue(p))}
+                          {p.age}y · {p.seasonGoals}g {p.seasonAssists}a{!p.onLoan && <> · worth {money(sellValue(p))}</>}
                           {/* Round 161: the clause his old club took travels with him. */}
                           {p.sellOnOwed && (
                             <span className="text-gold"> · {p.sellOnOwed.pct}% sell-on owed to {p.sellOnOwed.club}</span>
@@ -1437,46 +1782,52 @@ export function TransferScreen({
                       </div>
                       <span className={cn('text-sm font-bold font-display', ratingTint(p.rating))}>{p.rating}</span>
                     </div>
+                    {injury && <p className="mt-1 text-xs font-semibold text-foreground">{injury}</p>}
                     {listedUpdate && <p className="mt-1 text-xs text-muted-foreground">{listedUpdate}</p>}
+                    {st === 'listed' && (pending || hasBid) && <p className="mt-1 text-xs text-muted-foreground">
+                      {pending ? 'Unlisting cancels your request to ' + saleContact.buyer + '.' : 'Unlisting keeps the current offer open.'}
+                    </p>}
                     {canContact && <button type="button" aria-label={`Find buyers for ${p.name}`}
                       onClick={() => openBuyerFinder.current?.(p.id)}
                       className="mt-1 min-h-11 rounded-md border border-primary/40 bg-primary/10 px-3 text-xs font-bold text-primary">
                       Find buyers
                     </button>}
                     {europeanPlaces && career.uclRegistration?.ids.includes(p.id) && <p className="mt-1 text-xs text-muted-foreground">{uclDepartureOutlook(career, p.id)}</p>}
-                    <div className="flex items-center gap-1 mt-1.5 pl-11 flex-wrap">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1 sm:pl-11">
                       {/* Round 506: a borrowed man is not for sale and cannot be
                           listed, so his line carries the two figures agreed when
                           he arrived instead of three pills that all refuse. */}
                       {p.onLoan ? (
                         <>
-                          <span className="text-[9px] text-muted-foreground">
-                            On loan from {p.loanFrom ?? 'his club'}
+                          <span className="text-xs text-muted-foreground">
+                            {p.loanFrom ? loanLabel(p) : 'On loan from his club'}
                           </span>
+                          <LoanWageLine career={career} player={p} />
+                          {agreed && <span className="text-xs text-muted-foreground">Buy before {cesena ? '27 Jan' : '1 Jun'}, even outside the window.</span>}
                           {p.loanOptionFee !== undefined && (
                             <button
                               onClick={() => onBuyLoanee(p.id)}
-                              disabled={!windowOpen || p.loanOptionFee > career.budget}
-                              title={windowOpen
+                              disabled={!canPurchase || p.loanOptionFee > career.budget}
+                              title={canPurchase
                                 ? `Buy him outright at the figure agreed when he arrived, ${money(p.loanOptionFee)}`
                                 : 'The option can only be taken up while a window is open'}
-                              className={cn('px-2 py-1 rounded-md text-[9px] font-bold border transition-all',
-                                windowOpen && p.loanOptionFee <= career.budget
+                              className={cn('min-h-11 px-3 py-1 rounded-lg text-xs font-bold border transition-all',
+                                canPurchase && p.loanOptionFee <= career.budget
                                   ? 'bg-card border-emerald-500/50 text-emerald-400 hover:border-emerald-400'
                                   : 'bg-secondary border-border text-muted-foreground cursor-not-allowed')}
                             >
                               Buy him · {money(p.loanOptionFee)}
                             </button>
                           )}
-                          {p.loanBreakFee !== undefined && (
+                          {p.loanBreakFee !== undefined && !obligation?.locked && (
                             <button
                               onClick={() => onEndLoanEarly(p.id)}
-                              disabled={!windowOpen || p.loanBreakFee > career.budget}
+                              disabled={!windowOpen || p.loanBreakFee > returnBudget}
                               title={windowOpen
                                 ? `Send him back early. The release figure agreed when he arrived is ${money(p.loanBreakFee)}`
                                 : 'The loan can only be ended while a window is open'}
-                              className={cn('px-2 py-1 rounded-md text-[9px] font-bold border transition-all',
-                                windowOpen && p.loanBreakFee <= career.budget
+                              className={cn('min-h-11 px-3 py-1 rounded-lg text-xs font-bold border transition-all',
+                                windowOpen && p.loanBreakFee <= returnBudget
                                   ? 'bg-card border-border text-muted-foreground hover:text-foreground'
                                   : 'bg-secondary border-border text-muted-foreground cursor-not-allowed')}
                             >
@@ -1486,9 +1837,9 @@ export function TransferScreen({
                         </>
                       ) : (
                         <>
-                      {pill('listed', 'Transfer list')}
-                      {pill('loanListed', 'Loan list')}
-                      {pill('blocked', 'Not for sale')}
+                      {pill('listed', 'Transfer list', 'Unlist')}
+                      {pill('loanListed', 'Loan list', 'Unlist loan')}
+                      {pill('blocked', 'Not for sale', 'Allow bids')}
                       {/* Round 634 review: the engine's own reason on the
                           button, and the one-a-season rule on its face, since
                           a tooltip never shows on a phone. */}
@@ -1501,7 +1852,7 @@ export function TransferScreen({
                             disabled={!!outWhy}
                             title={outWhy ?? 'Send him out on loan for the rest of the season'}
                             data-cm-loan-out={usedUp ? 'used' : outWhy ? 'blocked' : 'open'}
-                            className={cn('px-2 py-1 rounded-md text-[9px] font-bold border transition-all',
+                            className={cn('min-h-11 min-w-11 px-2 py-1 rounded-md text-xs font-semibold border transition-colors',
                               !outWhy ? 'bg-card border-sky-500/50 text-sky-400 hover:border-sky-400'
                                 : 'bg-secondary border-border text-muted-foreground cursor-not-allowed')}
                           >
@@ -1588,7 +1939,7 @@ export function TransferScreen({
                   {n.recruitment && Object.prototype.hasOwnProperty.call(recruitmentLabels, n.recruitment)
                     && <span className="mt-0.5 block text-[11px] text-primary">{recruitmentLabels[n.recruitment]}</span>}
                 </div>
-                <span className="shrink-0 font-bold text-gold">{money(n.fee)}</span>
+                <span className="shrink-0 font-bold text-gold">{n.exchangeValue !== undefined ? `Swap · ${money(n.exchangeValue)}` : money(n.fee)}</span>
               </div>
             ))}
             {news.length === 0 && (
@@ -1670,7 +2021,8 @@ function ClosedWindowBusiness({ career, tail, freshFrom = null }: {
             {/* Round 927: the career's own symbol. This line read the bare
                 formatter, so a save started in another currency printed pounds
                 here and its own symbol on the slip one card above. */}
-            <span className="text-muted-foreground ml-1">({money(t.fee, career)}{t.loan ? ', loan' : ''})</span>
+            <span className="text-muted-foreground ml-1">({t.exchange ? `Swap worth ${money(t.exchange.value, career)}` : money(t.fee, career)}{t.loan ? ', loan' : ''})</span>
+            {!!t.exchange?.cut && <span className="text-muted-foreground"> · {money(t.exchange.cut, career)} paid to {t.exchange.club}</span>}
           </p>
         );
       })}

@@ -1,0 +1,622 @@
+{
+  "source": "https://it.wikipedia.org/wiki/Lega_Pro_Prima_Divisione_2012-2013",
+  "groups": [
+    {
+      "group": "A",
+      "clubs": [
+        "AlbinoLeffe",
+        "Carpi",
+        "Como",
+        "Cremonese",
+        "Cuneo",
+        "Feralpisalò",
+        "Lecce",
+        "Lumezzane",
+        "Pavia",
+        "Portogruaro",
+        "Reggiana",
+        "San Marino",
+        "Südtirol",
+        "Trapani",
+        "Treviso",
+        "Tritium",
+        "Virtus Entella"
+      ],
+      "homeScores": {
+        "AlbinoLeffe": "- 1-0 3-1 1-1 2-1 1-1 2-1 1-2 0-0 3-0 3-0 1-1 1-1 1-1 0-0 1-1 3-1",
+        "Carpi": "2-1 - 1-2 1-1 1-3 3-0 1-0 1-0 2-0 0-0 2-0 1-0 0-2 1-3 1-0 2-1 3-1",
+        "Como": "2-1 0-0 - 0-0 1-4 0-2 2-2 3-0 1-2 1-1 2-0 3-1 2-2 2-2 4-3 4-0 0-1",
+        "Cremonese": "1-1 3-2 3-1 - 2-0 2-0 1-1 0-0 0-1 0-0 0-0 1-1 2-1 3-4 2-0 5-0 1-1",
+        "Cuneo": "0-0 0-0 1-1 1-1 - 2-0 1-2 1-1 2-0 0-1 0-0 0-1 0-0 0-1 0-0 1-2 1-1",
+        "Feralpisalò": "0-0 0-1 1-3 1-0 3-1 - 4-0 0-0 0-3 2-2 2-1 1-1 3-1 1-2 3-0 1-0 1-1",
+        "Lecce": "0-0 2-2 2-0 3-2 2-0 3-0 - 5-0 1-0 2-1 2-1 2-0 0-1 1-2 2-1 2-0 4-2",
+        "Lumezzane": "1-2 1-1 1-1 2-1 1-2 2-0 2-1 - 2-0 1-1 2-0 2-0 1-0 1-1 3-0 5-2 1-1",
+        "Pavia": "0-2 0-0 2-1 2-1 0-2 1-2 2-2 0-0 - 2-3 1-0 0-1 2-1 2-2 2-0 0-0 1-1",
+        "Portogruaro": "1-4 2-0 2-2 0-2 1-0 1-1 0-0 2-1 2-2 - 0-1 2-1 1-0 1-1 2-0 1-1 1-1",
+        "Reggiana": "1-1 2-1 0-1 0-1 2-0 1-4 0-2 2-1 0-1 2-1 - 1-3 2-2 1-3 0-1 4-0 2-0",
+        "San Marino": "1-2 0-3 3-0 1-6 0-0 0-1 3-1 1-1 0-1 2-0 4-0 - 2-1 0-1 1-0 3-1 2-2",
+        "Südtirol": "1-1 2-1 0-0 1-0 2-1 3-0 1-2 4-2 2-1 1-0 3-0 0-0 - 1-1 2-1 0-0 3-0",
+        "Trapani": "1-3 0-1 1-0 0-0 3-0 4-1 0-1 2-0 3-0 0-0 2-2 4-0 4-0 - 3-2 2-0 0-0",
+        "Treviso": "2-1 1-2 2-2 1-1 1-2 3-0 1-3 1-1 0-0 0-0 2-1 1-3 1-3 2-3 - 1-1 0-0",
+        "Tritium": "0-1 1-1 2-2 0-2 0-0 0-1 0-3 1-1 0-0 1-0 1-2 2-5 1-1 1-2 2-0 - 2-3",
+        "Virtus Entella": "2-0 1-1 5-0 0-0 0-1 2-0 2-2 1-1 2-1 2-1 3-0 2-0 1-1 3-2 4-1 2-0 -"
+      },
+      "official": [
+        {
+          "club": "Trapani",
+          "deduction": 0,
+          "points": 64,
+          "record": [
+            18,
+            10,
+            4,
+            60,
+            31
+          ]
+        },
+        {
+          "club": "Lecce",
+          "deduction": 0,
+          "points": 61,
+          "record": [
+            18,
+            7,
+            7,
+            56,
+            34
+          ]
+        },
+        {
+          "club": "Carpi",
+          "deduction": 0,
+          "points": 51,
+          "record": [
+            14,
+            9,
+            9,
+            38,
+            30
+          ]
+        },
+        {
+          "club": "Südtirol",
+          "deduction": 0,
+          "points": 50,
+          "record": [
+            13,
+            11,
+            8,
+            43,
+            33
+          ]
+        },
+        {
+          "club": "Virtus Entella",
+          "deduction": 0,
+          "points": 50,
+          "record": [
+            12,
+            14,
+            6,
+            48,
+            36
+          ]
+        },
+        {
+          "club": "AlbinoLeffe",
+          "deduction": 6,
+          "points": 47,
+          "record": [
+            13,
+            14,
+            5,
+            44,
+            27
+          ]
+        },
+        {
+          "club": "Cremonese",
+          "deduction": 1,
+          "points": 46,
+          "record": [
+            11,
+            14,
+            7,
+            45,
+            27
+          ]
+        },
+        {
+          "club": "Lumezzane",
+          "deduction": 0,
+          "points": 43,
+          "record": [
+            10,
+            13,
+            9,
+            39,
+            38
+          ]
+        },
+        {
+          "club": "Feralpisalò",
+          "deduction": 0,
+          "points": 43,
+          "record": [
+            12,
+            7,
+            13,
+            36,
+            44
+          ]
+        },
+        {
+          "club": "San Marino",
+          "deduction": 0,
+          "points": 43,
+          "record": [
+            12,
+            7,
+            13,
+            41,
+            43
+          ]
+        },
+        {
+          "club": "Pavia",
+          "deduction": 0,
+          "points": 40,
+          "record": [
+            10,
+            10,
+            12,
+            29,
+            35
+          ]
+        },
+        {
+          "club": "Como",
+          "deduction": 1,
+          "points": 38,
+          "record": [
+            9,
+            12,
+            11,
+            44,
+            50
+          ]
+        },
+        {
+          "club": "Portogruaro",
+          "deduction": 1,
+          "points": 37,
+          "record": [
+            8,
+            14,
+            10,
+            30,
+            36
+          ]
+        },
+        {
+          "club": "Cuneo",
+          "deduction": 0,
+          "points": 35,
+          "record": [
+            8,
+            11,
+            13,
+            27,
+            32
+          ]
+        },
+        {
+          "club": "Reggiana",
+          "deduction": 0,
+          "points": 29,
+          "record": [
+            8,
+            5,
+            19,
+            28,
+            51
+          ]
+        },
+        {
+          "club": "Tritium",
+          "deduction": 0,
+          "points": 20,
+          "record": [
+            3,
+            11,
+            18,
+            23,
+            58
+          ]
+        },
+        {
+          "club": "Treviso",
+          "deduction": 1,
+          "points": 20,
+          "record": [
+            4,
+            9,
+            19,
+            28,
+            54
+          ]
+        }
+      ],
+      "firstHalf": [
+        "AlbinoLeffe>Südtirol|Como>San Marino|Lecce>Cremonese|Pavia>Feralpisalò|Reggiana>Lumezzane|Trapani>Carpi|Treviso>Cuneo|Tritium>Virtus Entella",
+        "Carpi>Reggiana|Cremonese>AlbinoLeffe|Cuneo>Lecce|Feralpisalò>Trapani|Lumezzane>Portogruaro|San Marino>Tritium|Südtirol>Pavia|Virtus Entella>Treviso",
+        "AlbinoLeffe>Virtus Entella|Cremonese>Feralpisalò|Lecce>San Marino|Pavia>Lumezzane|Portogruaro>Carpi|Reggiana>Cuneo|Trapani>Treviso|Tritium>Como",
+        "Carpi>Cremonese|Como>Portogruaro|Cuneo>AlbinoLeffe|Feralpisalò>Reggiana|Lumezzane>Südtirol|San Marino>Pavia|Treviso>Lecce|Virtus Entella>Trapani",
+        "AlbinoLeffe>Treviso|Cremonese>Lumezzane|Lecce>Tritium|Pavia>Virtus Entella|Portogruaro>San Marino|Reggiana>Como|Südtirol>Carpi|Trapani>Cuneo",
+        "Carpi>AlbinoLeffe|Como>Lecce|Cuneo>Cremonese|Lumezzane>Feralpisalò|San Marino>Südtirol|Treviso>Portogruaro|Tritium>Pavia|Virtus Entella>Reggiana",
+        "AlbinoLeffe>San Marino|Cremonese>Treviso|Feralpisalò>Como|Lecce>Virtus Entella|Lumezzane>Trapani|Pavia>Carpi|Portogruaro>Tritium|Südtirol>Cuneo",
+        "Carpi>Lumezzane|Como>Pavia|Cuneo>Portogruaro|Reggiana>AlbinoLeffe|Trapani>Lecce|Treviso>Südtirol|Tritium>Feralpisalò|Virtus Entella>Cremonese",
+        "Cremonese>Reggiana|Feralpisalò>Virtus Entella|Lumezzane>Lecce|Pavia>Treviso|Portogruaro>Trapani|San Marino>Carpi|Südtirol>Como|Tritium>Cuneo",
+        "AlbinoLeffe>Feralpisalò|Como>Cremonese|Cuneo>Pavia|Lecce>Portogruaro|Reggiana>Südtirol|Trapani>Tritium|Treviso>San Marino|Virtus Entella>Lumezzane",
+        "Carpi>Treviso|Como>Trapani|Lumezzane>Cuneo|Pavia>Lecce|Portogruaro>Virtus Entella|San Marino>Reggiana|Südtirol>Feralpisalò|Tritium>AlbinoLeffe",
+        "AlbinoLeffe>Lumezzane|Cremonese>Pavia|Cuneo>San Marino|Feralpisalò>Portogruaro|Reggiana>Tritium|Trapani>Südtirol|Treviso>Como|Virtus Entella>Carpi",
+        "Carpi>Feralpisalò|Como>Cuneo|Lecce>Reggiana|Pavia>Trapani|Portogruaro>AlbinoLeffe|San Marino>Virtus Entella|Südtirol>Cremonese|Tritium>Treviso",
+        "AlbinoLeffe>Pavia|Cremonese>Tritium|Cuneo>Carpi|Feralpisalò>Lecce|Lumezzane>Como|Reggiana>Portogruaro|Trapani>San Marino|Virtus Entella>Südtirol",
+        "Como>Virtus Entella|Lecce>Südtirol|Pavia>Reggiana|Portogruaro>Cremonese|San Marino>Feralpisalò|Trapani>AlbinoLeffe|Treviso>Lumezzane|Tritium>Carpi",
+        "AlbinoLeffe>Como|Carpi>Lecce|Cremonese>San Marino|Feralpisalò>Treviso|Lumezzane>Tritium|Reggiana>Trapani|Südtirol>Portogruaro|Virtus Entella>Cuneo",
+        "Como>Carpi|Cuneo>Feralpisalò|Lecce>AlbinoLeffe|Portogruaro>Pavia|San Marino>Lumezzane|Trapani>Cremonese|Treviso>Reggiana|Tritium>Südtirol"
+      ],
+      "playoffs": {
+        "Virtus Entella|Lecce": [
+          1,
+          1
+        ],
+        "Lecce|Virtus Entella": [
+          2,
+          1
+        ],
+        "Südtirol|Carpi": [
+          1,
+          2
+        ],
+        "Carpi|Südtirol": [
+          2,
+          2
+        ],
+        "Carpi|Lecce": [
+          1,
+          0
+        ],
+        "Lecce|Carpi": [
+          1,
+          1
+        ]
+      },
+      "playouts": {
+        "Tritium|Portogruaro": [
+          1,
+          1
+        ],
+        "Portogruaro|Tritium": [
+          1,
+          2
+        ],
+        "Reggiana|Cuneo": [
+          1,
+          1
+        ],
+        "Cuneo|Reggiana": [
+          0,
+          1
+        ]
+      },
+      "penalties": {},
+      "extra": {}
+    },
+    {
+      "group": "B",
+      "clubs": [
+        "Andria BAT",
+        "Avellino",
+        "Barletta",
+        "Benevento",
+        "Carrarese",
+        "Catanzaro",
+        "Frosinone",
+        "Gubbio",
+        "Latina",
+        "Nocerina",
+        "Paganese",
+        "Perugia",
+        "Pisa",
+        "Prato",
+        "Sorrento",
+        "Viareggio"
+      ],
+      "homeScores": {
+        "Andria BAT": "- 0-2 0-0 1-1 2-2 0-0 1-0 1-2 0-1 0-1 0-1 1-1 1-1 2-0 1-0 2-1",
+        "Avellino": "4-0 - 1-0 0-2 2-1 2-0 1-0 2-0 1-1 1-0 1-1 1-1 2-3 1-1 3-0 1-0",
+        "Barletta": "0-1 2-3 - 2-2 2-2 0-1 0-0 1-2 1-3 0-0 0-1 0-1 1-0 3-0 0-0 4-0",
+        "Benevento": "0-1 1-2 0-0 - 1-0 2-0 0-0 2-1 1-0 1-2 2-0 0-1 2-1 1-2 1-0 2-0",
+        "Carrarese": "0-0 0-1 1-2 0-3 - 2-2 0-1 2-2 1-1 2-1 1-2 0-1 2-3 1-0 5-0 1-3",
+        "Catanzaro": "0-0 0-1 4-3 1-2 2-3 - 0-3 5-2 1-3 2-3 2-1 2-4 1-0 2-1 1-0 2-0",
+        "Frosinone": "2-1 2-1 3-1 0-0 1-0 4-0 - 2-0 2-1 2-2 2-2 0-1 1-2 1-1 2-4 1-1",
+        "Gubbio": "1-1 2-3 0-0 1-0 0-1 1-1 1-0 - 2-1 2-1 1-0 2-3 2-1 1-0 1-2 2-1",
+        "Latina": "1-1 2-1 2-0 2-2 1-0 1-0 0-0 2-0 - 1-1 4-0 3-1 1-0 1-1 1-0 1-0",
+        "Nocerina": "2-2 1-0 4-0 3-2 3-0 1-1 1-0 1-1 0-1 - 1-4 2-0 3-0 4-2 3-1 2-1",
+        "Paganese": "2-2 4-1 1-0 0-0 2-0 0-0 1-1 1-0 1-1 0-1 - 0-2 0-0 0-0 2-0 1-1",
+        "Perugia": "2-0 1-1 0-1 2-1 3-0 2-4 2-2 2-0 2-1 2-1 3-0 - 1-2 3-0 2-1 4-1",
+        "Pisa": "1-0 0-3 2-2 2-0 3-1 4-1 2-1 1-0 3-1 1-1 0-0 0-1 - 1-1 2-0 1-0",
+        "Prato": "1-2 0-3 1-0 1-1 2-1 0-0 0-1 0-1 4-0 0-0 2-1 2-0 1-3 - 1-2 3-0",
+        "Sorrento": "0-0 1-4 1-2 1-1 2-0 0-1 2-2 0-0 1-2 3-0 0-0 0-0 1-2 0-2 - 1-1",
+        "Viareggio": "1-0 1-1 3-0 2-2 3-2 3-1 2-0 2-2 1-1 0-3 2-1 1-0 2-2 1-1 2-1 -"
+      },
+      "official": [
+        {
+          "club": "Avellino",
+          "deduction": 0,
+          "points": 60,
+          "record": [
+            18,
+            6,
+            6,
+            50,
+            27
+          ]
+        },
+        {
+          "club": "Perugia",
+          "deduction": 1,
+          "points": 58,
+          "record": [
+            18,
+            5,
+            7,
+            48,
+            29
+          ]
+        },
+        {
+          "club": "Latina",
+          "deduction": 1,
+          "points": 53,
+          "record": [
+            15,
+            9,
+            6,
+            41,
+            28
+          ]
+        },
+        {
+          "club": "Nocerina",
+          "deduction": 0,
+          "points": 53,
+          "record": [
+            15,
+            8,
+            7,
+            48,
+            32
+          ]
+        },
+        {
+          "club": "Pisa",
+          "deduction": 0,
+          "points": 52,
+          "record": [
+            15,
+            7,
+            8,
+            43,
+            33
+          ]
+        },
+        {
+          "club": "Benevento",
+          "deduction": 0,
+          "points": 43,
+          "record": [
+            11,
+            10,
+            9,
+            35,
+            28
+          ]
+        },
+        {
+          "club": "Frosinone",
+          "deduction": 1,
+          "points": 40,
+          "record": [
+            10,
+            11,
+            9,
+            36,
+            30
+          ]
+        },
+        {
+          "club": "Gubbio",
+          "deduction": 0,
+          "points": 40,
+          "record": [
+            11,
+            7,
+            12,
+            32,
+            39
+          ]
+        },
+        {
+          "club": "Paganese",
+          "deduction": 0,
+          "points": 39,
+          "record": [
+            9,
+            12,
+            9,
+            29,
+            30
+          ]
+        },
+        {
+          "club": "Catanzaro",
+          "deduction": 0,
+          "points": 37,
+          "record": [
+            10,
+            7,
+            13,
+            37,
+            48
+          ]
+        },
+        {
+          "club": "Viareggio",
+          "deduction": 0,
+          "points": 36,
+          "record": [
+            9,
+            9,
+            12,
+            36,
+            45
+          ]
+        },
+        {
+          "club": "Prato",
+          "deduction": 0,
+          "points": 33,
+          "record": [
+            8,
+            9,
+            13,
+            30,
+            37
+          ]
+        },
+        {
+          "club": "Andria BAT",
+          "deduction": 2,
+          "points": 32,
+          "record": [
+            7,
+            13,
+            10,
+            23,
+            30
+          ]
+        },
+        {
+          "club": "Barletta",
+          "deduction": 0,
+          "points": 27,
+          "record": [
+            6,
+            9,
+            15,
+            27,
+            39
+          ]
+        },
+        {
+          "club": "Sorrento",
+          "deduction": 0,
+          "points": 23,
+          "record": [
+            5,
+            8,
+            17,
+            24,
+            44
+          ]
+        },
+        {
+          "club": "Carrarese",
+          "deduction": 0,
+          "points": 21,
+          "record": [
+            5,
+            6,
+            19,
+            31,
+            51
+          ]
+        }
+      ],
+      "firstHalf": [
+        "Avellino>Prato|Catanzaro>Barletta|Frosinone>Carrarese|Nocerina>Andria BAT|Perugia>Benevento|Pisa>Latina|Sorrento>Gubbio|Viareggio>Paganese",
+        "Andria BAT>Pisa|Barletta>Perugia|Benevento>Viareggio|Carrarese>Avellino|Gubbio>Frosinone|Latina>Catanzaro|Paganese>Sorrento|Prato>Nocerina",
+        "Avellino>Paganese|Catanzaro>Benevento|Frosinone>Andria BAT|Nocerina>Latina|Perugia>Gubbio|Pisa>Barletta|Sorrento>Carrarese|Viareggio>Prato",
+        "Andria BAT>Perugia|Barletta>Nocerina|Benevento>Avellino|Carrarese>Viareggio|Gubbio>Pisa|Latina>Sorrento|Paganese>Catanzaro|Prato>Frosinone",
+        "Avellino>Barletta|Carrarese>Benevento|Catanzaro>Andria BAT|Frosinone>Nocerina|Paganese>Gubbio|Perugia>Pisa|Sorrento>Prato|Viareggio>Latina",
+        "Andria BAT>Sorrento|Barletta>Latina|Frosinone>Avellino|Gubbio>Benevento|Nocerina>Perugia|Pisa>Carrarese|Prato>Paganese|Viareggio>Catanzaro",
+        "Avellino>Perugia|Benevento>Andria BAT|Carrarese>Prato|Catanzaro>Nocerina|Gubbio>Barletta|Latina>Frosinone|Paganese>Pisa|Sorrento>Viareggio",
+        "Andria BAT>Latina|Frosinone>Barletta|Nocerina>Paganese|Perugia>Carrarese|Pisa>Catanzaro|Prato>Gubbio|Sorrento>Benevento|Viareggio>Avellino",
+        "Avellino>Sorrento|Barletta>Andria BAT|Benevento>Prato|Catanzaro>Frosinone|Gubbio>Viareggio|Latina>Perugia|Paganese>Carrarese|Pisa>Nocerina",
+        "Benevento>Paganese|Carrarese>Gubbio|Frosinone>Pisa|Nocerina>Avellino|Perugia>Catanzaro|Prato>Latina|Sorrento>Barletta|Viareggio>Andria BAT",
+        "Andria BAT>Carrarese|Avellino>Gubbio|Barletta>Paganese|Catanzaro>Prato|Latina>Benevento|Nocerina>Viareggio|Perugia>Frosinone|Pisa>Sorrento",
+        "Avellino>Latina|Benevento>Frosinone|Carrarese>Catanzaro|Gubbio>Nocerina|Paganese>Andria BAT|Prato>Barletta|Sorrento>Perugia|Viareggio>Pisa",
+        "Andria BAT>Avellino|Barletta>Carrarese|Catanzaro>Sorrento|Frosinone>Paganese|Latina>Gubbio|Nocerina>Benevento|Perugia>Viareggio|Pisa>Prato",
+        "Avellino>Catanzaro|Benevento>Pisa|Carrarese>Nocerina|Gubbio>Andria BAT|Paganese>Latina|Prato>Perugia|Sorrento>Frosinone|Viareggio>Barletta",
+        "Andria BAT>Prato|Barletta>Benevento|Catanzaro>Gubbio|Frosinone>Viareggio|Latina>Carrarese|Nocerina>Sorrento|Perugia>Paganese|Pisa>Avellino"
+      ],
+      "playoffs": {
+        "Pisa|Perugia": [
+          2,
+          1
+        ],
+        "Perugia|Pisa": [
+          2,
+          2
+        ],
+        "Nocerina|Latina": [
+          1,
+          0
+        ],
+        "Latina|Nocerina": [
+          1,
+          0
+        ],
+        "Pisa|Latina": [
+          0,
+          0
+        ],
+        "Latina|Pisa": [
+          1,
+          1
+        ]
+      },
+      "playouts": {
+        "Sorrento|Prato": [
+          1,
+          1
+        ],
+        "Prato|Sorrento": [
+          2,
+          1
+        ],
+        "Barletta|Andria BAT": [
+          2,
+          0
+        ],
+        "Andria BAT|Barletta": [
+          0,
+          1
+        ]
+      },
+      "extra": {
+        "Latina|Pisa": [
+          2,
+          0
+        ]
+      },
+      "penalties": {}
+    }
+  ],
+  "finalReports": [
+    "https://it.wikipedia.org/wiki/Associazione_Calcio_Pisa_1909_2012-2013",
+    "https://it.wikipedia.org/wiki/Unione_Sportiva_Latina_Calcio_2012-2013"
+  ]
+}

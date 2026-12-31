@@ -74,7 +74,9 @@ import {
 } from '@/lib/clubManager';
 import { facilityLevel, facilitiesOf, stadiumConcessionMult } from '@/lib/clubManagerFacilities';
 import { seniorClubSpend, seniorProjectSpend } from '@/lib/clubManagerSecondClub';
+import { seasonExchangeSpend } from '@/lib/clubManagerBuybacks';
 import { seasonAppearanceFeeSpend } from '@/lib/clubManagerAppearanceFees';
+import { seasonSellOnIncome } from '@/lib/clubManagerSellOns';
 import { seasonTransferInstalmentSpend, transferInstalmentDesk } from '@/lib/clubManagerTransferInstalments';
 /* Round 471: the four staff posts pay a wage every week and cost fees when
    you change them, so both belong in this ledger. */
@@ -122,6 +124,10 @@ export interface SeasonLedger {
   travel: number;
   /** U21 fees actually paid since the club started recording them. */
   youthProgramme?: number;
+  /** Academy improvements and scout trips paid from this season's budget. */
+  academySpend?: number;
+  /** Professional contract fees for academy graduates, in millions. */
+  academySignings?: number;
   hearingCosts?: number;
   /** Absent on old saves; null means the retail record is unavailable. */
   shirts?: ShirtSalesLedger | null;
@@ -272,15 +278,43 @@ function youthProgrammeSpend(season: SeasonLedger): number {
   return typeof paid === 'number' && Number.isSafeInteger(paid) && paid > 0 ? paid : 0;
 }
 
+export function academySpend(season: SeasonLedger): number {
+  const paid = season.academySpend;
+  return typeof paid === 'number' && Number.isSafeInteger(paid) && paid > 0 ? paid : 0;
+}
+
+export function validAcademyFee(amount: unknown): amount is number {
+  return typeof amount === 'number' && amount >= 0 && Number.isSafeInteger(Math.round(amount * 100)) && round2(amount) === amount;
+}
+
+export function signingSpend(season: SeasonLedger): number {
+  return validAcademyFee(season.academySignings) ? season.academySignings : 0;
+}
+
 /** Record the charge on the same copy as the transfer budget. Free entry preserves the full balance. */
-export function payYouthProgramme(state: CareerState, fee: number): CareerState | null {
-  if (!Number.isSafeInteger(fee) || fee < 0 || !Number.isFinite(state.budget) || state.budget < fee) return null;
+function payAcademyCost(state: CareerState, fee: number, line: 'youthProgramme' | 'academySpend' | 'academySignings'): CareerState | null {
+  const valid = line === 'academySignings' ? validAcademyFee : Number.isSafeInteger;
+  if (!valid(fee) || fee < 0 || !Number.isFinite(state.budget) || state.budget < fee) return null;
   if (fee === 0) return state;
   const books = cloneBooks(state);
-  const previous = books.season.youthProgramme ?? 0;
-  if (!Number.isSafeInteger(previous) || previous < 0) return null;
-  books.season.youthProgramme = previous + fee;
+  const previous = books.season[line] ?? 0;
+  if (!valid(previous) || previous < 0) return null;
+  const total = line === 'academySignings' ? round2(previous + fee) : previous + fee;
+  if (!valid(total)) return null;
+  books.season[line] = total;
   return { ...state, budget: round2(state.budget - fee), books };
+}
+
+export function payAcademySigning(state: CareerState, fee: number): CareerState | null {
+  return payAcademyCost(state, fee, 'academySignings');
+}
+
+export function payYouthProgramme(state: CareerState, fee: number): CareerState | null {
+  return payAcademyCost(state, fee, 'youthProgramme');
+}
+
+export function payAcademyExpense(state: CareerState, fee: number): CareerState | null {
+  return payAcademyCost(state, fee, 'academySpend');
 }
 
 /* ---------- money a head ---------- */
@@ -670,7 +704,7 @@ export function projectFinances(state: CareerState): FinanceProjection {
   /* Round 507: a signing on fee leaves the same kitty as the transfer fee, so
      the books count both. It is a separate field because the fee column is what the
      selling club got and the news feed prints that number. */
-  const transferOut = round2(signings.filter(t => t.dir === 'in').reduce((n, t) => n + t.fee + (t.bonus ?? 0), 0) + seasonAppearanceFeeSpend(state));
+  const transferOut = round2(signings.filter(t => t.dir === 'in').reduce((n, t) => n + t.fee + (t.bonus ?? 0), 0) + seasonExchangeSpend(state) + seasonAppearanceFeeSpend(state));
   const facilities = facilitiesOf(state).seasonSpend;
   /* Round 471: fees and severance on the staff desk. It leaves the kitty, so
      it has to appear here: money that goes and shows up nowhere is a lie the
@@ -684,6 +718,9 @@ export function projectFinances(state: CareerState): FinanceProjection {
     { id: 'sponsor', label: 'Sponsor', actual: round2(s.sponsor), projected: round2(s.sponsor), kitty: true, note: state.sponsor ? 'guaranteed money, landed' : 'no deal' },
     { id: 'transferIn', label: 'Players sold', actual: transferIn, projected: transferIn, kitty: true, note: 'assumes no more deals' },
   ];
+  const received = seasonSellOnIncome(state);
+  if (received) income.push({ id: 'sellOnIncome', label: 'Sell-ons received', actual: received, projected: received,
+    kitty: false, note: 'club income outside the transfer budget' });
   const spend: ProjectionLine[] = [
     { id: 'playerWages', label: 'Player wages', actual: round2(s.playerWages), projected: round2(s.playerWages + wagesLeft), kitty: false, note: `${money(wageBill(state) / 1000)} a week` },
     { id: 'staffWages', label: 'Staff wages', actual: round2(s.staffWages), projected: round2(s.staffWages + staffLeft), kitty: false, note: `${money(staffWagesWeekly(state) / 1000)} a week` },
@@ -715,6 +752,10 @@ export function projectFinances(state: CareerState): FinanceProjection {
   const acquisition = seniorClubSpend(state);
   const project = seniorProjectSpend(state);
   const youth = youthProgrammeSpend(s);
+  const academy = academySpend(s);
+  const promotion = signingSpend(s);
+  if (promotion) spend.push({ id: 'academySignings', label: 'Academy signing fees', actual: promotion, projected: promotion, kitty: true });
+  if (academy) spend.push({ id: 'academy', label: 'Academy upgrades and scouting', actual: academy, projected: academy, kitty: true });
   const hearing = hearingSpend(s);
   if (hearing) spend.push({ id: 'hearing', label: 'Financial hearing', actual: hearing, projected: hearing, kitty: true });
   if (youth) spend.push({ id: 'youthProgramme', label: 'U21 programme', actual: youth, projected: youth, kitty: true });
@@ -753,17 +794,17 @@ export function projectFinances(state: CareerState): FinanceProjection {
 export function closeLedger(state: CareerState): ClosedLedger {
   const s = booksOf(state).season;
   const signings = state.seasonSignings ?? [];
-  const transferIn = round2(signings.filter(t => t.dir === 'out').reduce((n, t) => n + t.fee, 0));
+  const transferIn = round2(signings.filter(t => t.dir === 'out').reduce((n, t) => n + t.fee, 0) + seasonSellOnIncome(state));
   /* Round 507: a signing on fee leaves the same kitty as the transfer fee, so
      the books count both. It is a separate field because the fee column is what the
      selling club got and the news feed prints that number. */
-  const transferOut = round2(signings.filter(t => t.dir === 'in').reduce((n, t) => n + t.fee + (t.bonus ?? 0), 0) + seasonAppearanceFeeSpend(state) + seasonTransferInstalmentSpend(state));
+  const transferOut = round2(signings.filter(t => t.dir === 'in').reduce((n, t) => n + t.fee + (t.bonus ?? 0), 0) + seasonExchangeSpend(state) + seasonAppearanceFeeSpend(state) + seasonTransferInstalmentSpend(state));
   const facilities = round2(facilitiesOf(state).seasonSpend);
   const staffFees = round2(staffOf(state).seasonSpend);
   const retail = readShirtSales(s.shirts);
   const income = round2(s.tickets + s.concessions + s.sponsor + transferIn + (retail ? retail.paidPence / SHIRT_PENCE_PER_M : 0));
   const spend = round2(s.playerWages + s.staffWages + s.travel + transferOut + facilities + staffFees + wageRoomSpend(state) + seniorClubSpend(state)
-    + seniorProjectSpend(state) + youthProgrammeSpend(s) + hearingSpend(s));
+    + seniorProjectSpend(state) + youthProgrammeSpend(s) + academySpend(s) + signingSpend(s) + hearingSpend(s));
   return { ...s, shirts: retail, transferIn, transferOut, facilities, staffFees, income, spend, result: round2(income - spend) };
 }
 

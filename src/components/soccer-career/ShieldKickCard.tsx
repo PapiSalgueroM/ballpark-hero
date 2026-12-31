@@ -1,19 +1,29 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { readCommunityShield, readGermanSupercup, SHIELD_KICK_DIRECTIONS, type CommunityShieldKickPreview, type ShieldKickDirection } from '@/lib/soccerCareerExtraCups';
+import { supercupSlot, germanSupercupPlayerSide, readCommunityShield, readGermanSupercup, SHIELD_KICK_DIRECTIONS, type CommunityShieldKickPreview, type ShieldKickDirection } from '@/lib/soccerCareerExtraCups';
+import type { GermanSupercupResult, GermanSupercupReadyQualification } from '@/lib/soccerCareerExtraCups';
 import type { SeasonRecord } from '@/lib/soccerCareerEngine';
 
 const aims = { left: 'Left', centre: 'Centre', right: 'Right' } as const;
 
-export function ShieldKickOffer({ onStart, german = false }: { onStart: () => void; german?: boolean }) {
+export function ShieldKickOffer({ onStart, german = false, historical, league, disabled }: {
+  onStart: () => void; german?: boolean; historical?: GermanSupercupReadyQualification; league?: string; disabled?: boolean;
+}) {
+  const entry = german && historical?.historical ? historical : undefined;
   return (
     <section className="rounded-xl border border-border bg-card p-3 text-sm" data-no-prerender="">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="max-w-md space-y-1">
           <h3 className="font-bold">{german ? 'German Supercup' : 'Community Shield'}</h3>
+          {entry && <p className="text-xs">
+            {entry.runnerUp ? `${entry.leagueWinner} won the double. Runners-up ${entry.runnerUp} get the other spot.`
+              : `League champs ${entry.leagueWinner} face cup winners ${entry.cupWinner}.`}
+            {' '}A draw goes straight to penalties. {supercupSlot(entry.eventYear)}
+          </p>}
           <p className="text-xs text-muted-foreground">Start the season and take one kick if you’re selected and the shootout reaches your turn.</p>
+          {entry && league && <p className="text-xs font-semibold">Then play your {league} season.</p>}
         </div>
-        <Button type="button" variant="outline" className="min-h-11" data-shield-kick-start="" onClick={onStart}>{german ? 'Play the Supercup' : 'Play the Shield'}</Button>
+        <Button type="button" variant="outline" className="h-auto min-h-11 max-w-full whitespace-normal" disabled={disabled} data-shield-kick-start="" onClick={onStart}>{entry && league ? 'Play Supercup and league' : german ? 'Play the Supercup' : 'Play the Shield'}</Button>
       </div>
     </section>
   );
@@ -69,6 +79,27 @@ export function ShieldKickCard({ preview, canRecover, disabled, onResolve }: {
             onClick={() => onResolve(null, 'fast')}>Simulate kick</Button>}
         </div>
       )}
+    </section>
+  );
+}
+
+// The checked league draft already has a final score. Its annual totals are
+// still open, so show just this result and the player's match contribution.
+export function HistoricalSupercupResult({ match }: { match?: GermanSupercupResult }) {
+  if (!match?.qualification.historical) return null;
+  const { player, score, penalties, playerKick: kick, entrants, winner } = match;
+  const side = germanSupercupPlayerSide(match);
+  if (side === null) return null;
+  const other = 1 - side;
+  return (
+    <section aria-label="German Supercup result" className="space-y-1 rounded-xl border border-border bg-background p-3 text-sm">
+      <h3 className="font-bold">German Supercup · {match.eventYear}</h3>
+      <p className="font-semibold tabular-nums">{entrants[side].club} {score[side]}-{score[other]} {entrants[other].club}</p>
+      {kick && <p>You aimed {kick.direction} and {kick.scored ? 'scored' : 'missed'}. The keeper went {kick.keeperRead}.</p>}
+      <p>{winner} won{penalties ? ` ${Math.max(...penalties)}-${Math.min(...penalties)} on penalties` : ''}.</p>
+      <p className="text-xs text-muted-foreground">{player.selected
+        ? `Your rating ${player.rating?.toFixed(1)} · Goals ${player.goals} · Assists ${player.assists}${penalties ? '. Shootout kicks don’t count as goals.' : ''}`
+        : 'You sat this one out. No appearance or personal trophy for this match.'}</p>
     </section>
   );
 }

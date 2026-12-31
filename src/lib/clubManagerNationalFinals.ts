@@ -1,4 +1,5 @@
 import { nationLift, worldSeedOf, type CareerState } from '@/lib/clubManager';
+import { recordNationalStarts } from './clubManagerNationalProspects';
 import { nationalSummerOf, selectedNationalXI } from '@/lib/clubManagerNationalXI';
 import { nationalQualifierView } from '@/lib/clubManagerNationalQualifiers';
 import { keyedRng } from '@/lib/keyedRng';
@@ -9,7 +10,7 @@ export interface NationalFinals {
   played: ManagerSummerMatch[];
 }
 
-export function nationalFinalsView(career: CareerState) {
+function buildFinalsView(career: CareerState) {
   const job = career.nationJob;
   const summer = nationalSummerOf(career);
   if (!job || !summer || !NATION_CONFED[job.nation]) return null;
@@ -33,14 +34,19 @@ export function nationalFinalsView(career: CareerState) {
   if (!upcoming && !played.length) return null;
   const next = upcoming ? { id: `${summer.year}-${played.length}`, round: upcoming.round,
     home: upcoming.home, away: upcoming.away } : null;
-  return { year: summer.year, tournament: summer.name, played, next, seed, adjustment,
-    result: next ? null : tournament.myResult, completed: next ? null : tournament };
+  return { starters: xi?.xi, view: { year: summer.year, tournament: summer.name, played, next, seed, adjustment,
+    result: next ? null : tournament.myResult, completed: next ? null : tournament } };
+}
+
+export function nationalFinalsView(career: CareerState) {
+  return buildFinalsView(career)?.view ?? null;
 }
 
 export function playNationalFinal(career: CareerState, fixtureId: string, mentality?: NationalMentality): CareerState | null {
   const job = career.nationJob;
   if (!job || !career.pendingSummary || career.live || career.retired || career.sacked || career.wilderness) return null;
-  const view = nationalFinalsView(career);
+  const selection = buildFinalsView(career);
+  const view = selection?.view;
   if (!view?.next || view.next.id !== fixtureId) return null;
   const { home, away, round } = view.next;
   const strength = (team: string) => nationStrength(team) + (team === job.nation ? view.adjustment : 0);
@@ -50,5 +56,6 @@ export function playNationalFinal(career: CareerState, fixtureId: string, mental
   const { a, b, pens, aWins } = simInternationalMatch(strength(home), strength(away), knockout, tempo, tempo, keyedRng(`${view.seed}|${fixtureId}`));
   const match: ManagerSummerMatch = { round, home, away, homeGoals: a, awayGoals: b, pens, mentality: tactics,
     ...(knockout ? { winner: aWins ? home : away } : {}) };
-  return { ...career, nationJob: { ...job, finals: { year: view.year, played: [...view.played, match] } } };
+  const after = recordNationalStarts(career, view.year, selection.starters, 'finals');
+  return { ...after, nationJob: { ...job, finals: { year: view.year, played: [...view.played, match] } } };
 }

@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { appearanceFeeClubs, appearanceFeeDesk, appearanceFeeTerms, canBookAppearanceFee, moneyIn, type CareerState } from '@/lib/clubManager';
 import { currencySymbol } from '@/lib/clubManagerStart';
-import { canBookTransferInstalment, transferInstalmentTerms } from '@/lib/clubManagerTransferInstalments';
+import { canBookTransferInstalment, transferInstalmentPlan } from '@/lib/clubManagerTransferInstalments';
 import { formatNumber } from '@/lib/formatNumber';
 import { MadeUpTag } from './SquadScreen';
 
-export type AddOnTiming = 'summer' | 'instalment' | 5 | 15;
+export type AddOnTiming = 'summer' | 'instalment' | { secondSummer: number } | 5 | 15;
 
 export function AppearanceFeeOffer({ career, amount, timing, cash, offerLabel, onChange }: {
   career: CareerState;
@@ -16,24 +16,43 @@ export function AppearanceFeeOffer({ career, amount, timing, cash, offerLabel, o
   onChange: (timing: AddOnTiming) => void;
 }) {
   const fmt = moneyIn(career), terms = appearanceFeeTerms(amount, timing);
-  const instalment = timing === 'instalment' ? transferInstalmentTerms(amount) : null;
+  const split = typeof timing === 'object';
+  const instalment = timing === 'instalment' || split
+    ? transferInstalmentPlan(amount, split ? timing.secondSummer : undefined) : null;
   const available = canBookAppearanceFee(career);
   const canDefer = canBookTransferInstalment(career);
   return <div className="space-y-2 border-t border-border pt-2 text-xs">
     <label className="block font-semibold">When the add-on is paid
       <select className="mt-1 min-h-11 w-full rounded-md border border-border bg-background px-2"
-        value={timing} onChange={e => {
+        value={split ? 'split' : timing} onChange={e => {
           const choice = e.currentTarget.value;
           if (choice === 'summer' || choice === 'instalment') onChange(choice);
+          else if (choice === 'split') onChange({ secondSummer: amount / 2 });
           else if (choice === '5' || choice === '15') onChange(choice === '5' ? 5 : 15);
         }}>
         <option value="summer">Summer performance review</option>
         <option value="instalment" disabled={!canDefer}>Guaranteed next summer</option>
+        <option value="split" disabled={!canDefer}>Split over two summers</option>
         <option value="5" disabled={!available}>After 5 league appearances</option>
         <option value="15" disabled={!available}>After 15 league appearances</option>
       </select>
     </label>
-    {instalment ? <>
+    {split && instalment ? <>
+      <label className="block font-semibold">Payment split
+        <select className="mt-1 min-h-11 w-full min-w-0 rounded-md border border-border bg-background px-2"
+          value={timing.secondSummer} onChange={e => onChange({ secondSummer: Number(e.currentTarget.value) })}>
+          {Array.from({length: amount * 2 - 1}, (_, i) => (i + 1) / 2).map(first =>
+            <option key={first} value={amount - first}>{fmt(first)} then {fmt(amount - first)}</option>)}
+        </select>
+      </label>
+      <dl className="rounded-lg border border-border bg-card p-2 tabular-nums">
+        <div className="flex justify-between gap-2"><dt>{offerLabel} at signing</dt><dd>{fmt(cash)}</dd></div>
+        <div className="flex justify-between gap-2"><dt>Start of season {career.season + 1}</dt><dd>{fmt(instalment.first)}</dd></div>
+        <div className="flex justify-between gap-2"><dt>Start of season {career.season + 2}</dt><dd>{fmt(instalment.second)}</dd></div>
+        <div className="mt-1 flex justify-between gap-2 border-t border-border pt-1 font-bold"><dt>Guaranteed fee</dt><dd>{fmt(cash + amount)}</dd></div>
+      </dl>
+      <p>The seller counts both payments. Your club still owes them if you sell the player or take another job. Wages and the signing bonus are separate.</p>
+    </> : instalment ? <>
       <p>{offerLabel} offers <strong>{fmt(cash)}</strong> at signing and <strong>{fmt(instalment.amount)}</strong> at the start of season {career.season + 1}. Guaranteed transfer fee totals <strong>{fmt(cash + instalment.amount)}</strong>. Wages and the signing bonus are separate.</p>
       <p>The seller counts the full {fmt(instalment.sellerValue)} toward your bid. You keep that much in your budget today and owe it next summer.</p>
       <details>

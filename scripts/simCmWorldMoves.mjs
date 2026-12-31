@@ -980,6 +980,7 @@ async function legacySection(B, H) {
 let s6Adopted = 0;
 
 /* ---------- section 7, my deals with the recording on ---------- */
+const fixtureBids = { base: { replaced: 0, sales: 0 }, head: { replaced: 0, sales: 0 } };
 const s7 = { base: { deals: 0, refused: 0, swaps: 0, options: 0, unreached: 0 }, head: { deals: 0, refused: 0, swaps: 0, options: 0, unreached: 0 } };
 /** A seeded career's deals of mine (a release, a buy, a sale through acceptBid) at its start and again a season later,
     each held to exactly one ledger record with the right owner and status. */
@@ -1004,7 +1005,23 @@ async function mineCareer(E, arm, era, club, seed) {
     const man = [...outfield(s)].sort((a, b) => b.rating - a.rating || a.id.localeCompare(b.id))[1];
     const buyer = M.cm.buildMarket(s).find(p => p.club !== s.clubName)?.club;
     const bid = man && buyer ? { playerId: man.id, playerName: man.name, club: buyer, offer: 30, status: 'open' } : null;
-    const sold = bid && M.cm.acceptBid({ ...s, incomingBids: [...(s.incomingBids ?? []), bid] }, man.id);
+    // acceptBid identifies a single live bid by player, as generateIncomingBids does.
+    // If this man already had an offer, appending a second one sold him to the first
+    // bidder while the assertion below checked the scripted buyer. Isolate the same
+    // £30m bid on both engines and check the actual sale independently of the ledger.
+    const bids = s.incomingBids ?? [];
+    const others = bid ? bids.filter(b => b.playerId !== man.id) : bids;
+    if (others.length !== bids.length) fixtureBids[arm].replaced++;
+    const sold = bid && M.cm.acceptBid({ ...s, incomingBids: [...others, bid] }, man.id);
+    if (sold) {
+      const lines = addedLines(s.transferLog, sold.transferLog);
+      const sale = lines[0];
+      if (lines.length !== 1 || sale.name !== man.name || sale.from !== s.clubName || sale.to !== buyer
+        || sale.fee !== bid.offer || sale.loan || sold.squad.some(p => p.id === man.id)) {
+        fail(7, `${arm} ${era} ${club} seed ${seed}: the sale of ${man.name} did not match the bid from ${buyer}`);
+      }
+      fixtureBids[arm].sales++;
+    }
     if (sold) { s = sold; holds(s, man.name, buyer, 'owned'); }
     /* The read review's major C (the critic's correction 10): a swap and an exercised loan option too. The swap: talks
        for a man of another club, an offer over the ask with my lowest rated spare outfield man in the deal, and his
@@ -1533,6 +1550,7 @@ if (SECTIONS.has(7)) {
   const seeds = range(process.env.CM_WORLD_MOVES_SEEDS, [1, 2, 3]);
   console.log(`7) my deals with the recording on: a release, a buy and a sale at the start and a season later, on BASE and on the head, seeds ${seeds.join(',')}`);
   for (const era of ERAS) for (const club of CLUBS[era]) for (const seed of seeds) { await mineCareer(B, 'base', era, club, seed); await mineCareer(H, 'head', era, club, seed); }
+  console.log('   script bids', JSON.stringify(fixtureBids));
   console.log(`   BASE: ${s7.base.deals} deals of mine, ${s7.base.refused} without exactly one record; the head: ${s7.head.deals} deals, ${s7.head.refused} without exactly one record`);
   if (s7.head.refused > s7.base.refused) fail(7, `the head left ${s7.head.refused} deals of mine without exactly one ledger record, BASE ${s7.base.refused}`);
   console.log(`   swaps: BASE ${s7.base.swaps}, the head ${s7.head.swaps}; exercised loan options: BASE ${s7.base.options}, the head ${s7.head.options}; deals not reached on the stream: BASE ${s7.base.unreached}, the head ${s7.head.unreached}`);

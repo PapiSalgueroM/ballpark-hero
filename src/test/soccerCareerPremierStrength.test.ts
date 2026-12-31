@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { PREMIER_FIXTURES_2026 } from '@/data/clubManagerPremierFixtures2026';
 import { PLAYED_PREMIER_SCORING_2026_V2, advancePlayedLeague, openPlayedLeague, playedLeagueView, readPlayedLeague, type PlayedLeagueInput } from '@/lib/soccerCareerPlayedLeague';
+import { PREMIER_CLOCK_V2 } from '@/lib/soccerCareerPremierMatchClock';
 import { PREMIER_STRENGTH_V1, capturePremierStrength, premierMatchRates, premierClubEstimates } from '@/lib/soccerCareerPremierStrength';
 import { FALLBACK_CLUBS, acceptOffer, advanceCareerPlayedLeague, advanceProSeason, advanceYouthYear, initCareer, readCareerPlayedLeague, readPendingPlayedLeague } from '@/lib/soccerCareerEngine';
 import { CHAMPIONSHIP_PROMOTION_2026, readPromotionReceipt } from '@/lib/soccerCareerChampionshipPromotion';
@@ -77,7 +78,28 @@ describe('pinned Premier League club estimates', () => {
     expect(openPlayedLeague({ ...input, strength, scoring: undefined })).toBeNull();
   });
 
-  it('uses the actual eighth-place Championship winner as a promoted club on the next League matchday', () => {
+  it('changes only the saved clock and its seal before the first kick', () => {
+    const strength = capturePremierStrength(members, 2026, 41)!;
+    const old = openPlayedLeague({ ...input, strength })!;
+    const next = openPlayedLeague({ ...input, strength, premierClock: PREMIER_CLOCK_V2 })!;
+    expect(next.strengthSeal).not.toEqual(old.strengthSeal);
+    expect({ ...old, premierClock: PREMIER_CLOCK_V2, strengthSeal: next.strengthSeal }).toEqual(next);
+    expect(openPlayedLeague({ ...input, premierClock: PREMIER_CLOCK_V2 })).toBeNull();
+    expect(readPlayedLeague({ ...old, premierClock: PREMIER_CLOCK_V2 })).toBeNull();
+    expect(readPlayedLeague({ ...next, premierClock: 'unknown' })).toBeNull();
+    expect(readPlayedLeague({ ...next, premierClock: undefined })).toBeNull();
+    let a = old, b = next;
+    for (let round = 0; round < 38; round++) {
+      a = advancePlayedLeague(a);
+      b = advancePlayedLeague(b);
+    }
+    const firstHalf = (s: typeof a) => s.rounds.map(row => row.goals.filter(g => g.minute <= 45));
+    expect(firstHalf(a)).toEqual(firstHalf(b));
+    expect(b.rounds).not.toEqual(a.rounds);
+    for (const league of [a, b]) expect(readPlayedLeague(JSON.parse(JSON.stringify(league)))).toEqual(league);
+  });
+
+  it.each([undefined, PREMIER_CLOCK_V2] as const)('uses the actual eighth-place Championship winner as a promoted club on the next League matchday (clock %s)', clock => {
     const seeded = <T,>(seed: number, action: () => T) => {
       const random = vi.spyOn(Math, 'random').mockImplementation(() => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 0x100000000));
       try { return action(); } finally { random.mockRestore(); }
@@ -91,6 +113,7 @@ describe('pinned Premier League club estimates', () => {
     const career = seeded(12310, () => acceptOffer(offered, offer));
     career.championshipPromotionRules = CHAMPIONSHIP_PROMOTION_2026;
     career.playedPremierStrength = PREMIER_STRENGTH_V1;
+    if (clock) career.playedPremierClock = clock;
     career.playedLeaguePreparation = PLAYED_LEAGUE_PREPARATION;
     career.playedLeagueScoring = PLAYED_PREMIER_SCORING_2026_V2;
     career.playedLeagueCareer = true;
@@ -110,6 +133,7 @@ describe('pinned Premier League club estimates', () => {
     const season = seeded(1388345438, () => advanceProSeason(career, clubs, true, false, false, true));
     const opened = season.pendingPlayedLeague?.ledger!;
     expect(opened.year).toBe(2028);
+    expect(opened.premierClock).toBe(clock);
     expect(opened.members.map(member => member.club)).toEqual(career.leagueWorld!.leagues['Premier League']);
     const reopened = readPendingPlayedLeague(JSON.parse(JSON.stringify(season)));
     expect(reopened?.clubEstimates?.own).toBeTruthy();
@@ -132,6 +156,10 @@ describe('pinned Premier League club estimates', () => {
     }
     const archive = played.seasons.find(row => row.playedLeague)!;
     expect(readCareerPlayedLeague(archive)?.strengthSeal).toBe(opened.strengthSeal);
+    expect(readCareerPlayedLeague(archive)?.premierClock).toBe(clock);
+    const swapped = structuredClone(archive);
+    swapped.playedLeague!.premierClock = clock ? undefined : PREMIER_CLOCK_V2;
+    expect(readCareerPlayedLeague(swapped)).toBeNull();
     const missing = structuredClone(archive);
     delete missing.playedLeague!.strength;
     delete missing.playedLeague!.strengthSeal;

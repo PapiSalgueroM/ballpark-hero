@@ -1,14 +1,22 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildMarket, loadCareer, oppRosterFor, oppStrengthVsMe, saveCareer, startCareer, type CareerState } from './clubManager';
+import { keyedRng } from './keyedRng';
 import { postsScore } from './clubManagerStart';
 import { editSandbox, sandboxRoster } from './clubManagerSandbox';
+
+// Opening transfers run before sandbox editing. Seed only the career creation
+// so the Arsenal edits and the already-sold case each have a known owner.
+function everton(seed: number) {
+  const draw = vi.spyOn(Math, 'random').mockImplementation(keyedRng(`Everton sandbox ${seed}`));
+  try { return startCareer('Everton'); } finally { draw.mockRestore(); }
+}
 
 describe('Club Manager sandbox', () => {
   let ranked: CareerState;
   let career: CareerState;
   beforeEach(() => {
     localStorage.clear();
-    ranked = startCareer('Everton');
+    ranked = everton(0);
     career = editSandbox(ranked, { kind: 'enable' })!;
   });
   it('requires a permanent opt-in before the budget changes', () => {
@@ -66,6 +74,17 @@ describe('Club Manager sandbox', () => {
     expect(editSandbox(next, { ...input, name: 'Bukayo Saka' })).toBeNull();
     expect(editSandbox(next, { ...input, name: 'Pitch Testwell', overall: 100 })).toBeNull();
     expect(postsScore(next)).toBe(false);
+  });
+  it('keeps an opening transfer at its new club and rejects stale Arsenal edits', () => {
+    const sold = editSandbox(everton(4), { kind: 'enable' })!;
+    const name = 'Bukayo Saka';
+    const id = sandboxRoster(career, 'Arsenal').find(row => row.player.name === name)!.id;
+    expect(sold.transferLog).toContainEqual(expect.objectContaining({ name, from: 'Arsenal', to: 'Liverpool', week: 0 }));
+    expect(editSandbox(sold, { kind: 'rate', club: 'Arsenal', id, overall: 40 })).toBeNull();
+    saveCareer(sold);
+    const loaded = loadCareer()!;
+    expect(sandboxRoster(loaded, 'Arsenal').some(row => row.player.name === name)).toBe(false);
+    expect(sandboxRoster(loaded, 'Liverpool').filter(row => row.player.name === name)).toHaveLength(1);
   });
   it('changes the strength used in matches and keeps the rival player selected across edits', () => {
     const club = 'Arsenal';

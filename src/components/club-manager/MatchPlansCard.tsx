@@ -13,6 +13,7 @@ interface MatchPlansCardProps {
   open: boolean;
   onToggle: () => void;
   onSave: (slot: number, name: string) => boolean;
+  onRename?: (slot: number, name: string) => boolean;
   onApply: (slot: number) => boolean;
   onDelete: (slot: number) => boolean;
   onHalftimePlan?: (plan: HalftimePlan | 'off') => boolean;
@@ -20,7 +21,7 @@ interface MatchPlansCardProps {
 
 const REFUSED_MATCH_PLAN = 'This setup could not be changed. Reopen your active manager save and try again.';
 
-export function MatchPlansCard({ career, open, onToggle, onSave, onApply, onDelete, onHalftimePlan }: MatchPlansCardProps) {
+export function MatchPlansCard({ career, open, onToggle, onSave, onRename, onApply, onDelete, onHalftimePlan }: MatchPlansCardProps) {
   const [selected, setSelected] = useState(0);
   const [name, setName] = useState('');
   const [details, setDetails] = useState(false);
@@ -32,6 +33,7 @@ export function MatchPlansCard({ career, open, onToggle, onSave, onApply, onDele
   const plan = plans.find(p => p.slot === selected);
   const preview = previewMatchPlan(career, selected);
   const editable = canEditMatchPlans(career);
+  const rename = plan && onRename;
   const needsReview = !career.live && !career.sacked && !career.wilderness && !editable;
   const recorded = plan?.version === 2 ? plan : null;
   const savedInstructions = recorded ? INSTRUCTION_KEYS.map(key => `${INSTRUCTION_INFO[key].label}: ${settingLabel(key, recorded.instructions[key])}`).join(' · ')
@@ -84,16 +86,20 @@ export function MatchPlansCard({ career, open, onToggle, onSave, onApply, onDele
           </button>;
         })}
       </div>
-      <div ref={!plan ? actionRef : undefined} className="flex gap-2 scroll-mb-3">
-        <label className="flex-1 min-w-0">Plan name
+      <div ref={!plan ? actionRef : undefined} className={cn('gap-2 scroll-mb-3', rename ? 'grid grid-cols-2' : 'flex')}>
+        <label className="flex-1 min-w-0 col-span-2">Plan name
           <input aria-label="Plan name" data-cm-plan-name value={name} maxLength={MATCH_PLAN_NAME_LIMIT}
             onChange={event => setName(event.target.value)} placeholder={`Plan ${selected + 1}`} disabled={!editable}
             className="mt-1 w-full min-h-[44px] rounded-lg border bg-background px-2 text-xs" />
         </label>
+        {rename && <button type="button" data-cm-plan-rename className={button}
+          disabled={!editable || !name.trim() || name.trim() === plan?.name}
+          onClick={() => showResult(rename(selected, name.trim()), `Renamed to ${name.trim()}.`)}>Rename</button>}
         <button type="button" data-cm-plan-save disabled={!editable || !name.trim()}
           onClick={() => { if (showResult(onSave(selected, name), `Saved ${name.trim().slice(0, MATCH_PLAN_NAME_LIMIT)}.`)) setSaveReveal(n => n + 1); }}
           className={cn(button, 'self-end border-primary text-primary')}>{plan ? 'Replace plan' : 'Save setup'}</button>
       </div>
+      {rename && editable && <p className="text-muted-foreground">Rename keeps your saved team. Replace plan saves your current setup.</p>}
       {!editable && <p role="status" data-cm-plan-readonly={needsReview ? 'review' : 'phase'} data-cm-plan-custom-positions={needsReview ? '' : undefined}>{needsReview
         ? 'Some saved tactics are not supported here. Match plans are read-only. Your saved data has been kept.'
         : 'Plans can be changed between matches while you manage this club.'}</p>}

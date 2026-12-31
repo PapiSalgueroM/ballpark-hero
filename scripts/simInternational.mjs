@@ -527,11 +527,31 @@ console.log('6) An international career against a paired do nothing baseline');
       Math.random = original;
     }
   }
+  // Preserve the original 54 full-career pairs from 08fa006c3. These are
+  // inputs, captured at the start of each pair in the default 90-career
+  // run. Section 5 used to silently choose a different sample whenever
+  // a change in its tournament count consumed more or fewer random draws.
+  // Manual seeds and non-default population sizes still explore new draws.
+  const historicalSeeds = [
+    3119085893, 1991134566, 3441847300, 438802965, 641789501, 2852276600,
+    1662003763, 132449396, 4122502662, 3197905194, 631560625, 89225330,
+    1813739698, 690507161, 2910441703, 2609675204, 454369843, 4121589220,
+    1049996947, 1129791863, 3228477683, 644258542, 3135431224, 2730188315,
+    2608488806, 2857426029, 1657508723, 2484416597, 1220029876, 1574038791,
+    2792206684, 558264846, 3232738564, 3052419362, 1820813953, 1337143711,
+    2567826430, 330276661, 985866020, 744266377, 589574796, 1154353242,
+    1429609819, 4094863556, 1951032094, 3979118487, 814630590, 404105579,
+    1794907782, 1086224913, 4130305362, 1780129561, 1780635802, 4089376378,
+  ];
+  const useHistoricalPairs = CAREERS === 90 && !Number.isFinite(Number(process.env.SIM_SEED));
+  if (useHistoricalPairs && N !== historicalSeeds.length) fail('historical pair count changed');
   const withIntl = [], without = [];
   for (let i = 0; i < N; i++) {
     const nation = NATIONS[i % NATIONS.length];
     try {
-      const seed = Math.floor(Math.random() * 4294967296);
+      // Still consume the original draw so later checks see the same stream.
+      const draw = Math.floor(Math.random() * 4294967296);
+      const seed = useHistoricalPairs ? historicalSeeds[i] : draw;
       const a = pairedRun(seed, () => runCareer(i, { nation }));
       const b = pairedRun(seed, () => runCareer(i, { nation, intlOff: true }));
       if (a.stuck || b.stuck) {

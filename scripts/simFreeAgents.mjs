@@ -424,8 +424,8 @@ if (CONTROL === 'nosev') {
     '              const block = null as ReleaseBlock | null;');
 } else if (CONTROL === 'cardsign') {
   rewrite('cardsign', 'pool',
-    "          const block = freeAgentBlock(career, f, years);",
-    "          const block = null as FreeAgentBlock | null;");
+    "    const block = freeAgentBlock(career, f, years);",
+    "    const block = null as FreeAgentBlock | null;");
 } else if (CONTROL === 'termsdrift') {
   rewrite('termsdrift', 'engine',
     "  const { wage, years, fee } = freeAgentTerms(fa, career, selectedYears);",
@@ -461,15 +461,22 @@ const toEngine = (s) => s.replaceAll("from '@/lib/clubManager'", `from '${SRC}'`
 const FA_DATA = `${TMP_URL}/clubManagerFreeAgents2026.ts`;
 const FA_IMPORT = "import { CM_REAL_FREE_AGENTS } from '@/data/clubManagerFreeAgents2026';";
 
+// These copies live outside src. Resolve their sibling imports from the
+// original directories while retaining the mutated engine and pool above.
+function resolveSiblings(source, directory) {
+  return source.replace(/(\bfrom\s+|\bimport\(\s*)(['"])\.\//g, (_, prefix, quote) =>
+    prefix + quote + ROOT_URL + '/src/' + directory + '/');
+}
+
 function bundle(outfile) {
   if (sources.engine.split(FA_IMPORT).length !== 2) { console.log('   FAIL the engine no longer imports the real free agent file the way section 18 expects'); process.exit(1); }
   fs.writeFileSync(FA_DATA, sources.faData);
-  fs.writeFileSync(SRC, sources.engine.replace(FA_IMPORT, `import { CM_REAL_FREE_AGENTS } from '${FA_DATA}';`));
-  fs.writeFileSync(FIN, toEngine(sources.fin));
+  fs.writeFileSync(SRC, resolveSiblings(sources.engine, 'lib').replace(FA_IMPORT, `import { CM_REAL_FREE_AGENTS } from '${FA_DATA}';`));
+  fs.writeFileSync(FIN, resolveSiblings(toEngine(sources.fin), 'lib'));
   const poolImport = "from '@/components/club-manager/FreeAgentPool'";
   if (sources.card.split(poolImport).length !== 2) { console.log('   FAIL the card no longer imports exactly one shared free-agent pool'); process.exit(1); }
-  fs.writeFileSync(FA_POOL, toEngine(sources.pool));
-  fs.writeFileSync(CARD, toEngine(sources.card).replace(poolImport, 'from ' + JSON.stringify(FA_POOL)));
+  fs.writeFileSync(FA_POOL, resolveSiblings(toEngine(sources.pool), 'components/club-manager'));
+  fs.writeFileSync(CARD, resolveSiblings(toEngine(sources.card), 'components/club-manager').replace(poolImport, 'from ' + JSON.stringify(FA_POOL)));
   fs.writeFileSync(path.join(TMP, 'entry.mjs'), `
 export * as cm from '${SRC}';
 export * as fin from '${FIN}';

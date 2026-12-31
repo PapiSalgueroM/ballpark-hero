@@ -2,14 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addDays, daysBetween, isoDate, parseIsoDate } from '@/lib/calDate';
 import { keyedRng } from '@/lib/keyedRng';
 import type { CareerState, CMPlayer, PlayResult } from '@/lib/clubManager';
+import * as engine from '@/lib/clubManager';
+import * as calendar from '@/lib/clubManagerCalendar';
 
-let engine: typeof import('@/lib/clubManager');
-let calendar: typeof import('@/lib/clubManagerCalendar');
-
-beforeEach(async () => {
+beforeEach(() => {
   vi.spyOn(Date, 'now').mockReturnValue(1793800800000);
-  engine = await import('@/lib/clubManager');
-  calendar = await import('@/lib/clubManagerCalendar');
 });
 afterEach(() => vi.restoreAllMocks());
 

@@ -7,9 +7,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { useState } from 'react';
+import { keyedRng } from '@/lib/keyedRng';
 import ClubManagerSeasonSummary from '@/components/club-manager/ClubManagerSeasonSummary';
 import { ContractsCard } from '@/components/club-manager/ContractsCard';
-import { expiringDeals, expiringPlayers, finishSeason, money, renewalTerms, renewContract, renewContractWithClause, startCareer, startNextSeason, type CareerState, type CMPlayer, type SeasonSummary } from '@/lib/clubManager';
+import { expiringDeals, expiringPlayers, finishSeason, loadCareer, money, renewalTerms, renewContract, renewContractWithClause, startCareer, startNextSeason, youthPadValue, type CareerState, type CMPlayer, type SeasonSummary } from '@/lib/clubManager';
 import { expiringDealsLine } from '@/lib/clubManagerHubLines';
 
 afterEach(cleanup);
@@ -179,6 +180,85 @@ describe('Round 1597: no deal ends unseen', () => {
     expect(walked.squad.some(p => p.name === lentMan.name)).toBe(false);
     expect((walked.freeAgents ?? []).some(f => f.name === lentMan.name)).toBe(true);
   }, 120000);
+
+  it('keeps an expired loan return in free agency when the academy rolls his name', () => {
+    const random = vi.spyOn(Math, 'random').mockImplementation(keyedRng('expiry-0'));
+    try {
+      const { state } = finishSeason(startCareer('OB'));
+      const squad = state.squad.map(p => ({ ...p, contractYears: 3 }));
+      const borrower = squad.find(p => !p.onLoan && p.position !== 'GK')!;
+      const summer = (name: string) => {
+        const player = { ...borrower, name, age: 25, isYouth: false, contractYears: 1 };
+        random.mockImplementation(keyedRng('roll-0'));
+        const next = startNextSeason({ ...state, squad: squad.filter(p => p.id !== player.id),
+          loanedOut: [{ player, club: 'Loan Club Test', fee: 1, season: state.season }] });
+        return { next, following: Math.random() };
+      };
+      // Arrange an exact collision without depending on a particular name bank.
+      const control = summer('Outgoing player');
+      const existing = new Set(squad.map(p => p.id));
+      const newcomers = control.next.squad.filter(p => p.isYouth && !existing.has(p.id));
+      expect(newcomers.length).toBeGreaterThan(0);
+      const { name } = newcomers[0];
+      const { next, following } = summer(name);
+      expect(next.squad.some(p => p.name === name)).toBe(false);
+      expect(next.freeAgents?.filter(f => f.name === name)).toEqual([
+        expect.objectContaining({ age: 26, reason: 'expired', fromMyClub: true }),
+      ]);
+      expect(new Set(next.squad.map(p => p.name)).size).toBe(next.squad.length);
+      expect(next.squad.some(p => p.id === borrower.id)).toBe(false);
+      const skills = (s: CareerState) => s.squad.map(p => [p.position, p.age, p.rating, p.contractYears]);
+      expect(skills(next)).toEqual(skills(control.next));
+      expect(following).toEqual(control.following);
+    } finally {
+      random.mockRestore();
+    }
+  });
+
+  it('reserves carried free agents in new starts and keeps the prior roster rules in old saves', () => {
+    const random = vi.spyOn(Math, 'random').mockImplementation(keyedRng('academy-names'));
+    try {
+      const fresh = startCareer('OB', 'now', undefined, undefined, undefined, undefined, { academyNameRules: 1 });
+      const opened = loadCareer(JSON.stringify(fresh))!;
+      expect(opened.academyNameRules).toBe(1);
+      expect(loadCareer(JSON.stringify({ ...opened, academyNameRules: 2 }))).toBeNull();
+      const legacy = loadCareer(JSON.stringify({ ...opened, academyNameRules: undefined }))!;
+      expect(legacy.academyNameRules).toBeUndefined();
+      const { state } = finishSeason(opened);
+      const summer = (name: string) => {
+        random.mockImplementation(keyedRng('next-intake'));
+        return startNextSeason({ ...state, freeAgents: [...(state.freeAgents ?? []),
+          // A carried youth player already has his valuation on the original save.
+          { name, reason: 'expired', since: 1, age: 25, rating: 80, value: youthPadValue(80, 25), position: 'ST', generated: true }] });
+      };
+      const preview = summer('Other free agent');
+      const intake = (career: typeof preview) => career.squad.filter(p => p.isYouth && !state.squad.some(q => q.id === p.id))
+        .map(p => [p.name, p.id, p.rating, p.potential]);
+      expect(intake(preview).length).toBeGreaterThan(0);
+      // A different slot may have recruited players in between. Reopening
+      // this one on another date must still give the same players and IDs.
+      const other = startCareer('Everton');
+      startNextSeason(finishSeason(other).state);
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.UTC(2030, 1, 1));
+      try {
+        const repeat = summer('Other free agent');
+        expect(intake(repeat)).toEqual(intake(preview));
+        expect(intake(loadCareer(JSON.stringify(repeat))!)).toEqual(intake(preview));
+      } finally {
+        clock.mockRestore();
+      }
+      const name = preview.squad.find(p => p.isYouth && !state.squad.some(s => s.id === p.id))!.name;
+      const next = summer(name);
+      expect(next.academyNameRules).toBe(1);
+      expect(next.squad.some(p => p.name === name)).toBe(false);
+      expect(next.freeAgents?.filter(f => f.name === name)).toHaveLength(1);
+      const resumed = loadCareer(JSON.stringify(next))!;
+      expect(resumed.academyNameRules).toBe(1);
+      expect(resumed.freeAgents?.filter(f => f.name === name)).toEqual(next.freeAgents?.filter(f => f.name === name));
+    } finally {
+      random.mockRestore();
+    }
+  });
 
   /* Closing check fix: the hub line's button opens the contracts desk, so the man it names "(on loan)" is on the desk
      too, with both renewals, and the desk reads the renewal back off the deal where he is. */

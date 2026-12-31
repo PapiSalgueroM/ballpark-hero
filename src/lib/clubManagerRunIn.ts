@@ -1,5 +1,6 @@
 import { careerRoundPairs, leagueRounds, leagueRulesOf, type CareerState, type TableRow } from './clubManager';
 import { isHistoricEra } from './clubManagerEras';
+import { sameLeagueMembers } from './clubManagerMembership';
 
 const outcomes = [
   { result: 'Win', own: 3, other: 0 },
@@ -41,7 +42,17 @@ function finalDayScenarios(club: string, points: number, places: number, rows: T
 
 /** Read the managed club's sorted table. Nothing here changes a fixture or a save. */
 export function premierRunIn(career: CareerState, rows: TableRow[], leagueId: string) {
-  if (leagueId !== 'premier' || isHistoricEra(career.eraId) || rows.length !== 20 || career.leagueClubs.length !== rows.length) return null;
+  if (rows.length !== 20 || career.leagueClubs.length !== rows.length) return null;
+  if (isHistoricEra(career.eraId)) {
+    // Older single-division careers do not drop clubs. Only the two
+    // divisions in the actual save can put the managed club at risk.
+    const top = career.leagueOverrides?.[leagueId];
+    const lower = career.leagueOverrides?.['championship' + career.startYear];
+    if (career.historicalEnglishPyramid !== 1 || leagueId !== 'premier' + career.startYear
+      || career.eraId !== 'era' + career.startYear || !top || lower?.length !== 24
+      || new Set([...top, ...lower]).size !== 44 || !sameLeagueMembers(top, career.leagueClubs)
+      || !sameLeagueMembers(rows.map(r => r.club), top)) return null;
+  } else if (leagueId !== 'premier') return null;
   const index = rows.findIndex(row => row.club === career.clubName);
   if (index < 0) return null;
   const total = leagueRounds(rows.length);
@@ -49,7 +60,7 @@ export function premierRunIn(career: CareerState, rows: TableRow[], leagueId: st
   if (rows.some(row => leftFor(row) < 0 || leftFor(row) > 5)) return null;
   const mine = rows[index];
   const left = leftFor(mine);
-  const places = rows.length - leagueRulesOf(leagueId).drop;
+  const places = rows.length - leagueRulesOf('premier').drop;
   const rivals = rows.filter(row => row.club !== mine.club);
   const ceiling = (row: TableRow) => row.pts + leftFor(row) * 3;
   const finished = rows.every(row => leftFor(row) === 0);
@@ -63,6 +74,8 @@ export function premierRunIn(career: CareerState, rows: TableRow[], leagueId: st
   const watched = open ? (aboveLine
     ? rows.slice(places).filter(row => ceiling(row) >= mine.pts).sort((a, b) => ceiling(b) - ceiling(a))[0]
     : rows[places - 1]) ?? null : null;
+  const boundary = aboveLine ? rows[places] : rows[places - 1];
+  const gap = open ? { club: boundary.club, position: aboveLine ? places + 1 : places, points: mine.pts - boundary.pts } : null;
   const otherSide = index === places ? rows[places - 1] : index === places - 1 ? rows[places] : null;
   let tiebreak = '';
   if (finished && otherSide?.pts === mine.pts) {
@@ -81,5 +94,5 @@ export function premierRunIn(career: CareerState, rows: TableRow[], leagueId: st
   const finalDay = open && remaining.length === 1 && lastRound.round === total - 1 && rows.every(row => leftFor(row) === 1)
     ? finalDayScenarios(mine.club, mine.pts, places, rows, careerRoundPairs(career, lastRound.round, career.leagueClubs, leagueId))
     : null;
-  return { position: index + 1, points: mine.pts, left, status, watched, tiebreak, opponent: finalDay?.opponent ?? null, scenarios: finalDay?.scenarios ?? [] };
+  return { position: index + 1, points: mine.pts, left, status, watched, gap, tiebreak, opponent: finalDay?.opponent ?? null, scenarios: finalDay?.scenarios ?? [] };
 }

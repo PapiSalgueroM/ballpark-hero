@@ -26,7 +26,7 @@ export function SeasonCupWinBlock({ season }: { season: unknown }) {
       {lines.map(l => (
         <p key={l} className="text-[11px] text-muted-foreground leading-snug">{l}</p>
       ))}
-      {hasTies && <p className="text-[10px] text-muted-foreground/70 leading-snug">{CUP_TIES_NOTE}</p>}
+      {hasTies && !run.coppa && !run.copa && <p className="text-[10px] text-muted-foreground/70 leading-snug">{CUP_TIES_NOTE}</p>}
     </div>
   );
 }

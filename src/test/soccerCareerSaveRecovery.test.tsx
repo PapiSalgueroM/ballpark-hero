@@ -208,8 +208,14 @@ describe('Pending Soccer Career decisions', () => {
     const restored = mount(localStorage.getItem(KEY)).view;
     expect(read().pendingOffers).toEqual(rebuilt.pendingOffers);
     expect(restored.queryByRole('button', { name: 'Request new offers' })).toBeNull();
+    // The first mount starts the real review chunk, then closes while it
+    // may still be loading. Flush that import before the role query. Polling
+    // every accessible name on the offers page can starve the import itself.
+    await act(async () => { await import('@/components/soccer-career/SoccerOfferReview'); });
     fireEvent.click(await restored.findByRole('button', { name: 'Review contract with ' + host }, { timeout: 10000 }));
-    fireEvent.click(restored.getByRole('button', { name: 'Sign contract' }));
+    const review = restored.getByRole('dialog', { name: 'Review contract' });
+    expect(review.querySelector('[data-offer-club]')).toHaveTextContent(host);
+    fireEvent.click(within(review).getByRole('button', { name: 'Sign contract' }));
     expect(read()).toMatchObject({ phase: 'playing', age: 17, currentClub: host, contractYearsLeft: 1 });
   });
 

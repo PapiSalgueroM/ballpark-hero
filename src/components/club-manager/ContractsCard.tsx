@@ -1,5 +1,9 @@
+import { LoanPermit } from './WorkPermit';
+import { ChevronDown } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
+import { mainzFee } from '@/data/clubManagerMainz2010';
+import { canChangeMainzDeal, setMainzDeal, canChangeBariExchange, setBariExchange, canChangeKeeperExchange05, setKeeperExchange05 } from '@/lib/clubManager';
 import { money, moneyIn, wageBill, wageCapFrom, wageCapOf, renewalTerms, renewalTermsWithClause, renewContract, renewContractWithClause, expiringPlayers, sellValue, severanceFor, severanceBill, releaseBlock, releasePlayer, signFreeAgent } from '@/lib/clubManager';
 import type { CareerState, CMPlayer, ReleaseBlock } from '@/lib/clubManager';
 import { ratingTint, isRealPlayer } from '@/components/club-manager/SquadScreen';
@@ -10,6 +14,8 @@ import type { DeskCueRead } from '@/components/club-manager/deskCue';
 import { expiringDeals } from '@/lib/clubManager';
 import { renewalBlock, renewalLengthOptions, renewContractWithRelegationTerms } from '@/lib/clubManager';
 import { RelegationRenewalOffer, RelegationTermsList } from '@/components/club-manager/RelegationRenewal';
+import { ContractCalendar } from './ContractCalendar';
+import { loanLabel } from './openingLoanLabel';
 import { gameWageText, OpeningContractEnd, OpeningContractOption, OpeningLoanTerms } from '@/components/club-manager/OpeningTerms';
 import { RetirementRegister, VeteranTalks } from './VeteranTalks';
 import { CommitmentEstimate, ContractLengthPicker } from '@/components/club-manager/ContractLengthPicker';
@@ -86,7 +92,16 @@ export function ContractsCard({ career, onRenew, onRenewWithClause, onCommit, on
   const [allClaused, setAllClaused] = useState(false);
   const [unpublishedPage, setUnpublishedPage] = useState<number | null>(null);
   const [earlyId, setEarlyId] = useState('');
+  const [reviewId, setReviewId] = useState('');
+  useLayoutEffect(() => {
+    if (!reviewId) return;
+    const terms = document.getElementById('cm-deal-' + reviewId);
+    terms?.focus({ preventScroll: true });
+    terms?.scrollIntoView?.({ block: 'center' });
+    setReviewId('');
+  }, [reviewId]);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [exchangeFailed, setExchangeFailed] = useState(false);
   const [selectedLengths, setSelectedLengths] = useState<Record<string, number>>({});
   /* Round 982: the line that says what a press just did. */
   const { cue, press } = useDeskCue<string, CareerState>(career);
@@ -220,7 +235,8 @@ export function ContractsCard({ career, onRenew, onRenewWithClause, onCommit, on
       });
     };
     return (
-      <div key={p.id} data-cm-final-year={isUnpublished || early ? undefined : p.id} data-cm-unpublished-deal={isUnpublished ? p.id : undefined}
+      <div key={p.id} id={'cm-deal-' + p.id} tabIndex={-1} aria-label={p.name + ' contract terms'}
+        data-cm-final-year={isUnpublished || early ? undefined : p.id} data-cm-unpublished-deal={isUnpublished ? p.id : undefined}
         data-cm-early-renewal={early ? p.id : undefined}
         data-cm-deal-loan={loanClub.get(p.id)} className="py-1.5 border-b border-border/30 last:border-0">
         <div className="flex items-center gap-2">
@@ -315,6 +331,15 @@ export function ContractsCard({ career, onRenew, onRenewWithClause, onCommit, on
         </p>
       )}
 
+      <LoanPermit career={career} />
+      <ContractCalendar career={career} owned={owned} loanClub={loanClub} onReview={player => {
+        setConfirmId(null);
+        if (player.openingContract?.status === 'undisclosed') {
+          setUnpublishedPage(Math.floor(unpublished.indexOf(player) / SHOWN));
+        } else if ((player.contractYears ?? 0) > 1) setEarlyId(player.id);
+        else setAllExpiring(true);
+        setReviewId(player.id);
+      }} />
       {onCommit && <VeteranTalks career={career} onCommit={onCommit} />}
       <RetirementRegister career={career} />
       {earlyPlayers.length > 0 && (
@@ -324,21 +349,93 @@ export function ContractsCard({ career, onRenew, onRenewWithClause, onCommit, on
           </p>
           <label className="flex flex-wrap items-center gap-2 text-xs font-bold">
             Extend a contract early
-            <select value={earlyPlayer?.id ?? ''} onChange={event => setEarlyId(event.target.value)}
-              className="min-h-11 max-w-full rounded-md border border-border bg-card px-2 text-xs">
-              <option value="">Choose a player</option>
-              {earlyPlayers.map(p => <option key={p.id} value={p.id}>{p.name} · {p.contractYears} years left{loanClub.has(p.id) ? ' · on loan' : ''}</option>)}
-            </select>
+            <span className="relative inline-flex min-w-0 max-w-full items-center">
+              <select value={earlyPlayer?.id ?? ''} onChange={event => setEarlyId(event.target.value)}
+                className="min-h-11 min-w-0 max-w-full appearance-none rounded-md border border-border bg-card pl-2 pr-7 text-xs text-foreground">
+                <option value="">Choose a player</option>
+                {earlyPlayers.map(p => <option key={p.id} value={p.id}>{p.name} · {p.contractYears} years left{loanClub.has(p.id) ? ' · on loan' : ''}</option>)}
+              </select>
+              <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-2 h-4 w-4 text-foreground" />
+            </span>
           </label>
           {earlyPlayer && row(earlyPlayer, true)}
         </div>
+      )}
+
+      {career.mainzDeal && ['Mainz', 'Getafe'].includes(career.clubName) && (
+        <section aria-label="Eugen Polanski deal" className="space-y-2 rounded-xl border border-border p-3 text-xs">
+          <h3 className="font-semibold">Eugen Polanski</h3>
+          <p aria-live="polite" className="leading-relaxed">
+            {career.mainzDeal === 'completed'
+              ? `Mainz paid Getafe ${money(mainzFee)} on 5 November. Polanski signed through June 2014.`
+              : career.mainzDeal === 'unfunded' ? 'Mainz couldn’t cover the fee. His loan runs until 30 June.'
+              : career.mainzDeal === 'declined' ? 'The deal is off. His loan at Mainz runs until 30 June.'
+              : `On 5 November, Mainz will pay Getafe ${money(mainzFee)} to keep Polanski through June 2014.`}
+          </p>
+          <p className="text-muted-foreground">The clubs kept the fee private. We used an estimate.</p>
+          {career.mainzDeal === 'scheduled' && career.clubName === 'Mainz' && career.budget < mainzFee && (
+            <p role="status" className="text-amber-400">You need {money(mainzFee)} in your budget by then or the loan runs to June.</p>
+          )}
+          {onCommit && canChangeMainzDeal(career) && (
+            <button type="button" className="min-h-11 rounded-lg bg-secondary px-3 font-semibold text-secondary-foreground"
+              onClick={() => setExchangeFailed(!onCommit(current => current === career
+                ? setMainzDeal(current, career.mainzDeal === 'declined') : null))}>
+              {career.mainzDeal === 'declined' ? 'Restore Polanski deal' : 'Call off Polanski deal'}
+            </button>
+          )}
+          {exchangeFailed && <p role="alert" className="text-destructive">Couldn’t save that change. Reopen your club and try again.</p>}
+        </section>
+      )}
+
+      {career.bariExchange && ['Bari', 'Chievo Verona'].includes(career.clubName) && (
+        <section aria-label="January midfield loans" className="space-y-2 rounded-xl border border-border p-3 text-xs">
+          <h3 className="font-semibold">January midfield loans</h3>
+          <p aria-live="polite" className="leading-relaxed">
+            {career.bariExchange === 'completed'
+              ? 'Pulzetti is at Chievo and Bentivoglio is at Bari. Both loans end in June.'
+              : career.bariExchange === 'cancelled' ? 'The swap fell through. Pulzetti stays at Bari.'
+              : career.bariExchange === 'declined' ? 'You called off the swap. Pulzetti stays at Bari.'
+              : 'On 25 January, Pulzetti will join Chievo if Bentivoglio can go on loan to Bari. Both loans run to June.'}
+          </p>
+          <p className="text-muted-foreground">Livorno still own Pulzetti. No option prices are on record.</p>
+          {onCommit && canChangeBariExchange(career) && (
+            <button type="button" className="min-h-11 rounded-lg bg-secondary px-3 font-semibold text-secondary-foreground"
+              onClick={() => setExchangeFailed(!onCommit(current => current === career
+                ? setBariExchange(current, career.bariExchange === 'declined') : null))}>
+              {career.bariExchange === 'declined' ? 'Restore the swap' : 'Call off the swap'}
+            </button>
+          )}
+          {exchangeFailed && <p role="alert" className="text-destructive">Couldn’t save that change. Reopen your club and try again.</p>}
+        </section>
+      )}
+
+      {career.trevisoKeepers && ['Treviso', 'Lazio', 'Udinese'].includes(career.clubName) && (
+        <section aria-label="January keeper loans" className="space-y-2 rounded-xl border border-border p-3 text-xs">
+          <h3 className="font-semibold">January keeper loans</h3>
+          <p aria-live="polite" className="leading-relaxed">
+            {career.trevisoKeepers === 'completed'
+              ? 'Handanović is at Lazio and Sereni is at Treviso. Both loans end in June.'
+              : career.trevisoKeepers === 'cancelled' ? 'The deal fell through. Handanović stays at Treviso.'
+              : career.trevisoKeepers === 'declined' ? 'You called off the deal. Handanović stays at Treviso.'
+              : 'On 30 January, Handanović will move from Treviso to Lazio if Sereni can go the other way. Both loans run to June.'}
+          </p>
+          <p className="text-muted-foreground">Udinese still own Handanović. No transfer fees.</p>
+          {onCommit && canChangeKeeperExchange05(career) && (
+            <button type="button" className="min-h-11 rounded-lg bg-secondary px-3 font-semibold text-secondary-foreground"
+              onClick={() => setExchangeFailed(!onCommit(current => current === career
+                ? setKeeperExchange05(current, career.trevisoKeepers === 'declined') : null))}>
+              {career.trevisoKeepers === 'declined' ? 'Restore the deal' : 'Call off the deal'}
+            </button>
+          )}
+          {exchangeFailed && <p role="alert" className="text-destructive">Couldn’t save that change. Reopen your club and try again.</p>}
+        </section>
       )}
 
       {openingLoans.map(({ player, parent, borrower }) => (
         <div key={player.id} data-cm-opening-loan={player.id} className="min-w-0 border-b border-border/40 py-1.5 text-xs break-words">
           <div className="font-medium">{player.name}</div>
           <div className="text-muted-foreground">
-            <span className="block">{parent ? `On loan from ${parent} to ${borrower}` : `On loan at ${borrower}`}</span>
+            <span className="block">{loanLabel(player, parent, borrower)}</span>
             <span className="block"><OpeningContractEnd player={player} parent={parent} /></span>
             <OpeningLoanTerms player={player} />
             <span className="block">{gameWageText(player)}</span>
@@ -347,7 +444,10 @@ export function ContractsCard({ career, onRenew, onRenewWithClause, onCommit, on
       ))}
 
       {expiring.length === 0 ? (
-        <p className="text-[10px] text-muted-foreground">Nobody is in the last year of his deal. Nothing needs signing today.</p>
+        <p className="text-[10px] text-muted-foreground">
+          {unpublished.length ? 'No confirmed deals end this summer. Check unpublished deals below.' :
+            'Nobody is in the last year of his deal. Nothing needs signing today.'}
+        </p>
       ) : (
         <>
           <div className="text-[10px] text-gold uppercase tracking-wider font-bold pt-1">

@@ -10,7 +10,11 @@ import { saveFence } from '@/lib/saveFence';
 
 const editions = ['era2005', 'era2010', 'era2015', 'era2020'];
 beforeAll(async () => { await Promise.all(editions.map(ensureEraRosters)); }, 90000);
+// No assertion inspects the RNG call log. Keep the exact stream
+// without retaining every draw made by every club for the season.
+const originalRandom = Math.random;
 afterEach(() => {
+  Math.random = originalRandom;
   vi.restoreAllMocks();
   saveFence.release(SAVE_KEY);
   localStorage.clear();
@@ -19,7 +23,7 @@ afterEach(() => {
 
 it.each(editions)('plays an edited %s season through both halves, awards and a second kickoff', era => {
   vi.spyOn(Date, 'now').mockReturnValue(Date.UTC(2026, 0, 15));
-  vi.spyOn(Math, 'random').mockImplementation(keyedRng('world-editor-season|' + era));
+  Math.random = keyedRng('world-editor-season|' + era);
   const edit = swapClubs(null, 'Arsenal', 'Bayern Munich', era)!;
   let state = beginLeagueCoachSeason(startCareer('Arsenal', era, undefined, undefined, undefined, edit));
   const league = careerLeagueOf(state);

@@ -33,6 +33,33 @@ function points(value: unknown): value is readonly CustomShapePoint[] {
   return true;
 }
 
+/** Reflect the work done on each side of the preset without swapping players.
+ * Use the original slot pairs even if a manager has dragged them across each
+ * other. The keeper and single central roles stay exactly where they were. */
+export function mirrorFlanks(
+  slots: readonly FormationSlot[], current: readonly CustomShapePoint[],
+): CustomShapePoint[] | null {
+  if (slots.length !== 11 || !points(current)) return null;
+  const reflected: CustomShapePoint[] = [];
+  let changed = false;
+  for (const [index, slot] of slots.entries()) {
+    const here = current[index];
+    if (slot.x === 50 || slot.allowed.includes('GK')) {
+      reflected.push({ ...here });
+      continue;
+    }
+    const pair = slots.findIndex(other => other.x === 100 - slot.x && other.y === slot.y);
+    if (pair < 0 || slots[pair].allowed.includes('GK')) return null;
+    const other = current[pair];
+    const x = 100 - other.x;
+    // A mirrored drag can differ by a few floating point bits on the way back.
+    const sameX = Math.abs(x - here.x) < 1e-12;
+    if (!sameX || here.y !== other.y) changed = true;
+    reflected.push({ x: sameX ? here.x : x, y: other.y });
+  }
+  return changed ? reflected : null;
+}
+
 /** Unsupported data stays untouched and inactive. A valid body keeps its identity. */
 export function readCustomShape(
   raw: unknown, formationIndex: number, slots: readonly FormationSlot[],

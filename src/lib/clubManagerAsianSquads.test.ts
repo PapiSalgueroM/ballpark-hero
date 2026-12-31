@@ -63,7 +63,8 @@ describe('Club Manager generated Asian leagues', () => {
     const title = { club: first.clubName, leagueId: 'j1', position: 1, points: 76, trophies: ['League Title'] };
     const history = [{ ...title, season: 1 }, { ...title, season: 2 }];
     const next = startNextSeason({ ...first, season: 2, history });
-    const objective = next.boardObjectives?.find(o => o.id === 'academyRegulars')!;
+    const objective = next.boardObjectives?.find(o => o.id === 'academyRegulars');
+    if (!objective) throw new Error('Missing academy objective after consecutive league titles');
     const stats = { apps: 19, goals: 0, assists: 0, yellows: 0, reds: 0, ratingSum: 0 };
     expect(objective.label).toContain('19 league appearances');
     const find = (c: typeof next) => objectiveStatuses(c).find(item => item.objective.id === 'academyRegulars')?.status;
@@ -88,8 +89,10 @@ describe('Club Manager generated Asian leagues', () => {
     }
   });
 
-  it('keeps a scoped local market on a job move and restores it on return', () => {
-    const career = startCareer('Kashima Antlers');
+  // The two projected summers can push the very first local goalkeeper
+  // past the test's £100m budget. Exercise both worlds with the same target.
+  function returnToJapan(worldSeed: number) {
+    const career = { ...startCareer('Kashima Antlers'), worldSeed };
     const moved = startNextSeason(career, 'Arsenal');
     expect(moved.clubName).toBe('Arsenal');
     expect(foreignRosterSlots(moved)).toBeNull();
@@ -99,7 +102,27 @@ describe('Club Manager generated Asian leagues', () => {
     expect(hired.clubName).toBe('Vissel Kobe');
     expect(foreignRosterSlots(hired)).toMatchObject({ home: 'Japan', limit: 5 });
     const target = buildMarket(hired).find(p => p.club === 'Avispa Fukuoka' && p.generated && p.nation === 'Japan')!;
+    expect(target.worldRosterKey).toBeTruthy();
+    return { hired, target };
+  }
+
+  it('keeps a scoped local market on a job move and restores it on return', () => {
+    const { hired, target } = returnToJapan(2187177350);
+    expect(target).toMatchObject({ name: 'Kotaro Miura', price: 60.4 });
     const bought = buyPlayer({ ...hired, budget: 100 }, target);
+    expect(bought?.squad.at(-1)).toMatchObject({ worldRosterKey: target.worldRosterKey });
+    expect(worldRosterFor(bought!, target.club).some(p => p.n === target.name)).toBe(false);
+  });
+
+  it('keeps an unaffordable local player with his club until the full asking price is met', () => {
+    const { hired, target } = returnToJapan(1253368650);
+    expect(target).toMatchObject({ name: 'Kotaro Miura', price: 104.5 });
+    const short = { ...hired, budget: 100 };
+    expect(doorRefusal(short, target, 'buy')).toContain('104.5');
+    expect(buyPlayer(short, target)).toBeNull();
+    expect(worldRosterFor(short, target.club).filter(p => p.n === target.name)).toHaveLength(1);
+    const bought = buyPlayer({ ...hired, budget: target.price }, target);
+    expect(bought?.budget).toBe(0);
     expect(bought?.squad.at(-1)).toMatchObject({ worldRosterKey: target.worldRosterKey });
     expect(worldRosterFor(bought!, target.club).some(p => p.n === target.name)).toBe(false);
   });

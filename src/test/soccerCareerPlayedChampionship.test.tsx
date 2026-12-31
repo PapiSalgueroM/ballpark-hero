@@ -5,6 +5,7 @@ import {
   acceptOffer, advanceCareerPlayedLeague, advanceProSeason, advanceYouthYear, careerPlayedDivision,
   FALLBACK_CLUBS as clubs, initCareer, readCareerPlayedLeague, readPendingPlayedLeague, type CareerState,
 } from '@/lib/soccerCareerEngine';
+import { CHAMPIONSHIP_SCORING_V1, championshipRatings, championshipRates } from '@/lib/soccerCareerChampionshipStrength';
 import { CHAMPIONSHIP_PROMOTION_2026 } from '@/lib/soccerCareerChampionshipPromotion';
 import { readChampionshipPromotion } from '@/lib/soccerCareerLeagueWorld';
 import { playedLeagueView, PLAYED_PREMIER_SCORING_2026_V2 } from '@/lib/soccerCareerPlayedLeague';
@@ -119,3 +120,83 @@ it.each([
   expect(next['Premier League'].includes(club)).toBe(promoted);
   expect(careerPlayedDivision({ ...done, currentClub: club, phase: 'playing' }, clubs)).toBe(promoted ? 'Premier League' : 'Championship');
 }, 90000);
+
+it('keeps the Championship shot model pinned to the opening match ledger', () => {
+  const signed = sign(1);
+  const prior = reload(open(signed));
+  const career = reload(open({ ...signed, englishMatchStats: 1 }));
+  expect(view(career).nextOwn!.id).toBe(view(prior).nextOwn!.id);
+  const fixture = view(career).nextOwn!.id;
+  const kickoff = (c: CareerState) => reload(advanceCareerPlayedLeague(c, clubs, { kind: 'kickoff', fixture }));
+  const live = kickoff(career);
+  const old = kickoff(prior);
+  expect(view(live).live!.englishShots).toBe('championship-1');
+  expect(view(old).live!.englishShots).toBeUndefined();
+  expect(view(live).live!.stop).toEqual(view(old).live!.stop);
+  expect(view(live).live!.goals).toEqual(view(old).live!.goals);
+
+  const changed = structuredClone(live);
+  delete changed.pendingPlayedLeague!.ledger.englishShots;
+  expect(readPendingPlayedLeague(changed)).toBeNull();
+  expect(view(live).live!.englishShots).toBe('championship-1');
+});
+
+it('uses the previous English division, goal difference and a reproducible season for every club', () => {
+  const ratings = (gd: number, seed = 3, relegated: string[] = []) => championshipRatings(
+    [club, 'West Ham', 'Cardiff City'], 2028, seed, relegated, [{ club, played: 46, goalDifference: gd }]);
+  expect(ratings(24)[0].strength).toBeGreaterThan(ratings(-24)[0].strength);
+  expect(ratings(24)).toEqual(ratings(24));
+  expect(ratings(24, 4)).not.toEqual(ratings(24));
+  const compare = (name: string, down: string[]) => championshipRatings([name], 2045, 9, down, [])[0].strength;
+  expect(compare(club, [club])).toBeGreaterThan(compare(club, []));
+  const average = (name: string) => Array.from({ length: 200 }, (_, i) =>
+    championshipRatings([name], 2028, i, [], [])[0].strength).reduce((sum, v) => sum + v, 0) / 200;
+  expect(average('West Ham')).toBeGreaterThan(average('Cardiff City'));
+  expect(average('Middlesbrough')).toBeGreaterThan(average('Blackburn Rovers'));
+  expect(championshipRates(0, false)).toEqual([1.385, 1.113]);
+  expect(championshipRates(-9, true)).toEqual(championshipRates(9, true).reverse());
+  for (let edge = -18; edge <= 18; edge++) {
+    const [home, away] = championshipRates(edge, false);
+    expect(home + away).toBeCloseTo(2.498);
+    expect(Math.min(home, away)).toBeGreaterThan(0.12);
+  }
+});
+
+it('keeps the Championship edition and its strength table through kickoff, reload, promotion and the season archive', () => {
+  const signed = sign(6);
+  const old = reload(open({ ...signed, englishMatchStats: 1 }));
+  let s = reload(open({ ...signed, englishMatchStats: 1, playedChampionshipScoring: CHAMPIONSHIP_SCORING_V1 }));
+  const ledger = s.pendingPlayedLeague!.ledger;
+  expect(ledger.championshipScoring).toBe(CHAMPIONSHIP_SCORING_V1);
+  expect(new Set(ledger.members.map(m => m.strength)).size).toBeGreaterThan(5);
+  expect(new Set(old.pendingPlayedLeague!.ledger.members.map(m => m.strength))).toEqual(new Set([51]));
+  expect(old.pendingPlayedLeague!.ledger.championshipScoring).toBeUndefined();
+  expect(ledger.edition).not.toEqual(old.pendingPlayedLeague!.ledger.edition);
+  const fixture = view(s).nextOwn!.id;
+  s = reload(advanceCareerPlayedLeague(s, clubs, { kind: 'kickoff', fixture }));
+  expect(view(s).live?.englishShots).toBe('championship-1');
+  const forged = structuredClone(s);
+  delete forged.pendingPlayedLeague!.ledger.championshipScoring;
+  expect(readPendingPlayedLeague(forged)).toBeNull();
+  const changed = structuredClone(s);
+  changed.pendingPlayedLeague!.ledger.members[0].strength++;
+  expect(readPendingPlayedLeague(changed)).toBeNull();
+  for (let i = 0; i < 2 && view(s).live?.stop; i++) {
+    const stop = view(s).live!.stop!;
+    s = reload(advanceCareerPlayedLeague(s, clubs, { kind: 'match-call', id: stop.id, choice: 'fast' }));
+  }
+  s = reload(advanceCareerPlayedLeague(s, clubs, { kind: 'whistle', fixture }));
+  for (let i = 0; i < 12 && view(s).state !== 'finished'; i++) {
+    const v = view(s);
+    s = reload(advanceCareerPlayedLeague(s, clubs, v.pending ? { kind: 'goal', id: v.pending.id, choice: 'fast' }
+      : v.tiebreak ? { kind: 'tiebreak', id: v.tiebreak.id } : { kind: 'next-decision' }));
+  }
+  const final = view(s);
+  expect(final.state).toBe('finished');
+  const done = reload(seeded(44, () => advanceCareerPlayedLeague(s, clubs, { kind: 'finish' })));
+  const row = done.seasons.at(-1)!;
+  const archived = readCareerPlayedLeague(row)!;
+  expect(archived.members).toEqual(ledger.members);
+  expect(playedLeagueView(archived)).toEqual(final);
+  expect(readChampionshipPromotion(row)?.automatic).toEqual(final.table.slice(0, 2).map(r => r.club));
+});

@@ -92,6 +92,8 @@ import { eraRosters } from '@/lib/clubManagerEras';
 import { cmWorldTag } from '@/data/clubManagerWorldRosters';
 import { addDays, dateKey, dayOfWeek, entryDatesOf, shortDate, worldYearOf } from '@/lib/clubManagerCalendar';
 import type { CalDate } from '@/lib/clubManagerCalendar';
+import { italianWindows } from './clubManagerItalianSchedule';
+import { VERIFIED_WINDOWS } from './soccerConfirmedWindows';
 import { readMajorInjury } from '@/lib/clubManagerInjuries';
 
 /* ================================================================== */
@@ -154,10 +156,7 @@ export function ruleWindows(worldYear: number): Omit<IntlWindow, 'verified'>[] {
  * by window id. The rule above must give exactly these;
  * scripts/simCmInternationals.mjs holds it to them.
  */
-export const VERIFIED_WINDOWS: Record<string, { start: CalDate; end: CalDate }> = {
-  '2026-sepoct': { start: { y: 2026, m: 9, d: 21 }, end: { y: 2026, m: 10, d: 6 } },
-  '2026-nov': { start: { y: 2026, m: 11, d: 9 }, end: { y: 2026, m: 11, d: 17 } },
-};
+export { VERIFIED_WINDOWS };
 
 /** True when any of a season's window dates are the rule's structure rather than confirmed dates. */
 export function intlDatesPartial(worldYear: number): boolean {
@@ -165,6 +164,21 @@ export function intlDatesPartial(worldYear: number): boolean {
 }
 
 /** The windows of the season that starts in `worldYear`, each marked confirmed or not. */
+// Model international duty around Italy's dated fixtures, not the later
+// recurring calendar. These are match dates, not verified release periods
+// for every association. Italy vs Serbia on 12 October was abandoned.
+// https://www.rsssf.org/tablesi/ital-intres2010.html (matches 707 to 714).
+function seasonDuty(state: CareerState, worldYear: number): IntlWindow[] {
+  if (!italianWindows(state)) return intlWindowsFor(worldYear);
+  const window = (id: string, y: number, m: number, d: number, end = d): IntlWindow => ({
+    id: y + '-' + id, start: { y, m, d }, end: { y, m, d: end }, matches: d === end ? 1 : 2, verified: false,
+  });
+  return [
+    window('sep', 2010, 9, 3, 7), window('oct', 2010, 10, 8, 12),
+    window('nov', 2010, 11, 17), window('feb', 2011, 2, 9), window('mar', 2011, 3, 25, 29),
+  ];
+}
+
 export function intlWindowsFor(worldYear: number): IntlWindow[] {
   return ruleWindows(worldYear).map(w => ({ ...w, verified: !!VERIFIED_WINDOWS[w.id] }));
 }
@@ -172,7 +186,7 @@ export function intlWindowsFor(worldYear: number): IntlWindow[] {
 /** "21 Sep to 6 Oct". */
 export function windowLabel(w: Pick<IntlWindow, 'start' | 'end'>): string {
   const day = (d: CalDate) => shortDate(d).split(' ').slice(1).join(' ');
-  return `${day(w.start)} to ${day(w.end)}`;
+  return day(w.start) === day(w.end) ? day(w.start) : `${day(w.start)} to ${day(w.end)}`;
 }
 
 /* ================================================================== */
@@ -230,9 +244,23 @@ const CONFED_ALIAS: Record<string, string> = {
   'Cabo Verde': 'Cape Verde', 'Gambia': 'The Gambia', 'Congo DR': 'DR Congo',
 };
 
+// Roster matching is separate from the club break travel model. Adding
+// these spellings to that model changes seeded fatigue and injury draws.
+const ROSTER_ALIAS: Record<string, string> = {
+  ...CONFED_ALIAS, "Cote d'Ivoire": 'Ivory Coast', 'Korea, South': 'South Korea', Curacao: 'Curaçao',
+};
+
+/** Compare a roster label with a tournament team without rewriting the
+ * original nationality, a manager's homeland or the club's saved flag. */
+export function rosterFederation(nation: string): string | null {
+  const value = Object.prototype.hasOwnProperty.call(ROSTER_ALIAS, nation) ? ROSTER_ALIAS[nation] : nation;
+  return Object.prototype.hasOwnProperty.call(NATION_CONFED, value) ? value : null;
+}
+
 /** A country's confederation, or null when the table does not know it. */
 export function confedOfNation(nation: string): Confederation | null {
-  return NATION_CONFED[nation] ?? NATION_CONFED[CONFED_ALIAS[nation] ?? ''] ?? null;
+  if (Object.prototype.hasOwnProperty.call(NATION_CONFED, nation)) return NATION_CONFED[nation];
+  return Object.prototype.hasOwnProperty.call(CONFED_ALIAS, nation) ? NATION_CONFED[CONFED_ALIAS[nation]] ?? null : null;
 }
 
 /** The confederation a save's club plays in: its league's country, Europe for a league with UEFA places. */
@@ -295,9 +323,10 @@ export function callUpsFor(state: CareerState, window: Pick<IntlWindow, 'id' | '
     const cost = starts
       ? (far ? 24 : 14) + (four ? 10 : 0) + Math.floor(hash01(`${seed}|cost`) * 9)
       : (far ? 12 : 4) + Math.floor(hash01(`${seed}|cost`) * 5);
-    const knock = starts ? (four ? 0.06 : 0.04) + (far ? 0.01 : 0) : 0.01;
+    const single = window.matches === 1;
+    const knock = starts ? (four ? 0.06 : single ? 0.02 : 0.04) + (far ? 0.01 : 0) : 0.01;
     const injuredWeeks = hash01(`${seed}|knock`) < knock ? 1 + Math.floor(hash01(`${seed}|weeks`) * 3) : 0;
-    out.push({ id: p.id, name: p.name, nation, cost, injuredWeeks, far, starts });
+    out.push({ id: p.id, name: p.name, nation, cost: single && starts ? Math.max(1, cost - 7) : cost, injuredWeeks, far, starts });
   }
   const rating = new Map(state.squad.map(p => [p.id, p.rating]));
   return out.sort((a, b) => (rating.get(b.id) ?? 0) - (rating.get(a.id) ?? 0));
@@ -476,7 +505,9 @@ export function fireDueBreaks(state: CareerState): IntlMessage[] {
   const dates = entryDatesOf(state);
   const nextKey = dateKey(dates[backWeek]);
   const out: IntlMessage[] = [];
-  for (const w of intlWindowsFor(worldYear)) {
+  // Wait until the manager closes the market before September call-ups.
+  if (italianWindows(state) && state.calendar[state.week]?.marketClose) return [];
+  for (const w of seasonDuty(state, worldYear)) {
     if (intl.fired.includes(w.id) || dateKey(w.start) > nextKey) continue;
     intl.fired.push(w.id);
     const called = callUpsFor(state, w);
@@ -605,6 +636,9 @@ export function restPlan(state: CareerState): string[] {
   /* Only a man who would start can be rested: resting a man on the bench
      changes nothing now and saves him no legs later. */
   const starting = new Set(effectiveXIWithSlots({ ...state, intl: { ...intl, rest: undefined } }).map(x => x.p.id));
+  // Do not offer more rests than the available bench can cover.
+  const cover = state.squad.filter(isAvailable).length - starting.size;
+  if (cover <= 0) return [];
   const pool = last.called.filter(c => c.injuredWeeks === 0 && starting.has(c.id)).sort((a, b) => b.cost - a.cost);
   const fitness = new Map(state.squad.map(p => [p.id, p.fitness]));
   const value = (ids: string[]): number => {
@@ -617,6 +651,7 @@ export function restPlan(state: CareerState): string[] {
   for (let pass = 0; pass < 3; pass++) {
     let moved = false;
     for (const c of pool) {
+      if (chosen.length >= cover) break;
       if (chosen.includes(c.id)) continue;
       const trial = [...chosen, c.id];
       const v = value(trial);
@@ -677,7 +712,7 @@ export function intlMarks(state: CareerState): IntlMark[] {
   const intl = liveIntl(state);
   if (!intl) return [];
   const worldYear = worldYearOf(state);
-  return intlWindowsFor(worldYear).map(w => ({
+  return seasonDuty(state, worldYear).map(w => ({
     window: w,
     key: dateKey(w.start),
     label: windowLabel(w),

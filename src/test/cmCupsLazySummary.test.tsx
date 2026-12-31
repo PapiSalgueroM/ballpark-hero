@@ -43,6 +43,10 @@ describe('Club Manager lazy domestic cup summary', () => {
     const detail = view.container.querySelector('[data-cm-cups-view="cup"]')!;
     expect(detail.querySelector('[data-test-cup-bracket]')).not.toBeNull();
     expect(detail.textContent!.indexOf('still alive')).toBeLessThan(detail.textContent!.indexOf('Saved cup bracket'));
+    fireEvent.click(view.getByRole('button', { name: /Top scorers/ }));
+    expect(view.getByRole('region', { name: 'Top scorers' })).toBeVisible();
+    fireEvent.click(view.getByRole('button', { name: cup! }));
+    expect(cupText(view)).toContain('Saved cup bracket');
     view.rerender(panel({ ...career, cupRound: 'won' }));
     expect(cupText(view)).toContain(`${cup}: WON. It is in the cabinet.`);
     view.rerender(panel({ ...career, cupRound: 'out', cupExit: 'SF' }));
@@ -54,6 +58,8 @@ describe('Club Manager lazy domestic cup summary', () => {
       view.rerender(panel(career, override));
       expect(cupText(view)).toBe('CupsSaved cup bracket');
     }
+    view.rerender(panel(career));
+    expect(view.getByRole('button', { name: /Top scorers/ })).toBeVisible();
     expect(JSON.stringify(career)).toBe(before);
   });
 

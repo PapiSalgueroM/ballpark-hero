@@ -244,6 +244,40 @@ describe('Choosing a buyer for a transfer-listed player', () => {
   });
 });
 
+it('withdraws a listed player after an injury and cancels only the pending request on reload', () => {
+  const { next, id, buyer } = contact();
+  const player = next.squad.find(p => p.id === id)!;
+  player.injuryWeeks = 3;
+  player.matchInjury = { injuredOn: '2026-08-02', days: 20, returnDate: '2026-08-23' };
+  const action = vi.fn();
+  const onStatus = vi.fn();
+  const draw = (career: CareerState) => <TransferScreen career={career} market={[]}
+    onNegotiate={action} onOffer={action} onWalk={action} onDismissNegotiation={action} onClause={action} onLoan={action}
+    onAcceptBid={action} onRejectBid={action} onSetStatus={onStatus} onLoanOut={action} onProposeTerms={action}
+    onBuyLoanee={action} onEndLoanEarly={action} onRecallLoanee={action} />;
+  const view = render(draw(next));
+  fireEvent.click(view.getByRole('button', { name: 'Sell' }));
+  const row = () => within(view.getByRole('group', { name: 'Transfer options for ' + player.name }));
+  expect(row().getByText(/expected back 23 Aug 2026/)).toBeVisible();
+  expect(row().getByText('Unlisting cancels your request to ' + buyer.club + '.')).toBeVisible();
+  fireEvent.click(row().getByRole('button', { name: 'Unlist' }));
+  expect(onStatus.mock.calls).toEqual([[id, null]]);
+  const withdrawn = setTransferStatus(next, id, null);
+  expect(saveCareer(withdrawn)).toBe(true);
+  const saved = loadCareer()!;
+  expect(saved.saleApproach?.result).toBe('cancelled');
+  expect(saved.budget).toBe(next.budget);
+  expect(saved.squad.find(p => p.id === id)).toMatchObject({
+    injuryWeeks: 3, matchInjury: player.matchInjury, morale: player.morale, contractYears: player.contractYears,
+  });
+  expect(saved.squad.find(p => p.id === id)?.transferStatus).toBeUndefined();
+  expect(reply(saved).incomingBids).toEqual([]);
+  view.rerender(draw(saved));
+  expect(row().queryByText(/Unlisting cancels/)).toBeNull();
+  expect(row().getByRole('button', { name: 'Transfer list' })).toBeEnabled();
+  expect(row().getByText(/expected back 23 Aug 2026/)).toBeVisible();
+});
+
 it('selects a player from Sell, compares prices, pages through clubs and recovers after a failed write', () => {
   const { career, id } = fixture();
   const player = career.squad.find(p => p.id === id)!;

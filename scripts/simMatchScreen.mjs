@@ -226,7 +226,11 @@ const noCoachPath = `${TMP}/clubManager.noCoach.${process.pid}.ts`;
 const coachHeader = 'export function coachQuickMatch(career: CareerState, order?: BenchOrder): CareerState {\n';
 const paritySource = lf(fs.readFileSync(enginePath, 'utf8'));
 if (paritySource.split(coachHeader).length !== 2) throw new Error('One current coach export is required for unmanaged parity');
-fs.writeFileSync(noCoachPath, paritySource.replace(coachHeader, coachHeader + '  return career;\n'));
+// The exported coach and the quick path both call coachOnCopy. Disabling
+// just the wrapper leaves the quick path making second-half changes.
+const coachBody = 'function coachOnCopy(career: CareerState, order: BenchOrder | undefined, privateCareer: boolean): CareerState {\n';
+if (paritySource.split(coachBody).length !== 2) throw new Error('One shared coach is required for historical parity');
+fs.writeFileSync(noCoachPath, paritySource.replace(coachBody, coachBody + '  return career;\n'));
 process.on('exit', () => fs.rmSync(noCoachPath, { force: true }));
 fs.writeFileSync(ENTRY, `
 export * as cm from '${enginePath}';
@@ -601,7 +605,7 @@ console.log(`   ${pairs} fixtures replayed both ways, ${scorelines.size} distinc
      call and the switch itself must exist exactly once and be the coach. */
   const coached = engineSrc.match(/resumeMatch\(coached\(state\)\)/g) ?? [];
   if (coached.length !== 2) fail(`${coached.length} Quick paths use the same coach and settlement; both must`);
-  const coachSwitch = engineSrc.match(/const coached = \(s: CareerState\): CareerState => \(opts\?\.noCoach \? s : coachQuickMatch\(s, opts\?\.benchOrder\)\);/g) ?? [];
+  const coachSwitch = engineSrc.match(/const coached = \(s: CareerState\): CareerState => \(opts\?\.noCoach \? s : coachOnCopy\(s, opts\?\.benchOrder, true\)\);/g) ?? [];
   if (coachSwitch.length !== 1) fail(`${coachSwitch.length} switches decide whether the quick sim coach runs; there is one, and it calls the coach unless noCoach is passed`);
   const kickOffs = engineSrc.match(/(?<!function )\bkickOff\(/g) ?? [];
   if (kickOffs.length !== 1) fail(`${kickOffs.length} places kick a match off, and there is one`);

@@ -1,3 +1,4 @@
+import { spellsOnPitch } from './clubManagerMinutes';
 import { groupOf, type CareerState, type CMPlayer, type LiveMatch } from './clubManager';
 
 export const MENTORING_GAMES = 4;
@@ -57,8 +58,14 @@ export function recordMentoringMatch(c: CareerState, round: number, opponent: st
     || plan.matches.some(m => m.round === round)) return;
   const graduate = c.squad.find(p => p.id === plan.graduate.id && p.name === plan.graduate.name && p.academyGrad);
   const mentor = c.squad.find(p => p.id === plan.mentor.id && p.name === plan.mentor.name);
-  const [gradOn, gradOff] = graduate ? stint(sheet, graduate.id) : [0, 0];
-  const [mentorOn, mentorOff] = mentor ? stint(sheet, mentor.id) : [0, 0];
+  // Keep the original calculation for plans in existing saves.
+  const spells = c.competitionMinutes === 1 ? spellsOnPitch(sheet, false) : undefined;
+  const played = (p?: CMPlayer): [number, number] => {
+    if (!p) return [0, 0];
+    return spells ? spells.get(p.id) ?? [0, 0] : stint(sheet, p.id);
+  };
+  const [gradOn, gradOff] = played(graduate);
+  const [mentorOn, mentorOff] = played(mentor);
   const minutes = Math.max(0, Math.min(gradOff, mentorOff) - Math.max(gradOn, mentorOn));
   plan.matches.push({ round, opponent, minutes });
   if (plan.matches.length !== MENTORING_GAMES) return;

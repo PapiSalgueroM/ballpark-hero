@@ -1,3 +1,6 @@
+import { ManagerMeetings } from './ManagerMeetings';
+import { LeagueChampions } from '@/components/soccer/LeagueChampions';
+import { managerArchiveYear } from '@/lib/soccerLeagueChampions';
 import { worldCoachTitle } from '@/lib/clubManagerWorldCoach';
 import { lazy, Suspense, useState } from 'react';
 import { formatNumber } from '@/lib/formatNumber';
@@ -174,11 +177,14 @@ export default function ClubManagerCareerPanel({ c, g, nationOffer, onRetireOpen
                     </summary>
                     <div className="space-y-3 pb-3">
                       {campaign.mentality && <p className="text-xs text-muted-foreground">Campaign tactics: {MENTALITIES.find(option => option.id === campaign.mentality)?.label}</p>}
+                      {Array.isArray(campaign.committed) && campaign.committed.length > 0 && <p className="break-words text-xs">
+                        Chose {campaign.nation} this summer · {campaign.committed.filter(name => typeof name === 'string').join(', ')}
+                      </p>}
                       {campaign.xi && (
                         <details>
                           <summary className="min-h-11 cursor-pointer py-3 text-xs font-semibold">Starting XI · {campaign.xi.formation}</summary>
                           <ol className="grid grid-cols-1 gap-1 text-xs sm:grid-cols-2">
-                            {campaign.xi.players.map((player, i) => <li key={i}>{i + 1}. {player.name} · {player.position} · {player.rating}</li>)}
+                            {campaign.xi.players.map((player, i) => <li key={i}>{i + 1}. {player.name} · {player.position} · {player.rating}{player.generated ? ' · Generated' : ''}</li>)}
                           </ol>
                         </details>
                       )}
@@ -186,7 +192,7 @@ export default function ClubManagerCareerPanel({ c, g, nationOffer, onRetireOpen
                       {campaign.squad && <details data-cm-campaign-callups>
                         <summary className="min-h-11 cursor-pointer py-3 text-xs font-semibold">National squad · {campaign.squad.length} called up</summary>
                         <ul className="grid grid-cols-1 gap-1 text-xs sm:grid-cols-2">
-                          {campaign.squad.map((player, i) => <li key={i}>{player.name} · {player.position} · {player.rating}</li>)}
+                          {campaign.squad.map((player, i) => <li key={i}>{player.name} · {player.position} · {player.rating}{player.generated ? ' · Generated' : ''}</li>)}
                         </ul>
                       </details>}
                       {campaign.squadUnavailable && <p className="text-xs text-muted-foreground">A saved call-up was unavailable. The campaign used the full eligible pool.</p>}
@@ -325,6 +331,9 @@ export function ManagerRecordLines({ c, ended = false }: { c: CareerState; /** O
   const counted = high?.missed ? Math.max(0, c.careerStats.played - high.missed) : 0;
   return (
                   <div data-cm-career-lines className="space-y-0.5 text-xs text-muted-foreground">
+                    <ManagerMeetings career={c} />
+                    <LeagueChampions through={managerArchiveYear(c.startYear, c.season,
+                      (c.history ?? []).some(row => row.season === c.season))} />
                     {honours.length > 0 && <details data-cm-manager-honours>
                       <summary className="min-h-11 cursor-pointer py-3 font-semibold text-foreground">World coaching honours · {honours.length}</summary>
                       <ul className="space-y-2 pb-2">{honours.reverse().map(({ season, club, award }) =>

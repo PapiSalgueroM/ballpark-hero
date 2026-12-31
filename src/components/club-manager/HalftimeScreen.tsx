@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
-import { ArrowLeft, ArrowLeftRight, Gauge, Play } from 'lucide-react';
-import { benchFor, tiringAtHalftime, matchRuleOf, subsLeftOf, pressOf, liveGoneIds, halftimePlanCall, halftimePlanLine } from '@/lib/clubManager';
+import { ArrowLeft, ArrowLeftRight, Gauge, LockKeyhole, Play } from 'lucide-react';
+import { benchFor, tiringAtHalftime, matchRuleOf, subsLeftOf, pressOf, liveGoneIds, minuteLabel, playedBy, halftimePlanCall, halftimePlanLine } from '@/lib/clubManager';
 import type { CareerState, CMPlayer, LiveChange, Mentality, TalkTone } from '@/lib/clubManager';
 import { LiveTacticsPanel } from '@/components/club-manager/LiveTacticsPanel';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
@@ -70,6 +70,7 @@ export function HalftimeScreen({ career, onSub, onShape, onTalk, onSecondHalf, o
   /* Round 1331: the match's own rule; changes at the break use no stoppage, so only the changes count here. */
   const subsLeft = subsLeftOf(career);
   const started = new Set(live.startXi);
+  const beforeBreak = playedBy(45, live.added?.h1);
   /* Round 504: a man sent off in the first half is still in the eleven the
      save holds, and the engine refuses a sub for him, so his row says so and
      does nothing. A man down injured and not yet replaced is the one change
@@ -160,34 +161,42 @@ export function HalftimeScreen({ career, onSub, onShape, onTalk, onSecondHalf, o
           {onPitch.map(p => {
             const isTired = tired.has(p.id);
             const cameOn = !started.has(p.id);
+            // A change for the restart is already committed. A first-half
+            // substitute is still available to take off, even in added time.
+            const entry = cameOn ? live.subs?.find(s => s.onId === p.id) : undefined;
+            const playedFirstHalf = entry && beforeBreak(entry);
             const isSentOff = gone.has(p.id) && sentOff.has(p.id);
             const isDown = !isSentOff && gone.has(p.id) && injured.has(p.id);
-            const locked = subsLeft === 0 || cameOn || isSentOff;
+            const locked = subsLeft === 0 || (cameOn && !playedFirstHalf) || isSentOff;
             return (
               <button
                 key={p.id}
                 onClick={() => setPicking(picking === p.id ? null : p.id)}
+                data-cm-interval-out={p.id}
+                aria-expanded={picking === p.id}
                 disabled={locked}
                 className={cn(
-                  'w-full flex items-center gap-2 rounded-lg border px-2 py-1.5 text-left transition-colors',
-                  picking === p.id ? 'border-primary bg-primary/10' : 'border-transparent hover:border-border',
-                  locked && 'opacity-40',
+                  'w-full min-h-11 flex items-center gap-2 rounded-lg border px-2 py-1.5 text-left transition-colors',
+                  picking === p.id ? 'border-primary bg-primary/10' : 'border-transparent enabled:hover:border-border',
+                  locked && 'cursor-not-allowed',
                 )}
               >
                 <span className="w-9 shrink-0 text-[10px] font-bold text-muted-foreground bg-secondary rounded px-1 py-0.5 text-center">
                   {p.position}
                 </span>
                 <span className="flex-1 min-w-0">
-                  <span className="block text-xs text-foreground truncate">
-                    {p.name} {cameOn && <span className="text-[9px] text-primary">on at the break</span>}
-                    {isSentOff && <span className="text-[9px] text-destructive"> 🟥 sent off</span>}
-                    {isDown && <span className="text-[9px] text-yellow-400"> 🩹 down, needs replacing</span>}
-                  </span>
+                  <span className="block text-xs text-foreground truncate">{p.name}</span>
+                  {cameOn && <span className="block text-[11px] text-primary">
+                    {playedFirstHalf ? `On at ${minuteLabel(entry)}` : entry ? 'On at the break' : 'Substitute'}
+                  </span>}
+                  {isSentOff && <span className="block text-[11px] text-destructive">🟥 sent off</span>}
+                  {isDown && <span className="block text-[11px] text-yellow-400">🩹 down, needs replacing</span>}
                   <span className="block text-[9px] text-muted-foreground">
                     {p.rating} rated {'·'} <span className={fitnessTone(p.fitness)}>{Math.round(p.fitness)} fit</span>
                     {isTired && <span className="text-destructive"> {'·'} blowing hard</span>}
                   </span>
                 </span>
+                {locked && <LockKeyhole aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />}
               </button>
             );
           })}
@@ -203,8 +212,9 @@ export function HalftimeScreen({ career, onSub, onShape, onTalk, onSecondHalf, o
               {bench.map(b => (
                 <button
                   key={b.id}
+                  data-cm-interval-in={b.id}
                   onClick={() => { onSub(picking, b.id); setPicking(null); }}
-                  className="w-full flex items-center gap-2 rounded-lg border border-border hover:border-primary/50 px-2 py-1.5 text-left transition-colors"
+                  className="w-full min-h-11 flex items-center gap-2 rounded-lg border border-border hover:border-primary/50 px-2 py-1.5 text-left transition-colors"
                 >
                   <span className="w-9 shrink-0 text-[10px] font-bold text-muted-foreground bg-secondary rounded px-1 py-0.5 text-center">
                     {b.position}

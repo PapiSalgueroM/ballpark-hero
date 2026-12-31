@@ -1,3 +1,4 @@
+import { historicalGermanDate } from '../data/soccerGermanSupercup';
 import type { SeasonRecord } from './soccerCareerEngine';
 import { clubKeyOf } from './soccerCareerLeagueWorld';
 import { keyedRng } from './keyedRng';
@@ -377,10 +378,11 @@ export interface GermanSupercupReadyQualification {
   qualifyingYear: number; eventYear: number; seed: number;
   leagueWinner: string; cupWinner: string; runnerUp?: string;
   entrants: [GermanSupercupEntrant, GermanSupercupEntrant];
+  historical?: { v: 1; edition: string; challengerPlace: number };
   proof: {
-    league: { kind: 'league-world-close'; year: number };
-    cup: { kind: 'phone-world' | 'validated-player-dfb-pokal'; year: number };
-    runnerUp?: { kind: 'league-world-close'; year: number };
+    league: { kind: 'league-world-close' | 'played-bundesliga'; year: number };
+    cup: { kind: 'phone-world' | 'validated-player-dfb-pokal' | 'played-dfb-pokal'; year: number };
+    runnerUp?: { kind: 'league-world-close' | 'played-bundesliga'; year: number };
   };
 }
 export type GermanSupercupQualification = GermanSupercupReadyQualification | {
@@ -396,19 +398,28 @@ export interface GermanSupercupResult {
   decidedBy: 'normal-time' | 'penalties'; penalties?: [number, number]; winner: string;
   player: CommunityShieldResult['player'];
 }
-function germanQualification(v: unknown, eventYear?: number): GermanSupercupReadyQualification | null {
+export function germanQualification(v: unknown, eventYear?: number): GermanSupercupReadyQualification | null {
   if (!object(v) || v.version !== 1 || v.competition !== 'german-supercup' || v.status !== 'ready'
-    || !integer(v.qualifyingYear, 2026) || !integer(v.eventYear, 2027) || v.eventYear !== v.qualifyingYear + 1
+    || !integer(v.qualifyingYear, 2009) || !integer(v.eventYear, 2010) || v.eventYear !== v.qualifyingYear + 1
     || (eventYear !== undefined && v.eventYear !== eventYear) || !seed(v.seed)
     || !club(v.leagueWinner) || !club(v.cupWinner) || !Array.isArray(v.entrants) || v.entrants.length !== 2 || !object(v.proof)) return null;
+  const historical = v.eventYear < 2027;
+  const marker = v.historical;
+  if (historical) {
+    if (!object(marker) || marker.v !== 1 || typeof marker.edition !== 'string'
+      || !/^played-league-1-[a-z0-9]{1,12}$/.test(marker.edition) || !integer(marker.challengerPlace)
+      || marker.challengerPlace === 1 || marker.challengerPlace > 18
+      || (same(v.leagueWinner, v.cupWinner) && marker.challengerPlace !== 2)) return null;
+  } else if (marker !== undefined) return null;
+  const leagueSource = historical ? 'played-bundesliga' : 'league-world-close';
   const [a, b] = v.entrants;
   if (!object(a) || !object(b) || !club(a.club) || !club(b.club) || same(a.club, b.club)
     || a.via !== 'league-winner' || !same(a.club, v.leagueWinner)
-    || !source(v.proof.league, v.qualifyingYear, ['league-world-close'])
-    || !source(v.proof.cup, v.qualifyingYear, ['phone-world', 'validated-player-dfb-pokal'])) return null;
+    || !source(v.proof.league, v.qualifyingYear, [leagueSource])
+    || !source(v.proof.cup, v.qualifyingYear, historical ? ['played-dfb-pokal'] : ['phone-world', 'validated-player-dfb-pokal'])) return null;
   if (same(v.leagueWinner, v.cupWinner)) {
     if (!club(v.runnerUp) || same(v.runnerUp, v.leagueWinner) || b.via !== 'league-runner-up' || !same(b.club, v.runnerUp)
-      || !source(v.proof.runnerUp, v.qualifyingYear, ['league-world-close'])) return null;
+      || !source(v.proof.runnerUp, v.qualifyingYear, [leagueSource])) return null;
   } else if (b.via !== 'dfb-pokal-winner' || !same(b.club, v.cupWinner) || v.runnerUp !== undefined || v.proof.runnerUp !== undefined) return null;
   return v as unknown as GermanSupercupReadyQualification;
 }
@@ -450,6 +461,24 @@ export interface GermanSupercupOpeningInput extends CommunityShieldOpeningInput 
   clubCountry: string;
   englishOpening: CommunityShieldResult | null;
 }
+export function supercupSlot(year: number) {
+  const date = historicalGermanDate(year);
+  return date ? `The real final was on ${date}. In your career it comes before league kickoff.` : null;
+}
+
+export function historicalOpeningStrengths(place: number): [number, number] {
+  // Match the league's prior-season scale. An entrant outside that league
+  // gets a promoted side's base strength, without opening the transfer pool.
+  return [4.5, place ? 4.5 - 3.5 * (place - 1) / 17 : 1];
+}
+
+function germanOpeningScore(q: GermanSupercupReadyQualification, strengths: readonly [number, number]) {
+  const key = shieldKey(q);
+  const rng = keyedRng(key), d = (strengths[0] - strengths[1]) / 2;
+  const score: [number, number] = [poissonGoals(clamp(1.32 + d, 0.25, 3.4), rng), poissonGoals(clamp(1.32 - d, 0.25, 3.4), rng)];
+  return { key, rng, score };
+}
+
 function prepareGermanOpening(input: GermanSupercupOpeningInput) {
   const q = germanQualification(input.qualification, input.eventYear), strengths = input.teamStrengths;
   if (!q || input.clubCountry !== 'Germany' || !club(input.club) || !Number.isFinite(input.overall) || !Number.isFinite(input.selectionChance)
@@ -464,10 +493,8 @@ function prepareGermanOpening(input: GermanSupercupOpeningInput) {
       apps: p.apps, goals: p.goals, assists: p.assists, cleanSheets: p.cleanSheets, rating: p.rating ?? 0, extraCups: [e] });
     if (!english || communityShieldPlayerSide(english) !== null) return null;
   }
-  const key = shieldKey(q);
-  const rng = keyedRng(key), d = (strengths[0] - strengths[1]) / 2;
-  const score: [number, number] = [poissonGoals(clamp(1.32 + d, 0.25, 3.4), rng), poissonGoals(clamp(1.32 - d, 0.25, 3.4), rng)];
-  return { q, key, rng, score, side };
+  if (q.historical && historicalOpeningStrengths(q.historical.challengerPlace).some((s, i) => s !== strengths[i])) return null;
+  return { q, ...germanOpeningScore(q, strengths), side };
 }
 
 export function playGermanSupercup(input: GermanSupercupOpeningInput, direction?: ShieldKickDirection | 'fast'): GermanSupercupResult | null {
@@ -504,7 +531,15 @@ export function playGermanSupercup(input: GermanSupercupOpeningInput, direction?
   };
 }
 export function readGermanSupercup(row: unknown): GermanSupercupResult | null {
-  if (!object(row) || row.type !== 'playing' || !integer(row.year, 2027) || row.clubCountry !== 'Germany' || !club(row.club)) return null;
+  if (!object(row) || row.type !== 'playing' || !integer(row.year, 2010) || row.clubCountry !== 'Germany' || !club(row.club)) return null;
+  if (row.clubWorldCup !== undefined) {
+    // The summer tournament was added last. Reverse that step before
+    // checking the opening match against its own annual rating.
+    if (row.year !== 2024 || !integer(row.apps) || !integer(row.goals) || !integer(row.assists)
+      || !integer(row.cleanSheets) || typeof row.rating !== 'number' || !Number.isFinite(row.rating)) return null;
+    const base = clubWorldCupAnnualStats(row as unknown as SeasonRecord);
+    return base ? readGermanSupercup({ ...row, ...base, clubWorldCup: undefined }) : null;
+  }
   const r = row.germanSupercup;
   if (!object(r) || r.version !== 1 || r.competition !== 'german-supercup' || r.minutes !== 90 || r.eventYear !== row.year
     || Object.prototype.hasOwnProperty.call(r, 'home') || Object.prototype.hasOwnProperty.call(r, 'neutral')) return null;
@@ -547,6 +582,14 @@ export function readGermanSupercup(row: unknown): GermanSupercupResult | null {
     const english = readCommunityShield(row);
     if (!english || communityShieldPlayerSide(english) !== null) return null;
   }
+  if (q.historical) {
+    const { rng, score } = germanOpeningScore(q, historicalOpeningStrengths(q.historical.challengerPlace));
+    if (r.score[0] !== score[0] || r.score[1] !== score[1]) return null;
+    if (r.playerKick === undefined && pair(r.penalties)) {
+      const tally = shootout(rng);
+      if (tally[0] !== r.penalties[0] || tally[1] !== r.penalties[1]) return null;
+    }
+  }
   const result = r as unknown as GermanSupercupResult;
   if ((p.selected || Object.prototype.hasOwnProperty.call(r, 'annualRating'))
     && !recordedAnnualStats(row, result as unknown as CommunityShieldResult)) return null;
@@ -573,7 +616,11 @@ export function germanSupercupSeasonStats(annual: CommunityShieldStats, result: 
   return communityShieldSeasonStats(annual, result as unknown as CommunityShieldResult | null);
 }
 export function careerOpeningAnnualStats(row: SeasonRecord): CommunityShieldStats | null {
-  if (row.clubWorldCup !== undefined) return clubWorldCupAnnualStats(row);
+  if (row.clubWorldCup !== undefined) {
+    const base = clubWorldCupAnnualStats(row);
+    if (!base || !Object.prototype.hasOwnProperty.call(row, 'germanSupercup')) return base;
+    return careerOpeningAnnualStats({ ...row, ...base, clubWorldCup: undefined });
+  }
   if (!Object.prototype.hasOwnProperty.call(row, 'germanSupercup')) return communityShieldAnnualStats(row);
   const result = readGermanSupercup(row);
   if (!result) return null;

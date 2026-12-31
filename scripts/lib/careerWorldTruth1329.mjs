@@ -221,6 +221,11 @@ function rowsForSource(relative, source) {
     assert(other.every(row => !source.includes(row.from)), 'Mixed historical and bilingual quiz layouts');
     return (current ? CURRENT_EDITS : EDITS).filter(row => row.file === relative);
   }
+  if (relative === 'src/lib/soccerCareerEngine.ts' && source.includes('const legacyLine = { goals: season.goals, apps: season.apps, cleanSheets: season.cleanSheets, rating: season.rating };')) {
+    return EDITS.filter(row => row.file === relative).map(row => row.name !== 'engine-4' ? row : {
+      ...row, from: row.from.replace('legacyMonthDraws(season.goals)', 'legacyMonthDraws(legacyLine.goals)'),
+    });
+  }
   if (relative !== PHONE) return EDITS.filter(row => row.file === relative);
   const historical = source.split(HISTORICAL_PHONE_ROW.from).length - 1;
   const entry = source.split(EDITS.find(row => row.name === 'phone-3-entry').from).length - 1;

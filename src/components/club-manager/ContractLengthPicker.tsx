@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react';
 import { moneyIn, worldYear, type CareerState } from '@/lib/clubManager';
 
 /** Same 52-week projection as the transfer window planner, before any later wage changes. */
@@ -23,11 +24,14 @@ export function ContractLengthPicker({ name, years, lengths, onChange }: {
   return (
     <label className="flex flex-wrap items-center gap-x-2 text-[10px] text-muted-foreground">
       Contract length
-      <select aria-label={`Contract length for ${name}`} value={years}
-        onChange={event => onChange(Number(event.target.value))}
-        className="min-h-11 max-w-full rounded-md border border-border bg-card px-2 text-xs font-bold text-foreground">
-        {lengths.map(length => <option key={length} value={length}>{length} years</option>)}
-      </select>
+      <span className="relative inline-flex max-w-full items-center">
+        <select aria-label={`Contract length for ${name}`} value={years}
+          onChange={event => onChange(Number(event.target.value))}
+          className="min-h-11 max-w-full appearance-none rounded-md border border-border bg-card pl-2 pr-7 text-xs font-bold text-foreground">
+          {lengths.map(length => <option key={length} value={length}>{length} years</option>)}
+        </select>
+        <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-2 h-4 w-4 text-foreground" />
+      </span>
     </label>
   );
 }

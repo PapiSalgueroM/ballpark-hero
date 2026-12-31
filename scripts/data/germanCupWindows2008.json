@@ -1,0 +1,117 @@
+{
+  "2008": [
+    {
+      "round": 2,
+      "games": 16,
+      "dates": [
+        "2008-09-23",
+        "2008-09-24"
+      ],
+      "afterLeague": 5,
+      "exceptions": {
+        "Frankfurt": 4,
+        "Karlsruhe": 4
+      },
+      "conflicts": []
+    },
+    {
+      "round": 3,
+      "games": 8,
+      "dates": [
+        "2009-01-27",
+        "2009-01-28"
+      ],
+      "afterLeague": 17,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": 4,
+      "games": 4,
+      "dates": [
+        "2009-03-03",
+        "2009-03-04"
+      ],
+      "afterLeague": 22,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": 5,
+      "games": 2,
+      "dates": [
+        "2009-04-21",
+        "2009-04-22"
+      ],
+      "afterLeague": 28,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": 6,
+      "games": 1,
+      "dates": [
+        "2009-05-30"
+      ],
+      "afterLeague": 34,
+      "exceptions": {},
+      "conflicts": []
+    }
+  ],
+  "2009": [
+    {
+      "round": 2,
+      "games": 16,
+      "dates": [
+        "2009-09-22",
+        "2009-09-23"
+      ],
+      "afterLeague": 6,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": 3,
+      "games": 8,
+      "dates": [
+        "2009-10-27",
+        "2009-10-28"
+      ],
+      "afterLeague": 10,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": 4,
+      "games": 4,
+      "dates": [
+        "2010-02-09",
+        "2010-02-10"
+      ],
+      "afterLeague": 21,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": 5,
+      "games": 2,
+      "dates": [
+        "2010-03-23",
+        "2010-03-24"
+      ],
+      "afterLeague": 27,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": 6,
+      "games": 1,
+      "dates": [
+        "2010-05-15"
+      ],
+      "afterLeague": 34,
+      "exceptions": {},
+      "conflicts": []
+    }
+  ]
+}

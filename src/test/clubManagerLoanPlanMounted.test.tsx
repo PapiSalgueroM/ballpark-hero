@@ -1,5 +1,5 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   CM_PARTIAL, SAVE_KEY, loanOutFee, loanOutPlayer, loanOutRefusal, loadCareer,
   recallLoanedPlayer, saveCareer, startCareer,
@@ -24,7 +24,8 @@ const stream = (initial: number) => {
   let seed = initial;
   return () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
 };
-function fixture() { return startCareer('Everton'); }
+let opening: CareerState;
+function fixture() { return opening; }
 function eligible(c: CareerState) {
   const player = c.squad.find(p => p.position !== 'GK' && loanOutRefusal(c, p.id) === null);
   expect(player).toBeTruthy();
@@ -32,7 +33,8 @@ function eligible(c: CareerState) {
 }
 function Harness() {
   const g = useClubManager() as PlanApi; api = g;
-  if (!g.career) return <p>Opening career</p>;
+  // Like the game, wait for Resume before building the full transfer screen.
+  if (!g.career || g.phase === 'boot' || g.phase === 'resume') return <p>Opening career</p>;
   const plans = { onCommitLoanPlan: g.commitLoanPlan ? (make: (current: CareerState) => CareerState | null) => {
     planCommitCalls += 1; return g.commitLoanPlan!(make);
   } : undefined };
@@ -51,10 +53,22 @@ async function mountCareer(c: CareerState) {
   await waitFor(() => expect(api.phase).toBe('hub'));
   return view;
 }
+// Keep role and accessible name checks local to the controls under
+// test. Scanning every transfer and roster action during a lazy import
+// monopolises the event loop and delays the render we're waiting for.
+// The select list contains the entire world. Locate its accessible group once
+// per mount. Re-query on unmount or a switch away from Sell.
+let activePlanner: HTMLElement | undefined;
+function planner() {
+  if (!activePlanner?.isConnected) activePlanner = screen.getByRole('group', { name: 'Loan planner' });
+  return within(activePlanner);
+}
+const sections = () => within(screen.getByRole('group', { name: 'Transfer sections' }));
 async function openPlan() {
-  fireEvent.click(screen.getByRole('button', { name: /^Sell/ }));
+  const sell = sections().getByRole('button', { name: /^Sell/ });
+  await act(async () => { fireEvent.click(sell); });
   // The first Sell visit fetches the loan planner through React.lazy.
-  fireEvent.click(await screen.findByRole('button', { name: /^Loan plan/ }, { timeout: 10_000 }));
+  fireEvent.click(await planner().findByRole('button', { name: /^Loan plan/ }, { timeout: 10_000 }));
 }
 /** waitAWeek is the unemployment action. This drives the actual club calendar and its report. */
 async function advanceCalendarEntry() {
@@ -66,43 +80,58 @@ async function advanceCalendarEntry() {
   expect(api.career!.wilderness).toBeFalsy();
 }
 function selectStandard(playerId: string, hostClub = 'Ajax') {
-  fireEvent.change(screen.getByLabelText('Loan plan player'), { target: { value: playerId } });
-  fireEvent.change(screen.getByLabelText('Loan plan host'), { target: { value: hostClub } });
-  fireEvent.click(screen.getByRole('button', { name: 'Preview terms' }));
+  fireEvent.change(planner().getByRole('combobox', { name: 'Loan plan player' }), { target: { value: playerId } });
+  fireEvent.change(planner().getByRole('combobox', { name: 'Loan plan host' }), { target: { value: hostClub } });
+  fireEvent.click(planner().getByRole('button', { name: 'Preview terms' }));
 }
-function confirm() { fireEvent.click(screen.getByRole('button', { name: 'Confirm loan plan' })); }
+function confirm() { fireEvent.click(planner().getByRole('button', { name: 'Confirm loan plan' })); }
 function planOf(c: CareerState) {
   return loanPlanLoans(c)[0]?.development;
 }
+// Compile the real lazy card during suite setup. Each case still opens it
+// from Sell and waits for the same accessible controls, including on reload.
+beforeAll(async () => { await import('@/components/club-manager/LoanPlanCard'); });
 beforeEach(() => {
   localStorage.clear(); planCommitCalls = 0;
   vi.spyOn(Math, 'random').mockImplementation(stream(1079));
   vi.spyOn(Date, 'now').mockReturnValue(1791360000000);
   Element.prototype.scrollIntoView = vi.fn();
+  opening = startCareer('Everton');
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); localStorage.clear(); });
 
 describe('Loan plan through the actual transfer screen and saved hook', () => {
-  it('previews a straight loan, preserves the incoming bid terms and reloads the signed deal', async () => {
-    const c = fixture(), p = eligible(c);
-    c.incomingBids = [{ playerId: p.id, playerName: p.name, club: 'Ajax', offer: 5.5, status: 'open', loan: true }];
-    const view = await mountCareer(c); await openPlan();
-    const toggle = screen.getByRole('checkbox', { name: /Straight loan/ });
-    fireEvent.click(toggle); selectStandard(p.id);
-    expect(screen.getByTestId('loan-plan-preview')).toHaveTextContent('No purchase option.');
-    fireEvent.click(screen.getByRole('button', { name: 'Use current loan offer' }));
-    expect(toggle).not.toBeChecked();
-    expect(screen.getByTestId('loan-plan-preview')).toHaveTextContent(/Purchase option/);
-    fireEvent.click(toggle);
-    expect(screen.queryByTestId('loan-plan-preview')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Preview terms' })); confirm();
-    await waitFor(() => expect(planOf(api.career!)).toBeTruthy());
-    expect(api.career!.loanedOut![0].optionFee).toBeUndefined();
-    expect(api.career!.loanedOut![0].fee).toBe(loanOutFee(p, 'straight'));
-    view.unmount();
-    render(<Harness />);
-    await waitFor(() => expect(api.phase).toBe('resume')); act(() => api.resume()); await openPlan();
-    expect(screen.getByTestId('loan-plan-active')).toHaveTextContent('No purchase option.');
+  describe('With a saved offer from Ajax', () => {
+    let view: Awaited<ReturnType<typeof mountCareer>>;
+    let p: ReturnType<typeof eligible>;
+    // Restore the offered career as the fixture. The test still enters Sell,
+    // signs on the real hook and performs its own full unmount and reload.
+    beforeEach(async () => {
+      const c = fixture();
+      p = eligible(c);
+      c.incomingBids = [{ playerId: p.id, playerName: p.name, club: 'Ajax', offer: 5.5, status: 'open', loan: true }];
+      view = await mountCareer(c);
+    });
+
+    it('previews a straight loan, preserves the incoming bid terms and reloads the signed deal', async () => {
+      await openPlan();
+      const toggle = planner().getByRole('checkbox', { name: /Straight loan/ });
+      fireEvent.click(toggle); selectStandard(p.id);
+      expect(screen.getByTestId('loan-plan-preview')).toHaveTextContent('No purchase option.');
+      fireEvent.click(planner().getByRole('button', { name: 'Use current loan offer' }));
+      expect(toggle).not.toBeChecked();
+      expect(screen.getByTestId('loan-plan-preview')).toHaveTextContent(/Purchase option/);
+      fireEvent.click(toggle);
+      expect(screen.queryByTestId('loan-plan-preview')).toBeNull();
+      fireEvent.click(planner().getByRole('button', { name: 'Preview terms' })); confirm();
+      await waitFor(() => expect(planOf(api.career!)).toBeTruthy());
+      expect(api.career!.loanedOut![0].optionFee).toBeUndefined();
+      expect(api.career!.loanedOut![0].fee).toBe(loanOutFee(p, 'straight'));
+      view.unmount();
+      render(<Harness />);
+      await waitFor(() => expect(api.phase).toBe('resume')); act(() => api.resume()); await openPlan();
+      expect(screen.getByTestId('loan-plan-active')).toHaveTextContent('No purchase option.');
+    });
   });
 
   it('keeps a default explicit-host loan free of plan metadata and additional random draws', () => {
@@ -127,13 +156,13 @@ describe('Loan plan through the actual transfer screen and saved hook', () => {
     expect(screen.getByTestId('loan-plan-rules')).toHaveTextContent('For example');
     expect(screen.getByTestId('loan-plan-rules')).toHaveTextContent('does not add a growth bonus');
     expect(screen.queryByRole('button', { name: 'Confirm loan plan' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Back from loan plan' }));
+    fireEvent.click(planner().getByRole('button', { name: 'Back from loan plan' }));
     expect(screen.queryByTestId('loan-plan-body')).toBeNull();
     expect(JSON.stringify(api.career)).toBe(before); expect(localStorage.getItem(SAVE_KEY)).toBe(disk);
-    fireEvent.click(await screen.findByRole('button', { name: /^Loan plan/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Loan plan rules' }));
+    fireEvent.click(await planner().findByRole('button', { name: /^Loan plan/ }));
+    fireEvent.click(planner().getByRole('button', { name: 'Loan plan rules' }));
     expect(screen.queryByTestId('loan-plan-rules')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Loan plan rules' }));
+    fireEvent.click(planner().getByRole('button', { name: 'Loan plan rules' }));
     expect(screen.getByTestId('loan-plan-rules')).toBeVisible();
   });
 
@@ -160,8 +189,8 @@ describe('Loan plan through the actual transfer screen and saved hook', () => {
     const c = fixture(), p = eligible(c), fee = loanOutFee(p);
     c.incomingBids = [{ playerId: p.id, playerName: p.name, club: 'Ajax', offer: fee, status: 'open', loan: true }];
     await mountCareer(c); await openPlan();
-    fireEvent.change(screen.getByLabelText('Loan plan player'), { target: { value: p.id } });
-    fireEvent.click(screen.getByRole('button', { name: 'Use current loan offer' })); confirm();
+    fireEvent.change(planner().getByLabelText('Loan plan player'), { target: { value: p.id } });
+    fireEvent.click(planner().getByRole('button', { name: 'Use current loan offer' })); confirm();
     await waitFor(() => expect(planOf(api.career!)).toBeTruthy());
     expect(api.career!.loanedOut![0].fee).toBe(fee);
     expect(api.career!.incomingBids?.some(b => b.playerId === p.id)).toBe(false);
@@ -172,8 +201,8 @@ describe('Loan plan through the actual transfer screen and saved hook', () => {
     const c = fixture(), p = eligible(c);
     c.incomingBids = [{ playerId: p.id, playerName: p.name, club: 'Ajax', offer: loanOutFee(p), status: 'open', loan: true }];
     await mountCareer(c); await openPlan();
-    fireEvent.change(screen.getByLabelText('Loan plan player'), { target: { value: p.id } });
-    fireEvent.click(screen.getByRole('button', { name: 'Use current loan offer' }));
+    fireEvent.change(planner().getByLabelText('Loan plan player'), { target: { value: p.id } });
+    fireEvent.click(planner().getByRole('button', { name: 'Use current loan offer' }));
     act(() => api.rejectIncomingBid(p.id));
     const before = JSON.stringify(api.career); confirm();
     expect(JSON.stringify(api.career)).toBe(before); expect(planOf(api.career!)).toBeUndefined();
@@ -183,7 +212,7 @@ describe('Loan plan through the actual transfer screen and saved hook', () => {
   it('shows unknown host data honestly and refuses an opt-in record on a partial host', async () => {
     const c = fixture(), p = eligible(c);
     await mountCareer(c); await openPlan();
-    const select = screen.getByLabelText('Loan plan host') as HTMLSelectElement;
+    const select = planner().getByLabelText('Loan plan host') as HTMLSelectElement;
     const host = [...select.options].map(option => option.value).find(club => CM_PARTIAL.includes(club));
     expect(host).toBeTruthy();
     selectStandard(p.id, host!);
@@ -200,7 +229,7 @@ describe('Loan plan through the actual transfer screen and saved hook', () => {
     const rating = api.career!.loanedOut![0].player.rating;
     await advanceCalendarEntry();
     await waitFor(() => expect(api.career!.week).toBeGreaterThan(0));
-    fireEvent.click(screen.getByRole('button', { name: 'Review loan plan' }));
+    fireEvent.click(planner().getByRole('button', { name: 'Review loan plan' }));
     await waitFor(() => expect(planOf(api.career!)!.review).toBeTruthy());
     expect(api.career!.loanedOut![0].player.rating).toBe(rating);
     expect(planOf(api.career!)!.review!.ratingChange).toBe(0);
@@ -218,7 +247,7 @@ describe('Loan plan through the actual transfer screen and saved hook', () => {
     expect(screen.getByTestId('loan-plan-history')).toHaveTextContent(`Rated ${rating}, recorded in`);
     expect(screen.getByTestId('loan-plan-history')).not.toHaveTextContent(`Rating ${rating} to ${rating}`);
     const sameWeek = api.career, disk = localStorage.getItem(SAVE_KEY);
-    fireEvent.click(screen.getByRole('button', { name: 'Review loan plan' }));
+    fireEvent.click(planner().getByRole('button', { name: 'Review loan plan' }));
     expect(api.career).toBe(sameWeek); expect(localStorage.getItem(SAVE_KEY)).toBe(disk);
     expect(loanPlanHistoryOf(api.career!)).toEqual(history);
   });
@@ -230,7 +259,7 @@ describe('Loan plan through the actual transfer screen and saved hook', () => {
     const fee = api.career!.loanedOut![0].recallFee!, budget = api.career!.budget;
     expect(screen.queryByRole('button', { name: /^Recall ·/ })).toBeNull();
     const beforeRecallCommits = planCommitCalls;
-    fireEvent.click(screen.getByRole('button', { name: 'Recall planned player' }));
+    fireEvent.click(planner().getByRole('button', { name: 'Recall planned player' }));
     expect(planCommitCalls).toBe(beforeRecallCommits + 1);
     await waitFor(() => expect(api.career!.loanedOut).toHaveLength(0));
     expect(api.career!.budget).toBe(Math.round((budget - fee) * 10) / 10);
@@ -312,7 +341,7 @@ describe('Loan plan through the actual transfer screen and saved hook', () => {
     const c = fixture(), p = eligible(c), old = loanOutPlayer(c, p.id, 'Ajax')!;
     (old.loanedOut![0] as unknown as { development: unknown }).development = { version: 2 };
     await mountCareer(old);
-    fireEvent.click(screen.getByRole('button', { name: /^Sell/ }));
+    fireEvent.click(sections().getByRole('button', { name: /^Sell/ }));
     const before = clone(api.career!), fee = before.loanedOut![0].recallFee!;
     const expected = recallLoanedPlayer(clone(before), p.id)!;
     expect(expected).toBeTruthy();
@@ -338,7 +367,7 @@ describe('Loan plan through the actual transfer screen and saved hook', () => {
     expect(record).toBeTruthy();
     expect(recallPlannedLoanee(old, p.id, record!.id)).toBeNull();
     await mountCareer(old);
-    fireEvent.click(screen.getByRole('button', { name: /^Sell/ }));
+    fireEvent.click(sections().getByRole('button', { name: /^Sell/ }));
     const before = clone(api.career!), fee = before.loanedOut![0].recallFee!;
     const expected = recallLoanedPlayer(clone(before), p.id)!;
     expect(expected).toBeTruthy();

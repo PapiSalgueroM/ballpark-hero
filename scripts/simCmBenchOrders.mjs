@@ -7,9 +7,9 @@ if (control) assert.equal(control, 'ignore');
 const plugins = control ? [{ name: 'ignore-bench-order', setup(builder) {
   builder.onLoad({ filter: /clubManager\.ts$/ }, async ({ path }) => {
     const source = await readFile(path, 'utf8');
-    const call = 'coachQuickMatch(s, opts?.benchOrder)';
+    const call = 'coachOnCopy(s, opts?.benchOrder, true)';
     assert.equal(source.split(call).length, 2);
-    return { loader: 'ts', contents: source.replace(call, 'coachQuickMatch(s)') };
+    return { loader: 'ts', contents: source.replace(call, 'coachOnCopy(s, undefined, true)') };
   });
 } }] : [];
 const bundle = await build({ stdin: { resolveDir: process.cwd(), contents:

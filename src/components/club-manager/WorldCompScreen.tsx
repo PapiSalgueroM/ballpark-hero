@@ -2,11 +2,16 @@ import { Suspense, cloneElement, isValidElement, useEffect, useLayoutEffect, use
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, HelpCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { outsideCoppaField } from '@/lib/clubManagerItalianCup';
 import type { CareerState, CupRound, TableRow } from '@/lib/clubManager';
-import { careerLeagueOf, championsLeagueScorerRace, cupSatOutBy, domesticCupScorerRace, uclGroupRule, worldUclFormatOf } from '@/lib/clubManager';
+import { careerLeagueOf, championsLeagueScorerRace, cupSatOutBy, domesticCupScorerRace, europeanAwayGoalsApply, hasHistoricalGroupField, lisbonNight, uclGroupRule, worldUclFormatOf } from '@/lib/clubManager';
+import { EuropeanPointsCard } from '@/components/soccer/EuropeanPointsCard';
+import { managerClubPoints } from '@/lib/soccerEuropeanPoints';
+import { LeaguePathCard } from '@/components/soccer/LeaguePathCard';
 import { shortDate, worldYearOf, type CalDate } from '@/lib/clubManagerCalendar';
 import { uclGroupFootnote } from '@/lib/clubManagerUclGroups';
 import { leaguePhaseFootnote } from '@/lib/uclLeaguePhase';
+import { FinalNightScenarios } from './FinalNightScenarios';
 import type { WorldCompKey, WorldKoRound } from '@/lib/worldCompetition';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
 import { GlobalCupsCard } from './GlobalCupsCard';
@@ -256,6 +261,7 @@ function TableView({ career, comp, view, nav, go, onClub, groupsCard }: ViewProp
           {view.groups.map(x => <button type="button" key={x.letter} className={pillClass(x.letter === g.letter)} onClick={() => go({ ...nav, group: x.letter })}>Group {x.letter}</button>)}
         </div>
         <TableRows rows={g.rows} format="g8" myClub={view.myClub} onClub={onClub} played={played} />
+        <FinalNightScenarios key={g.letter} career={career} view={view} letter={g.letter} />
         <p className="text-xs text-muted-foreground px-1">The top two go through to the round of 16. {uclGroupFootnote(g.rows, uclGroupRule(career), resultsOf(view))}</p>
       </div>
     );
@@ -267,6 +273,7 @@ function TableView({ career, comp, view, nav, go, onClub, groupsCard }: ViewProp
         <span><span className="inline-block w-2 h-2 rounded-sm bg-amber-500 mr-1" />9th to 24th: play-offs</span>
         <span>25th to 36th: out</span>
       </div>
+      <FinalNightScenarios key={comp} career={career} view={view} />
       <TableRows rows={view.table ?? []} format="l36" myClub={view.myClub} onClub={onClub} played={played} />
       {/* fix-1509 minor 15: the Europa League's own order (ledger row U6) is not checked, so its table says whose it uses. */}
       <p className="text-xs text-muted-foreground px-1">{comp === 'uel' ? 'Clubs level on points are ordered the way the Champions League orders them. ' : ''}{leaguePhaseFootnote()}</p>
@@ -408,8 +415,10 @@ function headerLines(career: CareerState, view: WorldCompView): string[] {
   const lines: string[] = [];
   const modern = worldUclFormatOf(career) === 'l36';
   lines.push(view.mode === 'in'
-    ? view.format === 'l36' ? 'You are in the 36-club league phase. Your matches are on the calendar.' : 'You are in it: your group is Group A.'
-    : `You are following the competition from outside this season.`);
+    ? view.format === 'l36' ? 'You are in the 36-club league phase. Your matches are on the calendar.' : `You're in Group ${career.uclGroup?.inherited?.letter ?? 'A'}.`
+    : career.europeanSeasonRules && career.handover && view.format === 'l36' && view.clubs.includes(view.myClub)
+      ? 'You took over after the draw. You can follow your club here while the game plays out its European matches this season.'
+      : `You are following the competition from outside this season.`);
   /* fix-1509 (advice 21): a season one club whose real fifth place the game does not play says why it is in neither. */
   const fifth = view.mode === 'watching' ? realFifthNation(career) : null;
   if (fifth) lines.push(`${career.clubName} finished fifth in 2025-26. In the real 2026-27 that was a Champions League place, a one year bonus place ${fifth} earned (a European Performance Spot), which the game does not play: here ${fifth} has four places, fifth goes to the Europa League. Your first season starts after those places were assigned, so you follow it from outside.`);
@@ -419,10 +428,31 @@ function headerLines(career: CareerState, view: WorldCompView): string[] {
   if (view.standIn && view.mode === 'watching') lines.push(`${view.standIn.club} stand in for ${view.standIn.for}, one of the real 32 of ${eraSeason}: that place belongs to a club of yours in this save, so the strongest club in this save's leagues from outside the 32 plays it.`);
   /* The club in it that is not one of the real 32 takes the place of one of them (initUclWorld leaves one over). */
   if (view.standIn && view.mode === 'in') lines.push(`${view.standIn.club} are in it in this save, in the place of ${view.standIn.for}, one of the real 32 of ${eraSeason}.`);
-  if (view.eraField) lines.push(`Every season of this save draws from the same 32 clubs, the real ${eraSeason} field, whatever the leagues do${view.standIn ? ', with the one change named above' : ''}.`);
+  if (view.eraField && !career.europeanSeasonRules) lines.push(`Every season of this save draws from the same 32 clubs, the real ${eraSeason} field, whatever the leagues do${view.standIn ? ', with the one change named above' : ''}.`);
+  if (view.eraField && career.europeanSeasonRules) lines.push(`This season's draw uses the 32 clubs from ${eraSeason}${view.standIn ? ', with the change above' : ''}.`);
+  if (lisbonNight(career, 'QF')) {
+    lines.push("The last 16 play twice. From the quarters on, it’s one game in Lisbon, with no fans or home advantage. If it’s level after extra time, it goes to penalties.");
+  }
+  if (view.format === 'g8' && hasHistoricalGroupField(career)) {
+    if (career.europeanAccess) {
+      lines.push("The top four in England, Germany, Italy and Spain and the top two in France go straight in. Holders get a spot too, with up to five clubs per country.");
+      lines.push(career.europeanAccess === 2
+        ? "Third in France plays qualifiers unless they’re holders or the Europa League winners already qualified through their league."
+        : "Third in France goes into qualifying.");
+      lines.push("We use the Europa League holder from that season if your save didn’t play it. Two clubs earn their places in the League Path. The other visitors come from that season’s draw.");
+    } else lines.push("Your league finish or winning the Champions League gets you in. For leagues outside your save, we use that season's real qualifiers.");
+  }
+  if (career.europeanSeasonRules && view.format === 'l36') {
+    lines.push("The holders qualify along with the top clubs from each league. Clubs from your starting era and the next teams in the table fill the other spots. Your club has to earn its place.");
+  }
   /* fix-1502's seam: a move from a club in it to one watching opens a fresh draw of the whole field, which leaves
      out only the new club, so the old club can be in it with games the game played for it. */
-  if (career.handover && view.mode === 'watching' && view.format === 'g8') lines.push('You took this job mid season. If your last club was in the Champions League, this is a fresh draw of the whole thing: your last club can be in it, with games the game played for it rather than the ones you played.');
+  if (career.handover && view.format === 'g8' && (career.uclGroup?.inherited || career.worldComps?.ucl?.groupScores)) {
+    lines.push('You took over midseason. The groups and scores carry over from your last job.');
+  } else if (career.handover && view.mode === 'watching' && view.format === 'g8' && hasHistoricalGroupField(career)) {
+    lines.push('You took over midseason. The groups stay the same, but the game simulates matches your previous club played.');
+  }
+  if (career.handover && view.mode === 'watching' && view.format === 'g8' && !hasHistoricalGroupField(career)) lines.push('You took this job mid season. If your last club was in the Champions League, this is a fresh draw of the whole thing: your last club can be in it, with games the game played for it rather than the ones you played.');
   return lines;
 }
 
@@ -475,7 +505,7 @@ function UelHowItWorks() {
   );
 }
 
-function HowItWorks({ view }: { view: WorldCompView }) {
+function HowItWorks({ view, career }: { view: WorldCompView; career: CareerState }) {
   const l36 = view.format === 'l36';
   return (
     <div className="bg-card border border-border rounded-xl p-3 space-y-2 text-xs text-muted-foreground" data-cm-world-help>
@@ -485,13 +515,20 @@ function HowItWorks({ view }: { view: WorldCompView }) {
         /* The club in it in today's world plays the stand in: group winners into the quarter-finals, and my club as
            runner-up takes the last group winner's place (uclSeededField in clubManager.ts). */
         <p>Eight groups of four, everyone playing the other three home and away. The eight group winners go through to the quarter-finals. Finish second in your group and you go through as well, in the last group winner's place. Two legs to the semi-finals, then a one match final.</p>
+      ) : lisbonNight(career, 'QF') ? (
+        <p>Top two in each group go through. The last 16 play home and away, with away goals breaking a tie. After that it’s one match per round in Lisbon. Extra time and penalties settle a draw.</p>
       ) : (
-        <p>Eight groups of four, everyone playing the other three home and away. The top two of each group go through to a round of 16 drawn winner against runner-up, never from the same group or the same country. Two legs to the semi-finals, then a one match final.{view.mode === 'watching' ? ' A tie level on aggregate goes to the side with more away goals, then extra time and penalties.' : ''}</p>
+        <p>Eight groups of four, everyone playing the other three home and away. The top two of each group go through to a round of 16 drawn winner against runner-up, never from the same group or the same country. Two legs to the semi-finals, then a one match final.{europeanAwayGoalsApply(career)
+          ? ' Level on aggregate? Away goals count. If you’re still tied, it’s extra time, then penalties.'
+          : ' Level on aggregate? It’s extra time, then penalties. Away goals carry no extra weight.'}</p>
       )}
-      {view.mode === 'in' ? (
+      {l36 && career.europeanSeasonRules ? (
+        <p>The holders lead the draw. We use team strength for the pots and move clubs if needed to keep teams from the same country apart. Your eight games include one at home and one away against each pot.</p>
+      ) : view.mode === 'in' ? (
         <p>The draw is the game's own, and every night sits on your own calendar, so the dates are the game's.</p>
       ) : <p>What the game plays in place of the real thing: the draw is its own, with the pots set by how strong the clubs are in this save and the holders first.{l36 ? '' : ' The quarter-finals and semi-finals follow a fixed bracket rather than an open draw.'} Every night sits on your own calendar, so the dates are the game's.{l36 ? ' The last places in the field go to the next best placed clubs of the strongest leagues, not through qualifying, and the winner is in next season\'s field as the holders.' : ''}</p>}
-      {!l36 && view.mode === 'watching' && <p>In the 2015-16 and 2020-21 saves the group draw keeps Russian and Ukrainian clubs apart, as the real draws did. The round of 16 draw here does not. A save keeps its era's format for its whole life.</p>}
+      {!l36 && hasHistoricalGroupField(career) && <p>Teams from the same country play in different groups. Russian clubs are out of the draw from 2022-23. The next teams in the league tables fill open spots. You still have to qualify.</p>}
+      {!l36 && !hasHistoricalGroupField(career) && view.mode === 'watching' && <p>In the 2015-16 and 2020-21 saves the group draw keeps Russian and Ukrainian clubs apart, as the real draws did. The round of 16 draw here does not. {career.europeanSeasonRules ? 'Tiebreaks change with the season. Look for the league phase from 2024-25.' : 'The group format stays the same.'}</p>}
       <p>When scorer records are available, Top scorers follows the race through the final, even if your club goes out. Goals in regular play and extra time count. Shootouts are separate. If two players lead with eight goals each and the records confirm the tie, they share the Golden Boot.</p>
     </div>
   );
@@ -515,6 +552,8 @@ interface ScreenProps {
 export function WorldCompScreen({ career, nav, go, onClubPage, heading, groupsCard, bracketCard, comp = 'ucl' }: ScreenProps) {
   const [help, setHelp] = useState(false);
   const view = useMemo(() => worldCompView(career, comp), [career, comp]);
+  const points = useMemo(() => comp === 'ucl' && view && career.europeanAccess
+    ? managerClubPoints(worldYearOf(career), view) : null, [career, comp, view]);
   const name = COMP_NAME[comp];
   const back = (to: Nav): void => go(to);
   const openRun = (club: string): void => go({ ...nav, run: club });
@@ -597,7 +636,10 @@ export function WorldCompScreen({ career, nav, go, onClubPage, heading, groupsCa
         <div className="text-xs text-foreground font-bold" data-cm-world-status>{status.value}</div>
         {(comp === 'ucl' ? headerLines(career, view) : uelHeaderLines(career, view)).map(l => <p key={l} className="text-xs text-muted-foreground">{l}</p>)}
       </div>
-      {help && (comp === 'ucl' ? <HowItWorks view={view} /> : <UelHowItWorks />)}
+      {points && <EuropeanPointsCard rows={points} club={career.clubName} />}
+      {comp === 'ucl' && career.europeanPlayoff?.club === career.clubName &&
+        career.europeanPlayoff.year === worldYearOf(career) && <LeaguePathCard path={career.europeanPlayoff} completed />}
+      {help && (comp === 'ucl' ? <HowItWorks view={view} career={career} /> : <UelHowItWorks />)}
       <div className="grid grid-cols-2 gap-2">
         <Tile icon="📋" title={view.format === 'l36' ? 'Table' : 'Groups'} testId="table" onClick={() => go({ ...nav, tab: 'table' })}
           value={view.format === 'l36' ? (top && view.nightsDone > 0 ? `${top} top` : '36 clubs') : `${view.groups?.length ?? 8} groups`} />
@@ -652,11 +694,23 @@ function SuperCupCard({ view, myClub, onClub }: { view: SuperCupView; myClub: st
             <span className="text-sm font-bold text-foreground text-center">{m.homeGoals === null ? 'v' : `${m.homeGoals}-${m.awayGoals}`}</span>
             <span className="text-right"><ClubName club={m.away} mine={m.away === myClub} onClick={onClub} /></span>
           </div>
-          {m.winner && <div className="text-xs text-muted-foreground">{m.winner} won{m.pens ? ' on penalties' : m.aet ? ' after extra time' : ''}.</div>}
+          {m.winner && <div className="text-xs text-muted-foreground">{m.winner} won{m.penalties ? ' ' + m.penalties.margin + ' on penalties' : m.pens ? ' on penalties' : m.aet ? ' after extra time' : ''}.</div>}
+          {m.penalties && <details className="text-xs" data-cm-cup-kicks>
+            <summary className="min-h-11 cursor-pointer py-3 font-semibold text-primary">Penalty shootout · {m.penalties.turns.length} kicks</summary>
+            <p className="pb-1 text-muted-foreground">Score shown with {m.home} first.</p>
+            <ol aria-label="Penalty shootout">
+              {m.penalties.turns.map((kick, index) => <li key={index}
+                className="grid grid-cols-[1fr_auto_auto] gap-2 border-t border-border/40 py-1.5 tabular-nums">
+                <span className="break-words">{index + 1}. {kick.home ? m.home : m.away}</span>
+                <span>{kick.result}</span>
+                <span className="font-bold">{kick.tally}</span>
+              </li>)}
+            </ol>
+          </details>}
         </div>
       ))}
-      {view.name && view.seasonOne && !view.stub && !view.mine && <div className="text-xs text-muted-foreground">The game plays this one: you follow it from outside{view.later ? ', and play in it from a summer your club earns a place' : ''}.</div>}
-      {view.era && view.name && <div className="text-xs text-muted-foreground">This save keeps its era's super cup every season.</div>}
+      {view.name && view.seasonOne && !view.stub && !view.mine && <div className="text-xs text-muted-foreground">Your club isn’t in this one.{view.later ? ' Qualify this season to play in the next edition.' : ''}</div>}
+      {view.era && !view.bySeason && view.name && <div className="text-xs text-muted-foreground">This save keeps its era's super cup every season.</div>}
       {view.mark && <div className="text-xs text-muted-foreground" data-cm-super-cup-mark>{view.mark}</div>}
     </div>
   );
@@ -670,7 +724,7 @@ interface CupsPanelProps {
   cupTitle: string;
   cupValue: string;
   cupSub?: string;
-  /** An optional override of the domestic cup's line. */
+  /** Omit for the default summary. Pass null or false for just the saved bracket. */
   cupLine?: ReactNode;
   /** The domestic bracket (CupBracketCard), absent in a league with no domestic cup. */
   cupBracket?: ReactElement;
@@ -719,7 +773,7 @@ export function CupsPanel({ career, onCommit, onClubClick, cupTitle, cupValue, c
   const status = worldUclStatus(career, view);
   /* Round 1509: the Europa League, followed every season of today's world (an era save keeps its era's format,
      which has none in this round, so it shows no tile). */
-  const uelOn = worldUclFormatOf(career) === 'l36';
+  const uelOn = !career.europeanSeasonRules && worldUclFormatOf(career) === 'l36';
   const uelView = useMemo(() => (uelOn ? worldCompView(career, 'uel') : null), [career, uelOn]);
   const uelStatus = worldUelStatus(career, uelView);
   /* Round 1510: the country's super cup, every season (a country the game has no row for says so on the tile). */
@@ -739,7 +793,8 @@ export function CupsPanel({ career, onCommit, onClubClick, cupTitle, cupValue, c
   let body: ReactNode;
   if (nav.at === 'cup') {
     const cupName = careerLeagueOf(career).cupName;
-    const race = cupName !== null ? domesticCupScorerRace(career) : null;
+    const bracketOnly = cupLine === null || cupLine === false;
+    const race = cupName !== null && !bracketOnly ? domesticCupScorerRace(career) : null;
     let line = cupLine;
     if (line === undefined) {
       const c = career;
@@ -749,14 +804,18 @@ export function CupsPanel({ career, onCommit, onClubClick, cupTitle, cupValue, c
         <div className="bg-card border border-border rounded-xl p-3 text-xs text-muted-foreground">
           🏅 {cupSatOut
             ? <>{c.clubName} do not enter the {cupSatOut}, so the season is the league{careerLeagueOf(c).euro ? ' and Europe' : ''}.</>
-            : <>Your {careerLeagueOf(c).name} season has no domestic cup. You play league fixtures{careerLeagueOf(c).euro ? ' and can qualify for Europe' : ''}.</>}
+            : careerLeagueOf(c).euro
+              ? <>Your {careerLeagueOf(c).name} season has no domestic cup. You play league fixtures and can qualify for Europe.</>
+              : <>There is no domestic cup in the {careerLeagueOf(c).name}, so the season is the league.</>}
         </div>
       ) : (<>
       <div className="text-[10px] text-muted-foreground uppercase tracking-wider px-1">
         🏅 {cupName}
       </div>
       <div className="bg-card border border-border rounded-xl p-3 text-xs text-foreground">
-        {cupAlive ? (
+        {outsideCoppaField(c) ? (
+          <>{c.clubName} are outside the last 16 this season. You can still follow the draw below.</>
+        ) : cupAlive ? (
           <>🏅 <span className="font-bold">{careerLeagueOf(c).cupName}</span>: still alive. Next up, the <span className="font-bold">{c.cupRound === 'F' ? 'final' : c.cupRound === 'SF' ? 'semi-final' : c.cupRound === 'QF' ? 'quarter-final' : 'Round of 16'}</span> against <span className="font-bold">{c.cupDraw[c.cupRound as CupRound] ?? 'a club to be drawn'}</span>.</>
         ) : c.cupRound === 'won' ? (
           <>🏅 <span className="font-bold">{careerLeagueOf(c).cupName}</span>: WON. It is in the cabinet.</>
@@ -777,7 +836,10 @@ export function CupsPanel({ career, onCommit, onClubClick, cupTitle, cupValue, c
         {line}
         {race && <ScorersTile race={race} scope="cup" onClick={() => go({ ...nav, tab: 'scorers' })} />}
         {cupBracket && isValidElement(cupBracket) && (
-          <Suspense fallback={<Loading />}>{cloneElement(cupBracket as ReactElement<{ onClubClick?: (c: string) => void }>, { onClubClick: clubPage })}</Suspense>
+          <Suspense fallback={<Loading />}>
+            {typeof cupBracket.type === 'string' ? cupBracket
+              : cloneElement(cupBracket as ReactElement<{ onClubClick?: (c: string) => void }>, { onClubClick: clubPage })}
+          </Suspense>
         )}
       </div>
     );

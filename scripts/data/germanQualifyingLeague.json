@@ -1,0 +1,15 @@
+[
+  {"year": 2005, "rounds": 34, "sha256": "4a9e26b9b3e330d3344246513b16001f3f7be5dc2b904eceab23167e6d17e943", "playedOutOfOrder": [["Frankfurt", 15, "2005-12-14"], ["Kaiserslautern", 15, "2005-12-14"], ["Koln", 14, "2005-12-06"], ["MSV Duisburg", 14, "2005-12-06"]]},
+  {"year": 2006, "rounds": 34, "sha256": "de15b555e972e7ba1f34172fbe2bd83dc4216dd990d28b20203671a13f60111f", "playedOutOfOrder": []},
+  {"year": 2007, "rounds": 34, "sha256": "0a2ea5dca197665ca8a8404e0a6e7adf31def7cb8145eba2e93e1e162d478d19", "playedOutOfOrder": [["Energie Cottbus", 22, "2008-03-11"], ["Nurnberg", 28, "2008-04-20"], ["Stuttgart", 22, "2008-03-11"], ["Wolfsburg", 28, "2008-04-20"]]},
+  {"year": 2008, "rounds": 34, "sha256": "4ab22c7007a94e6c295beadce5bacec9abbf25a4b32403b1c3c58a4818ed2be8", "playedOutOfOrder": [["Frankfurt", 4, "2008-10-22"], ["Karlsruhe", 4, "2008-10-22"]]},
+  {"year": 2009, "rounds": 34, "sha256": "0d047169565156fb83ccdd78e20a376e5ec01ed2deffbfce8f0ae41ae399d9ec", "playedOutOfOrder": []},
+  {"year": 2010, "rounds": 34, "sha256": "6175981f2e7948c732515c7238b6c61208c0b8f982bbf9d1b04384efe5ff1ac3", "playedOutOfOrder": [["Hamburg", 21, "2011-02-16"], ["St. Pauli", 21, "2011-02-16"]]},
+  {"year": 2011, "rounds": 34, "sha256": "efc0c4350eb560495882036bda028cc26d27461328ebf272adade32361cade2a", "playedOutOfOrder": [["Koln", 13, "2011-12-13"], ["Mainz", 13, "2011-12-13"]]},
+  {"year": 2012, "rounds": 34, "sha256": "bd0ebac9c94f56654ca276a0abdbb3673594970607f5715d534880c03afb30fc", "playedOutOfOrder": []},
+  {"year": 2013, "rounds": 34, "sha256": "28f9dacecfdbf59dd5a1d04a34aeee78a2875b6914e9e7220751c5377b9389a9", "playedOutOfOrder": [["Bayern Munich", 17, "2014-01-29"], ["Stuttgart", 17, "2014-01-29"]]},
+  {"year": 2014, "rounds": 34, "sha256": "6213a2d2dd407d8df5ac1505a6bfc7a1a647808bb631d2b4c92d5bdb05d0e386", "playedOutOfOrder": []},
+  {"year": 2015, "rounds": 34, "sha256": "33a169c42287e629fd4576d3788058cb3c609e4396325d7e9cd97fa737a7722f", "playedOutOfOrder": []},
+  {"year": 2016, "rounds": 34, "sha256": "8003f6dc61938b62f3443c2a3101ffca5133ed77ecb849d847abaf58941eecee", "playedOutOfOrder": []},
+  {"year": 2017, "rounds": 34, "sha256": "897de1558c7b7b96a379099cc5fc103aa3e310f55ebcadd24e22c3050928b475", "playedOutOfOrder": []}
+]

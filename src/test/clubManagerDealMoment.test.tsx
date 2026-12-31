@@ -1,11 +1,13 @@
 import type { ComponentProps } from 'react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { keyedRng } from '@/lib/keyedRng';
 import { TransferScreen } from '@/components/club-manager/TransferScreen';
 import { AppearanceFeeLedger } from '@/components/club-manager/AppearanceFeeCard';
 import { settleAppearanceFees } from '@/lib/clubManagerAppearanceFees';
 import { longDealBonusFloor, signingReleasePrice, signingWageTarget } from '@/lib/clubManagerDeals';
 import {
+  breakLoan, buyPlayer, exerciseLoanOption, loadCareer, loanIn,
   buildMarket, buyoutPackage, doorRefusal, payClause, releaseClauseOf, canLeaveSquad, contractLengthOptions, makeOffer, moneyIn, offerTerms, sellValue, startCareer, startNegotiation,
   type CareerState, type DealExtras, type MarketPlayer, type Negotiation,
 } from '@/lib/clubManager';
@@ -72,6 +74,9 @@ function playDeal(structured = false, eligible = (player: MarketPlayer) => true)
   throw new Error('the engine agreed no deal on this seed: pick another seed');
 }
 
+// Re-read the open negotiation after each render. Testing Library can then
+// check the full accessible name without visiting every player on the market.
+const currentDeal = () => within(screen.getByTestId('cm-deal-card'));
 const card = (c: HTMLElement) => c.querySelector<HTMLElement>('[data-testid="cm-deal-card"]');
 const statusWords = (c: HTMLElement) => c.querySelector<HTMLElement>('[data-testid="cm-deal-status"]');
 const count = (c: HTMLElement, cls: string) => c.querySelectorAll(`.${cls}`).length;
@@ -108,9 +113,9 @@ describe('Club Manager: the deal moment', () => {
     fireEvent.click(checkbox);
     fireEvent.click(checkbox);
     expect(checkbox).not.toBeChecked();
-    fireEvent.click(screen.getByRole('button', { name: '8y' }));
+    fireEvent.click(currentDeal().getByRole('button', { name: '8y' }));
     fireEvent.click(checkbox);
-    fireEvent.click(screen.getByRole('button', { name: 'Put it to him' }));
+    fireEvent.click(currentDeal().getByRole('button', { name: 'Put it to him' }));
     const loaded = JSON.parse(JSON.stringify(signed)) as CareerState;
     expect(loaded.negotiation?.note).toContain('release clause');
     expect(loaded.squad.find(row => row.name === player.name)).toMatchObject({
@@ -156,12 +161,12 @@ describe('Club Manager: the deal moment', () => {
     expect(poor?.negotiation?.terms?.note).toContain('more than the budget');
     let signed: CareerState | null = null;
     render(<Screen career={fee} market={market} onProposeTerms={terms => { signed = offerTerms(fee, terms); }} />);
-    fireEvent.click(screen.getByRole('button', { name: '8y' }));
+    fireEvent.click(currentDeal().getByRole('button', { name: '8y' }));
     expect(screen.getByLabelText('Signing bonus in millions')).toHaveValue(bonus);
-    fireEvent.click(screen.getByRole('button', { name: `${want.years}y` }));
+    fireEvent.click(currentDeal().getByRole('button', { name: `${want.years}y` }));
     expect(screen.getByLabelText('Signing bonus in millions')).toHaveValue(want.bonus);
-    fireEvent.click(screen.getByRole('button', { name: '8y' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Put it to him' }));
+    fireEvent.click(currentDeal().getByRole('button', { name: '8y' }));
+    fireEvent.click(currentDeal().getByRole('button', { name: 'Put it to him' }));
     expect(signed?.squad.find(p => p.name === player.name)).toMatchObject({
       contractYears: 8, signedTerms: { years: 8, wage: want.wage },
     });
@@ -185,8 +190,8 @@ describe('Club Manager: the deal moment', () => {
     let signed: CareerState | null = null;
     render(<Screen career={legacy} market={market} onProposeTerms={terms => { signed = offerTerms(legacy, terms); }} />);
     expect(screen.queryByRole('button', { name: '4y' })).toBeNull();
-    expect(screen.getByRole('button', { name: '3y' })).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'Put it to him' }));
+    expect(currentDeal().getByRole('button', { name: '3y' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(currentDeal().getByRole('button', { name: 'Put it to him' }));
     expect(signed?.squad.find(p => p.name === player.name)?.contractYears).toBe(3);
   }, 15_000);
   it('negotiates a ten-year adult deal in season six without changing the existing save rules', () => {
@@ -202,13 +207,13 @@ describe('Club Manager: the deal moment', () => {
     expect(offerTerms(career, { ...proposal, wage: NaN })).toBeNull();
     const onProposeTerms = vi.fn();
     render(<Screen career={career} market={market} onProposeTerms={onProposeTerms} />);
-    fireEvent.click(screen.getByRole('button', { name: '10y' }));
+    fireEvent.click(currentDeal().getByRole('button', { name: '10y' }));
     expect(screen.getByText(/Through summer 2041/)).toBeVisible();
     expect(screen.getByLabelText('Signing bonus in millions')).toHaveValue(bonus);
     fireEvent.change(screen.getByLabelText('Weekly wage in thousands'), { target: { value: want.wage - 1 } });
-    expect(screen.getByRole('button', { name: 'Put it to him' })).toBeDisabled();
+    expect(currentDeal().getByRole('button', { name: 'Put it to him' })).toBeDisabled();
     fireEvent.change(screen.getByLabelText('Weekly wage in thousands'), { target: { value: want.wage } });
-    fireEvent.click(screen.getByRole('button', { name: 'Put it to him' }));
+    fireEvent.click(currentDeal().getByRole('button', { name: 'Put it to him' }));
     expect(onProposeTerms).toHaveBeenCalledExactlyOnceWith(proposal);
     const signed = offerTerms(career, onProposeTerms.mock.calls[0][0])!;
     expect(signed.squad.find(p => p.name === player.name)).toMatchObject({
@@ -223,13 +228,16 @@ describe('Club Manager: the deal moment', () => {
     let career = open;
     const onOffer = (amount: number, extras?: DealExtras) => { career = makeOffer(career, amount, extras)!; };
     const view = render(<Screen career={career} market={market} onOffer={onOffer} />);
-    const group = screen.getByRole('group', { name: 'Transfer add-ons' });
+    // Only the current deal owns these actions. Looking up every market
+    // row's accessible name for a fee button dominated the full test run.
+    const panel = within(screen.getByTestId('cm-deal-card'));
+    const group = panel.getByRole('group', { name: 'Transfer add-ons' });
     fireEvent.click(within(group).getByRole('button', { name: '£5m' }));
-    const when = screen.getByLabelText('When the add-on is paid');
+    const when = panel.getByLabelText('When the add-on is paid');
     expect(when).toHaveValue('summer');
     fireEvent.change(when, { target: { value: '15' } });
     expect(screen.getByText('£2.8m', { selector: 'strong' })).toBeVisible();
-    fireEvent.click(screen.getByText('Appearance fee rules and example'));
+    fireEvent.click(panel.getByText('Appearance fee rules and example'));
     expect(screen.getByText(/14 league starts and one substitute/)).toBeVisible();
     fireEvent.change(when, { target: { value: '5' } });
     expect(screen.getByText('£4m', { selector: 'strong' })).toBeVisible();
@@ -237,9 +245,9 @@ describe('Club Manager: the deal moment', () => {
     expect(screen.queryByLabelText('When the add-on is paid')).toBeNull();
     fireEvent.click(within(group).getByRole('button', { name: '£5m' }));
     expect(screen.getByLabelText('When the add-on is paid')).toHaveValue('summer');
-    fireEvent.change(screen.getByLabelText('When the add-on is paid'), { target: { value: '5' } });
-    const cashQuote = screen.getByText(/the clubs could exchange/).textContent;
-    fireEvent.click(screen.getByRole('button', { name: /^(Meet ask|Beat rival)/ }));
+    fireEvent.change(panel.getByLabelText('When the add-on is paid'), { target: { value: '5' } });
+    const cashQuote = panel.getByText(/the clubs could exchange/).textContent;
+    fireEvent.click(panel.getByRole('button', { name: /^(Meet ask|Beat rival)/ }));
     expect(career.negotiation?.agreedExtras).toMatchObject({ addOn: 5, appearanceTrigger: 5 });
     const fee = career.negotiation!.agreedFee!;
     expect(cashQuote).toContain(`offers ${moneyIn(career)(fee)} at signing`);
@@ -285,6 +293,43 @@ describe('Club Manager: the deal moment', () => {
     expect(screen.getByText(/This version cannot read the agreements/)).toBeVisible();
   });
 
+  it('keeps the whole swap and the former club’s share in the bid and the terms budget', () => {
+    const { market, open } = playDeal();
+    const player = open.squad.filter(p => p.position !== 'GK' && canLeaveSquad(open, p))
+      .sort((a, b) => sellValue(b) - sellValue(a))[0];
+    const credit = Math.round(sellValue(player) * 8.5) / 10;
+    const cut = Math.round(credit * 2) / 10;
+    expect(cut).toBeGreaterThan(0);
+    const career: CareerState = {
+      ...open, budget: 1 + cut, exactTransferCosts: 1,
+      squad: open.squad.map(p => p !== player ? p : { ...p, sellOnOwed: { club: 'Reading', pct: 20 } }),
+    };
+    const cash = moneyIn(career);
+    const view = render(<Screen career={career} market={market} />);
+    const picker = screen.getByLabelText('Part exchange player');
+    fireEvent.change(picker, { target: { value: player.id } });
+    const summary = screen.getByText(/counts for/);
+    expect(summary).toHaveTextContent(cash(credit));
+    expect(summary).toHaveTextContent(cash(cut));
+    expect(summary).toHaveTextContent('Reading');
+    const bid = screen.getByLabelText('Your bid in millions');
+    fireEvent.change(bid, { target: { value: '1.1' } });
+    expect(currentDeal().getByRole('button', { name: 'Offer it' })).toBeDisabled();
+    fireEvent.change(bid, { target: { value: '1' } });
+    expect(currentDeal().getByRole('button', { name: 'Offer it' })).toBeEnabled();
+    const fee = makeOffer(career, 1, { swapId: player.id })!;
+    const want = fee.negotiation!.terms!.want;
+    const short = { ...fee, budget: Math.round((1 + cut + want.bonus) * 1e8 - 1) / 1e8 };
+    view.rerender(<Screen career={short} market={market} />);
+    fireEvent.click(currentDeal().getByRole('button', { name: 'Give him what he wants' }));
+    expect(currentDeal().getByRole('button', { name: 'Put it to him' })).toBeDisabled();
+    expect(screen.getByText(/short for the fee, sell-on and bonus/)).toHaveTextContent('0.01');
+    const refused = offerTerms(short, want)!;
+    expect(refused.negotiation!.terms!.note).toContain('Reading');
+    expect(refused.squad).toEqual(short.squad);
+    expect(refused.budget).toBe(short.budget);
+  });
+
   it('offers the full eligible squad and completes a deal with a reserve', () => {
     const { market, open } = playDeal();
     const owned = open.squad.filter(player => canLeaveSquad(open, player))
@@ -301,15 +346,15 @@ describe('Club Manager: the deal moment', () => {
     };
     const props = { market, onOffer, onProposeTerms };
     const view = render(<Screen career={career} {...props} />);
-    const picker = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Part exchange player' });
+    const picker = currentDeal().getByRole<HTMLSelectElement>('combobox', { name: 'Part exchange player' });
     expect(Array.from(picker.options, option => option.value)).toEqual(['', ...owned.map(player => player.id)]);
 
     fireEvent.change(picker, { target: { value: reserve.id } });
-    fireEvent.click(screen.getByRole('button', { name: /^(Meet ask|Beat rival)/ }));
+    fireEvent.click(currentDeal().getByRole('button', { name: /^(Meet ask|Beat rival)/ }));
     expect(career.negotiation).toMatchObject({ phase: 'terms', agreedExtras: { swapId: reserve.id } });
     view.rerender(<Screen career={career} {...props} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Give him what he wants' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Put it to him' }));
+    fireEvent.click(currentDeal().getByRole('button', { name: 'Give him what he wants' }));
+    fireEvent.click(currentDeal().getByRole('button', { name: 'Put it to him' }));
     expect(career.negotiation?.status).toBe('agreed');
     expect(career.squad.some(player => player.id === reserve.id)).toBe(false);
     expect(career.goneNames).toContain(reserve.name);
@@ -465,5 +510,104 @@ describe('Club Manager: the deal moment', () => {
     for (const cls of ['cm-slam', 'cm-win-pulse', 'cm-rise', 'cm-tick-in', 'cm-loss-shake']) {
       expect(count(view.container, cls)).toBe(0);
     }
+  });
+});
+
+describe('Club Manager purchase balances', () => {
+  function brentford(exact = true) {
+    const random = vi.spyOn(Math, 'random').mockImplementation(keyedRng('cash-terms-94'));
+    const career = startCareer('Brentford', 'now', undefined, undefined, undefined, undefined, {
+      marketFit: true, exactSaleBalance: 1, ...(exact && { exactTransferCosts: 1 as const }),
+    });
+    career.budget = 69.02;
+    const market = buildMarket(career);
+    random.mockReturnValue(0.61);
+    return { career, find: (name: string) => market.find(p => p.name === name)! };
+  }
+  function talks(exact = true) {
+    const { career, find } = brentford(exact);
+    const player = find('Castello Lukeba');
+    const open = startNegotiation(career, player)!;
+    const fee = makeOffer(open, 45.2)!;
+    const want = fee.negotiation!.terms!.want;
+    expect(want.bonus).toBe(11.2);
+    return { player, fee, want };
+  }
+  const reopen = (s: CareerState) => loadCareer(JSON.stringify(s))!;
+
+  it('accepts exactly £56.4m for a £45.2m deal plus an £11.2m bonus once', () => {
+    const { player, fee, want } = talks();
+    const open = reopen({ ...fee, budget: 56.4 });
+    const signed = reopen(offerTerms(open, want)!);
+    expect(signed.negotiation?.status).toBe('agreed');
+    expect(signed.budget).toBe(0);
+    expect(signed.seasonSignings.at(-1)).toMatchObject({ name: player.name, fee: 45.2, bonus: 11.2 });
+    expect(offerTerms(signed, want)).toBeNull();
+    expect(open.budget).toBe(56.4);
+  });
+
+  it('explains a one-penny shortfall and lets the player change the offer', () => {
+    const { player, fee, want } = talks();
+    const short = { ...fee, budget: 56.39999999 };
+    const declined = offerTerms(short, want)!;
+    expect(declined.negotiation!.terms!.note).toContain('more than the budget');
+    expect(declined.budget).toBe(short.budget);
+    expect(declined.squad).toEqual(short.squad);
+    const propose = vi.fn();
+    const view = render(<Screen career={short} market={[player]} onProposeTerms={propose} />);
+    expect(view.getByText(/£0\.01 short/)).toBeVisible();
+    const submit = view.getByRole('button', { name: 'Put it to him' });
+    expect(submit).toBeDisabled();
+    fireEvent.change(view.getByLabelText('Signing bonus in millions'), { target: { value: '11.1' } });
+    expect(submit).toBeEnabled();
+    expect(view.queryByText(/£0\.01 short/)).toBeNull();
+    fireEvent.click(submit);
+    expect(propose).toHaveBeenCalledWith(expect.objectContaining({ bonus: 11.1 }));
+  });
+
+  it('charges only the agreed fee and player bonus on a clause or a straight purchase', () => {
+    const { career, find } = brentford();
+    const target = find('Anthony Gordon');
+    const clause = reopen(payClause(career, target)!);
+    expect(clause.budget).toBe(15.32);
+    expect(clause.seasonSignings.at(-1)).toMatchObject({ fee: 39, bonus: 14.7 });
+    expect(payClause(clause, target)).toBeNull();
+    expect(payClause({ ...career, budget: 53.69999999 }, target)).toBeNull();
+    expect(payClause({ ...career, budget: 53.7 }, target)?.budget).toBe(0);
+    const direct = reopen(buyPlayer(career, find('Harry Kane'))!);
+    expect(direct.budget).toBe(21.72);
+    expect(direct.seasonSignings.at(-1)?.fee).toBe(47.3);
+    expect(career.budget).toBe(69.02);
+  });
+
+  it('keeps the remainder through an incoming loan, purchase or early return', () => {
+    const { career, find } = brentford();
+    const loan = reopen(loanIn(career, find('António Silva'))!);
+    expect(loan.budget).toBe(67.22);
+    const player = loan.squad.find(p => p.name === 'António Silva')!;
+    expect(player).toMatchObject({ onLoan: true, loanOptionFee: 25.9, loanBreakFee: 0.9 });
+    const bought = reopen(exerciseLoanOption(loan, player.id)!);
+    expect(bought.budget).toBe(41.32);
+    expect(exerciseLoanOption(bought, player.id)).toBeNull();
+    expect(breakLoan(bought, player.id)).toBeNull();
+    const returned = reopen(breakLoan(loan, player.id)!);
+    expect(returned.budget).toBe(66.32);
+    expect(returned.squad.some(p => p.id === player.id)).toBe(false);
+    expect(exerciseLoanOption(returned, player.id)).toBeNull();
+    expect(breakLoan(returned, player.id)).toBeNull();
+  });
+
+  it('keeps the original costs for an earlier save with only the sales fix', () => {
+    const { career, find } = brentford(false);
+    const old = reopen(career);
+    expect(old).not.toHaveProperty('exactTransferCosts');
+    expect(old.exactSaleBalance).toBe(1);
+    expect(buyPlayer(old, find('Harry Kane'))?.budget).toBe(21.7);
+    expect(payClause(old, find('Anthony Gordon'))?.budget).toBe(15.3);
+    const loan = loanIn(old, find('António Silva'))!;
+    expect(loan.budget).toBe(67.2);
+    const player = loan.squad.find(p => p.name === 'António Silva')!;
+    expect(exerciseLoanOption(loan, player.id)?.budget).toBe(41.3);
+    expect(breakLoan(loan, player.id)?.budget).toBe(66.3);
   });
 });

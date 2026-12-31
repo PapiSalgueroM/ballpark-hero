@@ -57,6 +57,7 @@ interface LeagueOvrHistory {
 
 /** The plain lines a card may carry, as codes the screen words once. */
 export type CardNote =
+  | { k: 'academyCover' }
   | { k: 'nobook' }            // no readable league book this season: the leaders card's own words
   | { k: 'late'; from: number }  // the book counts from round `from`
   | { k: 'thin'; share: number } // only part of the league's goals have a name
@@ -180,10 +181,11 @@ export function playerCardOf(state: CareerState, ref: CardRef): PlayerCard | nul
   const roster = oppRosterFor(state, ref.club);
   const r = roster.find(x => x.n === ref.name && x.p === ref.pos) ?? null;
   const inLeague = ref.club !== state.clubName && (state.leagueClubs ?? []).includes(ref.club);
+  const cover: CardNote[] = r?.matchdayCover ? [{ k: 'academyCover' }] : [];
   const base = { ref, name: ref.name, pos: ref.pos, club: ref.club, mine: false, back, now: null, past: [], keptFrom: null };
   if (!inLeague) {
     if (!r) return null;
-    return { ...base, age: r.a, rating: r.r, worth: r.v, madeUp: !!r.g, league: null, notes: [{ k: 'outside' }] };
+    return { ...base, age: r.a, rating: r.r, worth: r.matchdayCover ? null : r.v, madeUp: !!r.g, league: null, notes: [...cover, { k: 'outside' }] };
   }
   const boards = leagueBoardsOf(state);
   /* ONLY his row at the club named: a row at a club he left cannot be told from a namesake's. */
@@ -191,10 +193,10 @@ export function playerCardOf(state: CareerState, ref: CardRef): PlayerCard | nul
   if (!r && !row) return null;
   return {
     ...base,
-    age: r ? r.a : null, rating: r ? r.r : null, worth: r ? r.v : null, madeUp: r ? !!r.g : row?.[3] === 1,
+    age: r ? r.a : null, rating: r ? r.r : null, worth: r && !r.matchdayCover ? r.v : null, madeUp: r ? !!r.g : row?.[3] === 1,
     league: boards
       ? { apps: null, goals: row?.[0] ?? 0, assists: row?.[1] ?? 0, cleanSheets: back ? row?.[2] ?? 0 : null, yellows: null, reds: null, average: null }
       : null,
-    notes: [...bookNotes(boards), ...(r ? (boards ? [{ k: 'thisclub' } as const] : []) : [{ k: 'leftclub' } as const])],
+    notes: [...cover, ...bookNotes(boards), ...(r ? (boards ? [{ k: 'thisclub' } as const] : []) : [{ k: 'leftclub' } as const])],
   };
 }

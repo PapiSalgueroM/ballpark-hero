@@ -79,6 +79,31 @@ describe('Club Manager projected opponent ratings', () => {
     if (fromOpening) expect(fromOpening.rating).toBe(before.get(selected.n)?.r);
   });
 
+  it('uses the same players and ratings for AI fixtures and the market after moves and loans', async () => {
+    await ensureEraRosters('era2005');
+    const random = vi.spyOn(Math, 'random').mockImplementation(keyedRng('fixture roster comparison'));
+    try {
+      const options = { inSeasonRatings: true, latestRosters: true } as const;
+      const modern = startCareer('Everton', 'now', undefined, undefined, undefined, null, options);
+      const before = { ...modern, worldSeed: 17, worldRatingSeason: modern.season };
+      const player = buildMarket(before).find(p => p.club === 'Arsenal')!;
+      const after = recordAiDeals(before, [{ mp: player, to: 'Liverpool', fee: player.price }]);
+      expect(after).not.toBe(before);
+      const old = startCareer('Troyes', 'era2005', undefined, undefined, undefined, null, options);
+      const identities = (players: ProjectedPlayer[]) =>
+        players.map(p => [p.n, p.p, p.a, p.r, p.worldRosterKey]);
+      for (const state of [before, after, { ...old, worldRatingSeason: old.season }]) {
+        for (const club of ['Arsenal', 'Liverpool', 'Chelsea', 'Real Betis', 'Cádiz', 'Valencia']) {
+          for (const progress of [0, 0.35, 0.75, 1]) {
+            const full = worldRosterFor(state, club, 0, progress);
+            const fixture = worldRosterFor(state, club, 0, progress, undefined, false);
+            expect(identities(fixture)).toEqual(identities(full));
+          }
+        }
+      }
+    } finally { random.mockRestore(); }
+  });
+
   it('keeps a projected grade on an AI transfer through the summer without a second rating step', () => {
     const plain = startCareer('Everton', 'now', undefined, undefined, undefined, null, { inSeasonRatings: true });
     const opening = { ...plain, worldSeed: 17, worldRatingSeason: plain.season };
@@ -129,7 +154,10 @@ describe('Club Manager projected opponent ratings', () => {
   });
 
   it('plays a season through the normal match reducer, preserves ratings over summer and excludes daily starts', () => {
-    const rng = vi.spyOn(Math, 'random').mockImplementation(keyedRng('world timing full season'));
+    // Keep the exact seeded stream without recording every draw and
+    // return value in a spy for the whole season and two summers.
+    const original = Math.random;
+    Math.random = keyedRng('world timing full season');
     try {
       const options = { inSeasonRatings: true, worldRatingTiming: true } as const;
       const daily = startCareer('Everton', 'now', undefined, undefined, undefined, null, { ...options, noWorldComps: true });
@@ -166,7 +194,7 @@ describe('Club Manager projected opponent ratings', () => {
       expect(switched.clubName).toBe('Lyon');
       expect(worldRosterFor(switched, oldClub).some(p => p.n === untracked.name && p.r === untracked.rating + 1 && p.a === untracked.age + 1)).toBe(true);
     } finally {
-      rng.mockRestore();
+      Math.random = original;
     }
   }, 20_000);
 

@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { CareerState } from '@/lib/clubManager';
 import {
   ERA_LEAGUES, ERA_UCL_FIELDS, REAL_LEAGUES, careerLeagueOf, evalWorldUcl, leagueRulesOf, oneOffRowOf, playNextEntry, startCareer, worldUclEraField,
-  worldUclNightsDone,
+  DAILY_START, loadCareer, uclParticipant, worldUclNightsDone,
 } from '@/lib/clubManager';
 import { dateKey } from '@/lib/clubManagerCalendar';
 import { oneOffPartialWhy } from '@/lib/worldOneOffs';
@@ -162,11 +162,67 @@ describe('the club watching it: today\'s world, the 36 club league phase', () =>
   it('is the same view keyed (Round 1509)', () => sameKeyedView(start, mid, end));
 });
 
+describe('a modern Real Madrid start plays its own league phase', () => {
+  let middle: CareerState;
+  let complete: CareerState;
+  beforeAll(() => {
+    const s = startCareer('Real Madrid');
+    expect(uclParticipant(s)).toBe(true);
+    middle = playUntil(s, state => worldUclNightsDone(state) >= 3);
+    complete = playUntil(middle, seasonOver);
+  });
+
+  it('keeps the eight scheduled matches and only shows scores already played', () => {
+    const view = worldUclView(middle)!;
+    expect(view.mode).toBe('in');
+    expect(view.format).toBe('l36');
+    expect(view.table).toHaveLength(36);
+    const games = view.nights.filter(n => n.stage === 'md');
+    expect(games).toHaveLength(8);
+    expect(games.filter(n => n.played)).toHaveLength(3);
+    for (const night of games) {
+      expect(night.fixtures.filter(f => [f.home, f.away].includes('Real Madrid'))).toHaveLength(1);
+      for (const f of night.fixtures) {
+        expect(f.homeGoals === null).toBe(!night.played);
+        expect(f.awayGoals === null).toBe(!night.played);
+      }
+    }
+    expect(worldUclView(loadCareer(JSON.stringify(middle))!)).toEqual(view);
+    sameKeyedView(middle);
+  });
+
+  it('shows each actual knockout leg, the playoff, all quarterfinals and the final winner', () => {
+    const view = worldUclView(complete)!;
+    const raw = evalWorldUcl(complete)!;
+    expect(view.firstKo).toBe('PO');
+    expect(view.winner).toBeTruthy();
+    expect(view.winner).toBe(raw.winner);
+    expect(view.ties).toHaveLength(23);
+    expect(view.ties.filter(t => t.round === 'QF')).toHaveLength(4);
+    for (const t of raw.ties) {
+      const shown = view.ties.find(k => k.round === t.round && k.slot === t.slot)!;
+      expect([shown.home, shown.away, shown.winner, shown.agg]).toEqual([t.home, t.away, t.winner, t.agg]);
+      if (t.round === 'F') continue;
+      expect(shown.legs).toBe(2);
+      expect([shown.leg1, shown.leg2]).toEqual([t.leg1, t.leg2]);
+      const second = view.nights.find(n => n.stage === t.round && n.leg === 2)!;
+      expect(second.fixtures).toContainEqual({ home: t.away, away: t.home, homeGoals: t.leg2![1], awayGoals: t.leg2![0] });
+    }
+    sameKeyedView(complete);
+  });
+});
+
 describe('the club in it: the participant engine read, not simulated again', () => {
   let groups: CareerState;
   let after: CareerState;
   beforeAll(() => {
-    const s = startCareer('Real Madrid');
+    // This block reads an old participant save with six group nights
+    // and direct quarterfinals. The daily path still creates that draw.
+    const original = startCareer('Real Madrid', 'now', undefined, undefined, undefined, undefined, DAILY_START);
+    const s = loadCareer(JSON.stringify(original))!;
+    expect(s.uclGroup).toEqual(original.uclGroup);
+    expect(s.uclWorld).toEqual(original.uclWorld);
+    expect(uclParticipant(s)).toBe(false);
     groups = playUntil(s, x => (x.uclGroup?.matchday ?? 0) >= 3);
     after = playUntil(groups, x => !!x.uclBracket?.some(t => t.round === 'QF' && t.winner));
   }, 300_000);

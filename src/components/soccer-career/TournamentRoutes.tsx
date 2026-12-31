@@ -1,7 +1,10 @@
 import { Globe2, Trophy } from 'lucide-react';
 import { useState } from 'react';
-import { internationalCallUpFloor, nextSeasonYear, type CareerState, type ClubData } from '@/lib/soccerCareerEngine';
-import { clubCupEntry, currentCupClub, entryReason } from '@/lib/soccerCareerCupEntry';
+import { SeniorAnswer } from './LeagueDutyCard';
+import { firstSeniorPlan, internationalCallUpFloor, nextSeasonYear, setFirstSeniorPlan, type CareerState, type ClubData } from '@/lib/soccerCareerEngine';
+import { LeaguePathCard } from '@/components/soccer/LeaguePathCard';
+import { clubCupEntry, currentCupClub, entryReason, playCareerQualifier } from '@/lib/soccerCareerCupEntry';
+import { qualifyingLegDate, leaguePathView } from '@/lib/soccerEuropeanQualifying';
 import { tournamentForYear } from '@/lib/soccerInternational';
 import { squadOutlook } from '@/lib/soccerInternationalSquads';
 import { seasonLabel } from '@/lib/soccerWorldTruth';
@@ -21,8 +24,13 @@ function ClubRoute({ entry, tier }: { entry: Entry; tier: number }) {
 
 export function OfferCupRoute({ career, club = currentCupClub(career) }: { career: CareerState; club?: Pick<ClubData, 'name' | 'league' | 'country' | 'tier'> }) {
   if (!club.name || !career.seasons.length || club.tier > 4) return null;
+  const entry = clubCupEntry(career, nextSeasonYear(career), club);
+  const next = (entry.path?.german || entry.path?.spanish || entry.path?.frenchThird || entry.path?.frenchDirect) && leaguePathView(entry.path).next;
   return <div className="rounded-lg bg-muted/30 p-2.5 text-left">
-    <ClubRoute entry={clubCupEntry(career, nextSeasonYear(career), club)} tier={club.tier} />
+    <ClubRoute entry={entry} tier={club.tier} />
+    {entry.path && next && <p className="mt-1 text-xs font-semibold">
+      {qualifyingLegDate(entry.path, next.leg, next.round)} · {next.home === club.name ? 'Home to ' + next.away : 'Away at ' + next.home}
+    </p>}
   </div>;
 }
 
@@ -71,6 +79,26 @@ function SelectionPreview({ career, age }: { career: CareerState; age: number })
   </details>;
 }
 
+function SeniorAvailability({ career, onPatch }: {
+  career: CareerState; onPatch: (fn: (state: CareerState) => CareerState) => void;
+}) {
+  const plan = firstSeniorPlan(career);
+  if (!plan) return null;
+  const choose = (deferred: boolean) => onPatch(prev =>
+    prev === career ? setFirstSeniorPlan(prev, plan.year, deferred) : prev);
+  return <fieldset className="min-w-0 space-y-2">
+    <legend className="font-semibold">{plan.previousCall ? 'First senior cap' : 'First senior call-up'} · {plan.nation}</legend>
+    {plan.previousCall && <p>You made the {seasonLabel(plan.previousCall)} Nations League squad and didn’t play. You’re still waiting for your first cap.</p>}
+    <SeniorAnswer deferred={plan.deferred} choose={choose} />
+    <p role="status" className="leading-relaxed">
+      {plan.deferred
+        ? `Club only for ${seasonLabel(plan.year)}. You’ll sit out all senior internationals, including summer tournaments. You can change your mind before the season starts.`
+        : 'You’ll join the squad if selected. You only earn a cap if you play. Choose club only to sit out internationals for one season.'}
+    </p>
+    {plan.age === 33 && <p className="font-semibold text-amber-700 dark:text-amber-400">This is your last season to earn a first {plan.previousCall ? 'cap' : 'call-up'}.</p>}
+  </fieldset>;
+}
+
 function NationalRoute({ career, year }: { career: CareerState; year: number }) {
   const away = (career.matchFixBanned ?? 0) > 1 || (career.prisonSeasons ?? 0) > 0;
   const summer = tournamentForYear(career.nationality, year) ? year : year + 1;
@@ -78,6 +106,7 @@ function NationalRoute({ career, year }: { career: CareerState; year: number }) 
   if (!event) return null;
   const minimum = internationalCallUpFloor({ age: career.age + 1, currentClubTier: career.currentClubTier, intStats: career.intStats });
   const retired = career.intStats.isRetired;
+  const previousCall = firstSeniorPlan(career)?.previousCall;
   return <div className="min-w-0 space-y-1">
     <div className="flex flex-wrap justify-between gap-x-2 gap-y-1 font-bold">
       <span>{event.name} · {summer}</span>
@@ -87,7 +116,7 @@ function NationalRoute({ career, year }: { career: CareerState; year: number }) 
       {away ? 'You can follow the tournament in your international history when it takes place.'
         : retired ? 'You are unavailable for selection. Check your international career for return options.'
         : !career.internationalCareer && minimum !== undefined
-          ? `First call-up review next season at ${minimum} OVR. You are at ${career.overall}. Selection also depends on your form and competition for places.`
+          ? `${previousCall ? 'Next selection review' : 'First call-up review next season'} at ${minimum} OVR. You are at ${career.overall}. Selection also depends on your form and competition for places.`
           : !career.internationalCareer
             ? 'The first call-up review runs from age 18 through 33.'
             : 'Your country must qualify and the manager must pick you. A spot on the bench does not count as a cap.'}
@@ -97,10 +126,12 @@ function NationalRoute({ career, year }: { career: CareerState; year: number }) 
   </div>;
 }
 
-export function TournamentRoutes({ career }: { career: CareerState }) {
+export function TournamentRoutes({ career, onPatch }: { career: CareerState; onPatch?: (fn: (state: CareerState) => CareerState) => void }) {
   if (career.phase !== 'playing' || career.retired || !career.seasons.length || !career.currentClub) return null;
   const year = nextSeasonYear(career);
   const entry = clubCupEntry(career, year, currentCupClub(career));
+  const scheduled = entry.path?.german && career.historicalBundesligaCalendar === 1 && !entry.path.calls.length
+    ? leaguePathView(entry.path).next : undefined;
   const out = (career.matchFixBanned ?? 0) > 1 || (career.prisonSeasons ?? 0) > 0;
   return <section aria-label="Tournament outlook" className="space-y-3 rounded-xl border border-border bg-card p-4 text-xs [overflow-wrap:anywhere]">
     <h3 className="flex flex-wrap items-center justify-between gap-1 text-sm font-bold">
@@ -117,9 +148,17 @@ export function TournamentRoutes({ career }: { career: CareerState }) {
         </p>}
       </div>
     </div>
+    {scheduled && !out
+      ? <p>Play matchdays to take on {scheduled.home === career.currentClub
+        ? scheduled.away : scheduled.home} over two legs. A fast season sims both.</p>
+      : entry.path && !out && <LeaguePathCard path={entry.path} onPlay={onPatch ? call =>
+      onPatch(prev => prev === career ? playCareerQualifier(prev, entry.path!.calls.length, call) : prev) : undefined} />}
     <div className="grid grid-cols-[1rem_minmax(0,1fr)] items-start gap-2 border-t border-border pt-3">
       <Globe2 className="h-4 w-4 text-sky-600 dark:text-sky-400" aria-hidden />
-      <NationalRoute career={career} year={year} />
+      <div className="min-w-0 space-y-3">
+        {onPatch && <SeniorAvailability career={career} onPatch={onPatch} />}
+        {!firstSeniorPlan(career)?.deferred && <NationalRoute career={career} year={year} />}
+      </div>
     </div>
   </section>;
 }
@@ -133,7 +172,8 @@ export function LastSummer({ career }: { career: CareerState }) {
   const { squad, qualifying } = last;
   let note: string | undefined;
   if (!record.myResult) {
-    note = season?.injurySevere ? 'You missed the finals through injury.'
+    note = season?.deferredNation === last.nation && season.intApps === 0 ? 'You chose club football only for this season.'
+      : season?.injurySevere ? 'You missed the finals through injury.'
       : season?.club === 'BANNED' ? 'You were serving a ban.'
         : season?.club === 'PRISON' ? 'You were in prison.'
           : 'You were outside the international squad.';

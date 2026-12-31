@@ -33,18 +33,27 @@ const CONTROLS = {
   // A temporary loan now reserves its own roster entry. Remove only the
   // permanent purchase write and keep that loan path intact in the fault.
   purchase: { file: CORE, ...(integrated
-    ? { from: "}) : recordActualRosterTransfer(state, player, mp.club, state.clubName, 'permanent');", to: '}) : state;' }
+    ? { from: 'const signed = recordActualRosterTransfer(state, player, mp.club, state.clubName, purchaseKind);', to: 'const signed = state;' }
     : { from: "return loan ? state : recordActualRosterTransfer(state, player, mp.club, state.clubName, 'permanent');", to: 'return state;' }),
     fails: ['buy-job', 'year-away', 'sale', 'release'] },
   ownership: { file: LEDGER, from: "if (record && (record.owner !== club || record.status !== 'owned')) { changed = true; return false; }", to: 'if (false && record) { changed = true; return false; }', fails: ['identity', 'buy-job', 'year-away', 'sale', 'option', 'release'] },
   snapshot: { file: LEDGER, from: 'if (![...updates].some(([key, player]) => {', to: 'if (true || ![...updates].some(([key, player]) => {', fails: ['buy-job', 'year-away'] },
   stale: { file: CORE, from: "if (!held.records.some(record => record.year < year && record.status !== 'retired')) return career;", to: 'if (true) return career;', fails: ['year-away', 'sale', 'option', 'refresh', 'storage'] },
-  sale: { file: CORE, from: "return recordActualRosterTransfer(state, p, career.clubName, bid.club, 'permanent');", to: 'return state;', fails: ['sale'] },
-  option: { file: CORE, from: "return from === 'his club' ? state : recordActualRosterTransfer(state, bought, from, state.clubName, 'permanent');", to: 'return state;', fails: ['option'] },
+  sale: { file: CORE, ...(integrated
+    ? { from: "const moved = recordActualRosterTransfer(state, sold, career.clubName, bid.club, saleKind);", to: 'const moved = state;' }
+    : { from: "return recordActualRosterTransfer(state, p, career.clubName, bid.club, 'permanent');", to: 'return state;' }),
+    fails: ['sale'] },
+  option: { file: CORE, ...(integrated
+    ? { from: "const moved = from === 'his club' ? state : recordActualRosterTransfer(state, bought, from, state.clubName, purchaseKind);", to: 'const moved = state;' }
+    : { from: "return from === 'his club' ? state : recordActualRosterTransfer(state, bought, from, state.clubName, 'permanent');", to: 'return state;' }),
+    fails: ['option'] },
   release: { file: CORE, from: "const recorded = recordActualRosterTransfer(next, p, career.clubName, null, 'release');", to: 'const recorded = next;', fails: ['release'] },
   identity: { file: LEDGER, from: 'return player.name === origin.name && bornNear(year - player.age, origin.birthYear, near);',
     to: 'return player.name === origin.name && player.position === origin.position && bornNear(year - player.age, origin.birthYear, near);', fails: ['identity'] },
-  seed: { file: ERAS, from: "const key = `${trajectoryEra}|${y}${seed === undefined ? '' : `|seed:${seed}`}`;", to: 'const key = `${trajectoryEra}|${y}`;', fails: ['seeded-world'] },
+  seed: { file: ERAS, ...(integrated
+    ? { from: "const key = `${trajectoryEra}${edition}|${y}${seed === undefined ? '' : `|seed:${seed}`}`;", to: 'const key = `${trajectoryEra}${edition}|${y}`;' }
+    : { from: "const key = `${trajectoryEra}|${y}${seed === undefined ? '' : `|seed:${seed}`}`;", to: 'const key = `${trajectoryEra}|${y}`;' }),
+    fails: ['seeded-world'] },
   draw: { file: CORE, from: "const random = keyedRng(`world-roster|${worldSeedOf(career) ?? 'legacy'}|${record.key}|${next}`);", to: 'const random = Math.random;', fails: ['refresh', 'storage'] },
   entropy: { file: CORE, from: String.raw`const entropy = JSON.stringify([state.eraId, state.startYear, state.clubName,
       state.manager ? [state.manager.name, state.manager.nationality, state.manager.background, state.manager.style] : null,

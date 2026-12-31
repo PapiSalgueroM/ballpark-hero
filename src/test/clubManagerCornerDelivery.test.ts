@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bookCornerRoutine, changeLive, liveStatsAt, makeHalftimeSub, playNextEntry, resumeMatch, setSetPiece, startCareer, startSecondHalf,
+import { bookCornerRoutine, changeLive, liveStatsAt, loadCareer, trimCareer, makeHalftimeSub, playNextEntry, resumeMatch, setSetPiece, startCareer, startSecondHalf,
   type CareerState, type CornerRoutine, type PlayEvent } from '@/lib/clubManager';
 import { cornerAssistId, resolveCornerDeliveries } from '@/lib/clubManagerCornerDelivery';
 
@@ -24,6 +24,30 @@ function secondHalf(state: CareerState, seed: number, routine?: CornerRoutine) {
 }
 const counts = () => ({ attempts: 0, read: 0, shots: 0, readShots: 0, goals: 0, recycles: 0, clearances: 0, changed: 0 });
 describe('prepared competitive corner deliveries', () => {
+  it('keeps corner takers separate across reload and replaces only the one who leaves the pitch', () => {
+    const { state } = dressingRoom('Brentford');
+    const left = 'p-igor-thiago', right = 'p-kevin-schade';
+    const both = setSetPiece(setSetPiece(state, 'cornersLeft', left)!, 'cornersRight', right)!;
+    const reopen = (career: CareerState) => loadCareer(JSON.stringify(trimCareer(career)))!;
+    const active = secondHalf(reopen(both), 1);
+    const corners = (career: CareerState) => career.live!.h2Play!
+      .filter(e => e.side === 'me' && e.kind === 'corner')
+      .map(e => [e.minute, e.flank, e.who]);
+    expect(corners(active)).toEqual([
+      [51, 'left', 'Igor Thiago'], [54, 'right', 'Kevin Schade'], [85, 'left', 'Igor Thiago'],
+    ]);
+    const bench = state.squad.find(p => !p.onLoan && !p.injuryWeeks && p.position !== 'GK' && !state.live!.onPitch.includes(p.id))!;
+    const changed = seeded(901, () => changeLive(active, 51, { kind: 'sub', outId: right, inId: bench.id }))!;
+    const saved = reopen(changed);
+    expect(saved.live!.onPitch).not.toContain(right);
+    expect(corners(saved)).toEqual([
+      [51, 'left', 'Igor Thiago'], [77, 'left', 'Igor Thiago'], [84, 'left', 'Igor Thiago'],
+      [88, 'right', 'Dango Ouattara'], [90, 'left', 'Igor Thiago'],
+    ]);
+    expect(saved.live!.onPitch).toContain(saved.squad.find(p => p.name === 'Dango Ouattara')!.id);
+    expect(saved.setPieces).toMatchObject({ cornersLeft: left, cornersRight: right });
+  });
+
   it('settles real awarded corners, the named finisher, score, shots and xG from the same play', () => {
     const { state, routine } = dressingRoom('Brentford');
     const active = secondHalf(state, 112, routine);

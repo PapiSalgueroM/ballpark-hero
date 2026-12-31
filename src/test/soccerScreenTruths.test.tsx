@@ -139,21 +139,23 @@ describe('S1 the Ballon d\'Or night holds Full attributes while it counts down',
     expect(localStorage.getItem(KEY)).toBe(before);
   });
 
-  it('opens Full attributes once the night has been shown', () => {
+  it('opens Full attributes once the night has been shown', async () => {
     const view = mount(nightSave('ballon_dor', true));
     const button = attributesButton();
     expect(button).toBeEnabled();
     expect(button.textContent).not.toContain('Opens once');
     expect(button.querySelector('svg')).not.toBeNull();
     fireEvent.click(button);
+    await act(async () => { await vi.dynamicImportSettled(); });
     expect(attributesOpen(view)).toBe(true);
   });
 
-  it('keeps Full attributes open on the season summary with the night still to come', () => {
+  it('keeps Full attributes open on the season summary with the night still to come', async () => {
     const view = mount(nightSave('season_summary', false));
     const button = attributesButton();
     expect(button).toBeEnabled();
     fireEvent.click(button);
+    await act(async () => { await vi.dynamicImportSettled(); });
     expect(attributesOpen(view)).toBe(true);
   });
 });

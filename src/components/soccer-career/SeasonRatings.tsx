@@ -10,6 +10,8 @@
    for it rather than a guess. Opened from Latest Events, in the same shell as
    the Career Story, so the page under it never moves. */
 import { useLayoutEffect, useRef, useState } from "react";
+import { LeagueChampions } from "@/components/soccer/LeagueChampions";
+import { playerArchiveYear } from "@/lib/soccerLeagueChampions";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { defaultSeasonComparison, seasonHistoryRows } from "@/lib/soccerCareerSeasonHistory";
 import { recordedClubGoals } from "@/lib/soccerCareerClubGoals";
@@ -214,6 +216,7 @@ export default function SeasonRatings({ career, onClose }: { career: RatingsSour
             <button ref={availabilityButton} type="button" data-season-history-open="availability" className={control} onClick={() => changeMode("availability")}>Availability</button>
           </div>
           {rows.length < 2 && <p className="mb-3 text-xs text-muted-foreground">Two saved senior seasons unlock comparison.</p>}
+          <LeagueChampions through={playerArchiveYear(career.seasons)} />
           {prime && <p className="mb-3 rounded-xl border border-border p-3 text-xs" data-career-prime>
             <strong>{prime.name}</strong> · Ages {prime.start} to {prime.end}<br />
             <span className="text-muted-foreground">This is your faster growth window. Form, injuries and your ceiling still shape your overall.</span>

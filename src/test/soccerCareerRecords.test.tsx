@@ -50,8 +50,10 @@ describe('Soccer Career record book', () => {
     const season = saved.seasons[saved.seasons.length - 1];
     expect(season).toMatchObject({ type: 'playing', year: 2021, apps, leagueApps: league, injuryWeeks });
     render(<CareerRecordsSheet career={saved} onClose={() => {}} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Club history' }));
-    fireEvent.click(screen.getByRole('button', { name: /Real Madrid/ }));
+    const actions = screen.getByText('Club history', { selector: 'button' }).parentElement!;
+    fireEvent.click(within(actions).getByRole('button', { name: 'Club history' }));
+    const history = screen.getByText('Real Madrid').closest('[data-record-stint]')!.parentElement!;
+    fireEvent.click(within(history).getByRole('button', { name: /Real Madrid/ }));
     expect(screen.getByText(`${league} league apps · ${apps - league} other club apps`)).toBeVisible();
   });
   it('counts only saved senior club stats and never academy or manager seasons', () => {

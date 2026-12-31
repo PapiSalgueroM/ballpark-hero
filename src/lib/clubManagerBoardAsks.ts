@@ -57,7 +57,7 @@
  * repaired lazily and only once.
  */
 import type { BoardObjective, CareerState, CMPlayer, MarketPlayer, ObjectiveStatus, PosGroup } from '@/lib/clubManager';
-import { SQUAD_LIMIT, buildMarket, careerPlace, foreignRosterSlots, groupOf, money, shownNation } from '@/lib/clubManager';
+import { SQUAD_LIMIT, buildMarket, careerPlace, foreignRosterSlots, groupOf, money, registrationNation } from '@/lib/clubManager';
 import { marketForMe } from '@/lib/clubManagerDifficulty';
 
 /** Bump when the shape of a stored ask changes so old saves rebuild theirs. */
@@ -133,7 +133,7 @@ function clubCountry(career: Pick<CareerState, 'clubName' | 'eraId' | 'customClu
  *  Round 1520: a made up man counts for his own country (CMPlayer.nation), the
  *  one his flag shows, so the board and the squad screen read one answer. */
 function fromCountry(squad: CMPlayer[], country: string, eraId: string | undefined): number {
-  return squad.filter(p => !p.onLoan && shownNation(eraId, p) === country).length;
+  return squad.filter(p => !p.onLoan && registrationNation(eraId, p) === country).length;
 }
 
 const natLabel = (n: number, country: string): string => `Have ${n} player${n === 1 ? '' : 's'} from ${country} in the squad`;
@@ -189,7 +189,7 @@ export function askCandidates(career: CareerState): AskCandidate[] {
   const market: MarketPlayer[] = marketForMe(career, buildMarket(career));
   const slots = foreignRosterSlots(career);
   const affordable = market.filter(p => p.price <= budget * SPEND_MARGIN
-    && (!slots || slots.used < slots.limit || shownNation(career.eraId, p) === slots.home));
+    && (!slots || slots.used < slots.limit || registrationNation(career.eraId, p) === slots.home));
   const out: AskCandidate[] = [];
   const room = SQUAD_LIMIT - squad.length;
   const cheapest = (pool: MarketPlayer[]): number =>
@@ -199,7 +199,7 @@ export function askCandidates(career: CareerState): AskCandidate[] {
   const country = clubCountry(career);
   if (country) {
     const have = fromCountry(squad, country, career.eraId);
-    const pool = affordable.filter(p => shownNation(career.eraId, p) === country);
+    const pool = affordable.filter(p => registrationNation(career.eraId, p) === country);
     /* Two spare targets, not one: the market screen sells to other clubs too
        and a single reachable name is a coin flip dressed as an objective. */
     if (pool.length >= 2 && room >= 1 && have + 1 <= SQUAD_LIMIT) {

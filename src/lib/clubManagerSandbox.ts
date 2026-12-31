@@ -1,9 +1,9 @@
 import type { Position } from '@/types/game';
 import { ALL_POSITIONS } from './positionFit';
 import {
-  bakedToCMPlayer, buildMarket, canLeaveSquad, customFounderNameTaken, customFounderValue,
+  squadPlacesUsed, bakedToCMPlayer, buildMarket, canLeaveSquad, customFounderNameTaken, customFounderValue,
   managerHomelands, freeSquadId, oppRosterFor, recordActualRosterTransfer, recordLeagueDeparture, refreshWorldRoster,
-  sandboxClubStrength, setPiecesWithout, validCustomFounderName, wageFor, worldLeagueDefs,
+  sandboxClubStrength, setPiecesWithout, validCustomFounderName, wageFor, worldLeagueDefs, worldRatingProgress, worldYear,
   type CareerState, type CMPlayer,
 } from './clubManager';
 import { recordWorldRosterTransfer, worldRosterView } from './clubManagerWorldRoster';
@@ -66,7 +66,7 @@ function editRoster(state: CareerState, edit: Exclude<SandboxEdit, { kind: 'enab
     const name = edit.name.trim();
     if (!validCustomFounderName(name) || customFounderNameTaken(name, state.eraId)
       || !ALL_POSITIONS.includes(edit.position) || !whole(edit.age, 16, 42) || !whole(edit.overall, 1, 99)
-      || (own && players.length >= 30)) return null;
+      || (own && squadPlacesUsed(state) >= 30)) return null;
     const matching = (s: string) => normalize(s) === normalize(name);
     if (players.some(r => matching(r.player.name)) || state.squad.some(r => matching(r.name))
       || worldRosterView(state)?.records.some(r => matching(r.player.name))
@@ -93,8 +93,15 @@ function editRoster(state: CareerState, edit: Exclude<SandboxEdit, { kind: 'enab
       delete p.worldRatingForecast;
     } else if (edit.destination === edit.club || !clubs.includes(edit.destination)
       || (own && !canLeaveSquad(state, p))
-      || (edit.destination === state.clubName && state.squad.length >= 30)
+      || (edit.destination === state.clubName && squadPlacesUsed(state) >= 30)
       || sandboxRoster(state, edit.destination).some(r => normalize(r.player.name) === normalize(p.name))) return null;
+  }
+  // The editor works with today's ratings. A newly recorded rival used to
+  // accrue the whole season's development again on the next roster read.
+  // Start the remaining projection at this league round, as on a transfer.
+  if (!own || edit.kind === 'create' || edit.kind === 'rate') {
+    const progress = worldRatingProgress(state);
+    if (progress > 0) p = { ...p, worldRatingStart: [worldYear(state), progress] };
   }
   const base = edit.kind === 'create' && own ? { ...state, squad: [...state.squad, p] } : state;
   const tracked = recordWorldRosterTransfer(base, { kind: 'sandbox', from: edit.club, to: edit.club,

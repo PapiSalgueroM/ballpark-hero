@@ -1,3 +1,4 @@
+import { ClubSelect } from './ClubSelect';
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { isPhaseOrder, type PhaseOrder, type PhasePositions } from '@/lib/clubManagerPhaseShapes';
@@ -89,7 +90,6 @@ export function PhaseShapePicker({ order, positionsFor, onChange }: {
   const [opened, setOpened] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const positions = opened ? positionsFor(draft) : null;
-  const selectClass = 'mt-1 min-h-11 w-full rounded-md border border-border bg-background px-2 text-xs';
   const change = (patch: Partial<PhaseOrder>) => onChange({ ...draft, ...patch });
   return <details className="rounded-lg border border-border bg-card px-2" onToggle={e => setOpened(e.currentTarget.open)}>
     <summary className="min-h-11 cursor-pointer py-3 text-xs font-bold">
@@ -109,28 +109,28 @@ export function PhaseShapePicker({ order, positionsFor, onChange }: {
         onClick={() => onChange(DEFAULT_ORDER)}>Use separate shapes</button> : <>
         <fieldset disabled={!positions.available} className="grid gap-2 sm:grid-cols-2 disabled:opacity-70">
           <label className="font-semibold">With the ball
-            <select className={selectClass} value={draft.withBall} onChange={e => change({ withBall: e.target.value as PhaseOrder['withBall'] })}>
+            <ClubSelect value={draft.withBall} onChange={e => change({ withBall: e.target.value as PhaseOrder['withBall'] })}>
               <option value="secure-3-2-5">{PHASE_SHAPE_NAMES['secure-3-2-5']}</option>
               <option value="wide-2-3-5">{PHASE_SHAPE_NAMES['wide-2-3-5']}</option>
-            </select>
+            </ClubSelect>
           </label>
           <label className="font-semibold">Without the ball
-            <select className={selectClass} value={draft.withoutBall} onChange={e => change({ withoutBall: e.target.value as PhaseOrder['withoutBall'] })}>
+            <ClubSelect value={draft.withoutBall} onChange={e => change({ withoutBall: e.target.value as PhaseOrder['withoutBall'] })}>
               <option value="screen-4-1-4-1">{PHASE_SHAPE_NAMES['screen-4-1-4-1']}</option>
               <option value="step-4-4-2">{PHASE_SHAPE_NAMES['step-4-4-2']}</option>
-            </select>
+            </ClubSelect>
           </label>
           <label className="font-semibold">First pass after a save
-            <select className={selectClass} value={draft.outlet} onChange={e => change({ outlet: e.target.value as PhaseOrder['outlet'] })}>
+            <ClubSelect value={draft.outlet} onChange={e => change({ outlet: e.target.value as PhaseOrder['outlet'] })}>
               <option value="near">Find a nearby outlet</option>
               <option value="beyond">Play beyond the first line</option>
-            </select>
+            </ClubSelect>
           </label>
           <label className="font-semibold">When their keeper starts a move
-            <select className={selectClass} value={draft.recovery} onChange={e => change({ recovery: e.target.value as PhaseOrder['recovery'] })}>
+            <ClubSelect value={draft.recovery} onChange={e => change({ recovery: e.target.value as PhaseOrder['recovery'] })}>
               <option value="screen">Recover to screen the pass</option>
               <option value="challenge">Step up to challenge</option>
-            </select>
+            </ClubSelect>
           </label>
         </fieldset>
         <button type="button" className="min-h-11 rounded-md border border-border px-2 font-semibold"

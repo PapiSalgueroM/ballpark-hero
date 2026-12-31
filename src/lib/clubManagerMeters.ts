@@ -47,7 +47,7 @@
  * src/lib/clubManagerFinances.ts.
  */
 import type { CareerState, FormResult } from '@/lib/clubManager';
-import { eraClubDefFor, leaguePosition, weighedTrophies } from '@/lib/clubManager';
+import { eraClubDefFor, leaguePosition, openingBoardClub, weighedTrophies } from '@/lib/clubManager';
 
 export type MeterTone = 'good' | 'mid' | 'bad';
 
@@ -174,7 +174,7 @@ export function fanTerms(state: CareerState): FanTerms {
   const leaguePlayed = myRow ? (myRow.w ?? 0) + (myRow.d ?? 0) + (myRow.l ?? 0) : 0;
   if (myRow && leaguePlayed > 0) {
     const pos = leaguePosition(state);
-    const expectation = eraClubDefFor(state.clubName, state.eraId).expectation;
+    const expectation = (openingBoardClub(state) ?? eraClubDefFor(state.clubName, state.eraId)).expectation;
     if (pos > 0 && Number.isFinite(expectation)) {
       tableTerm = clamp((expectation - pos) * FAN_TABLE_PER_PLACE, -FAN_TABLE_CAP, FAN_TABLE_CAP);
     }

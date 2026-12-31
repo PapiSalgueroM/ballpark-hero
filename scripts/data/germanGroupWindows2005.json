@@ -1,0 +1,9 @@
+[
+  {"round": "Group 1", "days": ["2005-09-13", "2005-09-14"], "actual": {"Schalke 04": "2005-09-13", "Bayern Munich": "2005-09-14", "Werder Bremen": "2005-09-14"}, "afterLeague": 4, "exceptions": {}, "conflicts": []},
+  {"round": "Group 2", "days": ["2005-09-27", "2005-09-28"], "actual": {"Bayern Munich": "2005-09-27", "Werder Bremen": "2005-09-27", "Schalke 04": "2005-09-28"}, "afterLeague": 7, "exceptions": {}, "conflicts": []},
+  {"round": "Group 3", "days": ["2005-10-18", "2005-10-19"], "actual": {"Bayern Munich": "2005-10-18", "Werder Bremen": "2005-10-18", "Schalke 04": "2005-10-19"}, "afterLeague": 9, "exceptions": {}, "conflicts": []},
+  {"round": "Cup 2", "days": ["2005-10-25", "2005-10-26"], "actual": {"Schalke 04": "2005-10-25", "Werder Bremen": "2005-10-25", "Bayern Munich": "2005-10-26"}, "afterLeague": 10, "exceptions": {}, "conflicts": []},
+  {"round": "Group 4", "days": ["2005-11-01", "2005-11-02"], "actual": {"Schalke 04": "2005-11-01", "Bayern Munich": "2005-11-02", "Werder Bremen": "2005-11-02"}, "afterLeague": 11, "exceptions": {}, "conflicts": []},
+  {"round": "Group 5", "days": ["2005-11-22", "2005-11-23"], "actual": {"Bayern Munich": "2005-11-22", "Werder Bremen": "2005-11-22", "Schalke 04": "2005-11-23"}, "afterLeague": 13, "exceptions": {}, "conflicts": []},
+  {"round": "Group 6", "days": ["2005-12-06", "2005-12-07"], "actual": {"Schalke 04": "2005-12-06", "Bayern Munich": "2005-12-07", "Werder Bremen": "2005-12-07"}, "afterLeague": 15, "exceptions": {"Frankfurt": 14, "Kaiserslautern": 14, "Koln": 14, "MSV Duisburg": 14}, "conflicts": [["2005-12-06", "MSV Duisburg", "Koln"]]}
+]

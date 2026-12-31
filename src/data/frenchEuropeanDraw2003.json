@@ -1,0 +1,278 @@
+{
+  "2003": [
+    [
+      [
+        "Milan",
+        "Italy"
+      ],
+      [
+        "Real Madrid",
+        "Spain"
+      ],
+      [
+        "Manchester United",
+        "England"
+      ],
+      [
+        "Bayern Munich",
+        "Germany"
+      ],
+      [
+        "Lazio",
+        "Italy"
+      ],
+      [
+        "Arsenal",
+        "England"
+      ],
+      [
+        "Juventus",
+        "Italy"
+      ],
+      [
+        "Deportivo La Coruña",
+        "Spain"
+      ]
+    ],
+    [
+      [
+        "Inter Milan",
+        "Italy"
+      ],
+      [
+        "Porto",
+        "Portugal"
+      ],
+      [
+        "Celta Vigo",
+        "Spain"
+      ],
+      [
+        "Galatasaray",
+        "Turkey"
+      ],
+      [
+        "Lyon",
+        "France"
+      ],
+      [
+        "Panathinaikos",
+        "Greece"
+      ],
+      [
+        "Chelsea",
+        "England"
+      ],
+      [
+        "PSV Eindhoven",
+        "Netherlands"
+      ]
+    ],
+    [
+      [
+        "Celtic",
+        "Scotland"
+      ],
+      [
+        "AEK Athens",
+        "Greece"
+      ],
+      [
+        "Dynamo Kyiv",
+        "Ukraine"
+      ],
+      [
+        "Ajax",
+        "Netherlands"
+      ],
+      [
+        "Olympiacos",
+        "Greece"
+      ],
+      [
+        "Rangers",
+        "Scotland"
+      ],
+      [
+        "Sparta Prague",
+        "Czech Republic"
+      ],
+      [
+        "Marseille",
+        "France"
+      ]
+    ],
+    [
+      [
+        "Stuttgart",
+        "Germany"
+      ],
+      [
+        "Lokomotiv Moscow",
+        "Russia"
+      ],
+      [
+        "Anderlecht",
+        "Belgium"
+      ],
+      [
+        "Real Sociedad",
+        "Spain"
+      ],
+      [
+        "Monaco",
+        "France"
+      ],
+      [
+        "Club Brugge",
+        "Belgium"
+      ],
+      [
+        "Beşiktaş",
+        "Turkey"
+      ],
+      [
+        "Partizan",
+        "Serbia and Montenegro"
+      ]
+    ]
+  ],
+  "2004": [
+    [
+      [
+        "Porto",
+        "Portugal"
+      ],
+      [
+        "Real Madrid",
+        "Spain"
+      ],
+      [
+        "Valencia",
+        "Spain"
+      ],
+      [
+        "Barcelona",
+        "Spain"
+      ],
+      [
+        "Manchester United",
+        "England"
+      ],
+      [
+        "Bayern Munich",
+        "Germany"
+      ],
+      [
+        "Deportivo La Coruña",
+        "Spain"
+      ],
+      [
+        "Arsenal",
+        "England"
+      ]
+    ],
+    [
+      [
+        "Milan",
+        "Italy"
+      ],
+      [
+        "Liverpool",
+        "England"
+      ],
+      [
+        "Juventus",
+        "Italy"
+      ],
+      [
+        "Inter Milan",
+        "Italy"
+      ],
+      [
+        "Roma",
+        "Italy"
+      ],
+      [
+        "Lyon",
+        "France"
+      ],
+      [
+        "Chelsea",
+        "England"
+      ],
+      [
+        "Panathinaikos",
+        "Greece"
+      ]
+    ],
+    [
+      [
+        "PSV Eindhoven",
+        "Netherlands"
+      ],
+      [
+        "Bayer Leverkusen",
+        "Germany"
+      ],
+      [
+        "Celtic",
+        "Scotland"
+      ],
+      [
+        "Sparta Prague",
+        "Czech Republic"
+      ],
+      [
+        "Monaco",
+        "France"
+      ],
+      [
+        "Anderlecht",
+        "Belgium"
+      ],
+      [
+        "Ajax",
+        "Netherlands"
+      ],
+      [
+        "PSG",
+        "France"
+      ]
+    ],
+    [
+      [
+        "Rosenborg",
+        "Norway"
+      ],
+      [
+        "Dynamo Kyiv",
+        "Ukraine"
+      ],
+      [
+        "Olympiacos",
+        "Greece"
+      ],
+      [
+        "Werder Bremen",
+        "Germany"
+      ],
+      [
+        "Shakhtar Donetsk",
+        "Ukraine"
+      ],
+      [
+        "Fenerbahçe",
+        "Turkey"
+      ],
+      [
+        "Maccabi Tel Aviv",
+        "Israel"
+      ],
+      [
+        "CSKA Moscow",
+        "Russia"
+      ]
+    ]
+  ]
+}

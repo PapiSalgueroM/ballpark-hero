@@ -1,4 +1,5 @@
 import { nationLift, worldSeedOf, type CareerState } from '@/lib/clubManager';
+import { recordNationalStarts } from './clubManagerNationalProspects';
 import { nationalSummerOf, selectedNationalXI } from '@/lib/clubManagerNationalXI';
 import { keyedRng } from '@/lib/keyedRng';
 import { managerQualifierDraw, managerQualifierScore, managerQualifierTable, type ManagerSummerMatch } from '@/lib/soccerInternational';
@@ -55,6 +56,7 @@ export function playNationalQualifier(career: CareerState, fixtureId: string): C
   const adjustment = nationLift(career) + (xi?.adjustment ?? 0);
   const match = managerQualifierScore(view.next.home, view.next.away, job.nation, adjustment, job.mentality ?? 'balanced',
     keyedRng(`${view.seed}|${fixtureId}`));
-  return { ...career, nationJob: { ...job, qualifiers: { year: view.year, group: view.group, through: view.through,
+  const selection = recordNationalStarts(career, view.year, xi?.xi, 'qualifying');
+  return { ...selection, nationJob: { ...job, qualifiers: { year: view.year, group: view.group, through: view.through,
     played: [...view.played, match] } } };
 }

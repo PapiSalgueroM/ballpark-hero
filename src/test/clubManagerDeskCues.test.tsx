@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ContractsCard } from '@/components/club-manager/ContractsCard';
 import { AcademyScreen } from '@/components/club-manager/AcademyScreen';
 import { FacilitiesScreen } from '@/components/club-manager/FacilitiesScreen';
@@ -27,9 +27,17 @@ import type { FacilityId } from '@/lib/clubManagerFacilities';
 
 const fx = { players: 'Existing real career players from the shipped data; only contract years and the kitty are set here.' };
 
+// All desks use the same opening fixture. Build the real world and pool
+// once, then give each case its own independent players, ledger and deals.
+let opening: CareerState;
+beforeAll(() => {
+  localStorage.clear();
+  opening = startCareer('Brentford');
+  ensureFreeAgents(opening);
+});
+
 function base(budget = 400): CareerState {
-  const c = startCareer('Brentford');
-  ensureFreeAgents(c);
+  const c = structuredClone(opening);
   return { ...c, budget, squad: c.squad.map(p => ({ ...p, contractYears: Math.max(2, p.contractYears ?? 2) })) };
 }
 function expiringFixture(): { career: CareerState; id: string } {

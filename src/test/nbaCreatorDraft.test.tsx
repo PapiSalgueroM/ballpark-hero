@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import NbaMyCareer from '@/pages/NbaMyCareer';
+import { nbaCreatorOption } from './nbaCreatorOption';
 
 vi.mock('@/components/game/GameNavbar', () => ({ GameNavbar: () => null }));
 vi.mock('@/components/game/GameNav', () => ({ GameNav: () => null }));
@@ -19,9 +20,9 @@ const button = (label: string | RegExp) => screen.getByRole('button', { name: la
 
 function customize(container: HTMLElement) {
   fireEvent.change(name(), { target: { value: 'Fixture Center' } });
-  fireEvent.click(button(/2003-04 throwback/));
-  fireEvent.click(button(/^C$/));
-  fireEvent.click(button(/Defensive Anchor/));
+  fireEvent.click(nbaCreatorOption(/2003-04 throwback/));
+  fireEvent.click(nbaCreatorOption(/^C$/));
+  fireEvent.click(nbaCreatorOption(/Defensive Anchor/));
   const appearance = within(container.querySelector<HTMLElement>('[data-career-appearance="nba"]')!);
   fireEvent.click(appearance.getByRole('button', { name: /Hair/ }));
   fireEvent.click(appearance.getByRole('button', { name: 'Curls' }));
@@ -70,7 +71,9 @@ it('keeps the setup when career storage refuses the first attempt and clears it 
     return set.call(this, key, value);
   });
   fireEvent.click(button('Play your road to the draft'));
-  const retry = await screen.findByRole('button', { name: 'Retry save' });
+  const notice = await screen.findByRole('alert');
+  expect(notice).toHaveAttribute('data-save-operation', 'write');
+  const retry = within(notice).getByRole('button', { name: 'Retry save' });
   expect(localStorage.getItem(careerKey)).toBeNull();
   expect(localStorage.getItem(draftKey)).toBe(initial);
   refused = false;

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { keyedRng } from './keyedRng';
-import { playedPremierMatchClock, regulationRates } from './soccerCareerPremierMatchClock';
+import { PREMIER_CLOCK_V2, playedPremierMatchClock, regulationRates } from './soccerCareerPremierMatchClock';
 
 it('changes late scoring rates when either club has a narrow lead', () => {
   const baseline = [1.56, 1.28] as const;
@@ -42,4 +42,24 @@ it('creates one legal goal time for every goal and preserves the same half-time 
   }
   expect(homeScore).toBeGreaterThan(awayScore);
   expect(secondHalfGoals).toBeGreaterThan(firstHalfGoals);
+});
+
+it('builds pressure during minutes 46 to 75 on either side and retains the full late push', () => {
+  const base = [1.65, 1.2] as const;
+  for (const difference of [-3, -2, -1, 0, 1, 2, 3]) {
+    for (const interval of [0, 1, 2, 3, 4, 5]) {
+      const old = regulationRates(base, difference, interval);
+      const next = regulationRates(base, difference, interval, PREMIER_CLOCK_V2);
+      if (!difference || interval < 3 || interval === 5) {
+        expect(next).toEqual(old);
+        continue;
+      }
+      const leader = difference > 0 ? 0 : 1;
+      const trailing = 1 - leader;
+      expect(next[leader]).toBeGreaterThan(old[leader]);
+      expect(next[leader]).toBeLessThan(base[leader]);
+      expect(next[trailing]).toBeLessThan(old[trailing]);
+      expect(next[trailing]).toBeGreaterThan(base[trailing]);
+    }
+  }
 });

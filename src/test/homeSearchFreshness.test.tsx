@@ -106,17 +106,18 @@ it('restores the single sport opener across Escape, Back and Forward', async () 
   vi.stubGlobal('scrollTo', scrollTo);
   function HistoryControls() {
     const navigate = useNavigate();
-    return <>
+    return <div data-testid="history-controls">
       <output aria-label="Current anchor">{useLocation().hash}</output>
       <button onClick={() => navigate(-1)}>Back one anchor</button>
       <button onClick={() => navigate(1)}>Forward one anchor</button>
-    </>;
+    </div>;
   }
   render(<MemoryRouter initialEntries={[{ pathname: '/', hash: '#browse-sports', key: 'catalogue-jump' }]}>
     <Index />
     <HistoryControls />
   </MemoryRouter>);
-  const trigger = screen.getByRole('button', { name: /^Browse sports$/ });
+  const controls = within(screen.getByTestId('history-controls'));
+  const trigger = within(document.querySelector<HTMLElement>('[data-home-search-tools]')!).getByRole('button', { name: /^Browse sports$/ });
   const heading = document.getElementById('sport-rugby')!;
   heading.scrollIntoView = vi.fn();
   const order = screen.getByRole('combobox', { name: 'Show first' });
@@ -131,18 +132,18 @@ it('restores the single sport opener across Escape, Back and Forward', async () 
   const menu = screen.getByRole('dialog', { name: /^Browse sports$/ });
   fireEvent.click(within(menu).getByRole('link', { name: 'Rugby League' }));
   expect(screen.queryByRole('dialog', { name: 'Browse sports' })).toBeNull();
-  expect(screen.getByLabelText('Current anchor')).toHaveTextContent('#sport-rugby');
+  expect(controls.getByLabelText('Current anchor')).toHaveTextContent('#sport-rugby');
   expect(heading).toHaveFocus();
   expect(heading.scrollIntoView).toHaveBeenCalledWith({ block: 'start', behavior: 'instant' });
   expect(order).toHaveValue('');
   expect(localStorage.getItem('dukb-fav-sport')).toBeNull();
 
-  fireEvent.click(screen.getByRole('button', { name: 'Back one anchor' }));
-  expect(screen.getByLabelText('Current anchor')).toHaveTextContent('#browse-sports');
+  fireEvent.click(controls.getByRole('button', { name: 'Back one anchor' }));
+  expect(controls.getByLabelText('Current anchor')).toHaveTextContent('#browse-sports');
   expect(trigger).toHaveFocus();
   expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'instant' });
-  fireEvent.click(screen.getByRole('button', { name: 'Forward one anchor' }));
-  expect(screen.getByLabelText('Current anchor')).toHaveTextContent('#sport-rugby');
+  fireEvent.click(controls.getByRole('button', { name: 'Forward one anchor' }));
+  expect(controls.getByLabelText('Current anchor')).toHaveTextContent('#sport-rugby');
   expect(heading).toHaveFocus();
 });
 
@@ -444,27 +445,29 @@ it('opens the settled best match with Enter and reaches it with ArrowDown', asyn
     <Route path="/" element={<Index />} />
     <Route path="/build-your-xi" element={<Game />} />
   </Routes></MemoryRouter>);
-  const field = () => screen.getByRole('textbox', { name: 'Search games' });
+  // One mounted textbox receives these keystrokes. Re-query after Back,
+  // when Home remounts, instead of scanning the catalogue for every key.
+  const field = screen.getByRole('textbox', { name: 'Search games' });
   const result = () => view.container.querySelector<HTMLAnchorElement>('[data-home-game-card]:not([data-catalog-card]) a[href="/build-your-xi"]')!;
-  field().focus();
-  fireEvent.change(field(), { target: { value: 'Build Your XI' } });
+  field.focus();
+  fireEvent.change(field, { target: { value: 'Build Your XI' } });
   await act(async () => { await vi.dynamicImportSettled(); });
-  fireEvent.keyDown(field(), { key: 'ArrowDown' });
+  fireEvent.keyDown(field, { key: 'ArrowDown' });
   expect(result()).toHaveFocus();
-  field().focus();
+  field.focus();
   state.heldQuery = 'Build Your XI';
-  fireEvent.change(field(), { target: { value: 'Club Manager' } });
-  fireEvent.keyDown(field(), { key: 'Enter' });
-  expect(field()).toHaveFocus();
+  fireEvent.change(field, { target: { value: 'Club Manager' } });
+  fireEvent.keyDown(field, { key: 'Enter' });
+  expect(field).toHaveFocus();
   expect(screen.queryByRole('button', { name: 'Go back' })).toBeNull();
   state.heldQuery = undefined;
-  fireEvent.change(field(), { target: { value: 'Build Your XI' } });
-  fireEvent.keyDown(field(), { key: 'Enter', ctrlKey: true });
+  fireEvent.change(field, { target: { value: 'Build Your XI' } });
+  fireEvent.keyDown(field, { key: 'Enter', ctrlKey: true });
   expect(screen.queryByRole('button', { name: 'Go back' })).toBeNull();
-  fireEvent.keyDown(field(), { key: 'Enter' });
+  fireEvent.keyDown(field, { key: 'Enter' });
   fireEvent.click(screen.getByRole('button', { name: 'Go back' }));
   await act(async () => { await vi.dynamicImportSettled(); });
-  expect(field()).toHaveValue('Build Your XI');
+  expect(screen.getByRole('textbox', { name: 'Search games' })).toHaveValue('Build Your XI');
   expect(result()).toHaveFocus();
 });
 
@@ -496,7 +499,10 @@ it.each([
     <Route path="*" element={<Game />} />
   </Routes></MemoryRouter>);
   const card = () => container.querySelector<HTMLAnchorElement>(selector + '[href="' + href + '"]')!;
-  if (href === '/soccer-career') fireEvent.click(screen.getByRole('button', { name: /^Show \d+ more Soccer games$/ }));
+  if (href === '/soccer-career') {
+    const soccer = within(container.querySelector<HTMLElement>('[data-home-sport-catalogue] section[data-sport="soccer"]')!);
+    fireEvent.click(soccer.getByRole('button', { name: /^Show \d+ more Soccer games$/ }));
+  }
   expect(container.querySelector('[data-catalog-card] a[href="' + href.split('?')[0] + '"]')).toBeInTheDocument();
   card().focus();
   fireEvent.click(card());
@@ -581,17 +587,18 @@ it('opens Daily puzzles from the header and restores its history focus', () => {
   localStorage.setItem('dukb-fav-sport', 'hockey');
   function HistoryControls() {
     const navigate = useNavigate();
-    return <>
+    return <div data-testid="history-controls">
       <output aria-label="Current anchor">{useLocation().hash}</output>
       <button onClick={() => navigate(-1)}>Back one shelf</button>
       <button onClick={() => navigate(1)}>Forward one shelf</button>
-    </>;
+    </div>;
   }
   const { container } = render(<MemoryRouter initialEntries={[{ pathname: '/', key: 'home-daily-shortcut' }]}>
     <Index /><HistoryControls />
   </MemoryRouter>);
-  const trigger = screen.getByRole('button', { name: 'Browse sports' });
-  const heading = screen.getByRole('heading', { name: 'Daily puzzles' });
+  const controls = within(screen.getByTestId('history-controls'));
+  const trigger = within(document.querySelector<HTMLElement>('[data-home-search-tools]')!).getByRole('button', { name: 'Browse sports' });
+  const heading = within(container.querySelector<HTMLElement>('[data-home-dailies]')!).getByRole('heading', { name: 'Daily puzzles' });
   heading.scrollIntoView = vi.fn();
 
   trigger.focus();
@@ -601,17 +608,17 @@ it('opens Daily puzzles from the header and restores its history focus', () => {
   expect(shortcut).toHaveAttribute('href', hash);
   fireEvent.click(shortcut);
   expect(screen.queryByRole('dialog', { name: 'Browse sports' })).toBeNull();
-  expect(screen.getByLabelText('Current anchor')).toHaveTextContent(hash);
+  expect(controls.getByLabelText('Current anchor')).toHaveTextContent(hash);
   expect(heading).toHaveFocus();
   expect(heading.scrollIntoView).toHaveBeenCalledWith({ block: 'start', behavior: 'instant' });
   expect(container.querySelectorAll('[id="' + hash.slice(1) + '"]')).toHaveLength(1);
 
-  fireEvent.click(screen.getByRole('button', { name: 'Back one shelf' }));
-  expect(screen.getByLabelText('Current anchor')).toBeEmptyDOMElement();
+  fireEvent.click(controls.getByRole('button', { name: 'Back one shelf' }));
+  expect(controls.getByLabelText('Current anchor')).toBeEmptyDOMElement();
   expect(trigger).toHaveFocus();
   expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'instant' });
-  fireEvent.click(screen.getByRole('button', { name: 'Forward one shelf' }));
-  expect(screen.getByLabelText('Current anchor')).toHaveTextContent(hash);
+  fireEvent.click(controls.getByRole('button', { name: 'Forward one shelf' }));
+  expect(controls.getByLabelText('Current anchor')).toHaveTextContent(hash);
   expect(heading).toHaveFocus();
   expect(localStorage.getItem('dukb-fav-sport')).toBe('hockey');
 });
@@ -713,6 +720,38 @@ it('stops the previous Home scroll restore on a second browser Back from the leg
     scrollTo.mockClear();
     act(() => hold(performance.now()));
     expect(scrollTo).not.toHaveBeenCalled();
+  } finally {
+    sessionStorage.removeItem('home-scroll-y');
+  }
+});
+
+it.each(['/club-manager', '/soccer-career', '/footle'])('does not carry Home scroll into %s on browser Back', path => {
+  const scrollTo = vi.fn();
+  vi.stubGlobal('scrollTo', scrollTo);
+  vi.stubGlobal('requestAnimationFrame', vi.fn(() => 1));
+  sessionStorage.setItem('home-scroll-y', '911');
+  function HistoryControls() {
+    const navigate = useNavigate();
+    return <>
+      <button onClick={() => navigate(-1)}>Back</button>
+      <button onClick={() => navigate(1)}>Forward</button>
+    </>;
+  }
+  try {
+    render(<MemoryRouter initialEntries={[path + '?source=pwa', path, '/']}>
+      <ScrollToTop /><HistoryControls />
+    </MemoryRouter>);
+    const back = screen.getByRole('button', { name: 'Back' });
+    const forward = screen.getByRole('button', { name: 'Forward' });
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 911);
+    fireEvent.click(back);
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
+    scrollTo.mockClear();
+    fireEvent.click(back);
+    fireEvent.click(forward);
+    expect(scrollTo).not.toHaveBeenCalled();
+    fireEvent.click(forward);
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 911);
   } finally {
     sessionStorage.removeItem('home-scroll-y');
   }

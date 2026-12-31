@@ -1,4 +1,5 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { CareerClubBadge } from '@/components/soccer-career/CareerClubBadge';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,6 +21,9 @@ const CREATION_SUPPORT_WAIT_MS = 15_000;
 
 export type CareerCreationSupport = {
   clubs: ClubData[];
+  frenchAcademyClubs?: typeof import("@/lib/soccerCareerEngine").frenchAcademyClubs;
+  italianAcademyClubs?: typeof import("@/lib/soccerCareerEngine").italianAcademyClubs;
+  spanishAcademyClubs?: typeof import("@/lib/soccerCareerEngine").spanishAcademyClubs;
   getYouthAcademyClub: typeof import("@/lib/soccerCareerEngine").getYouthAcademyClub;
   adjustClubsForYear: typeof import("@/lib/careerEras").adjustClubsForYear;
   rollStartingOverall: typeof import("@/lib/careerEras").rollStartingOverall;
@@ -126,7 +130,7 @@ export function getPositionStatBars(pos: string, s: AttrHolder) {
     for (const k of kids) if (k.value > top.value) top = k;
     return {
       l: fam.label,
-      v: Math.round((s as any)[fam.key]) || 0,
+      v: Math.round(s[fam.key]) || 0,
       c: FAMILY_COLORS[fam.key] || "bg-emerald-500",
       top: top ? `${top.label} ${top.value}` : "",
     };
@@ -178,6 +182,12 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
   const [position, setPosition] = useState("");
   const [era, setEra] = useState("");
   const [earlyAcademy, setEarlyAcademy] = useState(false);
+  const [intakeOffset, setIntakeOffset] = useState(0);
+  const [intakeChoice, setIntakeChoice] = useState("");
+  const eraStart = ERAS.find(e => e.value === era)?.startYear ?? 2020;
+  const datedIntake = (nationality === "Spain" || nationality === "Italy" || nationality === "France") && !!era && eraStart >= 2000 && eraStart <= 2020;
+  const startYear = eraStart + (datedIntake ? intakeOffset : 0);
+  const firstSeason = startYear + (earlyAcademy ? 5 : 2);
   const [competitiveAwards, setCompetitiveAwards] = useState(false);
   const [preferPlayedLeague, setPreferPlayedLeague] = useState(false);
   const [previewStats, setPreviewStats] = useState<Stats | null>(null);
@@ -200,7 +210,16 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
   const [bestPotSeen, setBestPotSeen] = useState(0);
   const [isRolling, setIsRolling] = useState(false);
   const [displayOvr, setDisplayOvr] = useState(0);
-  const [academyClub, setAcademyClub] = useState<ClubData | null>(null);
+  const [scoutClub, setAcademyClub] = useState<ClubData | null>(null);
+  const datedClubs = useMemo(() => {
+    if (!datedIntake || !scoutClub || !support) return [];
+    const age = earlyAcademy ? 13 : 16;
+    return nationality === "Italy" ? support.italianAcademyClubs?.(startYear, age, support.clubs) ?? []
+      : nationality === "France" ? support.frenchAcademyClubs?.(startYear, age, support.clubs, 'from2003') ?? []
+        : support.spanishAcademyClubs?.(startYear, age) ?? [];
+  }, [datedIntake, scoutClub, support, nationality, startYear, earlyAcademy]);
+  const chosen = datedClubs.find(club => club.name === intakeChoice);
+  const academyClub = chosen ?? scoutClub;
   /* Round 1604 (report 3f014b97): the club shown here is the club the career
      starts at. Every placement is drawn in one place, handed up to the page
      for initCareer, and remembers the nationality and era it was drawn for. */
@@ -210,8 +229,7 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
     setAcademyClub(club);
   };
   const placeAcademy = (engine: CareerCreationSupport, ovr: number, nat: string, eraValue: string) => {
-    const startYr = ERAS.find(er => er.value === eraValue)?.startYear ?? 2020;
-    showAcademy(engine.getYouthAcademyClub(engine.adjustClubsForYear(engine.clubs, startYr), nat, ovr), `${nat}|${eraValue}`);
+    showAcademy(engine.getYouthAcademyClub(engine.adjustClubsForYear(engine.clubs, startYear), nat, ovr), `${nat}|${eraValue}|${startYear}`);
   };
   const rollTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   // A roll belongs to the position it was made for. Keep the form itself mounted.
@@ -323,7 +341,7 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
   const beginCareer = () => {
     if (!canGenerate || !support || !previewStats || rolledOvr === null || isRolling) return;
     onBegin({ playerName: playerName.trim(), nationality, position, era, stats: previewStats,
-      overall: rolledOvr, potential: rolledPot ?? undefined, startYear: ERAS.find(e => e.value === era)?.startYear ?? 2020,
+      overall: rolledOvr, potential: rolledPot ?? undefined, startYear,
       clubs: support.clubs, appearance, physique, attrShape, academyPreview: academyClub?.name ?? null,
       ...(preferPlayedLeague && { preferPlayedLeague: true as const }),
       ...(competitiveAwards && { competitiveAwards: true as const }),
@@ -359,9 +377,9 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
      club Begin Career starts you at. */
   useEffect(() => {
     if (rolledOvr === null || isRolling || !support || !nationality || !era) return;
-    if (academyFor.current === `${nationality}|${era}`) return;
+    if (academyFor.current === `${nationality}|${era}|${startYear}`) return;
     placeAcademy(support, rolledOvr, nationality, era);
-  }, [nationality, era, rolledOvr, isRolling, support]);
+  }, [nationality, era, startYear, rolledOvr, isRolling, support]);
 
   /* Round 1604: what still stands between the player and a roll, in plain words. */
   const missingPicks = [!nationality && "a nationality", !position && "a position", !era && "an era"].filter(Boolean) as string[];
@@ -404,7 +422,7 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
       </div>
       <div className="space-y-4 bg-card border border-border rounded-xl p-4 sm:p-5">
         <h2 className="text-lg font-bold">Create Your Player</h2>
-        <div className="space-y-1.5">
+        <div data-game-entry="" tabIndex={-1} className="space-y-1.5">
           <Label htmlFor="pname">Player Name</Label>
           <Input id="pname" placeholder="Enter your player name..." value={playerName} onChange={e => setPlayerName(e.target.value)} maxLength={40} className="bg-muted/30" />
         </div>
@@ -414,7 +432,7 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
               its own scroll, fixing his bug where the item-aligned popup shot
               off the top of the screen and cut off the first nations. Flag
               sits to the RIGHT of the name, exactly as he asked. */}
-          <Select value={nationality} onValueChange={setNationality} open={nationalityOpen} onOpenChange={setNationalityOpen}>
+          <Select value={nationality} onValueChange={value => { setNationality(value); setIntakeChoice(""); setIntakeOffset(0); }} open={nationalityOpen} onOpenChange={setNationalityOpen}>
             <SelectTrigger id="soccer-career-nationality" className="bg-muted/30"><SelectValue placeholder={<span>Choose nationality</span>} /></SelectTrigger>
             <SelectContent position="popper" className="max-h-72">
               {/* Keep the closed options for Radix typeahead and only draw flags in the open list or selected value. */}
@@ -440,13 +458,28 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="soccer-career-era">Starting Era</Label>
-          <Select value={era} onValueChange={setEra}>
+          <Select value={era} onValueChange={value => { setEra(value); setIntakeChoice(""); setIntakeOffset(0); }}>
             <SelectTrigger id="soccer-career-era" className="bg-muted/30"><SelectValue placeholder={<span>Choose era</span>} /></SelectTrigger>
             <SelectContent>{ERAS.map(e => <SelectItem key={e.value} value={e.value}><span>{e.label}</span></SelectItem>)}</SelectContent>
           </Select>
+          {datedIntake && (
+            <label className="block space-y-1 pt-1">
+              <span className="text-sm font-medium">Academy start year</span>
+              <select value={intakeOffset} className="block min-h-11 w-full rounded-md border border-border bg-card px-3 text-base text-foreground [color-scheme:dark]"
+                onChange={event => { setIntakeOffset(Number(event.target.value)); setIntakeChoice(""); }}>
+                {[0, 1, 2, 3, 4].map(offset => <option key={offset} value={offset}>{eraStart + offset}</option>)}
+              </select>
+              <span className="block text-xs text-muted-foreground">Your first senior season starts in {firstSeason}.</span>
+            </label>
+          )}
+          {era && Number(era.slice(0, 4)) < 2026 && (
+            <p className="text-xs leading-relaxed text-muted-foreground" data-era-fields>
+              In the big five leagues, title contenders have to be in that season’s top division. A team can still win the cup from a lower league. Results play out in your save.
+            </p>
+          )}
         </div>
         <label className="flex min-h-11 items-start gap-3 rounded-lg border border-border bg-muted/30 p-3">
-          <input type="checkbox" checked={earlyAcademy} onChange={event => setEarlyAcademy(event.currentTarget.checked)}
+          <input type="checkbox" checked={earlyAcademy} onChange={event => { setEarlyAcademy(event.currentTarget.checked); setIntakeChoice(""); }}
             className="mt-1 h-4 w-4 shrink-0" />
           <span className="text-sm font-bold">
             Start in the academy at 13
@@ -540,16 +573,30 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
         {academyClub && !isRolling && (
           <div className="rounded-xl border border-border bg-muted/10 p-4 space-y-2 animate-fade-in">
             <div className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground text-center">Academy Placement</div>
+            {datedClubs.length > 0 && (
+              <label className="block space-y-1">
+                <span className="text-sm font-medium">{nationality === "Italy" ? "Italian" : nationality === "France" ? "French" : "Spanish"} academy</span>
+                <select value={chosen?.name ?? ""} className="block min-h-11 w-full rounded-md border border-border bg-card px-3 text-base text-foreground [color-scheme:dark]"
+                  onChange={event => setIntakeChoice(event.target.value)}>
+                  <option value="">Scout pick ({scoutClub?.name})</option>
+                  {datedClubs.map(club => <option key={club.id} value={club.name}>{club.name}</option>)}
+                </select>
+                <span className="block text-xs leading-relaxed text-muted-foreground">
+                  Keep your scout’s pick or join a club that played in {nationality === "Italy" ? "Serie A" : nationality === "France" ? "Ligue 1" : "La Liga"} in {firstSeason}/{String(firstSeason + 1).slice(-2)}, your first senior season.
+                  {nationality === "France" && !chosen && !datedClubs.some(club => club.name === scoutClub?.name)
+                    && " Your scout’s pick is outside Ligue 1 that season."}
+                  {nationality === "Italy" && !chosen && !datedClubs.some(club => club.name === scoutClub?.name)
+                    && ` Your scout’s pick is outside Serie A that season.`}
+                </span>
+              </label>
+            )}
             <div className="flex items-center justify-center gap-3">
-              <div className="w-10 h-10 rounded-lg flex items-center justify-center text-sm font-black shrink-0"
-                style={{ backgroundColor: academyClub.color + "22", color: academyClub.color, border: `2px solid ${academyClub.color}44` }}>
-                {academyClub.name.slice(0, 2).toUpperCase()}
-              </div>
+              <CareerClubBadge colour={academyClub.color} label={academyClub.name.slice(0, 2).toUpperCase()} />
               <div>
                 <div className="font-bold text-sm flex items-center gap-1"><FlagImg name={academyClub.country} size={16} />{academyClub.name} Youth</div>
                 <div className="text-[11px] text-muted-foreground">{(() => {
                   /* Round 1037: the league the club is in the year he joins, or none */
-                  const line = support!.leagueSeasonLine(academyClub, ERAS.find(er => er.value === era)?.startYear ?? 2020);
+                  const line = support!.leagueSeasonLine(academyClub, startYear);
                   return line ? `${line} · ` : "";
                 })()}Tier {academyClub.tier}</div>
               </div>
@@ -590,7 +637,9 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
             <input type="checkbox" checked={preferPlayedLeague} onChange={event => setPreferPlayedLeague(event.target.checked)} aria-describedby="played-league-creation" />
             Prefer played league seasons
           </label>
-          <p id="played-league-creation" className="text-xs text-muted-foreground">From 2026, play one matchday at a time in the Premier League or Championship. A late goal can change Champions League qualification or your promotion chances. Fast season is always available before kickoff.</p>
+          <p id="played-league-creation" className="text-xs text-muted-foreground">
+            {era !== '2026' && era !== '2025' && 'Play the Premier League, Bundesliga, Ligue 1, Serie A or La Liga from 2005/06 to 2025/26. Ligue 1 also goes back to 2003/04. Each season starts with its real clubs. '}
+            From 2026, play match by match in the top two divisions in England, France, Germany, Italy and Spain. Pick a fast season instead before kickoff. Spain’s second division uses 20 first teams.</p>
         </div>
       )}
       <Button onClick={beginCareer} disabled={!canGenerate || rolledOvr === null || !previewStats || isRolling || !support}

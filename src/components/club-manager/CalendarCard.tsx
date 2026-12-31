@@ -19,7 +19,9 @@ export function CalendarCard({ career, onQuickSim }: { career: CareerState; onQu
     for (let w = career.week; w < career.calendar.length && (expanded || out.length < 5); w++) {
       const entry: CalendarEntry = career.calendar[w];
       if (entry.type === 'window') {
-        out.push({ label: '❄️ January window', detail: 'Do your business' });
+        out.push(entry.marketClose
+          ? { label: '🔒 Deadline day', detail: entry.marketClose === 'summer' ? '31 Aug' : '31 Jan' }
+          : { label: '❄️ January window', detail: 'Do your business' });
       } else if (entry.type === 'league') {
         out.push({ label: `${league.name} R${entry.round + 1}`, detail: leagueOpponentFor(career, entry.round) });
       } else if (entry.type === 'cup' && entry.cupRound) {

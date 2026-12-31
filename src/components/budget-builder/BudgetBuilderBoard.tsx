@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BudgetEnduranceCup } from '@/components/budget-builder/BudgetEnduranceCup';
 import { CUP_KEY, readBudgetCup, startBudgetCup, type BudgetCup } from '@/lib/budgetEnduranceCup';
 import { safeLocalStorage, safeSessionStorage, safeSetItem } from '@/lib/safeStorage';
-import { Check, Copy, RotateCcw, Swords, X } from 'lucide-react';
+import { Check, ChevronDown, Copy, RotateCcw, Swords, X } from 'lucide-react';
 import { FlagImg } from '@/components/FlagImg';
 import { GameNav } from '@/components/game/GameNav';
 import { FORMATIONS, TOPICS, playerRating } from '@/lib/squadDeal';
@@ -18,7 +18,7 @@ export function BudgetBuilderBoard() {
   const {
     loading, pool, formation, setFormation, topic, setTopic,
     era, setEra, budget,
-    squad, activeSlot, setActiveSlot, candidates, search, setSearch,
+    squad, activeSlot, setActiveSlot, candidates, cheapestEligible, search, setSearch,
     spent, remaining, filled, complete, teamRating,
     criterion, criterionMet, moneyXi, moneyRating, series, playFinal, finalScore, score,
     sign, release, reset, shareText,
@@ -70,13 +70,25 @@ export function BudgetBuilderBoard() {
   const opener = useRef<HTMLButtonElement | null>(null);
   const previewOpener = useRef<HTMLButtonElement | null>(null);
   const searchInput = useRef<HTMLInputElement | null>(null);
-  const results = useRef<HTMLDivElement | null>(null);
+  // Reveal actual offers below the pitch, including on short laptop screens.
+  const results = useRevealScroll<HTMLDivElement>(activeSlot + ':' + topic + ':' + marketPage, {
+    enabled: activeSlot !== null, skipFirst: false, context: '#budget-signing-picker',
+  });
+  const confirmRef = useRevealScroll<HTMLButtonElement>(choice, { context: '[data-budget-preview]' });
+  const pitchRef = useRevealScroll<HTMLDivElement>(activeSlot, {
+    enabled: activeSlot === null && !complete, revealWholeIfFits: true,
+  });
   const choiceNumber = useRef(0);
 
   useLayoutEffect(() => {
     setChoice(null);
     setMarketPage(0);
-    if (activeSlot !== null) searchInput.current?.focus({ preventScroll: true });
+    if (activeSlot === null) return;
+    // Keep the phone keyboard closed until the player taps Search.
+    const input = searchInput.current;
+    const target = window.matchMedia?.('(pointer: coarse)').matches
+      ? input?.closest<HTMLElement>('#budget-signing-picker') : input;
+    target?.focus({ preventScroll: true });
   }, [activeSlot, formation.name, era.id, topic]);
 
   const pageCount = Math.ceil(candidates.length / MARKET_PAGE_SIZE);
@@ -90,7 +102,7 @@ export function BudgetBuilderBoard() {
 
   useLayoutEffect(() => {
     if (results.current) results.current.scrollTop = 0;
-  }, [page, search, lowestPriceFirst]);
+  }, [page, search, lowestPriceFirst, activeSlot, topic, results]);
 
   useLayoutEffect(() => { setCue(null); }, [formation.name, era.id, topic]);
 
@@ -313,7 +325,7 @@ export function BudgetBuilderBoard() {
       </div>
 
       {/* Pitch */}
-      <div className="relative mt-4 aspect-[3/4] w-full overflow-hidden rounded-2xl border border-border bg-gradient-to-b from-emerald-900/40 to-emerald-950/60 sm:aspect-[4/3]">
+      <div ref={pitchRef} className="relative mt-4 aspect-[3/4] w-full overflow-hidden rounded-2xl border border-border bg-gradient-to-b from-emerald-900/40 to-emerald-950/60 sm:aspect-[4/3]">
         <div className="absolute inset-x-0 top-1/2 h-px bg-white/15" />
         <div className="absolute left-1/2 top-1/2 h-20 w-20 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/15" />
 
@@ -344,7 +356,7 @@ export function BudgetBuilderBoard() {
                   <div className="flex items-center justify-center gap-1">
                     <FlagImg name={p.nationality} size={12} />
                     <span className="truncate text-[10px] font-bold text-foreground">
-                      {p.name.split(' ').slice(-1)[0]}
+                      {p.name.split(' (')[0].split(' ').at(-1)}
                     </span>
                   </div>
                   <div className="text-[9px] text-muted-foreground">
@@ -367,12 +379,12 @@ export function BudgetBuilderBoard() {
 
       {/* Picker */}
       {activeSlot !== null && (
-        <div id="budget-signing-picker" className="mt-4 rounded-2xl border border-border bg-card p-4"
+        <div id="budget-signing-picker" tabIndex={-1} className="mt-4 rounded-2xl border border-border bg-card p-4"
           aria-label="Signing shortlist" role="region"
           onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closePicker(); } }}>
           <div className="mb-3 flex items-center justify-between">
             <p className="font-display font-bold text-foreground">
-              Sign a {formation.slots[activeSlot].label}
+              {formation.slots[activeSlot].label} shortlist
             </p>
             <button aria-label="Close signing shortlist" className="flex min-w-11 items-center justify-center" onClick={closePicker}>
               <X className="h-4 w-4 text-muted-foreground" />
@@ -381,18 +393,21 @@ export function BudgetBuilderBoard() {
           <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] gap-2">
             <input
               ref={searchInput}
-              aria-label="Search eligible players by name or club"
+              aria-label="Search eligible players by name or club" aria-description="You can also type a position like RW."
               value={search}
               onChange={e => { setSearch(e.target.value); setMarketPage(0); }}
-              placeholder="Search name or club…"
-              className="min-w-0 rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground"
+              placeholder="Search…"
+              className="min-w-0 rounded-lg border border-border bg-background px-3 py-2 text-base text-foreground"
             />
-            <select aria-label="Sort eligible players by price" value={lowestPriceFirst ? 'lowest' : 'highest'}
-              onChange={e => { setLowestPriceFirst(e.target.value === 'lowest'); setMarketPage(0); }}
-              className="max-w-full rounded-lg border border-border bg-background px-2 text-sm text-foreground">
-              <option value="highest">Highest price</option>
-              <option value="lowest">Lowest price</option>
-            </select>
+            <div className="relative">
+              <select aria-label="Sort eligible players by price" value={lowestPriceFirst ? 'lowest' : 'highest'}
+                onChange={e => { setLowestPriceFirst(e.target.value === 'lowest'); setMarketPage(0); }}
+                className="h-full max-w-full appearance-none rounded-lg border border-border !bg-background pl-2 pr-6 text-sm !text-foreground">
+                <option value="highest">Highest price</option>
+                <option value="lowest">Lowest price</option>
+              </select>
+              <ChevronDown aria-hidden className="pointer-events-none absolute right-2 top-1/2 size-4 -translate-y-1/2" />
+            </div>
           </div>
           {candidates.length > 0 && (
             <p className="mb-3 text-xs text-muted-foreground" role="status">Showing {firstResult + 1} to {lastResult} of {candidates.length} eligible players, {lowestPriceFirst ? 'lowest price first' : 'highest value first'}.</p>
@@ -423,7 +438,7 @@ export function BudgetBuilderBoard() {
             </p>}
             <p className="mt-2 text-xs text-muted-foreground">The board demand bonus is checked on your completed XI. This preview does not sign anyone.</p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <button onClick={confirmSigning} disabled={!candidates.includes(choice) || current === choice}
+              <button ref={confirmRef} onClick={confirmSigning} disabled={!candidates.includes(choice) || current === choice}
                 onKeyDown={event => { if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault(); }}
                 className="min-w-0 flex-1 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground disabled:opacity-50">Confirm signing</button>
               <button onClick={cancelPreview} className="rounded-lg border border-border px-3 text-sm">Cancel preview</button>
@@ -439,9 +454,18 @@ export function BudgetBuilderBoard() {
           )}
           <div ref={results} className="max-h-64 space-y-1.5 overflow-y-auto">
             {candidates.length === 0 && (
-              <p className="py-4 text-center text-xs text-muted-foreground">
-                No eligible matches in this shortlist. Try another name or club, or release a player to free up budget.
-              </p>
+              <div className="py-4 text-center text-sm text-muted-foreground" role="status">
+                {cheapestEligible === null ? <>
+                  <p>No unused players fit this spot in this pool.</p>
+                  {era.id === 'today' && topic !== 'all' && <button className="min-h-11 font-bold text-primary"
+                    onClick={() => setTopic('all')}>Show all leagues</button>}
+                </> : cheapestEligible > remaining + (current?.marketValue ?? 0) ? (
+                  <p>The cheapest fit costs ${cheapestEligible}M. Release a player or swap for a cheaper one to free up cash.</p>
+                ) : <>
+                  <p>No matches for this search.</p>
+                  <button className="min-h-11 font-bold text-primary" onClick={() => { setSearch(''); setMarketPage(0); }}>Clear search</button>
+                </>}
+              </div>
             )}
             {orderedCandidates.slice(firstResult, lastResult).map(p => (
               <button
@@ -449,6 +473,7 @@ export function BudgetBuilderBoard() {
                 onClick={event => { previewOpener.current = event.currentTarget; setChoice(p); }}
                 aria-label={`Preview signing ${p.name} for $${p.marketValue}M`}
                 aria-pressed={choice === p}
+                aria-description={p.position + ' · ' + p.club}
                 title={`${p.name}, ${p.club}`}
                 className="flex w-full items-center justify-between rounded-lg border border-border bg-background px-3 py-2 text-left hover:border-primary/50"
               >
@@ -456,7 +481,7 @@ export function BudgetBuilderBoard() {
                   <FlagImg name={p.nationality} size={14} />
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-medium text-foreground">{p.name}</span>
-                    <span className="block truncate text-[10px] text-muted-foreground">{p.club}</span>
+                    <span className="block truncate text-xs text-muted-foreground"><strong className="text-primary">{p.position}</strong> · {p.club}</span>
                   </span>
                 </span>
                 <span className="ml-3 shrink-0 text-right">

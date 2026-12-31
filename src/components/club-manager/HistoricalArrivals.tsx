@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import {
-  historicalClass, moneyIn, setHistoricalIntake, signHistoricalGraduate, supportsHistoricalIntake,
+  benYedderStatus, callUpBenYedder10, historicalClass, moneyIn, setHistoricalIntake, signHistoricalGraduate, supportsHistoricalIntake,
   worldSeasonLabel, worldYear, type CareerState,
 } from '@/lib/clubManager';
 import { HISTORICAL_INTAKES } from '@/data/historicalIntakes';
@@ -13,7 +13,25 @@ type Props = {
   served?: { current: number };
 };
 
-export function HistoricalArrivals({ career, onCommit, onSearch, jump, served }: Props) {
+export function HistoricalArrivals(props: Props) {
+  const status = benYedderStatus(props.career);
+  return <>
+    {status && <div className="rounded-lg border border-border p-3 text-sm" data-cm-toulouse-reserve={status}>
+      <p className="font-semibold">Wissam Ben Yedder · ST</p>
+      <p className="mt-1 text-muted-foreground">{status === 'selected'
+        ? 'You can pick him now. He can move clubs from 15 October.'
+        : status === 'waiting' ? 'Call him up from 21 August or leave him with the reserves until 15 October.'
+        : 'Need another striker? Bring him in now or he’ll join on 15 October.'}</p>
+      {status === 'available' && <button type="button" className="mt-2 min-h-11 rounded-md bg-primary px-3 font-semibold text-primary-foreground"
+        onClick={() => props.onCommit(current => current === props.career ? callUpBenYedder10(current) : null)}>
+        Call up Ben Yedder
+      </button>}
+    </div>}
+    <IntakeDesk {...props} />
+  </>;
+}
+
+function IntakeDesk({ career, onCommit, onSearch, jump, served }: Props) {
   const [prompt, setPrompt] = useState<{ source: CareerState; name?: string }>();
   const [failed, setFailed] = useState(false);
   const desk = useRef<HTMLDetailsElement>(null);

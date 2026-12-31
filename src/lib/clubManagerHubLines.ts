@@ -14,6 +14,24 @@ import { formatNumber } from '@/lib/formatNumber';
    week 0 under a header that said the season had not started, and the Manager
    tile counted wins and losses but forgot draws. */
 
+/** Count players once. A ban can continue after the injury clears. */
+export function treatmentTile(out: CareerState['squad']) {
+  if (!out.length) return { value: 'All fit', sub: 'No injuries or bans' };
+  const injured = out.filter(p => p.injuryWeeks > 0).length;
+  const banned = out.filter(p => p.suspendedMatches > 0).length;
+  const both = injured + banned - out.length;
+  const reasons = [
+    injured > both && `${injured - both} injured`,
+    banned > both && `${banned - both} banned`,
+    both > 0 && `${both} injured and banned`,
+  ].filter(Boolean).join(' · ');
+  if (out.length === 1) {
+    const reason = both ? 'Injured and banned' : injured ? 'Injured' : 'Banned';
+    return { value: '1 out now', sub: `${out[0].name} · ${reason}` };
+  }
+  return { value: `${out.length} out now`, sub: reasons };
+}
+
 /** What the inbox and the desk hold, as the tile's count and its line. */
 export function inboxTile(c: Pick<CareerState, 'inbox' | 'decisions'>): { count: number; value: string; sub: string } {
   const inbox = c.inbox ?? [];

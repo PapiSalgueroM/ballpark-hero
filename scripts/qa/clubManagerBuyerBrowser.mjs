@@ -6,17 +6,17 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { build } from 'esbuild';
-import { chromium } from '../lib/playwrightLoader.mjs';
+import { chromium, webkit } from '../lib/playwrightLoader.mjs';
 
 const modern = process.env.CM_TEST_FIT === '1';
 
-async function createFixture(useNewRules) {
+async function createFixture(useNewRules, injured = false) {
   const folder = await mkdtemp(join(tmpdir(), 'cm-buyers-'));
   const outfile = join(folder, 'career.cjs');
   try {
     await build({
       stdin: { contents: `
-        import { startCareer, findSaleBuyers, approachSaleBuyer, setTransferStatus, worldSeedOf, SAVE_KEY } from '@/lib/clubManager';
+        import { buyerPool, startCareer, findSaleBuyers, approachSaleBuyer, setTransferStatus, worldSeedOf, SAVE_KEY } from '@/lib/clubManager';
         import { buyerWillBid } from '@/lib/clubManagerBuyerFinder';
         const previous = Math.random;
         let seed = 1;
@@ -40,7 +40,15 @@ async function createFixture(useNewRules) {
           return b.chance > 20 && buyerWillBid(next.saleApproach, b.chance - 12, worldSeedOf(listed));
         });
         if (index < 0) throw new Error('Need an affordable interested buyer');
-        module.exports = { key: SAVE_KEY, save: JSON.stringify(career), name: player.name, id: player.id,
+        // An additional saved opening, with an independent offer still on
+        // the table when a listed player gets injured. No mid-game edits.
+        if (${injured}) {
+          player.injuryWeeks = 3;
+          player.transferStatus = 'listed';
+          career.incomingBids = [{ playerId: player.id, playerName: player.name,
+            club: quote.buyers[index].club, offer: quote.fee, status: 'open' }];
+        }
+        module.exports = { key: SAVE_KEY, arsenalBudget: buyerPool(career).find(team => team.name === 'Arsenal').budget, save: JSON.stringify(career), name: player.name, id: player.id,
           listing: [...career.squad].sort((a,b) => b.rating - a.rating).indexOf(player),
           index, buyer: quote.buyers[index].club, ask: quote.fee, net: quote.netFee };
       `, resolveDir: process.cwd() },
@@ -54,12 +62,18 @@ async function createFixture(useNewRules) {
 
 const mainFixture = await createFixture(modern);
 const legacyFixture = modern ? await createFixture(false) : mainFixture;
+const injuredFixture = modern && await createFixture(true, true);
 const origin = 'http://127.0.0.1:' + Number(process.env.PORT || 4173);
-const browser = await chromium.launch({ timeout: 180000 });
+const engine = process.argv.includes('--webkit') ? webkit : chromium;
+const browser = await engine.launch({ timeout: 180000,
+  ...(engine === webkit && process.env.WEBKIT_PATH && {executablePath: process.env.WEBKIT_PATH}) });
 try {
-  for (const width of [320, 360, 1366]) {
+  const cases = [320, 360, 1366].map(width => ({ width, injuryCase: false }));
+  if (modern) for (const width of [320, 1366]) cases.push({ width, injuryCase: true });
+  for (const { width, injuryCase } of cases) {
     const checkLegacy = modern && width === 360;
-    const { key, save, name, id, listing, index, buyer, ask, net } = checkLegacy ? legacyFixture : mainFixture;
+    const { key, save, name, id, listing, index, buyer, ask, net } =
+      injuryCase ? injuredFixture : checkLegacy ? legacyFixture : mainFixture;
     const touch = width < 600;
     const context = await browser.newContext({ viewport: { width, height: 840 }, serviceWorkers: 'block',
       hasTouch: touch, reducedMotion: touch ? 'reduce' : 'no-preference' });
@@ -90,7 +104,7 @@ try {
     };
     const sell = async () => {
       await press(page.getByRole('tab', { name: 'Market', exact: true }));
-      await press(button('Sell'));
+      await press(button(injuryCase ? 'Sell 1' : 'Sell'));
     };
     const panel = page.getByRole('region', { name: 'Buyer finder' });
     const checkLayout = async () => {
@@ -106,6 +120,40 @@ try {
     try {
       await resume();
       await sell();
+      if (injuryCase) {
+        const group = page.getByRole('group', { name: 'Transfer options for ' + name, exact: true });
+        const unlist = group.getByRole('button', { name: 'Unlist', exact: true });
+        await unlist.waitFor();
+        await group.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+        await group.getByText('Injured for 3 more weeks').waitFor();
+        await group.getByText('Unlisting keeps the current offer open.').waitFor();
+        assert.ok(await group.evaluate(el => el.scrollWidth <= el.clientWidth + 1 &&
+          [...el.querySelectorAll('button')].every(b => b.offsetHeight >= 44 && b.offsetWidth >= 44)));
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+        const before = await read();
+        const own = state => state.squad.find(p => p.id === id);
+        assert.equal(own(before).transferStatus, 'listed');
+        if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'injury-list-' + width + '.png') });
+        await press(unlist);
+        await group.getByRole('button', { name: 'Transfer list', exact: true }).waitFor();
+        const after = await read();
+        assert.equal(own(after).transferStatus, undefined);
+        const { transferStatus, ...unchanged } = own(before);
+        assert.equal(transferStatus, 'listed');
+        assert.deepEqual(own(after), unchanged);
+        assert.deepEqual(after.incomingBids, before.incomingBids);
+        assert.equal(after.budget, before.budget);
+        await resume();
+        await sell();
+        await group.getByRole('button', { name: 'Transfer list', exact: true }).waitFor();
+        const reloaded = await read();
+        assert.deepEqual(own(reloaded), unchanged);
+        assert.deepEqual(reloaded.incomingBids, before.incomingBids);
+        assert.equal(reloaded.budget, before.budget);
+        assert.deepEqual(errors, []);
+        console.log(width, 'Injured player taken off the list with offer and time out intact after reload');
+        continue;
+      }
       if (checkLegacy) {
         await press(button('Latest'));
         await press(page.getByText('Recruitment rules · Keep or update'));
@@ -211,6 +259,10 @@ try {
     } finally {
       await context.close();
     }
+  }
+  if (modern) {
+    const { checkBidTabs } = await import('./clubManagerBidTabs.mjs');
+    await checkBidTabs(browser, origin, injuredFixture);
   }
 } finally {
   await browser.close();

@@ -134,6 +134,21 @@ describe('setShootoutOrder', () => {
     expect(shootoutOrderOf(sold)).toBeNull();
   });
 
+  it('owns the new list but keeps the rest of the saved world intact', () => {
+    const order = base.squad.slice(0, 2).map(player => player.id);
+    const next = setShootoutOrder(base, order)!;
+    expect(next).not.toBe(base);
+    expect(next.squad).toBe(base.squad);
+    expect(next.calendar).toBe(base.calendar);
+    expect(next.shootoutOrder).not.toBe(order);
+    expect(next.shootoutOrder).toEqual(order);
+    order.pop();
+    expect(next.shootoutOrder).toHaveLength(2);
+    expect(setShootoutOrder(next, [])!.shootoutOrder).toBeUndefined();
+    expect(next.shootoutOrder).toHaveLength(2);
+    expect(base.shootoutOrder).toBeUndefined();
+  });
+
   it('refuses a man who is not in the squad and leaves the save alone', () => {
     expect(setShootoutOrder(base, ['nobody-here'])).toBeNull();
     expect('shootoutOrder' in base).toBe(false);

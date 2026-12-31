@@ -1,3 +1,5 @@
+import type { Position } from '@/types/game';
+
 export interface ClubManagerTrajectoryPlayer {
   a: number;
   r: number;
@@ -14,6 +16,29 @@ export interface ClubManagerTrajectoryContext {
 }
 
 const clamp = (value: number, low: number, high: number): number => Math.max(low, Math.min(high, value));
+
+const PACE_POS = new Set<Position>(['LW', 'RW', 'ST', 'CF', 'LB', 'RB', 'LWB', 'RWB']);
+const ANCHOR_POS = new Set<Position>(['CB', 'CDM']);
+
+/**
+ * How hard the decline bites at this position.
+ *
+ * This is the bit that makes the curve look like football rather than like a
+ * spreadsheet. A goalkeeper at thirty six is often at his peak and plenty play
+ * past forty. A centre half or a holding midfielder ages on positioning, which
+ * does not slow down. A winger, a striker or a full back ages on legs, and the
+ * legs are the first thing to go. Growth is untouched by position: a nineteen
+ * year old keeper improves like a nineteen year old anybody.
+ */
+export function declineScale(position: Position, rating = 0, curve: 'seeded' | 'legacy' = 'seeded'): number {
+  const pace = position === 'GK' ? 0.5 : ANCHOR_POS.has(position) ? 0.8 : PACE_POS.has(position) ? 1.15 : 0.92;
+  // Elite outfielders can offset up to half their positional decline. A
+  // stronger cushion kept compounding for the players still active at 37.
+  // Preserve keeper longevity and every pre-seed world projection.
+  const protection = curve === 'legacy' || position === 'GK' ? 0.64 : 0.5;
+  const retention = 1 - protection * clamp((rating - 78) / 12, 0, 1);
+  return pace * retention;
+}
 
 function unit(key: string): number {
   let hash = 2166136261;

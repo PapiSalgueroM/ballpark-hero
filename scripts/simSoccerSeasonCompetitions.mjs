@@ -17,8 +17,9 @@ const controls = {
   anchor: { file, from: 'run.seasonYear !== row.year || run.club !== row.club || ', to: '' },
   score: { file, from: 'goalsFor: match.goalsFor, goalsAgainst: match.goalsAgainst', to: 'goalsFor: match.goalsFor + 1, goalsAgainst: match.goalsAgainst' },
   name: { file, from: "name: cup.cup ?? 'Domestic cup'", to: "name: 'Domestic cup'" },
-  finallegs: { file, from: "const showLeg = match.round !== 'Final' || twoLegFinal;", to: "const showLeg = match.round !== 'Final';" },
-  neutralfinal: { file, from: "const showLeg = match.round !== 'Final' || twoLegFinal;", to: 'const showLeg = true;' },
+  // Leave the single-game Lisbon rounds alone. Each control changes only the final it targets.
+  finallegs: { file, from: 'const showLeg = (!final || twoLegFinal) && !single;', to: 'const showLeg = !final && !single;' },
+  neutralfinal: { file, from: 'const showLeg = (!final || twoLegFinal) && !single;', to: 'const showLeg = !single;' },
 };
 if (CONTROL && !controls[CONTROL]) throw new Error(`unknown SIM_SEASON_COMPETITION_CONTROL ${CONTROL}`);
 const B = await bundleAwardsNight(ROOT, { patches: CONTROL ? [controls[CONTROL]] : [], extra: {

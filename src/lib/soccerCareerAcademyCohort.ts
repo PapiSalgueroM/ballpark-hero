@@ -2,6 +2,8 @@ import { clubKeyOf } from '@/data/clubRivalries';
 import { kLeagueMember } from '@/data/kLeague2026';
 import { adjustClubsForYear } from './careerEras';
 import { intlName } from './intlNames';
+import { frenchAcademyPool } from './soccerCareerHistoricalLigue1';
+import { italianAcademyPool } from './soccerCareerHistoricalSerieA';
 import { academyHash } from './soccerCareerAcademy';
 import { readSeasonDerbies } from './soccerCareerDerby';
 import type { CareerState, ClubData, SeasonRecord } from './soccerCareerEngine';
@@ -41,7 +43,8 @@ export function academyCohortPreview(career: CareerState, clubs: ClubData[]): Ac
   const academy = career.academyClubName ?? career.currentClub.replace(/ Youth$/, '');
   if (!opening || opening.type !== 'youth' || !academy || !Number.isSafeInteger(opening.year)) return null;
   const year = career.seasons[career.seasons.length - 1].year + 1;
-  const pool = adjustClubsForYear(clubs, year).filter(c => {
+  const market = adjustClubsForYear(clubs, year);
+  const pool = (career.frenchAcademyYear ? frenchAcademyPool(career, market) : italianAcademyPool(career, market)).filter(c => {
     const member = kLeagueMember(c.name);
     return !member?.accessHeld && (member?.gameSince === undefined || member.gameSince <= year);
   });

@@ -1,4 +1,6 @@
-import { afterEach, expect, it, vi } from 'vitest';
+// @vitest-environment node
+// All 35 paired match simulations run on the engine and need no document.
+import { afterEach, expect, it } from 'vitest';
 import {
   changeLive, coachQuickMatch, halftimePlanCall, playNextEntry, resumeMatch,
   setHalftimePlan, startCareer, startSecondHalf,
@@ -6,13 +8,15 @@ import {
 } from '@/lib/clubManager';
 import { timelineRows } from '@/lib/clubManagerMatchCentre';
 
+// Replay the original sequence without recording every single simulation draw.
+const originalRandom = Math.random;
 function seed(n: number) {
-  vi.spyOn(Math, 'random').mockImplementation(() => {
+  Math.random = () => {
     n = (Math.imul(n, 1664525) + 1013904223) >>> 0;
     return n / 4294967296;
-  });
+  };
 }
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => { Math.random = originalRandom; });
 
 function kickoff(c: CareerState) {
   let next = playNextEntry(c);

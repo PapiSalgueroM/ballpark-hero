@@ -1,8 +1,11 @@
+import { MarkingPicker } from './MarkingPicker';
+import type { MarkingPlan } from '@/lib/clubManagerMarking';
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { ChevronLeft, Play, Zap } from 'lucide-react';
 import type { BenchOrder, CareerState, MatchFacts, FormResult, TalkTone } from '@/lib/clubManager';
-import { toLeague, dugoutOf, defensiveCornerPlayers, withUpcomingMatchAvailability } from '@/lib/clubManager';
+import { FaCupBench } from './FaCupBench';
+import { toLeague, dugoutOf, defensiveCornerPlayers, withUpcomingMatchAvailability, faCupTeamSheet } from '@/lib/clubManager';
 import { uclMatchSelection, uclNeedsCover } from '@/lib/clubManagerUclRegistration';
 import { MadeUpTag } from '@/components/club-manager/SquadScreen';
 import { DUGOUT_MADE_UP_TITLE, DUGOUT_PARTIAL_TITLE } from '@/lib/realDugouts';
@@ -11,7 +14,7 @@ import { BenchOrderCard } from '@/components/club-manager/BenchOrderCard';
 import { TeamTalkRow } from '@/components/club-manager/TeamTalkRow';
 import { inFixtureOrder, myClubFirst } from '@/lib/cmMatchDisplay';
 import { AI_STYLES, opponentStyle } from '@/lib/clubManagerTactics';
-import { kickoffFlankPlayers, type FlankPlan } from '@/lib/clubManagerFlank';
+import { flankWarnings, kickoffFlankPlayers, type FlankPlan } from '@/lib/clubManagerFlank';
 import { FlankRoutePicker } from './FlankRoutePicker';
 import { PhaseShapePicker } from './PhaseShapePicker';
 import { phasePositions, type PhaseOrder } from '@/lib/clubManagerPhaseShapes';
@@ -73,10 +76,10 @@ interface MatchCentreProps {
   onOpenCups?: () => void;
   onQuickSim: (order?: BenchOrder, flankPlan?: FlankPlan, phaseOrder?: PhaseOrder, analystMode?: AnalystMode,
     defensiveCorner?: DefensiveCornerOrder, dismissalPlan?: DismissalPlan, fitnessBenchPlan?: FitnessBenchPlan,
-    lateEqualizerPlan?: LateEqualizerPlan) => void;
+    lateEqualizerPlan?: LateEqualizerPlan, markingPlan?: MarkingPlan, faCupBench?: string[]) => void;
   /** Round 158's animated viewer, which Round 472 made the one live way in. */
   onLive: (flankPlan?: FlankPlan, phaseOrder?: PhaseOrder, analystMode?: AnalystMode, defensiveCorner?: DefensiveCornerOrder,
-    dismissalPlan?: DismissalPlan, fitnessBenchPlan?: FitnessBenchPlan, lateEqualizerPlan?: LateEqualizerPlan) => void;
+    dismissalPlan?: DismissalPlan, fitnessBenchPlan?: FitnessBenchPlan, lateEqualizerPlan?: LateEqualizerPlan, markingPlan?: MarkingPlan, faCupBench?: string[]) => void;
   onBack: () => void;
 }
 
@@ -84,6 +87,7 @@ export function MatchCentre({
   career, facts, clubColor, tone, onTone, talkRead, talkStale, onQuickSim, onLive, onBack, onChangeLineup, onOpenCups,
 }: MatchCentreProps) {
   const f = facts;
+  const [markingPlan, setMarkingPlan] = useState<MarkingPlan | null>(null);
   const [flankPlan, setFlankPlan] = useState<FlankPlan | null>(null);
   const [phaseOrder, setPhaseOrder] = useState<PhaseOrder | null>(null);
   const [analystMode, setAnalystMode] = useState<AnalystMode | null>(null);
@@ -92,16 +96,26 @@ export function MatchCentre({
   const [fitnessBenchPlan, setFitnessBenchPlan] = useState<FitnessBenchPlan | null>(null);
   const [lateEqualizerPlan, setLateEqualizerPlan] = useState<LateEqualizerPlan | null>(null);
   const selection = uclMatchSelection(withUpcomingMatchAvailability(career), f.uclSquad);
+  const cup = career?.faCup2026 === 1 ? faCupTeamSheet(career) : null;
+  const [manual, setManual] = useState<{ fixture: string; ids: string[] } | null>(null);
+  const fixture = cup ? JSON.stringify([career.season, career.week, f.opponent, cup.starters, cup.available.map(p => p.id)]) : '';
+  const named = cup && (manual?.fixture === fixture ? manual.ids : cup.suggested);
+  const reserved = [...new Set([fitnessBenchPlan?.inId, dismissalPlan?.mode === 'rebuild' ? dismissalPlan.defenderId : undefined]
+    .filter((id): id is string => !!id))];
+  const matchSquad = cup && named ? { ...selection, squad: selection.squad.filter(p =>
+    cup.starters.includes(p.id) || named.includes(p.id)) } : selection;
   const cornerPlayers = defensiveCornerPlayers(selection);
   const omitted = f.uclSquad ? career.squad.filter(p => career.xiIds.includes(p.id) && !f.uclSquad!.includes(p.id)) : [];
-  const pair = flankPlan && kickoffFlankPlayers(selection, flankPlan.side);
-  const selected: [FlankPlan?, PhaseOrder?, AnalystMode?, DefensiveCornerOrder?, DismissalPlan?, FitnessBenchPlan?, LateEqualizerPlan?] = [flankPlan ?? undefined];
+  const pair = flankPlan && kickoffFlankPlayers(selection, flankPlan.side, flankPlan.support);
+  const selected: [FlankPlan?, PhaseOrder?, AnalystMode?, DefensiveCornerOrder?, DismissalPlan?, FitnessBenchPlan?, LateEqualizerPlan?, MarkingPlan?, string[]?] = [flankPlan ?? undefined];
   if (phaseOrder) selected[1] = phaseOrder;
   if (analystMode) selected[2] = analystMode;
   if (cornerOrder && cornerPlayers.some(p => p.id === cornerOrder.playerId)) selected[3] = cornerOrder;
   if (dismissalPlan) selected[4] = dismissalPlan;
   if (fitnessBenchPlan) selected[5] = fitnessBenchPlan;
   if (lateEqualizerPlan) selected[6] = lateEqualizerPlan;
+  if (markingPlan) selected[7] = markingPlan;
+  if (named) selected[8] = named;
   const startQuick = (order?: BenchOrder) => onQuickSim(order, ...selected);
   const startLive = () => onLive(...selected);
   /* Round 1522: the style they play (keyed, no draw), the one the engine reads. */
@@ -220,6 +234,8 @@ export function MatchCentre({
         {onOpenCups && <button type="button" className="min-h-11 font-semibold text-primary" onClick={onOpenCups}>Open Cups</button>}
       </section>}
       <StarterFitnessCard career={selection} onChangeLineup={onChangeLineup} />
+      {cup && named && <FaCupBench available={cup.available} suggested={cup.suggested}
+        named={named} reserved={reserved} onChange={ids => setManual({ fixture, ids })} />}
 
       {/* Ones to watch */}
       {(f.myDanger.length > 0 || f.oppDanger.length > 0) && (
@@ -258,22 +274,27 @@ export function MatchCentre({
         {flankPlan && !pair && <p className="pb-2 text-xs">This lineup has no available pair for that route.</p>}
         {pair && <p className="pb-1 text-xs font-semibold">Projected from your current lineup</p>}
         {pair && <dl className="grid grid-cols-2 gap-2 pb-2 text-xs" aria-label="Starting flank pair">
-          {([['Fullback', pair.fullback], ['Winger', pair.winger]] as const).map(([role, player]) =>
+          {(pair.runner ? [['Winger', pair.winger], [flankPlan?.support === 'short' ? 'Checking short' : 'Far post', pair.runner]] as const
+            : [['Fullback', pair.fullback], ['Winger', pair.winger]] as const).map(([role, player]) =>
             <div key={role} className="min-w-0 rounded-md bg-secondary/50 p-2">
               <dt className="text-muted-foreground">{role}</dt>
               <dd className="break-words font-bold">{player.name}{player.generated && <MadeUpTag className="ml-1" />}</dd>
               <dd>{player.fitness}% fit</dd>
             </div>)}
         </dl>}
+        {flankPlan && pair && <div role="status">
+          {flankWarnings(flankPlan, pair).map(warning => <p key={warning} className="mb-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs">{warning}</p>)}
+        </div>}
       </FlankRoutePicker>
+      <MarkingPicker career={selection} plan={markingPlan} onChange={setMarkingPlan} />
       <PhaseShapePicker order={phaseOrder} positionsFor={order => phasePositions(selection, undefined, undefined, order)} onChange={setPhaseOrder} />
       <DefensiveCornerPicker players={cornerPlayers} order={cornerOrder} onChange={setCornerOrder} />
       <AnalystDesk career={selection} opponent={f.opponent} mode={analystMode ?? undefined} onMode={setAnalystMode} />
-      <ReturnToPlayMatchCard career={selection} />
-      <DismissalPlanPicker career={selection} plan={dismissalPlan} onChange={setDismissalPlan} />
-      <FitnessBenchPicker career={selection} plan={fitnessBenchPlan} onChange={setFitnessBenchPlan} />
+      <ReturnToPlayMatchCard career={matchSquad} />
+      <DismissalPlanPicker career={matchSquad} plan={dismissalPlan} onChange={setDismissalPlan} />
+      <FitnessBenchPicker career={matchSquad} plan={fitnessBenchPlan} onChange={setFitnessBenchPlan} />
       <LateEqualizerPicker plan={lateEqualizerPlan} onChange={setLateEqualizerPlan} />
-      <BenchOrderCard key={career.season + ':' + career.week} career={selection} onSim={startQuick} fitnessPlanSet={fitnessBenchPlan !== null} />
+      <BenchOrderCard key={career.season + ':' + career.week} career={matchSquad} onSim={startQuick} fitnessPlanSet={fitnessBenchPlan !== null} />
 
       {/* Actions. Round 472: one match, two ways through it. There used to be
           three buttons here and two of them were the same fixture with the

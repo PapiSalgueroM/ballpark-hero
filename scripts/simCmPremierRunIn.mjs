@@ -9,7 +9,7 @@ const patch = {
 };
 const { M, fired } = await bundle([
   "export { premierRunIn } from './src/lib/clubManagerRunIn';",
-  "export { sortedWorldTable } from './src/lib/clubManager';",
+  "export { sortedWorldTable, openingEnglishField, careerRoundPairs } from './src/lib/clubManager';",
   "export { PREMIER_FIXTURES_2026 as ledger } from './src/data/clubManagerPremierFixtures2026';",
 ], control ? [patch] : [], 'premier-run-in');
 assert.equal(fired.size, control ? 1 : 0);
@@ -36,8 +36,9 @@ function read(state, league = 'premier') {
 }
 
 // Play every combination of ten actual fixtures. A tied rival counts ahead only for the worst rank.
-function checkDay(state, label) {
-  const race = read(state);
+const modern = { fixtures, mine, opponent, league: 'premier' };
+function checkDay(state, label, { fixtures, mine, opponent, league } = modern) {
+  const race = read(state, league);
   assert.equal(race.opponent, opponent);
   const scores = Object.fromEntries(state.table.map(r => [r.club, r.pts]));
   const rivals = state.leagueClubs.filter(club => club !== mine);
@@ -111,3 +112,39 @@ Object.assign(row(finished, mine), { gf: 40, ga: 40 });
 Object.assign(row(finished, opponent), { gf: 40, ga: 40 });
 assert.equal(read(finished).tiebreak, '', 'Do not attribute an exact tie to goal difference or goals scored');
 console.log('Verified 177,147 matchday outcomes, games in hand, historic exclusion and both sides of the finished tiebreak.');
+
+// A final day in each historical draw. Keep the current draw and its
+// negative control above intact. Test both home and away, with a created
+// club on alternating editions and with no lower league in the old save.
+for (const [index, year] of [2005, 2010, 2015, 2020].entries()) {
+  const eraId = 'era' + year, league = 'premier' + year;
+  const field = M.openingEnglishField(eraId);
+  const members = field[league];
+  if (index % 2 === 1) members[1] = 'Rowan Borough';
+  const state = {
+    eraId, startYear: year, historicalEnglishPyramid: 1, season: 1, week: 0,
+    leagueOverrides: field, leagueClubs: [...members], calendar: [{ type: 'league', round: 37 }],
+  };
+  const games = M.careerRoundPairs(state, 37, members, league);
+  const picked = index % 2 ? 'Rowan Borough' : games[3][index === 2 ? 1 : 0];
+  const rival = games.find(pair => pair.includes(picked)).find(c => c !== picked);
+  const bottom = games.find(pair => !pair.includes(picked));
+  state.clubName = picked;
+  state.table = members.map(club => {
+    const pts = bottom.includes(club) ? 22 : [picked, rival].includes(club) ? 38 : 60;
+    const w = Math.floor(pts / 3), d = pts % 3;
+    return { club, pts, w, d, l: 37 - w - d, gf: 40, ga: 40 };
+  });
+  const race = read(state, league);
+  assert.equal(race.gap.club, rival);
+  assert.equal(race.gap.points, 0);
+  assert.equal(race.gap.position, race.position === 17 ? 18 : 17);
+  assert.deepEqual(checkDay(state, 'English season ' + year, { fixtures: games, mine: picked, opponent: rival, league }),
+    ['above', 'open', 'below']);
+  assert.equal(read({ ...state, historicalEnglishPyramid: undefined }, league), null);
+  assert.equal(read({ ...state, leagueOverrides: { [league]: members } }, league), null);
+  assert.equal(read({ ...state, leagueClubs: [...members.slice(1), members[2]] }, league), null);
+  assert.equal(read({ ...state, startYear: year + 1 }, league), null);
+  assert.equal(read(state, 'championship' + year), null);
+}
+console.log('Checked 236,196 additional historical outcomes across four final rounds.');

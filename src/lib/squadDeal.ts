@@ -186,13 +186,30 @@ export async function fetchSquadPool(era: Era, year = CURRENT_SQUAD_YEAR): Promi
       .limit(1000);
     if (error || !data || data.length === 0) return fallback.slice();
     const seen = new Set<string>();
+    const archive = new Map<string, typeof data>();
     const pool: Player[] = [];
     for (const row of data) {
       const pos = normalizePosition(row.position || '');
-      if (!pos || !row.player_name || seen.has(row.player_name)) continue;
-      seen.add(row.player_name);
+      if (!pos || !row.player_name) continue;
+      let name = row.player_name;
+      if (year !== CURRENT_SQUAD_YEAR) {
+        // Budget Builder's archived rows have no person keys. Preserve the
+        // first name (also a saved cup key) and qualify only clear namesakes.
+        // A repeat listing or a transfer alone is not a second player.
+        const prior = archive.get(name) ?? [];
+        const distinct = prior.every(p => {
+          if (!row.club || !p.club || row.club === p.club || !p.age || !row.age) return false;
+          const gap = Math.abs(row.age - p.age);
+          return gap >= 2 || (gap > 0 && !!row.nationality && !!p.nationality && row.nationality !== p.nationality);
+        });
+        if (!distinct) continue;
+        archive.set(name, [...prior, row]);
+        if (prior.length) name += ' (' + row.club + ')';
+      }
+      if (seen.has(name)) continue;
+      seen.add(name);
       pool.push({
-        name: row.player_name, club: row.club || 'Unknown', nationality: row.nationality || 'Unknown',
+        name, club: row.club || 'Unknown', nationality: row.nationality || 'Unknown',
         league: getEnrichment(row.player_name, row.club || '').league, goals: row.goals ?? 0, assists: row.assists ?? 0,
         position: pos, kitNumber: 0, age: row.age ?? 0,
         marketValue: Math.max(1, Math.round((row.market_value_usd || 1_000_000) / 1_000_000)), difficulty: 'easy',

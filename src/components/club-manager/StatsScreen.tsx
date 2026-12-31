@@ -1,4 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { competitionMinutes, competitionStarts } from '@/lib/clubManagerMinutes';
 import { cn } from '@/lib/utils';
 import { teamCompRecord, careerLeagueOf, goldenBootTable, playerOfSeasonRace, ballonDorWatch, leagueBoardsOf, leagueGoldenBootOf } from '@/lib/clubManager';
 import type { CareerState, CMPlayer, CompBucket, CompStatLine } from '@/lib/clubManager';
@@ -15,11 +16,13 @@ interface StatsScreenProps {
 }
 
 type View = 'all' | CompBucket;
-type SortKey = 'goals' | 'assists' | 'rating' | 'apps' | 'cards';
+type SortKey = 'starts' | 'minutes' | 'goals' | 'assists' | 'rating' | 'apps' | 'cards';
 
 interface Line {
   p: CMPlayer;
   apps: number;
+  minutes?: number | null;
+  starts?: number | null;
   goals: number;
   assists: number;
   yellows: number;
@@ -164,15 +167,22 @@ export function StatsScreen({ career }: StatsScreenProps) {
   const europaLeague = team.uel.p > 0;
 
   const lines = useMemo(() => {
-    const built = career.squad.map(p => lineFor(p, view)).filter(l => l.apps > 0 || view === 'all');
+    const built = career.squad.map(p => {
+      const line = lineFor(p, view);
+      if (career.competitionStarts) line.starts = competitionStarts(p, view);
+      if (career.competitionMinutes) line.minutes = competitionMinutes(p, view);
+      return line;
+    }).filter(l => l.apps > 0 || view === 'all');
     const key = (l: Line): number =>
       sortKey === 'goals' ? l.goals
       : sortKey === 'assists' ? l.assists
+      : sortKey === 'starts' ? l.starts ?? -1
+      : sortKey === 'minutes' ? l.minutes ?? -1
       : sortKey === 'apps' ? l.apps
       : sortKey === 'cards' ? l.yellows + l.reds * 2
       : avg(l);
     return built.sort((a, b) => key(b) - key(a) || b.goals - a.goals || a.p.name.localeCompare(b.p.name));
-  }, [career.squad, view, sortKey]);
+  }, [career.squad, career.competitionMinutes, career.competitionStarts, view, sortKey]);
 
   const played = lines.filter(l => l.apps > 0);
   const topScorer = [...played].sort((a, b) => b.goals - a.goals)[0];
@@ -291,7 +301,22 @@ export function StatsScreen({ career }: StatsScreenProps) {
 
       {/* Full table */}
       <div className="bg-card border border-border rounded-2xl p-3">
-        <div className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1.5">Every player · tap a column to sort</div>
+        <div className={cn('flex items-center justify-between gap-2 mb-1.5', career.competitionStarts && 'flex-wrap')}>
+          <div className={cn('text-[10px] text-muted-foreground uppercase tracking-wider', career.competitionStarts && 'basis-full')}>Every player · tap a column to sort</div>
+          {career.competitionStarts && (
+            <button type="button" aria-pressed={sortKey === 'starts'} onClick={() => setSortKey('starts')}
+              className={cn('min-h-11 grow rounded-lg border px-2 text-xs font-bold', sortKey === 'starts' ? 'bg-primary text-primary-foreground border-primary' : 'bg-card border-border')}>
+              Sort by starts
+            </button>
+          )}
+          {career.competitionMinutes && (
+            <button type="button" aria-pressed={sortKey === 'minutes'} onClick={() => setSortKey('minutes')}
+              className={cn('min-h-11 shrink-0 rounded-lg border px-3 text-xs font-bold', career.competitionStarts && 'grow', sortKey === 'minutes' ? 'bg-primary text-primary-foreground border-primary' : 'bg-card border-border')}>
+              Sort by minutes
+            </button>
+          )}
+        </div>
+        {career.competitionMinutes && <p className="mb-2 text-[11px] text-muted-foreground">Extra time counts. Stoppage time doesn’t.</p>}
         <div className="grid grid-cols-[1fr_2rem_1.6rem_1.6rem_1.6rem_1.6rem_2.4rem] gap-x-1 text-[10px] pb-1 border-b border-border/60">
           <span className="text-muted-foreground uppercase tracking-wide">Player</span>
           {headerBtn('apps', 'Apps')}
@@ -303,7 +328,9 @@ export function StatsScreen({ career }: StatsScreenProps) {
         </div>
         {lines.map(l => (
           <div key={l.p.id} className="grid grid-cols-[1fr_2rem_1.6rem_1.6rem_1.6rem_1.6rem_2.4rem] gap-x-1 items-center text-xs py-1 border-b border-border/30 last:border-0">
-            <span className="truncate text-foreground">{l.p.name} <span className="text-[9px] text-muted-foreground">{l.p.position}</span></span>
+            <span className={cn('min-w-0 text-foreground', career.competitionMinutes ? 'break-words' : 'truncate')}>
+              {l.p.name} <span className="text-[9px] text-muted-foreground">{l.p.position}</span>
+            </span>
             <span className="text-center text-muted-foreground">{l.apps}</span>
             <span className={cn('text-center', l.goals > 0 ? 'text-foreground font-semibold' : 'text-muted-foreground')}>{l.goals}</span>
             <span className={cn('text-center', l.assists > 0 ? 'text-foreground font-semibold' : 'text-muted-foreground')}>{l.assists}</span>
@@ -312,6 +339,18 @@ export function StatsScreen({ career }: StatsScreenProps) {
             <span className={cn('text-right font-bold', avg(l) >= 7.2 ? 'text-emerald-400' : avg(l) > 0 ? 'text-foreground' : 'text-muted-foreground')}>
               {l.apps > 0 ? avg(l).toFixed(2) : '·'}
             </span>
+            {(l.minutes !== undefined || l.starts !== undefined) && (
+              <span className="col-span-full flex flex-wrap gap-x-2 text-[11px] font-medium text-muted-foreground tabular-nums">
+                {l.minutes !== undefined && (
+                  <span data-cm-minutes={l.p.id}>{l.minutes === null ? 'No time data' : `${l.minutes} min`}</span>
+                )}
+                {l.starts !== undefined && l.apps > 0 && (
+                  <span data-cm-starts={l.p.id}>
+                    {l.starts === null ? 'Starts unavailable' : `${l.starts} ${l.starts === 1 ? 'start' : 'starts'} · ${l.apps - l.starts} off the bench`}
+                  </span>
+                )}
+              </span>
+            )}
           </div>
         ))}
       </div>

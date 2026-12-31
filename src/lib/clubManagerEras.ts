@@ -42,6 +42,9 @@
    inside a useMemo on every career change, so the projected world has to come
    out identical every time it is asked. No Math.random anywhere in this file.
    ──────────────────────────────────────────────────────────────────────────── */
+import { revisedSquads, revisionFor, type Revision } from '@/data/clubManagerHistoricalSquads';
+export { latestSquads } from '@/data/clubManagerHistoricalSquads';
+export { OCT_2020 } from '@/data/clubManagerDefenders2020';
 import type { Position } from '@/types/game';
 import { CM_BASE_YEAR, CM_ERA_CARDS, REAL_WITH_PADDING } from '@/lib/clubManagerEraCards';
 import { CM_ROSTER_META } from '@/data/clubManagerRosters';
@@ -49,7 +52,8 @@ import type { BakedPlayer } from '@/data/clubManagerRosters';
 import { K_LEAGUE_2026 } from '@/data/kLeague2026';
 import { J1_LEAGUE_2026 } from '@/data/j1League2026';
 import { CSL_LEAGUE_2026 } from '@/data/cslLeague2026';
-import { advanceClubManagerTrajectory } from '@/lib/clubManagerTrajectory';
+import { advanceClubManagerTrajectory, declineScale } from '@/lib/clubManagerTrajectory';
+export { declineScale } from '@/lib/clubManagerTrajectory';
 // Round 1035: the modern squads, baked plus the A-League Men, joined once.
 import { CM_WORLD_ROSTERS as CM_ROSTERS, cmWorld, cmWorldTag, cmWorldReadsAge } from '@/data/clubManagerWorldRosters';
 import { readInWorld, levelFrom, RATING_CEIL, ERA_RATING_AGE_SHIFT } from '@/lib/cmAgeRead';
@@ -96,29 +100,6 @@ const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.m
 /* ================================================================== */
 /* The ageing curve                                                   */
 /* ================================================================== */
-
-const PACE_POS = new Set<Position>(['LW', 'RW', 'ST', 'CF', 'LB', 'RB', 'LWB', 'RWB']);
-const ANCHOR_POS = new Set<Position>(['CB', 'CDM']);
-
-/**
- * How hard the decline bites at this position.
- *
- * This is the bit that makes the curve look like football rather than like a
- * spreadsheet. A goalkeeper at thirty six is often at his peak and plenty play
- * past forty. A centre half or a holding midfielder ages on positioning, which
- * does not slow down. A winger, a striker or a full back ages on legs, and the
- * legs are the first thing to go. Growth is untouched by position: a nineteen
- * year old keeper improves like a nineteen year old anybody.
- */
-export function declineScale(position: Position, rating = 0, curve: 'seeded' | 'legacy' = 'seeded'): number {
-  const pace = position === 'GK' ? 0.5 : ANCHOR_POS.has(position) ? 0.8 : PACE_POS.has(position) ? 1.15 : 0.92;
-  // Elite outfielders can offset up to half their positional decline. A
-  // stronger cushion kept compounding for the players still active at 37.
-  // Preserve keeper longevity and every pre-seed world projection.
-  const protection = curve === 'legacy' || position === 'GK' ? 0.64 : 0.5;
-  const retention = 1 - protection * clamp((rating - 78) / 12, 0, 1);
-  return pace * retention;
-}
 
 /**
  * The inclusive band a player's rating moves by in one year, at the age he is
@@ -415,6 +396,31 @@ export function makeGeneratedName(seed: string): string {
   return `${GEN_FIRST[f0]} ${GEN_LAST[l0]}`;
 }
 
+// Partition the existing generated names between clubs. Each club then
+// reserves a separate sequence for each of its 16 matchday roles. The
+// allocation does not depend on the order in which a save scouts opponents.
+export function historicalAcademyName(
+  clubs: readonly string[], club: string, slot: number, seed: string, used: ReadonlySet<string>, excluded: ReadonlySet<string>,
+  suffix = ' (Youth)',
+): string {
+  const offset = clubs.indexOf(club) + slot * clubs.length;
+  const step = 16 * clubs.length;
+  const capacity = Math.floor((GEN_FIRST.length * GEN_LAST.length - 1 - offset) / step) + 1;
+  const start = rndInt(seed, 0, capacity - 1);
+  for (let i = 0; i < capacity; i++) {
+    const index = offset + ((i + start) % capacity) * step;
+    const base = GEN_FIRST[index % GEN_FIRST.length] + ' ' + GEN_LAST[Math.floor(index / GEN_FIRST.length)];
+    const name = base + suffix;
+    if (!realNames().has(base) && !used.has(name) && !excluded.has(name)
+      && (suffix === ' (Youth)' || !excluded.has(base))) return name;
+  }
+  // Even a custom list that excludes the entire sequence needs a distinct label.
+  for (let i = slot + 1; ; i += 16) {
+    const name = club + ' #' + i + suffix;
+    if (!used.has(name) && !excluded.has(name)) return name;
+  }
+}
+
 const ASIAN_NAME_BANKS: Record<string, [string, string]> = {
   'South Korea': ['Ji-ho Min-jae Jun-seo Do-hyun Si-woo Hyun-woo Ji-hun Tae-yun Seong-jin Jin-woo Sang-hyeok Yeon-u Jun-hyeok Min-su Ji-won Seung-min Hyeon-jun Dong-hyun Dae-hyeon Seung-hun', 'An Baek Bae Cha Cho Choi Eom Han Heo Hong Hwang Im Jeon Jeong Jin Jo Kang Kim Ko Kwon Lee Moon Nam Oh Park Seo Shin Song Yoon Yu'],
   Japan: ['Akira Aoi Dai Daiki Haru Haruki Hayato Hiro Itsuki Jun Kaito Kaoru Kazuki Kei Keita Kenta Kenji Kohei Kotaro Makoto Minato Naoki Ren Riku Rikuto Ryo Ryota Shota Shun Sota Taku Taisei Toma Yuki Yuto', 'Abe Aoki Endo Fujii Fujita Goto Hara Hayashi Hoshino Ikeda Ishii Ito Kimura Kondo Matsuda Minami Miura Mori Nakamura Okada Okamoto Ono Saito Shimizu Suzuki Takeda Tanaka Ueda Wada Yamamoto'],
@@ -449,6 +455,8 @@ function asianPlayerName(seed: string, nation: string, club: string, used: Reado
  * moved forward. True means this game invented him, name and all.
  */
 export interface ProjectedPlayer {
+  /** Temporary academy cover only. Not a source or transfer record. */
+  matchdayCover?: 1;
   /** Full name. */
   n: string;
   /** Position. */
@@ -573,9 +581,11 @@ function ageOne(club: string, pl: ProjectedPlayer, year: number, scale: number, 
  * club actually signs or promotes players, a bit short of the slot's level,
  * with room to grow into it.
  */
-function generateFor(club: string, slot: ProjectedPlayer, year: number, idx: number, scale: number, trajectoryEra?: string, used?: Set<string>): ProjectedPlayer {
+type ReplacementName = (seed: string, index: number) => string;
+function generateFor(club: string, slot: ProjectedPlayer, year: number, idx: number, scale: number, trajectoryEra?: string,
+  used?: Set<string>, replacementName?: ReplacementName): ProjectedPlayer {
   const seed = `${club}|${year}|${idx}|${slot.p}`;
-  const name = slot.nation && used ? asianPlayerName(seed, slot.nation, club, used) : makeGeneratedName(seed);
+  const name = replacementName?.(seed, idx) ?? (slot.nation && used ? asianPlayerName(seed, slot.nation, club, used) : makeGeneratedName(seed));
   used?.add(name);
   const age = entryAge(`${seed}|age`);
   // The slot drifts a little each generation so clubs are not frozen either,
@@ -637,6 +647,7 @@ export const HISTORIC_PARTIAL: Record<string, string[]> = {};
 
 const ERA_PLAYERS: Record<string, number> = {};
 const ERA_LOADING = new Map<string, Promise<void>>();
+export let historicGermanData: typeof import('./clubManagerGermanLeague') | undefined;
 
 export function isHistoricEra(id: string | undefined): boolean {
   return !!id && Object.prototype.hasOwnProperty.call(ERA_BAKES, id);
@@ -660,7 +671,9 @@ export function ensureEraRosters(id: string | undefined): Promise<void> {
   const eraId = id!;
   const inFlight = ERA_LOADING.get(eraId);
   if (inFlight) return inFlight;
-  const p = Promise.all([ERA_BAKES[eraId](), loadNationalityWorld(eraId)]).then(([bake, nationalities]) => {
+  const p = Promise.all([ERA_BAKES[eraId](), loadNationalityWorld(eraId), import('./clubManagerGermanLeague')])
+    .then(([bake, nationalities, german]) => {
+    historicGermanData = german;
     /* Round 1042: the era's nationalities arrive with its squads and are registered FIRST, so
        nothing can read a loaded era without them (nationBars caches a world's call up bars). */
     registerNationalityWorld(eraId, nationalities);
@@ -814,17 +827,19 @@ const UPLIFTED_CACHE = new Map<string, Record<string, BakedPlayer[]>>();
 
 /** The roster source for an era: its own bake if historic (with the era's
  *  rating uplift applied), else today's untouched. */
-export function eraRosters(eraId: string | undefined): Record<string, BakedPlayer[]> {
+export function eraRosters(eraId: string | undefined, rev?: Revision): Record<string, BakedPlayer[]> {
   const raw = eraRostersRaw(eraId);
   if (!eraId || !isHistoricEra(eraId) || !ERA_RATING_UPLIFT[eraId]) return raw;
-  const hit = UPLIFTED_CACHE.get(eraId);
+  const updated = revisionFor(eraId, rev);
+  const key = updated ? eraId + ':' + updated : eraId;
+  const hit = UPLIFTED_CACHE.get(key);
   if (hit) return hit;
   const out: Record<string, BakedPlayer[]> = {};
   /* Round 1600 (Proposal 4): with PAST_SEASONS_READ_AGE each man is read the way today's world is, in one order:
      the season's stretch first (the level), then the points for his age on that season's own top, at the file's
      age plus ERA_RATING_AGE_SHIFT (its files hold the 1 January age). The level rides as lv where they differ. */
   const world = { stretch: (r: number) => eraUpliftRating(eraId, r), top: eraTop(eraId), ageShift: ERA_RATING_AGE_SHIFT };
-  for (const [club, list] of Object.entries(raw)) {
+  for (const [club, list] of Object.entries(updated ? revisedSquads(raw, updated) : raw)) {
     out[club] = list.map(b => {
       const level = eraUpliftRating(eraId, b.r);
       if (!PAST_SEASONS_READ_AGE) return { ...b, r: level };
@@ -832,10 +847,13 @@ export function eraRosters(eraId: string | undefined): Record<string, BakedPlaye
       return shown === level ? { ...b, r: level } : { ...b, r: shown, lv: level };
     });
   }
-  UPLIFTED_CACHE.set(eraId, out);
+  UPLIFTED_CACHE.set(key, out);
   return out;
 }
 
+// Recent worlds cover slot switches and season changes. A long career
+// must not keep every projected roster it has ever visited in memory.
+const RECENT_WORLDS = 8;
 const WORLD_CACHE = new Map<string, Record<string, ProjectedPlayer[]>>();
 
 /**
@@ -857,22 +875,28 @@ export function projectedWorld(yearsOn: number, worldSeed?: number): Record<stri
  * uses, and its year zero is the real 2010 data untouched. The cache key
  * carries the era so the two worlds can never bleed into each other.
  */
-export function projectedWorldFor(eraId: string, yearsOn: number, worldSeed?: number): Record<string, ProjectedPlayer[]> {
-  const { y, trajectoryEra, seed, key } = worldKeyOf(eraId, yearsOn, worldSeed);
+export function projectedWorldFor(eraId: string, yearsOn: number, worldSeed?: number, rev?: Revision): Record<string, ProjectedPlayer[]> {
+  const { y, trajectoryEra, seed, key } = worldKeyOf(eraId, yearsOn, worldSeed, rev);
   const hit = WORLD_CACHE.get(key);
-  if (hit) return hit;
+  if (hit) {
+    WORLD_CACHE.delete(key);
+    WORLD_CACHE.set(key, hit);
+    return hit;
+  }
   const out: Record<string, ProjectedPlayer[]> = {};
-  for (const [club, baked] of Object.entries(eraRosters(eraId))) out[club] = projectClub(club, baked, y, seed, trajectoryEra);
+  for (const [club, baked] of Object.entries(eraRosters(eraId, rev))) out[club] = projectClub(club, baked, y, seed, trajectoryEra);
+  if (WORLD_CACHE.size >= RECENT_WORLDS) WORLD_CACHE.delete(WORLD_CACHE.keys().next().value!);
   WORLD_CACHE.set(key, out);
   return out;
 }
 
-function worldKeyOf(eraId: string, yearsOn: number, worldSeed?: number): { y: number; trajectoryEra: string; seed: number | undefined; key: string } {
+function worldKeyOf(eraId: string, yearsOn: number, worldSeed?: number, rev?: Revision): { y: number; trajectoryEra: string; seed: number | undefined; key: string } {
   const y = Math.max(0, Math.round(yearsOn));
   const trajectoryEra = isHistoricEra(eraId) ? eraId : 'now';
   const seed = Number.isSafeInteger(worldSeed) && worldSeed! >= 0 && worldSeed! <= 4294967295
     && Number.isSafeInteger(y) && y > 0 ? worldSeed : undefined;
-  const key = `${trajectoryEra}|${y}${seed === undefined ? '' : `|seed:${seed}`}`;
+  const edition = revisionFor(trajectoryEra, rev) ? ':' + rev : '';
+  const key = `${trajectoryEra}${edition}|${y}${seed === undefined ? '' : `|seed:${seed}`}`;
   /* Round 1600: today's world puts its tag first, so the curve 1 view keeps its own projections (cmWorldTag). */
   return { y, trajectoryEra, seed, key: trajectoryEra === 'now' ? `${cmWorldTag()}${key}` : key };
 }
@@ -880,7 +904,8 @@ function worldKeyOf(eraId: string, yearsOn: number, worldSeed?: number): { y: nu
 /* One club's projection. Every draw in it is keyed on the club (ageOne, generateFor) and nothing is shared
    between clubs, so projectedWorldFor is this, club by club, and projectedClubRoster below can take one club
    alone and get the same list. */
-function projectClub(club: string, baked: BakedPlayer[], y: number, seed: number | undefined, trajectoryEra: string, model?: ProjectedPlayer[]): ProjectedPlayer[] {
+function projectClub(club: string, baked: BakedPlayer[], y: number, seed: number | undefined, trajectoryEra: string,
+  model?: ProjectedPlayer[], replacementName?: ReplacementName): ProjectedPlayer[] {
   const scale = valueScaleFor(club, baked);
   /* Round 1600: dropOutChance's table was FITTED to the age column the bake shipped, each man's age on 1 January (its
      comment: "the ratio of one age band to the next IS the survival rate"). Today's world on curve 2 holds his age on
@@ -890,7 +915,8 @@ function projectClub(club: string, baked: BakedPlayer[], y: number, seed: number
      are anchored on real ages and read the age as it is everywhere. */
   const dropShift = trajectoryEra === 'now' && cmWorldReadsAge() ? 1 : 0;
   /* Round 1600: the slot's anchor is the man's level, and a row that carries one keeps it. */
-  let roster: ProjectedPlayer[] = model ?? baked.map(b => ({
+  let roster: ProjectedPlayer[] = model ?? baked.map((b: BakedPlayer & { nation?: string }) => ({
+    ...(b.nation ? { nation: b.nation } : {}),
     n: b.n, p: b.p, a: b.a, v: b.v, r: b.r, anchor: levelOf(b), since: 0,
     ...(b.lv === undefined ? {} : { lv: b.lv }),
     ...(seed === undefined ? {} : { worldRosterKey: JSON.stringify([
@@ -911,9 +937,9 @@ function projectClub(club: string, baked: BakedPlayer[], y: number, seed: number
     // seasons out.
     const used = model ? new Set([...model, ...roster].map(p => p.n)) : undefined;
     const keyEra = model || seed !== undefined ? trajectoryEra : undefined;
-    emptied.forEach((slot, i) => kept.push(generateFor(club, slot, year, i, scale, keyEra, used)));
+    emptied.forEach((slot, i) => kept.push(generateFor(club, slot, year, i, scale, keyEra, used, replacementName)));
     while (kept.length < target && emptied.length) {
-      kept.push(generateFor(club, emptied[kept.length % emptied.length], year, kept.length + 50, scale, keyEra, used));
+      kept.push(generateFor(club, emptied[kept.length % emptied.length], year, kept.length + 50, scale, keyEra, used, replacementName));
     }
     // Value descending, which is the order the bake itself is in, because
     // buildSquad takes the top 26 off the front of this list and a career in
@@ -921,6 +947,100 @@ function projectClub(club: string, baked: BakedPlayer[], y: number, seed: number
     roster = kept.sort((a, b) => b.v - a.v || b.r - a.r || a.n.localeCompare(b.n));
   }
   return roster;
+}
+
+// The German opening squads live outside the original five-league roster cache.
+// Keep the same development, retirement, attrition and replacement logic.
+export function projectGermanSide(era: string, clubs: readonly string[], club: string, opening: ProjectedPlayer[],
+  years: number, seed: number, reserved: ReadonlySet<string>): ProjectedPlayer[] {
+  if (!years) return opening;
+  const used = new Set<string>();
+  const replacement: ReplacementName = (key, index) => {
+    const name = historicalAcademyName(clubs, club, index % 16, 'german-filler|' + seed + '|' + key, used, reserved, ' (Generated)');
+    used.add(name);
+    return name;
+  };
+  return projectClub(club, opening, years, seed, era, opening, replacement);
+}
+
+// The historical French entrants have no roster in the opening bake.
+// Keep their generated identities and trajectory tied to the same world
+// seed, season and ownership keys as the rest of that career.
+const simulatedSquads = new Map<string, ProjectedPlayer[]>();
+export function frenchDivisionSquad(era: string, seed: number, clubs: readonly string[], club: string, years: number, expansion = false) {
+  return divisionSquad(era, seed, clubs, club, years, expansion, 'france');
+}
+
+export function englishDivisionSquad(era: string, seed: number, clubs: readonly string[], club: string, years: number) {
+  return divisionSquad(era, seed, clubs, club, years, false, 'england');
+}
+
+// Generated lower-division squads stay anchored to their opening tier even
+// after promotion. Never re-roll a player's identity on a change of division.
+export function projectLowerEnglishSide(seed: number, clubs: readonly string[], club: string, years: number, tier: 3 | 4 | 5, intake?: number) {
+  // Keep a manager's edits out of the projection cache and other careers.
+  return divisionSquad('era2020', seed, clubs, club, years, false, 'england', tier, intake).map(p => ({ ...p }));
+}
+
+export function italianDivisionSquad(seed: number, clubs: readonly string[], club: string, years: number,
+  entrant: boolean, registrations: () => ProjectedPlayer[], intake?: number) {
+  return divisionSquad('era2010', seed, clubs, club, years, entrant, 'italy', undefined, intake, registrations);
+}
+
+function divisionSquad(era: string, seed: number, clubs: readonly string[], club: string, years: number, expansion: boolean,
+  country: 'england' | 'france' | 'italy', lowerTier?: 3 | 4 | 5, intake?: number,
+  registrations?: () => ProjectedPlayer[]) {
+  const pool = lowerTier ? country + lowerTier : country;
+  const key = [pool, era, seed, club, years, intake ?? expansion].join('|');
+  const cached = simulatedSquads.get(key);
+  if (cached) return cached;
+  const positions: Position[] = ['GK', 'RB', 'CB', 'CB', 'LB', 'CDM', 'CM', 'CAM', 'RW', 'LW', 'ST',
+    'GK', 'GK', 'RB', 'CB', 'CB', 'LB', 'CDM', 'CM', 'CAM', 'RW', 'LW', 'ST', 'ST'];
+  const source = [pool, era, seed, club].join('|');
+  // Let neighbouring tiers overlap. Keep the existing Championship range.
+  const floor = lowerTier ? 63 - (lowerTier - 2) * 4 : expansion ? 59 : 63;
+  const level = rndInt(source, floor, floor + 6);
+  const label = !intake ? '' : intake === 2022 ? ' NL' : ' NL' + String(intake).slice(-2);
+  const suffix = lowerTier ? ' (Simulated' + label + ')'
+    : country === 'england' ? ' (EFL)' : country === 'italy' ? ' (Simulated)' : expansion ? ' (Academy)' : ' (Sim)';
+  const names = new Set<string>();
+  const nameFor = (token: string, slot: number) => {
+    // Full names feed squad exclusion, player identity and scorer selection.
+    const name = historicalAcademyName(clubs, club, slot % 16, source + '|' + token, names, names, suffix);
+    names.add(name);
+    // New Prima clubs use a separate set of names. An initial keeps them
+    // distinct from established Serie B players without reseeding those
+    // squads and changing the opening season's budgets or results.
+    if (country === 'italy' && intake === 2012) {
+      const initial = String.fromCharCode(65 + hash32(source + '|' + token) % 26);
+      return name.replace(' ', ' ' + initial + '. ');
+    }
+    return name;
+  };
+  const opening = positions.map((p, index): ProjectedPlayer => {
+    const id = source + '|' + index;
+    const n = nameFor(id, index);
+    const a = rndInt(id + '|age', index < 11 ? 22 : 18, index < 11 ? 31 : 27);
+    const r = level + rndInt(id + '|rating', -3, 3) - (index < 11 ? 0 : 4);
+    const anchor = levelForShown(era, r, a);
+    const v = Math.max(0.2, Math.round(bakedValueForRating(eraBakeRating(era, anchor)) * 10) / 10);
+    return { n, p, a, r, v, g: true, anchor, since: 0,
+      worldRosterKey: JSON.stringify([era, club, n, p, eraById(era).startYear - a, 0]) };
+  });
+  // An Italian side may have fewer than 24 known registrations after
+  // returning loans. Keep those identities and fill only the vacant roles.
+  if (registrations) {
+    const held = registrations();
+    for (const p of held) {
+      const index = opening.findIndex(slot => slot.g && slot.p === p.p);
+      if (index === -1) opening.push(p);
+      else opening[index] = p;
+    }
+  }
+  const rows = projectClub(club, opening, years, seed, era, opening, nameFor);
+  if (simulatedSquads.size >= 144) simulatedSquads.delete(simulatedSquads.keys().next().value!);
+  simulatedSquads.set(key, rows);
+  return rows;
 }
 
 const ASIAN_MODEL_CLUBS = [
@@ -969,8 +1089,8 @@ export function asianSquadRoster(club: string, years: number, worldSeed?: number
 }
 
 /** The projected roster for one club, or an empty list if it is not in the data. */
-export function projectedRoster(club: string, yearsOn: number, eraId: string = 'now', worldSeed?: number): ProjectedPlayer[] {
-  return projectedWorldFor(eraId, yearsOn, worldSeed)[club] ?? [];
+export function projectedRoster(club: string, yearsOn: number, eraId: string = 'now', worldSeed?: number, rev?: Revision): ProjectedPlayer[] {
+  return projectedWorldFor(eraId, yearsOn, worldSeed, rev)[club] ?? [];
 }
 
 function projectionIdentity(player: ProjectedPlayer, yearsOn: number): string {
@@ -998,10 +1118,11 @@ const SEASON_FORECASTS = new WeakMap<ProjectedPlayer[], { next: ProjectedPlayer[
 /** Spend the next projected rating change across this season while keeping today's squad and ages. */
 export function projectedRosterAtProgress(
   club: string, yearsOn: number, eraId: string, worldSeed: number | undefined, progress: number, includeForecast = false, asianModel = false,
+  rev?: Revision,
 ): ProjectedPlayer[] {
-  const opening = asianModel ? asianSquadRoster(club, yearsOn, worldSeed) : projectedRoster(club, yearsOn, eraId, worldSeed);
+  const opening = asianModel ? asianSquadRoster(club, yearsOn, worldSeed) : projectedRoster(club, yearsOn, eraId, worldSeed, rev);
   if (!Number.isFinite(progress) || progress <= 0 && !includeForecast || !opening.length) return opening;
-  const next = asianModel ? asianSquadRoster(club, yearsOn + 1, worldSeed) : projectedRoster(club, yearsOn + 1, eraId, worldSeed);
+  const next = asianModel ? asianSquadRoster(club, yearsOn + 1, worldSeed) : projectedRoster(club, yearsOn + 1, eraId, worldSeed, rev);
   let schedule = SEASON_FORECASTS.get(opening);
   if (schedule?.next !== next) {
     const counts = new Map<string, number>();
@@ -1038,8 +1159,8 @@ export function projectedRosterAtProgress(
 }
 
 /** Best XI average of a projected roster. Null when there is no data at all. */
-export function projectedXIAvg(club: string, yearsOn: number, eraId: string = 'now', worldSeed?: number): number | null {
-  return bestElevenAvg(projectedRoster(club, yearsOn, eraId, worldSeed));
+export function projectedXIAvg(club: string, yearsOn: number, eraId: string = 'now', worldSeed?: number, rev?: Revision): number | null {
+  return bestElevenAvg(projectedRoster(club, yearsOn, eraId, worldSeed, rev));
 }
 
 /* Release AZ fix pass 3 (the lead's ruling of 2026-10-12): the manager's own club reads the base's projection,
@@ -1048,13 +1169,13 @@ export function projectedXIAvg(club: string, yearsOn: number, eraId: string = 'n
    this takes the one club alone when that world is not already built. projectClub is the world's own per club
    step, so the list is the one projectedRoster gives (src/lib/clubManagerOwnClubLevel.test.ts holds the two). */
 const CLUB_CACHE = new Map<string, ProjectedPlayer[]>();
-export function projectedClubRoster(club: string, yearsOn: number, eraId: string = 'now'): ProjectedPlayer[] {
-  const { y, trajectoryEra, seed, key } = worldKeyOf(eraId, yearsOn);
+export function projectedClubRoster(club: string, yearsOn: number, eraId: string = 'now', rev?: Revision): ProjectedPlayer[] {
+  const { y, trajectoryEra, seed, key } = worldKeyOf(eraId, yearsOn, undefined, rev);
   const world = WORLD_CACHE.get(key);
   if (world) return world[club] ?? [];
   let roster = CLUB_CACHE.get(`${key}|${club}`);
   if (!roster) {
-    const baked = eraRosters(eraId)[club];
+    const baked = eraRosters(eraId, rev)[club];
     roster = baked ? projectClub(club, baked, y, seed, trajectoryEra) : [];
     CLUB_CACHE.set(`${key}|${club}`, roster);
   }
@@ -1062,8 +1183,8 @@ export function projectedClubRoster(club: string, yearsOn: number, eraId: string
 }
 
 /** projectedXIAvg of one club, through projectedClubRoster. */
-export function projectedClubXIAvg(club: string, yearsOn: number, eraId: string = 'now'): number | null {
-  return bestElevenAvg(projectedClubRoster(club, yearsOn, eraId));
+export function projectedClubXIAvg(club: string, yearsOn: number, eraId: string = 'now', rev?: Revision): number | null {
+  return bestElevenAvg(projectedClubRoster(club, yearsOn, eraId, rev));
 }
 
 function bestElevenAvg(roster: readonly ProjectedPlayer[]): number | null {
@@ -1161,8 +1282,8 @@ const ERA_HONESTY = {
   now: () => 'Real data: every real player has his real name, age and value as of August 2026. Thin squads are padded with made up youth players and say so.',
   era2020: () => `Real data. ${eraPlayersPhrase('era2020')} with their real 2020 ages and values, all 98 clubs of the 2020-21 Premier League, La Liga, Serie A, Bundesliga and Ligue 1, a season played mostly in empty stadiums. Spain, Italy, Germany and France let a side make five changes in three stoppages that year while the Premier League stayed at three, and the matches here follow the same rule. Summer 2020 moves are made where a dated record shows them and the next season's data agrees. A man who left for a club the data can't confirm is left out rather than guessed, and a mover no record covered still sits at his old club. Thin squads are padded with made up youth players and say so.`,
   era2015: () => `Real data. ${eraPlayersPhrase('era2015')} with their real 2015 ages and values, all 98 clubs of the 2015-16 Premier League, La Liga, Serie A, Bundesliga and Ligue 1. Thin squads are padded with made up youth players and say so.`,
-  era2010: () => `Real data. ${eraPlayersPhrase('era2010')} with their real 2010 ages and values, all 98 clubs of the 2010-11 Premier League, La Liga, Serie A, Bundesliga and Ligue 1. Thin squads are padded with made up youth players and say so.`,
-  era2005: () => `Real data. ${eraPlayersPhrase('era2005')} with their real 2005 ages and values, all 98 clubs of the 2005-06 Premier League, La Liga, Serie A, Bundesliga and Ligue 1. Thin squads are padded with made up youth players and say so.`,
+  era2010: () => `Real data. ${eraPlayersPhrase('era2010')} in the original data for all 98 clubs of the 2010-11 Premier League, La Liga, Serie A, Bundesliga and Ligue 1. Some prices are estimates. Check the squad before you pick a club. Youth players fill gaps.`,
+  era2005: () => `Real data. ${eraPlayersPhrase('era2005')} in the original data for all 98 clubs of the 2005-06 Premier League, La Liga, Serie A, Bundesliga and Ligue 1. New 2005 starts correct three transfers and add nine defenders, seven with estimated values. Youth players fill gaps.`,
 };
 
 export const CM_ERAS: CMEra[] = CM_ERA_CARDS.map(card => ({

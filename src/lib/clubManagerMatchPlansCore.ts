@@ -2,6 +2,7 @@ import {
   DEFAULT_ERA_ID, FORMATIONS, MENTALITIES, SET_PIECE_KEYS, SHOOTOUT_MAX_ORDER,
   slotDuty, dutyOptions, eligibleForSetPiece, shootoutOrderOf,
 } from '@/lib/clubManager';
+import { cleanKickOrders } from '@/lib/clubManagerKickOrders';
 import type { CareerState, Duty, Mentality, SetPieces } from '@/lib/clubManager';
 import { BALANCED, INSTRUCTION_KEYS, isBalanced, readInstructions, type TeamInstructions } from '@/lib/clubManagerTacticsCore';
 import { readCustomShape, type CustomShape } from '@/lib/clubManagerPositions';
@@ -100,11 +101,26 @@ export function canEditMatchPlans(career: CareerState): boolean {
 
 /** These are assignments, not copies of players. A departed taker returns to the existing automatic rule. */
 function currentSetPieces(career: CareerState, source: SetPieces | undefined): SetPieces {
-  return Object.fromEntries(SET_PIECE_KEYS.map(key => {
+  const sp = Object.fromEntries(SET_PIECE_KEYS.map(key => {
     const id = source?.[key] ?? null;
     const p = career.squad.find(player => player.id === id);
     return [key, p && eligibleForSetPiece(p, key) ? id : null];
   })) as unknown as SetPieces;
+  if (source?.kickOrders) {
+    sp.kickOrders = source.kickOrders;
+    cleanKickOrders(sp, career.squad);
+  }
+  return sp;
+}
+
+/** Change only this club's label, even when the current lineup has changed since the plan was saved. */
+export function renameMatchPlan(career: CareerState, slot: number, name: string): CareerState {
+  if (career.retired || career.pendingSummary || !canEditMatchPlans(career) || !career.matchPlans || typeof name !== 'string') return career;
+  const label = name.trim();
+  if (!label || label.length > MATCH_PLAN_NAME_LIMIT || /[\r\n]/.test(label)) return career;
+  const target = matchPlansOf(career).find(plan => plan.slot === slot);
+  if (!target || target.name === label) return career;
+  return { ...career, matchPlans: career.matchPlans.map(plan => plan === target ? { ...plan, name: label } : plan) };
 }
 
 export function saveMatchPlan(career: CareerState, slot: number, name: string): CareerState {

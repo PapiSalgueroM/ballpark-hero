@@ -6,6 +6,7 @@ import {
   getCareerTotals, initCareer, playedLeagueChampionsLeagueEntry, readCareerPlayedLeague, readContinentalFinalKick,
   readPendingContinentalFinal, readPendingPlayedLeague, repairCareer, resolvePendingContinentalFinal, simulateUCL, stayAtClub, type CareerState,
 } from '@/lib/soccerCareerEngine';
+import { readProvisional } from '@/lib/soccerProvisionalSquad';
 import { previewContinentalFinal } from '@/lib/soccerCareerContinentalShootout';
 import { clubCupEntry, currentCupClub } from '@/lib/soccerCareerCupEntry';
 import { pressRoomView } from '@/lib/soccerCareerPress';
@@ -75,6 +76,26 @@ beforeAll(() => {
 });
 
 const playToFinal = () => seeded(finalSeed, () => advanceProSeason(reload(opening), clubs, true, false, true)).result;
+
+it('retains the earlier England squad through a saved European final and the 2032 summer', () => {
+  const annual = seeded(finalSeed, () => advanceProSeason(reload(opening), clubs)).result;
+  const next = stayAtArsenal(annual, finalSeed + 2);
+  const held = seeded(298, () => advanceProSeason(reload(next), clubs, true, false, true)).result;
+  expect(held.phase).toBe('continental_final');
+  const early = held.pendingContinentalFinal!.draft.provisional!;
+  expect(early).toMatchObject({ v: 1, nation: 'England', year: 2032, position: 'ST', selection: { myRank: 6 } });
+  const finish = (state: CareerState) => seeded(301, () =>
+    resolvePendingContinentalFinal(state, clubs, readPendingContinentalFinal(state)!.id, 'fast'));
+  const direct = finish(held);
+  const saved = finish(reload(held));
+  expect(saved.tape).toEqual(direct.tape);
+  expect(JSON.stringify(saved.result)).toBe(JSON.stringify(direct.result));
+  const summary = reload(dismissNewspaper(saved.result));
+  expect(summary.phase).toBe('season_summary');
+  expect(summary.pendingTournament?.provisional).toEqual(early);
+  expect(readProvisional(summary.pendingTournament)?.call).toEqual(early.selection);
+  expect(summary.lastTournament?.provisional).toBeUndefined();
+});
 
 it('resumes the keeper decision from a saved career and carries its receipt through season review', () => {
   const rating = 76;

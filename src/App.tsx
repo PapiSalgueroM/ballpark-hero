@@ -15,6 +15,7 @@ import { Header } from "@/components/layout/Header";
 import { SiteMenu } from "@/components/layout/SiteMenu";
 import { SiteMenuProvider } from "@/components/layout/SiteMenuHost";
 import { UpdateNudge } from "@/components/layout/UpdateNudge";
+import { GameJump } from "@/components/game/GameJump";
 import { Footer } from "@/components/game/Footer";
 import { normalizeRoutePath } from "@/lib/routePath";
 const LiveTicker = lazy(() => import("@/components/layout/LiveTicker").catch(() => ({ default: () => null })));
@@ -345,10 +346,11 @@ export const ScrollToTop = () => {
         window.removeEventListener('popstate', cancel);
       };
     }
-    // New navigations (clicking into a game) start at the top of the page.
-    // On POP (browser Back/Forward) we leave scroll alone so the player returns
-    // to the exact spot they left.
-    if (navigationType !== "POP") {
+    // Native restoration is disabled. Back/Forward into a different game
+    // would otherwise inherit the scroll offset of the page we just left.
+    // Leave same-page history and anchored returns to their own controls.
+    const enteringGame = previous[0] !== pathname && !window.location.hash && isGameRoute(pathname);
+    if (navigationType !== "POP" || enteringGame) {
       window.scrollTo(0, 0);
     }
   }, [pathname, navigationType]);
@@ -402,6 +404,7 @@ const AppContent = () => {
       <SiteMenu />
       <LiveTickerRail home={pathname === "/"} />
       {shouldShowHeader(pathname) && <Header />}
+      {gameRoute && <GameJump key={pathname} />}
       <RegionalAdNotice />
       {pathname === "/" && <CookieConsent inline compactInitial />}
       {/* Round 1142: one line, game routes only, and only in a browser that

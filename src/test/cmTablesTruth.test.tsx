@@ -20,6 +20,7 @@
      6 nothing drawn reads undefined, NaN, [object Object] or Infinity */
 import fs from 'node:fs';
 import path from 'node:path';
+import { setImmediate as yieldTurn } from 'node:timers/promises';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { ContractsCard } from '@/components/club-manager/ContractsCard';
@@ -105,7 +106,12 @@ beforeAll(async () => {
   await ensureEraRosters('era2005');
   FLEET.forEach((name, i) => built.set(name, withSeed(1325 + i, BUILDERS[name])));
 }, 240000);
-afterEach(cleanup);
+afterEach(async () => {
+  cleanup();
+  // The 58 synchronous cases can run past Vitest's worker RPC deadline
+  // as a group. Let the worker receive progress acknowledgments between cases.
+  await yieldTurn();
+});
 
 /** A deep copy, so nothing a render does can reach the fleet. */
 const career = (name: string): CareerState => JSON.parse(JSON.stringify(built.get(name)));

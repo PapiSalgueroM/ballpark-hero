@@ -1,68 +1,10 @@
-import type { CareerState, ClubData, SeasonRecord } from './soccerCareerEngine';
+import type { CareerState } from './soccerCareerEngine';
 import { clubCupFor } from './soccerCareerContinental';
-import { clubKeyOf, PYRAMIDS, readLeagueWorldSeason } from './soccerCareerLeagueWorld';
-import { readCareerPlayedLeague } from './soccerCareerClubGoals';
-import { playedLeagueFinalOrder } from './soccerCareerPlayedLeague';
-import { savedClubCampaign } from './soccerSeasonCompetitions';
-import { verifiedContinentalFinalKick } from './soccerCareerContinentalShootout';
+import { isPlayedLeagueName, playedFormats } from './soccerCareerPlayedFormats';
+import { savedClubCampaign, readCareerPlayedLeague } from './soccerSeasonCompetitions';
 import { periodFor } from './uclFormatHistory';
-
-type Club = Pick<ClubData, 'name' | 'league' | 'tier' | 'country'>;
-type History = Pick<CareerState, 'seasons' | 'lastUCLResult'>;
-type Entry = {
-  status: 'in' | 'out' | 'draw';
-  reason: 'holders' | 'champions' | 'table' | 'absent' | 'tier' | 'draw' | 'unavailable';
-  rank?: number;
-  league?: string;
-};
-
-// Only the club that won this final carries the berth, even if the player
-// signs for the other finalist. Never infer a winner from a trophy count.
-function europeanWinner(history: History, row: SeasonRecord): string | undefined {
-  if (row.type !== 'playing' || typeof row.club !== 'string' || !row.club.trim()) return;
-  const run = savedClubCampaign(history, row);
-  if (run?.cup !== 'ucl' || run.qualified !== true || run.competition !== periodFor(row.year).name
-    || run.matches.filter(game => game.round === 'Final').length !== 1) return;
-  const final = run.matches.at(-1);
-  if (!final || final.round !== 'Final' || final.leg !== 1 || final.home !== false
-    || !final.opponent.trim() || final.opponent === 'Unknown FC' || clubKeyOf(final.opponent) === clubKeyOf(row.club)
-    || final.aggFor !== final.goalsFor || final.aggAgainst !== final.goalsAgainst
-    || final.won !== row.championsLeague || run.result !== (final.won ? 'Winner' : 'Final')) return;
-  if (final.decidedBy === 'penalties') {
-    const { pensFor: scored, pensAgainst: conceded } = final;
-    if (final.goalsFor !== final.goalsAgainst || scored === undefined || conceded === undefined
-      || !Number.isSafeInteger(scored) || !Number.isSafeInteger(conceded) || Math.min(scored, conceded) < 0
-      || scored === conceded || final.won !== (scored > conceded)
-      || (run.finalKick !== undefined && !verifiedContinentalFinalKick(run, row.year, row.club))) return;
-  } else if ((final.decidedBy !== 'aggregate' && final.decidedBy !== 'extraTime')
-    || final.goalsFor === final.goalsAgainst || final.won !== (final.goalsFor > final.goalsAgainst)) return;
-  return final.won ? row.club : final.opponent;
-}
-
-function europeanEntry(history: History, year: number, club: Club): Entry | undefined {
-  const prior = history.seasons.at(-1);
-  if (!prior || prior.year !== year - 1 || prior.type !== 'playing'
-    || typeof prior.club !== 'string' || typeof club.name !== 'string' || !club.name.trim()) return;
-  const own = clubKeyOf(club.name);
-  const winner = europeanWinner(history, prior);
-  if (winner && clubKeyOf(winner) === own) return { status: 'in', reason: 'holders' };
-  if (prior.playedLeague) {
-    const league = readCareerPlayedLeague(prior);
-    const order = league?.league === 'Premier League' && playedLeagueFinalOrder(league);
-    if (!order) return;
-    const index = order.findIndex(name => clubKeyOf(name) === own);
-    if (index >= 0) return { status: index < 4 ? 'in' : 'out', reason: 'table', rank: index + 1 };
-    if (club.league === 'Premier League' || club.league === 'Championship') return { status: 'out', reason: 'absent' };
-    return;
-  }
-  // The quick annual simulation stores the champion but no complete
-  // finishing order. Member order must never be interpreted as a table.
-  const world = readLeagueWorldSeason(prior);
-  if (world && PYRAMIDS.some(pair => pair.upper === world.league) && clubKeyOf(world.champion) === own
-    && (clubKeyOf(prior.club) !== own || (prior.leagueTitle === true && prior.leagueFinish === 1))) {
-    return { status: 'in', reason: 'champions', league: world.league };
-  }
-}
+import { callLeaguePath, singleFrenchTie, type PathCall } from './soccerEuropeanQualifying';
+import { europeanEntry, type Club, type Entry, type History } from './soccerCareerCupRules';
 
 export function currentCupClub(career: CareerState): Club {
   return { name: career.currentClub, country: career.currentClubCountry, tier: career.currentClubTier, league: career.currentLeague };
@@ -76,10 +18,18 @@ export function clubCupEntry(history: History, year: number, club: Club) {
   let entry: Entry;
   if (!cup) entry = { status: 'out', reason: 'unavailable' };
   else {
-    const earned = cup.cup === 'ucl' ? europeanEntry(history, year, club) : undefined;
+    const earned = cup.cup === 'ucl' ? europeanEntry(history, year, club, { savedClubCampaign, readCareerPlayedLeague }) : undefined;
     entry = earned ?? (club.tier > 2 ? { status: 'out', reason: 'tier' } : { status: 'draw', reason: 'draw' });
   }
   return { ...entry, cup, competition };
+}
+
+export function playCareerQualifier(state: CareerState, index: number, call: PathCall): CareerState {
+  if (state.phase !== 'playing' || state.retired || (state.prisonSeasons ?? 0) > 0 || (state.matchFixBanned ?? 0) > 1) return state;
+  const year = (state.seasons.at(-1)?.year ?? 0) + 1;
+  const { path } = clubCupEntry(state, year, currentCupClub(state));
+  const next = path && callLeaguePath(path, index, call);
+  return next ? { ...state, qualifyingPath: next } : state;
 }
 
 export function canEnterEuropeanCup(career: CareerState, year: number): boolean {
@@ -89,16 +39,36 @@ export function canEnterEuropeanCup(career: CareerState, year: number): boolean 
 
 export function playedLeagueChampionsLeagueEntry(state: CareerState, year: number): boolean | null {
   if (!state.seasons.at(-1)?.playedLeague) return null;
-  const entry = europeanEntry(state, year, currentCupClub(state));
+  const entry = europeanEntry(state, year, currentCupClub(state), { savedClubCampaign, readCareerPlayedLeague });
   return entry ? entry.status === 'in' : null;
 }
 
 export function entryReason(entry: Entry, tier: number) {
   switch (entry.reason) {
+    case 'opening': return entry.status === 'draw' ? 'Your club has a qualifier. It plays out at kickoff.'
+      : entry.status === 'in' ? 'This club qualified before your first pro season.'
+      : 'This club missed out before your first pro season.';
     case 'holders': return 'Defending champions';
+    case 'vacancy': return `Ligue 1 finish · ${entry.rank} · Top three go straight in. The Europa League winners already qualified in their league that year.`;
+    case 'europa': return 'Historical Europa League winner’s place';
+    case 'qualifying': return entry.path?.german || entry.path?.spanish || (entry.path && singleFrenchTie(entry.path))
+      ? entry.status === 'in' ? 'Won your qualifying tie' : entry.status === 'out' ? 'Knocked out in qualifying'
+        : `${entry.league} finish · ${entry.rank} · One qualifying tie to reach the groups`
+      : entry.path?.frenchDirect ? entry.status === 'in' ? 'You’re in the league phase'
+        : entry.status === 'out' ? 'Knocked out in qualifying' : 'Fourth in Ligue 1 · Win two ties to reach the league phase'
+      : entry.status === 'in' ? 'Won both qualifying ties'
+      : entry.status === 'out' ? 'Knocked out in qualifying' : 'Third in Ligue 1 · Two qualifying ties to reach the groups';
+    case 'direct': return `${entry.league} finish · ${entry.rank} · ${entry.league === 'Ligue 1' ? (entry.places === 4 ? 'Top three go straight in' : 'Top two go straight in') : 'Top four go straight in'}`;
     case 'champions': return `${entry.league} champions`;
-    case 'table': return `Premier League finish · ${entry.rank} of 20 · Top four qualify`;
-    case 'absent': return 'Outside the previous Premier League field';
+    case 'table': {
+      const league = isPlayedLeagueName(entry.league) ? entry.league : 'Premier League';
+      const { clubs, qualifiedPlaces } = playedFormats[league];
+      const rule = entry.status === 'draw' ? 'Qualifying round simulated at kickoff'
+        : entry.places ? `Top ${entry.places} earn a place in qualifying or the main draw`
+          : qualifiedPlaces === 4 ? 'Top four qualify' : qualifiedPlaces === 3 ? 'Top three qualify' : 'No direct places';
+      return `${league} finish · ${entry.rank} of ${entry.fieldSize ?? clubs} · ${rule}`;
+    }
+    case 'absent': return `Outside the previous ${entry.league ?? 'Premier League'} field`;
     case 'tier': return `Tier ${tier} · No automatic place or qualifying draw`;
     case 'draw': return `Tier ${tier} · Qualification simulated during the season`;
     case 'unavailable': return 'No competition is simulated here this season';

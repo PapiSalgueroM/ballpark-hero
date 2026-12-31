@@ -205,7 +205,7 @@ function FixtureList({ model, played, current, short, cupSeen = new Set<string>(
       {visibleCupGames(model.calendar?.games ?? [], cupSeen).filter(cup => cup.afterLeague === 0).map(cup => <li key={cup.id} data-fixture-cup={cup.id} data-cup-after-league={0} aria-current={cupCurrent === cup.id ? 'true' : undefined} className={`rounded-lg border border-sky-500/30 px-2 py-1 text-xs ${cupCurrent === cup.id ? 'bg-primary/15 ring-1 ring-primary/40' : ''}`}>
         <button type="button" className="min-h-11 w-full min-w-0 text-left" onClick={() => model.calendar?.onCompetition(cup.competition)}>
           <span className="block font-bold text-sky-400">{cup.name} · {cup.match.round}</span>
-          <span className="block text-muted-foreground">Before league game 1</span>
+          <span className="block text-muted-foreground">{cup.dateLabel && cup.dateLabel + ' · '}Before league game 1</span>
           <span className="block break-words" data-fixture-cup-opponent>{cup.match.opponent ?? 'Opponents not recorded'}</span>
           {cupSeen.has(cup.id) && <span className="block font-bold tabular-nums" data-fixture-cup-result>{cup.match.goalsFor === null || cup.match.goalsAgainst === null ? cup.match.result ?? 'Score not recorded' : `${cup.match.goalsFor}-${cup.match.goalsAgainst}`}</span>}
         </button>
@@ -232,6 +232,7 @@ function FixtureList({ model, played, current, short, cupSeen = new Set<string>(
           </li>{visibleCupGames(model.calendar?.games ?? [], cupSeen).filter(cup => cup.afterLeague === g.md).map(cup => <li key={cup.id} data-fixture-cup={cup.id} data-cup-after-league={cup.afterLeague} aria-current={cupCurrent === cup.id ? 'true' : undefined} className={`rounded-lg border border-sky-500/30 px-2 py-1 text-xs ${cupCurrent === cup.id ? 'bg-primary/15 ring-1 ring-primary/40' : ''}`}>
             <button type="button" className="min-h-11 w-full min-w-0 text-left" onClick={() => model.calendar?.onCompetition(cup.competition)}>
               <span className="block font-bold text-sky-400">{cup.name} · {cup.match.round}</span>
+              {cup.dateLabel && <span className="block text-muted-foreground">{cup.dateLabel}</span>}
               <span className="block break-words" data-fixture-cup-opponent>{cup.match.opponent ?? 'Opponents not recorded'}</span>
               {cupSeen.has(cup.id) && <span className="block font-bold tabular-nums" data-fixture-cup-result>{cup.match.goalsFor === null || cup.match.goalsAgainst === null ? cup.match.result ?? 'Score not recorded' : `${cup.match.goalsFor}-${cup.match.goalsAgainst}`}</span>}
             </button>
@@ -653,7 +654,7 @@ export function SeasonCentre({ model, exitLabel, onClose, resume, onProgress, na
       const match = cup.match;
       return <div className="space-y-3" data-centre-calendar-cup={cup.id} data-cup-revealed={stage.revealed ? 'true' : 'false'}>
         <h3 className="text-sm font-black">{cup.name} · {match.round}</h3>
-        <p className="text-xs text-muted-foreground">{cup.afterLeague === 0 ? "Before league game 1." : `After league game ${cup.afterLeague}.`} {cup.afterLeague === 0 && match.neutral ? "Your saved neutral opener." : cup.afterLeague === 0 && cup.competition === "german-supercup" ? "Your saved Supercup opener." : model.calendar?.note}</p>
+        <p className="text-xs text-muted-foreground">{cup.afterLeague === 0 ? "Before league game 1." : `After league game ${cup.afterLeague}.`} {cup.dateLabel ?? (cup.afterLeague === 0 && match.neutral ? "Your saved neutral opener." : cup.afterLeague === 0 && cup.competition === "german-supercup" ? "Your saved Supercup opener." : model.calendar?.note)}</p>
         <DevelopmentOverallLine report={cup.development ?? null} unit="game" />
         <div className="rounded-xl bg-muted/30 p-4 text-center">
           <p className="font-bold" data-calendar-cup-opponent>{model.header.club} vs {match.opponent ?? 'Opponents not recorded'}</p>

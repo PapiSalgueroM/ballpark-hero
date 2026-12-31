@@ -15,6 +15,7 @@ import type { ConcessionTier, FinanceProjection, ProjectionLine, ShirtSalesLedge
 import { currencySymbol } from '@/lib/clubManagerStart';
 import { formatNumber } from '@/lib/formatNumber';
 import { AppearanceFeeLedger } from './AppearanceFeeCard';
+import { SellOnLedger } from './SellOnLedger';
 import { TransferInstalmentLedger } from './TransferInstalmentLedger';
 import { FinancialHearing } from './FinancialHearing';
 import { BoardFunding } from './BoardFunding';
@@ -102,6 +103,7 @@ export function FinancesScreen({ career: c, onCommit, onTickets, onConcessions, 
      hub's Finances tile reads too, so the tile and this desk cannot
      disagree. The cover row sums the running costs the board pays, each
      spend line counted by its own kitty flag, never by its id. */
+  const received = p.income.find(line => line.id === 'sellOnIncome');
   const kitty = kittyChange(p);
   const cover = (pick: 'actual' | 'projected') => Math.round(p.spend.filter(l => l.kitty === false).reduce((n, l) => n + l[pick], 0) * 100) / 100;
   const k = { coverActual: cover('actual'), coverProjected: cover('projected'), kittyActual: kitty.actual, kittyProjected: kitty.projected };
@@ -148,6 +150,11 @@ export function FinancesScreen({ career: c, onCommit, onTickets, onConcessions, 
               <td className="py-0.5 text-right tabular-nums whitespace-nowrap text-muted-foreground">{signed(k.coverActual)}</td>
               <td className="py-0.5 pl-2 text-right tabular-nums whitespace-nowrap text-muted-foreground">{signed(k.coverProjected)}</td>
             </tr>
+            {received && <tr className="text-muted-foreground">
+              <td className="py-0.5">Sell-ons outside your budget</td>
+              <td className="py-0.5 text-right tabular-nums">{signed(-received.actual)}</td>
+              <td className="py-0.5 pl-2 text-right tabular-nums">{signed(-received.projected)}</td>
+            </tr>}
             <tr className="border-t border-border" data-projection-total="kitty">
               <td className="py-0.5 font-bold text-foreground">{incompleteIncome ? 'Kitty change (known rows)' : 'Kitty change'}</td>
               <td className={cn('py-0.5 text-right tabular-nums whitespace-nowrap', k.kittyActual < 0 ? 'text-red-400' : 'text-emerald-400')}>{signed(k.kittyActual)}</td>
@@ -156,13 +163,15 @@ export function FinancesScreen({ career: c, onCommit, onTickets, onConcessions, 
           </tbody>
         </table>
         <p className="text-xs text-muted-foreground mt-1.5">
-          Tickets, food, paid net shirt sales, the sponsor, deals, the builders, staff fees and extra wage room move the transfer kitty ({money(c.budget)} now). Wages and travel are the club's running costs: the board covers them and holds you to the wage ceiling on the contracts desk, so they never leave the kitty, and the kitty change adds them back. Not counted above, and they move the kitty too: a ground expansion, the academy, scout trips, promoted prospects, contract renewals, role settlements, loan recalls and broken loans, fines, the board's top ups and the decisions desk. {p.caveat}
+          You have {fmtWageAmount(c.budget)} left to spend. The board covers wages and team travel. Recorded scout trips, academy upgrades and U21 fees come out of your transfer budget. So do signing fees when you promote players.
+          {' '}Older saves may leave out past academy costs. Ground expansion, renewals, role settlements, loan recalls, broken loans, fines, board top ups and decisions can also change your budget outside this table. {p.caveat}
           {p.possibleBonus > 0 && c.sponsor?.bonusFor ? ` A ${money(p.possibleBonus)} sponsor bonus pays at the summer for ${BONUS_FOR[c.sponsor.bonusFor]}, not counted until it is earned.` : ''}
         </p>
       </div>
 
       <AppearanceFeeLedger career={c} />
       <TransferInstalmentLedger career={c} />
+      <SellOnLedger career={c} />
       {onCommit && <BoardFunding career={c} commit={onCommit} />}
       <SummerBudgetForecast career={c} />
       {onCommit && <FinancialHearing career={c} commit={onCommit} />}

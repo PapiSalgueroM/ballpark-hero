@@ -59,11 +59,58 @@ afterEach(() => {
 });
 
 describe('Club Manager portable files', () => {
+  it('exports all 25 seasons for the previous reader and leaves the original compact save intact', async () => {
+    const history = Array.from({ length: 25 }, (_, index) => ({
+      season: index + 1, club: 'Everton', position: 3, points: 74, trophies: ['FA Cup'],
+      note: 'Extra details from that year', scorers: [{ name: 'Academy graduate', goals: 10 + index }],
+    }));
+    const raw = packCareerPairs({ ...startCareer('Everton'), season: 26, history,
+      pairResults: { premier: { 'Everton|Liverpool': [2, 1] } } })!;
+    localStorage.setItem(parkedKey(3), raw);
+    const stored = JSON.parse(raw);
+    expect(stored.saveVersion).toBe('parked-pairs-2');
+    const blob = clubManagerDownload(raw, 'portable')!;
+    const payload = JSON.parse(await blobText(blob));
+    const old = JSON.parse(payload.save);
+    expect(old.saveVersion).toBe('parked-pairs-1');
+    expect(old.history).toEqual(history);
+    expect(old.historySignature).toBeUndefined();
+    expect(payload.proof.history).toBeUndefined();
+    expect(old.pairResults).toBe(stored.pairResults);
+    expect(old.pairSignature).toBe(stored.pairSignature);
+    expect(packedReader.restoreParkedCareer(old)).toEqual(packedReader.restoreParkedCareer(stored));
+    expect(await readClubManagerFile(file(blob))).toMatchObject({ kind: 'ready', raw: payload.save });
+    expect(clubManagerDownload(JSON.stringify({ ...stored, historySignature: -1 }), 'portable')).toBeNull();
+    expect(storage()).toEqual({ [parkedKey(3)]: raw });
+  });
+
+  it('requires the complete history proof before opening a long career and preserves its history on import', async () => {
+    const history = Array.from({ length: 25 }, (_, i) => ({
+      season: i + 1, club: 'Everton', position: 2, points: 78, trophies: ['FA Cup'], futureNote: 'Keep all of this season',
+    }));
+    const raw = packCareerPairs({ ...startCareer('Everton'), season: 26, history, pairResults: {} })!;
+    const blob = clubManagerDownload(raw)!;
+    const document = JSON.parse(await blobText(blob));
+    expect(document.proof.history).toBe(JSON.stringify(history));
+    const loaded = vi.spyOn(packedReader, 'restoreParkedCareer');
+    for (const historyProof of [undefined, '[]', document.proof.history + ' ']) {
+      const bad = { ...document, proof: { ...document.proof, history: historyProof } };
+      expect(await readClubManagerFile(file(JSON.stringify(bad)))).toEqual({ kind: 'invalid' });
+    }
+    expect(loaded).not.toHaveBeenCalled();
+    expect(storage()).toEqual({});
+    expect(await importClubManagerSave(localStorage, choose(2), await packedFile(raw))).toBe('imported');
+    expect(switchSlot(2)).toBe(true);
+    expect(loadCareer()?.history).toEqual(history);
+    expect(loadCareer()?.importedFromFile).toBe(true);
+  });
+
   it('downloads and reads the exact archived plain and packed JSON bytes', async () => {
     for (const raw of [plain, packed()]) {
       const blob = clubManagerDownload(raw);
       expect(blob).toBeInstanceOf(Blob);
       const contents = await blobText(blob!);
+      expect(await blobText(clubManagerDownload(raw, 'portable')!)).toBe(contents);
       const document = JSON.parse(contents);
       expect(document).toMatchObject({ format, version: 1, save: raw });
       const result = await readClubManagerFile(file(contents));
@@ -77,7 +124,10 @@ describe('Club Manager portable files', () => {
     const original = JSON.parse(packed());
     const badScores = compressToUTF16('{"premier":{"Everton|Fixture Away":[-1,2]}}');
     const damaged = JSON.stringify({ ...original, pairResults: badScores, pairSignature: pairLedgerSignature(badScores) });
-    const tooLarge = new File([' '.repeat(16 * 1024 * 1024 + 1)], 'career.json');
+    // Same space bytes without running jsdom's Unicode conversion over
+    // sixteen million individual characters before it can check file.size.
+    const tooLarge = new File([new Uint8Array(16 * 1024 * 1024 + 1).fill(0x20)], 'career.json');
+    expect(tooLarge.size).toBe(16 * 1024 * 1024 + 1);
     for (const [sample, expected] of [
       [file(envelope(plain, 1, 'douknowball-soccer-career')), 'invalid'],
       [file(envelope(plain, 5)), 'unsupported'],

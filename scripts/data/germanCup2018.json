@@ -1,0 +1,32 @@
+{
+  "2018": [
+    {"round": 2, "games": 16, "dates": ["2018-10-30", "2018-10-31"], "afterLeague": 9, "exceptions": {}, "conflicts": []},
+    {"round": 3, "games": 8, "dates": ["2019-02-05", "2019-02-06"], "afterLeague": 20, "exceptions": {}, "conflicts": []},
+    {"round": 4, "games": 4, "dates": ["2019-04-02", "2019-04-03"], "afterLeague": 27, "exceptions": {}, "conflicts": []},
+    {"round": 5, "games": 2, "dates": ["2019-04-23", "2019-04-24"], "afterLeague": 30, "exceptions": {}, "conflicts": [["2019-04-22", "Wolfsburg", "Frankfurt"]]},
+    {"round": 6, "games": 1, "dates": ["2019-05-25"], "afterLeague": 34, "exceptions": {}, "conflicts": []}
+  ],
+  "2019": [
+    {"round": 2, "games": 16, "dates": ["2019-10-29", "2019-10-30"], "afterLeague": 9, "exceptions": {}, "conflicts": []},
+    {"round": 3, "games": 8, "dates": ["2020-02-04", "2020-02-05"], "afterLeague": 20, "exceptions": {}, "conflicts": []},
+    {"round": 4, "games": 4, "dates": ["2020-03-03", "2020-03-04"], "afterLeague": 24, "exceptions": {"Frankfurt": 23, "Gladbach": 23, "Koln": 23, "Werder Bremen": 23}, "conflicts": []},
+    {"round": 5, "games": 2, "dates": ["2020-06-09", "2020-06-10"], "afterLeague": 30, "exceptions": {}, "conflicts": []},
+    {"round": 6, "games": 1, "dates": ["2020-07-04"], "afterLeague": 34, "exceptions": {}, "conflicts": []}
+  ],
+  "2020": [
+    {"round": 2, "games": 14, "dates": ["2020-12-22", "2020-12-23"], "afterLeague": 13, "exceptions": {}, "conflicts": []},
+    {"round": 2, "games": 2, "dates": ["2021-01-12", "2021-01-13"], "afterLeague": 15, "exceptions": {}, "conflicts": [], "delayed": [["Leverkusen", "Frankfurt"], ["Holstein Kiel", "Bayern Munich"]]},
+    {"round": 3, "games": 8, "dates": ["2021-02-02", "2021-02-03"], "afterLeague": 19, "exceptions": {}, "conflicts": []},
+    {"round": 4, "games": 3, "dates": ["2021-03-02", "2021-03-03"], "afterLeague": 23, "exceptions": {"Arminia Bielefeld": 22, "Werder Bremen": 22}, "conflicts": []},
+    {"round": 4, "games": 1, "dates": ["2021-04-07"], "afterLeague": 27, "exceptions": {}, "conflicts": [], "delayed": [["Jahn Regensburg", "Werder Bremen"]]},
+    {"round": 5, "games": 2, "dates": ["2021-04-30", "2021-05-01"], "afterLeague": 31, "exceptions": {"Freiburg": 30, "Hertha Berlin": 28, "Mainz": 30, "Schalke 04": 30}, "conflicts": []},
+    {"round": 6, "games": 1, "dates": ["2021-05-13"], "afterLeague": 32, "exceptions": {}, "conflicts": [["2021-05-12", "Schalke 04", "Hertha Berlin"]]}
+  ],
+  "2021": [
+    {"round": 2, "games": 16, "dates": ["2021-10-26", "2021-10-27"], "afterLeague": 9, "exceptions": {}, "conflicts": []},
+    {"round": 3, "games": 8, "dates": ["2022-01-18", "2022-01-19"], "afterLeague": 19, "exceptions": {}, "conflicts": []},
+    {"round": 4, "games": 4, "dates": ["2022-03-01", "2022-03-02"], "afterLeague": 24, "exceptions": {}, "conflicts": []},
+    {"round": 5, "games": 2, "dates": ["2022-04-19", "2022-04-20"], "afterLeague": 30, "exceptions": {}, "conflicts": []},
+    {"round": 6, "games": 1, "dates": ["2022-05-21"], "afterLeague": 34, "exceptions": {}, "conflicts": []}
+  ]
+}

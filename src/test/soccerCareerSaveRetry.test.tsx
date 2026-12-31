@@ -15,7 +15,7 @@ vi.mock('@/lib/completions', async (original) => ({
 }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: null, profile: null, refreshProfile: vi.fn(), loading: false }) }));
 vi.mock('@/lib/badges', () => ({ getNewlyEarnedBadges: async () => [] }));
-vi.mock('sonner', () => ({ toast: Object.assign(() => undefined, { success: vi.fn(), error: vi.fn(), info: vi.fn(), message: vi.fn() }) }));
+vi.mock('sonner', () => ({ toast: Object.assign(() => undefined, { success: vi.fn(), error: vi.fn(), info: vi.fn(), message: vi.fn(), dismiss: vi.fn() }) }));
 vi.mock('@/integrations/supabase/client', () => {
   const chain = (): unknown => new Proxy(() => undefined, {
     get(_target, prop) {
@@ -205,6 +205,7 @@ describe('Soccer Career failed write recovery', () => {
   it('keeps repeated refused retries visible without replaying progress or repeating the toast', () => {
     const m = mount(nativeCareer(), true); clearReplayCounts();
     retry(m.view); retry(m.view); assertWarning(m.view);
+    expect(m.view.container.querySelector('[data-soccer-admitted]')).toBeNull();
     expect(m.attempts).toHaveLength(3); expect(new Set(m.attempts).size).toBe(1); expect(localStorage.getItem(KEY)).toBe(m.raw);
     expect(m.removes).not.toHaveBeenCalledWith(KEY); expect(localStorage.getItem(FENCE)).toBeNull(); expect(toast.error).toHaveBeenCalledTimes(1); noReplay(); expect(recordCompletion).not.toHaveBeenCalled();
   });
@@ -213,12 +214,17 @@ describe('Soccer Career failed write recovery', () => {
     const fenceBefore = localStorage.getItem(FENCE); expect(fenceBefore).not.toBeNull();
     const beforeTime = localStorage.getItem(soccerCareerReceiptKey(KEY));
     expect(readSoccerCareerReceipt(localStorage, KEY, oldBytes!).playedAt).toBeNull();
+    vi.mocked(toast.error).mockReturnValueOnce('training-save-warning');
     m.refuse(true); await bankSprint(m.view);
+    expect(toast.dismiss).not.toHaveBeenCalled();
     expect(localStorage.getItem(soccerCareerReceiptKey(KEY))).toBe(beforeTime); assertWarning(m.view); expect(localStorage.getItem(FENCE)).toBe(fenceBefore);
     expect(localStorage.getItem(KEY)).toBe(oldBytes); expect(JSON.parse(m.attempts[m.attempts.length - 1])).toEqual(expected);
     expect(expected.statBoostNextSeason.pace).toBe((before.statBoostNextSeason.pace || 0) + 2); const attempts = m.attempts.length;
+    expect(m.view.container.querySelector('[data-soccer-admitted]')).toBeNull();
     clearReplayCounts(); m.refuse(false); retry(m.view);
     expect(m.attempts).toHaveLength(attempts + 1); expect(read()).toEqual(expected); expect(warning(m.view)).toBeNull(); noReplay();
+    expect(m.view.container.querySelector('[data-soccer-admitted]')).toBeInTheDocument();
+    expect(toast.dismiss).toHaveBeenCalledExactlyOnceWith('training-save-warning');
     expect(recordCompletion).not.toHaveBeenCalled(); expect(m.removes).not.toHaveBeenCalledWith(KEY);
     m.view.unmount(); vi.restoreAllMocks(); vi.spyOn(Math, 'random').mockReturnValue(0.52);
     const played = readSoccerCareerReceipt(localStorage, KEY, localStorage.getItem(KEY)!);
@@ -287,9 +293,13 @@ describe('Soccer Career failed write recovery', () => {
     expect(warning(m.view)).toBeNull(); expect(localStorage.getItem(KEY)).toBeNull(); expect(m.removes.mock.calls.filter(call => call[0] !== FENCE)).toEqual([[KEY]]); expect(localStorage.getItem(FENCE)).not.toBeNull();
     expect(Object.keys(localStorage).some(key => key.startsWith(KEY + '.broken-') && localStorage.getItem(key) === latest)).toBe(true);
     m.refuse(true);
-    fireEvent.change(m.view.getByPlaceholderText('Enter your player name...'), { target: { value: 'Replacement Tester' } });
-    const selectors = m.view.container.querySelectorAll('select');
-    for (const [index, value] of ['England', 'CM', '2020-24'].entries()) fireEvent.change(selectors[index], { target: { value } });
+    // These form fields are independent. Batch their input events before
+    // the roll so the entire country list only needs one extra render.
+    act(() => {
+      fireEvent.change(m.view.getByPlaceholderText('Enter your player name...'), { target: { value: 'Replacement Tester' } });
+      const selectors = m.view.container.querySelectorAll('select');
+      for (const [index, value] of ['England', 'CM', '2020-24'].entries()) fireEvent.change(selectors[index], { target: { value } });
+    });
     fireEvent.click(labelledButton(m.view, /Generate Starting Potential/)); act(() => { vi.advanceTimersByTime(3000); });
     fireEvent.click(labelledButton(m.view, /Begin Career/)); assertWarning(m.view);
     expect(localStorage.getItem(KEY)).toBeNull(); expect(toast.error).toHaveBeenCalledTimes(2);

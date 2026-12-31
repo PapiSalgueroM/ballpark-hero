@@ -36,7 +36,10 @@ describe('Club Manager U21 side', () => {
     for (let i = 0; i < 24 && league < 7; i++) {
       const entry = career.calendar[career.week];
       const old = career.week;
-      career = playNextEntry(career, { skipHalftime: true, noCoach: true }).state;
+      // This assertion counts one calendar entry. A normal quick play can skip
+      // an idle cup night and play the following league fixture in the same call.
+      career = playNextEntry(career, { skipHalftime: true, noCoach: true, untilWeek: old + 1 }).state;
+      expect(career.week).toBe(old + 1);
       expect(career.week).toBeGreaterThan(old);
       if (entry.type === 'league') league++;
       else other++;

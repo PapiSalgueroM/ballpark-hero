@@ -4,6 +4,8 @@ import { cn } from '@/lib/utils';
 import { sortedUclGroup, uclGroupTiebreakFootnote, projectedUclBracket, uclFirstKoRound } from '@/lib/clubManager';
 import type { CareerState } from '@/lib/clubManager';
 import { LeagueTableCard } from '@/components/club-manager/LeagueTableCard';
+import { FinalNightScenarios } from './FinalNightScenarios';
+import { worldUclView } from '@/lib/clubManagerWorldView';
 
 interface UclGroupsCardProps {
   career: CareerState;
@@ -15,7 +17,7 @@ interface UclGroupsCardProps {
  * and a projected knockout bracket from current group standings that
  * finalizes when the groups do."
  *
- * My group is always Group A. The other groups are real four club tables
+ * A manager joining midseason keeps the new club's group. The other groups are four club tables
  * playing their matchdays the same nights mine does, and the projection
  * below shows the field the engine will actually seed (Round 312: top two
  * per group when the groups are few, winners crossed with runners-up), so a
@@ -36,13 +38,14 @@ interface UclGroupsCardProps {
  * group is the club that gets the home leg.
  */
 export function UclGroupsCard({ career, onClubClick }: UclGroupsCardProps) {
-  const [pick, setPick] = useState('A');
+  const mine = career.uclGroup?.inherited?.letter ?? 'A';
+  const [pick, setPick] = useState(mine);
   const group = career.uclGroup;
   if (!group) return null;
 
   const world = career.uclWorld ?? [];
-  const letters = ['A', ...world.map(g => g.letter)];
-  const activeTable = pick === 'A'
+  const letters = [mine, ...world.map(g => g.letter)].sort();
+  const activeTable = pick === mine
     ? group.table
     : world.find(g => g.letter === pick)?.table ?? [];
   const activeRows = sortedUclGroup(career, activeTable);
@@ -50,6 +53,7 @@ export function UclGroupsCard({ career, onClubClick }: UclGroupsCardProps) {
   const projection = knockouts ? null : projectedUclBracket(career);
   const preseason = group.matchday === 0;
   const roundOf16 = uclFirstKoRound(career) === 'R16';
+  const view = roundOf16 && group.matchday === 5 ? worldUclView(career) : null;
 
   return (
     <div className="space-y-2">
@@ -65,7 +69,7 @@ export function UclGroupsCard({ career, onClubClick }: UclGroupsCardProps) {
                 : 'bg-card border-border text-muted-foreground hover:border-primary',
             )}
           >
-            {letter === 'A' ? '⭐ ' : ''}Group {letter}
+            {letter === mine ? '⭐ ' : ''}Group {letter}
           </button>
         ))}
       </div>
@@ -73,11 +77,12 @@ export function UclGroupsCard({ career, onClubClick }: UclGroupsCardProps) {
       <LeagueTableCard
         rows={activeRows}
         myClub={career.clubName}
-        title={`⭐ UCL Group ${pick} · ${knockouts ? 'final table' : `MD${group.matchday}/6`}${pick === 'A' ? ' · yours' : ''}`}
+        title={`⭐ UCL Group ${pick} · ${knockouts ? 'final table' : `MD${group.matchday}/6`}${pick === mine ? ' · yours' : ''}`}
         preseason={preseason}
         onClubClick={onClubClick}
         footnote={preseason ? undefined : uclGroupTiebreakFootnote(career, activeTable)}
       />
+      {view && <FinalNightScenarios key={pick} career={career} view={view} letter={pick} />}
 
       {knockouts && (
         <p className="text-[9px] text-muted-foreground px-1">

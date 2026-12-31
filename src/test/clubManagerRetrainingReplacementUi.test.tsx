@@ -5,21 +5,19 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CareerState, CMPlayer } from '@/lib/clubManager';
 import type { Position } from '@/types/game';
+import * as E from '@/lib/clubManager';
+import { TrainingScreen } from '@/components/club-manager/TrainingScreen';
 
-type Engine = typeof import('@/lib/clubManager');
 type Course = { to: Position; weeksLeft: number; weeksTotal: number; paused?: boolean; replace?: unknown };
 type Start = (career: CareerState, id: string, to: Position, paused?: boolean, replace?: Position) => CareerState | null;
-let E: Engine, draws: number;
+let draws: number;
 const copy = <T,>(value: T): T => structuredClone(value);
-beforeEach(async () => {
+beforeEach(() => {
   draws = 0;
-  let seed = 6410000;
+  let seed = 6410001;
   vi.spyOn(Math, 'random').mockImplementation(() => { draws++; seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; });
   vi.spyOn(Date, 'now').mockReturnValue(1793800800000);
   Element.prototype.scrollIntoView = vi.fn();
-  E = await import('@/lib/clubManager');
-  await import('@/components/club-manager/TrainingScreen');
-  seed = 6410001; draws = 0;
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); localStorage.clear(); sessionStorage.clear(); });
 function raw(name: string, observations: unknown) {
@@ -49,8 +47,8 @@ function fixture() {
   Object.assign(player(c, other), { position: 'CM', secondaryPositions: ['CDM'] });
   return { c, id, other };
 }
-async function open(c: CareerState, id: string, handler: (...args: unknown[]) => void) {
-  const { TrainingScreen } = await import('@/components/club-manager/TrainingScreen');
+function open(c: CareerState, id: string, handler: (...args: unknown[]) => void) {
+
   const view = render(<TrainingScreen career={c} onSetPlan={() => { throw new Error('Unexpected plan edit'); }}
     onRetrain={handler} onStopRetrain={() => { throw new Error('Unexpected Stop'); }} />);
   fireEvent.change(screen.getByRole('combobox', { name: 'Player to retrain' }), { target: { value: id } });
@@ -60,9 +58,9 @@ async function open(c: CareerState, id: string, handler: (...args: unknown[]) =>
 }
 
 describe('Club Manager retraining replacement choice UI', () => {
-  it('lets the manager keep RW cover and forwards the chosen replacement without editing current positions', async () => {
+  it('lets the manager keep RW cover and forwards the chosen replacement without editing current positions', () => {
     const { c, id } = fixture(), before = copy(c), at = draws, calls: unknown[][] = [];
-    const { target } = await open(c, id, (...args) => calls.push(args));
+    const { target } = open(c, id, (...args) => calls.push(args));
     const picker = screen.queryByRole('combobox', { name: 'Position to replace when training finishes' });
     const defaultLoss = target.querySelector('[data-cm-fit-slot="8"]')?.getAttribute('data-cm-fit-after');
     if (picker) fireEvent.change(picker, { target: { value: 'CM' } });
@@ -79,9 +77,9 @@ describe('Club Manager retraining replacement choice UI', () => {
     expect(draws - at, 'CM_REPLACE_UI_CHOICE').toBe(0);
   });
 
-  it('clears a previous choice when switching players and retains the default two-argument callback', async () => {
+  it('clears a previous choice when switching players and retains the default two-argument callback', () => {
     const { c, id, other } = fixture(), before = copy(c), at = draws, calls: unknown[][] = [];
-    const { target } = await open(c, id, (...args) => calls.push(args));
+    const { target } = open(c, id, (...args) => calls.push(args));
     const picker = screen.queryByRole('combobox', { name: 'Position to replace when training finishes' });
     if (picker) fireEvent.change(picker, { target: { value: 'CM' } });
     fireEvent.change(screen.getByRole('combobox', { name: 'Player to retrain' }), { target: { value: other } });
@@ -99,11 +97,11 @@ describe('Club Manager retraining replacement choice UI', () => {
     expect(draws - at, 'CM_REPLACE_UI_RESET').toBe(0);
   });
 
-  it('shows the saved completion choice through Pause and Resume, and Stop removes only the course', async () => {
+  it('shows the saved completion choice through Pause and Resume, and Stop removes only the course', () => {
     const { c, id } = fixture(), before = copy(c), at = draws, frames: CareerState[] = [];
     const start: Start = E.startRetraining;
     const pending = start(c, id, 'ST', undefined, 'CM') ?? c;
-    const { TrainingScreen } = await import('@/components/club-manager/TrainingScreen');
+
     function Harness() {
       const [career, setCareer] = useState(pending);
       return <TrainingScreen career={career} onSetPlan={() => { throw new Error('Unexpected plan edit'); }}
@@ -135,9 +133,9 @@ describe('Club Manager retraining replacement choice UI', () => {
     expect(draws - at, 'CM_REPLACE_UI_PENDING').toBe(0);
   });
 
-  it('holds an unavailable saved replacement safely while leaving Stop available', async () => {
+  it('holds an unavailable saved replacement safely while leaving Stop available', () => {
     const { c, id } = fixture(), at = draws;
-    const { TrainingScreen } = await import('@/components/club-manager/TrainingScreen');
+
     const variants: (Partial<Course> & Record<string, unknown>)[] = [
       { replace: null }, { replace: 'future-role' }, { replace: { v: 99 } }, { replace: 'LW' }, { replace: 'ST' },
       { replace: 'CM', future: 99 }, { replace: 'CM', weeksLeft: 0 }, { replace: 'CM', weeksTotal: 0 },
@@ -166,9 +164,9 @@ describe('Club Manager retraining replacement choice UI', () => {
     expect(draws - at, 'CM_REPLACE_UI_UNKNOWN').toBe(0);
   });
 
-  it('keeps ordinary target fit and callbacks unchanged without a replacement selection', async () => {
+  it('keeps ordinary target fit and callbacks unchanged without a replacement selection', () => {
     const { c, id } = fixture(), before = copy(c), at = draws, calls: unknown[][] = [];
-    const { target } = await open(c, id, (...args) => calls.push(args));
+    const { target } = open(c, id, (...args) => calls.push(args));
     const loss = target.querySelector('[data-cm-fit-slot="8"]')?.getAttribute('data-cm-fit-after');
     const text = target.textContent;
     fireEvent.click(target);

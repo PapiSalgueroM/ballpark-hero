@@ -1,0 +1,579 @@
+{
+  "source": "https://it.wikipedia.org/wiki/Lega_Pro_Prima_Divisione_2011-2012",
+  "groups": [
+    {
+      "group": "A",
+      "clubs": [
+        "Avellino",
+        "Benevento",
+        "Carpi",
+        "Como",
+        "Foggia",
+        "Foligno",
+        "Lumezzane",
+        "Monza",
+        "Pavia",
+        "Pisa",
+        "Pro Vercelli",
+        "Reggiana",
+        "SPAL",
+        "Sorrento",
+        "Taranto",
+        "Ternana",
+        "Tritium",
+        "Viareggio"
+      ],
+      "homeScores": {
+        "Avellino": "- 1-1 1-0 3-3 4-0 2-0 2-1 1-2 1-1 1-0 2-1 2-0 2-1 0-1 1-2 1-3 1-2 2-0",
+        "Benevento": "2-2 - 0-1 1-0 0-1 1-0 3-0 1-0 2-0 2-0 1-1 2-2 2-0 1-0 2-1 0-2 1-0 5-1",
+        "Carpi": "0-0 1-1 - 1-0 3-2 1-0 3-0 2-0 2-1 2-2 2-1 3-1 1-0 1-0 0-2 1-1 4-0 3-0",
+        "Como": "1-0 2-1 1-0 - 0-0 2-2 2-1 0-1 2-1 1-2 1-0 1-2 0-2 2-2 1-1 0-0 1-2 1-2",
+        "Foggia": "1-1 1-2 1-2 1-2 - 2-0 1-0 1-0 1-2 1-0 1-1 0-2 0-2 1-1 0-1 3-1 0-1 1-1",
+        "Foligno": "1-0 2-2 1-0 1-2 0-1 - 1-2 1-0 2-2 0-2 0-0 1-1 0-1 2-1 1-2 1-1 0-1 1-1",
+        "Lumezzane": "2-1 0-2 1-1 2-2 2-0 3-0 - 0-0 1-2 1-1 0-1 1-0 0-0 0-1 0-3 0-0 1-0 1-0",
+        "Monza": "1-1 1-2 0-1 1-1 2-1 2-1 0-1 - 2-2 0-2 0-1 0-2 3-1 0-3 0-0 0-2 1-1 0-3",
+        "Pavia": "2-3 1-2 0-0 2-1 0-2 3-0 0-2 0-0 - 1-1 1-2 1-1 1-0 0-2 0-2 0-0 2-2 1-2",
+        "Pisa": "3-0 2-0 2-1 1-0 1-1 2-0 0-2 2-2 1-0 - 1-4 2-1 1-2 2-2 2-2 1-1 0-2 2-0",
+        "Pro Vercelli": "4-1 3-0 0-0 2-0 0-0 0-1 1-0 1-1 0-1 0-0 - 2-0 1-0 4-0 0-0 0-0 2-0 2-0",
+        "Reggiana": "1-0 0-2 1-1 2-4 0-2 2-1 1-0 1-2 2-1 1-0 1-1 - 3-0 1-1 0-1 0-2 3-1 1-1",
+        "SPAL": "3-1 0-2 2-2 2-1 1-2 3-2 0-2 0-0 4-0 1-1 1-1 0-1 - 0-1 0-0 0-0 2-1 1-0",
+        "Sorrento": "2-0 2-0 2-1 2-0 2-0 1-0 1-2 2-0 2-2 1-1 2-1 2-1 1-1 - 0-0 0-0 2-0 2-0",
+        "Taranto": "2-0 1-1 1-1 3-1 2-1 1-0 1-0 2-1 2-1 0-0 0-0 1-0 1-0 1-0 - 0-1 2-0 2-0",
+        "Ternana": "2-1 2-0 2-1 2-1 1-1 2-1 1-0 1-1 2-2 1-0 1-0 2-0 0-1 0-0 1-1 - 2-0 1-0",
+        "Tritium": "1-0 2-1 0-1 1-1 1-1 0-1 0-0 1-3 1-1 0-0 1-2 0-1 1-1 0-0 1-1 2-0 - 0-2",
+        "Viareggio": "0-1 2-1 0-3 1-2 0-2 1-0 4-0 1-1 1-3 2-0 0-1 2-1 2-0 2-2 0-0 0-3 0-1 -"
+      },
+      "official": [
+        {
+          "club": "Ternana",
+          "deduction": 0,
+          "points": 65,
+          "record": [
+            17,
+            14,
+            3,
+            40,
+            19
+          ]
+        },
+        {
+          "club": "Taranto",
+          "deduction": 7,
+          "points": 63,
+          "record": [
+            19,
+            13,
+            2,
+            41,
+            16
+          ]
+        },
+        {
+          "club": "Carpi",
+          "deduction": 0,
+          "points": 61,
+          "record": [
+            17,
+            10,
+            7,
+            46,
+            26
+          ]
+        },
+        {
+          "club": "Sorrento",
+          "deduction": 2,
+          "points": 58,
+          "record": [
+            16,
+            12,
+            6,
+            43,
+            26
+          ]
+        },
+        {
+          "club": "Pro Vercelli",
+          "deduction": 0,
+          "points": 57,
+          "record": [
+            15,
+            12,
+            7,
+            40,
+            19
+          ]
+        },
+        {
+          "club": "Benevento",
+          "deduction": 2,
+          "points": 56,
+          "record": [
+            17,
+            7,
+            10,
+            46,
+            34
+          ]
+        },
+        {
+          "club": "Pisa",
+          "deduction": 0,
+          "points": 46,
+          "record": [
+            11,
+            13,
+            10,
+            37,
+            35
+          ]
+        },
+        {
+          "club": "Lumezzane",
+          "deduction": 0,
+          "points": 43,
+          "record": [
+            12,
+            7,
+            15,
+            28,
+            35
+          ]
+        },
+        {
+          "club": "Reggiana",
+          "deduction": 2,
+          "points": 41,
+          "record": [
+            12,
+            7,
+            15,
+            36,
+            42
+          ]
+        },
+        {
+          "club": "Avellino",
+          "deduction": 0,
+          "points": 40,
+          "record": [
+            11,
+            7,
+            16,
+            39,
+            46
+          ]
+        },
+        {
+          "club": "Foggia",
+          "deduction": 4,
+          "points": 38,
+          "record": [
+            11,
+            9,
+            14,
+            33,
+            38
+          ]
+        },
+        {
+          "club": "Tritium",
+          "deduction": 0,
+          "points": 37,
+          "record": [
+            9,
+            10,
+            15,
+            26,
+            40
+          ]
+        },
+        {
+          "club": "Como",
+          "deduction": 3,
+          "points": 36,
+          "record": [
+            10,
+            9,
+            15,
+            39,
+            47
+          ]
+        },
+        {
+          "club": "Viareggio",
+          "deduction": 0,
+          "points": 36,
+          "record": [
+            10,
+            6,
+            18,
+            31,
+            47
+          ]
+        },
+        {
+          "club": "SPAL",
+          "deduction": 8,
+          "points": 34,
+          "record": [
+            11,
+            9,
+            14,
+            32,
+            36
+          ]
+        },
+        {
+          "club": "Pavia",
+          "deduction": 0,
+          "points": 33,
+          "record": [
+            7,
+            12,
+            15,
+            37,
+            50
+          ]
+        },
+        {
+          "club": "Monza",
+          "deduction": 0,
+          "points": 33,
+          "record": [
+            7,
+            12,
+            15,
+            27,
+            42
+          ]
+        },
+        {
+          "club": "Foligno",
+          "deduction": 3,
+          "points": 22,
+          "record": [
+            6,
+            7,
+            21,
+            24,
+            47
+          ]
+        }
+      ],
+      "playoffs": {
+        "Pro Vercelli|Taranto": [
+          2,
+          1
+        ],
+        "Taranto|Pro Vercelli": [
+          0,
+          0
+        ],
+        "Sorrento|Carpi": [
+          0,
+          1
+        ],
+        "Carpi|Sorrento": [
+          0,
+          1
+        ],
+        "Pro Vercelli|Carpi": [
+          0,
+          0
+        ],
+        "Carpi|Pro Vercelli": [
+          1,
+          3
+        ]
+      }
+    },
+    {
+      "group": "B",
+      "clubs": [
+        "Andria BAT",
+        "Barletta",
+        "Bassano",
+        "Carrarese",
+        "Cremonese",
+        "Feralpisalò",
+        "Frosinone",
+        "Latina",
+        "Pergocrema",
+        "Piacenza",
+        "Portogruaro",
+        "Prato",
+        "Siracusa",
+        "Spezia",
+        "Südtirol",
+        "Trapani",
+        "Triestina",
+        "Virtus Lanciano"
+      ],
+      "homeScores": {
+        "Andria BAT": "- 2-1 1-1 2-0 0-1 1-1 2-2 0-1 1-2 1-0 5-0 1-0 1-0 1-2 3-1 1-2 2-1 0-1",
+        "Barletta": "2-2 - 1-0 2-0 1-0 0-1 1-0 1-1 2-0 2-1 1-1 3-1 3-2 0-1 1-1 0-2 1-1 2-2",
+        "Bassano": "0-2 0-1 - 1-0 1-3 1-2 2-1 0-1 0-1 2-2 1-0 0-0 1-2 0-0 0-0 0-7 2-0 0-1",
+        "Carrarese": "3-1 0-0 1-0 - 2-1 0-0 0-1 2-0 4-1 2-2 2-0 0-0 1-1 2-1 1-1 3-0 3-0 1-3",
+        "Cremonese": "1-0 2-2 4-2 3-0 - 1-0 2-0 2-0 1-1 0-1 1-2 0-0 3-1 3-2 1-1 2-4 1-1 2-0",
+        "Feralpisalò": "0-0 1-0 0-0 2-2 1-0 - 1-2 2-1 0-3 0-1 0-2 0-1 1-2 1-1 0-0 1-2 2-0 1-1",
+        "Frosinone": "1-0 2-1 1-2 1-0 0-1 1-1 - 1-1 5-1 2-0 2-1 3-1 0-1 3-2 1-2 1-2 2-1 2-1",
+        "Latina": "5-2 1-1 0-1 1-0 1-1 0-1 2-0 - 1-2 2-2 4-1 0-1 1-1 1-2 2-1 3-0 0-2 1-3",
+        "Pergocrema": "0-0 0-2 2-0 2-2 1-3 1-0 3-0 1-1 - 0-2 1-4 0-0 2-0 1-2 2-1 0-5 0-0 0-2",
+        "Piacenza": "0-0 2-2 3-2 0-3 1-3 2-2 1-1 1-1 0-0 - 0-0 4-3 1-1 0-1 0-0 0-1 0-3 3-1",
+        "Portogruaro": "1-1 1-1 1-1 3-1 0-4 0-0 1-0 1-1 0-1 2-2 - 2-2 0-1 1-1 1-0 2-2 3-1 2-3",
+        "Prato": "2-1 1-2 0-2 1-1 0-0 2-3 1-0 2-1 2-0 0-3 1-1 - 0-1 2-2 2-3 1-2 5-0 0-1",
+        "Siracusa": "2-0 2-0 2-2 3-1 0-0 1-0 1-0 0-0 1-2 3-0 1-0 3-0 - 3-1 1-3 3-1 2-0 1-0",
+        "Spezia": "0-0 1-1 3-0 1-1 0-0 3-0 2-1 3-0 2-0 3-0 0-2 1-0 1-1 - 2-1 2-0 1-1 1-0",
+        "Südtirol": "1-1 3-2 0-0 1-1 2-0 2-0 1-0 2-0 0-1 1-2 2-0 2-2 0-0 1-2 - 1-1 1-1 1-0",
+        "Trapani": "1-1 1-1 3-3 1-0 0-0 2-0 2-2 2-0 0-0 3-0 1-5 2-1 1-2 1-0 1-0 - 3-2 1-3",
+        "Triestina": "1-1 1-2 2-2 2-3 1-0 1-0 1-2 2-2 3-2 1-3 1-0 0-2 4-0 1-2 1-2 2-1 - 3-0",
+        "Virtus Lanciano": "2-1 2-1 1-0 1-1 2-1 1-2 0-0 2-1 0-0 1-2 0-1 0-0 1-1 0-0 2-1 0-0 3-2 -"
+      },
+      "official": [
+        {
+          "club": "Spezia",
+          "deduction": 0,
+          "points": 62,
+          "record": [
+            17,
+            11,
+            6,
+            48,
+            29
+          ]
+        },
+        {
+          "club": "Trapani",
+          "deduction": 0,
+          "points": 60,
+          "record": [
+            17,
+            9,
+            8,
+            57,
+            42
+          ]
+        },
+        {
+          "club": "Siracusa",
+          "deduction": 5,
+          "points": 58,
+          "record": [
+            18,
+            9,
+            7,
+            46,
+            31
+          ]
+        },
+        {
+          "club": "Virtus Lanciano",
+          "deduction": 0,
+          "points": 54,
+          "record": [
+            15,
+            9,
+            10,
+            40,
+            35
+          ]
+        },
+        {
+          "club": "Cremonese",
+          "deduction": 6,
+          "points": 49,
+          "record": [
+            15,
+            10,
+            9,
+            47,
+            30
+          ]
+        },
+        {
+          "club": "Barletta",
+          "deduction": 1,
+          "points": 48,
+          "record": [
+            12,
+            13,
+            9,
+            43,
+            38
+          ]
+        },
+        {
+          "club": "Südtirol",
+          "deduction": 0,
+          "points": 46,
+          "record": [
+            11,
+            13,
+            10,
+            39,
+            34
+          ]
+        },
+        {
+          "club": "Frosinone",
+          "deduction": 0,
+          "points": 45,
+          "record": [
+            13,
+            6,
+            15,
+            40,
+            41
+          ]
+        },
+        {
+          "club": "Carrarese",
+          "deduction": 0,
+          "points": 45,
+          "record": [
+            11,
+            12,
+            11,
+            43,
+            39
+          ]
+        },
+        {
+          "club": "Portogruaro",
+          "deduction": 0,
+          "points": 42,
+          "record": [
+            10,
+            12,
+            12,
+            41,
+            45
+          ]
+        },
+        {
+          "club": "Pergocrema",
+          "deduction": 5,
+          "points": 40,
+          "record": [
+            12,
+            9,
+            13,
+            33,
+            46
+          ]
+        },
+        {
+          "club": "Andria BAT",
+          "deduction": 0,
+          "points": 39,
+          "record": [
+            9,
+            12,
+            13,
+            37,
+            38
+          ]
+        },
+        {
+          "club": "Feralpisalò",
+          "deduction": 0,
+          "points": 38,
+          "record": [
+            9,
+            11,
+            14,
+            26,
+            37
+          ]
+        },
+        {
+          "club": "Prato",
+          "deduction": 0,
+          "points": 35,
+          "record": [
+            8,
+            11,
+            15,
+            36,
+            44
+          ]
+        },
+        {
+          "club": "Triestina",
+          "deduction": 0,
+          "points": 35,
+          "record": [
+            9,
+            8,
+            17,
+            43,
+            55
+          ]
+        },
+        {
+          "club": "Latina",
+          "deduction": 0,
+          "points": 35,
+          "record": [
+            8,
+            11,
+            15,
+            37,
+            45
+          ]
+        },
+        {
+          "club": "Piacenza",
+          "deduction": 9,
+          "points": 34,
+          "record": [
+            10,
+            13,
+            11,
+            41,
+            49
+          ]
+        },
+        {
+          "club": "Bassano",
+          "deduction": 0,
+          "points": 32,
+          "record": [
+            7,
+            11,
+            16,
+            29,
+            48
+          ]
+        }
+      ],
+      "playoffs": {
+        "Virtus Lanciano|Siracusa": [
+          1,
+          0
+        ],
+        "Siracusa|Virtus Lanciano": [
+          2,
+          2
+        ],
+        "Cremonese|Trapani": [
+          1,
+          1
+        ],
+        "Trapani|Cremonese": [
+          1,
+          1
+        ],
+        "Virtus Lanciano|Trapani": [
+          1,
+          1
+        ],
+        "Trapani|Virtus Lanciano": [
+          1,
+          3
+        ]
+      }
+    }
+  ]
+}

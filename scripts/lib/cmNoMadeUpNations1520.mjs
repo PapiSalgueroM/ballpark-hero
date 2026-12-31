@@ -58,7 +58,14 @@ export function withoutMadeUpNations(source, file) {
   const edits = BRIDGE_EDITS_1520.filter(([f]) => f === file);
   if (!edits.length) return source;
   let text = source.split('\r\n').join('\n');
-  for (const [, label, from, to] of edits) {
+  // The current board normalises the nationality used by its registration
+  // rules. Match one complete edition of the import and both quota checks.
+  // Leave the separate foreign-slot test and its real import alone.
+  const registered = file === ASKS && text.includes(
+    "import { SQUAD_LIMIT, buildMarket, careerPlace, foreignRosterSlots, groupOf, money, registrationNation } from '@/lib/clubManager';");
+  for (const [, label, before, after] of edits) {
+    const from = registered ? before.replaceAll('shownNation', 'registrationNation') : before;
+    const to = registered ? after.replaceAll('shownNation', 'registrationNation') : after;
     const count = text.split(from).length - 1;
     if (count !== 1) throw new Error(`cmNoMadeUpNations1520: the anchor of "${label}" is in ${file} ${count} times, it must be exactly once`);
     text = text.replace(from, () => to);

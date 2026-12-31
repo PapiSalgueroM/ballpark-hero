@@ -16,6 +16,9 @@ export interface WorldRosterRecord {
   origin: WorldRosterOrigin;
   owner: string | null;
   status: 'owned' | 'released' | 'retired';
+  /** A purchase without negotiated terms at this owner. Older
+   * records can have neither this field nor a dated contract. */
+  acquiredSeason?: number;
   /** The world year of this complete player payload. */
   year: number;
   player: WorldRosterPlayer;
@@ -42,6 +45,7 @@ export interface WorldRosterTransfer {
   kind: 'permanent' | 'loan' | 'loan-return' | 'release' | 'retire' | 'snapshot' | 'sandbox';
   key?: string;
   since?: number;
+  marketPurchase?: boolean;
   /** Original position certified by the actual projected source, before retraining. */
   originPosition?: CMPlayer['position'];
 }
@@ -320,6 +324,12 @@ export function recordWorldRosterTransfer<T extends WorldRosterWriteContext>(
     birthYear: year - transfer.player.age, since: transfer.since ?? null };
   const record: WorldRosterRecord = { key, origin: plainCopy(origin), owner, status, year,
     player: { ...plainCopy(transfer.player), worldRosterKey: key } };
+  if (transfer.marketPurchase && transfer.kind === 'permanent'
+    && (owner === career.clubName || transfer.from === career.clubName)) {
+    record.acquiredSeason = career.season;
+  } else if (snapshot && previous?.owner === owner && previous?.acquiredSeason !== undefined) {
+    record.acquiredSeason = previous.acquiredSeason;
+  }
   const records = (held?.records ?? []).filter(item => item.key !== key).map(item => plainCopy(item));
   records.push(record);
   const squad = owner === career.clubName
@@ -354,6 +364,15 @@ export function snapshotWorldRosterClub(career: CareerState, club: string, playe
     ? { ...plainCopy(record), year, player: updates.get(record.key)! } : plainCopy(record)) }) };
 }
 
+// Projected squads have enough identity to do this before constructing
+// full match players. A transferred key can matter even at a different club.
+export function worldRosterTouches(
+  held: WorldRosterState, club: string, players: readonly { worldRosterKey?: string }[],
+): boolean {
+  const touch = touchOf(held);
+  return touch.clubs.has(club) || players.some(p => p.worldRosterKey !== undefined && touch.keys.has(p.worldRosterKey));
+}
+
 /** Older records retain ownership, but their old payloads are not presented as current-year players. */
 export function worldRosterClub<T extends WorldRosterContext>(
   career: T, club: string, fallback: readonly WorldRosterPlayer[], year = yearOf(career),
@@ -364,8 +383,7 @@ export function worldRosterClub<T extends WorldRosterContext>(
   if (!records.length) return fallback;
   /* A club the ledger names nowhere, holding no man by a key the ledger holds, comes back unchanged: the
      loops below would match nothing there, so skipping them changes no answer (Release AZ fix, MAJOR 1). */
-  const touch = touchOf(held);
-  if (!touch.clubs.has(club) && !fallback.some(player => player.worldRosterKey !== undefined && touch.keys.has(player.worldRosterKey))) return fallback;
+  if (!worldRosterTouches(held, club, fallback)) return fallback;
   let changed = false;
   const near = nearAges(held);
   const out = fallback.filter(player => {

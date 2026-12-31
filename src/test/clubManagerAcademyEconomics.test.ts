@@ -135,6 +135,26 @@ describe('Club Manager academy first professional contract', { timeout: 120000 }
     expect(promoteProspect(next!, prospect.id, 8)).toBeNull();
   });
 
+  it.each([
+    { age: 17, rating: 49, role: 'prospect' },
+    { age: 18, rating: 89, role: 'rotation' },
+    { age: 21, rating: 49, role: 'backup' },
+  ])('assigns the $role role at signing and keeps it after lineup changes and a reload', ({ age, rating, role }) => {
+    const { career, prospect } = fixture({ age, rating });
+    // An established XI leaves the best new signing in the rotation.
+    career.xiIds = career.squad.slice(0, 11).map(p => p.id);
+    const squad = clone(career.squad);
+    const { player, next } = promoted(career, prospect);
+    expect(player.role).toBe(role);
+    expect(player.lastTen).toEqual([]);
+    expect(next.squad.slice(0, -1)).toEqual(squad);
+    next.xiIds[0] = player.id;
+    expect(saveCareer(next)).toBe(true);
+    const held = loadCareer()!;
+    expect(held.xiIds[0]).toBe(player.id);
+    expect(held.squad.find(p => p.id === player.id)).toEqual(player);
+  });
+
   it('CM_ACADEMY_SAVED_CONTRACT: opening an older save preserves its signed salary and clauses', () => {
     const { career, prospect } = fixture();
     const { next, player } = promoted(career, prospect);

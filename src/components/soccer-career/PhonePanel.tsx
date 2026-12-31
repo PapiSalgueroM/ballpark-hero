@@ -291,7 +291,11 @@ export default function PhonePanel({ career, onAnswer, onMoney, onBuyItem, onCar
               </div>
               <div className="grid grid-cols-4 gap-x-2 gap-y-1.5">
                 {APPS.map(a => (
-                  <button key={a.id} data-phone-app={a.id} onClick={() => setApp(a.id)} className="relative flex flex-col items-center gap-0.5 group">
+                  <button key={a.id} data-phone-app={a.id} onClick={() => setApp(a.id)}
+                    aria-label={a.badge
+                      ? pt ? `Mensagens, ${a.badge} ${a.badge === 1 ? 'não lida' : 'não lidas'}` : `Messages, ${a.badge} unread`
+                      : pt ? menu[a.id] : a.label}
+                    className="relative flex flex-col items-center gap-0.5 group">
                     <div className="w-[52px] h-[52px] rounded-2xl bg-white/10 border border-white/10 flex items-center justify-center text-2xl group-hover:bg-white/20 transition-colors">
                       {a.emoji}
                     </div>

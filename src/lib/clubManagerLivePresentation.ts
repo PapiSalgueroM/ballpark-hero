@@ -53,8 +53,9 @@ const plusOf = (e: { plus?: number }): { plus?: number } => (e.plus ? { plus: e.
  */
 export function liveFeed(live: LiveMatch): LiveFeedEvent[] {
   const out: LiveFeedEvent[] = [];
-  const flags = (g: { penalty?: boolean; freeKick?: boolean }): Partial<LiveFeedEvent> => ({
+  const flags = (g: { penalty?: boolean; freeKick?: boolean; longFreeKick?: boolean }): Partial<LiveFeedEvent> => ({
     ...(g.penalty ? { penalty: true } : {}), ...(g.freeKick ? { freeKick: true } : {}),
+    ...(g.longFreeKick ? { longFreeKick: true } : {}),
   });
   /* Round 1146: an own goal's line names the man who put it in (one of the other side's), and says so. */
   for (const g of [...(live.h1My ?? []), ...(live.h2My ?? [])]) out.push({ minute: g.minute, side: 'me', kind: 'goal', text: g.og ? g.og.n : g.name, ...flags(g), ...(g.og ? { og: true } : {}), ...plusOf(g) });
@@ -63,7 +64,7 @@ export function liveFeed(live: LiveMatch): LiveFeedEvent[] {
     if (e.goal || e.kind === 'buildup') continue;
     out.push({
       minute: e.minute, side: e.side, kind: e.kind === 'shot' ? (e.on ? 'save' : 'shot') : e.kind, text: e.who,
-      ...(e.flank ? { flank: e.flank } : {}), ...(e.penalty ? { penalty: true } : {}), ...(e.review ? { review: e.review } : {}), ...plusOf(e),
+      ...(e.flank ? { flank: e.flank } : {}), ...flags(e), ...(e.review ? { review: e.review } : {}), ...plusOf(e),
     });
   }
   for (const c of [...(live.h1Cards ?? []), ...(live.h2Cards ?? [])]) out.push({ minute: c.minute, side: 'me', kind: c.kind, text: c.name, ...plusOf(c) });

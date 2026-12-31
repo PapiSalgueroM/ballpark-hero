@@ -8,9 +8,70 @@ from pathlib import Path
 from unittest.mock import patch
 
 import buildRoadmap as roadmap
+import sportStatus
 
 
 class RoadmapChecks(unittest.TestCase):
+    def test_shared_actions_need_evidence_in_every_applicable_sport(self):
+        def row(code, status):
+            return {'code': code, 'refs': [{'id': code}], 'state': status}
+
+        rows = [row('D47.5', 'Partial'), row('D48.5', 'Review'), row('D40.5', 'Verified live'),
+                row('X116.1', 'Verified live'), row('X054.1', 'Local tests')]
+        verified = {(sport, 'X116.1'): ['proof'] * 11 for sport in sportStatus.GROUPS}
+        verified['Soccer', 'D40.5'] = ['proof'] * 11
+        with patch.object(sportStatus, 'VERIFIED', verified):
+            self.assertEqual(sportStatus.shared_counts(rows), {'Partial': 2, 'Review': 1, 'Verified': 1})
+            del verified['Soccer', 'X116.1']
+            self.assertEqual(sportStatus.shared_counts(rows), {'Partial': 3, 'Review': 1})
+            self.assertIn('Three priority sports | 4 | 0 (0.0%) | 3 (75.0%)', sportStatus.scope_summary(rows))
+            verified['Soccer', 'D40.5'] = ['proof'] * 10
+            with self.assertRaises(ValueError):
+                sportStatus.shared_counts(rows)
+
+    def inline_links(self, body):
+        refs = dict(re.findall(r'^\[(r\d+)\]: (.+)$', body, re.M))
+        self.assertEqual(set(refs), set(re.findall(r'\]\[(r\d+)\]', body)))
+        return re.sub(r'\]\[(r\d+)\]', lambda m: '](' + refs[m[1]] + ')', body)
+
+    def test_long_individual_reports_keep_the_full_export_and_link_to_the_source(self):
+        body, data = roadmap.build()
+        source = (roadmap.config / 'evidence.json').read_text()
+        notes = {n['ids'][0]: n for n in json.loads(source) if len(n['ids']) == 1}
+        lines = self.inline_links(body).splitlines()
+        links = 0
+        for row in data['rows']:
+            if not row['evidence'] or len(row['ids']) != 1:
+                continue
+            note = notes[row['ids'][0]]
+            self.assertEqual(note['detail'], row['detail'])
+            if len(note['detail']) <= 540:
+                self.assertIn(note['detail'], body)
+                continue
+            label = '[' + row['code'] + ']('
+            line, = [r for r in lines if r.startswith(('- [ ] ' + label, '- [x] ' + label))]
+            self.assertIn('](../' + note['evidence'] + ')', line)
+            number = int(re.search(r'evidence\.json#L(\d+)\)$', line)[1])
+            linked = '\n'.join(source.splitlines()[number - 1:]).lstrip()
+            self.assertEqual(json.JSONDecoder().raw_decode(linked)[0], note)
+            links += 1
+        self.assertGreater(links, 0)
+        self.assertEqual(links, body.count('[Full report](roadmap/evidence.json#L'))
+
+    def test_every_shared_report_links_to_the_full_evidence(self):
+        body, data = roadmap.build()
+        rows = self.inline_links(body).split('## Shared reports')[0].splitlines()
+        for item in data['rows']:
+            if not item['evidence'] or len(item['ids']) < 2:
+                continue
+            code = item['ids'][0].replace('.', '-')
+            target = '### Evidence ' + code + '\n\n' + ' · '.join(item['ids']) + '\n\n'
+            self.assertEqual(body.count(target + item['detail'] + '\n'), 1)
+            first = '[' + item['refs'][0]['id'] + ']('
+            row, = [line for line in rows if line.startswith(('- [ ] ' + first, '- [x] ' + first))]
+            self.assertIn('](../' + item['evidence'] + ')', row)
+            self.assertTrue(row.endswith('[Shared report](#evidence-' + code.lower() + ')'))
+
     def test_older_checks_cover_every_content_line(self):
         _, data = roadmap.build()
         self.assertEqual(data['pendingAugust'], {})
@@ -30,7 +91,7 @@ class RoadmapChecks(unittest.TestCase):
             config = Path(tmp) / 'roadmap'
             shutil.copytree(roadmap.config, config)
             path = config / 'august-links.json'
-            rows = json.loads(path.read_text())
+            rows = roadmap.august_links(path)
             removed = next(r for r in rows if r['section'] == 'F' and r['lines'] == '7370-7374')
             self.assertFalse(removed['related'])
             rows.remove(removed)
@@ -64,6 +125,7 @@ class RoadmapChecks(unittest.TestCase):
         for case in data['scenarios']:
             self.assertIn('- [ ] **' + case['name'] + '** · L' + case['lines'], body)
             self.assertTrue(set(case['related']) <= set(ids))
+        body = self.inline_links(body)
         lengths = {}
         for link in re.findall(r'\]\((.*?)\)', body):
             path, _, fragment = link.partition('#')

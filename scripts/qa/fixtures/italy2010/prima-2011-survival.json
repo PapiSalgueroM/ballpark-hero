@@ -1,0 +1,73 @@
+{
+  "source": "https://it.wikipedia.org/wiki/Lega_Pro_Prima_Divisione_2011-2012",
+  "groups": [
+    {
+      "group": "A",
+      "playouts": {
+        "Monza|Viareggio": [
+          0,
+          1
+        ],
+        "Viareggio|Monza": [
+          4,
+          1
+        ],
+        "Pavia|SPAL": [
+          0,
+          0
+        ],
+        "SPAL|Pavia": [
+          0,
+          2
+        ]
+      },
+      "direct": "Foligno",
+      "ties": [
+        {
+          "winner": "Viareggio",
+          "loser": "Monza",
+          "decision": "score"
+        },
+        {
+          "winner": "Pavia",
+          "loser": "SPAL",
+          "decision": "score"
+        }
+      ]
+    },
+    {
+      "group": "B",
+      "playouts": {
+        "Piacenza|Prato": [
+          1,
+          0
+        ],
+        "Prato|Piacenza": [
+          1,
+          0
+        ],
+        "Latina|Triestina": [
+          2,
+          0
+        ],
+        "Triestina|Latina": [
+          2,
+          2
+        ]
+      },
+      "direct": "Bassano",
+      "ties": [
+        {
+          "winner": "Prato",
+          "loser": "Piacenza",
+          "decision": "seed"
+        },
+        {
+          "winner": "Latina",
+          "loser": "Triestina",
+          "decision": "score"
+        }
+      ]
+    }
+  ]
+}

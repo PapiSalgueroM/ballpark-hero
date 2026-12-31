@@ -1,5 +1,21 @@
 import { expect, it } from 'vitest';
-import { startCareer, effectiveXIWithSlots, autoPickXI, FORMATIONS, benchFor } from '@/lib/clubManager';
+import { restPlan } from '@/lib/clubManagerInternationals';
+import { startCareer, effectiveXIWithSlots, autoPickXI, FORMATIONS, benchFor, withLegacyKeeperSelection } from '@/lib/clubManager';
+
+it('restores current keeper rules after a nested or interrupted historical replay', () => {
+  const state = startCareer('Inter Miami');
+  for (const p of state.squad) if (p.position === 'GK') p.injuryWeeks = 2;
+  const chosen = () => autoPickXI(state.squad, FORMATIONS[state.formationIndex])[0];
+  const today = chosen();
+  const older = withLegacyKeeperSelection(chosen);
+  expect(older).not.toBe(today);
+  expect(() => withLegacyKeeperSelection(() => {
+    expect(withLegacyKeeperSelection(chosen)).toBe(older);
+    expect(chosen()).toBe(older);
+    throw new Error('interrupted');
+  })).toThrow('interrupted');
+  expect(chosen()).toBe(today);
+});
 
 it('ranks defensive cover first only when the keeper bench has no fit keeper', () => {
   const career = startCareer('Everton');
@@ -53,4 +69,39 @@ it('uses defensive cover with no healthy keeper, preserving a manually assigned 
   expect(xi.find(x => x.p.id === messi.id)?.slot?.label).toBe('RW');
   career.xiIds[0] = messi.id;
   expect(effectiveXIWithSlots(career)[0].p.id).toBe(messi.id);
+});
+
+it('keeps a rested keeper out of a vacant slot until the manager picks him or his rest ends', () => {
+  const career = startCareer('Juventus');
+  const [first, backup] = career.squad.filter(p => p.position === 'GK');
+  first.injuryWeeks = 1;
+  career.xiIds[0] = first.id;
+  career.squad = career.squad.filter(p => p.position !== 'GK' || p === first || p === backup);
+  const picked = [...career.xiIds];
+  const rest = { week: career.week, ids: [backup.id] };
+  career.intl = { season: career.season, fired: [], rest };
+  const starters = effectiveXIWithSlots(career);
+  expect(starters).toHaveLength(11);
+  expect(starters.some(row => row.p.id === backup.id)).toBe(false);
+  expect(starters[0].p.position).toBe('CB');
+  expect(career.xiIds).toEqual(picked);
+  career.xiIds[0] = backup.id;
+  expect(effectiveXIWithSlots(career)[0].p.id).toBe(backup.id);
+  career.xiIds = picked;
+  career.week += 1;
+  expect(effectiveXIWithSlots(career)[0].p.id).toBe(backup.id);
+});
+
+it('keeps the last keeper in goal when there are exactly eleven available players', () => {
+  const career = startCareer('Juventus');
+  const picked = [...career.xiIds];
+  career.squad = career.squad.filter(p => picked.includes(p.id));
+  career.xiIds[0] = null;
+  career.intl = { season: career.season, fired: [], rest: { week: career.week, ids: [picked[0]!] } };
+  expect(effectiveXIWithSlots(career).map(row => row.p.id)).toEqual(picked);
+  career.intl.last = { windowId: '2026-nov', label: 'November', backOpponent: null,
+    atWeek: career.week, backWeek: career.week,
+    called: [{ id: picked[0]!, name: 'Keeper', nation: 'Italy', cost: 50, injuredWeeks: 0, far: false, starts: true }] };
+  career.squad.find(p => p.id === picked[0])!.fitness = 50;
+  expect(restPlan(career)).toEqual([]);
 });

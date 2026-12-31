@@ -22,12 +22,29 @@ function closeCall(source: CareerState, id: string) {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   saveFence.release(SAVE_KEY);
   localStorage.clear();
   registerLeagueOverrides(null);
 });
 
 describe('Club Manager veteran talks', () => {
+  it('keeps an original signing through one summer without charging a stay bonus', () => {
+    const founder = { ...player, contractYears: 2, foundingDeal: true as const };
+    const career: CareerState = { ...example, squad: [founder], sandbox: true,
+      customClub: { name: example.clubName } as NonNullable<CareerState['customClub']> };
+    expect(veteranOffer(career, founder, 4)).toBeNull();
+    expect(askVeteranToStay(career, founder.id, 12)).toBeNull();
+    const aged = { ...founder, contractYears: 1, age: 41 };
+    expect(staysThisSummer(aged, career)).toBe(true);
+    for (const change of [{ age: 42 }, { contractYears: 0 }, { onLoan: true }, { foundingDeal: undefined }])
+      expect(staysThisSummer({ ...aged, ...change }, career)).toBe(false);
+    for (const change of [{ season: 2 }, { sandbox: undefined }, { customClub: undefined }, { clubName: 'Liverpool' }])
+      expect(staysThisSummer(aged, { ...career, ...change })).toBe(false);
+    expect(veteranOffer(career, player, 4)).not.toBeNull();
+    expect(veteranCandidate(founder, { ...career, season: 2 })).toBe(true);
+  });
+
   it('lets a larger offer change a close decision without rerolls or drawing on match randomness', () => {
     const rng = vi.spyOn(Math, 'random');
     const c = closeCall(example, player.id);
@@ -74,8 +91,10 @@ describe('Club Manager veteran talks', () => {
     }
   });
 
-  it('carries the paid promise through a real save and one summer, preserving expiry and the age limit', () => {
-    vi.spyOn(Math, 'random').mockReturnValue(0.62);
+  function summerFixture() {
+    // A full world generates thousands of draws. Keep the deterministic
+    // input without recording a mock call history for each club and season.
+    vi.stubGlobal('Math', Object.create(Math, { random: { value: () => 0.62, writable: true, configurable: true } }));
     const start = startCareer('Everton', 'now', undefined, undefined, undefined, undefined, { inSeasonRatings: true });
     const active = start.squad.find(p => !p.onLoan && p.position !== 'GK')!;
     Object.assign(active, { ...player, id: active.id, name: active.name, wantsOut: false });
@@ -84,8 +103,23 @@ describe('Club Manager veteran talks', () => {
     const advance = (season: CareerState) => startNextSeason({ ...season,
       pendingSummary: { season: season.season, club: season.clubName, position: 10 } as NonNullable<CareerState['pendingSummary']> });
     const kept = (season: CareerState) => season.squad.find(p => p.id === active.id);
+    return { c, active, advance, kept };
+  }
+
+  it('retires the veteran in the first summer without an offer', () => {
+    const { c, advance, kept } = summerFixture();
     expect(kept(advance(c))).toBeUndefined();
-    expect(kept(advance(askVeteranToStay(c, active.id, 4)!))).toBeUndefined();
+  });
+
+  it('retires the veteran in the first summer after a rejected offer', () => {
+    const { c, active, advance, kept } = summerFixture();
+    const rejected = askVeteranToStay(c, active.id, 4)!;
+    expect(kept(rejected)?.veteranTalk?.accepted).toBe(false);
+    expect(kept(advance(rejected))).toBeUndefined();
+  });
+
+  it('carries the paid promise through a real save and one summer, preserving expiry and the age limit', () => {
+    const { c, active, advance, kept } = summerFixture();
     expect(saveCareer(askVeteranToStay(c, active.id, 12)!)).toBe(true);
     const loaded = loadCareer()!;
     expect(loaded.budget).toBe(4.4);

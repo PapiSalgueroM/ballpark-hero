@@ -1,9 +1,10 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CustomClubSpec } from '@/lib/clubManager';
 
-let engine: typeof import('@/lib/clubManager');
-beforeEach(async () => { engine = await import('@/lib/clubManager'); });
+import * as engine from '@/lib/clubManager';
+import { CustomClubForm } from '@/components/club-manager/CustomClubForm';
+
 afterEach(() => { cleanup(); localStorage.clear(); vi.restoreAllMocks(); });
 
 const spec: CustomClubSpec = {
@@ -39,8 +40,7 @@ describe('Club Manager founding squad editor', () => {
     expect(engine.customFounderNameTaken('mohamed salah')).toBe(true);
   });
 
-  it('edits one chosen slot and resets another from the mounted setup form', async () => {
-    const { CustomClubForm } = await import('@/components/club-manager/CustomClubForm');
+  it('edits one chosen slot and resets another from the mounted setup form', () => {
     const create = vi.fn();
     render(<CustomClubForm leagueName="Premier League" leagueId={engine.leagueOf('Everton').id} onCreate={create} onBack={() => {}} />);
     fireEvent.change(screen.getByRole('textbox', { name: 'Club name' }), { target: { value: spec.name } });

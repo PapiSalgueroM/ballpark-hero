@@ -10,7 +10,8 @@ import type { CMPlayer } from '@/lib/clubManager';
 type Intake = readonly [season: number, club: string, name: string, age: number,
   position: CMPlayer['position'], nation: string, rating: number, ceiling: number];
 
-export const HISTORICAL_INTAKES: readonly Intake[] = [
+// Keep the original calendar for saves that already opted into it.
+const firstEdition: readonly Intake[] = [
   [2006, 'Schalke 04', 'Manuel Neuer', 20, 'GK', 'Germany', 71, 93],
   [2007, 'Lille', 'Eden Hazard', 16, 'LW', 'Belgium', 65, 92],
   [2008, 'Barcelona', 'Sergio Busquets', 20, 'CDM', 'Spain', 73, 91],
@@ -43,3 +44,18 @@ export const HISTORICAL_INTAKES: readonly Intake[] = [
   [2022, 'PSG', 'Warren Zaïre-Emery', 16, 'CM', 'France', 68, 89],
   [2023, 'Barcelona', 'Pau Cubarsí', 16, 'CB', 'Spain', 68, 90],
 ];
+
+// First league appearance for the listed club. The archive does not
+// include every loan, lower division or reserve-team appearance.
+const additions: readonly Intake[] = [
+  [2009, 'Real Sociedad', 'Antoine Griezmann', 18, 'LW', 'France', 67, 92],
+  [2010, 'Valencia', 'Isco', 18, 'CAM', 'Spain', 66, 89],
+  [2010, 'Lens', 'Raphaël Varane', 17, 'CB', 'France', 68, 90],
+  [2013, 'Aston Villa', 'Jack Grealish', 18, 'LW', 'England', 64, 86],
+];
+
+export const HISTORICAL_INTAKES: readonly Intake[] = [...firstEdition, ...additions].sort((a, b) => a[0] - b[0]);
+
+export function historicalCalendar(edition: 1 | 2 = 2) {
+  return edition === 1 ? firstEdition : HISTORICAL_INTAKES;
+}

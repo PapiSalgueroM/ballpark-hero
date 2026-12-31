@@ -109,7 +109,10 @@ describe('Sports Bingo pass the device table', () => {
 
     let turns = 0;
     let cpuMarks = 0;
-    while (!m.container.querySelector('[role="status"]')) {
+    // The page can announce other statuses before the result. Only the
+    // result card contains the winner headline, which we check below.
+    const resultCard = () => m.container.querySelector('[role="status"] h2')?.closest('[role="status"]');
+    while (!resultCard()) {
       if (++turns > 60) throw new Error('the table never finished');
       const t = saved();
       expect(t.phase).toBe('handover');
@@ -141,7 +144,7 @@ describe('Sports Bingo pass the device table', () => {
     const t = saved();
     expect(t.phase).toBe('done');
     const verdict = declareWinner(t);
-    const card = m.container.querySelector('[role="status"]')!;
+    const card = resultCard()!;
     const headline = card.querySelector('h2')?.textContent ?? '';
     const names = verdict.winners.map(i => t.seats[i].name);
     if (names.length === 1) expect(headline).toContain(`${names[0]} takes it`);

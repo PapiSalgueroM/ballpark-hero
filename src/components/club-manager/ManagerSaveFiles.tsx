@@ -44,7 +44,7 @@ export default function ManagerSaveFiles({ onClose, onImported, restoreFocus }: 
 
   const download = (slot: number) => {
     const raw = readSlotSave(slot);
-    const file = raw && clubManagerDownload(raw);
+    const file = raw && clubManagerDownload(raw, 'portable');
     if (file) {
       try {
         const url = URL.createObjectURL(file);

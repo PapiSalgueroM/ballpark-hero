@@ -21,7 +21,7 @@ const controlPlugin = { name: 'buyback-strike-control', setup(builder) {
   });
 } };
 const out = await build({
-  stdin: { contents: "import '@/lib/clubManagerTactics'; export * from '@/lib/clubManager'; export {recordWorldRosterTransfer, worldRosterOwner, worldRosterView} from '@/lib/clubManagerWorldRoster';", resolveDir: root },
+  stdin: { contents: "import '@/lib/clubManagerTactics'; export * from '@/lib/clubManager'; export {joinClubNow} from '@/lib/clubManagerCalendar'; export {recordWorldRosterTransfer, worldRosterOwner, worldRosterView} from '@/lib/clubManagerWorldRoster';", resolveDir: root },
   bundle: true, platform: 'node', format: 'cjs', write: false, logLevel: 'silent', plugins: control ? [controlPlugin] : [],
 });
 if (control) { assert(changed); console.log('CONTROL FIRED: substituted the 150% strike for the 125% strike'); }
@@ -180,3 +180,62 @@ for (const broken of [{ version: 2 }, [stored, stored], [{ ...stored, price: 0 }
   assert.deepEqual(cm.acceptBid({ ...start, buybackOptions: broken }, playerId).buybackOptions, broken);
 }
 console.log('PASS simCmTransferBuyback: ownership, eligibility, refusals, reload, expiry and single settlement');
+
+// Start a second career from scratch, with current cash rules. Rejoin
+// the seller on either side of the window using two real board decisions.
+const current = value(2, () => cm.beginLeagueCoachSeason(cm.startCareer(club, 'now', undefined, undefined, undefined, undefined, {
+  championshipPlayoffs: true, bundesligaPlayoff: true, frenchPlayoffs: true, inSeasonRatings: true,
+  worldRatingTiming: true, opening2026Loans: true, opening2026Transfers: true,
+  exactSaleBalance: 1, exactTransferCosts: 1,
+})));
+const newSale = reload(cm.acceptBid(current, playerId, 'buyback'));
+assert.equal(newSale.budget, 83.2);
+assert.equal(cm.buybackOptionsOf(newSale)[0].id, option.id);
+const departure = toReview(newSale);
+const newAway = reload(value(1013904226, () => cm.startNextSeason(departure.review, 'Everton')));
+assert.equal(newAway.exactTransferCosts, 1);
+assert.deepEqual(cm.buybackOptionsOf(newAway), []);
+assert.equal(cm.startBuybackNegotiation(newAway, option.id), null);
+const otherClub = JSON.stringify(newAway);
+for (const [delay, seed] of [[2, 35], [5, 2132]]) {
+  let submitted = value(Math.imul(seed, 2654435761), () => cm.applyForJob(reload(newAway), club));
+  assert.equal(submitted.jobHunt.open.matchesLeft, delay);
+  for (let i = 0; i < 10 && submitted.jobHunt.open.status === 'pending'; i++) {
+    submitted = reload(value(300 + i, () => cm.playNextEntry(submitted, { skipHalftime: true })).state);
+  }
+  assert.equal(submitted.jobHunt.open.status, 'accepted');
+  const back = reload(value(241, () => cm.joinClubNow(submitted)));
+  assert.equal(back.clubName, club);
+  assert.equal(back.exactTransferCosts, 1);
+  assert.equal(back.exactSaleBalance, 1);
+  assert.equal(cm.worldRosterOwner(back, option.worldKey), buyer);
+  const [right] = cm.buybackOptionsOf(back);
+  assert.equal(right.id, option.id);
+  const discussion = cm.startBuybackNegotiation(back, option.id);
+  if (delay === 5) {
+    assert.equal(back.transferWindow, null);
+    assert.equal(right.status, 'expired');
+    assert.equal(discussion, null);
+    console.log('Buyback expired before Villa rehired the manager', back.week, back.budget);
+    continue;
+  }
+  assert.equal(back.transferWindow, 'summer');
+  assert.equal(right.status, 'available');
+  const terms = discussion.negotiation.terms.want;
+  assert.equal(discussion.negotiation.agreedFee, 15.9);
+  assert.equal(terms.bonus, 8.3);
+  assert.equal(back.budget, 74.54);
+  const accepted = reload(value(511, () => cm.offerTerms(reload(discussion), terms)));
+  assert.equal(accepted.budget, 50.34);
+  assert.equal(accepted.squad.filter(p => p.worldRosterKey === option.worldKey).length, 1);
+  assert.equal(cm.worldRosterOwner(accepted, option.worldKey), club);
+  assert.equal(cm.buybackOptionsOf(accepted)[0].status, 'exercised');
+  assert.equal(cm.startBuybackNegotiation(accepted, option.id), null);
+  assert.equal(cm.offerTerms(accepted, terms), null);
+  assert.deepEqual(accepted.seasonSignings.at(-1), { dir: 'in', name, fee: 15.9, bonus: 8.3 });
+  console.log('Villa rehired before the deadline, paid once and reloaded', back.week, back.budget, accepted.budget);
+}
+assert.equal(JSON.stringify(newAway) === otherClub, true);
+
+const { checkCounter } = await import('./qa/clubManagerBuybackCounter.mjs');
+checkCounter({ cm, start: current, club, name, playerId, buyer, value, reload, toReview });

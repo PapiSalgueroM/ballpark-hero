@@ -1,0 +1,461 @@
+{
+  "2010": [
+    {
+      "round": "Group 1",
+      "games": 16,
+      "dates": [
+        "2010-09-14",
+        "2010-09-15"
+      ],
+      "actual": {
+        "Schalke 04": "2010-09-14",
+        "Werder Bremen": "2010-09-14",
+        "Bayern Munich": "2010-09-15"
+      },
+      "afterLeague": 3,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 2",
+      "games": 16,
+      "dates": [
+        "2010-09-28",
+        "2010-09-29"
+      ],
+      "actual": {
+        "Bayern Munich": "2010-09-28",
+        "Werder Bremen": "2010-09-29",
+        "Schalke 04": "2010-09-29"
+      },
+      "afterLeague": 6,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 3",
+      "games": 16,
+      "dates": [
+        "2010-10-19",
+        "2010-10-20"
+      ],
+      "actual": {
+        "Bayern Munich": "2010-10-19",
+        "Schalke 04": "2010-10-20",
+        "Werder Bremen": "2010-10-20"
+      },
+      "afterLeague": 8,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 4",
+      "games": 16,
+      "dates": [
+        "2010-11-02",
+        "2010-11-03"
+      ],
+      "actual": {
+        "Schalke 04": "2010-11-02",
+        "Werder Bremen": "2010-11-02",
+        "Bayern Munich": "2010-11-03"
+      },
+      "afterLeague": 10,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 5",
+      "games": 16,
+      "dates": [
+        "2010-11-23",
+        "2010-11-24"
+      ],
+      "actual": {
+        "Bayern Munich": "2010-11-23",
+        "Schalke 04": "2010-11-24",
+        "Werder Bremen": "2010-11-24"
+      },
+      "afterLeague": 13,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 6",
+      "games": 16,
+      "dates": [
+        "2010-12-07",
+        "2010-12-08"
+      ],
+      "actual": {
+        "Schalke 04": "2010-12-07",
+        "Werder Bremen": "2010-12-07",
+        "Bayern Munich": "2010-12-08"
+      },
+      "afterLeague": 15,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Last 16 leg 1",
+      "games": 4,
+      "dates": [
+        "2011-02-15",
+        "2011-02-16"
+      ],
+      "actual": {
+        "Schalke 04": "2011-02-15"
+      },
+      "afterLeague": 22,
+      "exceptions": {
+        "Hamburg": 21,
+        "St. Pauli": 21
+      },
+      "conflicts": [
+        [
+          "2011-02-16",
+          "Hamburg",
+          "St. Pauli"
+        ]
+      ]
+    },
+    {
+      "round": "Last 16 leg 1",
+      "games": 4,
+      "dates": [
+        "2011-02-22",
+        "2011-02-23"
+      ],
+      "actual": {
+        "Bayern Munich": "2011-02-23"
+      },
+      "afterLeague": 23,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Last 16 leg 2",
+      "games": 4,
+      "dates": [
+        "2011-03-08",
+        "2011-03-09"
+      ],
+      "actual": {
+        "Schalke 04": "2011-03-09"
+      },
+      "afterLeague": 25,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Last 16 leg 2",
+      "games": 4,
+      "dates": [
+        "2011-03-15",
+        "2011-03-16"
+      ],
+      "actual": {
+        "Bayern Munich": "2011-03-15"
+      },
+      "afterLeague": 26,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Quarter-final leg 1",
+      "games": 4,
+      "dates": [
+        "2011-04-05",
+        "2011-04-06"
+      ],
+      "actual": {
+        "Schalke 04": "2011-04-05"
+      },
+      "afterLeague": 28,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Quarter-final leg 2",
+      "games": 4,
+      "dates": [
+        "2011-04-12",
+        "2011-04-13"
+      ],
+      "actual": {
+        "Schalke 04": "2011-04-13"
+      },
+      "afterLeague": 29,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Semi-final leg 1",
+      "games": 2,
+      "dates": [
+        "2011-04-26",
+        "2011-04-27"
+      ],
+      "actual": {
+        "Schalke 04": "2011-04-26"
+      },
+      "afterLeague": 31,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Semi-final leg 2",
+      "games": 2,
+      "dates": [
+        "2011-05-03",
+        "2011-05-04"
+      ],
+      "actual": {
+        "Schalke 04": "2011-05-04"
+      },
+      "afterLeague": 32,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Final",
+      "games": 1,
+      "dates": [
+        "2011-05-28"
+      ],
+      "actual": {},
+      "afterLeague": 34,
+      "exceptions": {},
+      "conflicts": []
+    }
+  ],
+  "2011": [
+    {
+      "round": "Group 1",
+      "games": 16,
+      "dates": [
+        "2011-09-13",
+        "2011-09-14"
+      ],
+      "actual": {
+        "Leverkusen": "2011-09-13",
+        "Dortmund": "2011-09-13",
+        "Bayern Munich": "2011-09-14"
+      },
+      "afterLeague": 5,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 2",
+      "games": 16,
+      "dates": [
+        "2011-09-27",
+        "2011-09-28"
+      ],
+      "actual": {
+        "Bayern Munich": "2011-09-27",
+        "Leverkusen": "2011-09-28",
+        "Dortmund": "2011-09-28"
+      },
+      "afterLeague": 7,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 3",
+      "games": 16,
+      "dates": [
+        "2011-10-18",
+        "2011-10-19"
+      ],
+      "actual": {
+        "Bayern Munich": "2011-10-18",
+        "Leverkusen": "2011-10-19",
+        "Dortmund": "2011-10-19"
+      },
+      "afterLeague": 9,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 4",
+      "games": 16,
+      "dates": [
+        "2011-11-01",
+        "2011-11-02"
+      ],
+      "actual": {
+        "Dortmund": "2011-11-01",
+        "Leverkusen": "2011-11-01",
+        "Bayern Munich": "2011-11-02"
+      },
+      "afterLeague": 11,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 5",
+      "games": 16,
+      "dates": [
+        "2011-11-22",
+        "2011-11-23"
+      ],
+      "actual": {
+        "Bayern Munich": "2011-11-22",
+        "Dortmund": "2011-11-23",
+        "Leverkusen": "2011-11-23"
+      },
+      "afterLeague": 13,
+      "exceptions": {
+        "Koln": 12,
+        "Mainz": 12
+      },
+      "conflicts": []
+    },
+    {
+      "round": "Group 6",
+      "games": 16,
+      "dates": [
+        "2011-12-06",
+        "2011-12-07"
+      ],
+      "actual": {
+        "Dortmund": "2011-12-06",
+        "Leverkusen": "2011-12-06",
+        "Bayern Munich": "2011-12-07"
+      },
+      "afterLeague": 15,
+      "exceptions": {
+        "Koln": 14,
+        "Mainz": 14
+      },
+      "conflicts": []
+    },
+    {
+      "round": "Last 16 leg 1",
+      "games": 4,
+      "dates": [
+        "2012-02-14",
+        "2012-02-15"
+      ],
+      "actual": {
+        "Leverkusen": "2012-02-14"
+      },
+      "afterLeague": 21,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Last 16 leg 1",
+      "games": 4,
+      "dates": [
+        "2012-02-21",
+        "2012-02-22"
+      ],
+      "actual": {
+        "Bayern Munich": "2012-02-22"
+      },
+      "afterLeague": 22,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Last 16 leg 2",
+      "games": 4,
+      "dates": [
+        "2012-03-06",
+        "2012-03-07"
+      ],
+      "actual": {
+        "Leverkusen": "2012-03-07"
+      },
+      "afterLeague": 24,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Last 16 leg 2",
+      "games": 4,
+      "dates": [
+        "2012-03-13",
+        "2012-03-14"
+      ],
+      "actual": {
+        "Bayern Munich": "2012-03-13"
+      },
+      "afterLeague": 25,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Quarter-final leg 1",
+      "games": 4,
+      "dates": [
+        "2012-03-27",
+        "2012-03-28"
+      ],
+      "actual": {
+        "Bayern Munich": "2012-03-28"
+      },
+      "afterLeague": 27,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Quarter-final leg 2",
+      "games": 4,
+      "dates": [
+        "2012-04-03",
+        "2012-04-04"
+      ],
+      "actual": {
+        "Bayern Munich": "2012-04-03"
+      },
+      "afterLeague": 28,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Semi-final leg 1",
+      "games": 2,
+      "dates": [
+        "2012-04-17",
+        "2012-04-18"
+      ],
+      "actual": {
+        "Bayern Munich": "2012-04-17"
+      },
+      "afterLeague": 31,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Semi-final leg 2",
+      "games": 2,
+      "dates": [
+        "2012-04-24",
+        "2012-04-25"
+      ],
+      "actual": {
+        "Bayern Munich": "2012-04-25"
+      },
+      "afterLeague": 32,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Final",
+      "games": 1,
+      "dates": [
+        "2012-05-19"
+      ],
+      "actual": {
+        "Bayern Munich": "2012-05-19"
+      },
+      "afterLeague": 34,
+      "exceptions": {},
+      "conflicts": []
+    }
+  ]
+}

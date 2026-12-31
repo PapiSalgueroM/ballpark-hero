@@ -2,32 +2,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { chromium } from '../lib/playwrightLoader.mjs';
-import { bundleTransferBrief } from './careerTransferBriefKit.mjs';
+import { engine, fourthPlace, saves } from './soccerBallotFixture.mjs';
 
 const origin = 'http://127.0.0.1:' + Number(process.env.PORT || 4173);
 const headers = { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Headers': '*',
   'Access-Control-Allow-Methods': 'POST, GET, OPTIONS', 'Content-Type': 'application/json' };
 const user = { id: '11110000-0000-4000-8000-000000000001', role: 'authenticated', user_metadata: {}, app_metadata: {}, email: 'fixture@example.test' };
 const sessionKey = readFileSync('src/integrations/supabase/clientReady.ts', 'utf8').match(/AUTH_STORAGE_KEY = '([^']+)'/)[1];
-const { value: { engine, saves } } = await bundleTransferBrief();
-const clubs = engine.FALLBACK_CLUBS;
-function fourthPlace() {
-  const random = Math.random;
-  try {
-    let seed = 361;
-    Math.random = () => ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296);
-    const skills = { pace: 93, shooting: 93, passing: 93, dribbling: 93, defending: 93, physical: 93, reflexes: 93 };
-    const start = engine.initCareer('Alex Bailey', 'England', 'ST', '2020s', skills, 93, 2026, clubs, null, 99);
-    const club = clubs.find(team => team.name === 'Liverpool');
-    const signed = engine.acceptOffer(start, { club, contractYears: 5, wage: 300000, transferFee: 0 });
-    const end = engine.advanceProSeason({ ...signed, phase: 'playing', age: 26, rival: null, competitiveAwards: true }, clubs);
-    const summary = end.phase === 'newspaper' ? engine.dismissNewspaper(end) : end;
-    return engine.dismissSummary(summary, clubs);
-  } finally {
-    Math.random = random;
-  }
-}
-
 const game = fourthPlace();
 assert.equal(game.phase, 'ballon_dor');
 const night = game.pendingBallonDor;
@@ -100,6 +81,25 @@ try {
     const history = page.getByRole('button', { name: 'Ballon d’Or history' });
     const table = page.getByRole('table', { name: 'Voting points' });
     const rivals = page.getByRole('combobox', { name: 'Compare your season with' });
+    const shortlist = async from => {
+      const toggle = page.getByRole('button', { name: 'Season dates, keepers and teammates' });
+      await activate(toggle);
+      const facts = page.locator('[data-ballot-field]');
+      await facts.waitFor();
+      const text = await facts.innerText();
+      assert(text.includes('Liverpool · ' + night.year), text.slice(0, 160));
+      const club = night.nominees.filter(n => n.club === 'Liverpool');
+      assert(text.includes(club.reduce((sum, n) => sum + n.points, 0) + ' points across ' + club.length));
+      assert.equal(await facts.getByText('Your score', { exact: true }).count(), 1);
+      const keepers = night.nominees.filter(n => n.position === 'GK');
+      if (!keepers.length) assert(text.includes('No goalkeeper made this shortlist.'));
+      else for (const keeper of keepers) assert(text.includes(keeper.name));
+      await fit();
+      if (from === 'ceremony') await shot(facts, 'season');
+      await activate(toggle);
+      await facts.waitFor({ state: 'hidden' });
+      console.log(width, from, night.year, 'club finalists', club.length, 'keepers', keepers.length);
+    };
     const gap = page.getByText('11 points behind', { exact: true });
     try {
       await page.goto(origin + '/soccer-career?view=saves', { waitUntil: 'domcontentloaded' });
@@ -110,6 +110,13 @@ try {
       await activate(toggle);
       await table.waitFor();
       await gap.waitFor();
+      await page.getByText('Why you finished fourth', { exact: true }).waitFor();
+      await activate(page.getByRole('button', { name: 'Compare with third place' }));
+      assert.equal(await rivals.inputValue(), '2');
+      await fit();
+      await rivals.selectOption('0');
+      await gap.waitFor();
+      await shortlist('ceremony');
       await page.getByText('Performance +16 · Honours -27', { exact: true }).waitFor();
       assert.equal(await rivals.locator('option').count(), 9);
       const projection = page.locator('summary').filter({ hasText: 'What would it take' });
@@ -158,6 +165,7 @@ try {
       await activate(history);
       await gap.waitFor();
       await fit();
+      await shortlist('archive');
       const saved = await readSave();
       const row = saved.seasons.at(-1);
       assert.equal(saved.pendingBallonDor, null);

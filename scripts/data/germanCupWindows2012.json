@@ -1,0 +1,120 @@
+{
+  "2012": [
+    {
+      "round": 2,
+      "games": 16,
+      "dates": [
+        "2012-10-30",
+        "2012-10-31"
+      ],
+      "afterLeague": 9,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": 3,
+      "games": 8,
+      "dates": [
+        "2012-12-18",
+        "2012-12-19"
+      ],
+      "afterLeague": 17,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": 4,
+      "games": 4,
+      "dates": [
+        "2013-02-26",
+        "2013-02-27"
+      ],
+      "afterLeague": 23,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": 5,
+      "games": 2,
+      "dates": [
+        "2013-04-16",
+        "2013-04-17"
+      ],
+      "afterLeague": 29,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": 6,
+      "games": 1,
+      "dates": [
+        "2013-06-01"
+      ],
+      "afterLeague": 34,
+      "exceptions": {},
+      "conflicts": []
+    }
+  ],
+  "2013": [
+    {
+      "round": 2,
+      "games": 16,
+      "dates": [
+        "2013-09-24",
+        "2013-09-25"
+      ],
+      "afterLeague": 6,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": 3,
+      "games": 8,
+      "dates": [
+        "2013-12-03",
+        "2013-12-04"
+      ],
+      "afterLeague": 14,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": 4,
+      "games": 4,
+      "dates": [
+        "2014-02-11",
+        "2014-02-12"
+      ],
+      "afterLeague": 20,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": 5,
+      "games": 2,
+      "dates": [
+        "2014-04-15",
+        "2014-04-16"
+      ],
+      "afterLeague": 30,
+      "exceptions": {},
+      "conflicts": [
+        [
+          "2014-04-17",
+          "Frankfurt",
+          "Hannover 96"
+        ]
+      ]
+    },
+    {
+      "round": 6,
+      "games": 1,
+      "dates": [
+        "2014-05-17"
+      ],
+      "afterLeague": 34,
+      "exceptions": {},
+      "conflicts": []
+    }
+  ]
+}

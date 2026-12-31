@@ -3,6 +3,8 @@ import { ballonVotesFor } from '@/lib/soccerBallonHistory';
 import type { BallonDorResult, CareerState, SeasonRecord } from '@/lib/soccerCareerEngine';
 import { BALLOT_HONOURS, calcBdorPoints, honourPoints } from '@/lib/soccerBallonVote';
 import { BallotBreakdown } from './BallotBreakdown';
+import { fourthPlaceReview } from '@/lib/soccerBallotSeason';
+import { BallotField } from './BallotField';
 
 function honours(trophies: string[]) {
   return Object.entries(BALLOT_HONOURS).filter(([name]) => trophies.includes(name))
@@ -34,6 +36,7 @@ export function BallonVoteReview({ night, season, expanded }: {
   if (!vote || !rival || !Array.isArray(vote.trophies) || ![vote.goals, vote.assists, vote.rolePoints].every(Number.isFinite)
     || typeof vote.eligible !== 'boolean' || typeof rival.rolePoints !== 'number' || !Number.isFinite(rival.rolePoints) || rival.assists === undefined) return null;
 
+  const fourth = fourthPlaceReview(night);
   const total = player?.points ?? night.playerPoints;
   const yours = calcBdorPoints(vote.goals, vote.assists, vote.trophies, vote.rolePoints);
   const cutoff = nominees.at(-1)!.points;
@@ -74,6 +77,14 @@ export function BallonVoteReview({ night, season, expanded }: {
         {!vote.eligible && <p>{vote.noAppearances
           ? 'You needed a first-team appearance this season to enter the vote.'
           : 'This saved vote used an earlier rule. Players at clubs rated tier 3 or lower needed a major title and an exceptional individual season. The recorded result is unchanged.'}</p>}
+        {fourth && <div className="space-y-1 break-words rounded-lg bg-muted/40 p-2">
+          <h4 className="font-bold">Why you finished fourth</h4>
+          <p>{[fourth.lead, fourth.totals, fourth.role].filter(Boolean).join(' ')}</p>
+          <p>{fourth.podium}</p>
+          <button type="button" className="min-h-11 rounded-lg border border-border px-3 font-semibold"
+            onClick={() => setOpponent(rivals.indexOf(nominees[2]))}>Compare with third place</button>
+        </div>}
+        <BallotField key={night.year} night={night} season={season} against={rivals.indexOf(rival)} compare={setOpponent} />
         <label className="block font-semibold">
           Compare your season with
           <select className="mt-1 block min-h-11 w-full min-w-0 max-w-full truncate rounded-md border bg-background px-2 text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"

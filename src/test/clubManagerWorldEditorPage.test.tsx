@@ -19,6 +19,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import ClubManager from '@/pages/ClubManager';
+import { buildReportContext } from '@/lib/reportContext';
 import { registerLeagueOverrides } from '@/lib/clubManager';
 import { swapClubs } from '@/lib/clubManagerWorldEdit';
 
@@ -30,6 +31,19 @@ vi.mock('@/components/game/GameNav', () => ({ GameNav: () => null }));
 vi.mock('@/components/seo/PageSeo', () => ({ default: () => null }));
 vi.mock('@/components/seo/GameSeoContent', () => ({ default: () => null }));
 vi.mock('@/components/ads/AdBanner', () => ({ default: () => null }));
+
+function checkReportStep(step: string) {
+  const location = window.location.href;
+  try {
+    window.history.replaceState({}, '', '/club-manager');
+    const report = buildReportContext();
+    expect(report.clubManagerSeason).toMatchObject({ phase: 'clubSelect', step, save: { slot: 'empty' } });
+    expect(JSON.stringify(report.clubManagerSeason)).not.toMatch(/Celtic|Brentford|Alder/);
+    expect(buildReportContext({}, 'game-report-button', false)).not.toHaveProperty('clubManagerSeason');
+  } finally {
+    window.history.replaceState({}, '', location);
+  }
+}
 
 const SAVE_KEY = 'dukb-club-manager-save';
 const realFetch = globalThis.fetch;
@@ -64,7 +78,12 @@ describe('Club Manager page: the world editor reaches the career', () => {
     expect(screen.queryByRole('button', { name: /^Brentford/ })).toBe(null);
     expect(celtic.textContent).toMatch(/stay up|avoid relegation/i);
     click(celtic);
+    checkReportStep('team');
     click(await screen.findByText('Take the job', {}, { timeout: 10000 }));
+    const name = await screen.findByLabelText('Manager name', {}, { timeout: 20000 });
+    fireEvent.change(name, { target: { value: 'Alder' } });
+    checkReportStep('manager');
+    fireEvent.change(name, { target: { value: '' } });
     click(await screen.findByText('Skip: just manage', {}, { timeout: 20000 }));
 
     /* The career the page started carries the edit and plays it. */

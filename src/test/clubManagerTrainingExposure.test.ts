@@ -3,6 +3,10 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import type { CareerState, CMPlayer, TrainingPlan } from '@/lib/clubManager';
+// Let Vitest compile the real simulation graph during collection, as it does
+// for the other engine suites. observe still resets every module before each
+// seeded observation and records the full random tape after that reset.
+import '@/lib/clubManager';
 
 type Modules = {
   cm: typeof import('@/lib/clubManager');

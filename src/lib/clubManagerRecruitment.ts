@@ -15,6 +15,8 @@ export interface RecruitmentBrief {
   budgetShare: 25 | 50 | 100;
 }
 export interface RecruitmentTarget {
+  expiryReview?: { buyer: string; playerKey: string; week: number; expires: string };
+  contact?: import('./clubManagerSummerContact').SummerContact;
   name: string;
   club: string;
   position: MarketPlayer['position'];

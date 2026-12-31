@@ -35,18 +35,16 @@
  * is held by scripts/simLiveMatch.mjs ("onPitch was not updated"), not here.
  */
 import './lib/seedRandom.mjs';
-import { execSync } from 'node:child_process';
+import { build } from 'esbuild';
 import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-/* Round 1314: the bundle, its entry and the engine copy live in a folder of this run's own, removed on
-   exit (house hygiene; a runner already gives every label its own temp folder, so this cured no red). */
+// Each process owns its bundle. The revised engine stays in memory.
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), 'simHalftime-'));
 process.on('exit', () => fs.rmSync(WORK, { recursive: true, force: true }));
-const ENTRY = path.join(WORK, 'htEntry.mjs');
 const BUNDLE = path.join(WORK, 'ht.bundle.mjs');
 const CONTROL = process.env.SIM_HALFTIME_CONTROL || '';
 if (CONTROL && CONTROL !== 'deaf') {
@@ -54,11 +52,15 @@ if (CONTROL && CONTROL !== 'deaf') {
   process.exit(2);
 }
 // These historical skip/watch/react comparisons deliberately omit the new Quick coach.
-const noCoachPath = path.join(WORK, 'clubManager.halftimeNoCoach.ts');
+const enginePath = path.join(ROOT, 'src/lib/clubManager.ts');
 const coachHeader = 'export function coachQuickMatch(career: CareerState, order?: BenchOrder): CareerState {\n';
-let engineSource = fs.readFileSync(path.join(ROOT, 'src/lib/clubManager.ts'), 'utf8').replaceAll('\r\n', '\n');
+let engineSource = fs.readFileSync(enginePath, 'utf8').replaceAll('\r\n', '\n');
 if (engineSource.split(coachHeader).length !== 2) throw new Error('One coach export is required for the historical halftime arm');
-engineSource = engineSource.replace(coachHeader, coachHeader + '  return career;\n');
+// The fast path calls this implementation directly. Disabling only
+// coachQuickMatch would still let Quick Sim manage the second half.
+const coachBody = 'function coachOnCopy(career: CareerState, order: BenchOrder | undefined, privateCareer: boolean): CareerState {\n';
+if (engineSource.split(coachBody).length !== 2) throw new Error('One shared coach is required for historical halftime');
+engineSource = engineSource.replace(coachBody, coachBody + '  return career;\n');
 /* Round 1314: SIM_HALFTIME_CONTROL=deaf, a SUBJECT control. In the engine copy (changeLive), a change
    made at the break is accepted and forgotten: the sub never reaches the pitch or the match record
    (only the cap still counts it, so the break's own rules hold), and the shape never reaches the match
@@ -69,9 +71,18 @@ engineSource = engineSource.replace(coachHeader, coachHeader + '  return career;
    the default seed (r1314-ht): it fired, by 0.07, because the record still carries part of the
    break's worth. Forgetting the record too is the whole of "deaf". */
 if (CONTROL === 'deaf') {
+  // The shared substitution helper validates the change and charges
+  // the cap. Omit only the on-pitch change and the entire match entry.
   const DEAF = [
-    '    live.onPitch[idx] = change.inId;\n',
-    '    live.subs = [...(live.subs ?? []), {\n      off: going?.name ?? change.outId, on: coming.name, minute: m, offId: change.outId, onId: change.inId,\n      ...plusOf({ plus: p }),\n    }];\n',
+    '  live.onPitch[idx] = change.inId;\n',
+    `  live.subs = [...(live.subs ?? []), {
+    off: going?.name ?? change.outId, on: coming.name, minute: m, offId: change.outId, onId: change.inId,
+    ...(warmedFrom ? { warmedFrom } : {}),
+    ...(live.returnToPlay && (change.outId === state.returnToPlay?.active?.playerId || change.inId === state.returnToPlay?.active?.playerId)
+      && isBreakChange(live,m,p) ? {returnBreak:live.h2Drawn ? 'extra' as const : 'half' as const} : {}),
+    ...plusOf({ plus: p }), ...(inPlay ? { stop: true as const } : {}),
+  }];
+`,
     '    live.mentality = change.mentality;\n    state.mentality = change.mentality;\n    live.shapeChanges = [...(live.shapeChanges ?? []), { minute: m, mentality: change.mentality, ...plusOf({ plus: p }) }];\n',
   ];
   for (const block of DEAF) {
@@ -81,14 +92,25 @@ if (CONTROL === 'deaf') {
   }
   console.log('NEGATIVE CONTROL ON (deaf): changes made at the break are accepted and forgotten');
 }
-fs.writeFileSync(noCoachPath, engineSource);
-
-fs.writeFileSync(ENTRY, `
-globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
-const mod = await import('${noCoachPath.replaceAll('\\', '/')}');
-export const cm = mod;
-`);
-execSync(`"${ROOT}/node_modules/.bin/esbuild" "${ENTRY}" --bundle --format=esm --platform=node --alias:@=${ROOT.replaceAll('\\', '/')}/src --outfile="${BUNDLE}" --log-level=error`, { stdio: 'inherit' });
+// Load the historical arm at the real module path so relative imports
+// and circular references resolve to the same instance of the engine.
+let bundled = 0;
+await build({
+  stdin: { resolveDir: ROOT, contents: `
+    globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+    export const cm = await import('./src/lib/clubManager.ts');
+  ` },
+  bundle: true, platform: 'node', format: 'esm', outfile: BUNDLE, logLevel: 'error',
+  alias: { '@': path.join(ROOT, 'src') },
+  plugins: [{ name: 'historical-halftime', setup(builder) {
+    builder.onLoad({ filter: /clubManager\.ts$/ }, ({ path: file }) => {
+      if (file !== enginePath) return;
+      bundled++;
+      return { contents: engineSource, resolveDir: path.dirname(file), loader: 'ts' };
+    });
+  } }],
+});
+if (bundled !== 1) throw new Error('The independent halftime engine must be bundled exactly once');
 
 const { cm } = await import(pathToFileURL(BUNDLE).href);
 const {

@@ -5,7 +5,8 @@ import {
   advancePlayedLeague, openPlayedLeague, playLeagueMinutes, playedLeagueView, readPlayedLeague, resolvePlayedLeagueDefense, resolvePlayedLeagueGoal,
   type PlayedLeague,
 } from '@/lib/soccerCareerPlayedLeague';
-import { matchMark, playLiveDuels, type LiveCall } from '@/lib/soccerCareerLiveMatch';
+import { cupShotTotals } from '@/lib/soccerCareerCupMoments';
+import { leagueControl, leagueShots, matchMark, playLiveDuels, type LiveCall } from '@/lib/soccerCareerLiveMatch';
 import { PlayedLeagueSeason } from '@/components/soccer-career/PlayedLeagueSeason';
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.useRealTimers(); });
@@ -25,6 +26,120 @@ const kickoff = (ledger: PlayedLeague) => playLeagueMinutes(ledger, { kind: 'kic
 const whistle = (ledger: PlayedLeague) => playLeagueMinutes(ledger, { kind: 'whistle', fixture: ledger.inPlay!.fixture });
 const answer = (ledger: PlayedLeague, choice: LiveCall) => playLeagueMinutes(ledger, {
   kind: 'match-call', id: view(ledger).live!.stop!.id, choice,
+});
+
+it.each(['Premier League', 'Championship'] as const)('keeps %s shot pace separate from decisions and scores', league => {
+  const size = league === 'Premier League' ? 20 : 24;
+  const englishShots = league === 'Premier League' ? 'premier-1' : 'championship-1';
+  const source = open('CM');
+  const input = { ...source, league, members: Array.from({ length: size }, (_, i) => ({ club: 'Test club ' + (i + 1), strength: 65 })),
+    player: { ...source.player, appearances: Array.from({ length: 2 * (size - 1) }, () => ({ onAt: 1, offAt: 91 })) } };
+  const original = openPlayedLeague(input, true)!;
+  const current = openPlayedLeague({ ...input, englishShots }, true)!;
+  expect(current.edition).toEqual(original.edition);
+  expect(readPlayedLeague({ ...current, englishShots: 'invalid' })).toBeNull();
+  expect(readPlayedLeague({ ...current, englishShots: size === 20 ? 'championship-1' : 'premier-1' })).toBeNull();
+  expect(openPlayedLeague({ ...input, englishShots, year: 2015 }, true)).toBeNull();
+  let old = kickoff(original), next = kickoff(current);
+  let changed = false;
+  for (let i = 0; i < 6; i++) {
+    while (view(next).live!.stop) {
+      const before = view(next).live!;
+      expect(before.stop).toEqual(view(old).live!.stop);
+      const minute = before.stop!.minute;
+      next = reload(answer(next, 'support'));
+      old = reload(answer(old, 'support'));
+      expect(leagueShots(view(next).live!).filter(([m]) => m < minute)).toEqual(leagueShots(before).filter(([m]) => m < minute));
+    }
+    const match = view(next).live!;
+    const attempts = leagueShots(match);
+    expect(match.englishShots).toBe(englishShots);
+    expect(view(old).live!.englishShots).toBeUndefined();
+    changed ||= attempts.length !== leagueShots(view(old).live!).length;
+    next = reload(whistle(next));
+    old = reload(whistle(old));
+    expect(next.rounds).toEqual(old.rounds);
+    const fixture = view(next).rounds[i].matches.find(m => m.id === match.fixture)!;
+    expect(fixture.englishShots).toBe(englishShots);
+    expect(leagueShots({ fixture: fixture.id, home: fixture.home === input.club, position: 'CM',
+      goals: fixture.goals!, plays: fixture.plays ?? [], englishShots: fixture.englishShots,
+      homeShare: fixture.homeShare })).toEqual(attempts);
+    old = kickoff(old);
+    next = kickoff(next);
+  }
+  expect(changed).toBe(true);
+});
+
+it.each(['ST', 'GK', 'CB', 'CM'])('keeps %s attempts in home-away order through both halves and reload', position => {
+  let ledger = open(position);
+  const venues = new Set<boolean>();
+  for (let n = 0; n < 12; n++) {
+    ledger = kickoff(ledger);
+    let match = view(ledger).live!;
+    while (match.stop) {
+      const limit = match.stop.minute;
+      const before = leagueShots(match);
+      const previous = leagueControl(match, before);
+      expect(previous.minutes).toHaveLength(limit);
+      expect(previous.awards.every(a => a.minute < limit)).toBe(true);
+      expect(before.every(([minute]) => minute <= limit)).toBe(true);
+      ledger = reload(answer(ledger, match.stop.kind === 'duel' ? n % 2 ? 'commit' : 'support' : 'fast'));
+      match = view(ledger).live!;
+      expect(leagueShots(match).filter(([m]) => m < limit)).toEqual(before.filter(([m]) => m < limit));
+      const next = leagueControl(match, leagueShots(match));
+      expect(next.minutes.slice(0, limit)).toEqual(previous.minutes);
+      expect(next.awards.filter(a => a.minute < limit)).toEqual(previous.awards);
+    }
+    ledger = reload(whistle(ledger));
+    const fixture = view(ledger).rounds[n].matches.find(m => m.id === match.fixture)!;
+    venues.add(match.home);
+    const shots = leagueShots({ position, fixture: fixture.id, home: match.home, goals: fixture.goals!, plays: fixture.plays ?? [] });
+    expect(shots).toEqual(leagueShots(match));
+    const stats = cupShotTotals(shots);
+    const flow = leagueControl(match, shots);
+    expect(flow).toEqual(leagueControl({ fixture: fixture.id, homeShare: fixture.homeShare,
+      plays: fixture.plays ?? [], stop: null }, shots));
+    expect(flow.minutes[0]).toEqual({ possession: null, corners: [0, 0] });
+    const final = flow.minutes[90];
+    expect(final.possession![0] + final.possession![1]).toBe(100);
+    expect(final.corners).toEqual([0, 1].map(side => flow.awards.filter(a => a.side === side).length));
+    expect(stats.goals).toEqual([fixture.homeGoals, fixture.awayGoals]);
+    expect(stats.onTarget).toEqual(stats.goals.map((g, i) => g + stats.saves[1 - i]));
+  }
+  expect(venues.size).toBe(2);
+});
+
+it('gives a corner won in a duel to the attacking team, once, even when the keeper makes the save', () => {
+  const base = { appearance: { onAt: 1, offAt: 91 }, goals: [], scores: [[0, 0] as [number, number]] };
+  for (const home of [false, true]) for (const position of ['GK', 'CM']) {
+    let checked = 0;
+    for (let i = 0; i < 32; ++i) {
+      const fixture = 'corner-' + i;
+      const { plays } = playLiveDuels(base, { index: 0, home }, position, fixture, ['commit', 'support'])!;
+      const won = plays.find(p => /wins a corner|around the post|header wide|tip the shot over/.test(p.label));
+      if (!won) continue;
+      const match = { fixture, plays, stop: null, home, position, goals: [] };
+      const flow = leagueControl(match, leagueShots(match));
+      const side = (position === 'CM') === home ? 0 : 1;
+      expect(flow.awards.filter(a => a.minute === won.minute)).toEqual([{ minute: won.minute, side }]);
+      expect(flow.minutes[won.minute].corners[side]).toBe(flow.minutes[won.minute - 1].corners[side] + 1);
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(0);
+  }
+});
+
+it('keeps ball control isolated from scoring and assigns no automatic corners to goals or misses', () => {
+  const initial = { fixture: 'possession', plays: [], stop: null };
+  const shots: ReturnType<typeof leagueShots> = [[3, 0, 'goal'], [3, 1, 'goal'], [4, 0, 'wide']];
+  const rng = vi.spyOn(Math, 'random');
+  try {
+    const stronger = leagueControl({ ...initial, homeShare: .65 }, shots);
+    const weaker = leagueControl({ ...initial, homeShare: .35 }, shots);
+    expect(stronger.minutes[90].possession![0]).toBeGreaterThan(weaker.minutes[90].possession![0]);
+    expect(stronger.awards.some(a => a.minute === 3 || a.minute === 4)).toBe(false);
+    expect(rng).not.toHaveBeenCalled();
+  } finally { rng.mockRestore(); }
 });
 
 it('waits for each call and settles exactly once, even across reloads and stale actions', () => {
@@ -61,7 +176,7 @@ it('waits for each call and settles exactly once, even across reloads and stale 
   expect(random).not.toHaveBeenCalled();
 });
 
-it.each(['ST', 'GK'])('preserves a full season and each existing special moment if a %s lets the game play', position => {
+it.each(['ST', 'GK', 'CB'])('preserves a full season and each existing special moment if a %s lets the game play', position => {
   let game = open(position, 1, true);
   let quick = game;
   let chances = 0;
@@ -83,6 +198,9 @@ it.each(['ST', 'GK'])('preserves a full season and each existing special moment 
         const live = view(decision).live!;
         expect(live.stop).toBeNull();
         expect(live.plays).toHaveLength(1);
+        if (stop!.kind === 'shot' && expected.receipt?.outcome === 'saved') {
+          expect(leagueShots(live)).toContainEqual([stop!.minute, live.home ? 0 : 1, 'save']);
+        }
         expect(live.goals).toEqual(expected.rounds[round].goals);
         const confirmed = reload(whistle(decision));
         expect(confirmed.receipt).toEqual(expected.receipt);
@@ -90,7 +208,7 @@ it.each(['ST', 'GK'])('preserves a full season and each existing special moment 
         expect(confirmed.rounds[round]).toEqual(expected.rounds[round]);
       };
       if (quick.pending.kind === 'defense') {
-        for (const choice of ['narrow-angle', 'guard-cutback'] as const) {
+        for (const choice of position === 'CB' ? ['press-carrier', 'cover-runner'] as const : ['narrow-angle', 'guard-cutback'] as const) {
           compare(choice, resolvePlayedLeagueDefense(quick, quick.pending.id, choice));
         }
       } else {

@@ -155,7 +155,8 @@
 */
 /* Round 299: seeded stream, see scripts/lib/seedRandom.mjs. First import on purpose. */
 import './lib/seedRandom.mjs';
-import { execSync } from 'node:child_process';
+import { build } from 'esbuild';
+import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -248,13 +249,12 @@ if (CONTROL && !CONTROLS[CONTROL]) {
   process.exit(1);
 }
 
-/* ---- the engine, regressed in a copy beside the original when a control asks ---- */
+/* ---- the engine, regressed in a temporary copy when a control asks ---- */
 const ENGINE = path.join(ROOT, 'src', 'lib', 'clubManager.ts');
 let enginePath = `${ROOT_URL}/src/lib/clubManager.ts`;
 /* Under the ignored .sim-control, in a folder of its own, the way
-   simRebuildSave, simRebuildSeats and simTacticsEngine keep theirs. Every
-   import in the engine is an @ alias, so the copy resolves from anywhere
-   the bundler is told about. It used to sit in src/lib, and a copy whose
+   simRebuildSave, simRebuildSeats and simTacticsEngine keep theirs.
+   It used to sit in src/lib, and a copy whose
    exit handler never ran (a killed run) then sat in the tree for tsc, every
    src guard and git add -A to read a deliberately broken engine as the
    real one. */
@@ -296,7 +296,11 @@ const noCoachPath = `${TMP}/clubManager.liveNoCoach.${process.pid}.ts`;
 const coachHeader = 'export function coachQuickMatch(career: CareerState, order?: BenchOrder): CareerState {\n';
 const paritySource = lf(fs.readFileSync(enginePath, 'utf8'));
 if (paritySource.split(coachHeader).length !== 2) throw new Error('One coach export is required for historical parity');
-fs.writeFileSync(noCoachPath, paritySource.replace(coachHeader, coachHeader + '  return career;\n'));
+// The exported coach and the quick path both call coachOnCopy. Disabling
+// just the wrapper leaves the quick path making second-half changes.
+const coachBody = 'function coachOnCopy(career: CareerState, order: BenchOrder | undefined, privateCareer: boolean): CareerState {\n';
+if (paritySource.split(coachBody).length !== 2) throw new Error('One shared coach is required for historical parity');
+fs.writeFileSync(noCoachPath, paritySource.replace(coachBody, coachBody + '  return career;\n'));
 process.on('exit', () => fs.rmSync(noCoachPath, { force: true }));
 fs.writeFileSync(ENTRY, `
 globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {}, clear: () => {} };
@@ -307,7 +311,24 @@ export const worldRoster = await import('${ROOT_URL}/src/lib/clubManagerWorldRos
 export { bookRows } from '${ROOT_URL}/src/lib/clubManagerLeagueBook.ts';
 export { bookDecides } from '${ROOT_URL}/src/lib/clubManagerLeagueBoards.ts';
 `);
-execSync(`"${ROOT}/node_modules/.bin/esbuild" "${ENTRY}" --bundle --format=esm --platform=node --alias:@=${ROOT_URL}/src --outfile="${BUNDLE}" --log-level=error`, { stdio: 'inherit' });
+// The copied engines use sibling imports as well as @. Resolve those
+// imports beside the original engine while keeping the actual control
+// and historical no-coach source bytes separate.
+const copies = new Set([path.resolve(noCoachPath)]);
+if (controlCopy) copies.add(path.resolve(controlCopy));
+const bundledCopies = new Set();
+await build({
+  entryPoints: [ENTRY], bundle: true, format: 'esm', platform: 'node',
+  alias: { '@': path.join(ROOT, 'src') }, outfile: BUNDLE, logLevel: 'error',
+  plugins: [{ name: 'live-match-copies', setup(builder) {
+    builder.onLoad({ filter: /\.ts$/ }, ({ path: file }) => {
+      if (!copies.has(file)) return;
+      bundledCopies.add(file);
+      return { contents: lf(fs.readFileSync(file, 'utf8')), resolveDir: path.dirname(ENGINE), loader: 'ts' };
+    });
+  } }],
+});
+assert.deepEqual(bundledCopies, copies, 'Every live match copy was actually bundled');
 const { engine: cm, noCoach, worldRoster: wr, bookRows, bookDecides } = await import(pathToFileURL(BUNDLE).href);
 for (const name of ['startCareer', 'playNextEntry', 'resumeMatch', 'startSecondHalf', 'changeLive', 'makeHalftimeSub',
   'benchForHalftime', 'liveStatsAt', 'oppOnPitchAt', 'myOnPitchAt', 'projectedRoster', 'yearsOn', 'MAX_SUBS', 'squadNumbers', 'liveFeed',
@@ -870,6 +891,8 @@ begin(6, 'Historical no-coach parity: viewer draws against unmanaged quick settl
     if (liveRun.kind !== 'match' || quickRun.kind !== 'match') { fail(`${ctxOf(f)}: live gave "${liveRun.kind}", quick gave "${quickRun.kind}"`); continue; }
     const a = sameKeys(liveRun.report);
     const b = sameKeys(quickRun.report);
+    const unmanaged = withSeed(seed, () => cm.playNextEntry(f.pre, { skipHalftime: true, noCoach: true }));
+    if (unmanaged.kind !== 'match' || sameKeys(unmanaged.report) !== b) fail(`${ctxOf(f)}: the noCoach switch disagrees with the independent historical copy`);
     if (a !== b) fail(`${ctxOf(f)}: the two ways played different matches\n        live : ${a.slice(0, 180)}\n        quick: ${b.slice(0, 180)}`);
     if (liveRun.state.week !== quickRun.state.week) fail(`${ctxOf(f)}: live left the calendar on ${liveRun.state.week}, quick on ${quickRun.state.week}`);
     if (liveRun.state.live || quickRun.state.live) fail(`${ctxOf(f)}: a finished match left a live match on the save`);

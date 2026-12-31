@@ -24,16 +24,17 @@
  */
 import type { CareerState, TableRow, UclTie } from '@/lib/clubManager';
 import {
-  ERA_UCL_FIELDS, evalWorldComp, sortedUclGroup, uclLegsFor, worldCompNights, worldCompNightsDone,
+  ERA_UCL_FIELDS, evalWorldComp, sortedUclGroup, seasonUclLegs, worldCompNights, worldCompNightsDone,
   /* Round 1510: the domestic super cup. */
   careerLeagueOf, evalOneOff, leagueRulesOf, oneOffNightPlaces, oneOffPartialOf, oneOffRowOf, worldLeagueDefs,
   /* Round 1514: the UEFA Super Cup, and a slice's row with its dated edition. */
   oneOffSliceRow, uefaSuperCupRowOf, type OneOffKey,
   /* Round 1593: how far my own club has gone in the Europa League it plays. */
-  uclParticipant, uclProgressRank, uelProgressRank,
+  hasHistoricalGroupField, uclParticipant, uclProgressRank, uelProgressRank,
 } from '@/lib/clubManager';
-import { oneOffEdition, oneOffFixturesOf, oneOffPartialWhy, oneOffPlayedIn, type OneOffRow, type OneOffSkip } from '@/lib/worldOneOffs';
+import { readOneOffKicks, oneOffEdition, oneOffFixturesOf, oneOffPartialWhy, oneOffPlayedIn, type OneOffRow, type OneOffSkip } from '@/lib/worldOneOffs';
 import { nightDateAt } from '@/lib/worldNights';
+import { germanOpeningEdition, historicalGermanDate } from '@/data/soccerGermanSupercup';
 import { CM_ONE_OFF_MARKS, CM_ONE_OFF_SEASON_ONE } from '@/data/cmOneOffRows';
 import { entryDatesOf, worldCompNightDates, worldYearOf, type CalDate } from '@/lib/clubManagerCalendar';
 import { isHistoricEra } from '@/lib/clubManagerEras';
@@ -96,6 +97,8 @@ export interface WorldCompView {
   standIn?: { club: string; for: string };
   /** An era save: every season's field is that era's real 32, whatever the leagues did. */
   eraField: boolean;
+  /** Same final name fallback as the spectator view, even after a club change. */
+  textTiebreak?: true;
   /** Round 1509, the Europa League: how each entrant got in (euroAccess.ts's route codes), and the route my club
    *  earned by the same rule (it is never an entrant yet). */
   via?: Record<string, string>;
@@ -178,7 +181,7 @@ function participantView(career: CareerState): WorldCompView | null {
     if (e.type === 'uclGroup') {
       const md = e.round;
       const fixtures = [
-        ...myGroupPairs(me, group.opponents, md).map(([h, a]) => score(h, a, md < group.matchday)),
+        ...(group.inherited ? groupFixtures(group.inherited.order, md) : myGroupPairs(me, group.opponents, md)).map(([h, a]) => score(h, a, md < group.matchday)),
         ...world.flatMap(g => groupFixtures(g.clubs, md).map(([h, a]) => score(h, a, md < g.matchday))),
       ];
       nights.push({ id: `MD${md + 1}`, stage: 'md', md, twoLegs: false, date, played: i < career.week, fixtures });
@@ -186,7 +189,7 @@ function participantView(career: CareerState): WorldCompView | null {
     }
     if (e.type !== 'uclKo' || !e.uclRound) return;
     const round = e.uclRound;
-    const twoLegs = uclLegsFor(career.eraId, round) === 2 && !!e.uclLeg;
+    const twoLegs = seasonUclLegs(career, round) === 2 && !!e.uclLeg;
     const leg: 1 | 2 = e.uclLeg === 2 ? 2 : 1;
     const fixtures = bracket.filter(t => t.round === round).map((t): WorldViewFixture => {
       if (twoLegs && leg === 2) {
@@ -199,22 +202,24 @@ function participantView(career: CareerState): WorldCompView | null {
     nights.push({ id, stage: round, leg: twoLegs ? leg : undefined, twoLegs, date, played: i < career.week, fixtures });
   });
   const groups = [
-    { letter: 'A', rows: sortedUclGroup(career, group.table) },
+    { letter: group.inherited?.letter ?? 'A', rows: sortedUclGroup(career, group.table) },
     ...world.map(g => ({ letter: g.letter, rows: sortedUclGroup(career, g.table) })),
   ];
+  if (group.inherited) groups.sort((a, b) => a.letter.localeCompare(b.letter));
   const ties = [...bracket].sort((a, b) => KO_ORDER.indexOf(a.round) - KO_ORDER.indexOf(b.round) || a.slot - b.slot).map(tieView);
   const final = ties.find(t => t.round === 'F' && t.winner);
   const firstKo: WorldKoRound = ties[0]?.round ?? (nights.find(n => n.stage !== 'md')?.stage as WorldKoRound | undefined) ?? 'QF';
   const clubs = groups.flatMap(g => g.rows.map(r => r.club));
   /* An era save whose club is not one of the real 32: it takes the place of the one initUclWorld leaves over. */
-  const standIn = standInOf(career, clubs);
+  const standIn = hasHistoricalGroupField(career) ? undefined : standInOf(career, clubs);
   return {
     mode: 'in', format: 'g8', season: seasonLabel(career), myClub: me,
     clubs,
     nights, nightsDone: nights.filter(n => n.played).length, groups, ties, firstKo,
     ...(final ? { winner: final.winner, runnerUp: final.winner === final.home ? final.away : final.home } : {}),
     ...(standIn ? { standIn } : {}),
-    eraField: isHistoricEra(career.eraId),
+    eraField: isHistoricEra(career.eraId) && !hasHistoricalGroupField(career),
+    ...(hasHistoricalGroupField(career) ? { textTiebreak: true as const } : {}),
   };
 }
 
@@ -281,8 +286,8 @@ function watcherView(career: CareerState, comp: WorldCompKey): WorldCompView | n
     ties, firstKo: slice.f === 'l36' ? 'PO' : 'R16',
     ...(result.winner ? { winner: result.winner, runnerUp: result.runnerUp } : {}),
     ...(slice.holder ? { holder: slice.holder } : {}),
-    ...(() => { const s = standInOf(career, slice.clubs); return s ? { standIn: s } : {}; })(),
-    eraField: isHistoricEra(career.eraId),
+    ...(() => { const s = slice.f === 'g8' && !hasHistoricalGroupField(career) && standInOf(career, slice.clubs); return s ? { standIn: s } : {}; })(),
+    eraField: slice.f === 'g8' && isHistoricEra(career.eraId) && !hasHistoricalGroupField(career),
     ...(slice.via && slice.via.length === slice.clubs.length ? { via: Object.fromEntries(slice.clubs.map((c, i) => [c, slice.via![i]])) } : {}),
     ...(slice.earned ? { earned: slice.earned } : {}),
   };
@@ -511,6 +516,7 @@ export interface SuperCupMatch {
   awayGoals: number | null;
   aet?: true;
   pens?: true;
+  penalties?: ReturnType<typeof readOneOffKicks>;
   winner?: string;
   mine?: true;
 }
@@ -534,8 +540,9 @@ export interface SuperCupView {
   mine: boolean;
   /** Season one of a new career, followed: the game played it. */
   seasonOne: boolean;
-  /** An era save keeps its era's row every season. */
   era: boolean;
+  /** Use the year of the fixture instead of a fixed starting format. */
+  bySeason?: boolean;
   /** Round 1514: what the row simplifies or leaves out (CM_ONE_OFF_MARKS), one line, or empty. */
   mark: string;
   /** Fix-1514: the game plays this row next season too. False on an edition only row's last dated edition
@@ -592,6 +599,11 @@ export function superCupView(career: CareerState, key: OneOffKey = 'dsc'): Super
     const partial = oneOffPartialOf(career);
     const where = `this country's super cup${era ? ' in this era' : ''}`;
     const nation = leagueRulesOf(careerLeagueOf(career).id).nationId;
+    if (career.historicalGermanSeasons === 1 && nation === 'germany'
+      && career.startYear && career.startYear + career.season - 1 < 2010) {
+      return { ...base, name: 'German Supercup', bySeason: true, partial: false, format: '', ground: '',
+        stub: 'The official German Supercup returns in 2010. The games in 2008 and 2009 were unofficial.' };
+    }
     const why = partial && !era ? oneOffPartialWhy(nation, 2026) : null;
     const stub = why
       ? `${why} Until then none is followed or played here.`
@@ -601,6 +613,13 @@ export function superCupView(career: CareerState, key: OneOffKey = 'dsc'): Super
     return { ...base, name: null, partial, format: '', ground: '', stub };
   }
   const view: SuperCupView = { ...base, name: row.name, partial: false, format: formatWords(row), ground: '', mark: CM_ONE_OFF_MARKS[row.id] ?? '' };
+  const year = (career.startYear ?? 2026) + career.season - 1;
+  const german = career.historicalGermanSeasons === 1 && row.nation === 'germany' ? germanOpeningEdition(year) : null;
+  if (career.historicalGermanSeasons === 1 && row.nation === 'germany') {
+    view.bySeason = true;
+    view.mark = german ? `The real final was on ${historicalGermanDate(year)}. Your game uses the career calendar.`
+      : 'The champions host this one in your career. In real life, either club can host.';
+  }
   /* Fix-1514: next season's edition, keyed by its start year as the engine keys it (oneOffEditionYear). */
   view.later = oneOffPlayedIn(row.id, (typeof career.startYear === 'number' ? career.startYear : 2026) + career.season);
   if (!slice) {
@@ -613,6 +632,19 @@ export function superCupView(career: CareerState, key: OneOffKey = 'dsc'): Super
     return view;
   }
   if (slice.skip) {
+    if (slice.skip === 'seasonOne' && career.season === 1 && german?.beforeAppointment) {
+      const double = german.cup === german.champion;
+      const challenger = double ? german.runnerUp : german.cup;
+      view.clubs = [
+        { club: german.champion, why: double ? 'Bundesliga and DFB-Pokal winners' : 'Bundesliga champions' },
+        { club: challenger, why: double ? 'Bundesliga runners up' : 'DFB-Pokal winners' },
+      ];
+      view.mine = view.clubs.some(c => c.club === career.clubName);
+      view.ground = german.ground + ' · ' + historicalGermanDate(year);
+      view.stub = german.beforeAppointment;
+      view.mark = 'This final took place before you joined. You can earn a place for next summer.';
+      return view;
+    }
     view.stub = !view.later && (slice.skip === 'seasonOne' || slice.skip === 'joined') ? SETTLED_LAST : STUB_WORDS[slice.skip](row.name);
     view.mine = slice.skip === 'seasonOne' || slice.skip === 'joined' || slice.skip === 'legs';
     return view;
@@ -640,7 +672,9 @@ export function superCupView(career: CareerState, key: OneOffKey = 'dsc'): Super
   const edition = career.season === 1 ? CM_ONE_OFF_SEASON_ONE.find(e => e[0] === row.id) : undefined;
   /* Round 1514: a dated edition's ground (the ledger's, for that season alone). */
   const dated = oneOffEdition(row.id, (typeof career.startYear === 'number' ? career.startYear : 2026) + slice.s - 1);
-  const named = edition?.[3] ?? dated?.ground;
+  const actualHost = german && (german.venue === 'c' ? german.champion : german.champion === german.cup ? german.runnerUp : german.cup);
+  const named = german ? (german.venue === 'n' || actualHost === clubs[german.venue === 'c' ? 0 : 1] ? german.ground : undefined)
+    : edition?.[3] ?? dated?.ground;
   view.ground = named ? `Played at ${named}.` : row.venue === 'n' ? 'On a neutral ground.' : `At ${row.venue === 'c' ? clubs[0] : clubs[1]}'s ground.`;
   try {
     const places = oneOffNightPlaces(career, key) ?? [];
@@ -654,7 +688,9 @@ export function superCupView(career: CareerState, key: OneOffKey = 'dsc'): Super
     const shown = new Map((done?.fixtures ?? []).map(f => [f.n, f]));
     for (const f of oneOffFixturesOf(clubs, row)) {
       const got = shown.get(f.n);
+      const penalties = got?.pens && got.mine && view.bySeason ? readOneOffKicks(slice.mine?.[f.n]) : undefined;
       view.matches.push({
+        ...(penalties && { penalties }),
         label: row.shape === 'four' ? `Semi final ${f.n + 1}` : row.shape === 'two' ? `Leg ${f.leg}` : 'The match',
         date: dateOf(f.night), home: f.home, away: f.away,
         homeGoals: got?.hg ?? null, awayGoals: got?.ag ?? null,

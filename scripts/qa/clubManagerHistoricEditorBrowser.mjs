@@ -82,6 +82,14 @@ try {
       assert.equal(await page.getByRole('button', { name: /Bayern Munich/ }).count(), 0);
       await layout('job');
       assert.equal(await read(), null);
+      await press(button('Compare eras'));
+      const comparison = page.getByRole('dialog');
+      await comparison.getByText('Pick the season from the start screen to keep your league edits.').waitFor();
+      assert.equal(await comparison.getByRole('button', { name: /Select .* instead/ }).count(), 0);
+      assert.equal(await comparison.getByText('Premier League', { exact: true }).count(), 2);
+      assert.equal(await read(), null);
+      await page.keyboard.press('Escape');
+      await comparison.waitFor({ state: 'hidden' });
       await press(button('Take the job'));
       await press(button('Skip: just manage'));
       await page.getByTestId('cm-show-slots').waitFor();

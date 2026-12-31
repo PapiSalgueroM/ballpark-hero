@@ -74,7 +74,11 @@ if (CONTROL && CONTROLS[CONTROL_MODE].needle) {
   /* The copy lives outside src, so its relative imports are pointed back at
      src/lib or the bundle cannot resolve them. */
   const libDir = `${ROOT.replaceAll('\\', '/')}/src/lib/`;
-  fs.writeFileSync(erasPath, src.replace(needle, replace).replaceAll('from "./', `from "${libDir}`));
+  // The expansion pool lives one level above lib. A broken import is
+  // never evidence that the intended negative control was detected.
+  fs.writeFileSync(erasPath, src.replace(needle, replace)
+    .replaceAll('from "./', `from "${libDir}`)
+    .replaceAll('from "../', `from "${libDir}../`));
 }
 fs.writeFileSync(ENTRY, `
 export { ERA_DEFS, eraDefFor, adjustClubsForYear } from '${erasPath.replaceAll('\\', '/')}';

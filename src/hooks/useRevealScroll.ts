@@ -157,12 +157,13 @@ export function topInset(): number {
 }
 
 /** Height of whatever is pinned across the bottom of the viewport, in px. */
-export function bottomInset(): number {
+export function bottomInset(exclude?: Element | null): number {
   const vh = window.innerHeight || document.documentElement.clientHeight;
   const vw = window.innerWidth || document.documentElement.clientWidth;
   let inset = 0;
   for (const x of [vw * 0.5, 6, vw - 6]) {
     for (const el of document.elementsFromPoint(x, vh - 2)) {
+      if (el === exclude) continue;
       const pos = getComputedStyle(el).position;
       if (pos !== 'fixed' && pos !== 'sticky') continue;
       const r = el.getBoundingClientRect();
@@ -174,9 +175,28 @@ export function bottomInset(): number {
   return inset;
 }
 
+// Keep the first choice and as much of its heading as fits between pinned bars.
+// The team picker calls this at layout so a late scroll can't steal a click.
+export function revealChoice(node: HTMLElement, context: string, behavior?: ScrollBehavior) {
+  const panel = node.closest(context);
+  if (!panel) return false;
+  const rect = node.getBoundingClientRect();
+  if (!rect.height) return true;
+  const readTop = topInset();
+  const readBottom = (window.innerHeight || document.documentElement.clientHeight) - bottomInset();
+  if (rect.top >= readTop && rect.bottom <= readBottom) return true;
+  const lead = Math.max(0, rect.top - panel.getBoundingClientRect().top);
+  const room = Math.max(0, readBottom - readTop - rect.height - 2 * GAP);
+  const previous = node.style.scrollMarginTop;
+  node.style.scrollMarginTop = `${readTop + GAP + Math.min(lead, room)}px`;
+  node.scrollIntoView({ behavior: behavior ?? (prefersReducedMotion() ? 'auto' : 'smooth'), block: 'start', inline: 'nearest' });
+  node.style.scrollMarginTop = previous;
+  return true;
+}
+
 export function useRevealScroll<T extends HTMLElement = HTMLDivElement>(
   key: unknown,
-  options?: { enabled?: boolean; block?: ScrollLogicalPosition; skipFirst?: boolean; revealWholeIfFits?: boolean },
+  options?: { enabled?: boolean; block?: ScrollLogicalPosition; skipFirst?: boolean; revealWholeIfFits?: boolean; context?: string },
 ) {
   const ref = useRef<T>(null);
   const firstRun = useRef(true);
@@ -188,6 +208,7 @@ export function useRevealScroll<T extends HTMLElement = HTMLDivElement>(
   const block = options?.block;
   const skipFirst = options?.skipFirst ?? true;
   const revealWholeIfFits = options?.revealWholeIfFits ?? false;
+  const context = options?.context;
 
   useEffect(() => {
     if (!enabled) return;
@@ -203,6 +224,7 @@ export function useRevealScroll<T extends HTMLElement = HTMLDivElement>(
       raf2 = requestAnimationFrame(() => {
         const node = ref.current;
         if (!node) return;
+        if (context && revealChoice(node, context)) return;
         const rect = node.getBoundingClientRect();
         // Nothing was actually revealed. An empty wrapper is not content and
         // the page has no business moving for it.
@@ -250,7 +272,7 @@ export function useRevealScroll<T extends HTMLElement = HTMLDivElement>(
       cancelAnimationFrame(raf1);
       if (raf2) cancelAnimationFrame(raf2);
     };
-  }, [key, enabled, block, skipFirst, revealWholeIfFits]);
+  }, [key, enabled, block, skipFirst, revealWholeIfFits, context]);
 
   return ref;
 }

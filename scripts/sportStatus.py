@@ -19,7 +19,9 @@ GROUPS = {
 # other sports and a shared task can have very different coverage from one to another.
 PLATFORM = {'X012.3', *(f'X116.{n}' for n in range(1, 9))}
 REPLAY = {'D17.2', 'X020.3'}
-OTHER_SPORTS = {'D22.5', 'X012.1', 'X012.2', 'X109.4'}
+# X012.1 and X012.2 now have Soccer Career evidence in
+# scripts/qa/soccerCareerPokalCalendarBrowser.mjs and soccerCareerSaveRetry.test.tsx.
+OTHER_SPORTS = {'D22.5', 'X109.4'}
 EVIDENCE = {
     'Basketball': PLATFORM | REPLAY,
     'Pro football': PLATFORM | REPLAY,
@@ -55,12 +57,46 @@ def count_rows(rows, sport):
     return result
 
 
+def shared_counts(rows):
+    """One row per unique action. All applicable sports must pass it."""
+    counts = Counter()
+    for row in rows:
+        states = {state for sport in GROUPS for state in count_rows([row], sport)}
+        if states == {'Verified'}:
+            counts['Verified'] += 1
+        elif states & {'Verified', 'Partial'}:
+            counts['Partial'] += 1
+        elif states:
+            counts['Missing' if states == {'Missing'} else 'Review'] += 1
+    return counts
+
+
+def scope_summary(rows):
+    master = Counter(row['state'] for row in rows)
+    total = sum(master.values())
+    ready = master['Verified live']
+    evidence = ready + master['Partial'] + master['Local tests']
+    priorities = shared_counts(rows)
+    soccer = count_rows(rows, 'Soccer')
+
+    def line(label, n, verified, covered):
+        return (f"| {label} | {n:,} | {verified:,} ({verified / n:.1%}) | "
+                f"{covered:,} ({covered / n:.1%}) |")
+
+    lines = ['| Scope | Unique actions | Verified | With evidence |',
+             '| --- | ---: | ---: | ---: |']
+    for name, counts in [('Soccer', soccer), ('Three priority sports', priorities)]:
+        lines.append(line(name, sum(counts.values()), counts['Verified'], counts['Partial'] + counts['Verified']))
+    lines.append(line('Full master list', total, ready, evidence))
+    return '\n'.join(lines)
+
+
 def table(rows):
     lines = ['| Sport | Verified | Partial | Review | Missing |', '| --- | ---: | ---: | ---: | ---: |']
     for sport in GROUPS:
         counts = count_rows(rows, sport)
         lines.append(f"| {sport} | {counts['Verified']} | {counts['Partial']} | {counts['Review']} | {counts['Missing']} |")
-    return '\n'.join(lines)
+    return '\n'.join(lines) + '\n\n' + scope_summary(rows)
 
 
 if __name__ == '__main__':

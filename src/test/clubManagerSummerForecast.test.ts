@@ -1,11 +1,12 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  acceptBid, beginLeagueCoachSeason, buildMarket, careerLeagueOf, finishSeason, generateIncomingBids, makeOffer,
+  acceptBid, beginLeagueCoachSeason, buildMarket, careerLeagueOf, finishSeason, generateIncomingBids, loadCareer, makeOffer,
   offerTerms, playNextEntry, setTransferStatus, signSponsor, startCareer, startNegotiation,
   startNextSeason, type CareerState, type DealExtras,
 } from '@/lib/clubManager';
+import { turnOnNoSack } from '@/lib/clubManagerStart';
 import { addAppearanceFee, recordFeeAppearances } from '@/lib/clubManagerAppearanceFees';
-import { summerFinanceQuote, summerFinanceRange } from '@/lib/clubManagerSummerForecast';
+import { summerFinanceQuote, summerFinanceRange, summerLoanChoices } from '@/lib/clubManagerSummerForecast';
 import { addTransferInstalment, transferInstalmentDesk } from '@/lib/clubManagerTransferInstalments';
 
 function seeded<T>(value: number, run: () => T): T {
@@ -40,7 +41,7 @@ function buyAndSell(cash: number, extras?: DealExtras) {
   throw Error('No permanent offer for the signed player');
 }
 
-function seasonReview(state: CareerState) {
+function playToReview(state: CareerState) {
   // Seed 33655 now finishes 18th and loses the job. The next seed takes
   // Villa to fourth with the sponsor bonus and a capped board payment.
   const seasonSeed = 33656;
@@ -49,6 +50,11 @@ function seasonReview(state: CareerState) {
     state = seeded(seasonSeed + Math.imul(n, 2654435761), () => playNextEntry(current, { skipHalftime: true })).state;
   }
   expect(state.week).toBe(state.calendar.length);
+  return state;
+}
+
+function seasonReview(start: CareerState) {
+  const state = playToReview(start);
   expect(state.sacked).toBe(false);
   return seeded(33955, () => finishSeason(state)).state;
 }
@@ -136,13 +142,132 @@ describe('next summer finance forecast', () => {
     const rows = transferInstalmentDesk(result);
     const paid = rows.reduce((s, r) => s + r.paid, 0);
     expect(predicted.appearancePaid).toBe(7.5);
+    expect(predicted.appearancePayments).toMatchObject([{ seller: 'Real Betis', player: appearing.name,
+      threshold: 5, balance: 7.5, paid: 7.5, outstanding: 0 }]);
     expect(result.appearanceFees![0].paid).toBe(7.5);
     expect(predicted.guaranteesDue).toBe(245);
+    expect(predicted.payments).toHaveLength(7);
+    for (const payment of predicted.payments) {
+      const settled = rows.find(r => r.id === payment.id)!;
+      expect(payment.paid).toBe(settled.paid);
+      expect(payment.outstanding).toBeCloseTo(settled.amount - settled.paid, 2);
+    }
     expect(predicted.guaranteesPaid).toBeCloseTo(paid, 2);
     expect(predicted.guaranteesOutstanding).toBeCloseTo(245 - paid, 2);
     expect(predicted.guaranteesOutstanding).toBeGreaterThan(0);
     expect(predicted.opening).toBe(5);
     expect(result.budget).toBe(predicted.opening);
+  });
+
+  it('keeps the second date out of the first opening and reconciles two actual summers after resale', () => {
+    const {state} = buyAndSell(27.8, {addOn: 5, guaranteedNextSummer: true, secondSummer: 3});
+    const restored = (s: CareerState) => loadCareer(JSON.stringify(s))!;
+    let signed = restored(state);
+    for (const [amount, later] of [[2, 3], [3, 0]]) {
+      if (later === 0) {
+        const fired = playToReview(restored(signed));
+        expect(fired.sacked).toBe(true);
+        expect(summerFinanceQuote(fired, 18)).toBeNull();
+        expect(transferInstalmentDesk(restored(fired))).toMatchObject([
+          {amount: 3, status: 'scheduled', payments: []}, {amount: 2, status: 'paid'},
+        ]);
+        // Repeat the same fixtures with Villa's job protection option enabled.
+        signed = turnOnNoSack(signed)!;
+      }
+      const end = seasonReview(signed);
+      const before = JSON.stringify(end);
+      const quote = summerFinanceQuote(end, end.pendingSummary!.position)!;
+      expect(quote).toMatchObject({guaranteesDue: amount, guaranteesPaid: amount, guaranteesOutstanding: 0, laterGuarantees: later});
+      expect(quote.payments).toMatchObject([{seller: 'Real Betis', balance: amount, paid: amount, outstanding: 0}]);
+      expect(JSON.stringify(end)).toEqual(before);
+      signed = restored(summer(end));
+      expect(signed.budget).toBe(quote.opening);
+      const payments = transferInstalmentDesk(signed).flatMap(row => row.payments).filter(p => p.season === signed.season);
+      expect(payments).toEqual([{season: signed.season, week: 0, amount}]);
+    }
+    expect(transferInstalmentDesk(signed).map(row => row.status)).toEqual(['paid','paid']);
+  }, 30000);
+
+  it('compares guaranteed dates without spending the second payment or discarding small receipts', () => {
+    const open = { ...cash, exactTransferCosts: 1 as const, budget: 50.00999999 };
+    const proposal = { cashNow: 27.8, guaranteedNextSummer: 2, secondSummer: 3 };
+    const quote = summerFinanceQuote(open, 4, proposal)!;
+    expect(quote).toMatchObject({closingCash: 22.20999999, guaranteesDue: 2, laterGuarantees: 3});
+    expect(quote.payments).toEqual([]);
+    expect(quote.proposedPaid).toBe(2);
+    const one = summerFinanceQuote(open, 4, {cashNow: 27.8, guaranteedNextSummer: 2})!;
+    expect(quote.opening).toBe(one.opening);
+    for (const secondSummer of [0, -3, 2.35, NaN, 39]) {
+      expect(summerFinanceQuote(open, 4, {...proposal, secondSummer})).toBeNull();
+    }
+    expect(summerFinanceQuote(open, 4, {...proposal, guaranteedNextSummer: 0})).toBeNull();
+  });
+
+  it('models just one signed loan option at both finishes without spending it in the save', () => {
+    const open = structuredClone(financed);
+    const [first, second] = open.squad.splice(-2);
+    open.loanedOut = [
+      { player: first, club: 'Leeds United', fee: 1, season: open.season, optionFee: 7.9 },
+      { player: second, club: 'PSG', fee: 1, season: open.season, optionFee: 12 },
+    ];
+    const bytes = JSON.stringify(open);
+    expect(summerLoanChoices(open).map(row => row.id)).toEqual([first.id, second.id]);
+    for (const finish of [1, open.table.length]) {
+      const actual = summerFinanceQuote(open, finish)!;
+      const sale = summerFinanceQuote(open, finish, undefined, first.id)!;
+      expect(actual).toMatchObject({ loanOptions: 19.9, loanOptionIncome: 0 });
+      expect(sale).toMatchObject({ loanOptions: 12, loanOptionIncome: 7.9, carried: actual.carried, allocation: actual.allocation });
+      expect(sale.opening).toBeCloseTo(actual.opening + 7.9, 2);
+    }
+    expect(summerFinanceQuote(open, 1, { cashNow: 0, guaranteedNextSummer: 5 }, first.id)).toBeNull();
+    expect(summerFinanceQuote(open, 1, undefined, 'missing')).toBeNull();
+    expect(JSON.stringify(open)).toBe(bytes);
+    for (const invalid of [{ season: open.season - 1 }, { club: open.clubName }, { optionFee: undefined }, { optionFee: 0 },
+      { optionFee: 0.004 }, { optionFee: NaN }]) {
+      const edited = { ...open, loanedOut: [{ ...open.loanedOut[0], ...invalid }] };
+      expect(summerLoanChoices(edited)).toEqual([]);
+      expect(summerFinanceQuote(edited, 1, undefined, first.id)).toBeNull();
+    }
+    open.loanedOut.push({ ...open.loanedOut[0] });
+    expect(summerFinanceQuote(open, 1, undefined, first.id)).toBeNull();
+  });
+
+  it('quotes any subset once in signing order and excludes unsigned or stale money', () => {
+    const state = structuredClone(financed);
+    const [a, b, c, expired] = state.squad.splice(-4);
+    const season = state.season;
+    state.loanedOut = [
+      { player: a, club: 'Lazio', fee: 1, season, optionFee: 7.9 },
+      { player: b, club: 'Marseille', fee: 1, season, optionFee: 4.7 },
+      { player: c, club: 'Roma', fee: 1, season, optionFee: 1.2 },
+      { player: expired, club: 'Sevilla', fee: 1, season: season - 1, optionFee: 15 },
+    ];
+    const bytes = JSON.stringify(state);
+    const first = summerFinanceQuote(state, 2)!;
+    expect(first.loanOptions).toBe(13.8);
+    const pair = summerFinanceQuote(state, 2, undefined, [a.id, b.id])!;
+    expect(pair).toEqual(summerFinanceQuote(state, 2, undefined, [b.id, a.id]));
+    expect(pair).toMatchObject({ loanOptions: 1.2, loanOptionIncome: 12.6 });
+    expect(pair.opening).toBeCloseTo(first.opening + 12.6, 2);
+    expect(summerFinanceQuote(state, 2, undefined, [b.id])).toEqual(summerFinanceQuote(state, 2, undefined, b.id));
+    expect(summerFinanceQuote(state, 2, undefined, [c.id, b.id, a.id])).toMatchObject({ loanOptions: 0, loanOptionIncome: 13.8 });
+    for (const ids of [[], [a.id, a.id], [a.id, expired.id], [b.id, 'missing']]) {
+      expect(summerFinanceQuote(state, 2, undefined, ids)).toBeNull();
+    }
+    expect(summerFinanceQuote(state, 2, { cashNow: 1, guaranteedNextSummer: 5 }, [a.id, b.id])).toBeNull();
+    expect(JSON.stringify(state)).toBe(bytes);
+    state.loanedOut.push({ ...state.loanedOut[0] });
+    expect(summerFinanceQuote(state, 2)!.loanOptions).toBe(5.9);
+    expect(summerFinanceQuote(state, 2, undefined, [a.id, b.id])).toBeNull();
+  });
+
+  it('rounds each legacy option before adding the next one', () => {
+    const state = { ...structuredClone(cash), matchRules: 'base' as const };
+    const [a, b] = state.squad.splice(-2);
+    state.loanedOut = [a, b].map(player => ({ player, club: 'Roma', fee: 1, season: state.season, optionFee: 1.04 }));
+    const quote = summerFinanceQuote(state, 4, undefined, [a.id, b.id])!;
+    expect(quote.loanOptionIncome).toBe(2);
+    expect(quote.opening).toBeCloseTo(summerFinanceQuote(state, 4)!.opening + 2, 2);
   });
 
   it('keeps an earlier optional summer clause outside cash and shows outcomes from one frozen save', () => {

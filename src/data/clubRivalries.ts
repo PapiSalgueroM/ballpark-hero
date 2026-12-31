@@ -154,6 +154,9 @@ export const SC_CLUB_CANON: Record<string, string> = {
 
 /** Canonical club spelling, with accents and case folded. */
 export function clubKeyOf(name: string): string {
+  // The historical draw uses the full name. The modern career pool
+  // lists Hellas as Verona. Chievo Verona has its own identity.
+  if (name === 'Hellas Verona') return 'verona';
   return (SC_CLUB_CANON[name] ?? name).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 }
 

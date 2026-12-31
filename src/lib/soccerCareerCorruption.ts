@@ -91,7 +91,22 @@ export function heatLabel(h: number): { label: string; tone: string; blurb: stri
 }
 
 /* ─── The corruption catalog (ids 300-349) ─── */
-export function getCorruptionEvents(state: CareerState): RandomEvent[] {
+// This offer describes a match still to play. Ligue 1 has already
+// settled its league scoring and the Pokal record also fixes the totals.
+export function goldenBootDealClosed(state: CareerState, eventId: number) {
+  if (eventId !== 333) return false;
+  const last = state.seasons.at(-1);
+  return !!last?.pokalPlayer || last?.playedLeague?.league === 'Ligue 1';
+}
+
+// Only the seeded draw sees this slot. It has no action and is replaced
+// before the event queue or its cooldowns are written.
+export const closedGoldenBoot: RandomEvent = {
+  id: 333, emoji: "🥅", title: "This offer has closed", category: "negative",
+  description: "The season is over.", choices: [],
+};
+
+export function getCorruptionEvents(state: CareerState, forDraw = false): RandomEvent[] {
   const events: RandomEvent[] = [];
   const push = (e: RandomEvent) => {
     if (!declinesShadyOffers(state) || !newApproaches.has(e.id)) events.push(e);
@@ -270,12 +285,23 @@ export function getCorruptionEvents(state: CareerState): RandomEvent[] {
       ] });
   }
 
-  if (isAttacker && state.overall >= 80 && Math.random() < 0.5) {
-    push({ id: 333, emoji: "🥅", title: "Golden Boot Arithmetic",
+  // Keep the same random draw even when the offer is unavailable.
+  if (isAttacker && state.overall >= 80 && Math.random() < 0.5 && !state.seasons.at(-1)?.pokalPlayer) {
+    if (goldenBootDealClosed(state, 333)) {
+      if (forDraw) push(closedGoldenBoot);
+    } else push({ id: 333, emoji: "🥅", title: "Golden Boot Arithmetic",
       description: "You are one goal behind the Golden Boot with a match left. A rival captain suggests, delicately, that his defenders could have an off day if a certain favour is returned next season.",
       category: "negative", choices: [
         { label: "Take the deal", emoji: "🤝", color: "bg-red-600", consequence: "+4 goals this season, Heat +20, a favour owed you cannot refuse",
-          apply: s => { const last = s.seasons[s.seasons.length - 1]; if (last) { last.goals += 4; } heat(s, 20); s.integrityBonus -= 15; setFlag(s, "owedFavour", 1); s.events = [...s.events, "🤝 Four gifted goals and a Golden Boot with an invisible asterisk"]; return s; } },
+          apply: s => {
+            const last = s.seasons.at(-1);
+            if (last) s.seasons = [...s.seasons.slice(0, -1), { ...last, goals: last.goals + 4 }];
+            heat(s, 20);
+            s.integrityBonus -= 15;
+            setFlag(s, "owedFavour", 1);
+            s.events = [...s.events, "🤝 Four gifted goals and a Golden Boot with an invisible asterisk"];
+            return s;
+          } },
         { label: "Win it or lose it for real", emoji: "⚽", color: "bg-emerald-600", consequence: "Integrity +10, Morale +6",
           apply: s => { s.integrityBonus += 10; s.morale = clamp(s.morale + 6, 0, 100); s.events = [...s.events, "⚽ Refused the arrangement. Missed the Golden Boot by one and slept fine"]; return s; } },
       ] });

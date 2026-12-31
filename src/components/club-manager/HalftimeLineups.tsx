@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { OpponentShape } from './OpponentShape';
 import type { CareerState } from '@/lib/clubManager';
 import type { LiveLineupRow } from '@/lib/clubManagerLiveLineups';
 import { liveLineupsAt } from '@/lib/clubManagerLiveLineups';
@@ -36,6 +37,7 @@ export function HalftimeLineups({ career, onBack }: { career: CareerState; onBac
             className={'rounded-lg border px-2 py-2 text-xs break-words ' + (side === 'opp' ? 'border-primary text-primary' : 'border-border text-muted-foreground')}>{view.opp.club}</button>
         </div>
         <div role="tabpanel" id={'cm-halftime-' + side} aria-labelledby={'cm-halftime-' + side + '-tab'} data-cm-halftime-team={side}>
+          {side === 'opp' && career.live && <OpponentShape club={team.club} sheet={career.live} expanded />}
           <div className="grid grid-cols-[minmax(0,1fr)_2.5rem_4.8rem] gap-2 text-[10px] text-muted-foreground mb-1">
             <span>{team.club}</span><span className="text-right">OVR</span><span className="text-right">So far (provisional)</span>
           </div>

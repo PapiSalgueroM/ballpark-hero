@@ -1,4 +1,5 @@
 import { beforeAll, expect, it, vi } from 'vitest';
+import { ballotLeague, ballotSchedule } from '@/lib/soccerBallotSeason';
 import {
   acceptOffer, advanceCareerPlayedLeague, advanceProSeason, advanceYouthYear, FALLBACK_CLUBS, initCareer,
   readCareerPlayedLeague, readPendingPlayedLeague, repairCareer, type CareerState, type PlayedCareerAction,
@@ -100,6 +101,15 @@ it('carries a full live campaign through prepared weeks, the match book, player 
   expect(row.leagueFinish).toBe(view.ownPlace);
   expect(saved.contractYearsLeft).toBe(Math.max(0, original.contractYearsLeft - 1));
   expect(playedLeagueView(readCareerPlayedLeague(row)!)!.rounds).toEqual(view.rounds);
+  expect(ballotSchedule(row)).toMatchObject({ start: '26 Aug 2028', end: '27 May 2029', apps: view.stats.apps });
+  expect(ballotSchedule({ ...row, leagueApps: view.stats.apps + 1 })).toBeUndefined();
+  expect(ballotSchedule({ ...row, leagueFinish: 0 })).toBeUndefined();
+  expect(ballotSchedule({ ...row, year: 2029 })).toBeUndefined();
+  const league = ballotLeague(row)!;
+  expect(league.clubs).toHaveLength(20);
+  expect(league.mean).toBeCloseTo(1.36, 3);
+  expect(league.clubs.reduce((sum, t) => sum + t.scored - t.allowed, 0)).toBeCloseTo(0, 9);
+  expect(ballotLeague({ ...row, playedLeagueStrengthSeal: 'wrong' })).toBeUndefined();
   expect(advanceCareerPlayedLeague(saved, clubs, { kind: 'finish' })).toBe(saved);
 }, 120000);
 

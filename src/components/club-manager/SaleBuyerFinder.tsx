@@ -120,7 +120,7 @@ export function SaleBuyerFinder({ career, commit, openRef }: {
               <span>Ask {money(report.fee)}</span><span>Keep {money(report.netFee)}</span>
             </div>
             {report.cut > 0 && <p>{money(report.cut)} to {player.sellOnOwed?.club} under the sell-on clause</p>}
-            <p className="text-muted-foreground">{report.refusal ?? `${report.buyers.length} possible buyers · ${report.overBudget} over budget · ${report.noSlot} without a foreign slot`}</p>
+            <p className="text-muted-foreground">{report.refusal ?? `${report.buyers.length} possible buyers · ${report.overBudget} over budget · ${report.noSlot} without ${career.buyerSquadLimit === 1 ? 'squad space' : 'a foreign slot'}`}</p>
             {report.unsuitable > 0 && <p className="text-muted-foreground">{report.unsuitable} ruled out by rivalry or a drop in club stature.</p>}
           </div>
           {!report.refusal && (report.buyers.length === 0

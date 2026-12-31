@@ -329,3 +329,33 @@ it('ends the Liverpool registration once and leaves four seasons on the Barcelon
   expect(worldRosterOwner(parentStays, key)).toBe(parent);
   expect(atClub(parentStays, borrower, araujo)).toEqual([]);
 });
+
+it('honours a booked summer move after a midseason job switch without rewriting expiring terms', () => {
+  const arrived = join(start('Arsenal'), borrower, 'Premier League');
+  const player = squadMember(arrived, 'Virgil van Dijk');
+  const key = player.worldRosterKey!;
+  expect(expiringDeals(arrived).some(deal => deal.player.id === player.id)).toBe(true);
+  const terms = renewalTerms(player);
+  const booked = (current: CareerState) => {
+    const saved = loadCareer(JSON.stringify({ ...current, jobHunt: {
+      ...emptyJobHunt(current.season), summerMove: { club: 'Everton', blurb: 'Join next summer' },
+    } }))!;
+    expect(saved.jobHunt?.summerMove?.club).toBe('Everton');
+    return withSeed(4905, () => startNextSeason(saved));
+  };
+  const expired = booked(arrived);
+  const renewed = booked(renewContract(arrived, player.id)!);
+  for (const team of [expired, renewed]) {
+    expect(team.clubName).toBe('Everton');
+    expect(team.jobHunt?.summerMove).toBeNull();
+    expect(team.squad.some(p => p.name === player.name)).toBe(false);
+  }
+  expect(worldRosterOwner(expired, key)).toBeNull();
+  expect(expired.freeAgents?.filter(p => p.worldRosterKey === key)).toHaveLength(1);
+  expect(worldRosterOwner(renewed, key)).toBe(borrower);
+  expect(renewed.freeAgents?.some(p => p.worldRosterKey === key)).toBe(false);
+  const rejoined = join(renewed, borrower, 'Premier League');
+  expect(squadMember(rejoined, player.name)).toMatchObject({
+    worldRosterKey: key, contractYears: terms.years - 1, wage: terms.wage,
+  });
+});

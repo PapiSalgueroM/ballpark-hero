@@ -3,24 +3,22 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CareerState, CMPlayer } from '@/lib/clubManager';
 import type { Position } from '@/types/game';
+import * as E from '@/lib/clubManager';
+import * as fence from '@/lib/saveFence';
 
-type Engine = typeof import('@/lib/clubManager');
 type Course = { to: Position; weeksLeft: number; weeksTotal: number; paused?: unknown; replace?: unknown };
 type Start = (career: CareerState, id: string, to: Position, paused?: boolean, replace?: Position) => CareerState | null;
 type Refusal = (player: CMPlayer | undefined, to: Position, replace?: Position) => string | null;
 const copy = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
-let E: Engine, tape: number[], next: () => number;
+let tape: number[], next: () => number;
 function stream(initial: number) {
   let seed = initial;
   return () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
 }
-beforeEach(async () => {
-  tape = []; next = stream(6420000);
+beforeEach(() => {
+  tape = []; next = stream(6420001);
   vi.spyOn(Math, 'random').mockImplementation(() => { const value = next(); tape.push(value); return value; });
   vi.spyOn(Date, 'now').mockReturnValue(1793800800000);
-  E = await import('@/lib/clubManager');
-  await import('@/lib/saveFence');
-  tape = []; next = stream(6420001);
 });
 afterEach(() => { vi.restoreAllMocks(); localStorage.clear(); sessionStorage.clear(); });
 function raw(name: string, observations: unknown) {
@@ -107,13 +105,13 @@ describe('Club Manager retraining replacement choice', () => {
     expect(c, 'CM_REPLACE_PAID_CHOICE').toStrictEqual(before);
   });
 
-  it('preserves course intent through pause and reload while Stop leaves future default FIFO unchanged', async () => {
+  it('preserves course intent through pause and reload while Stop leaves future default FIFO unchanged', () => {
     const { c, id } = fixture(), before = structuredClone(c);
     const selected = nearly(c, id, 'CM'), at = tape.length;
     const paused = start(selected, id, 'ST', true) ?? selected;
     const actionDraws = tape.length - at;
     const pausedRun = step(paused, 6420102);
-    const fence = await import('@/lib/saveFence');
+
     fence.saveFence.adopt(E.SAVE_KEY);
     expect(E.saveCareer(pausedRun.state), 'SETUP real writer acknowledges paused state').toBe(true);
     const bytes = localStorage.getItem(E.SAVE_KEY), readAt = tape.length, loaded = E.loadCareer();
@@ -170,8 +168,8 @@ describe('Club Manager retraining replacement choice', () => {
     }
   });
 
-  it('preserves stale or unsupported tagged courses through paid ticks and refuses pause edits', async () => {
-    const { c, id } = fixture(), fence = await import('@/lib/saveFence');
+  it('preserves stale or unsupported tagged courses through paid ticks and refuses pause edits', () => {
+    const { c, id } = fixture();
     const vectors: { name: string; replace: unknown; roles?: Position[]; extra?: boolean }[] = [
       { name: 'null', replace: null }, { name: 'future-value', replace: { v: 99 } },
       { name: 'unknown-role', replace: 'future-role' }, { name: 'primary', replace: 'LW' },
@@ -234,8 +232,8 @@ describe('Club Manager retraining replacement choice', () => {
     expect(c, 'CM_REPLACE_ORDINARY').toStrictEqual(before);
   });
 
-  it('retains spare-slot behavior and untagged scalar save compatibility without adding replacement metadata', async () => {
-    const { c, id } = fixture(), fence = await import('@/lib/saveFence');
+  it('retains spare-slot behavior and untagged scalar save compatibility without adding replacement metadata', () => {
+    const { c, id } = fixture();
     const spare = structuredClone(c); player(spare, id).secondaryPositions = ['RW'];
     const spareStarted = nearly(spare, id), spareRun = step(spareStarted, 6420106);
     const scalarRows = ['future', 42].map((value, index) => {

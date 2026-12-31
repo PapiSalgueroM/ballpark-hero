@@ -2,10 +2,10 @@ import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { HistoricalArrivals } from '@/components/club-manager/HistoricalArrivals';
 import { careerPlayers } from '@/data/careerPlayers';
-import { HISTORICAL_INTAKES } from '@/data/historicalIntakes';
+import { HISTORICAL_INTAKES, historicalCalendar } from '@/data/historicalIntakes';
 import { ensureEraRosters, eraRostersRaw } from '@/lib/clubManagerEras';
 import {
-  buildMarket, buyPlayer, historicalClass, loadCareer, registerLeagueOverrides, SAVE_KEY, saveCareer, setHistoricalIntake,
+  buildMarket, buyPlayer, historicalArrivalSearch, historicalClass, loadCareer, registerLeagueOverrides, SAVE_KEY, saveCareer, setHistoricalIntake,
   signHistoricalGraduate, startCareer, startNextSeason, wageBill, worldRosterFor, worldYear, type CareerState,
 } from '@/lib/clubManager';
 import { worldRosterView } from '@/lib/clubManagerWorldRoster';
@@ -71,6 +71,29 @@ describe('Club Manager historical arrivals', () => {
     expect(active.historicalIntake!.joined).not.toContain(son);
     expect(worldRosterFor(active, 'Hamburg').filter(p => p.n === son)).toEqual(worldRosterFor(old, 'Hamburg').filter(p => p.n === son));
     expect(buildMarket(active).filter(p => p.name === son || p.name === 'Son Heung-min')).toHaveLength(1);
+  });
+
+  it('keeps an existing arrival calendar on reload and pause while new Lens careers can sign Varane', () => {
+    const start = club('Lens', 'era2010');
+    const name = 'Raphaël Varane';
+    expect(historicalCalendar(1)).toHaveLength(31);
+    expect(saveCareer({ ...start, historicalIntake: { edition: 1, active: true, joined: [] } })).toBe(true);
+    const paused = setHistoricalIntake(loadCareer()!, false)!;
+    const resumed = setHistoricalIntake(paused, true)!;
+    expect(resumed.historicalIntake?.edition).toBe(1);
+    expect(historicalArrivalSearch(resumed, n => n === name)).toEqual([]);
+    expect(signHistoricalGraduate(resumed, name)).toBeNull();
+    expect(historicalClass(resumed).map(p => p.name)).toEqual(['Álvaro Morata']);
+    const fresh = setHistoricalIntake(start, true)!;
+    expect(fresh.historicalIntake?.edition).toBe(2);
+    expect(historicalArrivalSearch(fresh, n => n === name)).toEqual([{ season: 2010, club: 'Lens', name }]);
+    const signed = signHistoricalGraduate(fresh, name)!;
+    expect(signed.squad.filter(p => p.name === name)).toMatchObject([{ age: 17, position: 'CB', nation: 'France' }]);
+    expect(saveCareer(signed)).toBe(true);
+    const reopened = loadCareer()!;
+    expect(reopened.historicalIntake).toEqual(signed.historicalIntake);
+    expect(signHistoricalGraduate(reopened, name)).toBeNull();
+    expect(historicalArrivalSearch(reopened, n => n === name)).toEqual([]);
   });
 
   it('keeps a 2005 Barcelona save tied to its own squads after a live roster update', () => {

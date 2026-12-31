@@ -1,6 +1,7 @@
 import { useEffect, useRef, type CSSProperties } from 'react';
 import { cn } from '@/lib/utils';
-import { careerLeagueOf } from '@/lib/clubManager';
+import { careerLeagueOf, CUP_LABELS } from '@/lib/clubManager';
+import { coppaExtraTime, twoCoppaLegs } from '@/lib/clubManagerItalianCup';
 import type { CareerState, CupRound } from '@/lib/clubManager';
 import { activeSlot } from '@/lib/clubManagerSlots';
 import { CelebrationStyles, revealAfter, revealDelay } from '@/components/club-manager/Celebration';
@@ -252,6 +253,11 @@ export function CupBracketCard({ career, onClubClick }: CupBracketCardProps) {
         )}
       </div>
 
+      {career.italianCupField === 1 && career.historicalItalianCalendar === 1 && (
+        <p className="text-xs text-muted-foreground" data-cm-coppa-field="">
+          2010/11 draw from the last 16. The winners of each pair of ties meet next. Dates and scores play out in your save.
+        </p>
+      )}
       {rounds.map(r => {
         const ties = bracket.filter(t => t.round === r).sort((a, b) => a.slot - b.slot);
         if (ties.length === 0) {
@@ -267,6 +273,16 @@ export function CupBracketCard({ career, onClubClick }: CupBracketCardProps) {
         return (
           <div key={r}>
             <div className="text-[9px] text-muted-foreground uppercase tracking-wider mb-1">{ROUND_LABEL[r]}</div>
+            {twoCoppaLegs(career, r) && (
+              <p className="text-xs text-muted-foreground mb-2">
+                Two legs. The first club hosts the opener. If the total is tied, away goals count, even in extra time.
+              </p>
+            )}
+            {ties.some(t => !t.winner) && coppaExtraTime(career, r, CUP_LABELS[r]) && (
+              <p className="text-xs text-muted-foreground mb-2">
+                {r === 'F' ? 'Neutral ground.' : 'First club listed plays at home.'} Level after 90? You get 30 more minutes, then penalties if it’s still tied.
+              </p>
+            )}
             <div className={cn('grid gap-1.5', ties.length > 2 ? 'sm:grid-cols-2' : 'grid-cols-1')}>
               {ties.map(t => {
                 const m = tieMoment(moment, t);
@@ -285,10 +301,19 @@ export function CupBracketCard({ career, onClubClick }: CupBracketCardProps) {
                   >
                     <BracketSide name={t.home} tie={t} isHome clubName={career.clubName} onClubClick={onClubClick} landing={m.through} delay={m.delay} />
                     <BracketSide name={t.away} tie={t} isHome={false} clubName={career.clubName} onClubClick={onClubClick} landing={m.through} delay={m.delay} />
-                    {(t.pens || t.upset) && (
+                    {t.leg1 && (
+                      <div className="text-[11px] text-muted-foreground px-2 pb-1" data-cm-cup-legs={r}>
+                        <p>First leg at {t.home} · {t.leg1.homeGoals}-{t.leg1.awayGoals}</p>
+                        <p>Return at {t.away}{t.leg2 && <> · {t.leg2.awayGoals}-{t.leg2.homeGoals}{t.aet ? ' after extra time' : ''}</>}</p>
+                        {t.leg2 && <p className="text-foreground">{t.winner} {t.round === 'F' ? 'win the cup' : 'go through'}{t.byAwayGoals
+                          ? ' on away goals' : t.pens ? ' on penalties' : ' on aggregate'}.</p>}
+                      </div>
+                    )}
+                    {(t.upset || (!t.leg1 && (t.pens || t.aet))) && (
                       <div className="text-[8px] text-muted-foreground px-2 pb-0.5">
                         {t.upset && <span className="text-gold font-bold">Giant killing. </span>}
-                        {t.pens && <>Level after 90. {t.winner} win on penalties.</>}
+                        {!t.leg1 && t.pens && <>Level after {t.aet ? 'extra time' : '90'}. {t.winner} win on penalties.</>}
+                        {!t.leg1 && t.aet && !t.pens && <>{t.winner} win in extra time.</>}
                       </div>
                     )}
                   </div>

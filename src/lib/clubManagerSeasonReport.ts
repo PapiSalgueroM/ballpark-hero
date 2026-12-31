@@ -1,6 +1,7 @@
 import type { useClubManager } from '@/hooks/useClubManager';
 import { careerRoundPairs, leagueRounds, PYRAMIDS, REAL_LEAGUES, sortedWorldTable, summerForecastAssessment, summerForecastLeague } from './clubManager';
 import { isHistoricEra } from './clubManagerEras';
+import { eflIds, eflPlaces, englishBracket } from './clubManagerEfl';
 import { tickingWeeksDone, tickingWeeksIn } from './worldNights';
 
 type ReportState = Pick<ReturnType<typeof useClubManager>, 'phase' | 'career' | 'slots' | 'saveFailed' | 'saveMoved'>;
@@ -10,8 +11,11 @@ const count = (value: unknown) => typeof value === 'number' && Number.isSafeInte
 // Read only the completed games and the recorded draw. Never project a
 // winner or send a club name, custom identity or a copy of either table.
 function promotionStatus(career: NonNullable<ReportState['career']>, leagueId: string) {
-  if (isHistoricEra(career.eraId)) return undefined;
-  const pair = PYRAMIDS.find(row => row.top === leagueId || row.second === leagueId);
+  const efl = career.historicalEfl && eflPlaces(leagueId, career.season);
+  const linked = efl || career.historicalEnglishPyramid === 1 && (leagueId === 'premier' + career.startYear || leagueId === 'championship' + career.startYear);
+  if (isHistoricEra(career.eraId) && !linked) return undefined;
+  const pair = efl ? { top: eflIds[efl.tier - 2], second: leagueId }
+    : linked ? { top: 'premier' + career.startYear, second: 'championship' + career.startYear } : PYRAMIDS.find(row => row.top === leagueId || row.second === leagueId);
   if (!pair) return undefined;
   const partner = pair.top === leagueId ? pair.second : pair.top;
   const clubs = career.leagueOverrides?.[partner] ?? REAL_LEAGUES.find(row => row.id === partner)?.clubs;
@@ -22,17 +26,19 @@ function promotionStatus(career: NonNullable<ReportState['career']>, leagueId: s
       || table.some(row => !clubs.includes(row.club)) ? 'mismatch'
     : table.every(row => row.w + row.d + row.l === expected) ? 'complete' : 'unfinished';
   const format = pair.top === 'laliga' && career.spanishPlayoffRules ? 'segunda'
-    : pair.top === 'premier' && career.championshipPlayoffRules ? 'championship'
+    : efl && efl.tier > 2 ? 'efl'
+    : linked || (pair.top === 'premier' && career.championshipPlayoffRules) ? 'championship'
     : pair.top === 'bundesliga' && career.bundesligaPlayoffRules ? 'german'
     : pair.top === 'ligue1' && career.frenchPlayoffRules ? 'french' : 'direct';
   const final = format === 'segunda' ? career.spanishPlayoffs?.final
+    : format === 'efl' ? englishBracket(career)?.ties.find(tie => tie.stage === 'final')
     : format === 'championship' ? career.championshipPlayoffs?.ties.find(tie => tie.stage === 'final')
     : format === 'german' ? career.bundesligaPlayoff?.tie
     : format === 'french' ? career.frenchPlayoffs?.barrage : undefined;
   const remaining = career.calendar.slice(career.week).filter(entry => entry.type === 'promotion').length;
   const outcome = !final?.winner ? undefined : final.winner === career.clubName ? 'won'
     : final.home === career.clubName || final.away === career.clubName ? 'lost' : 'other';
-  return { tier: pair.top === leagueId ? 1 : 2, partnerTable, format, remaining, outcome };
+  return { tier: efl?.tier ?? (pair.top === leagueId ? 1 : 2), partnerTable, format, remaining, outcome };
 }
 
 export function clubManagerSeasonReport({ phase, career, slots, saveFailed, saveMoved }: ReportState) {
@@ -49,7 +55,9 @@ export function clubManagerSeasonReport({ phase, career, slots, saveFailed, save
   const table = sortedWorldTable(career, league.id, career.table);
   const index = table.findIndex(row => row.club === career.clubName);
   const own = table[index];
-  const drop = isHistoricEra(career.eraId) ? 0 : PYRAMIDS.find(pair => pair.top === league.id)?.count ?? 0;
+  const drop = career.historicalItalianPyramid && league.id === 'seriea2010' ? 3
+    : career.historicalEnglishPyramid === 1 && league.id === 'premier' + career.startYear ? 3
+    : career.historicalEfl ? eflPlaces(league.id, career.season)?.drop ?? 0 : isHistoricEra(career.eraId) ? 0 : PYRAMIDS.find(pair => pair.top === league.id)?.count ?? 0;
   const cutoff = table.length - drop;
   const other = index < cutoff ? table[cutoff] : table[cutoff - 1];
   const pending = career.pendingSummary;

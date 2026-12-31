@@ -43,6 +43,19 @@ export { clubKeyOf } from '../data/clubRivalries';
 const initialMembers = (league: string) => [...(CAREER_LOWER_CLUBS[league] ?? CAREER_LEAGUE_LADDER[league]?.flat() ?? [])];
 const pyramidFor = (league: string) => PYRAMIDS.find(p => p.upper === league || p.lower === league);
 
+// Do not offer a live schedule if an old edit put the same club in both
+// divisions or swapped in a club from a different country.
+export function hasCompletePyramid(world: CareerLeagueWorld, league: string): boolean {
+  const pair = pyramidFor(league);
+  if (!pair || !world?.leagues) return false;
+  const upper = world.leagues[pair.upper], lower = world.leagues[pair.lower];
+  const original = initialMembers(pair.upper), originalLower = initialMembers(pair.lower);
+  if (!Array.isArray(upper) || !Array.isArray(lower) || upper.length !== original.length || lower.length !== originalLower.length) return false;
+  const remaining = new Set([...original, ...originalLower].map(clubKey));
+  return [...upper, ...lower].every(name => typeof name === 'string' && !!name.trim() && remaining.delete(clubKey(name)))
+    && remaining.size === 0;
+}
+
 /** Absent or malformed legacy data never becomes a claim about a season. */
 export function readLeagueWorldSeason(row: SeasonRecord): LeagueWorldSeason | null {
   const held = row.leagueWorld;

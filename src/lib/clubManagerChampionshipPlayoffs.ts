@@ -14,7 +14,10 @@ export interface PromotionTie extends SettleableTie {
 
 export interface ChampionshipPlayoffs {
   season: number;
-  /** Championship places three through eight, in the game table's order. */
+  /** National League seeds run from second to seventh. */
+  national?: true;
+  /** Only the linked 2025-26 Championship draw with this specific pairing. */
+  southamptonDecision?: true;
   seeds: string[];
   ties: PromotionTie[];
 }
@@ -30,6 +33,24 @@ export function openChampionshipPlayoffs(season: number, seeds: string[]): Champ
   };
 }
 
+// With one ineligible club the highest three eligible seeds receive byes.
+// Do not invent a score or a played match for a walkover.
+export function openNationalPlayoffs(season: number, seeds: string[]): ChampionshipPlayoffs {
+  if (seeds.length === 5) return {
+    season, national: true, seeds, ties: [drawTie('eliminator', seeds[3], seeds[4])],
+  };
+  return { ...openChampionshipPlayoffs(season, seeds), national: true };
+}
+
+// The higher seed hosts leg two. The final is neutral.
+export function openEarlyChampionshipPlayoffs(season: number, seeds: string[]): ChampionshipPlayoffs {
+  if (seeds.length !== 4 || new Set(seeds).size !== 4) throw new Error('Expected four playoff teams');
+  return {
+    season, seeds: [...seeds],
+    ties: [drawTie('semi', seeds[3], seeds[0]), drawTie('semi', seeds[2], seeds[1])],
+  };
+}
+
 export function promotionTieAt(playoffs: ChampionshipPlayoffs | undefined, round: number, club: string): PromotionTie | undefined {
   return playoffs?.ties.find(tie => tie.stage === PLAYOFF_STAGES[round] && (tie.home === club || tie.away === club));
 }
@@ -38,16 +59,41 @@ export function promotionWinner(playoffs: ChampionshipPlayoffs | undefined): str
   return playoffs?.ties.find(tie => tie.stage === 'final')?.winner ?? null;
 }
 
+export function promotionRounds(field: ChampionshipPlayoffs, seed: number) {
+  if (field.national) return seed >= 0 && seed < 8 - field.seeds.length ? [2, 3] : [0, 2, 3];
+  return field.seeds.length === 4 || seed === 0 || seed === 1 ? [1, 2, 3] : [0, 1, 2, 3];
+}
+
+// Keep both legs and the football result intact. The EFL reinstated
+// Middlesbrough for the final after the semi, including after appeal.
+export function promotionQualifier(field: ChampionshipPlayoffs, tie: PromotionTie, winner = tie.winner) {
+  if (field.southamptonDecision && tie.stage === 'semi' && winner === 'Southampton'
+    && (tie.home === 'Middlesbrough' || tie.away === 'Middlesbrough')) return 'Middlesbrough';
+  return winner;
+}
+
+export const middlesbroughDecision = 'Southampton won the tie. The EFL ruled them out for filming training without permission. Middlesbrough take their place in the final.';
+
 /** The 2026/27 EFL rules reseed the semi-finals after the eliminators. */
 export function drawNextPlayoffRound(playoffs: ChampionshipPlayoffs, round: number): void {
   if (round !== 0 && round !== 2) return;
   const stage = PLAYOFF_STAGES[round];
   const next = round === 0 ? 'semi' : 'final';
   if (playoffs.ties.some(tie => tie.stage === next)) return;
-  const winners = playoffs.ties.filter(tie => tie.stage === stage).map(tie => tie.winner);
+  const winners = playoffs.ties.filter(tie => tie.stage === stage).map(tie => promotionQualifier(playoffs, tie));
+  if (next === 'semi' && playoffs.national && playoffs.seeds.length === 5) {
+    const [first, second, third] = playoffs.seeds;
+    if (winners.length === 1 && winners[0]) {
+      playoffs.ties.push(drawTie('semi', first, winners[0]), drawTie('semi', second, third));
+    }
+    return;
+  }
   const [a, b] = winners;
   if (!a || !b || winners.length !== 2) return;
-  if (next === 'semi') {
+  if (next === 'semi' && playoffs.national) {
+    // Second hosts the 5 v 6 winner, third hosts the 4 v 7 winner.
+    playoffs.ties.push(drawTie('semi', playoffs.seeds[0], b), drawTie('semi', playoffs.seeds[1], a));
+  } else if (next === 'semi') {
     const rank = (club: string) => playoffs.seeds.indexOf(club);
     const [lower, higher] = rank(a) > rank(b) ? [a, b] : [b, a];
     playoffs.ties.push(drawTie('semi', lower, playoffs.seeds[0]), drawTie('semi', higher, playoffs.seeds[1]));

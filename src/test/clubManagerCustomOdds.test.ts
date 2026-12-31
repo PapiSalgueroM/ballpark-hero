@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+// Load the engine and register tactics during collection. A cold transform
+// inside the first fixture could time out and leave a half-loaded module.
+import * as E from '@/lib/clubManager';
 import type { CareerState, Mentality } from '@/lib/clubManager';
+import '@/lib/clubManagerTactics';
+import * as M from '@/lib/clubManagerMatchPlans';
+import { saveFence } from '@/lib/saveFence';
 
 type Engine = typeof import('@/lib/clubManager');
 type Odds = { win: number; draw: number; loss: number };
@@ -33,9 +39,7 @@ function stationaryOdds(mine: number, theirs: number): Odds {
   if (loss < 0) { draw += loss; loss = 0; }
   return { win, draw, loss };
 }
-async function fixture() {
-  const E = await import('@/lib/clubManager');
-  await import('@/lib/clubManagerTactics');
+function fixture() {
   const prior = E.engineRegistrations(); restore = () => E.restoreEngineRegistrations(prior);
   const c = E.startCareer('Shape Forecast Borough', E.DEFAULT_ERA_ID, {
     name: 'Shape Forecast Borough', stadium: 'Forecast Park', quality: 70, budgetTier: 'mid',
@@ -50,7 +54,7 @@ async function fixture() {
   const entry = c.calendar[c.week];
   expect(!!entry && !entry.night && E.entryInvolvesMe(c, entry) && !!E.fixtureFor(c, entry),
     'SETUP current entry is the actual ordinary match, without any skipped recovery week').toBe(true);
-  return { E, c };
+  return c;
 }
 function shape(E: Engine, c: CareerState, kind: 'advanced' | 'deep' | 'preset') {
   return { v: 1 as const, formationIndex: c.formationIndex, points: E.FORMATIONS[c.formationIndex].slots.map((s, i) => ({
@@ -93,8 +97,8 @@ beforeEach(() => {
 afterEach(() => { restore?.(); vi.restoreAllMocks(); localStorage.clear(); sessionStorage.clear(); });
 
 describe('Club Manager custom shape forecasts', () => {
-  it('accounts for custom coordinates in the pre-match chance estimate', async () => {
-    const { E, c } = await fixture(), rows = [];
+  it('accounts for custom coordinates in the pre-match chance estimate', () => {
+    const c = fixture(), rows = [];
     for (const mentality of ['defensive', 'balanced', 'attacking'] as Mentality[]) {
       for (const kind of ['advanced', 'deep'] as const) {
         const state = { ...copy(c), mentality };
@@ -106,9 +110,8 @@ describe('Club Manager custom shape forecasts', () => {
     expect(rows.map(r => r.forecast), 'CM_CUSTOM_ODDS_GEOMETRY').toEqual(rows.map(r => r.expected));
   });
 
-  it('keeps saved custom plan instructions duties and coordinates in the forecast after reload and apply', async () => {
-    const { E, c } = await fixture(), M = await import('@/lib/clubManagerMatchPlans');
-    const { saveFence } = await import('@/lib/saveFence');
+  it('keeps saved custom plan instructions duties and coordinates in the forecast after reload and apply', () => {
+    const c = fixture();
     c.customShape = shape(E, c, 'advanced');
     c.instructions = { press: -1, tempo: 1, width: 1, line: -1 };
     const duty = E.setDuty(c, 1, 'attackingFullBack'); expect(duty, 'SETUP valid canonical fullback duty').toBeTruthy();
@@ -135,8 +138,8 @@ describe('Club Manager custom shape forecasts', () => {
     saveFence.release(E.SAVE_KEY);
   });
 
-  it('preserves preset and exact-preset-coordinate estimates with zero draws', async () => {
-    const { E, c } = await fixture(), rows = [];
+  it('preserves preset and exact-preset-coordinate estimates with zero draws', () => {
+    const c = fixture(), rows = [];
     for (const mentality of ['defensive', 'balanced', 'attacking'] as Mentality[]) {
       const preset = { ...copy(c), mentality };
       const exact = { ...copy(preset), customShape: shape(E, preset, 'preset') };
@@ -150,8 +153,8 @@ describe('Club Manager custom shape forecasts', () => {
     }
   });
 
-  it('keeps unsupported or malformed geometry unchanged while using the existing fallback estimate', async () => {
-    const { E, c } = await fixture(), valid = shape(E, c, 'advanced');
+  it('keeps unsupported or malformed geometry unchanged while using the existing fallback estimate', () => {
+    const c = fixture(), valid = shape(E, c, 'advanced');
     const invalid = [{ ...copy(valid), v: 99 }, { ...copy(valid), extra: true },
       { ...copy(valid), points: valid.points.map((p, i) => i === 0 ? { x: 95, y: p.y } : p) }];
     const original = JSON.stringify(invalid), at = draws.length;

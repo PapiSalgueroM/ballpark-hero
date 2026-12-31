@@ -11,7 +11,13 @@ export interface VeteranTalk {
   accepted: boolean;
 }
 
+function committedFounder(player: CMPlayer, career: CareerState) {
+  return player.foundingDeal === true && career.season === 1 && career.sandbox === true
+    && career.customClub?.name === career.clubName && !player.onLoan;
+}
+
 export function veteranCandidate(player: CMPlayer, career: CareerState) {
+  if (committedFounder(player, career) && (player.contractYears ?? 0) >= 2) return false;
   return !player.onLoan && Number.isInteger(player.age) && player.age >= 32 && player.age <= 40
     && retireChance(player.age + 1, player.rating, player.position, career.eraId, player.generated || player.isYouth || player.academyGrad ? undefined : player.name) > 0;
 }
@@ -55,6 +61,9 @@ export function askVeteranToStay(career: CareerState, playerId: string, weeks: S
 /** Applied once, to the existing retirement check after summer ageing.
  * A transfer, expiry or the age limit still takes precedence. */
 export function staysThisSummer(player: CMPlayer, career: CareerState) {
+  // Called after ageing and subtracting the season just played. Never
+  // extend an expired deal or override the mandatory retirement age.
+  if (committedFounder(player, career) && (player.contractYears ?? 0) >= 1 && player.age < 42) return true;
   const talk = player.veteranTalk;
   return !!talk && talk.accepted === true && talk.club === career.clubName && talk.season === career.season
     && (talk.weeks === 4 || talk.weeks === 12) && Number.isFinite(talk.bonus) && talk.bonus > 0

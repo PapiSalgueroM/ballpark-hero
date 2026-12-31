@@ -1,6 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  championsLeagueScorerRace, completedChampionsLeagueScorerAward, engineRegistrations, evalWorldUcl, finishSeason, loadCareer, playNextEntry, REAL_LEAGUES,
+  withLegacyKeeperSelection, championsLeagueScorerRace, completedChampionsLeagueScorerAward, engineRegistrations, evalWorldUcl, finishSeason, loadCareer, playNextEntry, REAL_LEAGUES,
   restoreEngineRegistrations, resumeMatch, saveCareer, startCareer, startNextSeason, uclHolderOf, worldRosterFor,
   worldUclNightsDone,
   type CareerState, type MatchWeekReport,
@@ -19,6 +20,21 @@ import { CM_ROSTERS } from '@/data/clubManagerRosters';
 const BRUGGE = 115366;
 const MADRID = 116137;
 
+// The original group tests predate the move to 36 teams. Start them
+// with authentic opening saves and settle every fixture on today's engine.
+// scripts/qa/clubManagerScorerSeeds.mjs reproduces the four inputs.
+const openings = JSON.parse(readFileSync('src/test/fixtures/clubManagerScorerDraws.json', 'utf8')) as {
+  club: string; seed: number; revision: string; value: CareerState;
+}[];
+function archivedStart(club: string, seed: number) {
+  const matches = openings.filter(row => row.club === club && row.seed === seed);
+  expect(matches).toHaveLength(1);
+  const start = loadCareer(JSON.stringify(matches[0].value));
+  expect(start).toMatchObject({ season: 1, week: 0, clubName: club, history: [] });
+  if (club !== 'Chelsea') expect(start?.uclGroup?.opponents).toHaveLength(3);
+  return start!;
+}
+
 function tape<T>(seed: number, run: () => T) {
   const original = Math.random;
   const draws: number[] = [];
@@ -35,7 +51,12 @@ function tape<T>(seed: number, run: () => T) {
 
 function next(state: CareerState, seed: number) {
   const through = state.week + 1;
-  const play = (from: CareerState) => playNextEntry(from, { skipHalftime: true, untilWeek: through });
+  const play = (from: CareerState) => {
+    const advance = () => playNextEntry(from, { skipHalftime: true, untilWeek: through });
+    // Only the archived 2026 groups predate the keeper change. New
+    // league-phase starts and historical starts use current selection.
+    return from.eraId === 'now' && from.uclGroup ? withLegacyKeeperSelection(advance) : advance();
+  };
   const first = tape(seed + through, () => play(state));
   if (first.value.kind !== 'window' || first.value.state.week > state.week) return first;
   const second = tape(seed + through + 0x1000000, () => play(first.value.state));
@@ -69,8 +90,10 @@ function expectReconciled(state: CareerState, count: number, goals: number) {
     ledger!.ownGoals + ledger!.unresolved + (ledger!.firstLeg?.credits.length ?? 0))).toBe(goals);
 }
 
+let originalFinal: CareerState | undefined;
 function madridBeforeFinal() {
-  const madrid = tape(MADRID, () => startCareer('Real Madrid')).value;
+  if (originalFinal) return structuredClone(originalFinal);
+  const madrid = archivedStart('Real Madrid', MADRID);
   // Seed the first two group nights and the knockout rounds through normal calendar play.
   const beforeOpener = playTo(madrid, MADRID, 3).state;
   const opener = next(beforeOpener, 116141).value.state;
@@ -79,7 +102,8 @@ function madridBeforeFinal() {
   const quarterFinals = playTo(second, MADRID, 32).state;
   const semiReturn = playTo(quarterFinals, 116138, 44).state;
   const finalists = next(semiReturn, 116170).value.state;
-  return playTo(finalists, MADRID, 53).state;
+  originalFinal = playTo(finalists, MADRID, 53).state;
+  return structuredClone(originalFinal);
 }
 
 function goalsFor(state: CareerState, club: string, name: string) {
@@ -126,7 +150,7 @@ function expectWatchedScorersReconciled(state: CareerState, nights: number, matc
 
 function decisiveMadridFinal() {
   const before = madridBeforeFinal();
-  const kickoff = tape(MADRID + before.week + 1, () => playNextEntry(before)).value;
+  const kickoff = tape(MADRID + before.week + 1, () => withLegacyKeeperSelection(() => playNextEntry(before))).value;
   const paused = kickoff.state;
   const live = paused.live;
   expect(kickoff.kind).toBe('halftime');
@@ -166,8 +190,40 @@ describe('Owned Champions League scorer settlement', () => {
     vi.useRealTimers();
   });
 
+  it.each([['Club Brugge', BRUGGE], ['Real Madrid', MADRID]] as const)(
+    'opens the current 36-team draw for %s and keeps all first-night credits on reload', (club, seed) => {
+      const fresh = tape(seed, () => startCareer(club)).value;
+      expect(fresh.uclGroup).toBeNull();
+      expect(fresh.worldComps?.ucl?.clubs).toHaveLength(36);
+      const first = fresh.calendar.findIndex(entry => entry.type === 'uclNight' && entry.night?.n === 0);
+      expect(first).toBeGreaterThanOrEqual(0);
+      const settled = playTo(fresh, seed, first + 1).state;
+      const fixtures = evalWorldUcl(settled)!.nights[0].fixtures;
+      expect(fixtures).toHaveLength(18);
+      const race = championsLeagueScorerRace(settled);
+      expect(race.rows.reduce((n, row) => n + row.goals, race.unresolved + race.ownGoals))
+        .toBe(fixtures.reduce((n, game) => n + game.hg! + game.ag!, 0));
+      const reopened = loadCareer(serializeParkedCareer(settled))!;
+      expect(championsLeagueScorerRace(reopened)).toEqual(race);
+      expect(evalWorldUcl(reopened)).toEqual(evalWorldUcl(settled));
+    });
+
+  it('reconciles the same 2005 PSV fixture with current keeper and defensive cover selection', async () => {
+    await ensureEraRosters('era2005');
+    const madrid = tape(MADRID, () => startCareer('Real Madrid', 'era2005')).value;
+    const { reports, state } = playTo(madrid, MADRID, 16);
+    const psv = reports.find(match => match.home === 'PSV' && match.away === 'Real Madrid')!;
+    expect(psv).toMatchObject({ homeGoals: 2, awayGoals: 2, oppScorers: [
+      { name: 'Jefferson Farfán', minute: 40 }, { name: 'Jefferson Farfán', minute: 59 },
+    ] });
+    expect(psv.detail?.play.filter(event => event.side === 'opp' && event.goal)
+      .map(event => ({ name: event.who, minute: event.minute }))).toEqual(psv.oppScorers);
+    expect(goalsFor(state, 'PSV', 'Jefferson Farfán')).toBeGreaterThanOrEqual(2);
+    expect(loadCareer(serializeParkedCareer(state))?.uclScorers).toEqual(state.uclScorers);
+  });
+
   it('records the managed opener and other groups on the same Champions League matchday', () => {
-    const fresh = tape(BRUGGE, () => startCareer('Club Brugge')).value;
+    const fresh = archivedStart('Club Brugge', BRUGGE);
     const before = playTo(fresh, BRUGGE, 3).state;
     const opener = next(before, 115454).value;
     expect(opener.report).toMatchObject({
@@ -181,7 +237,7 @@ describe('Owned Champions League scorer settlement', () => {
   });
 
   it('starts a pristine older draw whose other groups are created at the opening whistle', () => {
-    const fresh = tape(BRUGGE, () => startCareer('Club Brugge')).value;
+    const fresh = archivedStart('Club Brugge', BRUGGE);
     const legacy = playTo(fresh, BRUGGE, 3).state;
     delete legacy.uclWorld;
     const loaded = loadCareer(JSON.stringify(legacy))!;
@@ -209,7 +265,7 @@ describe('Owned Champions League scorer settlement', () => {
   });
 
   it('keeps an older campaign score-only when its background groups need a midseason rebuild', () => {
-    const brugge = tape(BRUGGE, () => startCareer('Club Brugge')).value;
+    const brugge = archivedStart('Club Brugge', BRUGGE);
     const legacy = scoreOnly(playTo(brugge, BRUGGE, 6).state);
     delete legacy.uclWorld;
     const loaded = loadCareer(JSON.stringify(legacy))!;
@@ -239,11 +295,12 @@ describe('Owned Champions League scorer settlement', () => {
     expect(championsLeagueScorerRace(skipped)).toMatchObject({ status: 'unavailable', leaders: [] });
   });
 
-  it('records a new Chelsea spectator edition from its first night without changing the football', () => {
+  it.each(['original', 'current'])('records a new Chelsea spectator edition from its first night without changing the football (%s)', edition => {
     // Adjacent to the existing 0x1503a spectator replay, with a settled winner despite two unresolved goals.
     const seed = 0x1503b;
     const quick = { skipHalftime: true, noCoach: true };
-    let tracked = turnOnNoSack(tape(seed, () => startCareer('Chelsea')).value)!;
+    const start = edition === 'original' ? archivedStart('Chelsea', seed) : tape(seed, () => startCareer('Chelsea')).value;
+    let tracked = turnOnNoSack(start)!;
     expect(tracked.uclGroup).toBeNull();
     expect(tracked.worldComps?.ucl?.clubs).toHaveLength(36);
     expect(tracked.worldComps?.ucl?.me).toBeUndefined();
@@ -286,14 +343,19 @@ describe('Owned Champions League scorer settlement', () => {
     expect(tracked.week).toBe(tracked.calendar.length);
     expectWatchedScorersReconciled(tracked, 17, 189);
     expect(evalWorldUcl(tracked)).toEqual(evalWorldUcl(scoreOnlySave));
-    expect(evalWorldUcl(tracked)).toMatchObject({ done: true, winner: 'Real Madrid', runnerUp: 'Manchester City' });
+    if (edition === 'original') {
+      expect(evalWorldUcl(tracked)).toMatchObject({ done: true, winner: 'Real Madrid', runnerUp: 'Manchester City' });
+    } else {
+      expect(evalWorldUcl(tracked)).toMatchObject({ done: true, winner: 'Real Madrid', runnerUp: 'Manchester United' });
+    }
     expect(watchedComparisonState(tracked)).toEqual(watchedComparisonState(scoreOnlySave));
     expect(scoreOnlySave.worldComps?.ucl?.scorers).toBeUndefined();
     expect(championsLeagueScorerRace(scoreOnlySave)).toMatchObject({ status: 'unavailable', leaders: [] });
     expect(completedChampionsLeagueScorerAward(scoreOnlySave)).toBeUndefined();
     expect(tape(seed + 100, () => finishSeason(scoreOnlySave)).value.summary.uclScorerAward).toBeUndefined();
 
-    const award = [{ name: 'Lautaro Martínez', club: 'Inter Milan', goals: 16 }];
+    const award = edition === 'original' ? [{ name: 'Lautaro Martínez', club: 'Inter Milan', goals: 16 }]
+      : [{ name: 'Kylian Mbappé', club: 'Real Madrid', goals: 14 }];
     expect(championsLeagueScorerRace(tracked)).toMatchObject({ status: 'winner', unresolved: 2, leaders: award });
     expect(completedChampionsLeagueScorerAward(tracked)).toEqual(award);
     const reviewed = tape(seed + 100, () => finishSeason(tracked)).value;
@@ -325,7 +387,7 @@ describe('Owned Champions League scorer settlement', () => {
   }, 30000);
 
   it('settles all 109 matches after Club Brugge leaves at the group stage', () => {
-    const brugge = tape(BRUGGE, () => startCareer('Club Brugge')).value;
+    const brugge = archivedStart('Club Brugge', BRUGGE);
     const exit = playTo(brugge, BRUGGE, 21).state;
     expect(exit).toMatchObject({ uclKoRound: 'out', uclExit: 'group' });
     expect(exit.uclScorers?.nights).toBe(6);
@@ -349,7 +411,7 @@ describe('Owned Champions League scorer settlement', () => {
   });
 
   it('fills only anonymous LASK goals from verified players available in the opening season', () => {
-    const madrid = tape(MADRID, () => startCareer('Real Madrid')).value;
+    const madrid = archivedStart('Real Madrid', MADRID);
     const pending = playTo(madrid, MADRID, 3).state;
     const verified = ['Samuel Adeniran', 'Moses Usor', 'Sascha Horvath', 'Alessandro Schöpf'];
     const goneNames = [...(pending.goneNames ?? []), ...verified.map(name => name.replace('ö', 'o'))];
@@ -377,7 +439,7 @@ describe('Owned Champions League scorer settlement', () => {
 
   it('credits a verified LASK defender when an anonymous centre-back scores', () => {
     const seed = 119735;
-    const madrid = tape(seed, () => startCareer('Real Madrid')).value;
+    const madrid = archivedStart('Real Madrid', seed);
     const pending = playTo(madrid, seed, 3).state;
     const settled = next(pending, 119781).value.state;
     expect(settled.pairResults?.[UCL_GROUP_LEDGER]?.['LASK|Sporting CP']).toEqual([1, 1]);
@@ -399,7 +461,7 @@ describe('Owned Champions League scorer settlement', () => {
   });
 
   it('keeps the Roma first-leg credits through active and parked reloads without changing either leg', () => {
-    const madrid = tape(MADRID, () => startCareer('Real Madrid')).value;
+    const madrid = archivedStart('Real Madrid', MADRID);
     const before = playTo(madrid, 116144, 32).state;
     const firstLegSeed = 116241;
     const tracked = next(before, firstLegSeed);
@@ -468,9 +530,9 @@ describe('Owned Champions League scorer settlement', () => {
 
   it('credits the natural Madrid final without giving Porto a player goal for the own goal', () => {
     const before = madridBeforeFinal();
-    const kickoff = tape(MADRID + before.week + 1, () => playNextEntry(before)).value;
+    const kickoff = tape(MADRID + before.week + 1, () => withLegacyKeeperSelection(() => playNextEntry(before))).value;
     expect(kickoff.kind).toBe('halftime');
-    const final = tape(116171, () => resumeMatch(kickoff.state)).value;
+    const final = tape(116171, () => withLegacyKeeperSelection(() => resumeMatch(kickoff.state))).value;
     expect(final.report).toMatchObject({
       home: 'Real Madrid', away: 'Porto', homeGoals: 2, awayGoals: 1, detail: { venue: 'neutral' },
       myScorers: [
@@ -526,7 +588,7 @@ describe('Owned Champions League scorer settlement', () => {
   it('reconciles every goal in the seeded 2005 opening campaign', async () => {
     await ensureEraRosters('era2005');
     const madrid = tape(MADRID, () => startCareer('Real Madrid', 'era2005')).value;
-    const throughGroup = playTo(madrid, MADRID, 16);
+    const throughGroup = withLegacyKeeperSelection(() => playTo(madrid, MADRID, 16));
     const managedScorers = [
       { home: 'Real Madrid', away: 'Benfica', club: 'Benfica', goals: [{ name: 'Simão Sabrosa', minute: 75 }] },
       { home: 'PSV', away: 'Real Madrid', club: 'PSV', goals: [{ name: 'Jefferson Farfán', minute: 40 }, { name: 'Alex', minute: 85 }] },
@@ -540,12 +602,12 @@ describe('Owned Champions League scorer settlement', () => {
       for (const { name } of goals) expect(goalsFor(throughGroup.state, club, name)).toBeGreaterThan(0);
     }
     const knockoutSeed = 116138;
-    const before = playTo(throughGroup.state, knockoutSeed, 55).state;
+    const before = withLegacyKeeperSelection(() => playTo(throughGroup.state, knockoutSeed, 55)).state;
     expect(before.uclExit).toBe('R16');
     const reopened = loadCareer(serializeParkedCareer(before));
     expect(reopened?.uclScorers).toEqual(before.uclScorers);
     const snapshot = JSON.stringify(reopened!.uclScorers);
-    const { value: final } = next(reopened!, knockoutSeed);
+    const { value: final } = withLegacyKeeperSelection(() => next(reopened!, knockoutSeed));
     expect(final.report).toBeUndefined();
     expect(final.state.uclBracket?.find(tie => tie.round === 'F')).toMatchObject({
       home: 'Barcelona', away: 'Manchester United', homeGoals: 1, awayGoals: 2, winner: 'Manchester United', mine: false,

@@ -25,6 +25,7 @@ import { useRevealScroll } from '@/hooks/useRevealScroll';
 import { validShirtNumber } from '@/lib/clubManagerShirtNumbers';
 import { potentialReport } from '@/lib/clubManagerPotential';
 import { majorInjuryLabel, matchInjuryLabel } from '@/lib/clubManagerInjuries';
+import { loanLabel } from './openingLoanLabel';
 import { gameWageText, OpeningContractEnd, OpeningContractOption, OpeningLoanTerms } from './OpeningTerms';
 
 /**
@@ -261,7 +262,8 @@ function phoneCell(p: CMPlayer, key: SquadSortKey, band: ScoutBand | null, money
 }
 
 /* One template for the head and every row from 768 up, so a column can never
-   drift out from under its heading. Below that the row is a flex line. */
+   drift out from under its heading. On narrow phones the extra stat
+   sits below rating and mood to leave room for the player's name. */
 const GRID = 'md:grid md:grid-cols-[2.5rem_minmax(0,1fr)_2.5rem_2.5rem_3.25rem_3rem_3.25rem_3rem_3.75rem_3rem_3.25rem_1rem] md:gap-x-1.5 md:items-center';
 const DESK_HEADS: (SquadSortKey | null)[] = ['pos', 'name', 'age', 'ovr', 'pot', 'form', 'wage', 'deal', 'worth', 'fit', 'mood', null];
 
@@ -368,7 +370,7 @@ export function SquadRowDetail({ p, career, scoutLevel, money }: { p: CMPlayer; 
         cell="deal"
         label="Deal"
         value={p.onLoan
-          ? openingTerms && p.loanFrom ? `On loan from ${p.loanFrom}` : 'On loan'
+          ? openingTerms && p.loanFrom ? loanLabel(p) : 'On loan'
           : p.openingContract ? <OpeningContractEnd player={p} />
           : years === 1 ? 'Final year' : typeof years === 'number' ? `${years} seasons left` : 'No deal on file'}
         sub={openingTerms ? <>
@@ -474,25 +476,28 @@ function ShirtNumberEditor({ player, career, onChange }: { player: CMPlayer; car
     >
       <div className="flex flex-wrap items-center gap-2">
         <label className="text-xs font-semibold" htmlFor={`cm-shirt-number-${player.id}`}>Shirt number</label>
-        <select
-          id={`cm-shirt-number-${player.id}`}
-          aria-label={`Shirt number for ${player.name}`}
-          value={selection ?? ''}
-          onChange={event => {
-            setDraft(event.target.value ? Number(event.target.value) : null);
-            setMessage('');
-          }}
-          className="h-11 w-40 max-w-full rounded-lg border border-border bg-secondary px-2 text-xs text-foreground"
-        >
-          <option value="">Automatic</option>
-          {Array.from({ length: 99 }, (_, index) => {
-            const number = index + 1;
-            const taken = holders.get(number);
-            return <option key={number} value={number} disabled={away.has(number)}>
-              {number}{taken ? ` · ${taken.name}` : away.has(number) ? ' · Away on loan' : ''}
-            </option>;
-          })}
-        </select>
+        <span className="relative inline-flex w-40 max-w-full">
+          <select
+            id={`cm-shirt-number-${player.id}`}
+            aria-label={`Shirt number for ${player.name}`}
+            value={selection ?? ''}
+            onChange={event => {
+              setDraft(event.target.value ? Number(event.target.value) : null);
+              setMessage('');
+            }}
+            className="h-11 w-full appearance-none rounded-lg border border-border bg-secondary pl-2 pr-7 text-xs text-foreground"
+          >
+            <option value="">Automatic</option>
+            {Array.from({ length: 99 }, (_, index) => {
+              const number = index + 1;
+              const taken = holders.get(number);
+              return <option key={number} value={number} disabled={away.has(number)}>
+                {number}{taken ? ` · ${taken.name}` : away.has(number) ? ' · Away on loan' : ''}
+              </option>;
+            })}
+          </select>
+          <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-2 top-1/2 size-4 -translate-y-1/2 text-foreground" />
+        </span>
         <button type="submit" disabled={selection === current} className="min-h-11 rounded-lg border border-primary/50 px-3 text-xs font-bold text-primary disabled:opacity-50">
           {holder ? 'Swap numbers' : 'Save number'}
         </button>
@@ -532,10 +537,14 @@ function SquadRow({ p, career, eraId, inXI, isCaptain, isOpen, onToggle, sortKey
         type="button"
         onClick={() => onToggle(p.id)}
         aria-expanded={isOpen}
-        className={cn('w-full min-h-11 flex items-center gap-2 py-1.5 text-left rounded transition-colors hover:bg-secondary/40', GRID)}
+        className={cn(
+          'w-full min-h-11 flex items-center gap-2 py-1.5 text-left rounded transition-colors hover:bg-secondary/40',
+          'max-[400px]:grid max-[400px]:grid-cols-[2.25rem_minmax(0,1fr)_1.75rem_1.25rem_0.875rem] max-[400px]:gap-x-1 max-[400px]:gap-y-0',
+          GRID,
+        )}
       >
-        <span className="w-9 shrink-0 text-[10px] font-bold text-muted-foreground bg-secondary rounded px-1 py-0.5 text-center">{p.position}</span>
-        <span className="flex-1 min-w-0 block">
+        <span className="w-9 shrink-0 text-[10px] font-bold text-muted-foreground bg-secondary rounded px-1 py-0.5 text-center max-[400px]:row-span-2">{p.position}</span>
+        <span className="flex-1 min-w-0 block max-[400px]:row-span-2">
           <span className="flex flex-col gap-0.5 min-w-0 md:flex-row md:items-center md:gap-1.5">
             <span className="flex items-start gap-1.5 min-w-0 md:contents">
               {nat ? <FlagImg name={nat} size={13} /> : null}
@@ -589,11 +598,11 @@ function SquadRow({ p, career, eraId, inXI, isCaptain, isOpen, onToggle, sortKey
           </span>
         </span>
         <span data-cm-cell="age" className="hidden md:block text-[11px] text-muted-foreground text-center tabular-nums">{p.age}</span>
-        <span data-cm-cell="phone" data-cm-phone-key={phoneKey} className="md:hidden w-12 shrink-0 text-right text-[10px] font-semibold text-foreground/80 tabular-nums">
+        <span data-cm-cell="phone" data-cm-phone-key={phoneKey} className="md:hidden w-12 shrink-0 text-right text-[10px] font-semibold text-foreground/80 tabular-nums max-[400px]:row-start-2 max-[400px]:col-start-3 max-[400px]:col-span-2 max-[400px]:self-start max-[400px]:w-full max-[400px]:text-center">
           {phoneCell(p, phoneKey, band, money, recent)}{phoneKey === 'form' && sample}
         </span>
         <span data-cm-cell="ovr" title={`Match OVR ${matchOvr}, base ${p.rating}`}
-          className={cn('text-sm font-bold font-display w-7 shrink-0 text-right md:w-auto md:text-center', ratingTint(matchOvr))}>
+          className={cn('text-sm font-bold font-display w-7 shrink-0 text-right max-[400px]:self-end md:w-auto md:text-center', ratingTint(matchOvr))}>
           {matchOvr}
           {matchOvr !== p.rating && <small className={cn('block text-[10px] leading-3', matchOvr > p.rating ? 'text-emerald-500' : 'text-red-400')}>
             {matchOvr > p.rating ? '+' : ''}{matchOvr - p.rating}
@@ -605,10 +614,10 @@ function SquadRow({ p, career, eraId, inXI, isCaptain, isOpen, onToggle, sortKey
         <span data-cm-cell="deal" className={cn('hidden md:block text-[11px] text-center tabular-nums', !p.onLoan && p.openingContract?.status !== 'undisclosed' && p.contractYears !== undefined && p.contractYears <= 1 ? 'text-gold font-bold' : 'text-foreground/80')}>{dealText(p)}</span>
         <span data-cm-cell="worth" className="hidden md:block text-[11px] text-gold text-right tabular-nums">{worthText(p, money)}</span>
         <span data-cm-cell="fit" title={`Fitness ${Math.round(p.fitness)}`} className="hidden md:flex justify-center"><FitnessBar value={p.fitness} /></span>
-        <span data-cm-cell="mood" title={`Morale ${Math.round(p.morale)}`} className="text-sm w-5 shrink-0 text-center md:w-auto">{moraleEmoji(p.morale)}</span>
+        <span data-cm-cell="mood" title={`Morale ${Math.round(p.morale)}`} className="text-sm w-5 shrink-0 text-center max-[400px]:self-end md:w-auto">{moraleEmoji(p.morale)}</span>
         <ChevronDown
           aria-hidden="true"
-          className={cn('w-3.5 h-3.5 shrink-0 text-muted-foreground', isOpen && 'rotate-180')}
+          className={cn('w-3.5 h-3.5 shrink-0 text-muted-foreground max-[400px]:row-span-2', isOpen && 'rotate-180')}
         />
       </button>
       {isOpen && (
@@ -756,17 +765,20 @@ export function SquadScreen({ squad, xiIds, eraId, captainId = null, career, onS
       <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-border/60 md:border-0 md:pb-0.5">
         <span className="text-[10px] text-muted-foreground uppercase tracking-wide">Player ({squad.length} in squad)</span>
         <span className="flex items-center gap-1 md:hidden">
-          <select
-            aria-label="Sort squad"
-            value={sort.key}
-            onChange={e => {
-              const key = e.target.value as SquadSortKey;
-              setSort({ key, dir: SORT_BY_KEY.get(key)?.first ?? 'desc' });
-            }}
-            className="h-11 rounded-lg border border-border bg-secondary px-2 text-xs text-foreground"
-          >
-            {SQUAD_SORTS.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
-          </select>
+          <span className="relative inline-flex">
+            <select
+              aria-label="Sort squad"
+              value={sort.key}
+              onChange={e => {
+                const key = e.target.value as SquadSortKey;
+                setSort({ key, dir: SORT_BY_KEY.get(key)?.first ?? 'desc' });
+              }}
+              className="h-11 appearance-none rounded-lg border border-border bg-secondary pl-2 pr-7 text-xs text-foreground"
+            >
+              {SQUAD_SORTS.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
+            </select>
+            <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-2 top-1/2 size-4 -translate-y-1/2 text-foreground" />
+          </span>
           <button
             type="button"
             onClick={() => setSort(s => ({ key: s.key, dir: s.dir === 'asc' ? 'desc' : 'asc' }))}

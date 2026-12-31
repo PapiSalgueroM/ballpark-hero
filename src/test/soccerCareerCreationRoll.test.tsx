@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import type { PropsWithChildren } from 'react';
 import path from 'node:path';
 import { act, cleanup, fireEvent, render, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -32,11 +33,13 @@ vi.mock('@/components/auth/AuthModal', () => ({ AuthModal: () => null }));
 vi.mock('@/components/soccer-career/AppearanceBuilder', () => ({ default: () => null }));
 vi.mock('@/components/soccer-career/PlayerAvatar', () => ({ default: () => null }));
 vi.mock('@/components/ui/select', () => ({
-  Select: ({ value, onValueChange, children }: any) => <select value={value} onChange={event => onValueChange(event.target.value)}>{children}</select>,
+  Select: ({ value, onValueChange, children }: PropsWithChildren<{
+    value: string; onValueChange: (value: string) => void;
+  }>) => <select value={value} onChange={event => onValueChange(event.target.value)}>{children}</select>,
   // Native options in this fixture accept text only. The production Radix
   // menu also renders the flag and decorative spans beside each country.
-  SelectContent: ({ children }: any) => <>{children}</>, SelectItem: ({ value }: { value: string }) => <option value={value}>{value}</option>,
-  SelectGroup: ({ children }: any) => <>{children}</>, SelectLabel: () => null, SelectTrigger: () => null, SelectValue: () => null,
+  SelectContent: ({ children }: PropsWithChildren) => <>{children}</>, SelectItem: ({ value }: { value: string }) => <option value={value}>{value}</option>,
+  SelectGroup: ({ children }: PropsWithChildren) => <>{children}</>, SelectLabel: () => null, SelectTrigger: () => null, SelectValue: () => null,
 }));
 
 import * as E from '@/lib/soccerCareerEngine';
@@ -99,6 +102,9 @@ function snapshot(view: ReturnType<typeof render>, pos: string) {
 }
 function assertStarted(view: ReturnType<typeof render>, pos: string, shown: NonNullable<ReturnType<typeof preview>>) {
   const state = saved(); expect(state).not.toBeNull();
+  expect(state!.germanMatchModel).toBe(1);
+  expect(state!.frenchMatchModel).toBe(1);
+  expect(state!.italianMatchModel).toBe(1);
   expect(state!.playerName).toBe('Roll Tester'); expect(state!.nationality).toBe('England'); expect(state!.position).toBe(pos);
   expect(state!.era).toBe('2020-24'); expect(state!.age).toBe(16); expect(state!.phase).toBe('youth');
   expect(state!.academyStartAge).toBeUndefined();

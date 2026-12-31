@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { BenchOrderCard } from '@/components/club-manager/BenchOrderCard';
-import { effectiveXIWithSlots, isAvailable, nextFixture, playNextEntry, startCareer, type BenchOrder } from '@/lib/clubManager';
+import { coachQuickMatch, effectiveXIWithSlots, isAvailable, nextFixture, playNextEntry, startCareer, type BenchOrder } from '@/lib/clubManager';
 
 function seed(n: number) {
   vi.spyOn(Math, 'random').mockImplementation(() => {
@@ -21,6 +21,22 @@ function match() {
   return { career, off, on, order };
 }
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+it('keeps the input independent and copies the full save at most once while the coach makes changes', () => {
+  const { career, order } = match();
+  seed(1);
+  const paused = playNextEntry(career).state;
+  const original = JSON.stringify(paused);
+  const copies = vi.spyOn(JSON, 'stringify');
+  const coached = coachQuickMatch(paused, { ...order, when: 'any' });
+  const saved = copies.mock.calls.filter(([value]) => value?.squad && value?.calendar && value?.history);
+  copies.mockRestore();
+  expect(coached.live?.subsUsed).toBeGreaterThan(0);
+  expect(saved.length).toBeLessThanOrEqual(1);
+  expect(JSON.stringify(paused)).toBe(original);
+  expect(coached.squad[0]).not.toBe(paused.squad[0]);
+  expect(coached.live?.onPitch).not.toBe(paused.live?.onPitch);
+});
 
 it('makes the ordered change on the actual score, records the match, and preserves an untriggered ordinary sim', () => {
   const { career, off, on, order } = match();

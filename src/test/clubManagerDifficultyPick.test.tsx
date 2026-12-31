@@ -34,9 +34,14 @@ const CLUB: string = Object.keys(CM_ROSTERS).find(k => !CM_PARTIAL.includes(k)) 
 beforeEach(() => { localStorage.clear(); });
 
 describe('the Dugout step', () => {
-  it('offers five levels with Medium pressed, and Skip on Medium hands nothing on', () => {
-    const onConfirm = vi.fn();
+  // Mount the full picker once per case before exercising the controls.
+  let onConfirm: ReturnType<typeof vi.fn>;
+  beforeEach(() => {
+    onConfirm = vi.fn();
     render(<ManagerForm clubName="Test FC" defaultNation="England" onBack={() => {}} onConfirm={onConfirm} />);
+  });
+
+  it('offers five levels with Medium pressed, and Skip on Medium hands nothing on', () => {
     const tiles = screen.getAllByRole('radio');
     /* Round 1512: five levels, easiest first; Medium is the old Normal and Impossible the old Legend. */
     expect(tiles.map(t => t.textContent)).toEqual(['Very Easy', 'Easy', 'Medium', 'Hard', 'Impossible']);
@@ -47,8 +52,6 @@ describe('the Dugout step', () => {
   });
 
   it('Impossible and No sacking ride on both buttons', () => {
-    const onConfirm = vi.fn();
-    render(<ManagerForm clubName="Test FC" defaultNation="England" onBack={() => {}} onConfirm={onConfirm} />);
     fireEvent.click(screen.getByText('Impossible'));
     expect(screen.getByText('Impossible').getAttribute('aria-checked')).toBe('true');
     fireEvent.click(screen.getByText('Skip: just manage'));
@@ -66,8 +69,6 @@ describe('the Dugout step', () => {
   });
 
   it('Easy and Very Easy say plainly that the career posts no leaderboard scores', () => {
-    const onConfirm = vi.fn();
-    render(<ManagerForm clubName="Test FC" defaultNation="England" onBack={() => {}} onConfirm={onConfirm} />);
     const shown = () => Array.from(document.querySelectorAll('[data-cm-level-blurb] p')).find(p => p.getAttribute('aria-hidden') !== 'true')?.textContent ?? '';
     expect(shown()).toContain('change it any time in Options');
     fireEvent.click(screen.getByText('Very Easy'));

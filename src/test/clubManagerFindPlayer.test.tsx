@@ -4,7 +4,7 @@ import { SquadScreen } from '@/components/club-manager/SquadScreen';
 import { TransferScreen } from '@/components/club-manager/TransferScreen';
 import { playerRecords } from '@/lib/clubManagerPlayerRecords';
 import { HistoricalArrivals } from '@/components/club-manager/HistoricalArrivals';
-import { historicalArrivalSearch, marketForScreen, setHistoricalIntake, signHistoricalGraduate, startCareer, startNextSeason, wageBill, type CareerState, type MarketPlayer } from '@/lib/clubManager';
+import { aiDealPlayer, buildMarket, buyoutPackage, loanEligible, recordAiDeals, historicalArrivalSearch, marketForScreen, setHistoricalIntake, signHistoricalGraduate, startCareer, startNextSeason, wageBill, type CareerState, type MarketPlayer } from '@/lib/clubManager';
 import { ensureEraRosters } from '@/lib/clubManagerEras';
 import { clubPlayerSearch, type ClubSearchTarget } from '@/lib/clubPlayerSearch';
 import { buildReportContext } from '@/lib/reportContext';
@@ -47,6 +47,39 @@ function openMarket(c: CareerState, market: MarketPlayer[], initialSearch?: Club
 const input = () => screen.getByRole('textbox', { name: 'Search player or club' });
 const button = (label: string) => screen.getByRole('button', { name: label });
 const search = (value: string) => fireEvent.change(input(), { target: { value } });
+
+it('shows the reason and disables all offers for a recent signing, then rechecks a stale listing', () => {
+  const rng = vi.spyOn(Math, 'random').mockReturnValue(0.6);
+  let start: CareerState;
+  try {
+    start = { ...startCareer('Everton'), budget: 500 };
+  } finally { rng.mockRestore(); }
+  const target = buildMarket(start).find(m => m.club !== 'Arsenal' && !m.generated && m.age >= 18 &&
+    m.age <= 23 && loanEligible(start, m) && buyoutPackage(m, start.season) && aiDealPlayer(start, m))!;
+  const moved = recordAiDeals(start, [{ mp: target, to: 'Arsenal', fee: target.price }]);
+  const deal = { name: target.name, from: target.club, to: 'Arsenal', season: start.season, week: start.week, fee: target.price };
+  const state = { ...moved, transferLog: [...(moved.transferLog ?? []), deal] };
+  const card = marketForScreen(state).find(p => p.name === target.name && p.club === 'Arsenal')!;
+  expect(card.joinedThisSeason).toBe(true);
+  const held = openMarket(state, [card]);
+  search(target.name);
+  expect(screen.getAllByText(/only joined Arsenal this season/)).toHaveLength(1);
+  const heldTalk = screen.getByRole('button', { name: /^Talk · £/ });
+  expect(heldTalk).toBeDisabled();
+  expect(screen.getByRole('button', { name: /^Clause / })).toBeDisabled();
+  expect(screen.getByRole('button', { name: /^Loan £/ })).toBeDisabled();
+  fireEvent.click(heldTalk);
+  expect(held.offer).not.toHaveBeenCalled();
+  held.unmount();
+  const available = openMarket(moved, [card]);
+  search(target.name);
+  expect(screen.queryByText(/only joined Arsenal/)).toBeNull();
+  const talk = screen.getByRole('button', { name: /^Talk ·/ });
+  expect(talk).toBeEnabled();
+  expect(screen.getByRole('button', { name: /^Clause / })).toBeEnabled();
+  fireEvent.click(talk);
+  expect(available.offer).toHaveBeenCalledOnce();
+});
 
 it('matches accents, reordered words, apostrophes and player plus club without guessing another player', () => {
   expect(clubPlayerSearch('junior vini').matches('Vinícius Júnior')).toBe(true);

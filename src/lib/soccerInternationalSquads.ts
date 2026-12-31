@@ -92,7 +92,11 @@ export function realPool(nation: string, year: number): PoolMan[] | null {
   for (const entry of blob.split(',')) {
     const [name, pos, ovr] = entry.split(':');
     if (!name || !pos || !ovr) continue;
-    men.push({ name, pos, ovr: Number(ovr), group: positionGroup(pos) });
+    // A career's selection group and a roster player's eligible shirts differ.
+    // The career groups count a number ten among forwards and lack wide
+    // midfielders and second strikers. Never default these roles to defence.
+    const group = pos === 'CF' ? 'ATT' : ['CAM', 'LM', 'RM'].includes(pos) ? 'MID' : positionGroup(pos);
+    men.push({ name, pos, ovr: Number(ovr), group });
   }
   men.sort((a, b) => b.ovr - a.ovr);
   poolCache.set(key, men.length ? men : null);
@@ -136,39 +140,28 @@ function buildStartingXi(
      line rather than all or nothing. */
   const pool = year === undefined ? null : realPool(nation, year);
   const drawn = new Set<string>();
-  /**
-   * Hand a group's shirts to the real men who actually play there.
-   *
-   * The first pass simply took the group's best by rating and let the shirt
-   * order fall where it fell, which put Trent Alexander-Arnold at centre half
-   * for England. That is the owner's own complaint from a round earlier
-   * arriving by another road, so each shirt now asks for its own position
-   * first (a right back shirt wants a right back), takes the best man left in
-   * the group only if nobody plays there, and comes back empty if the pool
-   * has run out, in which case the line is generated as before. Mixing is
-   * fine and honest: the data simply does not hold every position for every
-   * nation.
-   */
-  const shirtWants: Record<string, string[]> = {
-    GK: ['GK'],
-    CB: ['CB'], LB: ['LB', 'LM'], RB: ['RB', 'RM'],
-    CDM: ['CDM', 'CM'], CM: ['CM', 'CAM', 'CDM'],
-    ST: ['ST', 'CF'], LW: ['LW', 'LM'], RW: ['RW', 'RM'],
+  // Reserve natural positions first. A hole in the centre must not use
+  // the only available fullback before we have even considered his shirt.
+  const alternatives: Record<string, string[]> = {
+    LB: ['LM'], RB: ['RM'], CDM: ['CM'], CM: ['CAM', 'CDM'],
+    ST: ['CF'], LW: ['LM'], RW: ['RM'],
   };
-  const takeForShirts = (group: 'GK' | 'DEF' | 'MID' | 'ATT', shirts: string[]): (PoolMan | null)[] => {
-    if (!pool) return shirts.map(() => null);
-    const out: (PoolMan | null)[] = [];
-    for (const shirt of shirts) {
-      const wants = shirtWants[shirt] ?? [shirt];
-      let man: PoolMan | undefined;
-      for (const want of wants) {
-        man = pool.find(m => m.pos === want && !drawn.has(m.name));
-        if (man) break;
+  const takeForShirts = (group: PoolMan['group'], shirts: string[]): (PoolMan | null)[] => {
+    const out = shirts.map((): PoolMan | null => null);
+    if (!pool) return out;
+    const take = (i: number, eligible: (m: PoolMan) => boolean) => {
+      if (out[i]) return;
+      const man = pool.find(m => eligible(m) && !drawn.has(m.name));
+      if (man) {
+        drawn.add(man.name);
+        out[i] = man;
       }
-      if (!man) man = pool.find(m => m.group === group && !drawn.has(m.name));
-      if (man) drawn.add(man.name);
-      out.push(man ?? null);
-    }
+    };
+    shirts.forEach((shirt, i) => take(i, m => m.pos === shirt));
+    shirts.forEach((shirt, i) => {
+      for (const alt of alternatives[shirt] ?? []) take(i, m => m.pos === alt);
+    });
+    shirts.forEach((_, i) => take(i, m => m.group === group));
     return out;
   };
   const str = nationStrength(nation);
@@ -191,28 +184,19 @@ function buildStartingXi(
     const others = group === myGroup
       ? [...rivals].sort((a, b) => b - a)
       : Array.from({ length: starters }, (_, i) => poolTop - i * 1.4 + (random() * 4 - 2)).sort((a, b) => b - a);
-    /* The real men for this group's shirts, matched to the position each
-       shirt asks for. Their names and their numbers both come off the row:
-       nothing here rerates a real player to make a sheet look tidier. */
+    // Only fill the open shirts. Taking a centre-back slot still leaves
+    // the best available centre-back as the player's partner.
+    let mine: XiMan | undefined;
+    if (called && group === myGroup && myRank <= starters && form) {
+      const idx = shirts.indexOf(slotForPosition(form.position));
+      shirts.splice(idx >= 0 ? idx : shirts.length - 1, 1);
+      mySlot = form.position;
+      mine = { slot: mySlot, name: 'You', ovr: Math.round(form.overall), me: true };
+    }
     const real = takeForShirts(group, shirts);
     const nameFor = (i: number) => real[i]?.name ?? intlName(nation, nameIdx + i);
     const ovrFor = (i: number, fallback: number) => (real[i] ? real[i]!.ovr : Math.round(fallback));
-
-    const iStart = called && group === myGroup && myRank <= starters;
-    if (iStart && form) {
-      /* He takes the shirt his position says, and the invented men fill the
-         rest in order of what they are worth. */
-      const want = slotForPosition(form.position);
-      const idx = shirts.indexOf(want);
-      const takes = idx >= 0 ? idx : shirts.length - 1;
-      const label = form.position === 'CAM' || !shirts.includes(form.position) ? form.position : shirts[takes];
-      mySlot = label;
-      const mine: XiMan = { slot: label, name: 'You', ovr: Math.round(form.overall), me: true };
-      /* The real men were matched shirt by shirt, so taking a shirt out has
-         to take its man out with it or every name after it shifts one place
-         and ends up at the wrong position. */
-      shirts.splice(takes, 1);
-      real.splice(takes, 1);
+    if (mine) {
       const rest = shirts.map((slot, i) => ({
         slot, name: nameFor(i), ovr: ovrFor(i, others[i] ?? poolTop), me: false,
       }));

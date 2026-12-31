@@ -834,6 +834,10 @@ async function fleetPass(forced) {
   }
 }
 
+// Champions League participants carry 17 entries with a night key too.
+// Keep every one in both arms. Only a Super Cup can end the comparison.
+const superCupNight = e => e.night?.k === 'dsc' || e.night?.k === 'usc';
+
 /** A state's bytes with the super cup's own key taken out (and the map with it when it is left empty). */
 const withoutDsc = st => {
   if (!st.worldComps || (!('dsc' in st.worldComps) && !('usc' in st.worldComps))) return JSON.stringify(st);
@@ -869,8 +873,8 @@ async function selfRelative() {
         const tag = `${f.club} (${f.era}) seed ${seed} ${mode}`;
         /* A participant's season holds its nights: compared with them taken out of the calendar, and only until the
            week passes the first of them (from there it moves because it played, the match half's attribution). */
-        const headRecord = st0 => { const st = withoutPress(st0); return ((st.calendar ?? []).some(e => e.night) ? withoutDsc({ ...st, calendar: st.calendar.filter(e => !e.night) }) : withoutDsc(st)); };
-        const pastNight = st => (!!st.worldComps?.dsc?.clubs?.includes(st.clubName) || !!st.worldComps?.usc?.clubs?.includes(st.clubName)) && (st.calendar ?? []).some((e, i) => e.night && i < st.week);
+        const headRecord = st0 => { const st = withoutPress(st0); return ((st.calendar ?? []).some(superCupNight) ? withoutDsc({ ...st, calendar: st.calendar.filter(e => !superCupNight(e)) }) : withoutDsc(st)); };
+        const pastNight = st => (!!st.worldComps?.dsc?.clubs?.includes(st.clubName) || !!st.worldComps?.usc?.clubs?.includes(st.clubName)) && (st.calendar ?? []).some((e, i) => superCupNight(e) && i < st.week);
         const a = await journey(head, f, seed, mode, { evalEach: true, record: headRecord, mark: pastNight, extra: st => ({ press: pressOf(st), night: nightNext(st) }), onStep: (M, s) => { if (s?.worldComps?.dsc) carried += 1; } });
         const b = await journey(off, f, seed, mode, { record: st => JSON.stringify(withoutPress(st)), extra: st => ({ press: pressOf(st) }) });
         journeys += 1;
@@ -922,13 +926,13 @@ Object.assign(ENGINE_EDITS, {
   /* The guard taken out, on nights the participant does not play (its arm answering no), so each is skipped and
      the skip ticks: an 'open' one match night is always played in the match half, so only a skip reaches it. */
   tick: [
-    { file: CM, from: '      if (!entry.night) tickWeek(state, null);\n', to: '      tickWeek(state, null);\n' },
+    { file: CM, from: "      if (!entry.night && entry.type !== 'promotion') tickWeek(state, null, state.week - 1);\n", to: "      if (entry.type !== 'promotion') tickWeek(state, null, state.week - 1);\n" },
     { file: CM, from: "    case 'oneOff': return oneOffMyFixture(state, entry) !== null;", to: "    case 'oneOff': return false;" },
   ],
   countdown: [{ file: CM, from: '  if (state.transferWindow !== null && !entry.night) {', to: '  if (state.transferWindow !== null) {' }],
   calweeks: [
-    { file: CAL, from: "    if (r.week < state.week && r.competition !== 'oneOff') weeks.add(r.week);", to: '    if (r.week < state.week) weeks.add(r.week);' },
-    { file: CAL, from: "    if (entry.type === 'window' || entry.night) continue;", to: "    if (entry.type === 'window') continue;" },
+    { file: CAL, from: '    if (includeNights || !night) weeks.add(r.week);', to: '    weeks.add(r.week);' },
+    { file: CAL, from: "    if (entry.type === 'window' || (!includeNights && entry.night)) continue;", to: "    if (entry.type === 'window') continue;" },
   ],
   /* Section 3: a watcher given nights too. */
   participant: [{ file: CM, from: '    if (mine) insertOneOffNights(state, slots as number[], k);\n', to: '    insertOneOffNights(state, placeNights(state.calendar, entryDatesOf(state), oneOffNightsOf(row), oneOffRedate(state)) as number[], k);\n' }],
@@ -944,7 +948,7 @@ Object.assign(ENGINE_EDITS, {
   /* The week 0 rule back (the critic's correction 13 undone): a night counts as the season started. */
   leaguestarted: [{ file: CM, from: "  for (let i = 0; i < state.week && i < cal.length; i += 1) if (cal[i].type === 'league') return true;", to: '  if (state.week > 0) return true;' }],
   /* The night's cost with no midweek recovery (the critic's "midweekCost", which ruling 2b forbids). */
-  norecovery: [{ file: CM, from: '  state.squad = state.squad.map(p => ({ ...p, fitness: fitnessAfterWeek(p.fitness, playedIds.has(p.id), recoveryMod, flat) }));', to: '  state.squad = state.squad.map(p => ({ ...p, fitness: fitnessAfterWeek(p.fitness, playedIds.has(p.id), 0 * recoveryMod, 0 * flat) }));' }],
+  norecovery: [{ file: CM, from: '  state.squad = state.squad.map(p => ({ ...p, fitness: fitnessAfterWeek(p.fitness, playedIds.has(p.id), recoveryMod, flat, days,', to: '  state.squad = state.squad.map(p => ({ ...p, fitness: fitnessAfterWeek(p.fitness, playedIds.has(p.id), recoveryMod, flat, 0,' }],
 });
 Object.assign(CONTROLS, {
   leaguestarted: [2, /^2 league started: /, /^2 /],
@@ -955,7 +959,7 @@ Object.assign(CONTROLS, {
   participant: [3, /^3 .*the state differs/, /^3 /],
   adjacent: [2, /^2 dates: /, /^2 /],
 });
-const nightIdx = cal => cal.map((e, i) => (e.night ? i : -1)).filter(i => i >= 0);
+const nightIdx = cal => cal.map((e, i) => (superCupNight(e) ? i : -1)).filter(i => i >= 0);
 const fits = [];
 /** The mean fitness of the save's picked eleven. */
 const fitOf = s => { const xi = (s.xiIds ?? []).map(id => s.squad.find(p => p.id === id)).filter(Boolean); return xi.length ? xi.reduce((n, p) => n + p.fitness, 0) / xi.length : null; };
@@ -979,10 +983,20 @@ function nightChecks(M, prev, s, where) {
     const mf = M.cm.matchFacts(s);
     ok(!!mf && mf.myPos === null && mf.oppPos === null, `2 league started: ${where}: before the league opener the preview reads position ${mf?.myPos} against ${mf?.oppPos}`);
   }
-  if (!prev.calendar?.[prev.week]?.night) return;
+  const night = prev.calendar?.[prev.week]?.night;
+  if (!night) return;
+  // One tap can pass an unplayed night and continue into another fixture.
+  // Inspect just that skipped date in a separate, bounded replay. The full
+  // journey and the twin still use the original, unrestricted taps.
+  if (s.week > prev.week + 1 && !M.cm.entryInvolvesMe(prev, prev.calendar[prev.week])) {
+    const stop = tape(0x1510, () => M.cm.playNextEntry(prev, { untilWeek: prev.week + 1, skipHalftime: true })).value;
+    ok(stop.state.week === prev.week + 1, `2 fitness: ${where}: did not stop at a skipped night`);
+    s = stop.state;
+    bump('2 skipped nights read separately');
+  }
   const before = new Map(prev.squad.map(p => [p.id, p.fitness]));
   /* A night my club does not play (a four club cup's final after a lost semi final) is skipped with no tick. */
-  if (Object.keys(s.worldComps?.dsc?.mine ?? {}).length <= Object.keys(prev.worldComps?.dsc?.mine ?? {}).length) {
+  if (Object.keys(s.worldComps?.[night.k]?.mine ?? {}).length <= Object.keys(prev.worldComps?.[night.k]?.mine ?? {}).length) {
     const moved = s.squad.filter(p => before.has(p.id) && before.get(p.id) !== p.fitness);
     ok(moved.length === 0, `2 fitness: ${where}: a night my club did not play moved ${moved.length} men's fitness`);
     return;
@@ -991,13 +1005,25 @@ function nightChecks(M, prev, s, where) {
   const plan = (s.training ?? prev.training ?? {}).intensity ?? 'normal';
   const mod = plan === 'double' ? 0.78 : plan === 'light' ? 1.18 : 1;
   const flat = plan === 'light' ? 6 : plan === 'double' ? 3 : 4;
+  // Count calendar days, including any unplayed midweeks before the
+  // next tick. Use the dated entries, independent of the fitness helpers.
+  const dates = M.cal.entryDatesOf(s);
+  let next = prev.week + 1;
+  while (next < s.calendar.length && (s.calendar[next].night || s.calendar[next].type === 'promotion')
+    && !M.cm.entryInvolvesMe(s, s.calendar[next])) next++;
+  const day = d => Date.UTC(d.y, d.m - 1, d.d) / 86400000;
+  const days = dates[next] ? day(dates[next]) - day(dates[prev.week]) : 7;
+  ok(days > 0, `2 fitness: ${where}: invalid gap of ${days} days`);
+  bump(`2 ${night.k} recovery gaps of ${days} days`);
   const fit = x => Math.max(20, Math.min(100, x));
   let paid = 0;
   const odd = [];
   for (const p of s.squad) {
     const fb = before.get(p.id);
     if (fb === undefined) continue;
-    const rec = Math.round((100 - fb) * 0.71 * mod) + flat;
+    const rate = 0.71 * mod;
+    const rec = days === 7 ? Math.round((100 - fb) * 0.71 * mod) + flat
+      : Math.round((100 + flat / rate - fb) * (1 - Math.pow(1 - rate, days / 7)));
     if (p.fitness === fit(fb + rec)) continue;
     if (p.fitness >= fit(fb + rec - M.cm.MATCH_FITNESS_COST - M.cm.MATCH_FITNESS_SPREAD) && p.fitness <= fit(fb + rec - M.cm.MATCH_FITNESS_COST)) { paid += 1; continue; }
     odd.push(`${p.name} ${fb} to ${p.fitness}`);
@@ -1068,7 +1094,7 @@ async function calendarSection() {
           const placed = idx.map((at, k) => at - k);
           ok(same(placed, want), `2 slots: ${tag} season ${x.season}: the nights sit before entries ${placed.join(',')}, the placer gives ${want.join(',')}`);
           ok(idx.every((at, n) => x.cal[at].type === 'oneOff' && x.cal[at].night.k === 'dsc' && x.cal[at].night.n === n), `2 nights: ${tag} season ${x.season}: a night entry is not { oneOff, dsc, n } in order`);
-          const stripped = x.cal.filter(e => !e.night);
+          const stripped = x.cal.filter(e => !superCupNight(e));
           ok(same(stripped, y.cal), `2 calendar: ${tag} season ${x.season}: with the nights taken out the calendar is not the twin's`);
           const others = x.dates.filter((_, i2) => !idx.includes(i2));
           ok(same(others, y.dates), `2 dates: ${tag} season ${x.season}${x.plan ? ' (a late season)' : ''}: an entry's date moved (first: ${others.find((d, k) => d !== y.dates[k])})`);

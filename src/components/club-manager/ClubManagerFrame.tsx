@@ -45,7 +45,11 @@ export function ClubManagerFrame({ catalogue, children }: { catalogue: ReactNode
         showReportQuestion
         reportGameType="club-manager"
       >
-        <div data-cm-surface="" className="relative">
+        {/* Keep the surface open while the slot picker gives way to the
+            dismissal summary. Its three loading panels need about 35rem
+            even on a short phone. A collapsed frame made WebKit resize
+            the whole page twice during one observer notification. */}
+        <div data-cm-surface="" className="relative has-[[data-cm-dismissal]]:min-h-[max(37rem,100svh)]">
           {/* A slow stylesheet can still be pending when a saved career becomes interactive. */}
           <style>{`
             html:has(link[data-dukb-app-style][media="print"]) [data-cm-surface]

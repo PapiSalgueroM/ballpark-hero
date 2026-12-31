@@ -1,3 +1,4 @@
+import { SummerScorers } from './SummerScorers';
 import type { CareerState } from '@/lib/clubManager';
 
 export function ClubWorldCupCard({ cup }: { cup: NonNullable<CareerState['clubWorldCup2025']> }) {
@@ -8,6 +9,7 @@ export function ClubWorldCupCard({ cup }: { cup: NonNullable<CareerState['clubWo
         <p className="text-xs text-muted-foreground">{cup.club} · {cup.result}</p>
         <p className="text-xs text-muted-foreground">Historical field. Results simulated.</p>
       </div>
+      <SummerScorers cup={cup} />
       <table className="w-full text-xs tabular-nums">
         <caption className="pb-1 text-left font-semibold">Group {cup.group}</caption>
         <thead>

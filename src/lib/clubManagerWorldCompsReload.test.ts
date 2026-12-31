@@ -10,7 +10,9 @@
  * 499ec5ac; the watcher case, whose worldComps holds all three keys, and the second summer are guards that the
  * fix moves nothing else.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   finishSeason, loadCareer, playNextEntry, saveCareer, SAVE_KEY, startCareer, startNextSeason, type CareerState,
 } from './clubManager';
@@ -18,13 +20,14 @@ import { keyedRng } from './keyedRng';
 
 const OPTS = { skipHalftime: true, noCoach: true } as const;
 
+const originalRandom = Math.random;
 beforeEach(() => { localStorage.clear(); });
-afterEach(() => { vi.restoreAllMocks(); localStorage.clear(); });
+afterEach(() => { Math.random = originalRandom; localStorage.clear(); });
 
 /** Every draw from one keyed stream, so a case plays the same career on every run. */
 function seeded(key: string): void {
-  const rng = keyedRng(`worldCompsReload|${key}`);
-  vi.spyOn(Math, 'random').mockImplementation(rng);
+  // Keep the exact stream without retaining a mock call for every draw across two seasons.
+  Math.random = keyedRng(`worldCompsReload|${key}`);
 }
 
 function play(state: CareerState, entries: number): CareerState {
@@ -83,8 +86,19 @@ function expectWorldCompsNotLast(state: CareerState, label: string): void {
 
 describe('Club Manager: a save the engine wrote loads to the same bytes, whatever worldComps holds', () => {
   it('a club in the Champions League, following the Europa League and the super cup', () => {
+    // Replay the original participant opening, including its random stream.
+    // An Arsenal start today has a league phase and never enters the group repair.
+    const raw = readFileSync('src/test/fixtures/clubManagerArsenalGroup.json', 'utf8');
+    expect(createHash('sha256').update(raw).digest('hex')).toBe('a556970421c52573fd1eb5ba406511d7707ffc44e2e4ea75347ab3f41aa741fc');
+    const opening = JSON.parse(raw);
+    expect(opening).toMatchObject({
+      revision: '7260aa3c01da6b7f44a728542ef813e783618ff7', seed: 'worldCompsReload|participant-s1', draws: 788,
+      value: { clubName: 'Arsenal', week: 0, season: 1, history: [] },
+    });
     seeded('participant-s1');
-    const start = startCareer('Arsenal');
+    for (let i = 0; i < opening.draws; i++) Math.random();
+    const start = loadCareer(JSON.stringify(opening.value))!;
+    expect(start.uclGroup?.opponents).toHaveLength(3);
     expect(start.uclGroup, 'Arsenal starts in the Champions League').toBeTruthy();
     expect(start.worldComps?.ucl).toBeUndefined();
     expect(start.worldComps?.uel, 'a club in the Champions League follows the Europa League').toBeTruthy();
@@ -92,6 +106,20 @@ describe('Club Manager: a save the engine wrote loads to the same bytes, whateve
     const s = play(start, 21);
     expectWorldCompsNotLast(s, 'Arsenal mid season one');
     expectByteStable(s, 'Arsenal mid season one');
+  });
+
+  it('keeps a current Arsenal start in the 36-club league phase across both saves', () => {
+    seeded('participant-s1');
+    const start = startCareer('Arsenal');
+    expect(start.uclGroup).toBeNull();
+    expect(start.worldComps?.ucl).toMatchObject({ f: 'l36', me: 'Arsenal' });
+    expect(start.worldComps?.ucl?.clubs).toHaveLength(36);
+    expect(start.worldComps?.uel).toBeTruthy();
+    expect(start.worldComps?.dsc).toBeTruthy();
+    const s = play(start, 21);
+    expect(s.worldComps?.ucl?.me).toBe('Arsenal');
+    expectWorldCompsNotLast(s, 'Arsenal league phase');
+    expectByteStable(s, 'Arsenal league phase');
   });
 
   it('a club watching the Champions League, the Europa League and the super cup', () => {

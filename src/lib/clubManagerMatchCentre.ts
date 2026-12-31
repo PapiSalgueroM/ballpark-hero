@@ -156,7 +156,7 @@ export function timelineRows(d: MatchDetail, view: TimelineView): TimelineRow[] 
           /* Round 1146: a goal that wears a mark is just "Goal" here; the mark after the name says the rest.
              The row used to say it twice ("Goal, penalty: X (P)", "Own goal: X (O.G)") in a column 119 px wide
              on a phone, and the second copy, the mark, was what the ellipsis ate. */
-          label: e.og || e.penalty ? 'Goal' : e.freeKick ? 'Goal, free kick' : 'Goal',
+          label: e.og || e.penalty ? 'Goal' : e.longFreeKick ? 'Goal, long free kick' : e.freeKick ? 'Goal, free kick' : 'Goal',
           /* Round 1146: the man behind an own goal plays for the other side, so that is the side his MADE UP tag is read on. */
           name, gen: genOf(e.og ? (e.side === 'me' ? 'opp' : 'me') : e.side, name),
           /* Round 1146: the same mark the scorer lists print, from the same function. */
@@ -180,6 +180,7 @@ export function timelineRows(d: MatchDetail, view: TimelineView): TimelineRow[] 
           e.kind === 'yellow' ? 'Booked'
           : e.kind === 'red' ? 'Sent off'
           : e.kind === 'injury' ? 'Injured'
+          : e.longFreeKick ? (e.kind === 'save' ? 'Long free kick saved' : 'Long free kick wide')
           : e.kind === 'shot' ? 'Shot off target'
           : e.kind === 'save' ? (e.penalty ? 'Penalty saved' : 'Shot saved')
           : e.kind === 'corner' ? 'Corner'

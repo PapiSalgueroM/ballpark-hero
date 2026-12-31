@@ -106,8 +106,14 @@ function playedSeasonRows(source) {
         const start = from.indexOf('export function soccerDeckIdentity(');
         const end = from.indexOf('\n}', start);
         assert(start > 0 && end > start);
-        return { ...row, from: from.replace("the season's finish already calls up whoever shouldGetCallUp says has", 'the normal season step already calls up whoever has'),
-          to: '\n' + from.slice(start, end + 2) + '\n' + to };
+        // Retain the expired scoring slot on both sides of the comparison.
+        // Earlier engines used the ordinary catalog for the same draw.
+        const catalog = '  const all = getAllEvents(state);';
+        const draw = source.includes('const bootSlot = picked.indexOf(closedGoldenBoot);')
+          ? '  const all = getAllEvents(state, true);' : catalog;
+        return { ...row, from: from.replace(catalog, draw)
+          .replace("the season's finish already calls up whoever shouldGetCallUp says has", 'the normal season step already calls up whoever has'),
+          to: '\n' + from.slice(start, end + 2) + '\n' + to.replace(catalog, draw) };
       }
       default: return row;
     }

@@ -1,5 +1,8 @@
 import { useMemo, useState } from 'react';
 import { cn } from '@/lib/utils';
+import { germanOfferRecord } from '@/lib/clubManagerGermanAppointment';
+import { TransferPaymentOrder } from './TransferPaymentOrder';
+import { GermanJobPreview } from './GermanJobPreview';
 import { TIER_INFO, applyTargets, applicationOdds, jobApplyRefusal, money, promotionAppointmentHeld } from '@/lib/clubManager';
 import type { CareerState, ApplyTarget } from '@/lib/clubManager';
 import { ANSWER_MAX_MATCHES, APPLICATIONS_PER_SEASON, applicationsLeft, cooldownUntil, jobHuntOf, oddsWord } from '@/lib/clubManagerJobHunt';
@@ -42,17 +45,22 @@ export default function JobHuntCard({ c, onApply, onJoinNow, onJoinSummer }: {
   const open = hunt.open;
   if (open && open.status === 'accepted') {
     const held = promotionAppointmentHeld(c);
+    const record = held ? undefined : germanOfferRecord(c, open.club);
     return (
       <div data-job-hunt="accepted" className="bg-card border border-primary/50 rounded-xl p-3 mb-2">
         <div className="text-[10px] text-primary uppercase tracking-wider mb-1.5 font-bold">✅ {open.club} said yes</div>
         <p className="text-sm text-foreground font-bold mb-0.5">The job is yours. When do you start?</p>
-        <p className="text-[10px] text-muted-foreground mb-2">
-          {held
-            ? `The ${c.spanishPlayoffs ? 'Segunda' : c.frenchPlayoffs ? 'French promotion' : c.bundesligaPlayoff ? 'Bundesliga' : 'Championship'} playoff field is set. You can book your new job for the summer.`
-            : <>Join now and their season so far is simulated under the manager before you, like a takeover, and your record only counts the games you pick a team for. Join in the summer and you see this season out at {c.clubName} first, with your board knowing you are leaving.</>}
-        </p>
+        {record !== undefined ? <GermanJobPreview record={record} club={open.club} /> : (
+          <p className="text-[10px] text-muted-foreground mb-2">
+            {held
+              ? c.historicalFrenchPlayoffs && c.frenchPlayoffs ? 'The playoff places are set. You can book your new job for the summer.'
+              : `The ${c.spanishPlayoffs ? 'Segunda' : c.frenchPlayoffs ? 'French promotion' : c.bundesligaPlayoff ? 'Bundesliga' : 'Championship'} playoff field is set. You can book your new job for the summer.`
+              : <>Join now and their season so far is simulated under the manager before you, like a takeover, and your record only counts the games you pick a team for. Join in the summer and you see this season out at {c.clubName} first, with your board knowing you are leaving.</>}
+          </p>
+        )}
+        <TransferPaymentOrder career={c} buyer={open.club} when={held || record === null ? 'summer' : 'choice'} />
         <div className="flex gap-2">
-          {!held && <button
+          {!held && record !== null && <button
             onClick={onJoinNow}
             className="flex-1 min-h-[44px] py-2 rounded-lg bg-primary text-primary-foreground text-xs font-bold hover:opacity-90 transition-opacity"
           >

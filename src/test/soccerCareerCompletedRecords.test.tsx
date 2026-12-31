@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HelmetProvider } from 'react-helmet-async';
 import { MemoryRouter } from 'react-router-dom';
 import '@/components/SaveMovedNotice';
@@ -90,6 +90,9 @@ function storedCareer() {
   return { raw: raw!, state: value as E.CareerState };
 }
 async function acknowledged() {
+  // Wait for the retired page, not every background import in the worker.
+  // The storage assertion below still requires the actual acknowledged write.
+  await act(async () => { await import('@/components/soccer-career/CareerStory'); });
   await waitFor(() => expect(mainWrites.length, 'SC_RECORDS_SETUP_REAL_MAIN_ACK').toBeGreaterThan(0));
   const saved = storedCareer();
   expect(saved.raw).toBe(mainWrites[mainWrites.length - 1]);
@@ -121,7 +124,10 @@ function retain(name: string, observations: unknown) {
   console.info('SC_CAREER_RECORDS_RAW ' + JSON.stringify(value));
 }
 function openNew(view: ReturnType<typeof render>) {
-  const buttons = view.getAllByRole('button', { name: /New Career$/ });
+  // The first action is in the player header. Avoid computing accessible
+  // names for every control in a completed career to find this one.
+  const header = view.container.querySelector<HTMLElement>('[data-career-player-row]')!;
+  const buttons = within(header).getAllByRole('button', { name: /New Career$/ });
   expect(buttons.length, 'SC_RECORDS_SETUP_EXISTING_NEW_ACTION').toBeGreaterThan(0);
   fireEvent.click(buttons[0]);
   return within(document.body).getByRole('dialog', { name: 'Start a new career?' });
@@ -140,6 +146,12 @@ function recordsPanel(view: ReturnType<typeof render>) {
   expect(panel).not.toBeNull();
   return within(panel!);
 }
+
+// Compile the real lazy chunks outside the timed storage transactions.
+// React still mounts them through the normal Suspense boundaries.
+beforeAll(async () => {
+  await Promise.all([import('@/components/soccer-career/CareerStory'), import('@/components/soccer-career/PastCareersSheet')]);
+});
 
 beforeEach(() => {
   localStorage.clear(); localStorage.setItem(OTHER, 'untouched'); vi.clearAllMocks();
@@ -186,12 +198,16 @@ describe('Soccer Career completed record retention', () => {
     expect(records[0].legacy).toEqual(saved.state.legacy);
     expect(records[0]).toMatchObject({ goals: 17, trophies: 1, ballonDors: 0, caps: 4 });
     cleanup(); view = mountPage();
-    const opener = view.getByRole('button', { name: 'Past careers' });
+    const saveActions = view.getByText('Career saves', { selector: 'button' }).parentElement!;
+    const opener = within(saveActions).getByRole('button', { name: 'Past careers' });
     const beforeRead = localStorage.getItem(RECORDS);
     const completionCalls = vi.mocked(recordCompletion).mock.calls.length;
     const activityCalls = vi.mocked(recordActivity).mock.calls.length;
     const randomCalls = vi.mocked(Math.random).mock.calls.length;
-    fireEvent.click(opener);
+    await act(async () => {
+      fireEvent.click(opener);
+      await import('@/components/soccer-career/PastCareersSheet');
+    });
     await waitFor(() => expect(view.getByRole('heading', { name: 'Past careers' })).toBeVisible());
     const panel = recordsPanel(view);
     expect(panel.getByText(saved.state.playerName)).toBeVisible();
@@ -273,7 +289,10 @@ describe('Soccer Career completed record retention', () => {
     expect(localStorage.getItem(KEY), 'SC_RECORDS_FUTURE_STORE_BLOCKS_CLEAR').toBe(saved.raw);
     expect(recordsAttempts).toBe(0);
     cancelNew();
-    fireEvent.click(view.getByRole('button', { name: 'Past careers' }));
+    await act(async () => {
+      fireEvent.click(view.getByRole('button', { name: 'Past careers' }));
+      await import('@/components/soccer-career/PastCareersSheet');
+    });
     await waitFor(() => expect(view.getByRole('heading', { name: 'Past careers' })).toBeVisible());
     expect(recordsPanel(view).getByText(/kept|unchanged|read.only|different format/i)).toBeVisible();
     expect(localStorage.getItem(RECORDS)).toBe(FUTURE_BOOK); expect(localStorage.getItem(KEY)).toBe(saved.raw);

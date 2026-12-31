@@ -38,12 +38,13 @@ type OverviewMatch = {
   onQuick: () => void; onCentre: (() => void) | null; shootout: { onClick: () => void; label: string } | null;
 };
 
-export function OverviewIntro({ summerBudget, summerContracts, retired, freeRetired, freeLeft, deals, transfer, match, windowAction, seasonAction }: {
+export function OverviewIntro({ summerBudget, summerContracts, retired, freeRetired, freeLeft, deals, transfer, match, windowAction, marketClose, seasonAction }: {
   summerBudget: (NonNullable<CareerState['summerBudget']> & { format: (n: number) => string }) | null;
   summerContracts?: Pick<CareerState, 'clubName' | 'season' | 'transferLog'>;
   retired: string | null; freeRetired: string | null; freeLeft: string | null;
   deals: { onClick: () => void; text: string; real: boolean } | null;
   transfer: { onClick: () => void; summer: boolean } | null; match: OverviewMatch | null;
+  marketClose?: 'summer' | 'january';
   windowAction: (() => void) | null; seasonAction: (() => void) | null;
 }) {
   const expired = summerContracts ? (summerContracts.transferLog ?? [])
@@ -153,7 +154,7 @@ export function OverviewIntro({ summerBudget, summerContracts, retired, freeReti
               onClick={transfer.onClick}
               className="w-full rounded-xl border border-gold/40 bg-gold/10 p-2.5 text-xs font-bold text-gold hover:bg-gold/20 transition-colors"
             >
-              {transfer.summer ? '☀️' : '❄️'} Transfer window open. Tap to do business before your next match
+              {transfer.summer ? '☀️' : '❄️'} {marketClose ? 'Review offers and make your last deals' : 'Transfer window open. Tap to do business before your next match'}
             </button>
           )}
 
@@ -230,13 +231,14 @@ export function OverviewIntro({ summerBudget, summerContracts, retired, freeReti
             )}
             {windowAction !== null && (
               <>
-                <div className="text-[10px] text-muted-foreground uppercase tracking-widest mb-1">Mid-season break</div>
-                <div className="text-lg font-bold font-display text-foreground">❄️ January transfer window</div>
+                <div className="text-[10px] text-muted-foreground uppercase tracking-widest mb-1">{marketClose ? 'Deadline day' : 'Mid-season break'}</div>
+                <div className="text-lg font-bold font-display text-foreground">{marketClose ? marketClose === 'summer' ? '31 Aug · Summer window' : '31 Jan · January window' : '❄️ January transfer window'}</div>
+                {marketClose && <p className="mt-1 text-xs text-muted-foreground">Closing settles release clauses and ends open talks.</p>}
                 <button
                   onClick={windowAction}
                   className="mt-3 inline-flex items-center gap-2 px-8 py-3 bg-primary text-primary-foreground rounded-full font-bold text-lg hover:opacity-90 transition-opacity"
                 >
-                  Open the Window <ChevronRight className="w-5 h-5" />
+                  {marketClose ? 'Close the window' : 'Open the Window'} <ChevronRight className="w-5 h-5" />
                 </button>
               </>
             )}

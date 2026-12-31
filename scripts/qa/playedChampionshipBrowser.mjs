@@ -1,9 +1,12 @@
 // Start on the last weekend of a real simulated 46-match Championship
 // campaign. The page makes every decision and write from that point.
 import assert from 'node:assert/strict';
-import { chromium } from '../lib/playwrightLoader.mjs';
+import { chromium, webkit } from '../lib/playwrightLoader.mjs';
 import { bundleTransferBrief } from './careerTransferBriefKit.mjs';
 
+// --form exercises the new Championship ratings. Preserve all three
+// pre-change seeds, including their exact results, in the default run.
+const form = process.argv.includes('--form');
 const origin = 'http://127.0.0.1:' + Number(process.env.PORT || 4173);
 const { value: { engine, saves, world } } = await bundleTransferBrief();
 const clubs = engine.FALLBACK_CLUBS;
@@ -23,6 +26,7 @@ function opening(index) {
   Object.assign(pro, { championshipPromotionRules: 'championship-promotion-2026-27-v1',
     playedLeagueBook: 'premier-league-match-book-v1', playedLeagueDepth: 'premier-league-squad-depth-v2',
     playedLeagueScoring: 'played-premier-league-scoring-2026-v2', playedPremierStrength: 'played-premier-club-strength-2026-v1' });
+  if (form) Object.assign(pro, { englishMatchStats: 1, playedChampionshipScoring: 'championship-scoring-2026-v1' });
   let c = seeded(1388345438, () => engine.advanceProSeason(pro, clubs, true, false, false, true));
   assert.equal(engine.readPendingPlayedLeague(c)?.league, 'Championship');
   for (let round = 1; round < 46; round++) {
@@ -31,12 +35,21 @@ function opening(index) {
     if (shot) c = engine.advanceCareerPlayedLeague(c, clubs, { kind: 'goal', id: shot.id, choice: 'fast' });
   }
   assert.equal(c.pendingPlayedLeague.ledger.rounds.length, 45);
+  const { championshipScoring, members } = c.pendingPlayedLeague.ledger;
+  assert.equal(championshipScoring, form ? pro.playedChampionshipScoring : undefined);
+  if (form) assert.ok(new Set(members.map(m => m.strength)).size > 1);
   return saves.serializeSoccerCareerSave(c, 1);
 }
 
-const browser = await chromium.launch({ timeout: 150000 });
+const engineName = process.argv.includes('--webkit') ? webkit : chromium;
+const browser = await engineName.launch({
+  timeout: 150000,
+  ...(engineName === webkit && process.env.WEBKIT_PATH && { executablePath: process.env.WEBKIT_PATH }),
+});
 try {
-  for (const [width, index, place, up] of [[320, 27, 4, true], [360, 11, 4, false], [1366, 6, 2, true]]) {
+  for (const [width, index, place, up] of form
+    ? [[320, 18, 7, true], [360, 1, 3, false], [1366, 3, 2, true]]
+    : [[320, 27, 4, true], [360, 11, 4, false], [1366, 6, 2, true]]) {
     const touch = width < 400;
     const context = await browser.newContext({ viewport: { width, height: 860 }, hasTouch: touch,
       serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -88,9 +101,38 @@ try {
     };
     try {
       await resume();
+      const openingLedger = (await read()).pendingPlayedLeague.ledger;
+      const forecast = async (label, file, score) => {
+        const panel = page.locator('[data-match-forecast]').filter({ hasText: label });
+        const summary = panel.locator('summary');
+        await press(summary);
+        await panel.locator('dl').waitFor();
+        await inspect(panel, file);
+        assert.match(await panel.innerText(), /Middlesbrough · Away/);
+        assert.doesNotMatch(await panel.innerText(), /halftime|Training and rest/);
+        const chances = (await panel.locator('dd').allTextContents()).map(value => parseInt(value, 10));
+        assert.deepEqual(chances, index === 18 ? [43, 27, 30] : index === 1 ? [54, 25, 21] : [57, 24, 19]);
+        if (score) {
+          const [us, them] = score;
+          const outcome = us > them ? 'won' : us === them ? 'drew' : 'lost';
+          assert.ok((await panel.innerText()).includes(`You ${outcome} · ${us}-${them}`));
+          console.log(width, file, chances, outcome, us, them);
+        } else assert.doesNotMatch(await panel.innerText(), /You won|You drew|You lost/);
+        await press(summary);
+      };
       await inspect(page.getByRole('region', { name: 'Promotion race' }), 'race');
+      if (form) await forecast('Match forecast', 'before');
+      else assert.equal(await page.locator('[data-match-forecast]').count(), 0);
       await press(page.locator('[data-live-kickoff]'));
       await inspect(page.locator('[data-live-minute]'), 'live');
+      // Exercise the normal speed control for the additional scenarios.
+      // Avoid waiting through an entire match on a busy browser worker.
+      if (form || engineName === webkit) {
+        const clock = page.locator('[data-live-minute]');
+        await press(clock.getByRole('button', { name: 'Match speed 1×' }));
+        await press(clock.getByRole('button', { name: 'Match speed 2×' }));
+        await clock.getByRole('button', { name: 'Match speed 4×' }).waitFor();
+      }
       const action = page.locator('[data-live-minute]').getByRole('button', { name: /^(Let it play|Start second half|Confirm result)$/ });
       for (let call = 0; call < 5; call++) {
         await action.waitFor();
@@ -108,9 +150,17 @@ try {
       const final = engine.readPendingPlayedLeague(await read());
       assert.equal(final.ownPlace, place);
       assert.equal(final.roundsPlayed, 46);
+      const played = final.rounds.at(-1).matches.find(game => game.away === club);
+      assert.equal(played.home, 'Cardiff City');
+      const score = [played.awayGoals, played.homeGoals];
+      if (form) await forecast('Before kickoff', 'comparison', score);
       await press(page.getByRole('button', { name: 'Fixtures', exact: true }));
       const own = page.locator('[data-played-league-fixture]').filter({ hasText: club });
       await inspect(own, 'fixture');
+      if (form) {
+        await press(page.getByText('Your match report', { exact: true }));
+        await forecast('Before kickoff', 'report', score);
+      }
       assert(await own.evaluate(row => [...row.firstElementChild.children].filter((_, i) => i !== 1).every(el =>
         el.getBoundingClientRect().height <= parseFloat(getComputedStyle(el).lineHeight) + 1)));
       await press(page.getByRole('button', { name: 'Matchday', exact: true }));
@@ -123,6 +173,10 @@ try {
       const done = await read();
       const row = done.seasons.at(-1);
       assert.equal(row.leagueFinish, place);
+      const archived = engine.readCareerPlayedLeague(row);
+      assert.equal(final.table.length, 24);
+      assert.deepEqual(archived.members, openingLedger.members);
+      assert.equal(archived.championshipScoring, form ? 'championship-scoring-2026-v1' : undefined);
       const bracket = world.readChampionshipPromotion(row);
       assert.deepEqual(bracket.automatic, final.table.slice(0, 2).map(team => team.club));
       assert.deepEqual(bracket.seeds, final.table.slice(2, 8).map(team => team.club));

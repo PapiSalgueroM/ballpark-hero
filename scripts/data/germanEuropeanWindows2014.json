@@ -1,0 +1,468 @@
+{
+  "2014": [
+    {
+      "round": "Group 1",
+      "games": 16,
+      "dates": [
+        "2014-09-16",
+        "2014-09-17"
+      ],
+      "actual": {
+        "Dortmund": "2014-09-16",
+        "Leverkusen": "2014-09-16",
+        "Bayern Munich": "2014-09-17",
+        "Schalke 04": "2014-09-17"
+      },
+      "afterLeague": 3,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 2",
+      "games": 16,
+      "dates": [
+        "2014-09-30",
+        "2014-10-01"
+      ],
+      "actual": {
+        "Bayern Munich": "2014-09-30",
+        "Schalke 04": "2014-09-30",
+        "Dortmund": "2014-10-01",
+        "Leverkusen": "2014-10-01"
+      },
+      "afterLeague": 6,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 3",
+      "games": 16,
+      "dates": [
+        "2014-10-21",
+        "2014-10-22"
+      ],
+      "actual": {
+        "Bayern Munich": "2014-10-21",
+        "Schalke 04": "2014-10-21",
+        "Dortmund": "2014-10-22",
+        "Leverkusen": "2014-10-22"
+      },
+      "afterLeague": 8,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 4",
+      "games": 16,
+      "dates": [
+        "2014-11-04",
+        "2014-11-05"
+      ],
+      "actual": {
+        "Dortmund": "2014-11-04",
+        "Leverkusen": "2014-11-04",
+        "Bayern Munich": "2014-11-05",
+        "Schalke 04": "2014-11-05"
+      },
+      "afterLeague": 10,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 5",
+      "games": 16,
+      "dates": [
+        "2014-11-25",
+        "2014-11-26"
+      ],
+      "actual": {
+        "Bayern Munich": "2014-11-25",
+        "Schalke 04": "2014-11-25",
+        "Dortmund": "2014-11-26",
+        "Leverkusen": "2014-11-26"
+      },
+      "afterLeague": 12,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 6",
+      "games": 16,
+      "dates": [
+        "2014-12-09",
+        "2014-12-10"
+      ],
+      "actual": {
+        "Leverkusen": "2014-12-09",
+        "Dortmund": "2014-12-09",
+        "Bayern Munich": "2014-12-10",
+        "Schalke 04": "2014-12-10"
+      },
+      "afterLeague": 14,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Last 16 leg 1",
+      "games": 4,
+      "dates": [
+        "2015-02-17",
+        "2015-02-18"
+      ],
+      "actual": {
+        "Bayern Munich": "2015-02-17",
+        "Schalke 04": "2015-02-18"
+      },
+      "afterLeague": 21,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Last 16 leg 1",
+      "games": 4,
+      "dates": [
+        "2015-02-24",
+        "2015-02-25"
+      ],
+      "actual": {
+        "Dortmund": "2015-02-24",
+        "Leverkusen": "2015-02-25"
+      },
+      "afterLeague": 22,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Last 16 leg 2",
+      "games": 4,
+      "dates": [
+        "2015-03-10",
+        "2015-03-11"
+      ],
+      "actual": {
+        "Schalke 04": "2015-03-10",
+        "Bayern Munich": "2015-03-11"
+      },
+      "afterLeague": 24,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Last 16 leg 2",
+      "games": 4,
+      "dates": [
+        "2015-03-17",
+        "2015-03-18"
+      ],
+      "actual": {
+        "Leverkusen": "2015-03-17",
+        "Dortmund": "2015-03-18"
+      },
+      "afterLeague": 25,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Quarter-final leg 1",
+      "games": 4,
+      "dates": [
+        "2015-04-14",
+        "2015-04-15"
+      ],
+      "actual": {
+        "Bayern Munich": "2015-04-15"
+      },
+      "afterLeague": 28,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Quarter-final leg 2",
+      "games": 4,
+      "dates": [
+        "2015-04-21",
+        "2015-04-22"
+      ],
+      "actual": {
+        "Bayern Munich": "2015-04-21"
+      },
+      "afterLeague": 29,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Semi-final leg 1",
+      "games": 2,
+      "dates": [
+        "2015-05-05",
+        "2015-05-06"
+      ],
+      "actual": {
+        "Bayern Munich": "2015-05-06"
+      },
+      "afterLeague": 31,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Semi-final leg 2",
+      "games": 2,
+      "dates": [
+        "2015-05-12",
+        "2015-05-13"
+      ],
+      "actual": {
+        "Bayern Munich": "2015-05-12"
+      },
+      "afterLeague": 32,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Final",
+      "games": 1,
+      "dates": [
+        "2015-06-06"
+      ],
+      "actual": {},
+      "afterLeague": 34,
+      "exceptions": {},
+      "conflicts": []
+    }
+  ],
+  "2015": [
+    {
+      "round": "Group 1",
+      "games": 16,
+      "dates": [
+        "2015-09-15",
+        "2015-09-16"
+      ],
+      "actual": {
+        "Gladbach": "2015-09-15",
+        "Wolfsburg": "2015-09-15",
+        "Leverkusen": "2015-09-16",
+        "Bayern Munich": "2015-09-16"
+      },
+      "afterLeague": 4,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 2",
+      "games": 16,
+      "dates": [
+        "2015-09-29",
+        "2015-09-30"
+      ],
+      "actual": {
+        "Leverkusen": "2015-09-29",
+        "Bayern Munich": "2015-09-29",
+        "Gladbach": "2015-09-30",
+        "Wolfsburg": "2015-09-30"
+      },
+      "afterLeague": 7,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 3",
+      "games": 16,
+      "dates": [
+        "2015-10-20",
+        "2015-10-21"
+      ],
+      "actual": {
+        "Bayern Munich": "2015-10-20",
+        "Leverkusen": "2015-10-20",
+        "Gladbach": "2015-10-21",
+        "Wolfsburg": "2015-10-21"
+      },
+      "afterLeague": 9,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 4",
+      "games": 16,
+      "dates": [
+        "2015-11-03",
+        "2015-11-04"
+      ],
+      "actual": {
+        "Gladbach": "2015-11-03",
+        "Wolfsburg": "2015-11-03",
+        "Bayern Munich": "2015-11-04",
+        "Leverkusen": "2015-11-04"
+      },
+      "afterLeague": 11,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 5",
+      "games": 16,
+      "dates": [
+        "2015-11-24",
+        "2015-11-25"
+      ],
+      "actual": {
+        "Leverkusen": "2015-11-24",
+        "Bayern Munich": "2015-11-24",
+        "Wolfsburg": "2015-11-25",
+        "Gladbach": "2015-11-25"
+      },
+      "afterLeague": 13,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 6",
+      "games": 16,
+      "dates": [
+        "2015-12-08",
+        "2015-12-09"
+      ],
+      "actual": {
+        "Gladbach": "2015-12-08",
+        "Wolfsburg": "2015-12-08",
+        "Bayern Munich": "2015-12-09",
+        "Leverkusen": "2015-12-09"
+      },
+      "afterLeague": 15,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Last 16 leg 1",
+      "games": 4,
+      "dates": [
+        "2016-02-16",
+        "2016-02-17"
+      ],
+      "actual": {
+        "Wolfsburg": "2016-02-17"
+      },
+      "afterLeague": 21,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Last 16 leg 1",
+      "games": 4,
+      "dates": [
+        "2016-02-23",
+        "2016-02-24"
+      ],
+      "actual": {
+        "Bayern Munich": "2016-02-23"
+      },
+      "afterLeague": 22,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Last 16 leg 2",
+      "games": 4,
+      "dates": [
+        "2016-03-08",
+        "2016-03-09"
+      ],
+      "actual": {
+        "Wolfsburg": "2016-03-08"
+      },
+      "afterLeague": 25,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Last 16 leg 2",
+      "games": 4,
+      "dates": [
+        "2016-03-15",
+        "2016-03-16"
+      ],
+      "actual": {
+        "Bayern Munich": "2016-03-16"
+      },
+      "afterLeague": 26,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Quarter-final leg 1",
+      "games": 4,
+      "dates": [
+        "2016-04-05",
+        "2016-04-06"
+      ],
+      "actual": {
+        "Bayern Munich": "2016-04-05",
+        "Wolfsburg": "2016-04-06"
+      },
+      "afterLeague": 28,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Quarter-final leg 2",
+      "games": 4,
+      "dates": [
+        "2016-04-12",
+        "2016-04-13"
+      ],
+      "actual": {
+        "Wolfsburg": "2016-04-12",
+        "Bayern Munich": "2016-04-13"
+      },
+      "afterLeague": 29,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Semi-final leg 1",
+      "games": 2,
+      "dates": [
+        "2016-04-26",
+        "2016-04-27"
+      ],
+      "actual": {
+        "Bayern Munich": "2016-04-27"
+      },
+      "afterLeague": 31,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Semi-final leg 2",
+      "games": 2,
+      "dates": [
+        "2016-05-03",
+        "2016-05-04"
+      ],
+      "actual": {
+        "Bayern Munich": "2016-05-03"
+      },
+      "afterLeague": 32,
+      "exceptions": {},
+      "conflicts": [
+        [
+          "2016-05-02",
+          "Werder Bremen",
+          "Stuttgart"
+        ]
+      ]
+    },
+    {
+      "round": "Final",
+      "games": 1,
+      "dates": [
+        "2016-05-28"
+      ],
+      "actual": {},
+      "afterLeague": 34,
+      "exceptions": {},
+      "conflicts": []
+    }
+  ]
+}

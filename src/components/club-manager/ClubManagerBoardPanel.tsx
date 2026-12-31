@@ -1,8 +1,9 @@
+import BoardCupMeeting, { type CupCommit } from './BoardCupMeeting';
 import { Fragment } from 'react';
 import { ClipboardList } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { TIER_INFO } from '@/lib/clubManager';
-import type { ClubDef, ObjectiveStatus, objectiveStatuses } from '@/lib/clubManager';
+import { italianSurvivalTarget, TIER_INFO } from '@/lib/clubManager';
+import type { CareerState, ClubDef, ObjectiveStatus, objectiveStatuses } from '@/lib/clubManager';
 import { askExplainer, isBoardAsk } from '@/lib/clubManagerBoardAsks';
 
 // Round 70: board objective status chips.
@@ -13,12 +14,16 @@ const OBJ_CHIP: Record<ObjectiveStatus, { label: string; cls: string }> = {
   failed: { label: 'Failed', cls: 'bg-red-500/10 text-red-400 border-red-500/40' },
 };
 
-export default function ClubManagerBoardPanel({ club, objStatuses }: {
+export default function ClubManagerBoardPanel({ club, objStatuses, career, commit }: {
+  career?: CareerState;
+  commit?: CupCommit;
   club: ClubDef;
   objStatuses: ReturnType<typeof objectiveStatuses>;
 }) {
+  const safetyLine = career && italianSurvivalTarget(career);
   return (
                 <div className="bg-card border border-border rounded-xl p-3">
+                  {career && commit && <BoardCupMeeting career={career} commit={commit} />}
                   <div className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1.5 flex items-center gap-1">
                     <ClipboardList className="w-3 h-3" /> Board expectations · {TIER_INFO[club.tier].blurb}
                   </div>
@@ -26,11 +31,18 @@ export default function ClubManagerBoardPanel({ club, objStatuses }: {
                     {objStatuses.filter(s => !isBoardAsk(s.objective.id)).map(({ objective, status, why }) => (
                       <Fragment key={objective.id}>
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs text-foreground min-w-0 truncate">{objective.label}</span>
+                          <span className="text-xs text-foreground min-w-0 break-words">{objective.label}</span>
                           <span className={cn('shrink-0 text-[9px] font-bold border rounded-full px-2 py-0.5', OBJ_CHIP[status].cls)}>
                             {OBJ_CHIP[status].label}
                           </span>
                         </div>
+                        {safetyLine && objective.id === 'league' && (
+                          <p className="text-xs text-muted-foreground leading-snug">
+                            Finish in the top {safetyLine}. {career?.historicalItalianPyramid
+                              ? 'The bottom three go down to Serie B.'
+                              : 'Serie B isn’t in this save, so missing the target won’t change your division.'}
+                          </p>
+                        )}
                         {/* Round 1509: a European ask met through the cup, not the table, says so. */}
                         {why && <p data-cm-board-why className="text-xs text-muted-foreground leading-snug">{why}</p>}
                       </Fragment>

@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { startCareer, playNextEntry, resumeMatch, startSecondHalf, liveFeed, changeLive, benchFor, isExtraTimeDue, startExtraTime, uclLegsFor } from '@/lib/clubManager';
+import { startCareer, playNextEntry, resumeMatch, startSecondHalf, liveFeed, changeLive, benchFor, isExtraTimeDue, startExtraTime, uclLegsFor, secondLegContext, markLiveMinute } from '@/lib/clubManager';
 import type { CareerState, LiveFeedEvent } from '@/lib/clubManager';
 import { ACTION_SPAN, BEAT_SPAN, GOAL_MOUTH, NET_AT } from '@/components/pitch-motion/contract';
 import type { PitchFigure, PitchInput } from '@/components/pitch-motion/contract';
@@ -134,7 +134,9 @@ function findWhistleMaterial() {
   };
   for (let walk = 0; walk < 40 && !pre; walk++) {
     vi.mocked(Math.random).mockImplementation(seeded(670001 + walk));
-    let career = startCareer('Real Madrid');
+    // Exercise the original two-leg bracket and its aggregate assertions.
+    // Modern careers schedule the separate world competition as uclNight.
+    let career = startCareer('Real Madrid', 'now', undefined, undefined, undefined, undefined, { noWorldComps: true });
     for (let week = 0; week < 200; week++) {
       const entry = career.calendar[career.week];
       if (entry && entry.type === 'uclKo' && entry.uclRound && career.uclKoRound === entry.uclRound
@@ -365,8 +367,7 @@ describe('Live simcast motion', () => {
     expect(pitch.querySelector('[data-cm-ball]')!.getAttribute('style')).toBe(ball);
   });
 
-  it.each([45, 90].flatMap(cap => ['goal', 'save'].flatMap(kind => [false, true].map(reduced => ({ cap, kind, reduced })))))
-  ('terminal goal and save contact precede the unchanged whistle and score ($cap $kind reduced=$reduced)', async ({ cap, kind, reduced }) => {
+  it.each([45, 90].flatMap(cap => ['goal', 'save'].flatMap(kind => [false, true].map(reduced => ({ cap, kind, reduced })))))('terminal goal and save contact precede the unchanged whistle and score ($cap $kind reduced=$reduced)', async ({ cap, kind, reduced }) => {
     findTerminalFixtures();
     const original = window.matchMedia;
     vi.spyOn(window, 'matchMedia').mockImplementation(query => ({ ...original(query), matches: reduced }));
@@ -521,6 +522,55 @@ describe('Live simcast motion', () => {
      after 90 minutes" beside it was false: it is the aggregate that is level,
      and the banner says so and gives it. The aggregate is worked out here from
      the bracket's first leg and the goals the feed has by 90. */
+  it('shows the aggregate and plays extra time on a current Champions League night', async () => {
+    vi.mocked(Math.random).mockImplementation(seeded(670001));
+    let career = startCareer('Real Madrid');
+    for (let i = 0; i < 85; i++) {
+      const entry = career.calendar[career.week];
+      const first = entry?.type === 'uclNight' && secondLegContext(career, career.week, 0, 0);
+      if (first && first.leg1Mine !== first.leg1Theirs) break;
+      const turn = playNextEntry(career, { skipHalftime: true });
+      expect(turn.state.week).toBeGreaterThan(career.week);
+      career = turn.state;
+    }
+    expect(career.calendar[career.week].type).toBe('uclNight');
+    const previous = secondLegContext(career, career.week, 0, 0)!;
+    expect(previous.leg1Mine).not.toBe(previous.leg1Theirs);
+    let due: CareerState | null = null;
+    for (let i = 0; i < 60 && !due; i++) {
+      // Try the current tied return first. Keep all 60 candidates for future data changes.
+      const k = (12 + i) % 60;
+      vi.mocked(Math.random).mockImplementation(seeded(800011 + k * 7919));
+      const second = startSecondHalf(playNextEntry(career).state)!;
+      if (isExtraTimeDue(second) && !liveFeed(second.live!).some(e => e.kind === 'goal' && e.minute >= 90)) due = second;
+    }
+    expect(due).toBeTruthy();
+    const [mine, theirs] = scoreAt(due!, 90).split(' - ').map(Number);
+    const aggregate = secondLegContext(due!, due!.week, mine, theirs)!;
+    expect(mine).not.toBe(theirs);
+    expect(aggregate.aggMine).toBe(aggregate.aggTheirs);
+    // The cases below animate the whole board. Here reopen at its saved end
+    // and verify the modern bracket and the transition across the whistle.
+    const board = due!.live!.added?.h2 ?? 0;
+    const atWhistle = markLiveMinute(due!, 90, board);
+    expect(atWhistle.live!.minute).toBe(90);
+    expect(atWhistle.live!.minutePlus ?? 0).toBe(board);
+    const drawn = startExtraTime(atWhistle)!;
+    const startExtra = vi.fn();
+    function Page() {
+      const [saved, setSaved] = useState<CareerState>(atWhistle);
+      return <LiveSimScreen career={saved} live={saved.live ?? null} report={null} clubColor="#86bced"
+        onSub={vi.fn()} onShape={vi.fn()} onTalk={vi.fn()} onSecondHalf={vi.fn()} onExit={vi.fn()}
+        onStartSecondHalf={vi.fn()} onChange={vi.fn()} onMark={vi.fn()}
+        onStartExtraTime={() => { startExtra(); setSaved(drawn); }} />;
+    }
+    const view = render(<Page />);
+    await step(160);
+    expect(startExtra).toHaveBeenCalledOnce();
+    expect(stageOf(view.container)).toBe('extra');
+    expect(view.container.textContent).toContain('Level ' + aggregate.aggMine + '-' + aggregate.aggTheirs + ' on aggregate');
+  });
+
   it('the extra time banner says what is true: a second leg is level on aggregate', async () => {
     const { due } = findWhistleMaterial();
     const entry = due.calendar[due.live!.week];

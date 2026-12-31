@@ -1,8 +1,8 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ChevronDown, HelpCircle } from 'lucide-react';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
 import { cn } from '@/lib/utils';
-import { isPartialClub, loanOutRefusal, moneyIn } from '@/lib/clubManager';
+import { MAX_LOAN_RATING, squadPlacesUsed, isPartialClub, loanOutRefusal, moneyIn } from '@/lib/clubManager';
 import type { CareerState } from '@/lib/clubManager';
 import {
   agreeLoanPlan, reviewLoanPlan, recallPlannedLoanee, loanPlanLoans,
@@ -24,7 +24,9 @@ export function LoanPlanCard({ career, onCommit }: LoanPlanCardProps) {
   const trigger = useRef<HTMLButtonElement>(null);
   const money = moneyIn(career), player = career.squad.find(p => p.id === playerId);
   const bid = career.incomingBids?.find(b => b.playerId === playerId && b.loan);
-  const hosts = loanPlanHosts(career), history = loanPlanHistoryOf(career);
+  const hosts = useMemo(() => open ? loanPlanHosts(career).map(club =>
+    <option key={club} value={club}>{club}</option>) : null, [open, career]);
+  const history = loanPlanHistoryOf(career);
   const plans = loanPlanLoans(career).filter(l => l.development !== undefined);
   const reveal = useRevealScroll<HTMLDivElement>([open, preview?.token ?? '', notice].join('|'),
     { enabled: open, skipFirst: false, block: 'end' });
@@ -34,7 +36,7 @@ export function LoanPlanCard({ career, onCommit }: LoanPlanCardProps) {
   const showPreview = (source: LoanPlanRequest['source'], club = host) => {
     const next = loanPlanPreview(career, playerId, club, source);
     setHost(club); setPreview(next);
-    setNotice(next ? '' : loanPlanUnavailableReason(career, playerId, club));
+    setNotice(next ? '' : loanPlanUnavailableReason(career, playerId, club, source));
   };
   return <>
     <button ref={trigger} type="button" aria-expanded={open} onClick={() => setOpen(!open)}
@@ -53,6 +55,7 @@ export function LoanPlanCard({ career, onCommit }: LoanPlanCardProps) {
         Opportunity compares named players at the same recorded primary position. It is an estimate, not promised starts or minutes, and does not add a growth bonus.
         For example, two higher-rated players at his position means competition for a place, even if the fee looks good.
         A straight loan earns a smaller fee and keeps the host from buying your player at the end of the loan. A loan with a purchase option pays the full fee. An incoming offer keeps its own terms.
+        {career.marketFit && <> When you pick the club, the player must be rated {MAX_LOAN_RATING} or lower. We estimate wage room from the host squad and check the loan fee separately.</>}
         Reviews save his actual rating and where he stands at the host, not invented host stats. Ratings move in the summer, so any growth from the loan is added when he comes home. A recall still needs an open window, its agreed fee and squad room. One loan out per player per season.
       </p>}
       <label className="block">Player
@@ -67,7 +70,7 @@ export function LoanPlanCard({ career, onCommit }: LoanPlanCardProps) {
         <select aria-label="Loan plan host" value={host} onChange={event => { setHost(event.target.value); reset(); }}
           className="mt-1 min-h-[44px] w-full rounded-lg border bg-background px-2">
           <option value="">Choose a host</option>
-          {hosts.map(club => <option key={club} value={club}>{club}</option>)}
+          {hosts}
         </select>
       </label>
       <label className="flex min-h-11 items-center gap-2">
@@ -95,7 +98,7 @@ export function LoanPlanCard({ career, onCommit }: LoanPlanCardProps) {
               if (ok) { setPreview(null); setPlayerId(''); setHost(''); }
             }}>Confirm loan plan</button>
         </div>}
-        {notice && <p role="status" data-cm-partial={host && isPartialClub(host, career.eraId) ? 'CM_PARTIAL' : undefined} className="rounded-lg bg-muted p-2">{notice}</p>}
+        {notice && <p role="status" data-cm-partial={host && isPartialClub(host, career.eraId, career.historicalRoster) ? 'CM_PARTIAL' : undefined} className="rounded-lg bg-muted p-2">{notice}</p>}
       </div>
       {plans.length > 0 && <div data-testid="loan-plan-active" className="space-y-2">
         <h3 className="font-semibold">Active plans</h3>
@@ -104,7 +107,7 @@ export function LoanPlanCard({ career, onCommit }: LoanPlanCardProps) {
           if (!record) return <p key={loan.player.id}>The saved plan for {loan.player.name} is unavailable. Its loan terms remain on the transfer desk.</p>;
           const current = record.review?.opportunity ?? record.opportunity;
           const canRecall = career.transferWindow !== null && loan.recallFee !== undefined
-            && loan.recallFee <= career.budget && career.squad.length < 30;
+            && loan.recallFee <= career.budget && squadPlacesUsed(career) < 30;
           return <div key={record.id} className="rounded-lg border p-3 space-y-2">
             <p className="font-semibold">{loan.player.name} at {loan.club}</p>
             <p>{loan.optionFee === undefined ? 'No purchase option.' : <>The host can buy him for {money(loan.optionFee)}.</>}</p>

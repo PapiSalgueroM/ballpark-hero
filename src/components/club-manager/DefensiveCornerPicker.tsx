@@ -1,3 +1,4 @@
+import { ClubSelect } from './ClubSelect';
 import { useId, useState } from 'react';
 import type { CMPlayer } from '@/lib/clubManager';
 import { isDefensiveCorner, type DefensiveCornerOrder } from '@/lib/clubManagerDefensiveCorners';
@@ -19,7 +20,6 @@ export function DefensiveCornerPicker({ players, order, onChange }: Props) {
   const suggested = positions.map(pos => players.find(p => p.position === pos)).find(Boolean);
   const sameOrder = (id: string) => order?.playerId === id && order.flag === choice.flag && order.mode === choice.mode;
   const apply = (next: DefensiveCornerOrder | null) => { onChange(next); setDraft(null); };
-  const field = 'mt-1 min-h-11 w-full min-w-0 rounded-md border border-border bg-background px-2 text-xs';
   const action = 'min-h-11 min-w-11 rounded-md border border-border px-3 text-xs font-semibold disabled:opacity-50';
   return <details className="min-w-0 rounded-xl border border-border bg-card px-3">
     <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold">Defend their corners</summary>
@@ -32,15 +32,15 @@ export function DefensiveCornerPicker({ players, order, onChange }: Props) {
       </p>
       <div className="grid gap-2 sm:grid-cols-2">
         <label className="min-w-0 font-semibold">Opponent's corner flag
-          <select className={field} value={choice.flag} onChange={e => setDraft({ ...choice, flag: e.target.value === 'right' ? 'right' : 'left' })}>
+          <ClubSelect value={choice.flag} onChange={e => setDraft({ ...choice, flag: e.target.value === 'right' ? 'right' : 'left' })}>
             <option value="left">Left flag</option><option value="right">Right flag</option>
-          </select>
+          </ClubSelect>
         </label>
         <label className="min-w-0 font-semibold">Assigned outfielder
-          <select className={field} value={chosen?.id ?? ''} onChange={e => setDraft({ ...choice, playerId: e.target.value })}>
+          <ClubSelect value={chosen?.id ?? ''} onChange={e => setDraft({ ...choice, playerId: e.target.value })}>
             <option value="">Choose a player</option>
             {players.map(p => <option key={p.id} value={p.id}>{p.name}{p.generated ? ' (generated)' : ''} · {p.position}</option>)}
-          </select>
+          </ClubSelect>
         </label>
       </div>
       <fieldset className="min-w-0">

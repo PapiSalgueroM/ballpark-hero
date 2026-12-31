@@ -7,7 +7,11 @@ import { worldRosterView } from '@/lib/clubManagerWorldRoster';
 import { keyedRng } from '@/lib/keyedRng';
 import { saveFence } from '@/lib/saveFence';
 
+// No assertion inspects the RNG call log. Keep the exact stream
+// without retaining every draw made by every club for the season.
+const originalRandom = Math.random;
 afterEach(() => {
+  Math.random = originalRandom;
   vi.restoreAllMocks();
   saveFence.release(SAVE_KEY);
   localStorage.clear();
@@ -20,7 +24,7 @@ describe.each([2005, 2010, 2015, 2020])('Historical arrivals from %i', start => 
   it('keeps every class in its year, through real rollovers and reloads beyond the last class', async () => {
     const era = 'era' + start;
     await ensureEraRosters(era);
-    vi.spyOn(Math, 'random').mockImplementation(keyedRng('archive-summers-' + start));
+    Math.random = keyedRng('archive-summers-' + start);
     const initial = startCareer('Chelsea', era);
     initial.worldSeed = start;
     let state = setHistoricalIntake(initial, true)!;

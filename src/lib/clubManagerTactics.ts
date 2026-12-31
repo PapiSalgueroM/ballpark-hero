@@ -42,6 +42,7 @@ import {
   type AiStyleId, type InstructionKey, type InstructionStep, type Setting, type TacticStats, type TeamInstructions,
 } from '@/lib/clubManagerTacticsCore';
 
+import { drawMarking, markingReady, setMarking, usesMarking } from './clubManagerMarking';
 import { drawFlankPlay, isFlankPlan, ordinaryChanceShare } from '@/lib/clubManagerFlank';
 import { canUseAnalyst, isAnalystMode, setAnalystWatch, fileAnalystObservation } from './clubManagerAnalyst';
 import { drawPhaseMoves, phaseHistoryAt, phasePositions, setPhaseOrder, recordPhaseShape, payPhaseCosts } from './clubManagerPhaseShapes';
@@ -372,8 +373,8 @@ function change(state: CareerState, live: LiveMatch, ch: LiveChange, m: number, 
       if (!live.flankPlan) return false;
       delete live.flankPlan;
     } else {
-      if (live.flankPlan?.side === ch.plan.side && live.flankPlan.support === ch.plan.support) return false;
-      live.flankPlan = { side: ch.plan.side, support: ch.plan.support };
+      if (live.flankPlan?.side === ch.plan.side && live.flankPlan.support === ch.plan.support && live.flankPlan.holdWidth === ch.plan.holdWidth) return false;
+      live.flankPlan = { side: ch.plan.side, support: ch.plan.support, ...(ch.plan.holdWidth && { holdWidth: true }) };
       live.flankDraw ??= Math.floor(Math.random() * 0x100000000);
     }
     return true;
@@ -420,6 +421,7 @@ setTacticsImpl({
   phaseMoves: drawPhaseMoves, phaseHistoryAt, phasePositions, setPhase: setPhaseOrder, recordPhase: recordPhaseShape, payPhaseCosts,
   returnPress: drawReturnPress,
   pressTempo: (state,club) => AI_STYLES[opponentStyle(state,club)].instructions.tempo,
+  marking: drawMarking, markingReady, setMarking, usesMarking,
   flank: drawFlankPlay,
   ordinaryChanceShare,
   edge: (state, fx: MyFixture, xi: XiSlot[], instr, half, oppStyle) => tacticBoost({

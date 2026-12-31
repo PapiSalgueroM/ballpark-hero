@@ -64,13 +64,19 @@
  * the halves that run's STALE HINT lines named: 2042 to 32574, 42322 to 4963, 2219 to 4248, 2483 to 15042, 6428 to
  * 21215, 2022 to 9041, 1940 to 20560, 8058 to 18626, 3827 to 11238. The seeds the comments below cite are the
  * halves each case was first found on. The other stale hints still find their case inside the search.
+ * Batch 148 refreshes the searches again. OPEN below refers to the two historical
+ * traces only. Each current match has to play the penalty with a clear pitch first.
  */
+import lateAwardBefore from './fixtures/clubManagerLateAwardBefore.json';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startCareer, playNextEntry, liveFeed, startSecondHalf, startExtraTime } from '@/lib/clubManager';
 import type { CareerState, LiveFeedEvent, LiveMatch } from '@/lib/clubManager';
 import { LiveSimScreen } from '@/components/club-manager/LiveSimScreen';
 
+// The following seeds locate real plays under the current rules. All
+// predicates run before a fixture is accepted, including on the first try.
+// The earlier seed references above describe the historical runs.
 const FIXED_NOW = 1791547200000;
 const realRandom = Math.random;
 function seeded<T>(seed: number, fn: () => T): T {
@@ -190,7 +196,7 @@ async function run(mounted: ReturnType<typeof mount>, maxMs: number, stop?: (fra
   }
   return frames;
 }
-const cardUp = (f: Frame) => f.card !== null;
+const cardUp = (f: Pick<Frame, 'card'>) => f.card !== null;
 /** Stops a run `ms` after the card with this review has come and gone. */
 const closedFor = (id: string, ms: number) => (frames: Frame[]) => {
   const last = frames.map(f => f.cardId).lastIndexOf(id);
@@ -235,7 +241,7 @@ function actionRuns(frames: Frame[]): { kind: string; from: number }[] {
 
 describe('Club Manager: the review screen', () => {
   it('a goal a review rules out is drawn first, and its review opens with the ball in the net', async () => {
-    const h = half(0, 2460, ruledOutAlone);
+    const h = half(0, 3219, ruledOutAlone);
     const v = h.review, id = v.review!.id, before = scoreBy(h.feed, place(v));
     expect(scoreBy(h.feed, place(v) - 1)).toBe(before);
     const mounted = openAt(h, v.minute - 1);
@@ -275,8 +281,8 @@ describe('Club Manager: the review screen', () => {
   }, 120000);
 
   it.each([
-    { call: 'disallowed', match: 1, hint: 1724 },
-    { call: 'awarded', match: 2, hint: 2099 },
+    { call: 'disallowed', match: 1, hint: 2354 },
+    { call: 'awarded', match: 2, hint: 3314 },
   ])('a review never opens over another action: the goal of the minute before is in and counted first ($call)', async ({ call, match, hint }) => {
     const h = half(match, hint, feed => {
       const all = reviewsOf(feed);
@@ -304,7 +310,7 @@ describe('Club Manager: the review screen', () => {
      in the air and the score at 0-0, read "goal ruled out", and then my goal counted. Kept here as its own case,
      played from before my goal to the whistle. The search asks for that shape (seed 2042 is tried first). */
   it('the last minute of a half, a goal of mine at 44 and theirs ruled out at 45: the card never sits on my goal', async () => {
-    const h = half(0, 32574, feed => {
+    const h = half(5, 17218, feed => {
       const all = reviewsOf(feed), r = all[0];
       return all.length === 1 && r.review!.decision === 'disallowed' && r.side === 'opp' && r.minute === 45 && !r.plus
         && feed.some(e => e.kind === 'goal' && e.side === 'me' && place(e) === 44) ? r : null;
@@ -335,7 +341,7 @@ describe('Club Manager: the review screen', () => {
   }, 180000);
 
   it('a penalty a review gives: the foul is told, the card opens at its minute, and the kick is played after it', async () => {
-    const h = half(0, 1735, awardedAlone('scored'));
+    const h = half(0, 1794, awardedAlone('scored'));
     const v = h.review, id = v.review!.id, before = scoreBy(h.feed, place(v) - 1), scored = scoreBy(h.feed, place(v));
     expect(scored).not.toBe(before);
     const mounted = openAt(h, v.minute - 1);
@@ -367,7 +373,7 @@ describe('Club Manager: the review screen', () => {
     /* Round 1303: the penalty rate fell with the ledger's standard (0.004902 to 0.003605 a foul) and a review's id
        holds the fixture, the minute and the man, so the first four matches of this career hold no saved penalty
        by review any more (120,000 first halves, runner result r1303-scan). The tenth entry does (r1303-scan2). */
-    const h = half(9, 1832, awardedAlone('saved'));
+    const h = half(9, 1775, awardedAlone('saved'));
     const v = h.review, id = v.review!.id, before = scoreBy(h.feed, place(v) - 1);
     expect(scoreBy(h.feed, place(v))).toBe(before);
     const mounted = openAt(h, v.minute - 1);
@@ -384,7 +390,7 @@ describe('Club Manager: the review screen', () => {
   }, 120000);
 
   it('two reviews in one half each get their own card, in turn', async () => {
-    const h = half(0, 2453, feed => {
+    const h = half(0, 3495, feed => {
       const all = reviewsOf(feed);
       return all.length === 2 && all.every(r => r.minute >= 4 && r.minute <= 40 && !r.plus) && Math.abs(all[0].minute - all[1].minute) >= 4 ? all[0] : null;
     });
@@ -402,7 +408,7 @@ describe('Club Manager: the review screen', () => {
      the other with the clock stopped: each is drawn before its own card, the cards come one after the other,
      each on its own goal in its own net, and the score never moves. */
   it('two goals ruled out in one minute (staged by hand): each is drawn before its own card, one card at a time', async () => {
-    const h = half(0, 2460, ruledOutAlone);
+    const h = half(0, 3219, ruledOutAlone);
     const v = h.review, id = v.review!.id, second = `${id}:staged`;
     const career = structuredClone(h.career), play = career.live!.h1Play!;
     const at = play.findIndex(p => p.review?.id === id);
@@ -434,7 +440,7 @@ describe('Club Manager: the review screen', () => {
      and not before the minute it prints, the second goal not started while the first card is up, and the score
      never moving. */
   it('two goals ruled out in back to back minutes (staged by hand): each card on its own goal, the second not before its minute', async () => {
-    const h = half(0, 2460, ruledOutAlone);
+    const h = half(0, 3219, ruledOutAlone);
     const v = h.review, id = v.review!.id, second = `${id}:staged`;
     const career = structuredClone(h.career), play = career.live!.h1Play!;
     const at = play.findIndex(p => p.review?.id === id);
@@ -469,7 +475,7 @@ describe('Club Manager: the review screen', () => {
   }, 180000);
 
   it('Skip to the whistle during a review takes the card away and leaves the half as the engine has it', async () => {
-    const h = half(0, 2460, ruledOutAlone);
+    const h = half(0, 3219, ruledOutAlone);
     const mounted = openAt(h, h.review.minute - 1);
     const frames = await run(mounted, 9000, fs => cardUp(fs[fs.length - 1]));
     expect(cardUp(frames[frames.length - 1]), 'the review never opened').toBe(true);
@@ -484,7 +490,7 @@ describe('Club Manager: the review screen', () => {
   }, 120000);
 
   it('leaving the site in the middle of a review and coming back shows the review again, then its penalty', async () => {
-    const h = half(0, 1735, awardedAlone('scored'));
+    const h = half(0, 1794, awardedAlone('scored'));
     const v = h.review, id = v.review!.id;
     const mounted = openAt(h, v.minute - 1);
     const frames = await run(mounted, 9000, fs => cardUp(fs[fs.length - 1]));
@@ -503,7 +509,7 @@ describe('Club Manager: the review screen', () => {
   it('reduced motion: a short wait, nothing moves under the card, and the decision stays up as long as with motion', async () => {
     const original = window.matchMedia;
     vi.spyOn(window, 'matchMedia').mockImplementation(query => ({ ...original(query), matches: true }));
-    const h = half(0, 2460, ruledOutAlone);
+    const h = half(0, 3219, ruledOutAlone);
     const id = h.review.review!.id;
     const mounted = openAt(h, h.review.minute - 0.5);
     const frames = await run(mounted, 7000, closedFor(id, 200));
@@ -559,7 +565,7 @@ describe('Club Manager: the review screen', () => {
     return r && place(r) === 45 + (live.added?.h1 ?? 0) - back ? r : null;
   };
   const LATE = [
-    { where: 'at the whistle', hint: 1984, back: 0 },
+    { where: 'at the whistle', hint: 2079, back: 0 },
     { where: 'one clock place before the whistle', hint: 2591, back: 1 },
   ];
   it.each(LATE)('a goal ruled out $where is drawn before its card, at its own minute, and its review closes before the half ends', async ({ hint, back }) => {
@@ -624,13 +630,13 @@ describe('Club Manager: the review screen', () => {
     return [...byPlace.values()].sort((a, b) => place(a) - place(b));
   }
   it.each([
-    { what: 'a real goal is the last kick after it and no instant is free before the wind up', hint: 4963, shape: (x: LateShape) => place(x.r) === x.whistle - 1 && x.real.some(e => e.kind === 'goal' && place(e) === x.whistle) && at(x, 2) },
-    { what: 'it is at the whistle and a real chance is one place before it', hint: 6203, shape: (x: LateShape) => place(x.r) === x.whistle && !at(x, 0) && at(x, 1) },
+    { what: 'a real goal is the last kick after it and no instant is free before the wind up', match: 19, hint: 1199908948, shape: (x: LateShape) => place(x.r) === x.whistle - 1 && x.real.some(e => e.kind === 'goal' && place(e) === x.whistle) && at(x, 2) },
+    { what: 'it is at the whistle and a real chance is one place before it', hint: 191838124, shape: (x: LateShape) => place(x.r) === x.whistle && !at(x, 0) && at(x, 1) },
     { what: 'a real chance has its own place, one before the whistle', hint: 4670, shape: (x: LateShape) => place(x.r) === x.whistle - 1 && !at(x, 0) && at(x, 1) },
-    { what: 'it is at the whistle and so is a real last kick', hint: 4248, shape: (x: LateShape) => place(x.r) === x.whistle && at(x, 0) },
-    { what: 'a real last kick follows it and the pitch is free before the wind up', hint: 1987, shape: (x: LateShape) => place(x.r) === x.whistle - 1 && at(x, 0) && !at(x, 1) && !at(x, 2) && !at(x, 3) },
-  ])('a goal ruled out at the end of a half that real chances fill ($what): it is drawn, in its own net, and nothing real gives way', async ({ hint, shape }) => {
-    const h = half(1, hint, lateRuledOut(shape));
+    { what: 'it is at the whistle and so is a real last kick', hint: 2317, shape: (x: LateShape) => place(x.r) === x.whistle && at(x, 0) },
+    { what: 'a real last kick follows it and the pitch is free before the wind up', hint: 3624, shape: (x: LateShape) => place(x.r) === x.whistle - 1 && at(x, 0) && !at(x, 1) && !at(x, 2) && !at(x, 3) },
+  ])('a goal ruled out at the end of a half that real chances fill ($what): it is drawn, in its own net, and nothing real gives way', async ({ match = 1, hint, shape }) => {
+    const h = half(match, hint, lateRuledOut(shape));
     const v = h.review;
     const { frames, last, whistle } = await toTheWhistle(h, 40000);
     const first = frames.findIndex(cardUp);
@@ -678,7 +684,7 @@ describe('Club Manager: the review screen', () => {
      awarded twin of the ruled out goals above). It says what it finds, and asks the rule every other awarded card
      is held to: no action under the card, and the score does not move under it. */
   it('a review at the very end of a crowded half is still shown once, and the half ends on the engine score', async () => {
-    const h = half(0, 15042, lastMinutes('awarded', false));
+    const h = half(1, 19892, lastMinutes('awarded', false));
     const v = h.review;
     const { frames, last, whistle } = await toTheWhistle(h);
     const first = frames.findIndex(cardUp), up = frames.filter(cardUp);
@@ -718,11 +724,11 @@ describe('Club Manager: the review screen', () => {
        A real goal in that place has a stoppage of its own now (finding 6 of Round 1302, `goalStop` on the screen),
        and the goal of a penalty a review gives is such a goal, so the kick is played out after its card. The case
        marked `fails` for it went red on the runner the day the screen was mended (r1303-fx-e), as it was built to. */
-    { what: 'a real last kick follows it and the pitch is free before', match: 1, hint: 2287, under: 'quiet', kick: 'played', shape: x => place(x.r) === x.whistle - 1 && at(x, 0) && !at(x, 1) && !at(x, 2) && !at(x, 3) },
+    { what: 'a real last kick follows it and the pitch is free before', match: 1, hint: 2967394299, under: 'quiet', kick: 'played', shape: x => place(x.r) === x.whistle - 1 && at(x, 0) && !at(x, 1) && !at(x, 2) && !at(x, 3) },
     { what: 'a real chance shares its place and another has the place before', match: 1, hint: 21215, under: 'OPEN', kick: 'OPEN', shape: x => place(x.r) === x.whistle - 1 && !at(x, 0) && at(x, 1) && at(x, 2) },
     /* Round 1303: on the lower penalty rate the half this row stood on (match 3, seed 8615) holds no review. A scan of
        200,000 first halves of entries 5 to 24 (runner result r1303-scan2) found one half of this shape: entry 11, seed 2022. */
-    { what: 'two places before the whistle, a real chance at its place and one after', match: 10, hint: 9041, under: 'quiet', kick: 'played', shape: x => place(x.r) === x.whistle - 2 && !at(x, 0) && at(x, 1) && at(x, 2) },
+    { what: 'two places before the whistle, a real chance at its place and one after', match: 10, hint: 2783123739, under: 'quiet', kick: 'played', shape: x => place(x.r) === x.whistle - 2 && !at(x, 0) && at(x, 1) && at(x, 2) },
   ];
   type AwardedRun = { h: Half; frames: Frame[]; last: number; whistle: number };
   const awardedRuns = new Map<number, AwardedRun>();
@@ -736,7 +742,8 @@ describe('Club Manager: the review screen', () => {
     return got;
   }
   /** The kick the card gave, played out between the card and the whistle: struck, and in. */
-  const kickPlayed = ({ frames, last, whistle }: AwardedRun) => {
+  type KickReplay = { frames: Pick<Frame, 'motion' | 'phase'>[]; last: number; whistle: number };
+  const kickPlayed = ({ frames, last, whistle }: KickReplay) => {
     const after = frames.slice(last + 1, whistle);
     return after.some(f => f.motion === 'goal' && f.phase === 'flight') && after.some(f => f.motion === 'goal' && f.phase === 'net');
   };
@@ -753,22 +760,36 @@ describe('Club Manager: the review screen', () => {
     if (row.under === 'quiet') nothingUnder(frames, new Map());
     if (row.kick === 'played') expect(kickPlayed(got), 'the kick the card gave was not played out before the whistle').toBe(true);
   }, 240000);
-  /* Round 1303 fix 2 (the closing check's open item 5, the rest of the review's minor 14). These two were marked
-     `fails`. A case marked `fails` is green on ANY throw and on a timeout, so a hang in the run or a crash in a
-     helper read as "the defect is still there". They are plain cases now and assert the open defect ITSELF, by its
-     own shape: the card came up, and a real action is under it (or the kick it gave was not played out). Green only
-     while exactly that is on the screen; red on a timeout, on any other throw, and on the day the defect is mended,
-     and then the row says quiet or played and joins the plain checks above. */
-  it.each(LATE_AWARDED.filter(r => r.under === 'OPEN'))('KNOWN OPEN, dark: a real action is under the card of a penalty a review gives ($what)', async row => {
-    const got = await awardedRun(row);
+  /* Compare the two former OPEN cases to the same matches before the late penalty fix.
+     The trace keeps each change of card, pitch action, stage or score from the first
+     review frame to half-time. The current match still runs at 16 ms per frame. */
+  async function compareAward(row: AwardedRow) {
+    const current = await awardedRun(row);
+    const { frames } = lateAwardBefore.find(r => r.match === row.match && r.seed === current.h.seed)!;
+    const last = frames.map(cardUp).lastIndexOf(true);
+    const whistle = frames.findIndex(f => f.stage === 'interval');
+    expect(whistle).toBeGreaterThan(last);
+    expect(current.frames[current.whistle].score).toBe(frames[whistle].score);
+    expect(current.frames[current.last].cardText).toBe(frames[last].cardText);
+    return { before: { frames, last, whistle }, current };
+  }
+  it.each(LATE_AWARDED.filter(r => r.under === 'OPEN'))('a late penalty review no longer opens over play ($what)', async row => {
+    const { before: got, current } = await compareAward(row);
+    nothingUnder(current.frames, new Map());
     const up = got.frames.filter(cardUp);
     expect(up.length, 'the card of the penalty a review gives never came up').toBeGreaterThan(0);
     expect(got.frames[got.last].cardText).toContain('VAR: penalty awarded');
     const actions = [...new Set(up.map(f => `${f.motion}/${f.phase}`))].filter(a => a !== 'pass/pass');
     expect(actions.length, "the pitch under this card is quiet now: the open defect is mended, so set this row's under to 'quiet'").toBeGreaterThan(0);
   }, 240000);
-  it.each(LATE_AWARDED.filter(r => r.kick === 'OPEN'))('KNOWN OPEN, dark: the kick of a penalty a review gives is not played out ($what)', async row => {
-    const got = await awardedRun(row);
+  it.each(LATE_AWARDED.filter(r => r.kick === 'OPEN'))('the reviewed penalty reaches the correct net before the whistle ($what)', async row => {
+    const { before: got, current } = await compareAward(row);
+    const after = current.frames.slice(current.last + 1, current.whistle);
+    expect(kickPlayed(current)).toBe(true);
+    const nets = after.filter(f => f.phase === 'net').map(f => f.netAt);
+    expect(nets[0]).toBe(current.h.review.side === 'me' ? 'top' : 'bottom');
+    const terminal = current.h.feed.find(e => e.kind === 'goal' && place(e) === current.h.whistle);
+    if (terminal) expect(nets[nets.length - 1]).toBe(terminal.side === 'me' ? 'top' : 'bottom');
     expect(got.frames.some(cardUp), 'the card of the penalty a review gives never came up').toBe(true);
     expect(got.frames[got.last].cardText).toContain('VAR: penalty awarded');
     expect(kickPlayed(got), "the kick this card gave is played out now: the open defect is mended, so set this row's kick to 'played'").toBe(false);
@@ -780,7 +801,7 @@ describe('Club Manager: the review screen', () => {
   const ogCards = (frames: Frame[]) => frames.map((f, i) => (f.goalCard?.includes('(O.G)') ? i : -1)).filter(i => i >= 0);
 
   it('an own goal the minute after a ruled out goal: the review first, then the own goal as an own goal', async () => {
-    const h = half(1, 20560, feed => {
+    const h = half(0, 4455, feed => {
       const all = reviewsOf(feed), r = all[0];
       return all.length === 1 && r.review!.decision === 'disallowed' && r.minute >= 4 && r.minute <= 38 && !r.plus
         && feed.some(e => e.kind === 'goal' && e.og && place(e) === place(r) + 1) ? r : null;
@@ -803,13 +824,13 @@ describe('Club Manager: the review screen', () => {
   }, 180000);
 
   it.each([
-    { what: 'injury', match: 2, hint: 18626, says: 'Injury: ', shared: false },
-    { what: 'injury', match: 0, hint: 3861, says: 'Injury: ', shared: true },
+    { what: 'injury', match: 2, hint: 1895548610, says: 'Injury: ', shared: false },
+    { what: 'injury', match: 2, hint: 504048969, says: 'Injury: ', shared: true },
     { what: 'red', match: 1, hint: 11238, says: 'RED CARD! ', shared: false },
   ] as const)("a review in the same minute as the other side's $what (a chance at the same place: $shared): both are told, and the card sits over nothing", async ({ what, match, hint, says, shared }) => {
     /* A ruled out goal with its clock place to itself is played on the clock. Where a real chance shares the place
        the plan plays the real one (one action a place), and the ruled out goal is played with the clock stopped,
-       right before its card (the stoppage): the opener holds such a half on seed 3861 (a shot of mine, their goal
+       right before its card (the stoppage). The original opener held such a half on seed 3861 (a shot of mine, their goal
        ruled out and my injury, all at 15). Until the fix of Round 1302 that row was a card on its own. */
     const sharesPlace = (feed: LiveFeedEvent[], r: LiveFeedEvent) => r.review!.decision === 'disallowed' && feed.some(e => isChance(e) && place(e) === place(r));
     const h = half(match, hint, feed => {
@@ -856,7 +877,7 @@ describe('Club Manager: the review screen', () => {
   }
 
   it("a review in the same minute as the other side's substitution: the change is told and the review is whole", async () => {
-    const h = secondHalf(0, 3321, feed => {
+    const h = secondHalf(0, 4456, feed => {
       const all = reviewsOf(feed), r = all[0];
       return all.length === 1 && r.minute >= 50 && r.minute <= 85 && !r.plus && feed.some(e => e.kind === 'sub' && e.side !== r.side && place(e) === place(r)) ? r : null;
     });
@@ -886,7 +907,8 @@ describe('Club Manager: the review screen', () => {
    *  that night: level on aggregate at 90, then a review after it. Found by a scan on a runner (r1302-scan4): 397
    *  of 2,500 seeds go to extra time and 29 of those hold a review. */
   function extraTime(hint: number, want: (feed: LiveFeedEvent[], live: LiveMatch) => LiveFeedEvent | null | undefined): Half {
-    let pre = seeded(4107, () => startCareer('Arsenal'));
+    // This seed qualifies for the legacy two-leg bracket used below.
+    let pre = seeded(4108, () => startCareer('Arsenal', 'now', undefined, undefined, undefined, undefined, { noWorldComps: true }));
     pre.matchRules = 'base'; // Round 1331: the hints were found before the substitution rule (see entry above)
     for (let step = 1; step < 90; step++) {
       const next = pre.calendar[pre.week];
@@ -908,8 +930,8 @@ describe('Club Manager: the review screen', () => {
   }
 
   it.each([
-    { call: 'disallowed', hint: 1760 },
-    { call: 'awarded', hint: 1927 },
+    { call: 'disallowed', hint: 2386 },
+    { call: 'awarded', hint: 1888 },
   ] as const)('a review in extra time ($call): its own card, over nothing, on the score the engine has', async ({ call, hint }) => {
     const h = extraTime(hint, feed => {
       const all = reviewsOf(feed), r = all[0];
@@ -983,9 +1005,9 @@ describe('Club Manager: the last kick of a half (finding 6 of Round 1302, mended
   const cardsOf = (frames: Frame[], goal: LiveFeedEvent) => frames.map((f, i) => (f.goalCard !== null && f.goalCard.includes(goal.text) ? i : -1)).filter(i => i >= 0);
 
   it.each([
-    { seed: 1742, reduced: false },
-    { seed: 1860, reduced: false },
-    { seed: 1742, reduced: true },
+    { seed: 1716, reduced: false },
+    { seed: 1837, reduced: false },
+    { seed: 1716, reduced: true },
   ])('a real goal that is the last kick of a first half gets its scorer card, and the whistle waits for it (seed $seed, reduced motion $reduced)', async ({ seed, reduced }) => {
     const h = lateGoals(seed, (late, whistle) => late.filter(g => place(g) === whistle).length === 1 && late.length === 1);
     const { frames, whistle } = await played(h, reduced);
@@ -1012,13 +1034,13 @@ describe('Club Manager: the last kick of a half (finding 6 of Round 1302, mended
     expect(frames[whistle].ms - frames[cards[cards.length - 1]].ms, 'the whistle did not follow the card').toBeLessThanOrEqual(100);
   }, 240000);
 
-  it('two goals in the last two clock places of a first half are both drawn, each with its own card, in order (seed 1773)', async () => {
-    const h = lateGoals(1773, (late, whistle) => late.length === 2 && late.some(g => place(g) === whistle) && late.some(g => place(g) === whistle - 1));
+  it('two goals in the last two clock places of a first half are both drawn, each with its own card, in order (seed 2248)', async () => {
+    const h = lateGoals(2248, (late, whistle) => late.length === 2 && late.some(g => place(g) === whistle) && late.some(g => place(g) === whistle - 1));
     const { frames, whistle } = await played(h);
     const [first, last] = [...h.late].sort((a, b) => place(a) - place(b));
     const upTo = frames.slice(0, whistle + 1);
     const drawn = actionRuns(upTo).filter(r => r.kind === 'goal');
-    console.info(`clubManagerVarScreen: two goals in the last two places, hint 1773, found on seed ${h.seed}: whistle ${h.whistle}, goals at ${h.late.map(place).join(' and ')}, goals drawn ${drawn.length}, score at the end ${frames[frames.length - 1].score}`);
+    console.info(`clubManagerVarScreen: two goals in the last two places, hint 2248, found on seed ${h.seed}: whistle ${h.whistle}, goals at ${h.late.map(place).join(' and ')}, goals drawn ${drawn.length}, score at the end ${frames[frames.length - 1].score}`);
     expect(frames[frames.length - 1].score).toBe(scoreBy(h.feed, h.whistle));
     expect(drawn.length, 'a goal in the place before a last kick was counted and never drawn').toBe(2);
     const a = cardsOf(frames, first), b = cardsOf(frames, last);
@@ -1046,8 +1068,8 @@ describe('Club Manager: the last kick of a half (finding 6 of Round 1302, mended
     for (const i of cb) expect(frames[i].score).toBe(scoreBy(h.feed, h.whistle));
   }, 240000);
 
-  it('Skip during the card of the last kick ends the half at once, on the engine score (seed 1742)', async () => {
-    const h = lateGoals(1742, (late, whistle) => late.filter(g => place(g) === whistle).length === 1 && late.length === 1);
+  it('Skip during the card of the last kick ends the half at once, on the engine score (seed 1716)', async () => {
+    const h = lateGoals(1716, (late, whistle) => late.filter(g => place(g) === whistle).length === 1 && late.length === 1);
     const career = structuredClone(h.career);
     career.live!.minute = 44.2;
     const mounted = mount(career);

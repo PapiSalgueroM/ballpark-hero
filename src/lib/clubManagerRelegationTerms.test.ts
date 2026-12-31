@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   acceptBid, activeRelegationExit, beginLeagueCoachSeason, buyerPool, finishSeason, generateIncomingBids, loadCareer,
   loanOutPlayer, playNextEntry, registerLeagueOverrides, rejectBid, relegationRenewalLocked,
@@ -86,7 +86,7 @@ describe('Club Manager senior relegation renewal', () => {
     for (const renew of [renewContract, renewContractWithClause, renewContractWithRelegationTerms]) expect(renew(window, id)).toBeNull();
   });
 
-  it('rejects unconfirmed standings, stale reviews, borrowed players, and riders imported from another club', () => {
+  it('rejects unconfirmed standings in either division', () => {
     const end = review(signed, 20);
     const unfinished = structuredClone(end);
     unfinished.table[0].w--;
@@ -94,6 +94,10 @@ describe('Club Manager senior relegation renewal', () => {
     const partialSecond = structuredClone(end);
     partialSecond.world!.championship.table[0].w--;
     expect(player(summer(partialSecond), id).wage).toBe(player(signed, id).wage);
+  });
+
+  it('rejects stale reviews, borrowed players and riders from another club', () => {
+    const end = review(signed, 20);
     expect(player(summer({ ...end, pendingSummary: null }), id).relegationTerms?.activatedSeason).toBeUndefined();
     expect(renewContractWithRelegationTerms(end, id)).toBeNull();
     expect(renewContract(end, id)).toBeNull();
@@ -103,6 +107,10 @@ describe('Club Manager senior relegation renewal', () => {
     const wrong = structuredClone(end);
     player(wrong, id).relegationTerms!.club = 'Aston Villa';
     expect(player(summer(wrong), id).wage).toBe(player(signed, id).wage);
+  });
+
+  it('keeps the reduced wage with the relegated employer when a manager moves', () => {
+    const end = review(signed, 20);
     const otherJob = summer(end, 'Arsenal');
     expect(otherJob.clubName).toBe('Arsenal');
     expect(otherJob.squad.some(p => p.id === id && p.name === player(end, id).name)).toBe(false);
@@ -230,6 +238,29 @@ describe('Club Manager senior relegation renewal', () => {
     expect(player(window, id).wage).toBe(p.relegationTerms!.relegatedWage);
   });
 
+  // 98d2649dd recorded these outcomes when all elite players used the
+  // legacy curve. Keep that projection cache separate from today's one.
+  const current = { registerLeagueOverrides, turnOnNoSack, beginLeagueCoachSeason, startCareer,
+    renewContractWithRelegationTerms, loadCareer, playNextEntry, finishSeason, startNextSeason, activeRelegationExit };
+  let historical: typeof current;
+  beforeAll(async () => {
+    vi.resetModules();
+    vi.doMock('@/lib/clubManagerTrajectory', async () => {
+      const rates = await vi.importActual<typeof import('@/lib/clubManagerTrajectory')>('@/lib/clubManagerTrajectory');
+      return { ...rates, declineScale: (position: Parameters<typeof rates.declineScale>[0], rating?: number) =>
+        rates.declineScale(position, rating, 'legacy') };
+    });
+    try {
+      const engine = await import('@/lib/clubManager');
+      const start = await import('@/lib/clubManagerStart');
+      await import('@/lib/clubManagerTactics');
+      historical = { ...engine, turnOnNoSack: start.turnOnNoSack };
+    } finally {
+      vi.doUnmock('@/lib/clubManagerTrajectory');
+    }
+  });
+  afterAll(() => { vi.resetModules(); });
+
   // Separate saves keep the same random draws independent of the previous
   // summer. Hull's 39 points fall on opposite sides of the cut under these rules.
   it.each([
@@ -239,9 +270,15 @@ describe('Club Manager senior relegation renewal', () => {
     { club: 'Hull City', modern: true, seed: 2, finish: 20, points: 19, wage: 19, exit: 3.9 },
     { club: 'Everton', modern: true, seed: 1, finish: 19, points: 28, wage: 47, exit: 26.5 },
     { club: 'Everton', modern: true, seed: 2, finish: 4, points: 62, wage: 62, exit: null },
-  ])('honors relegation terms after $club finishes $finish (modern $modern, seed $seed)', ({
-    club, modern, seed, finish, points, wage, exit,
-  }) => {
+    // The current seeded curve changes January market order and the remaining fixtures.
+    { club: 'Hull City', modern: true, seed: 1, finish: 15, points: 42, wage: 25, exit: null, currentCurve: true },
+    { club: 'Hull City', modern: true, seed: 2, finish: 20, points: 20, wage: 19, exit: 3.9, currentCurve: true },
+    { club: 'Everton', modern: true, seed: 1, finish: 19, points: 36, wage: 47, exit: 26.5, currentCurve: true },
+    { club: 'Everton', modern: true, seed: 2, finish: 4, points: 62, wage: 62, exit: null, currentCurve: true },
+  ])('honors relegation terms after $club finishes $finish (modern $modern, seed $seed, case %#)', row => {
+    const { club, modern, seed, finish, points, wage, exit } = row;
+    const { registerLeagueOverrides, turnOnNoSack, beginLeagueCoachSeason, startCareer, renewContractWithRelegationTerms,
+      loadCareer, playNextEntry, finishSeason, startNextSeason, activeRelegationExit } = !modern || 'currentCurve' in row ? current : historical;
     const clock = vi.spyOn(Date, 'now').mockReturnValue(1793000000000);
     try {
       registerLeagueOverrides(null);

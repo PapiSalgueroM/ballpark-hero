@@ -6,14 +6,27 @@ import { bundleTransferBrief } from './careerTransferBriefKit.mjs';
 
 const { value: { engine, saves } } = await bundleTransferBrief();
 const { outputFiles } = await build({
-  stdin: { contents: "export * from './src/lib/soccerBallotComparison';export { ballotAmbition } from './src/lib/soccerCareerAmbitions';",
+  stdin: { contents: "export * from './src/lib/soccerBallotComparison';export { ballotField } from './src/lib/soccerBallotSeason';export { ballotAmbition } from './src/lib/soccerCareerAmbitions';",
     resolveDir: process.cwd() },
   platform: 'node', bundle: true, format: 'esm', write: false,
 });
-const { ballotComparison, ballotSummary, scoringGap, ballotAmbition } =
+const { ballotComparison, ballotSummary, scoringGap, ballotAmbition, ballotField } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
 let comparisons = 0;
 let chases = 0;
+let withKeepers = 0, withTeammates = 0;
+const seasonYears = new Set();
+function checkField(night, row, label) {
+  assert.equal(night.year, row.year, label);
+  const { team, total, keepers, seasonRow } = ballotField(night, row);
+  assert.equal(seasonRow, row, label);
+  const ownClub = night.nominees.filter(n => n.club === row.club);
+  assert.deepEqual(team, ownClub, label + ' shortlist club');
+  assert.deepEqual(keepers, night.nominees.filter(n => n.position === 'GK'), label + ' goalkeepers');
+  assert.equal(total, ownClub.reduce((sum, n) => sum + n.points, 0), label + ' shortlist club points');
+  return { keepers: keepers.map(n => [n.name, n.points, n.rolePoints, n.performance]), total,
+    team: team.map(n => [n.name, n.isPlayer, n.points]) };
+}
 const panels = [
   ['Real Madrid', 2023],
   ['Liverpool', 2003],
@@ -21,6 +34,12 @@ const panels = [
   ['Flamengo', 2023],
   ['Celtic', 2023],
   ['Everton', 2023],
+];
+// Add one ballot year from the missing half-decade pools, plus the real
+// cancellation year and the transition to the summer 2025 tournament.
+const historyPanels = [
+  ['Liverpool', 1993], ['Real Madrid', 1997], ['Liverpool', 2007],
+  ['Real Madrid', 2018], ['Liverpool', 2019], ['Chelsea', 2023], ['Liverpool', 2024],
 ];
 const positions = ['ST', 'LW', 'RW', 'CAM', 'CM', 'CDM', 'LB', 'RB', 'CB', 'GK'];
 const savedRandom = Math.random;
@@ -81,6 +100,12 @@ function reviewBallot(night, label) {
   if (leadsWeighted) assert.equal(night.playerRank, 1, label + ' better performance and honours lost');
   if (night.playerRank !== 1 && beatsWinnerCounts) {
     assert(leader.honours > own.honours || leader.performance > own.performance || leader.raw === own.raw, label);
+  }
+  if (night.playerRank === 4 && beatsWinnerCounts) {
+    const finalists = night.nominees.slice(0, 4).map(p => ({
+      position: p.position, goals: p.goals, assists: p.assists, trophies: p.trophies, stats: p.performance, role: p.rolePoints, points: p.points,
+    }));
+    console.log('Fourth vs first', JSON.stringify({ label, year: night.year, finalists }));
   }
   reviews.push({ label, rank: night.playerRank, leadsAll, beatsWinnerCounts, leadsWeighted, own, leader, awarded });
 }
@@ -162,6 +187,11 @@ function sample(clubName, year) {
         assert.deepEqual(history.vote, recorded.vote, label);
         assert.equal(history.playerPoints, recorded.playerPoints, label);
         assert.equal(history.playerRank, recorded.playerRank, label);
+        const stats = checkField(recorded, saved.seasons.at(-1), label);
+        assert.deepEqual(checkField(history, resumed.seasons.at(-1), label), stats, label + ' shortlist after reload');
+        seasonYears.add(recorded.year);
+        if (stats.keepers.length) withKeepers++;
+        if (stats.team.some(([, player]) => !player)) withTeammates++;
         const chase = ballotAmbition({ ...resumed, phase: 'playing' });
         const goal = place && place <= 3 ? 1 : 3;
         assert.equal(chase?.place, goal, label + ' wrong target rank');
@@ -182,15 +212,25 @@ function sample(clubName, year) {
 }
 
 try {
-  const samples = (process.argv.includes('--extended') ? panels : panels.slice(0, 1))
+  const historical = process.argv.includes('--eras');
+  const samples = (historical ? [...panels, ...historyPanels] : process.argv.includes('--extended') ? panels : panels.slice(0, 1))
     .map(([name, year]) => sample(name, year));
   assert.ok(samples[0].outright > 0, 'Season grid must include at least one clear leader');
   assert.ok(samples[0].results.some(row => row.wins < 12), 'Season grid must include losses too');
+  if (historical) {
+    assert.ok(withKeepers && withTeammates);
+    for (const year of [1994, 1998, 2004, 2008, 2014, 2019, 2020, 2024, 2025]) assert.ok(seasonYears.has(year), 'Missing ballot ' + year);
+  }
+  console.log('Saved shortlist checks', { years: [...seasonYears], withKeepers, withTeammates });
   console.table(samples[0].results);
   console.table(samples.map(({ results, ...summary }) => summary));
   const fourth = reviews.filter(r => r.rank === 4);
   const leaders = reviews.filter(r => r.leadsAll);
   const countLosses = reviews.filter(r => r.rank !== 1 && r.beatsWinnerCounts);
+  if (historical) {
+    assert.ok(leaders.length && fourth.some(r => r.beatsWinnerCounts), 'Check both outcomes of the player report');
+    for (const r of leaders) assert.equal(r.rank, 1, r.label + ' lost despite leading every finalist in all three counts');
+  }
   console.log('Ballot audit ' + JSON.stringify({ eligible: reviews.length, fourth: fourth.length,
     aheadOnBothWeightedComponents: reviews.filter(r => r.leadsWeighted).length,
     ledAllThreeCountsAcrossFinalists: leaders.length, lostDespiteLeadingAllThreeCounts: leaders.filter(r => r.rank !== 1).length,

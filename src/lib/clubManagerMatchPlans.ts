@@ -3,7 +3,7 @@ import type { CareerState } from '@/lib/clubManager';
 import { matchPlansOf, withPlan } from '@/lib/clubManagerMatchPlansCore';
 export {
   MATCH_PLAN_LIMIT, MATCH_PLAN_NAME_LIMIT, matchPlansOf, canEditMatchPlans,
-  saveMatchPlan, applyMatchPlan, deleteMatchPlan,
+  saveMatchPlan, renameMatchPlan, applyMatchPlan, deleteMatchPlan,
 } from '@/lib/clubManagerMatchPlansCore';
 export type { SavedMatchPlanV1, SavedMatchPlanV2, SavedMatchPlan } from '@/lib/clubManagerMatchPlansCore';
 

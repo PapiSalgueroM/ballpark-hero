@@ -36,9 +36,14 @@ beforeEach(() => {
 });
 
 describe('the Dugout step', () => {
-  it('starts with No sacking off and Skip hands nothing on', () => {
-    const onConfirm = vi.fn();
+  // Mount the full picker once per case before exercising the controls.
+  let onConfirm: ReturnType<typeof vi.fn>;
+  beforeEach(() => {
+    onConfirm = vi.fn();
     render(<ManagerForm clubName="Test FC" defaultNation="England" onBack={() => {}} onConfirm={onConfirm} />);
+  });
+
+  it('starts with No sacking off and Skip hands nothing on', () => {
     expect(screen.getByText('⚙️ Career options')).toBeTruthy();
     const sw = screen.getByRole('switch');
     expect(sw.getAttribute('aria-checked')).toBe('false');
@@ -47,8 +52,6 @@ describe('the Dugout step', () => {
   });
 
   it('the switch rides on both buttons', () => {
-    const onConfirm = vi.fn();
-    render(<ManagerForm clubName="Test FC" defaultNation="England" onBack={() => {}} onConfirm={onConfirm} />);
     fireEvent.click(screen.getByRole('switch'));
     expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('true');
     fireEvent.click(screen.getByText('Skip: just manage'));

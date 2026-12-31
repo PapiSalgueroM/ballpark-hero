@@ -5,6 +5,7 @@ import {
 } from '@/lib/clubManager';
 import { entryDatesOf } from '@/lib/clubManagerCalendar';
 import { keyedRng } from '@/lib/keyedRng';
+import originalCity from './fixtures/clubManagerCity4b66afb8d.json?raw';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -115,7 +116,12 @@ function stepCity(career: CareerState) {
 }
 
 function cityAt(week: number) {
-  let career = withCityRolls(12207, () => startCareer('Manchester City')).result;
+  // The original age data yields the Dortmund night and is captured with no
+  // edits by scripts/qa/clubManagerFitnessHistory.mjs. Keep every step and
+  // assertion against it. The current roster has its own comparison below.
+  let career = loadCareer(originalCity)!;
+  expect(career.worldSeed).toBe(3179626790);
+  expect(career.worldComps!.ucl!.seed).toBe(2349677659);
   for (let index = 0; index < week; index++) {
     career = stepCity(career).result.state;
     expect(career.week).toBe(index + 1);
@@ -126,6 +132,44 @@ function cityAt(week: number) {
 const cityKeeperId = 'p-gianluigi-donnarumma';
 const cityKeeper = (career: CareerState) => career.squad.find(player => player.id === cityKeeperId)!;
 const freshSave = (career: CareerState) => loadCareer(JSON.stringify(career))!;
+
+it('keeps recovery, wages and match costs on the current Manchester City draw against Lille', () => {
+  const fresh = withCityRolls(12207, () => startCareer('Manchester City'));
+  let city = fresh.result;
+  expect(fresh.draws).toBe(780);
+  expect(city.worldSeed).toBe(1165368292);
+  expect(city.worldComps!.ucl!.seed).toBe(2412328432);
+  for (const [draws, fitness] of [[1334, 77], [1165, 71], [1292, 64]]) {
+    const tick = stepCity(city);
+    expect(tick.draws).toBe(draws);
+    city = tick.result.state;
+    expect(cityKeeper(city).fitness).toBe(fitness);
+  }
+  expect(fixtureFor(city, city.calendar[3])).toMatchObject({ opponent: 'Lille', competition: 'uclGroup' });
+  const light = freshSave(setShortTurnaroundRecovery(city, true));
+  expect(starterFitnessPreview(light).forecast).toMatchObject({
+    days: 4, carrierCount: 1, usesShortTurnaround: true, opponent: 'Manchester United',
+  });
+  for (const [input, nightFitness, beforeDerby] of [[city, 47, 71], [light, 50, 81]] as const) {
+    const night = stepCity(input);
+    expect(night.draws).toBe(266);
+    expect(night.result.report).toMatchObject({ home: 'Lille', away: 'Manchester City', homeGoals: 3, awayGoals: 1 });
+    expect(cityKeeper(night.result.state).fitness).toBe(nightFitness);
+    expect(night.result.state.books!.season.playerWages).toBe(city.books!.season.playerWages);
+    const between = stepCity(freshSave(night.result.state));
+    expect(between.draws).toBe(0);
+    expect(between.result.report).toBeUndefined();
+    const next = between.result.state;
+    expect(cityKeeper(next).fitness).toBe(beforeDerby);
+    expect(nextFixture(next)).toMatchObject({ opponent: 'Manchester United' });
+    expect(next.books!.season.weeks).toBe(city.books!.season.weeks + 1);
+    if (input === light) {
+      expect(lastShortTurnaroundRecovery(next)).toMatchObject({ fromOpponent: 'Lille', opponent: 'Manchester United', days: 4, active: false });
+    } else {
+      expect(lastShortTurnaroundRecovery(next)).toBeNull();
+    }
+  }
+});
 
 function withoutMessageIds(career: CareerState) {
   return { ...career, inbox: career.inbox?.map(({ id: _id, ...message }) => message) };

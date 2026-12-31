@@ -569,6 +569,9 @@ export interface IntlTournament {
   qualifying: QualifyingCampaign;
   qualified: boolean;
   squad: SquadCall | null;
+  /** The earlier friendly and qualifier selection, kept on the pending player
+      card until the tournament is dismissed. Older saves have no snapshot. */
+  provisional?: { v: 1; year: number; nation: string; position: string; selection: SquadCall };
   /** My nation's group table, empty when they are not there. */
   groupTable: IntlTableRow[];
   /* Round 257, owner report: "U should show the group stage table not the

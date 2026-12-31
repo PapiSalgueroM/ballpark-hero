@@ -19,6 +19,13 @@ export function playedSeasonEdits(relative, source, edits) {
   const rating = 'fx.ratingDelta + soccerMoraleRating(moraleAtPress(state))';
   return edits.map(row => {
     const { from, to } = row;
+    // Cup replays preserve the original season line for the discarded coin
+    // draws. Match only those eight exact inputs. The inverse still restores
+    // the original award tests and checks each source block exactly once.
+    if (source.includes('const legacyLine = { goals: season.goals, apps: season.apps, cleanSheets: season.cleanSheets, rating: season.rating };')
+      && /^awards-engine-(?:[6-9]|1[0-3])$/.test(row.name)) {
+      return { ...row, from: from.replace(/\bseason\.(goals|rating|cleanSheets|apps)\b/g, 'legacyLine.$1') };
+    }
     switch (row.name) {
       case 'awards-engine-2':
         return { ...row, from: from.replace('import { soccerAwardWon,', ballot + 'import { soccerAwardWon, soccerField,'),
@@ -42,9 +49,17 @@ export function playedSeasonEdits(relative, source, edits) {
         return { ...row, from: from.slice(from.indexOf('  MORALE_AT_PRESS.set')), to: to.slice(to.indexOf('  prepareLeagueWorld')) };
       case 'engine-1':
         return development ? { ...row, from: from.replace('/* Round 1334:', milestone + '/* Round 1334:'), to: to + milestone } : row;
-      case 'engine-2':
-        return agent ? { ...row, from: from.replace('"pundit_season", "owner_season"', '"pundit_season", "agent_season", "owner_season"')
-          .replace('s.punditState || s.ownerState', 's.punditState || s.agentState || s.ownerState') } : row;
+      case 'engine-2': {
+        if (!agent) return row;
+        let retirement = from.replace('"pundit_season", "owner_season"', '"pundit_season", "agent_season", "owner_season"')
+          .replace('s.punditState || s.ownerState', 's.punditState || s.agentState || s.ownerState');
+        if (source.includes('recogniseBallonDorRecord(s.seasons, s.legacy)')) {
+          retirement = retirement.replace('  if (s.retired && s.phase === "retirement_ceremony" && !s.legacy) s.legacy = calculateLegacy(s);',
+            '  if (s.retired && s.legacy) s.legacy = recogniseBallonDorRecord(s.seasons, s.legacy);\n' +
+            '  else if (s.retired && s.phase === "retirement_ceremony") s.legacy = calculateLegacy(s);');
+        }
+        return { ...row, from: retirement };
+      }
       case 'engine-3':
         return { ...row, from: '  reconcileRetirement(s);\n  if (s.careerProjects !== undefined) {', to: '  if (s.careerProjects !== undefined) {' };
       default: return row;

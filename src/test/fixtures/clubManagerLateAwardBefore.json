@@ -1,0 +1,95 @@
+[
+  {
+    "match": 1,
+    "seed": 10321,
+    "frames": [
+      {
+        "ms": 7840,
+        "stage": "first",
+        "motion": "goal",
+        "phase": "net",
+        "card": "checking",
+        "cardText": "VAR: checking for a penaltyNicolas Jackson, Aston Villa, 45+4'Play waits for the decision.",
+        "score": "3 - 0"
+      },
+      {
+        "ms": 9152,
+        "stage": "first",
+        "motion": "goal",
+        "phase": "net",
+        "card": "decided",
+        "cardText": "VAR: penalty awardedNicolas Jackson, Aston Villa, 45+4'Penalty to Aston Villa.",
+        "score": "3 - 0"
+      },
+      {
+        "ms": 10352,
+        "stage": "first",
+        "motion": "goal",
+        "phase": "net",
+        "card": null,
+        "cardText": "",
+        "score": "3 - 1"
+      },
+      {
+        "ms": 10448,
+        "stage": "first",
+        "motion": "goal",
+        "phase": "net",
+        "card": null,
+        "cardText": "",
+        "score": "4 - 1"
+      },
+      {
+        "ms": 12288,
+        "stage": "interval",
+        "motion": null,
+        "phase": null,
+        "card": null,
+        "cardText": "",
+        "score": "4 - 1"
+      }
+    ]
+  },
+  {
+    "match": 1,
+    "seed": 21215,
+    "frames": [
+      {
+        "ms": 5792,
+        "stage": "first",
+        "motion": "save",
+        "phase": "caught",
+        "card": "checking",
+        "cardText": "VAR: checking for a penaltyNicolas Jackson, Aston Villa, 45+4'Play waits for the decision.",
+        "score": "3 - 0"
+      },
+      {
+        "ms": 7104,
+        "stage": "first",
+        "motion": "save",
+        "phase": "caught",
+        "card": "decided",
+        "cardText": "VAR: penalty awardedNicolas Jackson, Aston Villa, 45+4'Penalty to Aston Villa.",
+        "score": "3 - 0"
+      },
+      {
+        "ms": 8304,
+        "stage": "first",
+        "motion": "goal",
+        "phase": "plant",
+        "card": null,
+        "cardText": "",
+        "score": "3 - 0"
+      },
+      {
+        "ms": 8400,
+        "stage": "interval",
+        "motion": null,
+        "phase": null,
+        "card": null,
+        "cardText": "",
+        "score": "3 - 1"
+      }
+    ]
+  }
+]

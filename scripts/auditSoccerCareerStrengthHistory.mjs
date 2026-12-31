@@ -13,6 +13,7 @@ import { build } from 'esbuild';
 const { values } = parseArgs({ options: {
   careers: { type: 'string', default: '150' },
   offset: { type: 'string', default: '0' },
+  clock: { type: 'boolean' },
   control: { type: 'string' },
 } });
 const careers = Number(values.careers);
@@ -31,7 +32,7 @@ try {
   await build({
     stdin: { contents: [
       'export * from "./src/lib/soccerCareerPremierStrength";',
-      'export { playedPremierMatchClock } from "./src/lib/soccerCareerPremierMatchClock";',
+      'export { PREMIER_CLOCK_V2, playedPremierMatchClock } from "./src/lib/soccerCareerPremierMatchClock";',
       'export { keyedRng } from "./src/lib/keyedRng";',
       'export { PREMIER_FIXTURES_2026 } from "./src/data/clubManagerPremierFixtures2026";',
       'export { PROMOTED_TO_PREMIER_2026 } from "./src/data/soccerCareerPremierStrengthSeasons";',
@@ -108,7 +109,7 @@ try {
           const key = `${edition}|week|${week}|${index}`;
           const rates = game.premierMatchRates(strength, home, away);
           const { score: [hg, ag] } = game.playedPremierMatchClock(0, 0,
-            game.keyedRng(key), game.keyedRng(key + '|minutes'), rates);
+            game.keyedRng(key), game.keyedRng(key + '|minutes'), rates, values.clock ? game.PREMIER_CLOCK_V2 : undefined);
           goalsFor[home] += hg;
           goalsFor[away] += ag;
           goalsAgainst[home] += ag;

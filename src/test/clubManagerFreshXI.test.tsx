@@ -95,6 +95,49 @@ async function mountTactics(c: CareerState, E: Engine) {
 }
 
 describe('Club Manager fresh XI', () => {
+  it.each(['Auto Pick', 'Fresh XI'])('reserves a two-sided winger for the open flank via %s', async action => {
+    const { E, c, player, formation } = await fixture();
+    c.squad[8] = { ...player('p8', 'RW', 94), verifiedPositions: ['LW'] };
+    c.squad[10] = player('p10', 'RM', 89, 79);
+    c.squad.push(player('fit-wide', 'RM', 81, 80),
+      { ...player('injured-wide', 'LW', 98), injuryWeeks: 2 },
+      { ...player('banned-wide', 'LW', 97), suspendedMatches: 1 });
+    // Both old orders spend the only left winger on the right.
+    const legacy = E.autoPickXI(c.squad, formation, action === 'Fresh XI');
+    expect(legacy[8]).toBe('p8');
+    const f = await mountTactics(c, E);
+    const before = copy(f.read().career!), at = draws.length;
+    fireEvent.click(f.picking.getByRole('button', { name: action }));
+    const expected = action === 'Fresh XI'
+      ? [...ROTATED.slice(0, 8), 'fit-wide', 'p9', 'p8']
+      : [...ORDINARY.slice(0, 8), 'p10', 'p9', 'p8'];
+    await waitFor(() => expect(f.read().career!.xiIds).toEqual(expected));
+    await waitFor(() => expect(JSON.parse(localStorage.getItem(E.SAVE_KEY)!).xiIds).toEqual(expected));
+    expect({ ...copy(f.read().career!), xiIds: before.xiIds }).toStrictEqual(before);
+    expect(draws.length).toBe(at);
+    expect(E.loadCareer()!.xiIds).toEqual(expected);
+    f.view.unmount();
+  });
+
+  it('can free a specialist through two reassignments and leaves emergency cover alone', async () => {
+    const { E, player, formation } = await fixture();
+    const front = { ...formation, slots: formation.slots.slice(8) };
+    const flexible = [
+      { ...player('either-wing', 'RW', 96), secondaryPositions: ['LW' as const] },
+      { ...player('either-role', 'CF', 92), verifiedPositions: ['RM' as const] },
+      player('nine', 'ST', 80),
+    ];
+    const before = JSON.stringify(flexible);
+    for (const fresh of [true, false]) {
+      expect(E.pickTacticsXI(flexible, front, fresh)).toEqual(['either-role', 'nine', 'either-wing']);
+      const unavailable = flexible.map(p => p.name === flexible[2].name ? { ...p, suspendedMatches: 1 } : p);
+      expect(E.pickTacticsXI(unavailable, front, fresh)).toEqual(E.autoPickXI(unavailable, front, fresh));
+      const emergency = [player('cb', 'CB'), ...unavailable];
+      expect(E.pickTacticsXI(emergency, front, fresh)).toEqual(E.autoPickXI(emergency, front, fresh));
+    }
+    expect(JSON.stringify(flexible)).toBe(before);
+  });
+
   it('prefers available same-side fullbacks to centre-backs at right-back and left-back', async () => {
     const { E, player, formation } = await fixture();
     const backs = { ...formation, slots: formation.slots.slice(1, 5) };

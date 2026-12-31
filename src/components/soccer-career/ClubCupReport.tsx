@@ -1,4 +1,10 @@
 import { Fragment } from 'react';
+import { EuropeanPointsCard } from '@/components/soccer/EuropeanPointsCard';
+import { isLisbonRound } from '@/lib/uclTieRule';
+import { playerClubPoints } from '@/lib/soccerEuropeanPoints';
+import { LeaguePathCard } from '@/components/soccer/LeaguePathCard';
+import { matchesFrenchEntry, savedClubCampaign } from '@/lib/soccerSeasonCompetitions';
+import { leaguePathView, validLeaguePath } from '@/lib/soccerEuropeanQualifying';
 import type { CareerState, UCLResult } from '@/lib/soccerCareerEngine';
 import { isFirstStageResult, type FirstStageStage } from '@/lib/soccerCareerContinental';
 import { clubCupEntry, entryReason } from '@/lib/soccerCareerCupEntry';
@@ -88,9 +94,25 @@ export function ClubCupReport({ career }: { career: CareerState }) {
   const row = career.seasons.find(s => s.year === latest?.seasonYear && s.club === latest?.club);
   const run = row?.clubCupRun ?? latest;
   if (!run) return null;
+  const path = run.qualifying;
+  if (path?.frenchThird !== undefined || path?.frenchDirect !== undefined || (path && run.seasonYear && run.seasonYear >= 2024)) {
+    if (!row || !matchesFrenchEntry(career, row, path) || run.cup !== 'ucl'
+      || leaguePathView(path, true).through !== run.qualified || (run.qualified && !savedClubCampaign(career, row))) return null;
+  }
+  const qualifying = validLeaguePath(path) && path.club === run.club && path.year === run.seasonYear
+    ? <LeaguePathCard path={path} completed /> : null;
+  if (run.qualified === false && qualifying) return qualifying;
   if (run.qualified === false && row && row === lastSeason && row.type === 'playing' && row.clubCountry) {
     const club = { name: row.club, tier: row.clubTier, country: row.clubCountry, league: row.leagueWorld?.league ?? '' };
-    const entry = clubCupEntry({ seasons: career.seasons.slice(0, -1), lastUCLResult: null }, row.year, club);
+    const entry = clubCupEntry({
+      seasons: career.seasons.slice(0, -1), lastUCLResult: null, europeanAccess: career.europeanAccess,
+      germanOpeningEntry: career.germanOpeningEntry, germanOpeningFrom: career.germanOpeningFrom,
+      historicalBundesliga: career.historicalBundesliga, playerName: career.playerName,
+      ...(career.frenchOpeningEntry === 1 && { historicalLigue1: career.historicalLigue1,
+        frenchAcademyYear: career.frenchAcademyYear, frenchOpeningEntry: career.frenchOpeningEntry,
+        frenchGroupPots: career.frenchGroupPots, frenchFourthEntry: career.frenchFourthEntry }),
+      historicalSerieA: career.historicalSerieA, italianAcademyYear: career.italianAcademyYear,
+    }, row.year, club);
     return <section aria-label="Continental cup result" className="space-y-1 rounded-xl border border-border bg-card p-4 text-xs">
       <h3 className="font-bold">{entry.competition ?? 'Continental cup'} · {seasonLabel(row.year)}</h3>
       <p>{row.club} did not enter.</p>
@@ -105,9 +127,11 @@ export function ClubCupReport({ career }: { career: CareerState }) {
   }
   // The first stage carries the original team even on some undated saves.
   const club = (typeof run.club === 'string' && run.club.trim()) || run.firstStage?.stages[0]?.myRow.club || 'Your club';
+  const points = career.europeanAccess ? playerClubPoints(run) : null;
   const date = Number.isSafeInteger(run.seasonYear) ? seasonLabel(run.seasonYear!) : 'Season unrecorded';
   return (
     <div role="region" aria-label="Continental cup result" className="bg-card border border-border rounded-xl p-4 space-y-2 [overflow-wrap:anywhere]">
+      {qualifying}
       <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">⭐ {run.competition ?? "Champions League"}</span>
       <p className="text-xs font-semibold">{club} · {date}</p>
       {row && row !== lastSeason && <p className="text-xs text-muted-foreground">Previous campaign{lastSeason?.injurySevere ? ' · Injury cut short your latest season.' : ''}</p>}
@@ -115,18 +139,25 @@ export function ClubCupReport({ career }: { career: CareerState }) {
         {run.result === "Winner" ? "🏆 WINNER!" : cupResultLabel(run.result)}
         {run.isTopScorer === true && " · 👟 Top Scorer"}
       </div>
+      {points && <EuropeanPointsCard rows={[points]} club={club} />}
       {run.firstStage?.stages.map((stage, i) => <FirstStageBlock key={i} stage={stage} />)}
+      {career.europeanKnockoutRules === 1 && run.cup === 'ucl' && run.seasonYear === 2019
+        && run.matches.some(m => m.round === 'QF') && <p className="text-xs text-muted-foreground">
+          From the quarters on, it’s one match in Lisbon. No home advantage and no return leg.
+        </p>}
       {run.firstStage && run.matches.length > 0 && (
         <div className="text-[10px] uppercase tracking-wider text-muted-foreground pt-1">Knockouts</div>
       )}
       <div className="space-y-1">
         {run.matches.map((m, i) => {
           const twoLegged = m.leg === 2 && m.aggFor !== undefined && m.aggAgainst !== undefined;
-          const detail = m.decidedBy === 'awayGoals' ? (m.afterExtraTime ? 'settled on away goals after extra time' : 'settled on away goals')
+          const detail = m.returnCancelled ? 'through after the suspension on 28 Feb. No return leg.'
+            : m.decidedBy === 'awayGoals' ? (m.afterExtraTime ? 'settled on away goals after extra time' : 'settled on away goals')
             : m.decidedBy === 'extraTime' ? 'settled in extra time'
               : m.decidedBy === 'penalties' && m.pensFor !== undefined && m.pensAgainst !== undefined
                 ? m.pensFor + '-' + m.pensAgainst + ' on penalties' : '';
-          const neutral = m.round === 'Final' && m.leg === 1 && m.decidedBy !== undefined;
+          const neutral = m.leg === 1 && m.decidedBy !== undefined && (m.round === 'Final'
+            || (run.cup === 'ucl' && isLisbonRound(career.europeanKnockoutRules, run.seasonYear!, m.round)));
           return (
             <Fragment key={i}>
               <div className="flex items-center justify-between gap-1 text-xs bg-muted/20 rounded-lg px-2 py-1.5">

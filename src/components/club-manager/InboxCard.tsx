@@ -1,4 +1,6 @@
 import { cn } from '@/lib/utils';
+import { germanOfferRecord } from '@/lib/clubManagerGermanAppointment';
+import { GermanJobPreview } from './GermanJobPreview';
 import { MessageSquare } from 'lucide-react';
 import { promotionAppointmentHeld } from '@/lib/clubManager';
 import type { CareerState } from '@/lib/clubManager';
@@ -22,6 +24,9 @@ interface InboxCardProps {
 /** Round 73: player DMs. Start-me demands, exit threats, and pure chaos. */
 export function InboxCard({ career, onAnswer }: InboxCardProps) {
   const inbox = career.inbox ?? [];
+  const offer = career.jobHunt?.open;
+  const record = offer?.status === 'accepted' && !promotionAppointmentHeld(career)
+    ? germanOfferRecord(career, offer.club) : undefined;
   /* Round 979: the decisions desk, appeals and situations, answered through
      the same onAnswer the messages use (answerMessage routes 'desk-' ids). */
   const desk = deskOf(career);
@@ -211,9 +216,11 @@ export function InboxCard({ career, onAnswer }: InboxCardProps) {
               <span className="mr-1">{KIND_ICON[m.kind] ?? '📩'}</span>
               {m.text}
             </p>
+            {offer && !m.resolved && m.options.some(o => o.effect === 'joinNow')
+              && <GermanJobPreview record={record} club={offer.club} />}
             {!m.resolved && m.options.length > 0 && (
               <div className="flex flex-wrap gap-1.5 mt-2">
-                {m.options.map((o, i) => (promotionAppointmentHeld(career) && o.effect === 'joinNow' ? null : (
+                {m.options.map((o, i) => ((promotionAppointmentHeld(career) || record === null) && o.effect === 'joinNow' ? null : (
                   <button
                     key={i}
                     onClick={() => { setAnswerRequest(m.id); onAnswer(m.id, i); }}

@@ -66,16 +66,20 @@ function expectPromotion(done: CareerState, winner: string, change: 'up' | 'reta
   expect(next.frenchPlayoffs).toBeUndefined();
 }
 
+// No assertion inspects the RNG call log. Keep the exact stream
+// without retaining every draw made by every club for the season.
+const originalRandom = Math.random;
 beforeEach(async () => {
   localStorage.clear();
   saveFence.release(SAVE_KEY);
   registerLeagueOverrides(null);
   registerCustomClub(null);
-  vi.spyOn(Math, 'random').mockImplementation(mulberry32(1087));
+  Math.random = mulberry32(1087);
   await ensureRealLeagueFixtures('ligue2-2026-27-v1');
 });
 
 afterEach(() => {
+  Math.random = originalRandom;
   saveFence.release(SAVE_KEY);
   registerLeagueOverrides(null);
   registerCustomClub(null);
@@ -117,10 +121,10 @@ describe('Ligue 1 and Ligue 2 promotion playoff', () => {
   it('keeps the final regular match and world on their existing random draws while the AI settles the ladder', () => {
     const regular = beforeLastLeague('PSG', {});
     regular.table = ranked(regular.leagueClubs, ['PSG'], 1, 33);
-    vi.mocked(Math.random).mockImplementation(mulberry32(3521));
+    Math.random = mulberry32(3521);
     const old = playNextEntry(regular, QUICK);
     const nextDraw = Math.random();
-    vi.mocked(Math.random).mockImplementation(mulberry32(3521));
+    Math.random = mulberry32(3521);
     const added = playNextEntry({ ...regular, frenchPlayoffRules: true }, QUICK);
     expect(Math.random()).toBe(nextDraw);
     expect(added.state.table).toEqual(old.state.table);
@@ -130,7 +134,7 @@ describe('Ligue 1 and Ligue 2 promotion playoff', () => {
   });
 
   it('sends a level Ligue 2 opening round directly to penalties and skips later manager fixtures after elimination', () => {
-    vi.mocked(Math.random).mockImplementation(mulberry32(19));
+    Math.random = mulberry32(19);
     const regular = playNextEntry(beforeLastLeague('Rodez'), QUICK).state;
     const dates = dateOfEntries(2026, regular.calendar).slice(-5).map(dateKey);
     expect(dates.every((date, index) => index === 0 || date > dates[index - 1])).toBe(true);
@@ -180,7 +184,7 @@ describe('Ligue 1 and Ligue 2 promotion playoff', () => {
   });
 
   it('retains Ligue 1 16th through extra time and penalties despite unequal away-goal counts', () => {
-    vi.mocked(Math.random).mockImplementation(mulberry32(27));
+    Math.random = mulberry32(27);
     const regular = playNextEntry(beforeLastLeague(TOP), QUICK).state;
     const first = resumeMatch(playNextEntry(regular).state);
     const second = playNextEntry(first.state, QUICK);

@@ -1,9 +1,11 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
+import { activeWarmups, warmupRemaining, WARMUP_LIMIT, WARMUP_MINUTES, WARMUP_SAVING } from '@/lib/clubManagerTouchline';
+import { DoubleSubPlanner } from './DoubleSubPlanner';
 import { Pause, Play, FastForward, Users, ArrowLeft, ArrowLeftRight, Gauge, X } from 'lucide-react';
 import {
   FORMATIONS, MENTALITIES, slotPosition, pitchLineOf, resolveXI, extraTimeCall,
-  liveStatsAt, myOnPitchAt, oppOnPitchAt, benchFor, changeRoom, liveGoneIds, savedLiveMinutePlus, dismissalTrigger, fitnessBenchTrigger, lateEqualizerTrigger,
+  modernFaCupMatch, emergencyKeeperOptions, matchCaptainAt, matchKeeperAt, liveStatsAt, myOnPitchAt, oppOnPitchAt, benchFor, changeRoom, liveGoneIds, savedLiveMinutePlus, dismissalTrigger, fitnessBenchTrigger, lateEqualizerTrigger,
 } from '@/lib/clubManager';
 import { liveFeed, liveShapeAt, squadNumbers } from '@/lib/clubManagerLivePresentation';
 import { validShirtNumber } from '@/lib/clubManagerShirtNumbers';
@@ -37,8 +39,10 @@ import type { GoalMarks } from '@/lib/clubManagerScorerLine';
 import { cmVarEventWaiting, cmVarPlayWaiting, cmVarCanAnnounce, cmVarPlayedReviewIds, cmVarLabel, cmVarKindsOf } from '@/lib/clubManagerVar';
 import { readCustomShape, type CustomShapePoint } from '@/lib/clubManagerPositions';
 import { ClubManagerVarReview } from '@/components/club-manager/ClubManagerVarReview';
+import { OpponentShape, recordedShape } from './OpponentShape';
 import { inFixtureOrder, mineFirstOfReport, myClubFirst, pitchInitials, pitchName } from '@/lib/cmMatchDisplay';
 import { LiveTacticsPanel } from '@/components/club-manager/LiveTacticsPanel';
+import { MarkingReview } from './MarkingReview';
 import { FlankPlayReview } from '@/components/club-manager/FlankPlayReview';
 import { ReturnPressReview } from '@/components/club-manager/ReturnPressReview';
 import { PhaseShapeReview } from '@/components/club-manager/PhaseShapeReview';
@@ -118,7 +122,7 @@ interface Man {
   /** Mine only. */
   id?: string;
   side: Side;
-  /** Theirs only: a man the game made up, tagged the way the ratings sheet tags him. */
+  /** A man the game made up, tagged the way the ratings sheet tags him. */
   gen?: boolean;
 }
 /** A run of banner or event line text; `gen` hangs the MADE UP tag after it. */
@@ -222,7 +226,6 @@ const ordinal = (n: number) => `${n}${n % 10 === 1 && n % 100 !== 11 ? 'st' : n 
 /** The shape a nameless opposition lines up in: 4-4-2. */
 const DEFAULT_OPP_FORMATION = 1;
 
-const lastName = (n: string) => n.replace(' (Youth)', '').split(' ').slice(-1)[0];
 
 /* Round 1568 (closing check): while the stage is up, Tab and Shift+Tab go round the stage and whatever is drawn
    over it, and never reach the page under it. Before this, two Shift+Tab presses from Back put the focus on the
@@ -328,18 +331,22 @@ function menAt(career: CareerState, live: LiveMatch | null, report: MatchWeekRep
       if (!slot || goneIds.has(id)) return;
       const p = career.squad.find(q => q.id === id);
       const number = numbers.get(id) ?? i + 1;
-      mine.push({ key: `m${i}`, slot, ...(customShape ? { base: customShape.points[i] } : {}), label: p ? pitchName(p.name) : slot.label, name: p?.name, number, assignedNumber: p?.shirtNumber === number ? number : undefined, id, side: 'me' });
+      mine.push({ key: `m${i}`, slot, ...(customShape ? { base: customShape.points[i] } : {}), label: p ? pitchName(p.name) : slot.label, name: p?.name, number, gen: p?.generated, assignedNumber: p?.shirtNumber === number ? number : undefined, id, side: 'me' });
     });
     const oppFormation = FORMATIONS[live.oppFormationIndex ?? DEFAULT_OPP_FORMATION] ?? FORMATIONS[DEFAULT_OPP_FORMATION];
     if (live.oppXi) {
-      const on = oppOnPitchAt(live, minute);
-      const sentOff = new Set<string>();
-      for (const c of [...(live.h1OppCards ?? []), ...(live.h2OppCards ?? [])]) if (c.kind === 'red' && gone(c)) sentOff.add(c.name);
+      // The engine's regular-minute check looks strictly before the current
+      // minute. In added time the minute stays fixed, so read only the changes
+      // already shown on the board, including the one at this exact plus.
+      const on = plus && plus > 0
+        ? oppOnPitchAt({ oppXi: live.oppXi, oppBench: live.oppBench, oppSubs: live.oppSubs?.filter(gone) }, minute + 1)
+        : oppOnPitchAt(live, minute);
+      const sentOff = [...(live.h1OppCards ?? []), ...(live.h2OppCards ?? [])].filter(c => c.kind === 'red' && gone(c));
       on.forEach((p, i) => {
         const slot = oppFormation.slots[i];
-        if (!slot || sentOff.has(p.n)) return;
-        const started = live.oppXi?.[i]?.n === p.n;
-        const benchIdx = (live.oppBench ?? []).findIndex(b => b.n === p.n);
+        if (!slot || sentOff.some(c => p.key && c.id ? p.key === c.id : p.n === c.name)) return;
+        const started = live.oppXi?.[i] === p;
+        const benchIdx = (live.oppBench ?? []).indexOf(p);
         theirs.push({ key: `o${i}`, slot, label: pitchName(p.n), name: p.n, number: started ? i + 1 : 12 + Math.max(0, benchIdx), side: 'opp', gen: p.g });
       });
     } else {
@@ -347,17 +354,28 @@ function menAt(career: CareerState, live: LiveMatch | null, report: MatchWeekRep
     }
     return { mine, theirs };
   }
-  /* A finished match drawn on its own: the report's elevens, nobody removed. */
+  /* A finished match reopened without the live match. */
   const xi = resolveXI(career);
   myFormation.slots.forEach((slot, i) => {
     const p = xi[i];
-    mine.push({ key: `m${i}`, slot, label: p ? pitchName(p.name) : slot.label, name: p?.name, number: i + 1, id: p?.id, side: 'me' });
+    mine.push({ key: `m${i}`, slot, label: p ? pitchName(p.name) : slot.label, name: p?.name, gen: p?.generated, number: i + 1, id: p?.id, side: 'me' });
   });
   const d = report?.detail;
   const oppFormation = FORMATIONS[d?.oppFormationIndex ?? DEFAULT_OPP_FORMATION] ?? FORMATIONS[DEFAULT_OPP_FORMATION];
-  oppFormation.slots.forEach((slot, i) => {
-    const p = d?.oppXi?.[i];
-    theirs.push({ key: `o${i}`, slot, label: p ? pitchName(p.n) : slot.label, name: p?.n, number: i + 1, side: 'opp', gen: p?.g });
+  // Reports keep the starters and changes, but not the bench. Replay only
+  // recorded names, including changes in added time. Never fill gaps with
+  // eleven anonymous opponents from the default formation.
+  const visitors = (d?.oppXi ?? []).map(p => ({ name: p.n, id: p.key, gen: p.g }));
+  for (const sub of d?.oppSubs ?? []) {
+    if (!gone(sub)) continue;
+    const index = visitors.findIndex(p => p.id && sub.offId ? p.id === sub.offId : p.name === sub.off);
+    if (index >= 0) visitors[index] = { name: sub.on, id: sub.onId, gen: sub.onGen };
+  }
+  visitors.forEach((p, i) => {
+    const slot = oppFormation.slots[i];
+    if (!slot || !p.name || d?.oppCards?.some(c => c.kind === 'red' && gone(c)
+      && (p.id && c.id ? c.id === p.id : c.name === p.name))) return;
+    theirs.push({ key: `o${i}`, slot, label: pitchName(p.name), name: p.name, number: i + 1, side: 'opp', gen: p.gen });
   });
   return { mine, theirs };
 }
@@ -669,6 +687,7 @@ export function LiveSimScreen({
      whistle, and Back folds the whole screen away to a small card in the page. */
   const [panel, setPanel] = useState<Panel | null>(() => (report?.shootout ? 'kicks' : null));
   const clockPaused = paused || panel === 'tactics';
+  const [resumedBreak, setResumedBreak] = useState(0);
   const [collapsed, setCollapsed] = useState(false);
   const pausedBeforeBack = useRef(false);
   const [log, setLog] = useState<LogLine[]>([]);
@@ -764,6 +783,7 @@ export function LiveSimScreen({
      counts, board included. */
   const plus = stage === 'first' || stage === 'second' || stage === 'extra' ? Math.max(0, Math.min(stageStop, Math.floor(clock)) - stageEnd) : undefined;
   const mentality: Mentality = liveNow?.mentality ?? career.mentality;
+  const startingSheet = liveNow ?? report?.detail;
   const opponent = liveNow?.opponent ?? (report ? (report.home === career.clubName ? report.away : report.home) : '');
   /* Round 1340: the score, the strip, the interval card and the stats read home side first, the scoreboard's
      order, from the one rule in cmMatchDisplay (the engine's own: at home or on a neutral ground my club first). */
@@ -807,7 +827,7 @@ export function LiveSimScreen({
     const key = [dismissalRed.id, dismissalRed.minute, dismissalPlus].join(':');
     if (dismissalAttempt.current === key) return;
     dismissalAttempt.current = key;
-    if (dismissalPlan.decision === 'ask') onMark(dismissalRed.minute, dismissalPlus);
+    if (dismissalPlan.decision === 'ask') onMark(dismissalRed.minute, dismissalRed.minute === 45 ? dismissalPlus ?? 0 : dismissalPlus);
     else if (!onDismissal(dismissalRed.minute, dismissalPlus, 'apply')) setDismissalError(true);
   }, [dismissalReady, dismissalRed, dismissalPlan, dismissalPlus, onDismissal, collapsed, onMark]);
   useEffect(() => {
@@ -831,7 +851,22 @@ export function LiveSimScreen({
      while a ruled out goal the whistle waits for is played and reviewed: the period is over for changes). */
   const canChange = running && !finished && !decisionReached && !reviewEvent && !stopped && clock < stageStop && !(stage === 'second' && askedAt90) && !!liveNow;
 
+  // Keep both extra-time intervals available for changes, even on reload.
+  // Stop the match clock only. A goal celebration or VAR check must still finish.
+  const cupExtra = stage === 'extra' && !!liveNow?.et && !report && modernFaCupMatch(career, liveNow);
+  const intervalAt = cupExtra && (clock === 90 || clock === 105) && clock > resumedBreak ? clock : null;
+  const atInterval = intervalAt !== null && canChange;
+  const clockLimit = cupExtra && clock <= 105 && resumedBreak < 105 ? 105 : stageStop;
+  const markedInterval = useRef(false);
+  useEffect(() => {
+    if (atInterval && intervalAt === 105 && !markedInterval.current && (liveNow?.minute ?? 0) < 105) {
+      markedInterval.current = true;
+      onMark(105);
+    }
+  }, [atInterval, intervalAt, liveNow?.minute, onMark]);
+
   /* ---- the truth this walk goes through ---- */
+  const markingMoves = useMemo(() => [...(liveNow?.h1Play ?? []), ...(liveNow?.h2Play ?? [])].filter(e => e.markingMove || e.markingChance), [liveNow?.h1Play, liveNow?.h2Play]);
   const flankMoves = useMemo(() => [...(liveNow?.h1Play ?? []), ...(liveNow?.h2Play ?? [])].filter(e => e.flankMove), [liveNow?.h1Play, liveNow?.h2Play]);
   const defensiveCorners = useMemo(() => [...(liveNow?.h1Play ?? []), ...(liveNow?.h2Play ?? [])]
     .filter(e => e.defensiveCorner || e.defensiveCornerChance), [liveNow?.h1Play, liveNow?.h2Play]);
@@ -858,11 +893,24 @@ export function LiveSimScreen({
      before the whistle, so the plan stages nothing there). It is played in a stoppage of its own at its own place
      (see goalStop), and the kick is not wound up over it: its wind up waits for that place and then for the
      stoppage to be over. Of this period only, and never from before this screen opened. */
-  const underKick = useMemo(() => (terminalAction ? feed.find(e => e.kind === 'goal' && e.side !== 'none' && e !== terminalAction
+  /* A reviewed goal just before the whistle may only become playable after a chance
+     at the same minute finishes. Give it a stopped clock even without a last kick.
+     Keep the next kick off the pitch while the referee decides. */
+  const lateAward = useMemo(() => feed.find(e => e.kind === 'goal' && e.penalty && e.side !== 'none'
     && e.minute >= (stageEnd === 45 ? 0 : stageEnd === 90 ? 46 : 91) && e.minute <= stageEnd
-    && placeOf(e) > terminalMinute - 1.05 && placeOf(e) < terminalMinute && placeOf(e) >= openedAt.current
-    && !cmVarEventWaiting(e, feed, settledReviews)) : undefined), [feed, terminalAction, terminalMinute, stageEnd, settledReviews]);
-  const underKickWaits = !!underKick && clock < placeOf(underKick);
+    && placeOf(e) === terminalMinute - 1 && placeOf(e) >= openedAt.current
+    && feed.some(v => v.kind === 'var' && v.review?.decision === 'awarded' && v.minute === e.minute && (v.plus ?? 0) === (e.plus ?? 0)
+      && v.side === e.side && v.text === e.text)), [feed, stageEnd, terminalMinute]);
+  const awardPending = !!lateAward && cmVarEventWaiting(lateAward, feed, settledReviews);
+  const underKick = useMemo(() => {
+    if (lateAward && !awardPending) return lateAward;
+    if (!terminalAction) return undefined;
+    return feed.find(e => e.kind === 'goal' && e.side !== 'none' && e !== terminalAction
+      && e.minute >= (stageEnd === 45 ? 0 : stageEnd === 90 ? 46 : 91) && e.minute <= stageEnd
+      && placeOf(e) > terminalMinute - ACTION_SPAN && placeOf(e) < terminalMinute && placeOf(e) >= openedAt.current
+      && !cmVarEventWaiting(e, feed, settledReviews));
+  }, [feed, terminalAction, terminalMinute, stageEnd, settledReviews, lateAward, awardPending]);
+  const underKickWaits = awardPending || (!!underKick && clock < placeOf(underKick));
   useEffect(() => {
     if (!running || finished || !terminalWindup || !terminalAction || underKickWaits || stopped) return;
     const at = terminalMinute - 1.05;
@@ -891,8 +939,6 @@ export function LiveSimScreen({
     }
     return m;
   }, [liveNow]);
-  /* Round 505: the armband, worn on the dot while he is out there. */
-  const captainId = career.setPieces?.captain ?? null;
 
   /* A save paused at the interval before the scorer lines existed: the honest
      fallback is skipping the first half's animation for that one match. */
@@ -956,8 +1002,8 @@ export function LiveSimScreen({
 
   /* ---- the clock: BASE_RATE sim minutes per real second, times speed ---- */
   useEffect(() => {
-    if (clockPaused || decisionReached || !running || finished || reviewEvent || stopped) { lastTs.current = null; return; }
-    const cap = decisionAt === null ? stageStop : Math.min(stageStop, decisionAt);
+    if (clockPaused || intervalAt !== null || decisionReached || !running || finished || reviewEvent || stopped) { lastTs.current = null; return; }
+    const cap = decisionAt === null ? clockLimit : Math.min(clockLimit, decisionAt);
     const step = (ts: number) => {
       if (lastTs.current === null) lastTs.current = ts;
       const dt = Math.min(0.25, (ts - lastTs.current) / 1000);
@@ -969,7 +1015,7 @@ export function LiveSimScreen({
     };
     rafRef.current = requestAnimationFrame(step);
     return () => { if (rafRef.current) cancelAnimationFrame(rafRef.current); };
-  }, [clockPaused, decisionReached, decisionAt, running, finished, stage, speed, stageStop, reviewEvent, stopped]);
+  }, [clockPaused, intervalAt, decisionReached, decisionAt, running, finished, stage, speed, clockLimit, reviewEvent, stopped]);
   /* Round 1302: the stoppage's own clock. It runs at the match's pace while the match clock stands still, stops
      where the ball is in the net (the card opens there) and never passes it, so a slow frame cannot carry the
      action past its own end. Pause holds it like everything else. */
@@ -1038,7 +1084,9 @@ export function LiveSimScreen({
       setEventLine(null);
       /* Mark the whole board so a reload at the break opens the dressing room. */
       clockRef.current = board > 0 ? { minute: 45, plus: board } : { minute: 45 };
-      if (board > 0) onMark(45, board); else onMark(45);
+      // A bare 45 is the interval. A pause on the running board includes
+      // its exact offset, even at 45+0.
+      onMark(45);
     }
     if (stage === 'second' && clock >= stageStop && !finishedRef.current) {
       /* Round 670: the engine says whether a level decider goes on, and the
@@ -1186,15 +1234,16 @@ export function LiveSimScreen({
   const castFrom = liveAction && clock >= liveAction.at && clock - liveAction.at <= ACTION_SPAN ? Math.max(liveAction.at, openedAt.current) : null;
   const castMinute = castFrom === null ? minute : Math.min(stageEnd, Math.floor(castFrom));
   const castPlus = castFrom === null ? plus : Math.max(0, Math.min(stageStop, Math.floor(castFrom)) - stageEnd);
+  const captain = useMemo(() => liveNow ? matchCaptainAt(career, liveNow, castMinute, castPlus) : undefined,
+    [career, liveNow, castMinute, castPlus]);
+  const captainId = captain?.id;
   const men = useMemo(() => menAt(career, liveNow, report, castMinute, castPlus, minute), [career, liveNow, report, castMinute, castPlus, minute]);
 
   /* The keeper of a side at a minute, for the save line. */
-  const keeperOf = (side: Side, m: number): Seg => {
+  const keeperOf = (side: Side, m: number, added?: number): Seg => {
     if (!liveNow) return { t: side === 'me' ? `${career.clubName} keeper` : `${opponent} keeper` };
     if (side === 'me') {
-      const ids = myOnPitchAt(liveNow, m);
-      const ps = ids.map(id => career.squad.find(p => p.id === id)).filter((p): p is CMPlayer => !!p);
-      const gk = ps.find(p => p.position === 'GK') ?? ps[0];
+      const gk = matchKeeperAt(career, liveNow, m, added);
       return { t: gk ? gk.name : `${career.clubName} keeper` };
     }
     const on = oppOnPitchAt(liveNow, m);
@@ -1284,11 +1333,15 @@ export function LiveSimScreen({
          before that wind up, so the kick is played whole after it. */
       const atWhistle = r.minute === stageEnd && (r.plus ?? 0) === board;
       const lastKickStaged = plan.actions.some(a => placeOf(a.event) >= stageStop - 1e-6);
-      if ((stops ? lastKickStaged && !atWhistle : atWhistle || lastKickStaged) && t > stageStop - ACTION_SPAN - 0.05) t = stageStop - ACTION_SPAN - 0.05;
+      const waitsForAward = awardPending && r.review?.decision === 'awarded' && placeOf(r) === stageStop - 1;
+      if (!waitsForAward && (stops ? lastKickStaged && !atWhistle : atWhistle || lastKickStaged) && t > stageStop - ACTION_SPAN - 0.05) t = stageStop - ACTION_SPAN - 0.05;
       /* Never over an action still playing: it waits for that action to be over, a hair past its end (at its
          end to the frame, a goal's card and its last picture are still up). */
       const over = ACTION_SPAN + 0.01;
-      for (const a of [...plan.actions].sort((x, y) => x.at - y.at)) if (a.at < t - 1e-6 && t < a.at + over) t = a.at + over;
+      for (const a of [...plan.actions].sort((x, y) => x.at - y.at)) {
+        if (waitsForAward && placeOf(a.event) >= stageStop) continue;
+        if (a.at < t - 1e-6 && t < a.at + over) t = a.at + over;
+      }
       if (liveAction && liveAction.key !== nextRuledOutKey && liveAction.at < t - 1e-6 && t < liveAction.at + over) t = liveAction.at + over;
       /* No instant before the whistle with nothing playing: the clock stops for it at the whistle itself. */
       if (stops && t > stageStop - 0.05) return Math.max(floor, stageStop);
@@ -1353,7 +1406,8 @@ export function LiveSimScreen({
       firedRef.current.add(key);
       /* Round 1303 fix (finding 6): a goal in the place before the last kick stops the clock and is played now
          (see goalStop), when its line fires on time and nothing else has the pitch. */
-      const under = e === underKick && terminalWindup && clock - firesAt(e) <= 0.5 && !reviewEvent && !stopped && !goalStopNow.current;
+      const under = e === underKick && (e === lateAward ? clock < stageStop : terminalWindup && clock - firesAt(e) <= 0.5)
+        && !reviewEvent && !stopped && !goalStopNow.current;
       if (playsOut(e) || under) { setMotionEvent({ event: e, key, at: clock }); moved = e; }
       if (under) stop = { e, key, t: 0, last: false };
       /* And the last kick's own goal, in the net as the whistle is due: its card is held with the whistle waiting. */
@@ -1377,7 +1431,7 @@ export function LiveSimScreen({
           const scorer: Seg = goalScorerSeg(e, side, who, named);
           big = {
             /* Round 1146: the mark the report prints, from the same function, after the minute as the report has it. */
-            segs: goalSegs(e.og ? 'GOAL! Own goal, ' : x?.penalty ? 'GOAL! Penalty, ' : x?.freeKick ? 'GOAL! Free kick, ' : 'GOAL! ', scorer, e, { penalty: x?.penalty, og: e.og }),
+            segs: goalSegs(e.og ? 'GOAL! Own goal, ' : x?.penalty ? 'GOAL! Penalty, ' : e.longFreeKick ? 'GOAL! Long free kick, ' : x?.freeKick ? 'GOAL! Free kick, ' : 'GOAL! ', scorer, e, { penalty: x?.penalty, og: e.og }),
             club,
             tone: e.side === 'me' ? 'me' : 'opp',
           };
@@ -1404,10 +1458,10 @@ export function LiveSimScreen({
           break;
         }
         case 'shot':
-          small = [{ t: 'Shot: ' }, who];
+          small = [{ t: e.longFreeKick ? 'Long free kick wide from ' : 'Shot: ' }, who];
           break;
         case 'save':
-          small = [{ t: x?.penalty ? 'Penalty saved! ' : 'Save! ' }, keeperOf(e.side === 'me' ? 'opp' : 'me', e.minute)];
+          small = e.longFreeKick ? [{ t: 'Long free kick saved from ' }, who] : [{ t: x?.penalty ? 'Penalty saved! ' : 'Save! ' }, keeperOf(e.side === 'me' ? 'opp' : 'me', e.minute, e.plus)];
           break;
         case 'corner':
           /* Round 505: the flank and the taker, "Corner, left, Saka"; the club when nobody is named. */
@@ -1438,7 +1492,7 @@ export function LiveSimScreen({
        in the same tick (a second goal at its place keeps the pill, as the earlier of two at one place always has). */
     const stopped1 = stopScored as { e: LiveFeedEvent; key: string; banner: Banner } | null;
     const sequence = stopped1 ?? (scored as { e: LiveFeedEvent; key: string; banner: Banner } | null);
-    if (sequence && (stopped1 !== null || moved === sequence.e) && clock - firesAt(sequence.e) <= 0.5) {
+    if (sequence && (stopped1 !== null || (moved === sequence.e && clock - firesAt(sequence.e) <= 0.5))) {
       const count = goalCardCount(career, feed, sequence.e);
       /* Nothing says GOAL before the ball is in: its line on the list beside the pitch waits with the score
          (the effect below tells it), and the line under the pitch says nothing else while the goal plays. */
@@ -1511,7 +1565,7 @@ export function LiveSimScreen({
      for as long as the whistle waits (at the whistle itself the clock stands a float's breadth past the action). */
   const lastKickOn = !!terminalAction && terminalAction.kind === 'goal' && !!liveAction && liveAction.event === terminalAction;
   const goalClock = goalStop ? (goalStop.last && liveAction ? liveAction.at + Math.min(goalStop.t, ACTION_SPAN - 0.001) : clock + goalStop.t) : clock;
-  const motion = useLiveSimMotion(scene, motionEvent,
+  const motion = useLiveSimMotion(scene, reviewEvent?.review?.decision === 'awarded' ? null : motionEvent,
     goalStop ? goalClock : lastKickOn && liveAction && clock >= stageStop ? liveAction.at + ACTION_SPAN - 0.001 : clock + (stoppage?.t ?? 0),
     running && !finished && motionStillCommitted, reducedMotion, true);
   /* Round 1303 fix: the last kick of the period is a goal, its wind up is what the pitch has just played, and its
@@ -1556,7 +1610,10 @@ export function LiveSimScreen({
          ball is in the net. One that is told without a stoppage (Skip, a catch up) does not wait. */
       if (e === underKick && placeOf(e) <= clock) {
         const told = firedRef.current.has(lineKey(e));
-        if (told ? goalStop?.key === lineKey(e) && goalStop.t < (reducedMotion ? 0 : NET_AT) : terminalWindup) waiting[e.side as Side] += 1;
+        const pending = told
+          ? goalStop?.key === lineKey(e) && goalStop.t < (reducedMotion ? 0 : NET_AT)
+          : terminalWindup || (e === lateAward && clock < stageStop);
+        if (pending) waiting[e.side as Side] += 1;
         continue;
       }
       if (e.kind !== 'goal' || e.side === 'none' || e.minute < lo || e.minute > stageEnd || placeOf(e) > clock || !playsOut(e)) continue;
@@ -1592,7 +1649,7 @@ export function LiveSimScreen({
      match clock stands where it stood, so the last kick after it is still wound up whole). */
   const skipGoal = () => {
     if (goalStopNow.current) { endGoalStop(); return; }
-    if (gm) setClock(c => Math.min(stageStop, Math.max(c, gm.at + ACTION_SPAN + 0.001)));
+    if (gm) setClock(c => Math.min(clockLimit, Math.max(c, gm.at + ACTION_SPAN + 0.001)));
   };
 
   /* ---- the change sheet: tap one of your dots ---- */
@@ -1661,6 +1718,20 @@ export function LiveSimScreen({
     };
   }, [stageUp]);
   const changeMinute = Math.min(stageEnd, Math.floor(clock));
+  // Pause once on a keeper exit. The manager can still close tactics and
+  // choose a bench change. Never use a card ahead of the displayed clock.
+  const askedKeeper = useRef<string | null>(null);
+  // motionEvent can still carry the previous chance after its animation.
+  // Only the lineup actually shown on the pitch should delay this prompt.
+  const keeperNeeded = stageUp && canChange && !picking && castMinute === changeMinute && (castPlus ?? 0) === (plus ?? 0)
+    ? emergencyKeeperOptions(career, changeMinute, plus) : null;
+  const lostKeeper = keeperNeeded?.choices.length ? keeperNeeded.keeperId : null;
+  useEffect(() => {
+    if (!lostKeeper || askedKeeper.current === lostKeeper) return;
+    askedKeeper.current = lostKeeper;
+    setPanel('tactics');
+    onMark(changeMinute, plus);
+  }, [lostKeeper, changeMinute, plus, onMark]);
   /* The sheet holds the clock, and the pause button is locked under it, so
      the only way the picked man leaves the grass with it open is a skip or
      a redraw. Either way the sheet closes rather than offering a change the
@@ -1692,7 +1763,7 @@ export function LiveSimScreen({
     if (!liveNow) return;
     onChange(changeMinute, { kind: 'shape', mentality: m }, plus);
   };
-  /* Round 1331: the match's own rule, three or five in three stoppages, read at this clock. */
+  /* Round 1331: the match's own substitution rule, read at this clock. */
   const room = liveNow ? changeRoom(career, liveNow, changeMinute, plus) : null;
   const subsLeft = room?.subsLeft ?? 0;
   const picked = picking ? career.squad.find(p => p.id === picking) ?? null : null;
@@ -1705,6 +1776,8 @@ export function LiveSimScreen({
     for (const inj of [...(liveNow.h1Injuries ?? []), ...(liveNow.h2Injuries ?? [])]) if (inj.id) usedUp.add(inj.id);
     return benchFor(career, picking ?? undefined).filter(p => !usedUp.has(p.id));
   }, [career, liveNow, picking]);
+  const benchClock = { minute: changeMinute, plus };
+  const warming = liveNow && sheetOpen ? activeWarmups(liveNow, benchClock, bench) : [];
 
   /* Somebody down and not yet replaced comes off the grass (that is what an
      injury is) and gets a line under the pitch instead, so the change is one
@@ -1776,6 +1849,16 @@ export function LiveSimScreen({
 
   if (!live && !report) return null;
 
+  // The headline uses home-first order. The tie follows the manager,
+  // including when the player's club is away. Only count visible goals.
+  const legLine = (heldMine = 0, heldTheirs = 0) => {
+    if (!legCtx) return null;
+    const { leg1Mine, leg1Theirs, leg1Home } = legCtx;
+    const mine = Math.max(0, legCtx.aggMine - heldMine);
+    const theirs = Math.max(0, legCtx.aggTheirs - heldTheirs);
+    const lead = mine > theirs ? ' · You lead' : mine < theirs ? ' · You trail' : '';
+    return `First leg ${leg1Mine}-${leg1Theirs} ${leg1Home ? 'at home' : 'away'} · Agg ${mine}-${theirs}${lead}`;
+  };
   const [intervalScoreFirst, intervalScoreSecond] = inFixtureOrder(mineFirst,
     <span data-cm-score-of="me">{myGoalsNow}</span>,
     <span data-cm-score-of="opp">{oppGoalsNow}</span>);
@@ -1795,7 +1878,7 @@ export function LiveSimScreen({
           <div className="text-[10px] text-muted-foreground">{intervalNameFirst} vs {intervalNameSecond}</div>
           {legCtx && (
             <div className="mt-1 text-[10px] text-muted-foreground tabular-nums" data-cm-live-agg={`${legCtx.aggMine}-${legCtx.aggTheirs}`}>
-              First leg {legCtx.leg1Mine}-{legCtx.leg1Theirs} {legCtx.leg1Home ? 'at home' : 'away'} · Agg {legCtx.aggMine}-{legCtx.aggTheirs}
+              {legLine()}
             </div>
           )}
         </div>
@@ -1905,6 +1988,11 @@ export function LiveSimScreen({
           <div data-cm-live-view={compact ? 'compact' : 'full'} className={cn('cm-stage', compact && wide && '!flex !max-w-[1180px]')}>
             <div className="cm-stage-main">
               {positionNotice && <div role="alert" data-cm-live-position-notice="1" className="shrink-0 border-b border-destructive/60 bg-destructive/10 px-3 py-2 text-xs text-foreground">{positionNotice}</div>}
+              {liveNow && !recordedShape(liveNow) && (
+                <p data-cm-live-stand-ins className="shrink-0 px-2 py-1 text-center text-[11px] text-muted-foreground">
+                  {liveNow.oppXi?.length ? 'Opponent shape is illustrative.' : 'No opponent lineup saved. The pitch uses stand-ins.'}
+                </p>
+              )}
               {/* The strip: Back, the help, both clubs and the score, the clock. Two rows on a phone. */}
               <div data-cm-live-strip="1" className={cn('cm-strip', tacticsInStrip && 'cm-strip-has-tactics')}>
                 <button
@@ -1976,7 +2064,7 @@ export function LiveSimScreen({
                 {/* Round 781: the tie on a second leg, so the night's score is never read alone. */}
                 {legCtx && (
                   <div className="cm-strip-leg text-center text-[11px] text-muted-foreground tabular-nums" data-cm-live-agg={`${legCtx.aggMine}-${legCtx.aggTheirs}`}>
-                    First leg {legCtx.leg1Mine}-{legCtx.leg1Theirs} {legCtx.leg1Home ? 'at home' : 'away'} · Agg {Math.max(0, legCtx.aggMine - waiting.me)}-{Math.max(0, legCtx.aggTheirs - waiting.opp)}
+                    {legLine(waiting.me, waiting.opp)}
                   </div>
                 )}
               </div>
@@ -2047,7 +2135,7 @@ export function LiveSimScreen({
                         <span className={cn('cm-dot-label text-[9px] text-white/90 leading-none truncate tabular-nums', up ? 'mb-0.5' : 'mt-0.5',
                           compact && 'rounded bg-black/70 px-1 text-white md:!max-w-[84px] md:text-[11px]', quietLabel(d.key) && 'invisible group-hover:visible group-focus-visible:visible')}>
                           {m.assignedNumber ? `${m.assignedNumber} ` : ''}
-                          {short.has(d.key) && m.name ? pitchInitials(m.name) || m.label : m.label}
+                          {short.has(d.key) && m.name ? pitchInitials(m.name) || m.label : m.label}{m.gen ? '*' : ''}
                           {captain && (
                             <span className="ml-0.5 inline-block px-[2px] rounded-sm bg-yellow-400 text-black font-black leading-[9px] align-middle">C</span>
                           )}
@@ -2208,7 +2296,13 @@ export function LiveSimScreen({
               {compact && <span className="sr-only" role="status" aria-atomic="true">
                 {highlights[0] && [highlights[0].at, highlights[0].highlight, highlights[0].segs.map(s => s.t).join('')].join(' ')}
               </span>}
-              {compact ? <MatchFocus phase={focus} club={career.clubName} opponent={opponent} count={highlights.length}
+              {atInterval ?
+                <div data-cm-cup-break={intervalAt} role="status" className="cm-eventline text-center text-[11px] font-bold text-primary">
+                  {intervalAt === 90 ? 'Before extra time' : 'Extra time break'} · {subsLeft
+                    ? `${subsLeft} ${subsLeft === 1 ? 'sub' : 'subs'} left · No stop needed`
+                    : 'No subs left'}
+                </div>
+              : compact ? <MatchFocus phase={focus} club={career.clubName} opponent={opponent} count={highlights.length}
                 open={sidePanel === 'moments'} toggle={() => togglePanel('moments')} /> :
               <div className="cm-eventline text-center text-[11px] text-muted-foreground truncate" data-cm-live-event="1">
                 {running && !finished && eventLine ? eventLine.map((sg, i) => (
@@ -2225,13 +2319,19 @@ export function LiveSimScreen({
                 </label>)}
               <div data-cm-live-controls="1" className="cm-controls">
                 <button
-                  onClick={() => setPaused(p => !p)}
+                  onClick={() => {
+                    if (atInterval) {
+                      setResumedBreak(intervalAt);
+                      setPaused(false);
+                    } else setPaused(p => !p);
+                  }}
                   disabled={stage === 'done' || finished || decisionReached || sheetOpen || sidePanel === 'tactics'}
-                  aria-label={clockPaused || decisionReached ? 'Resume' : 'Pause'}
-                  className="rounded-lg border border-border bg-card text-foreground hover:border-primary/60 transition-colors disabled:opacity-40 inline-flex items-center justify-center"
+                  aria-label={atInterval || clockPaused || decisionReached ? 'Resume' : 'Pause'}
+                  className={cn('rounded-lg border transition-colors disabled:opacity-40 inline-flex items-center justify-center',
+                    atInterval ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-foreground hover:border-primary/60')}
                 >
-                  {clockPaused || decisionReached ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
-                  {compact && <span className="ml-1 text-xs font-bold">{clockPaused || decisionReached ? 'Resume' : 'Pause'}</span>}
+                  {atInterval || clockPaused || decisionReached ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
+                  {compact && <span className="ml-1 text-xs font-bold">{atInterval || clockPaused || decisionReached ? 'Resume' : 'Pause'}</span>}
                 </button>
                 {compact ? (
                   <select
@@ -2284,6 +2384,7 @@ export function LiveSimScreen({
                 )}
               </div>
               {!compact && stage !== 'done' && <>
+                {markingMoves.length > 0 && <MarkingReview live play={markingMoves.filter(happened)} />}
                 {flankMoves.length > 0 && <FlankPlayReview live play={flankMoves.filter(happened)} opponent={opponent} />}
                 {liveNow?.cornerRoutine && <RehearsedCornerReview live routine={liveNow.cornerRoutine} play={cornerPlay.filter(happened)} />}
                 {pressPlay.length > 0 && <ReturnPressReview live play={pressPlay.filter(happened)} />}
@@ -2345,6 +2446,9 @@ export function LiveSimScreen({
               {/* the live stats, the report's own numbers counted up to this minute.
                   Round 472: with the other club's name on it rather than "Them". */}
               <LiveStats stats={stats} counts={counts} clubName={career.clubName} opponent={opponent} mineFirst={mineFirst} />
+              {sidePanel === 'stats' && startingSheet && (
+                <OpponentShape club={opponent} sheet={startingSheet} />
+              )}
               {stage !== 'done' && (sidePanel === 'stats' || sidePanel === 'tactics') && defensiveCorners.length > 0 && (
                 <DefensiveCornerReview live play={defensiveCorners.filter(e => happened(e) && (!e.review || settledReviews.has(e.review.id))
                   && !cmVarPlayWaiting(e, feed, settledReviews))} />
@@ -2390,71 +2494,113 @@ export function LiveSimScreen({
                     </span>
                   </div>
 
-                  <div className="text-[11px] text-muted-foreground uppercase tracking-wider mt-2 mb-1 flex items-center gap-1">
-                    <Gauge className="w-3 h-3" /> Shape from here
-                  </div>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {MENTALITIES.map(m => (
-                      <button
-                        key={m.id}
-                        data-cm-live-shape={m.id}
-                        onClick={() => doShape(m.id)}
-                        className={cn(
-                          'min-h-[44px] rounded-lg border px-1 text-center transition-colors',
-                          mentality === m.id ? 'border-primary bg-primary/10' : 'border-border hover:border-primary/40',
-                        )}
-                      >
-                        <span className="block text-sm leading-none">{m.emoji}</span>
-                        <span className={cn('block text-[11px] font-bold mt-0.5', mentality === m.id ? 'text-primary' : 'text-foreground')}>{m.label}</span>
-                      </button>
-                    ))}
-                  </div>
-
-                  {/* Round 1522: instructions, formation and duties from the next minute, folded until asked for. */}
-                  <button
-                    type="button"
-                    data-cm-live-tactics-toggle="1"
-                    aria-expanded={tacticsOpen}
-                    onClick={() => setTacticsOpen(o => !o)}
-                    className="mt-2 w-full min-h-[44px] flex items-center justify-between rounded-lg border border-border px-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground hover:border-primary/40"
-                  >
-                    Tactics from here <span className="normal-case font-semibold text-primary">{tacticsOpen ? 'Hide' : 'Open'}</span>
-                  </button>
-                  {tacticsOpen && liveNow && (
-                    <div className="mt-1.5">
-                      <LiveTacticsPanel career={career} live={liveNow} onChange={c => onChange(changeMinute, c, plus)} idPrefix="sheet" minute={changeMinute} plus={plus} />
+                  <DoubleSubPlanner key={`${picked.id}:${changeMinute}:${plus ?? 0}`}
+                    career={career} firstOff={picked} minute={changeMinute} plus={plus} stops={room?.stopsLeft ?? null}
+                    others={[...injuredWaiting, ...onPitchPlayers].filter(p => p.id !== picked.id)}
+                    bench={room?.open && subsLeft >= 2 ? bench : []}
+                    onConfirm={change => { onChange(changeMinute, change, plus); closeSheet(); }}>
+                    <div className="flex flex-wrap items-center gap-2 mt-2 text-xs" data-cm-captain-panel="">
+                      <div className="min-w-0 flex-1 basis-28">
+                        <div className="font-semibold break-words">{captain ? `Captain · ${captain.name}` : 'No eligible captain'}</div>
+                        <div className="text-muted-foreground">This match only</div>
+                      </div>
+                      {picked.id !== captainId && (picked.onLoan
+                        ? <span>On loan</span>
+                        : injuredWaiting.some(p => p.id === picked.id)
+                          ? <span>Off injured</span>
+                          : <button type="button" className="min-h-[44px] rounded-lg border border-primary/60 px-3 font-semibold hover:bg-primary/10"
+                              onClick={() => onChange(changeMinute, { kind: 'captain', playerId: picked.id }, plus)}>
+                              Give the armband
+                            </button>)}
                     </div>
-                  )}
-
-                  <div className="text-[11px] text-muted-foreground uppercase tracking-wider mt-2 mb-1">Bring on for {lastName(picked.name)}</div>
-                  {subsLeft === 0 || (room && !room.open) ? (
-                    <p className="text-xs text-yellow-400" data-cm-live-refusal={subsLeft === 0 ? 'subs' : 'stops'}>{subsLeft === 0
-                      ? `You have used all ${room?.subs === 5 ? 'five' : 'three'}. Nobody else is coming off.`
-                      : 'No stoppages left for changes. All three are used.'}</p>
-                  ) : bench.length === 0 ? (
-                    <p className="text-[11px] text-muted-foreground">Nobody fit is left on the bench.</p>
-                  ) : (
-                    <div className="space-y-0.5 max-h-56 overflow-y-auto">
-                      {bench.map(b => (
+                    <div className="text-[11px] text-muted-foreground uppercase tracking-wider mt-2 mb-1 flex items-center gap-1">
+                      <Gauge className="w-3 h-3" /> Shape from here
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {MENTALITIES.map(m => (
                         <button
-                          key={b.id}
-                          data-cm-live-bench={b.id}
-                          onClick={() => doSub(b.id)}
-                          className="w-full min-h-[44px] flex items-center gap-2 rounded-lg border border-border hover:border-primary/50 px-2 py-1.5 text-left transition-colors"
+                          key={m.id}
+                          data-cm-live-shape={m.id}
+                          onClick={() => doShape(m.id)}
+                          className={cn(
+                            'min-h-[44px] rounded-lg border px-1 text-center transition-colors',
+                            mentality === m.id ? 'border-primary bg-primary/10' : 'border-border hover:border-primary/40',
+                          )}
                         >
-                          <span className="w-9 shrink-0 text-[11px] font-bold text-muted-foreground bg-secondary rounded px-1 py-0.5 text-center">
-                            {b.position}
-                          </span>
-                          <span className="flex-1 min-w-0">
-                            <span className="block text-xs text-foreground truncate">{validShirtNumber(b.shirtNumber) ? `#${b.shirtNumber} ` : ''}{b.name}</span>
-                            <span className="block text-[11px] text-muted-foreground">
-                              {b.rating} rated {'·'} <span className={fitnessTone(b.fitness)}>{Math.round(b.fitness)} fit</span>
-                            </span>
-                          </span>
+                          <span className="block text-sm leading-none">{m.emoji}</span>
+                          <span className={cn('block text-[11px] font-bold mt-0.5', mentality === m.id ? 'text-primary' : 'text-foreground')}>{m.label}</span>
                         </button>
                       ))}
                     </div>
-                  )}
+
+                    {/* Round 1522: instructions, formation and duties from the next minute, folded until asked for. */}
+                    <button
+                      type="button"
+                      data-cm-live-tactics-toggle="1"
+                      aria-expanded={tacticsOpen}
+                      onClick={() => setTacticsOpen(o => !o)}
+                      className="mt-2 w-full min-h-[44px] flex items-center justify-between rounded-lg border border-border px-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground hover:border-primary/40"
+                    >
+                      Tactics from here <span className="normal-case font-semibold text-primary">{tacticsOpen ? 'Hide' : 'Open'}</span>
+                    </button>
+                    {tacticsOpen && liveNow && (
+                      <div className="mt-1.5">
+                        <LiveTacticsPanel career={career} live={liveNow} onChange={c => onChange(changeMinute, c, plus)} idPrefix="sheet" minute={changeMinute} plus={plus} />
+                      </div>
+                    )}
+
+                    <div className="text-[11px] text-muted-foreground uppercase tracking-wider mt-2 mb-1">Bring on for {pitchName(picked.name)}</div>
+                    {subsLeft === 0 || (room && !room.open) ? (
+                      <p className="text-xs text-yellow-400" data-cm-live-refusal={subsLeft === 0 ? 'subs' : 'stops'}>{subsLeft === 0
+                        ? `You have used all ${room?.subs === 6 ? 'six' : room?.subs === 5 ? 'five' : 'three'}. Nobody else is coming off.`
+                        : cupExtra ? (changeMinute < 105 ? 'All four stops used. You can still make changes at the 105th minute break.' : 'No stoppages left for changes. All four are used.')
+                        : 'No stoppages left for changes. All three are used.'}</p>
+                    ) : bench.length === 0 ? (
+                      <p className="text-[11px] text-muted-foreground">Nobody fit is left on the bench.</p>
+                    ) : (
+                      <>
+                        <p className="mb-2 text-xs text-muted-foreground" aria-live="polite">
+                          Warming up · {warming.length}/{WARMUP_LIMIT}. Give them {WARMUP_MINUTES} match minutes to save {WARMUP_SAVING} fitness points.
+                        </p>
+                        <div className="space-y-1 max-h-56 overflow-y-auto">
+                          {bench.map(b => {
+                            const start = warming.find(row => row.playerId === b.id);
+                            const left = start && liveNow ? warmupRemaining(liveNow, start, benchClock) : undefined;
+                            const prompt = start ? 'Recall' : 'Warm up';
+                            return (
+                              <div className="flex gap-1" key={b.id}>
+                                <button
+                                  type="button"
+                                  data-cm-live-bench={b.id}
+                                  onClick={() => doSub(b.id)}
+                                  className="min-w-0 flex-1 min-h-[44px] flex items-center gap-2 rounded-lg border border-border hover:border-primary/50 px-2 py-1.5 text-left transition-colors"
+                                >
+                                  <span className="w-9 shrink-0 text-[11px] font-bold text-muted-foreground bg-secondary rounded px-1 py-0.5 text-center">
+                                    {b.position}
+                                  </span>
+                                  <span className="flex-1 min-w-0">
+                                    <span className="block text-xs text-foreground truncate">{validShirtNumber(b.shirtNumber) ? `#${b.shirtNumber} ` : ''}{b.name}</span>
+                                    <span className="block text-[11px] text-muted-foreground">
+                                      {b.rating} rated {'·'} <span className={fitnessTone(b.fitness)}>{Math.round(b.fitness)} fit</span>
+                                    </span>
+                                  </span>
+                                </button>
+                                <button type="button" data-cm-warmup={b.id} aria-pressed={!!start}
+                                  aria-label={`${prompt} ${b.name}${start ? left === 0 ? ', ready' : `, ${left} minutes left` : ''}`}
+                                  disabled={!start && warming.length >= WARMUP_LIMIT}
+                                  className={cn('w-[72px] shrink-0 min-h-[44px] text-xs font-semibold rounded-lg border disabled:opacity-50',
+                                    start ? 'border-primary/60 bg-primary/10' : 'border-border hover:border-primary/50')}
+                                  onClick={() => onChange(changeMinute, { kind: 'warmup', playerId: b.id, start: !start }, plus)}>
+                                  {start && <span className="block text-primary">{left === 0 ? 'Ready' : `${left} min`}</span>}
+                                  {prompt}
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </>
+                    )}
+                  </DoubleSubPlanner>
                 </div>
               )}
 
@@ -2479,7 +2625,7 @@ export function LiveSimScreen({
                   </div>
                   <p className="text-[11px] text-muted-foreground mt-1.5">Tap a player on the pitch to make a change at any minute.</p>
                   {/* The asterisk on a dot is the ratings sheet's MADE UP, at dot size. */}
-                  {men.theirs.some(d => d.gen) && (
+                  {(men.theirs.some(d => d.gen) || men.mine.some(d => d.gen)) && (
                     <p className="text-[11px] text-muted-foreground mt-1 flex items-center gap-1">
                       * on a dot is <MadeUpTag />
                     </p>

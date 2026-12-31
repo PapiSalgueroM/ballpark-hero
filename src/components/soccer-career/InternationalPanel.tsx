@@ -1,4 +1,5 @@
 import { useCallback, useState, type MutableRefObject } from "react";
+import { SquadChange } from "./ProvisionalSquad";
 import { Button } from "@/components/ui/button";
 import { FlagImg } from "@/components/FlagImg";
 import { useRevealScroll } from "@/hooks/useRevealScroll";
@@ -307,6 +308,7 @@ export function TournamentCard({
             {t.squad ? (
               <>
                 <p className="text-xs">{t.squad.reason}</p>
+                <SquadChange tournament={t} />
                 {/* Round 197, his direct ask: the actual starting eleven,
                     not a rank and a score. The sheet reads the way a team
                     sheet does, front line at the top, keeper at the back. */}

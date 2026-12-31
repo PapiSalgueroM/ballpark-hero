@@ -46,16 +46,20 @@ function beforeLastLeague(club: 'Hamburg' | 'Hertha BSC', opts: StartCareerOptio
   return state;
 }
 
+// No assertion inspects the RNG call log. Keep the exact stream
+// without retaining every draw made by every club for the season.
+const originalRandom = Math.random;
 beforeEach(async () => {
   localStorage.clear();
   saveFence.release(SAVE_KEY);
   registerLeagueOverrides(null);
   registerCustomClub(null);
-  vi.spyOn(Math, 'random').mockImplementation(mulberry32(1087));
+  Math.random = mulberry32(1087);
   await Promise.all(['bundesliga', 'bundesliga2'].map(league => ensureRealLeagueFixtures(realLeagueFixtureKeyFor(league, 2026))));
 });
 
 afterEach(() => {
+  Math.random = originalRandom;
   saveFence.release(SAVE_KEY);
   registerLeagueOverrides(null);
   registerCustomClub(null);
@@ -92,10 +96,10 @@ describe('Bundesliga promotion and relegation playoff', () => {
 
   it('keeps the final regular league match and the wider world on the same random draws', () => {
     const legacy = beforeLastLeague('Hertha BSC', {});
-    vi.mocked(Math.random).mockImplementation(mulberry32(442));
+    Math.random = mulberry32(442);
     const old = playNextEntry(legacy, QUICK);
     const oldNextDraw = Math.random();
-    vi.mocked(Math.random).mockImplementation(mulberry32(442));
+    Math.random = mulberry32(442);
     const added = playNextEntry({ ...legacy, bundesligaPlayoffRules: true }, QUICK);
     expect(Math.random()).toBe(oldNextDraw);
     expect(added.state.table).toEqual(old.state.table);
@@ -107,7 +111,7 @@ describe('Bundesliga promotion and relegation playoff', () => {
   it.each([['Hertha BSC', 3, 13, 'Hertha BSC', 'pens'], ['Hamburg', 16, 1087, 'Hamburg', 'regular']] as const)(
     'resumes both playable legs for %s and moves only the required clubs after the result',
     (club, position, seed, winner, decider) => {
-      vi.mocked(Math.random).mockImplementation(mulberry32(seed));
+      Math.random = mulberry32(seed);
       const regular = playNextEntry(beforeLastLeague(club), QUICK).state;
       const table = JSON.stringify(regular.table);
       const halftime = playNextEntry(regular);

@@ -15,7 +15,7 @@
  * fetch is stubbed to refuse and must never be called.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 vi.mock('@/lib/completions', () => ({ recordCompletion: vi.fn(), recordActivity: vi.fn(), recordStreakDay: vi.fn(), getCurrentPlayerName: () => null }));
@@ -54,7 +54,15 @@ describe('Club Manager picker: a past season waits for its squads', () => {
     expect(screen.queryByText(/Strongest sides/)).toBe(null);
 
     release();
-    await waitFor(() => expect(screen.getByText(/Strongest sides/)).toBeTruthy(), { timeout: 20000 });
+    // Both league cards must draw exactly one list after the same chunk arrives.
+    await waitFor(() => {
+      for (const name of ['Premier League', 'Championship']) {
+        const card = screen.getByText(name).closest('button')!;
+        const list = within(card).getByText(/Strongest sides/);
+        expect(list).toBeTruthy();
+        expect(list.textContent!.split(' · ')).toHaveLength(4);
+      }
+    }, { timeout: 20000 });
     expect(screen.queryByText(/Loading the 2010-11 squads/)).toBe(null);
     expect(screen.getAllByText('Premier League').length).toBeGreaterThan(0);
     expect(fetchSpy).not.toHaveBeenCalled();

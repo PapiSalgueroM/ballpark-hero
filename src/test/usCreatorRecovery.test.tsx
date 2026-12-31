@@ -90,11 +90,15 @@ it('keeps a setup from another tab even when the player retries', () => {
 it('keeps the NBA prospect until Back to player has written a reloadable setup', async () => {
   const view = open('nba');
   edit('Returning Guard');
-  fireEvent.click(screen.getByRole('button', { name: 'Play your road to the draft' }));
-  const back = await screen.findByRole('button', { name: /Back to player/ }, { timeout: 30000 });
   const active = 'nba-my-career-save-v1', key = 'dukb-nba-career-creator-v1';
+  fireEvent.click(screen.getByRole('button', { name: 'Play your road to the draft' }));
+  // While the real board imports, polling every creator button for its
+  // accessible name can starve the import. Wait for the handoff itself.
+  await waitFor(() => expect(localStorage.getItem(active)).toBeTruthy(), { timeout: 30000 });
+  const back = screen.getByRole('button', { name: /Back to player/ });
   const before = localStorage.getItem(active);
   expect(before).toBeTruthy();
+  expect(JSON.parse(before!)).toMatchObject({ phase: 'prospect', prospect: { name: 'Returning Guard' } });
   expect(localStorage.getItem(key)).toBeNull();
   const set = Storage.prototype.setItem;
   const deny = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k, value) {

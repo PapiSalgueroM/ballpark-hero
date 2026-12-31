@@ -70,11 +70,15 @@ try {
         await click(page.getByRole('link', { name: 'Resume slot 1' }));
         await click(phone);
         await button('Português').waitFor();
+        await button('SportsFeed').waitFor();
+        await button('Messages, 1 unread').waitFor();
         const before = await read();
         assert.equal(catalogs.length, 0, 'English phone loaded the optional catalog');
         await click(button('Português'));
         await button('English').waitFor();
         assert.equal(catalogs.length, 1);
+        await button('Notícias').waitFor();
+        await button('Mensagens, 1 não lida').waitFor();
         await fit('home');
         const total = touch ? 'R$12.1M' : '€2.00M';
         assert((await panel.innerText()).includes('Patrimônio ' + total));

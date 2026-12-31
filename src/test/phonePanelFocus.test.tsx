@@ -47,6 +47,9 @@ describe('actual Soccer Career phone focus', () => {
     const write = vi.spyOn(Storage.prototype, 'setItem'); draw(initial, handlers);
     const ids = [...dialog().querySelectorAll<HTMLElement>('[data-phone-app]')].map(el => el.dataset.phoneApp);
     expect(ids).toEqual(['messages', 'contacts', 'news', 'column', 'bank', 'market', 'shop', 'arcade', 'cards', 'social', 'player', 'peaks', 'life']);
+    expect(app('news')).toHaveAccessibleName('SportsFeed');
+    expect(app('contacts')).toHaveAccessibleName('Contacts');
+    expect(app('messages')).toHaveAccessibleName(/^Messages(, [1-9]\d* unread)?$/);
     for (const id of ids) { fireEvent.click(app(id!)); fireEvent.click(back()); expect(app(id!)).toBeVisible(); }
     expect(JSON.stringify(initial)).toBe(original); expect(write).not.toHaveBeenCalled();
     expect(handlers.onAnswer).not.toHaveBeenCalled(); expect(handlers.onMoney).not.toHaveBeenCalled(); expect(handlers.onBuyItem).not.toHaveBeenCalled();

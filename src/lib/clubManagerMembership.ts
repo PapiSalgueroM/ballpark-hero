@@ -5,7 +5,9 @@ export type Membership = Record<string, string[]>;
 
 export function sameLeagueMembers(a: string[], b: string[]): boolean {
   const set = new Set(a);
-  return a.length === b.length && set.size === a.length && b.every(club => set.has(club));
+  // Count each club once on either side. A duplicated fixture entry must
+  // never take another club's place in a supposedly identical draw.
+  return a.length === b.length && set.size === a.length && b.every(club => set.delete(club));
 }
 
 export function checkedMembership(raw: unknown, leagues: Division[]): Membership | null {

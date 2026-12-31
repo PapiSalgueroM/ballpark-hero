@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { effectiveXIWithSlots, isAvailable, type BenchOrder, type CareerState } from '@/lib/clubManager';
+import { effectiveXIWithSlots, isAvailable, parentLoanAbsences, type BenchOrder, type CareerState } from '@/lib/clubManager';
 
 const field = 'mt-1 min-h-11 w-full min-w-0 rounded-lg border border-border bg-background px-2 text-sm';
 
@@ -13,7 +13,8 @@ export function BenchOrderCard({ career, onSim, fitnessPlanSet = false }: {
   const [when, setWhen] = useState<BenchOrder['when']>('any');
   const starters = open ? effectiveXIWithSlots(career).map(slot => slot.p) : [];
   const off = starters.find(player => player.id === outId);
-  const bench = open ? career.squad.filter(player => isAvailable(player) && !starters.some(p => p.id === player.id))
+  const absent = open ? parentLoanAbsences(career) : null;
+  const bench = open ? career.squad.filter(player => isAvailable(player) && !absent?.has(player.id) && !starters.some(p => p.id === player.id))
     .sort((a, b) => Number(b.position === off?.position) - Number(a.position === off?.position) || b.rating - a.rating) : [];
   return <section className="rounded-xl border border-border bg-card p-3">
     <button type="button" aria-expanded={open} className="min-h-11 w-full text-left font-bold" onClick={() => setOpen(!open)}>Quick Sim bench order</button>

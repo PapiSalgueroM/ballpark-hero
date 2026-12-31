@@ -32,6 +32,45 @@ export type NightPlace = 'open' | 'early' | 'newYear' | 'dated' | 'thursday';
  *  (tail) the end of the season. It always finds a place; thursdayKinds says which kind each took. */
 export interface NightWant { place: NightPlace; afterLeague?: number; on?: CalDate; after?: number }
 
+/**
+ * A job move may cross leagues with different numbers of rounds. Keep past
+ * and future nights on their own side of the appointment. A normal gap takes
+ * one night. Only the end of the calendar can grow by another full week.
+ * The old group/knockout entries are idle markers for a league-phase club.
+ */
+export function inheritedUclSlots(
+  preferred: readonly number[], seen: number, week: number,
+  calendar: readonly { type: string }[], dates: readonly CalDate[],
+): number[] | null {
+  const end = calendar.length;
+  if (week < 0 || week > end || seen < 0 || seen > preferred.length || dates.length !== end ||
+    preferred.some(at => !Number.isInteger(at) || at < 0 || at > end)) return null;
+  const free = (at: number) => {
+    if (at === end || at === 0) return true;
+    const idle = calendar[at].type === 'uclGroup' || calendar[at].type === 'uclKo';
+    // dateOfEntries puts a night one day before an idle marker or three
+    // before the next Saturday. Never put it on a cup or a league date.
+    return (idle || saturday(dates[at])) && daysBetween(dates[at - 1], dates[at]) >= (idle ? 4 : 6);
+  };
+  const slots = [...preferred];
+  let earliest = week;
+  for (let n = seen; n < slots.length; n++) {
+    let at = Math.max(earliest, slots[n]);
+    while (at < end && !free(at)) at++;
+    slots[n] = at;
+    earliest = Math.min(end, at + 1);
+  }
+  let latest = Math.min(week, (slots[seen] ?? end + 1) - 1);
+  for (let n = seen - 1; n >= 0; n--) {
+    let at = Math.min(latest, slots[n]);
+    while (at >= 0 && !free(at)) at--;
+    if (at < 0) return null;
+    slots[n] = at;
+    latest = at - 1;
+  }
+  return slots;
+}
+
 const saturday = (d: CalDate | undefined): boolean => !!d && dayOfWeek(d.y, d.m, d.d) === 6;
 
 interface Slot { type: string; sat: boolean; night: boolean; orig: number }
@@ -149,19 +188,19 @@ export function nightDateAt(dates: readonly CalDate[], slot: number): CalDate | 
  * night, and from this round a Europa League night, would otherwise be charged as a week. A calendar with no night
  * entry gives exactly the numbers the raw length gave, for any week from 0 to the calendar's length.
  */
-export function tickingWeeksIn(calendar: readonly { night?: unknown }[]): number {
+export function tickingWeeksIn(calendar: readonly { night?: unknown; cupLeg?: 1 | 2; marketClose?: string; coppaDate?: number }[]): number {
   let n = 0;
-  for (const e of calendar) if (!e.night) n += 1;
+  for (const e of calendar) if (!e.night && e.cupLeg !== 1 && !e.marketClose && !e.coppaDate) n += 1;
   return n;
 }
 /** The ticking weeks before entry `week` (the ones already charged). */
-export function tickingWeeksDone(calendar: readonly { night?: unknown }[], week: number): number {
+export function tickingWeeksDone(calendar: readonly { night?: unknown; cupLeg?: 1 | 2; marketClose?: string; coppaDate?: number }[], week: number): number {
   let n = 0;
-  for (let i = 0; i < week && i < calendar.length; i += 1) if (!calendar[i].night) n += 1;
+  for (let i = 0; i < week && i < calendar.length; i += 1) if (!calendar[i].night && calendar[i].cupLeg !== 1 && !calendar[i].marketClose && !calendar[i].coppaDate) n += 1;
   return n;
 }
 /** The ticking weeks from entry `week` on (the ones still to charge). */
-export function tickingWeeksLeft(calendar: readonly { night?: unknown }[], week: number): number {
+export function tickingWeeksLeft(calendar: readonly { night?: unknown; cupLeg?: 1 | 2; marketClose?: string; coppaDate?: number }[], week: number): number {
   return tickingWeeksIn(calendar) - tickingWeeksDone(calendar, week);
 }
 

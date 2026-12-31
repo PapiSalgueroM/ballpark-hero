@@ -92,6 +92,32 @@ export function oneOffRowAt(id: string, edition: number): OneOffRow | null {
  *  did not follow): the match is never invented. */
 export type OneOffSkip = 'unfinished' | 'noFinal' | 'moved' | 'notInWorld' | 'seasonOne' | 'joined' | 'legs' | 'noNight' | 'noWinner';
 
+/** When kicks are saved, the first letter is the first side to kick in fixture order.
+ * The other letters store goals, saves and misses. The match score, points
+ * and trophy always come from the original result, never this replay. */
+export interface OneOffScore extends NightResult { kicks?: string }
+
+export function readOneOffKicks(score: OneOffScore | undefined) {
+  const code = score?.kicks;
+  if (!score || score.h !== score.a || (score.pens !== 'h' && score.pens !== 'a')
+    || typeof code !== 'string' || code.length > 101 || !/^[ha][gsm]+$/.test(code)) return;
+  const taken = [0, 0], goals = [0, 0];
+  const turns: { home: boolean; result: 'Scored' | 'Saved' | 'Missed'; tally: string }[] = [];
+  for (let i = 1; i < code.length; i++) {
+    const side = (i % 2 === 1) === (code[0] === 'h') ? 0 : 1;
+    taken[side]++;
+    if (code[i] === 'g') goals[side]++;
+    turns.push({ home: side === 0, result: code[i] === 'g' ? 'Scored' : code[i] === 's' ? 'Saved' : 'Missed',
+      tally: goals.join('-') });
+    const over = i < 10 ? goals[0] > goals[1] + 5 - taken[1] || goals[1] > goals[0] + 5 - taken[0]
+      : i % 2 === 0 && goals[0] !== goals[1];
+    if (over) {
+      if (i + 1 !== code.length || score.pens !== (goals[0] > goals[1] ? 'h' : 'a')) return;
+      return { turns, margin: Math.max(...goals) + '-' + Math.min(...goals) };
+    }
+  }
+}
+
 /** A season of one cup as a save keeps it. A stub (`skip`) carries nothing else. */
 export interface OneOffSlice {
   v: 1;
@@ -109,7 +135,7 @@ export interface OneOffSlice {
   dbl?: 1;
   seed?: number;
   /** The participant's own results by fixture index (src/lib/worldNights.ts). */
-  mine?: Record<number, NightResult>;
+  mine?: Record<number, OneOffScore>;
   /** Nights already shown when the slice was carried across a mid season move: never taken back. */
   seen?: number;
 }

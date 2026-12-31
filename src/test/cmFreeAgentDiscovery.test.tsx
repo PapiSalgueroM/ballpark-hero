@@ -33,8 +33,13 @@ function transferProps(career: CareerState, onSignFreeAgent: (name: string) => v
     onEndLoanEarly: noop, onRecallLoanee: noop,
   };
 }
+// The section switcher is separate from the market results. Query its
+// accessible controls without computing a name for every offer on every row.
+function sections(view: RenderResult) {
+  return within(view.getByRole('group', { name: 'Transfer sections' }));
+}
 function region(view: RenderResult, marker: string) {
-  const button = view.queryByRole('button', { name: /^Free agents \(\d+\)$/ });
+  const button = sections(view).queryByRole('button', { name: /^Free agents \(\d+\)$/ });
   expect(button, marker).not.toBeNull();
   fireEvent.click(button!);
   const found = view.getByRole('region', { name: 'Free agents' });
@@ -179,11 +184,11 @@ describe('Club Manager free-agent discovery on Transfers', () => {
     expect(career.transferWindow, 'CM_FA_DISCOVERY_SETUP_OPEN').not.toBeNull();
     const before = JSON.stringify(career), sign = vi.fn(), props = transferProps(career, sign);
     const view = render(<TransferScreen {...props} />);
-    expect(view.getByRole('button', { name: 'Buy' })).toBeVisible();
+    expect(sections(view).getByRole('button', { name: 'Buy' })).toBeVisible();
     expect(view.getByRole('combobox', { name: 'Price range' })).toHaveValue('any');
     expect(view.queryByRole('region', { name: 'Free agents' })).toBeNull();
     const pool = region(view, 'CM_FA_TRANSFER_OPEN_DISCOVERY_MISSING');
-    expect(view.getByRole('button', { name: `Free agents (${career.freeAgents!.length})` })).toHaveAttribute('aria-pressed', 'true');
+    expect(sections(view).getByRole('button', { name: `Free agents (${career.freeAgents!.length})` })).toHaveAttribute('aria-pressed', 'true');
     expect(view.queryByRole('combobox', { name: 'Price range' })).toBeNull();
     exactPool(pool, career);
     fireEvent.click(buttonFor(pool, career, agent));
@@ -199,7 +204,7 @@ describe('Club Manager free-agent discovery on Transfers', () => {
     const before = JSON.stringify(career), sign = vi.fn(), props = transferProps(career, sign);
     const view = render(<TransferScreen {...props} />);
     expect(view.getByText('🔒 Transfer window closed')).toBeVisible();
-    expect(view.getByRole('button', { name: 'Buy' })).toBeVisible();
+    expect(sections(view).getByRole('button', { name: 'Buy' })).toBeVisible();
     const pool = region(view, 'CM_FA_TRANSFER_CLOSED_DISCOVERY_MISSING');
     exactPool(pool, career);
     expect(within(pool).getByText(/window being shut does not stop these/)).toBeVisible();

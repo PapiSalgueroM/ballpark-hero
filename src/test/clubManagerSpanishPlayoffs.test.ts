@@ -43,15 +43,19 @@ function lastDay(place: number, club?: string, opts?: StartCareerOptions) {
   expect(sortedLeagueTable(state)[place - 1].club).toBe(state.clubName);
   return state;
 }
+// No assertion inspects the RNG call log. Keep the exact stream
+// without retaining every draw made by every club for the season.
+const originalRandom = Math.random;
 beforeEach(async () => {
   localStorage.clear();
   saveFence.release(SAVE_KEY);
   registerLeagueOverrides(null);
   registerCustomClub(null);
-  vi.spyOn(Math, 'random').mockImplementation(mulberry32(542));
+  Math.random = mulberry32(542);
   await ensureRealLeagueFixtures('laliga-2026-27-v1');
 });
 afterEach(() => {
+  Math.random = originalRandom;
   saveFence.release(SAVE_KEY);
   registerLeagueOverrides(null);
   registerCustomClub(null);
@@ -126,7 +130,7 @@ describe('Segunda promotion', () => {
   it.each([[3, 2, true], [6, 7, false]] as const)('resolves a tied final for the club in position %i on its league finish', (place, seed, up) => {
     let state = lastDay(place);
     const table = structuredClone(state.table);
-    vi.mocked(Math.random).mockImplementation(mulberry32(seed));
+    Math.random = mulberry32(seed);
     const first = playNextEntry(state, quick);
     const second = playNextEntry(first.state, quick);
     expect(first.report?.tie?.leg).toBe(1);
@@ -156,7 +160,7 @@ describe('Segunda promotion', () => {
   });
   it('keeps every played leg across storage, including a final stopped at halftime', () => {
     let state = lastDay(3);
-    vi.mocked(Math.random).mockImplementation(mulberry32(1));
+    Math.random = mulberry32(1);
     for (const leg of [1, 2, 1, 2]) {
       const firstHalf = playNextEntry(state);
       expect(firstHalf.kind).toBe('halftime');
@@ -176,7 +180,7 @@ describe('Segunda promotion', () => {
   });
   it('promotes sixth when the lower seed wins both rounds and puts the winner in the next division', () => {
     let state = lastDay(6);
-    vi.mocked(Math.random).mockImplementation(mulberry32(5));
+    Math.random = mulberry32(5);
     for (let n = 0; n < 4; n++) state = playNextEntry(state, quick).state;
     expect(state.spanishPlayoffs?.final?.winner).toBe('Girona');
     expect(finishSeason(state).summary).toMatchObject({ position: 6, fate: 'up' });
@@ -186,7 +190,7 @@ describe('Segunda promotion', () => {
   });
   it('drops both remaining dates after a semi-final defeat and still awards a promotion place', () => {
     const state = lastDay(3);
-    vi.mocked(Math.random).mockImplementation(mulberry32(4));
+    Math.random = mulberry32(4);
     const first = playNextEntry(state, quick);
     const second = playNextEntry(first.state, quick);
     expect(second.report?.tie?.through).toBe(false);

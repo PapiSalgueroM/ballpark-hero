@@ -3,13 +3,14 @@ import { cn } from '@/lib/utils';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { ArrowLeft, ChevronDown, Wand2, X } from 'lucide-react';
 import {
-  FORMATIONS, MENTALITIES, resolveXI, isAvailable, matchOvr, xiFitReport, fitGrade, FIT_PENALTY,
+  FORMATIONS, MENTALITIES, resolveXI, isAvailable, parentLoanAbsences, matchOvr, xiFitReport, fitGrade, FIT_PENALTY,
   slotPosition, defensiveLineY, lineLabel,
   benchFor, dutyOptions, slotDuty, outfieldChanceShares,
   SET_PIECE_KEYS, setPieceCandidates,
   SHOOTOUT_MAX_ORDER, shootoutOrderOf, instructionsOf, withUpcomingMatchAvailability,
 } from '@/lib/clubManager';
 import { matchInjuryLabel } from '@/lib/clubManagerInjuries';
+import { KickOrderPanel, type SaveKickOrder } from '@/components/club-manager/KickOrderPanel';
 import { SET_PIECE_INFO, DUTY_INFO } from '@/lib/clubManagerUiInfo';
 import type { CareerState, CMPlayer, Mentality, Duty, SetPieceKey, FitGrade, HalftimePlan } from '@/lib/clubManager';
 import { instructionsSummary, opponentStyle, type TeamInstructions } from '@/lib/clubManagerTactics';
@@ -18,7 +19,7 @@ import { ratingTint, SecondPositionChips } from '@/components/club-manager/Squad
 import { useRevealScroll } from '@/hooks/useRevealScroll';
 import { LineupUndo, type RestoreLineup } from '@/components/club-manager/LineupUndo';
 import { MatchPlansCard } from '@/components/club-manager/MatchPlansCard';
-import { readCustomShape, type CustomShapePoint } from '@/lib/clubManagerPositions';
+import { mirrorFlanks, readCustomShape, type CustomShapePoint } from '@/lib/clubManagerPositions';
 
 const PenaltyRoom = lazy(() => import('@/components/club-manager/PenaltyRoom'));
 const TouchlineRehearsal = lazy(() => import('@/components/club-manager/TouchlineRehearsal'));
@@ -80,11 +81,13 @@ interface TacticsScreenProps {
   /** Round 505: a duty on a slot, null to clear it. */
   onDuty: (slotIdx: number, duty: Duty | null) => void;
   /** Round 505: the armband or a set piece job to a man. */
+  onKickOrder?: SaveKickOrder;
   onSetPiece: (key: SetPieceKey, playerId: string | null) => void;
   onAutoSetPieces: () => void;
   /** Round 782: the shootout order, player ids in kicking order; an empty list clears it. */
   onShootoutOrder: (ids: string[], expected?: CareerState) => void;
   onSaveMatchPlan?: (slot: number, name: string) => boolean;
+  onRenameMatchPlan?: (slot: number, name: string) => boolean;
   onApplyMatchPlan?: (slot: number) => boolean;
   onDeleteMatchPlan?: (slot: number) => boolean;
   onHalftimePlan?: (plan: HalftimePlan | 'off') => boolean;
@@ -138,10 +141,11 @@ interface TacticsScreenProps {
  */
 export function TacticsScreen({
   onRestoreLineup,
-  career: savedCareer, onFormation, onMentality, onInstructions, theirOpponent, onSlot, onSwap, onAutoPick, onDuty, onSetPiece, onAutoSetPieces,
-  onShootoutOrder, openTileRequest, onOpenTileRequestDone, onSaveMatchPlan, onApplyMatchPlan, onDeleteMatchPlan, onHalftimePlan, onCustomShape,
+  career: savedCareer, onFormation, onMentality, onInstructions, theirOpponent, onSlot, onSwap, onAutoPick, onDuty, onSetPiece, onKickOrder, onAutoSetPieces,
+  onShootoutOrder, openTileRequest, onOpenTileRequestDone, onSaveMatchPlan, onRenameMatchPlan, onApplyMatchPlan, onDeleteMatchPlan, onHalftimePlan, onCustomShape,
 }: TacticsScreenProps) {
   const career = useMemo(() => withUpcomingMatchAvailability(savedCareer), [savedCareer]);
+  const absent = useMemo(() => parentLoanAbsences(career), [career]);
   const [openSlot, setOpenSlot] = useState<number | null>(null);
   /* Round 1522: the instructions tile, folded until asked for. */
   const [instrOpen, setInstrOpen] = useState(false);
@@ -214,6 +218,7 @@ export function TacticsScreen({
   const canMovePositions = !!onCustomShape && realFormation && !positionNeedsReview && !career.live;
   const committedPoints = useMemo(() => customShape?.points
     ?? formation.slots.map(sl => ({ x: sl.x, y: sl.y })), [customShape, formation]);
+  const mirrored = moveMode && canMovePositions && customShape ? mirrorFlanks(formation.slots, committedPoints) : null;
   const pointForSlot = useCallback((i: number) => moveMode
     ? (positionPreview ?? committedPoints)[i]
     : slotPosition(formation.slots[i], career.mentality, customShape?.points[i]),
@@ -490,7 +495,7 @@ export function TacticsScreen({
      the spot is at the top and the price of anyone else is written on him. */
   const candidates: CMPlayer[] = slot
     ? [...career.squad]
-        .filter(p => isAvailable(p))
+        .filter(p => isAvailable(p) && !absent.has(p.id))
         .sort((a, b) => {
           const tier = (p: CMPlayer) => { const g = fitGrade(p, slot); return g === 'natural' ? 0 : g === 'family' ? 1 : g === 'wrong' ? 2 : 3; };
           return tier(a) - tier(b) || matchOvr(b) - matchOvr(a);
@@ -508,8 +513,9 @@ export function TacticsScreen({
        from the tab. */
     const list = benchFor({ ...career, live: undefined }, undefined, selSlot ?? undefined);
     if (selSlot !== null) return list;
-    return [...list].sort((a, b) => (isAvailable(a) ? 0 : 1) - (isAvailable(b) ? 0 : 1) || matchOvr(b) - matchOvr(a));
-  }, [career, selSlot]);
+    const ready = (p: CMPlayer) => isAvailable(p) && !absent.has(p.id);
+    return [...list].sort((a, b) => Number(ready(b)) - Number(ready(a)) || matchOvr(b) - matchOvr(a));
+  }, [career, selSlot, absent]);
   const benchSlot = selSlot !== null ? formation.slots[selSlot] : null;
 
   /* A held bench man who is no longer on the bench (the auto pick took him,
@@ -542,7 +548,7 @@ export function TacticsScreen({
   const to = drag?.over ?? -1;
   const proposed = useMemo(() => from >= 0 && to >= 0 && from !== to
     ? proposedFit(career, to, career.xiIds[from], from) : null, [career, from, to]);
-  const hint = moveMode ? 'Select a numbered spot, then drag its base position or use the movement controls.' : drag
+  const hint = moveMode ? 'Drag a spot or pick its number above to move it.' : drag
     ? (overName ? `Drop to swap ${dragName} with ${overName}` : `Moving ${dragName}, let go on someone to swap`)
     : benchMan
       ? `Tap a spot on the pitch for ${lastName(benchMan.name)}.`
@@ -668,10 +674,10 @@ export function TacticsScreen({
       {onCustomShape && <div className="rounded-xl border border-border bg-card p-2 space-y-2" style={{ overflowAnchor: 'none' }}>
         <div className="flex gap-2">
           <button type="button" aria-pressed={!moveMode} onClick={() => { cancelPosition(); setMoveMode(false); }}
-            className="min-h-11 flex-1 rounded-lg border border-border px-2 text-xs font-bold">Swap players</button>
+            className="min-h-11 flex-1 rounded-lg border border-border px-2 text-xs font-bold aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary">Swap players</button>
           <button type="button" aria-pressed={moveMode} disabled={!canMovePositions || positionWaiting}
             onClick={() => { cancelSwap(); setOpenSlot(null); setSelSlot(null); setBenchPick(null); setDutySlot(null); setMoveMode(true); }}
-            className="min-h-11 flex-1 rounded-lg border border-border px-2 text-xs font-bold disabled:opacity-50">Move players</button>
+            className="min-h-11 flex-1 rounded-lg border border-border px-2 text-xs font-bold aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary disabled:opacity-50">Move players</button>
           <button type="button" aria-label="Position rules" aria-expanded={positionHelp} onClick={() => setPositionHelp(v => !v)}
             className="min-h-11 min-w-11 rounded-lg border border-border text-sm font-bold">?</button>
         </div>
@@ -680,6 +686,7 @@ export function TacticsScreen({
           : career.live ? <p className="text-xs text-muted-foreground">Finish the match before moving base positions.</p> : null}
         {positionHelp && <div role="region" aria-label="Position rules" className="rounded-lg bg-secondary/40 p-2 text-xs space-y-1">
           <p>Swap players keeps the existing XI swaps. Move players edits base positions, including the keeper. Overlapping spots are allowed; use Position slot to reach each one.</p>
+          <p>Mirror flanks flips the moves you made on the left and right. Players keep their roles. Your keeper and central spots stay put.</p>
           <p>Mentality still shifts your saved base positions at kickoff. Slot roles and duties stay with their numbered spots.</p>
           <p>Pushing players forward or spreading them wider adds threat and leaves more space. Crowding cuts your attacking room. Moving your keeper away from goal exposes it.</p>
           <p>Buttons and arrow keys move two points. For example, moving right from X40 puts that spot at X42. Coordinates stay between 6 and 94.</p>
@@ -697,8 +704,13 @@ export function TacticsScreen({
                 onClick={() => nudgePosition(positionSlot, dx, dy)}
                 className="min-h-11 rounded-lg border border-border px-2 text-xs font-bold disabled:opacity-50">{label}</button>)}
           </div>
-          <button type="button" disabled={!canMovePositions || positionWaiting || !customShape} onClick={() => savePositions(null)}
-            className="min-h-11 w-full rounded-lg border border-border px-2 text-xs font-bold disabled:opacity-50">Reset to preset</button>
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" disabled={!mirrored || positionWaiting || !!positionPreview}
+              onClick={() => { if (mirrored && !positionPress.current) savePositions(mirrored); }}
+              className="min-h-11 rounded-lg border border-border px-2 text-xs font-bold disabled:opacity-50">Mirror flanks</button>
+            <button type="button" disabled={!canMovePositions || positionWaiting || !customShape} onClick={() => savePositions(null)}
+              className="min-h-11 rounded-lg border border-border px-2 text-xs font-bold disabled:opacity-50">Reset to preset</button>
+          </div>
         </div>}
         {positionWaiting && <p role="status" className="text-xs text-muted-foreground">Waiting for the saved shape.</p>}
         {positionError && <p role="alert" className="text-xs text-destructive">{positionError}</p>}
@@ -724,6 +736,16 @@ export function TacticsScreen({
         <p className="text-[10px] text-muted-foreground mb-1.5">
           Fresh XI prefers 80+ fitness in each position, then match OVR. Tired players fill gaps.
         </p>
+        {absent.size > 0 && (
+          <div className="mb-2 space-y-1 rounded-lg border border-amber-400/25 bg-amber-400/5 px-3 py-2 text-xs leading-relaxed" data-cm-parent-loans>
+            {career.squad.filter(p => absent.has(p.id)).map(p => (
+              <p key={p.id} className="break-words">
+                <strong>{p.name}</strong> can’t play against {p.loanFrom} in the league while on loan here.
+                {career.xiIds.includes(p.id) && ' Pick a replacement or we’ll cover the spot at kickoff.'}
+              </p>
+            ))}
+          </div>
+        )}
         {fit.penalty > 0 && (
           <p className="text-[9px] text-amber-400 mb-1" data-cm-fit-adjusted={fit.penalty}>
             fit adjusted: {fit.raw} on paper, {fit.rating} the way the match reads them. A neighbouring position costs {FIT_PENALTY.family} on that man, the wrong line {FIT_PENALTY.wrong}, a keeper swap {FIT_PENALTY.keeper}.
@@ -835,7 +857,7 @@ export function TacticsScreen({
 
           {formation.slots.map((sl, i) => {
             const p = xi[i];
-            const unavailable = p ? !isAvailable(p) : false;
+            const unavailable = p ? !isAvailable(p) || absent.has(p.id) : false;
             const grade = fit.grades[i];
             const pos = pointForSlot(i);
             const shiftX = ((pos.x - sl.x) / 100) * box.w;
@@ -898,7 +920,12 @@ export function TacticsScreen({
                   calm && selSlot !== i && !benchMan && grade === 'family' && 'ring-2 ring-amber-400',
                   calm && selSlot !== i && !benchMan && (grade === 'wrong' || grade === 'keeper') && 'ring-2 ring-red-500',
                 )}>
-                  {p ? matchOvr(p) : sl.label}
+                  {moveMode ? (
+                    <span className="flex flex-col items-center leading-none" aria-hidden="true">
+                      <span className="text-xs font-bold leading-none" data-cm-position-number>{i + 1}</span>
+                      <span className="mt-0.5 text-[9px]">{sl.label}</span>
+                    </span>
+                  ) : p ? matchOvr(p) : sl.label}
                   {p && p.id === captainId && (
                     <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-yellow-400 text-black text-[7px] font-black flex items-center justify-center border border-black/30">C</span>
                   )}
@@ -920,7 +947,7 @@ export function TacticsScreen({
             XI rating {fit.rating} → {proposed.rating} · Position cost {fit.penalty} → {proposed.penalty}
           </span>}
         </p>
-        {onRestoreLineup && !moveMode && <LineupUndo career={savedCareer} restore={onRestoreLineup} />}
+        {onRestoreLineup && <div hidden={moveMode}><LineupUndo career={savedCareer} restore={onRestoreLineup} /></div>}
         {keeperWarnings.map(w => (
           <p key={w} className="text-[10px] text-red-400 text-center" data-cm-keeper-warning>{w}</p>
         ))}
@@ -1001,7 +1028,7 @@ export function TacticsScreen({
 
       {onSaveMatchPlan && onApplyMatchPlan && onDeleteMatchPlan && <div data-cm-tile="plans" data-cm-tile-open={openTile === 'plans' ? '1' : undefined}>
         <MatchPlansCard career={career} open={openTile === 'plans'} onToggle={() => setOpenTile(openTile === 'plans' ? null : 'plans')}
-          onHalftimePlan={onHalftimePlan} onSave={onSaveMatchPlan} onApply={slot => {
+          onHalftimePlan={onHalftimePlan} onSave={onSaveMatchPlan} onRename={onRenameMatchPlan} onApply={slot => {
             if (!onApplyMatchPlan(slot)) return false;
             setSelSlot(null); setBenchPick(null); setOpenSlot(null); setDutySlot(null);
             return true;
@@ -1047,9 +1074,9 @@ export function TacticsScreen({
         {bench.length === 0 && <p className="text-[10px] text-muted-foreground">Everybody is in the eleven.</p>}
         <div className="space-y-0.5">
           {bench.map(p => {
-            const avail = isAvailable(p);
+            const avail = isAvailable(p) && !absent.has(p.id);
             const grade = benchSlot ? fitGrade(p, benchSlot) : null;
-            const why = p.injuryWeeks > 0
+            const why = absent.has(p.id) ? `On loan from ${p.loanFrom}` : p.injuryWeeks > 0
               ? matchInjuryLabel(p.matchInjury, p.majorInjury) ?? `injured, ${p.injuryWeeks} week${p.injuryWeeks === 1 ? '' : 's'}`
               : p.suspendedMatches > 0 ? `suspended, ${p.suspendedMatches} match${p.suspendedMatches === 1 ? '' : 'es'}` : '';
             return (
@@ -1168,6 +1195,7 @@ export function TacticsScreen({
             </div>
           );
         })}
+        {onKickOrder && <KickOrderPanel career={career} saved={savedCareer} onSave={onKickOrder} />}
         <p className="text-[9px] text-muted-foreground mt-1">
           A corner goes to that flag's man while he is on the pitch, a penalty or a direct free kick is the taker's goal, and the armband takes a point off what a defeat costs the eleven.
         </p>
@@ -1287,6 +1315,17 @@ export function TacticsScreen({
               XI rating includes both players’ positions. Position cost is the average rating lost across the team.
             </DialogDescription>
           </DialogHeader>
+          {onRestoreLineup && !savedCareer.live && openSlot !== null && career.xiIds[openSlot] && slot && (
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border px-2">
+              <button type="button" className="min-h-11 px-1 text-xs font-semibold text-primary"
+                onClick={() => { onSlot(openSlot, null); setOpenSlot(null); setSelSlot(null); }}>
+                Leave {slot.label} open
+              </button>
+              <p className="min-w-[9rem] flex-1 py-1 text-xs text-muted-foreground">
+                Pick someone later or let the coach find cover at kickoff.
+              </p>
+            </div>
+          )}
           <div className="space-y-1">
             {candidates.map(p => {
               const grade = slot ? fitGrade(p, slot) : 'natural';

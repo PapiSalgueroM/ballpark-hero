@@ -1,0 +1,464 @@
+{
+  "2016": [
+    {
+      "round": "Group 1",
+      "games": 16,
+      "dates": [
+        "2016-09-13",
+        "2016-09-14"
+      ],
+      "actual": {
+        "Bayern Munich": "2016-09-13",
+        "Dortmund": "2016-09-14",
+        "Leverkusen": "2016-09-14",
+        "Gladbach": "2016-09-14"
+      },
+      "afterLeague": 2,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 2",
+      "games": 16,
+      "dates": [
+        "2016-09-27",
+        "2016-09-28"
+      ],
+      "actual": {
+        "Dortmund": "2016-09-27",
+        "Leverkusen": "2016-09-27",
+        "Bayern Munich": "2016-09-28",
+        "Gladbach": "2016-09-28"
+      },
+      "afterLeague": 5,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 3",
+      "games": 16,
+      "dates": [
+        "2016-10-18",
+        "2016-10-19"
+      ],
+      "actual": {
+        "Leverkusen": "2016-10-18",
+        "Dortmund": "2016-10-18",
+        "Bayern Munich": "2016-10-19",
+        "Gladbach": "2016-10-19"
+      },
+      "afterLeague": 7,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 4",
+      "games": 16,
+      "dates": [
+        "2016-11-01",
+        "2016-11-02"
+      ],
+      "actual": {
+        "Gladbach": "2016-11-01",
+        "Bayern Munich": "2016-11-01",
+        "Dortmund": "2016-11-02",
+        "Leverkusen": "2016-11-02"
+      },
+      "afterLeague": 9,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 5",
+      "games": 16,
+      "dates": [
+        "2016-11-22",
+        "2016-11-23"
+      ],
+      "actual": {
+        "Leverkusen": "2016-11-22",
+        "Dortmund": "2016-11-22",
+        "Gladbach": "2016-11-23",
+        "Bayern Munich": "2016-11-23"
+      },
+      "afterLeague": 11,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 6",
+      "games": 16,
+      "dates": [
+        "2016-12-06",
+        "2016-12-07"
+      ],
+      "actual": {
+        "Gladbach": "2016-12-06",
+        "Bayern Munich": "2016-12-06",
+        "Leverkusen": "2016-12-07",
+        "Dortmund": "2016-12-07"
+      },
+      "afterLeague": 13,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Last 16 leg 1",
+      "games": 4,
+      "dates": [
+        "2017-02-14",
+        "2017-02-15"
+      ],
+      "actual": {
+        "Dortmund": "2017-02-14",
+        "Bayern Munich": "2017-02-15"
+      },
+      "afterLeague": 20,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Last 16 leg 1",
+      "games": 4,
+      "dates": [
+        "2017-02-21",
+        "2017-02-22"
+      ],
+      "actual": {
+        "Leverkusen": "2017-02-21"
+      },
+      "afterLeague": 21,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Last 16 leg 2",
+      "games": 4,
+      "dates": [
+        "2017-03-07",
+        "2017-03-08"
+      ],
+      "actual": {
+        "Bayern Munich": "2017-03-07",
+        "Dortmund": "2017-03-08"
+      },
+      "afterLeague": 23,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Last 16 leg 2",
+      "games": 4,
+      "dates": [
+        "2017-03-14",
+        "2017-03-15"
+      ],
+      "actual": {
+        "Leverkusen": "2017-03-15"
+      },
+      "afterLeague": 24,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Quarter-final leg 1",
+      "games": 4,
+      "dates": [
+        "2017-04-11",
+        "2017-04-12"
+      ],
+      "actual": {
+        "Bayern Munich": "2017-04-12",
+        "Dortmund": "2017-04-12"
+      },
+      "afterLeague": 28,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Quarter-final leg 2",
+      "games": 4,
+      "dates": [
+        "2017-04-18",
+        "2017-04-19"
+      ],
+      "actual": {
+        "Bayern Munich": "2017-04-18",
+        "Dortmund": "2017-04-19"
+      },
+      "afterLeague": 29,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Semi-final leg 1",
+      "games": 2,
+      "dates": [
+        "2017-05-02",
+        "2017-05-03"
+      ],
+      "actual": {},
+      "afterLeague": 31,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Semi-final leg 2",
+      "games": 2,
+      "dates": [
+        "2017-05-09",
+        "2017-05-10"
+      ],
+      "actual": {},
+      "afterLeague": 32,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Final",
+      "games": 1,
+      "dates": [
+        "2017-06-03"
+      ],
+      "actual": {},
+      "afterLeague": 34,
+      "exceptions": {},
+      "conflicts": []
+    }
+  ],
+  "2017": [
+    {
+      "round": "Group 1",
+      "games": 16,
+      "dates": [
+        "2017-09-12",
+        "2017-09-13"
+      ],
+      "actual": {
+        "Bayern Munich": "2017-09-12",
+        "Leipzig": "2017-09-13",
+        "Dortmund": "2017-09-13"
+      },
+      "afterLeague": 3,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 2",
+      "games": 16,
+      "dates": [
+        "2017-09-26",
+        "2017-09-27"
+      ],
+      "actual": {
+        "Leipzig": "2017-09-26",
+        "Dortmund": "2017-09-26",
+        "Bayern Munich": "2017-09-27"
+      },
+      "afterLeague": 6,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 3",
+      "games": 16,
+      "dates": [
+        "2017-10-17",
+        "2017-10-18"
+      ],
+      "actual": {
+        "Dortmund": "2017-10-17",
+        "Leipzig": "2017-10-17",
+        "Bayern Munich": "2017-10-18"
+      },
+      "afterLeague": 8,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 4",
+      "games": 16,
+      "dates": [
+        "2017-10-31",
+        "2017-11-01"
+      ],
+      "actual": {
+        "Bayern Munich": "2017-10-31",
+        "Dortmund": "2017-11-01",
+        "Leipzig": "2017-11-01"
+      },
+      "afterLeague": 10,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 5",
+      "games": 16,
+      "dates": [
+        "2017-11-21",
+        "2017-11-22"
+      ],
+      "actual": {
+        "Dortmund": "2017-11-21",
+        "Leipzig": "2017-11-21",
+        "Bayern Munich": "2017-11-22"
+      },
+      "afterLeague": 12,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 6",
+      "games": 16,
+      "dates": [
+        "2017-12-05",
+        "2017-12-06"
+      ],
+      "actual": {
+        "Bayern Munich": "2017-12-05",
+        "Leipzig": "2017-12-06",
+        "Dortmund": "2017-12-06"
+      },
+      "afterLeague": 14,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Last 16 leg 1",
+      "games": 4,
+      "dates": [
+        "2018-02-13",
+        "2018-02-14"
+      ],
+      "actual": {},
+      "afterLeague": 22,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Last 16 leg 1",
+      "games": 4,
+      "dates": [
+        "2018-02-20",
+        "2018-02-21"
+      ],
+      "actual": {
+        "Bayern Munich": "2018-02-20"
+      },
+      "afterLeague": 23,
+      "exceptions": {},
+      "conflicts": [
+        [
+          "2018-02-19",
+          "Frankfurt",
+          "Leipzig"
+        ]
+      ]
+    },
+    {
+      "round": "Last 16 leg 2",
+      "games": 4,
+      "dates": [
+        "2018-03-06",
+        "2018-03-07"
+      ],
+      "actual": {},
+      "afterLeague": 25,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Last 16 leg 2",
+      "games": 4,
+      "dates": [
+        "2018-03-13",
+        "2018-03-14"
+      ],
+      "actual": {
+        "Bayern Munich": "2018-03-14"
+      },
+      "afterLeague": 26,
+      "exceptions": {},
+      "conflicts": [
+        [
+          "2018-03-12",
+          "Werder Bremen",
+          "Koln"
+        ]
+      ]
+    },
+    {
+      "round": "Quarter-final leg 1",
+      "games": 4,
+      "dates": [
+        "2018-04-03",
+        "2018-04-04"
+      ],
+      "actual": {
+        "Bayern Munich": "2018-04-03"
+      },
+      "afterLeague": 28,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Quarter-final leg 2",
+      "games": 4,
+      "dates": [
+        "2018-04-10",
+        "2018-04-11"
+      ],
+      "actual": {
+        "Bayern Munich": "2018-04-11"
+      },
+      "afterLeague": 29,
+      "exceptions": {},
+      "conflicts": [
+        [
+          "2018-04-09",
+          "Leipzig",
+          "Leverkusen"
+        ]
+      ]
+    },
+    {
+      "round": "Semi-final leg 1",
+      "games": 2,
+      "dates": [
+        "2018-04-24",
+        "2018-04-25"
+      ],
+      "actual": {
+        "Bayern Munich": "2018-04-25"
+      },
+      "afterLeague": 31,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Semi-final leg 2",
+      "games": 2,
+      "dates": [
+        "2018-05-01",
+        "2018-05-02"
+      ],
+      "actual": {
+        "Bayern Munich": "2018-05-01"
+      },
+      "afterLeague": 32,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Final",
+      "games": 1,
+      "dates": [
+        "2018-05-26"
+      ],
+      "actual": {},
+      "afterLeague": 34,
+      "exceptions": {},
+      "conflicts": []
+    }
+  ]
+}

@@ -54,6 +54,10 @@ function verifyOpening(s: CareerState) {
 
 describe('qualified modern Champions League',()=>{
   it('uses the earned 36 club field on an actual Chelsea rollover and records both sides of eight games',()=>{
+    // This pre-academy-rules save uses Date.now for youth IDs, including
+    // Chelsea's reserve keeper. His ID feeds the Tottenham injury draw.
+    // Fix the missing clock input at the timestamp of feedback head 08fa006c3.
+    vi.spyOn(Date, 'now').mockReturnValue(Date.UTC(2026, 11, 21, 23, 30, 30));
     seeded('nov30-2');
     const first=startCareer('Chelsea');
     expect(first.uclGroup).toBeNull();expect(first.worldComps?.ucl?.clubs.length).toBe(36);
@@ -82,6 +86,15 @@ describe('qualified modern Champions League',()=>{
       tournament.nights.flatMap(n=>n.fixtures).reduce((n,f)=>n+(f.hg ?? 0)+(f.ag ?? 0),0));
 
     seeded('chelsea-europe-2');
+    // The same seeds were 24th at 4b66afb8d. Run the original test and
+    // engine together with scripts/qa/clubManagerUclHistory.mjs. Keep that
+    // path here too, including the current engine's elimination.
+    const eliminated = season(startNextSeason(previous.state));
+    const table = evalWorldComp(eliminated.s, 'ucl', 8)!.table!;
+    expect(table.findIndex(r => r.club === 'Chelsea') + 1).toBe(30);
+    expect(eliminated.scores).toHaveLength(8);
+    expect(eliminated.scores.every(m => m.n! < 8)).toBe(true);
+    seeded('chelsea-playoff');
     const playoff = season(startNextSeason(previous.state));
     const place = evalWorldComp(playoff.s,'ucl',8)!.table!.findIndex(r=>r.club==='Chelsea')+1;
     expect(place).toBeGreaterThanOrEqual(9);expect(place).toBeLessThanOrEqual(24);
@@ -92,6 +105,28 @@ describe('qualified modern Champions League',()=>{
     expect(legs[0].pens).toBe(false);
     expect(legs.every(m=>m.label.includes('Knockout play-off'))).toBe(true);
   },90000);
+
+  it('keeps opening cover and the Tottenham injury independent of clock and other careers',()=>{
+    const clock = vi.spyOn(Date, 'now');
+    function opening(time: number) {
+      clock.mockReturnValue(time);
+      seeded('nov30-2');
+      let s = startCareer('Chelsea', 'now', undefined, undefined, undefined, undefined, { academyNameRules: 1 });
+      const keeper = s.squad.find(p=>p.isYouth && p.position === 'GK')!;
+      expect(keeper.name).toBe('Milo Reyes (Youth)');
+      for (let n=0; n<12 && s.week<=10; n++) s = playNextEntry(s,{skipHalftime:true}).state;
+      expect(s.resultLog!.at(-1)!.opp).toBe('Tottenham');
+      const injured = s.squad.find(p=>p.id === keeper.id)!;
+      expect(injured.injuryWeeks).toBeGreaterThan(0);
+      const loaded = loadCareer(JSON.stringify(s))!;
+      expect(loaded.squad.find(p=>p.id === keeper.id)?.injuryWeeks).toBe(injured.injuryWeeks);
+      return { id: keeper.id, weeks: injured.injuryWeeks, major: injured.majorInjury, scores: s.resultLog };
+    }
+    const before = opening(Date.UTC(2026, 11, 21, 23, 30, 30));
+    startCareer('Chelsea');
+    // This millisecond produced the 33-week Achilles absence under legacy IDs.
+    expect(opening(Date.UTC(2026, 11, 29, 2, 26, 29, 389))).toEqual(before);
+  });
 
   it('keeps historical and already-started legacy draws while a new entrant plays its real draw',async()=>{
     seeded('ucl-legacy');

@@ -3,7 +3,7 @@ import argparse
 import json
 import re
 from pathlib import Path
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 root = Path(__file__).resolve().parents[1]
 docs = root / "docs"
@@ -25,6 +25,39 @@ shared = {
     "X030.1": "D46.5",  # expiring contracts
     "X117.8": "D84.4", "D01.4": "D84.4",  # recover last valid copy
 }
+
+def line_references(body):
+    """Give repeated source ranges one shared destination in the generated Markdown."""
+    source = re.compile(r'\]\(((?:' + re.escape(aug) + '|' + re.escape(dec) + r')#L\d+(?:-L\d+)?)\)')
+    counts = Counter(source.findall(body))
+    refs = {}
+    def replace(match):
+        path = match[1]
+        if counts[path] == 1:
+            return match[0]
+        ref = refs.setdefault(path, 'r' + str(len(refs) + 1))
+        return '][' + ref + ']'
+    text = source.sub(replace, body)
+    return text + '\n' + ''.join(f'[{ref}]: {path}\n' for path, ref in refs.items())
+
+def evidence_entries(source):
+    """Give each full report a source line even when the JSON is reformatted."""
+    offset = 0
+    decoder = json.JSONDecoder()
+    for note in json.loads(source):
+        start = source.index('{', offset)
+        _, offset = decoder.raw_decode(source, start)
+        yield note, source.count('\n', 0, start) + 1
+
+
+def evidence_summary(detail, line):
+    if len(detail) <= 540:
+        return detail
+    # Keep complete sentences, including decimal ratings and dotted action IDs.
+    end = max((m.end() for m in re.finditer(r'[.!?](?=\s)', detail) if m.end() <= 320), default=0)
+    link = f'[Full report](roadmap/evidence.json#L{line})'
+    return detail[:end] + ' ' + link if end else link
+
 
 def expand(spec):
     for expr in spec.split():
@@ -89,6 +122,20 @@ def pending_ranges(lines, start, end, assigned):
     return [str(a) if a == b else f'{a}-{b}' for a,b in ranges]
 
 
+def august_links(path):
+    # The source table declares the fields once. Continue to read earlier
+    # lists of objects so prior checkpoints and local editors still work.
+    rows = json.loads(path.read_text())
+    if not isinstance(rows, list):
+        raise ValueError('Expected a list of August links')
+    if not rows or isinstance(rows[0], dict):
+        return rows
+    fields = ['section', 'lines', 'related', 'check']
+    if rows[0] != fields or any(not isinstance(row, list) or len(row) != len(fields) for row in rows[1:]):
+        raise ValueError('Invalid August link columns')
+    return [dict(zip(fields, row)) for row in rows[1:]]
+
+
 def build():
     pairs = [line.split('\t', 1) for line in (docs / dec).read_text().splitlines()]
     src = {int(n):text for n, text in pairs}
@@ -143,7 +190,7 @@ def build():
     # An older line can inform several December actions, but it has one owner.
     points = sorted((value[0], k) for k, value in old.items())
     ends = {k: end-1 for (_, k), (end, _) in zip(points, points[1:] + [(len(aug_lines)+1, None)])}
-    anchors = json.loads((config / 'august-links.json').read_text())
+    anchors = august_links(config / 'august-links.json')
     used = set()
     for link in anchors:
         k = link['section']
@@ -171,7 +218,8 @@ def build():
     linked = sum(bool(r['related']) for r in anchors)
     scenarios = december_scenarios(actions)
     evidence = {}
-    for note in json.loads((config / 'evidence.json').read_text()):
+    report_lines = {}
+    for note, line in evidence_entries((config / 'evidence.json').read_text()):
         assert (root / note['evidence']).is_file(), note
         assert note['state'] in ['Partial', 'Local tests', 'Blocked', 'Verified live', 'Inapplicable']
         for code in note['ids']:
@@ -179,6 +227,7 @@ def build():
             if key not in actions or key in evidence:
                 raise ValueError('Unknown or duplicate result ' + code)
             evidence[key] = note
+            report_lines[key] = line
     outcomes = defaultdict(list)
     for key in actions:
         outcomes[shared.get(key,key)].append(key)
@@ -206,6 +255,8 @@ def build():
           'Unchecked entries need review. Local tests cover the cited behavior in a fixture. Partial work still has known gaps. Every grouped ID and check must pass before a shared result can be marked verified live. Historical grades never establish current behavior.', '',
           'Edit roadmap/areas.txt, roadmap/evidence.json, roadmap/august-links.json and roadmap/december-scenarios.json. Review shared actions in scripts/buildRoadmap.py. Run python3 scripts/buildRoadmap.py to regenerate and add --check to validate.', '']
     seen = set()
+    # Keep every action and its source link. Long shared reports belong in one place.
+    reports = {}
     for a in areas:
         md.extend(['## ' + a['title'], '',
             'December ' + ' · '.join(f'[§{k}]({dec}#L{indexed[chapters[k][0]]})' for k in a['chapters']), '',
@@ -218,18 +269,30 @@ def build():
                 if row['group'] != g:
                     continue
                 refs = ' / '.join(f'[{r["id"]}]({dec}#L{indexed[r["line"]]}) {r["title"]}' for r in row['refs'])
-                for link in row['links']:
-                    refs += ' · [August ' + link['section'] + ' L' + link['lines'] + '](' + link['source'] + ')'
+                if row['links']:
+                    refs += ' · August ' + ' '.join(
+                        f'[{link["section"]} L{link["lines"]}]({link["source"]})' for link in row['links'])
                 seen.update(r['id'] for r in row['refs'])
                 status = ''
                 if row['evidence']:
-                    status = ' · [' + row['state'] + '](../' + row['evidence'] + ') — ' + row['detail']
+                    detail = row['detail']
+                    if len(row['ids']) > 1:
+                        label = 'Evidence ' + row['ids'][0].replace('.', '-')
+                        reports[label] = row
+                        detail = '[Shared report](#' + label.lower().replace(' ', '-') + ')'
+                    else:
+                        detail = evidence_summary(detail, report_lines[row['code']])
+                    status = ' · [' + row['state'] + '](../' + row['evidence'] + ') — ' + detail
                 md.append(('- [x] ' if row['state']=='Verified live' else '- [ ] ') + refs + status)
             linked = [k + ' → ' + shared[k] for k in shared if actions[k][1] == g and actions[shared[k]][1] != g]
             if linked:
                 md.extend(['', 'Shared decisions · ' + ' · '.join(linked)])
             md.append('')
     assert seen == set(actions)
+    if reports:
+        md.extend(['## Shared reports', ''])
+        for label, report in reports.items():
+            md.extend(['### ' + label, '', ' · '.join(report['ids']), '', report['detail'], ''])
     md.extend(['## December scenarios', '', 'Check the linked actions together. Each range refers to the private December specification. Suggested tuning values need playtesting. A passing individual action does not establish that a full scenario works.', ''])
     for case in scenarios:
         ids = ' · '.join(f'[{k}]({dec}#L{indexed[actions[k][0]]})' for k in case['related'])
@@ -247,7 +310,7 @@ def build():
         for link in by_section[k]:
             targets = ' / '.join(link['related']) or 'August requirement'
             md.append('  - [ ] [L' + link['lines'] + '](' + link['source'] + ') · ' + targets + ' — ' + link['check'])
-    return '\n'.join(md)+'\n', dict(areas=areas, chapters=chapters, august=old, rows=rows, links=anchors, scenarios=scenarios, pendingAugust=pending)
+    return line_references('\n'.join(md)+'\n'), dict(areas=areas, chapters=chapters, august=old, rows=rows, links=anchors, scenarios=scenarios, pendingAugust=pending)
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()

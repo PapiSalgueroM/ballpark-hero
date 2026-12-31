@@ -1,5 +1,5 @@
 import {
-  doorRefusal, foreignRosterSlots, shownNation, transferApproach, wageBill, wageCapOf,
+  doorRefusal, foreignRosterSlots, registrationNation, transferApproach, wageBill, wageCapOf,
   type CareerState, type MarketPlayer,
 } from './clubManager';
 import { recruitmentKey, recruitmentOf, reportTerms, resolveRecruitmentTarget } from './clubManagerRecruitment';
@@ -19,7 +19,7 @@ export function windowOptions(career: CareerState, market: MarketPlayer[]) {
     const best = career.squad.filter(p => p.position === player.position)
       .sort((a, b) => b.rating - a.rating)[0];
     const gain = best ? player.rating - best.rating : null;
-    const foreign = Boolean(slots && shownNation(career.eraId, player) !== slots.home);
+    const foreign = Boolean(slots && registrationNation(career.eraId, player) !== slots.home);
     return { key, name: player.name, quote: {
       player, approach, terms, best, gain, foreign,
       blocked: approach.refusal ?? doorRefusal(career, player, 'talk'),

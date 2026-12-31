@@ -41,6 +41,15 @@ const CLOSE = '    state.worldSeed = world.worldSeed;\n  }\n';
    harness comparing whole states across the inverse strips worldComps on both arms. */
 const AFTERS = ['  return state;\n}\n', '  return recordAiDeals(state, unrecorded);\n}\n'];
 const NAMED_BLOCKS = [
+  // Historical English squads set lower-division strengths after seeding.
+  // Keep the complete block in place, in its original order.
+  `  if (englishField && lower) {
+    const sides = state.historicalEfl ? [...englishField.championship2020, ...englishField.leagueOne2020, ...englishField.leagueTwo2020] : lower;
+    for (const club of sides) {
+      state.clubStrengths[club] = rosterXIAvg(additionalHistoricSquad(state, club, 0) ?? []) ?? 65;
+    }
+  }
+`,
   '  /* Round 1502: a club not in the Champions League watches it, opened after the seed it is keyed on. */\n  openWorldUclOnStart(state, world);\n',
   /* Round 1510 (the lead's ruling 2d): the domestic super cup's season one edition, keyed on the seed the same way. */
   "  /* Round 1510: the country's super cup, season one's edition, followed, opened after the seed it is keyed on. */\n  openOneOffsOnStart(state, world);\n",

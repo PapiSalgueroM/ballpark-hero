@@ -4,10 +4,11 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import {
   SAVE_KEY, callLivePenalty, engineRegistrations, livePenaltyEligible, livePenaltyProgress, playNextEntry,
   restoreEngineRegistrations, resumeMatch, secondLegContext, startCareer, startExtraTime, startLivePenaltyCalls,
-  startSecondHalf, worldUclNights,
+  startSecondHalf, worldUclNights, livePairs, oppOnPitchAt, shootoutSides,
   type CareerState,
 } from '@/lib/clubManager';
 import { useClubManager, type ClubManagerGame } from '@/hooks/useClubManager';
+import { ensureEraRosters } from '@/lib/clubManagerEras';
 import { recordActivity } from '@/lib/completions';
 import { createSaveFence, saveFence } from '@/lib/saveFence';
 
@@ -27,7 +28,8 @@ function seeded<T>(seed: number, play: () => T) {
 
 let cup: CareerState, league: CareerState, firstLeg: CareerState, secondLeg: CareerState;
 let registrations: ReturnType<typeof engineRegistrations>;
-beforeAll(() => {
+beforeAll(async () => {
+  await ensureEraRosters('era2020');
   registrations = engineRegistrations();
   const now = vi.spyOn(Date, 'now').mockReturnValue(1793000000000);
   try {
@@ -78,6 +80,63 @@ function draw(career: CareerState, value: number): CareerState {
 }
 
 describe('calling a competitive shootout', () => {
+  it('matches the smaller side after two opposition reds and saves the keeper a place', () => {
+    const game = structuredClone(cup), live = game.live!;
+    live.h1Cards = []; live.h2Cards = []; live.h1Injuries = []; live.h2Injuries = [];
+    live.h1OppCards = []; live.h2OppCards = [];
+    const opposition = oppOnPitchAt(live, 90);
+    expect(opposition).toHaveLength(11);
+    live.h2OppCards = opposition.filter(p => p.p !== 'GK').slice(-2).map((p, i) =>
+      ({ name: p.n, minute: 89 + i, kind: 'red' }));
+    const [keeper, ...outfield] = live.onPitch;
+    game.shootoutOrder = [...outfield, keeper];
+    const before = structuredClone(game);
+    const saved = pending(game), ids = livePenaltyProgress(saved)!.options.map(p => p.id);
+    expect(ids).toEqual([...outfield.slice(0, 8), keeper]);
+    for (const id of outfield.slice(8)) expect(callLivePenalty(saved, id)).toBeNull();
+    expect(callLivePenalty(saved, keeper)).not.toBeNull();
+    expect(livePenaltyProgress(JSON.parse(JSON.stringify(saved)))?.options.map(p => p.id)).toEqual(ids);
+    expect(game).toEqual(before);
+  });
+
+  it('keeps a named keeper and early choices when the other side finishes short', () => {
+    const game = structuredClone(cup), live = game.live!;
+    const xi = livePairs(game, live), [keeper, ...rest] = live.onPitch;
+    const opponents = Array.from({ length: 11 }, (_, i) =>
+      ({ n: 'Opponent ' + i, r: 82 - i, p: i === 10 ? 'GK' as const : 'CM' as const }));
+    const early = [rest[9], keeper, ...rest.slice(0, 9)];
+    const sides = shootoutSides(game, early, xi, opponents.slice(1), 70);
+    expect(sides.mine.takers.map(p => p.name)).toEqual(early.slice(0, 10).map(id => game.squad.find(p => p.id === id)!.name));
+    expect(sides.theirs.takers).toHaveLength(10);
+    const fewer = shootoutSides(game, [], xi.slice(0, 9), opponents, 70);
+    expect(fewer.theirs.takers.map(p => p.name)).toEqual([...opponents.slice(0, 8), opponents[10]].map(p => p.n));
+    expect(fewer.theirs.keeperRating).toBe(72);
+    const blank = shootoutSides(game, [], xi.slice(0, 10), [], 70);
+    expect(blank.theirs.takers).toHaveLength(10);
+    expect(blank.theirs.takers.every(p => p.gen)).toBe(true);
+    expect(blank.theirs.keeperRating).toBe(70);
+  });
+
+  it('preserves a shootout saved before the matching rule, including late choices', () => {
+    const game = structuredClone(cup), live = game.live!;
+    live.h1Cards = []; live.h2Cards = []; live.h1Injuries = []; live.h2Injuries = [];
+    live.h1OppCards = [];
+    const opposition = oppOnPitchAt(live, 90);
+    live.h2OppCards = [{ name: opposition.find(p => p.p !== 'GK')!.n, minute: 89, kind: 'red' }];
+    const ready = pending(game), old = JSON.parse(JSON.stringify(ready)) as CareerState;
+    const { draw, fixture } = old.live!.penaltyCalls!;
+    old.live!.penaltyCalls = { draw, fixture, picks: [] };
+    const options = livePenaltyProgress(old)!.options;
+    expect(options).toHaveLength(11);
+    const excluded = options.find(p => !livePenaltyProgress(ready)!.options.some(now => now.id === p.id))!;
+    expect(excluded).toBeDefined();
+    const choice = callLivePenalty(old, excluded.id)!;
+    const again = JSON.parse(JSON.stringify(choice));
+    expect(livePenaltyProgress(again)?.kicks).toEqual(livePenaltyProgress(choice)?.kicks);
+    expect(livePenaltyProgress(again)?.kicks.find(k => k.side === 'me')?.taker).toBe(excluded.name);
+    expect(resumeMatch(again, true).report?.shootout).toEqual(livePenaltyProgress(choice)?.full);
+  });
+
   it('opens only at an unresolved decider, including the correct stage of a two-leg tie', () => {
     for (const game of [league, firstLeg]) {
       expect(livePenaltyEligible(game)).toBe(false);
@@ -96,6 +155,17 @@ describe('calling a competitive shootout', () => {
     historical.live!.myGoals = 1; historical.live!.oppGoals = 2;
     expect(startLivePenaltyCalls(historical), 'equal aggregate, unequal away goals').toBeNull();
     expect(startExtraTime(historical)).toBeNull();
+    // Replay the same two legs either side of the rule change. The header,
+    // the 90 minute decision and the shootout gate must all agree.
+    const calendar = { ...historical, eraId: 'era2020', startYear: 2020, season: 1, europeanSeasonRules: true as const };
+    expect(secondLegContext(calendar, calendar.week, 1, 2)?.awayGoalsRule).toBe(true);
+    expect(startExtraTime(calendar)).toBeNull();
+    const following = { ...calendar, season: 2,
+      worldComps: { ...calendar.worldComps, ucl: { ...calendar.worldComps!.ucl!, s: 2 } } };
+    expect(secondLegContext(following, following.week, 1, 2)?.awayGoalsRule).toBe(false);
+    expect(startLivePenaltyCalls(following)).toBeNull();
+    expect(startExtraTime(following)).not.toBeNull();
+    expect(startExtraTime({ ...following, europeanSeasonRules: undefined })).toBeNull();
     expect(startExtraTime(secondLeg)).not.toBeNull();
     expect(pending()).not.toBeNull();
   });

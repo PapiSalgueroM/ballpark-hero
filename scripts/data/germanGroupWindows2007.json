@@ -1,0 +1,9 @@
+[
+  {"round": "Group 1", "days": ["2007-09-18", "2007-09-19"], "actual": {"Werder Bremen": "2007-09-18", "Schalke 04": "2007-09-18", "Stuttgart": "2007-09-19"}, "afterLeague": 5, "exceptions": {}, "conflicts": []},
+  {"round": "Group 2", "days": ["2007-10-02", "2007-10-03"], "actual": {"Stuttgart": "2007-10-02", "Schalke 04": "2007-10-03", "Werder Bremen": "2007-10-03"}, "afterLeague": 8, "exceptions": {}, "conflicts": []},
+  {"round": "Group 3", "days": ["2007-10-23", "2007-10-24"], "actual": {"Stuttgart": "2007-10-23", "Schalke 04": "2007-10-24", "Werder Bremen": "2007-10-24"}, "afterLeague": 10, "exceptions": {}, "conflicts": []},
+  {"round": "Cup 2", "days": ["2007-10-30", "2007-10-31"], "actual": {"Schalke 04": "2007-10-30", "Stuttgart": "2007-10-31", "Werder Bremen": "2007-10-31"}, "afterLeague": 11, "exceptions": {}, "conflicts": []},
+  {"round": "Group 4", "days": ["2007-11-06", "2007-11-07"], "actual": {"Werder Bremen": "2007-11-06", "Schalke 04": "2007-11-06", "Stuttgart": "2007-11-07"}, "afterLeague": 12, "exceptions": {}, "conflicts": []},
+  {"round": "Group 5", "days": ["2007-11-27", "2007-11-28"], "actual": {"Stuttgart": "2007-11-27", "Schalke 04": "2007-11-28", "Werder Bremen": "2007-11-28"}, "afterLeague": 14, "exceptions": {}, "conflicts": []},
+  {"round": "Group 6", "days": ["2007-12-11", "2007-12-12"], "actual": {"Werder Bremen": "2007-12-11", "Schalke 04": "2007-12-11", "Stuttgart": "2007-12-12"}, "afterLeague": 16, "exceptions": {}, "conflicts": [], "earlierGames": [["2007-12-04", "AC Mailand", "Celtic Glasgow"], ["2007-12-04", "Schachtar Donezk", "Benfica Lissabon"]]}
+]
