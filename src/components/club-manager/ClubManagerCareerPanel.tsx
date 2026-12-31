@@ -1,4 +1,4 @@
-import { ManagerMeetings } from './ManagerMeetings';
+import { ManagerMeetings } from '@/components/club-manager/ManagerMeetings';
 import { LeagueChampions } from '@/components/soccer/LeagueChampions';
 import { managerArchiveYear } from '@/lib/soccerLeagueChampions';
 import { worldCoachTitle } from '@/lib/clubManagerWorldCoach';
