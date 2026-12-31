@@ -279,9 +279,13 @@ describe('Soccer Career failed write recovery', () => {
     expect(warning(m.view)).toBeNull(); expect(localStorage.getItem(KEY)).toBeNull(); expect(m.removes.mock.calls.filter(call => call[0] !== FENCE)).toEqual([[KEY]]); expect(localStorage.getItem(FENCE)).not.toBeNull();
     expect(Object.keys(localStorage).some(key => key.startsWith(KEY + '.broken-') && localStorage.getItem(key) === latest)).toBe(true);
     m.refuse(true);
-    fireEvent.change(m.view.getByPlaceholderText('Enter your player name...'), { target: { value: 'Replacement Tester' } });
-    const selectors = m.view.container.querySelectorAll('select');
-    for (const [index, value] of ['England', 'CM', '2020-24'].entries()) fireEvent.change(selectors[index], { target: { value } });
+    // These form fields are independent. Batch their input events before
+    // the roll so the entire country list only needs one extra render.
+    act(() => {
+      fireEvent.change(m.view.getByPlaceholderText('Enter your player name...'), { target: { value: 'Replacement Tester' } });
+      const selectors = m.view.container.querySelectorAll('select');
+      for (const [index, value] of ['England', 'CM', '2020-24'].entries()) fireEvent.change(selectors[index], { target: { value } });
+    });
     fireEvent.click(labelledButton(m.view, /Generate Starting Potential/)); act(() => { vi.advanceTimersByTime(3000); });
     fireEvent.click(labelledButton(m.view, /Begin Career/)); assertWarning(m.view);
     expect(localStorage.getItem(KEY)).toBeNull(); expect(toast.error).toHaveBeenCalledTimes(2);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildCalendar, fixtureFor, playNextEntry, startCareer, type CalendarEntry } from '@/lib/clubManager';
+import { buildCalendar, DAILY_START, fixtureFor, playNextEntry, startCareer, uclParticipant, worldCompNights, type CalendarEntry } from '@/lib/clubManager';
 import { dateKey, dateOfEntries } from '@/lib/clubManagerCalendar';
 
 const isFinal = (entry: CalendarEntry) => entry.type === 'uclKo' && entry.uclRound === 'F';
@@ -42,8 +42,25 @@ describe('Club Manager Champions League final', () => {
     expect(finalDate > dateKey(leagueDates(calendar).at(-1)!)).toBe(true);
   });
 
-  it('keeps the final pending after the last league result and plays it once', () => {
+  it('gives a modern Arsenal career one final night after league play and no playable legacy final', () => {
     const state = startCareer('Arsenal');
+    expect(uclParticipant(state)).toBe(true);
+    const nights = worldCompNights(state, 'ucl')!;
+    const last = nights.at(-1)!;
+    expect(last.at).toBe(state.calendar.length - 1);
+    expect(state.calendar[last.at]).toMatchObject({ type: 'uclNight', night: { k: 'ucl', n: 16 } });
+    expect(state.calendar.filter(entry => entry.type === 'uclNight' && entry.night?.n === 16)).toHaveLength(1);
+    const lastLeague = state.calendar.filter(entry => entry.type === 'league').at(-1)!;
+    expect(state.calendar.indexOf(lastLeague)).toBeLessThan(last.at);
+    for (const placeholder of state.calendar.filter(isFinal)) expect(fixtureFor(state, placeholder)).toBeNull();
+  });
+
+  it('keeps the final pending after the last league result and plays it once', () => {
+    // Only the six-game group format reads uclKoRound and uclDraw.F.
+    // Modern draws have their own 17 nights, checked above.
+    const state = startCareer('Arsenal', 'now', undefined, undefined, undefined, undefined, DAILY_START);
+    expect(state.uclGroup?.opponents).toHaveLength(3);
+    expect(uclParticipant(state)).toBe(false);
     const lastLeague = state.calendar.filter(entry => entry.type === 'league').at(-1)!;
     state.week = state.calendar.indexOf(lastLeague);
     state.uclKoRound = 'F';

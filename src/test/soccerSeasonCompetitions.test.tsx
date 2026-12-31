@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { FALLBACK_CLUBS, type CareerState, type SeasonRecord } from '@/lib/soccerCareerEngine';
@@ -211,6 +211,12 @@ describe('Soccer Career competition navigation keeps the actual league view', ()
   });
 
   it('freezes and resumes the same live clock, pause state and completed review across cup tabs', () => {
+    // Tabs keep the other competition mounted. Query only visible controls
+    // in the active panel instead of scanning both fixture histories each tick.
+    const activeControl = (container: string, name: string | RegExp) => {
+      const panel = document.querySelector<HTMLElement>('[data-season-centre]:not([aria-hidden="true"]) ' + container)!;
+      return within(panel).getByRole('button', { name });
+    };
     let now = 0, nextFrame = 0;
     const frames = new Map<number, FrameRequestCallback>();
     vi.spyOn(performance, 'now').mockImplementation(() => now);
@@ -222,27 +228,27 @@ describe('Soccer Career competition navigation keeps the actual league view', ()
     const career = centreCareer(row);
     const bytes = JSON.stringify(career);
     const view = render(<MemoryRouter><SoccerSeasonCentre career={career} clubs={FALLBACK_CLUBS} row={row} mode="watch" offer={false} onClose={() => {}} /></MemoryRouter>);
-    fireEvent.click(screen.getByRole('button', { name: /Kick off/ }));
+    fireEvent.click(activeControl('[data-kickoff]', /Kick off/));
     const clock = view.container.querySelector('[data-match-clock]')!;
     for (let i = 0; i < 8; i++) tick();
     const minute = Number(clock.getAttribute('data-minute'));
     expect(minute).toBeGreaterThan(0);
-    fireEvent.click(screen.getByRole('button', { name: 'FA Cup' }));
+    fireEvent.click(activeControl('[data-centre-competitions]', 'FA Cup'));
     expect(view.container.querySelector('[data-match-clock]')).toBe(clock);
     expect(clock.closest('[data-season-centre]')).toHaveAttribute('aria-hidden', 'true');
     for (let i = 0; i < 8; i++) tick();
     expect(Number(clock.getAttribute('data-minute'))).toBe(minute);
-    fireEvent.click(screen.getByRole('button', { name: 'Premier League' }));
+    fireEvent.click(activeControl('[data-centre-competitions]', 'Premier League'));
     expect(view.container.querySelector('[data-match-clock]')).toBe(clock);
     expect(Number(clock.getAttribute('data-minute'))).toBe(minute);
     tick();
     expect(Number(clock.getAttribute('data-minute'))).toBeGreaterThan(minute);
-    fireEvent.click(screen.getByRole('button', { name: /Pause/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'FA Cup' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Premier League' }));
-    expect(screen.getByRole('button', { name: /Resume/ })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Results' }));
-    fireEvent.click(screen.getByRole('button', { name: /Sim the rest/ }));
+    fireEvent.click(activeControl('[data-centre-bar]', /Pause/));
+    fireEvent.click(activeControl('[data-centre-competitions]', 'FA Cup'));
+    fireEvent.click(activeControl('[data-centre-competitions]', 'Premier League'));
+    expect(activeControl('[data-centre-bar]', /Resume/)).toBeInTheDocument();
+    fireEvent.click(activeControl('[data-centre-bar]', 'Results'));
+    fireEvent.click(activeControl('[data-centre-bar]', /Sim the rest/));
     const review = view.container.querySelector('[data-review]');
     expect(review).not.toBeNull();
     expect(review?.textContent).toContain('Discipline: 🟨 4 yellow cards · 🟥 2 red cards in all competitions.');
@@ -251,11 +257,11 @@ describe('Soccer Career competition navigation keeps the actual league view', ()
     const bucketCards = soccerCardLine(bucket.line.yellow ?? 0, bucket.line.red ?? 0);
     expect(bucketCards).not.toBe('');
     expect(view.container.querySelector('[data-review-bucket]')?.textContent).toContain(bucketCards);
-    fireEvent.click(screen.getByRole('button', { name: 'FA Cup' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Premier League' }));
+    fireEvent.click(activeControl('[data-centre-competitions]', 'FA Cup'));
+    fireEvent.click(activeControl('[data-centre-competitions]', 'Premier League'));
     expect(view.container.querySelector('[data-kickoff]')).toBeNull();
     expect(view.container.querySelector('[data-review]')).toBe(review);
-    expect(screen.getByRole('button', { name: 'Premier League' })).toHaveFocus();
+    expect(activeControl('[data-centre-competitions]', 'Premier League')).toHaveFocus();
     expect(JSON.stringify(career)).toBe(bytes);
     view.unmount();
     expect(document.body.style.overflow).not.toBe('hidden');

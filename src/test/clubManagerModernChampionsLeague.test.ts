@@ -53,8 +53,22 @@ function verifyOpening(s: CareerState) {
 }
 
 describe('qualified modern Champions League',()=>{
-  it('uses the earned 36 club field on an actual Chelsea rollover and records both sides of eight games',()=>{
+  it('keeps the original seed outside the 36-club draw when Chelsea finish fifth',()=>{
+    // The historic title and playoff with these inputs are replayed
+    // unchanged by scripts/qa/clubManagerUclHistory.mjs.
     seeded('nov30-2');
+    const oldPath=finishSeason(season(startCareer('Chelsea')).s);
+    expect(oldPath.summary.position).toBe(5);
+    expect(oldPath.summary.qualifiedUcl).toBe(false);
+    seeded('chelsea-europe-2');
+    const next=startNextSeason(oldPath.state);
+    expect(uclParticipant(next)).toBe(false);
+    expect(next.worldComps!.ucl!.clubs).not.toContain('Chelsea');
+    expect(season(next).scores).toHaveLength(0);
+  },90000);
+
+  it('uses the earned 36 club field on an actual Chelsea rollover and records both sides of eight games',()=>{
+    seeded('chelsea-title-1');
     const first=startCareer('Chelsea');
     expect(first.uclGroup).toBeNull();expect(first.worldComps?.ucl?.clubs.length).toBe(36);
     expect(uclParticipant(first)).toBe(false);
