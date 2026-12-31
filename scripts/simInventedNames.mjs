@@ -207,6 +207,7 @@ export { realDugoutNames } from '${ROOT.replaceAll('\\', '/')}/src/lib/realDugou
 console.log('2) Every combination of every generator, against all of them');
 {
   let total = 0;
+  let collisions = 0;
   for (const g of GENERATORS) {
     if (g.guarded) continue;
     const src = read(g.file);
@@ -220,6 +221,7 @@ console.log('2) Every combination of every generator, against all of them');
     for (const a of firsts) for (const b of lasts) combos.push(`${a} ${b}`);
     total += combos.length;
     const hits = combos.filter(n => real.has(n));
+    collisions += hits.length;
     if (hits.length) {
       fail(`${g.what} (${g.file}) can be named after real players: ${hits.slice(0, 6).join(' | ')}`);
     }
@@ -233,7 +235,8 @@ console.log('2) Every combination of every generator, against all of them');
   const intlHits = intl.filter(n => real.has(n));
   if (intlHits.length) fail(`international pools collide: ${intlHits.slice(0, 6).join(' | ')}`);
   total += intl.length;
-  console.log(`   ${total} invented names across ${GENERATORS.length} generators plus the international pools, 0 belong to anybody real`);
+  const matches = collisions + intlHits.length;
+  console.log(`   ${total} invented names across ${GENERATORS.length} generators plus the international pools, ${matches} real name ${matches === 1 ? 'match' : 'matches'}`);
 }
 
 /* ---------- 2b. The runtime-guarded generator, exercised ---------- */
