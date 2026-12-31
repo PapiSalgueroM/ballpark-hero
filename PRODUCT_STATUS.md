@@ -27,11 +27,11 @@ Run `python3 scripts/sportStatus.py --check` each batch. The [count](scripts/spo
 
 Verified requires all eleven section 34.6 checks, including release evidence for the actual report. Soccer must also meet chapter 19 and sections 34.2 through 34.4. Basketball needs chapter 22 and X035 through X041. Pro football needs chapter 20 and X042 through X049. College football needs chapter 21 and X050 through X053.
 
-**Next action** Check Manager World Save Size Diagnostic on the new #1255 commit. Require the original and current 45 Save Size seasons, all three sets of 65 Slots season frames, both parking checks and only the historical control-input budget failure. Check Career Agent Destination Brief, both starting profiles in Soccer career hub grid, Club Manager quick sim substitutions and Manager appeal isolation. Verify the career programme, combined NBA regression and full veteran proof through their final steps. Check the remaining jobs on both PR heads. Once both heads are green, resume Club Manager 19.6 and 34.4. Rebuild the 2014/15 Lega Pro draw with three groups of 20. Match 1,140 results, the four single quarterfinals, six remaining promotion legs and 12 survival legs. Keep the original sporting ranks separate from later rulings on Torres, Vigor Lamezia and Teramo. Account for Bassano, Foggia, Monza and SPAL already in the career before filling the 27 new places. Preserve older seasons, the Serie B waiting list, the inactive pool and all handoffs. Continue the budget, age and role checks, historical rosters and loans, cross-border cups, Spanish reserves, stadium income, live leagues, cup playback, long careers and published retests.
+**Next action** Check all 38 workflows on the new #1255 commit. Start with the historical Champions League simulation in Club Manager world roster continuity. Require the two 240-season groups and all five age bands, the original ownership run, all 13 deliberate roster faults and their complete evidence. In Manager World Save Size Diagnostic require all 90 Save Size seasons, 195 Slots season frames and only the expected historical budget failure. Inspect the final steps of both career hub profiles, the gameplay programmes, veteran contracts, transfer brief, NBA regression, quick substitutions and manager appeals. Recheck the commit IDs and jobs on both PRs. Once both heads are green, resume Club Manager 19.6 and 34.4. Rebuild the 2014/15 Lega Pro draw with three groups of 20. Match 1,140 results, the four single quarterfinals, six remaining promotion legs and 12 survival legs. Keep the original sporting ranks separate from later rulings on Torres, Vigor Lamezia and Teramo. Account for Bassano, Foggia, Monza and SPAL already in the career before filling the 27 new places. Preserve older seasons, the Serie B waiting list, the inactive pool and all handoffs. Continue the budget, age and role checks, historical rosters and loans, cross-border cups, Spanish reserves, stadium income, live leagues, cup playback, long careers and published retests.
 
 ## Hosted CI repair
 
-The [workflow and job inventory][b7] and [US career replay investigation][b15] record the earlier green heads. Both PRs received new commits on 31 December. Their hosted results are pending. No release or migration.
+The [workflow and job inventory][b7] and [US career replay investigation][b15] record the earlier green heads. Both PRs received new commits on 31 December. [The baseline PR](docs/HOSTED-CI-2e2a9d525.md#baseline-pr-on-31-december-at-2001-utc) passed all 39 workflows and 50 jobs. The player feedback PR still needs hosted results on its latest commit. No release or migration.
 
 ### Pushed and local work
 
@@ -40,6 +40,18 @@ Checked the pull request refs and workflow lists again at 17:04 UTC on 31 Decemb
 ### Latest local checks
 
 Batches 231 through 281 each closed with the same Verified / Partial / Review / Missing counts, 0 / 172 / 651 / 0 for soccer, 0 / 11 / 789 / 0 for basketball, 0 / 11 / 798 / 0 for pro football and 0 / 9 / 744 / 0 for college football. No push, release or migration in these batches.
+
+#### 31 December, batch 414, historical Champions League and save checks
+
+[Batch 413](https://github.com/PapiSalgueroM/ballpark-hero/commit/df3e67df38b0569dc064a7968f883a481dcbacc7) is on PR #1255. [PR #1256 at 18269c180](docs/HOSTED-CI-2e2a9d525.md#baseline-pr-on-31-december-at-2001-utc) passed all 39 hosted workflows, including all four summer replays. The only skipped steps were four diagnostic uploads reserved for failures. No reference changed.
+
+The [Champions League comparison](docs/HOSTED-CI-2e2a9d525.md#champions-league-checks-across-eras) now exercises the current roster lookup and keeps the original domestic table check on its recorded version. The local test checked 264 completed groups and 1,512 matches across four eras. Deliberately changing player ownership, group visibility, tiebreak rules and club name matching each produced the expected errors. The 2005 midseason save, world standings, manager applications, transfers and club setup passed. The career simulation checked 29,365 seasons with no wrong-league table.
+
+The local age test followed 26,880 players and rejected flat decline. All 21 form, veteran and saved rating tests passed. All 143 roster and development tests passed, including the 99 roster cases repeated after a single cache fault and full undo. The local comparison with 588ac11c5 passed all 11 groups, with 24 inactive save pairs, 15 legacy worlds and 20,589 player records. The full set of 13 deliberate faults is a separate hosted requirement.
+
+The original engine and df3e67df3 each passed 45 Save Size seasons and 65 Slots season frames locally. The 20 career switches matched separate play. The local partial checkout lacked three Git objects outside the requested paths when archiving the frozen input. Restored all three and confirmed Git can read the entire archive. Repeat all five runs on the new commit and require the exact original 495,000-character failure on the frozen input. All 1,122 simulations parsed and all 285 multiline source checks passed.
+
+Verified / Partial / Review / Missing remain 0 / 218 / 605 / 0 for soccer, 0 / 11 / 789 / 0 for basketball, 0 / 11 / 798 / 0 for pro football and 0 / 9 / 744 / 0 for college football. No published retest, release or migration.
 
 #### 31 December, batch 413, historical comparisons and full saved careers
 
