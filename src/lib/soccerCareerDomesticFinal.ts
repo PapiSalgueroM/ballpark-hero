@@ -1,3 +1,4 @@
+import { cupRecording } from './soccerCareerCupArchive';
 import { archivedCopaField } from './soccerCareerCopaField';
 import { copaClub } from './soccerCareerCopa';
 import { keyedRng } from './keyedRng';
@@ -141,7 +142,7 @@ export function readDomesticFinal(season: SeasonRecord, run: CupRun | null = rea
   if (!f || !run || f.copa !== run.copa?.v || (f.copa && season.playedLeague?.spanishCalendar !== 'laliga-v1')
     || f.year !== season.year || f.club !== season.club || f.cup !== run.cup
     || f.opponent !== run.stages.at(-1)?.opp || !run.final || run.final.legs !== 1) return null;
-  const game = savedCupMoments(season.cupRun?.moments, run, season.year, season.club, run.stages.length - 1)?.game;
+  const game = savedCupMoments(cupRecording(season, run), run, season.year, season.club, run.stages.length - 1)?.game;
   const played = simulateDomesticFinal(f);
   if (!game || !played?.result) return null;
   const { result, view } = played;

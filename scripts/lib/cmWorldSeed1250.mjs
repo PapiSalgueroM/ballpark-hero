@@ -22,6 +22,7 @@
  *                                                                     git checkout -- src/lib/clubManager.ts
  *   node scripts/lib/cmWorldSeed1250.mjs --check                      says whether the edit can be made (exit 0)
  */
+import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
@@ -66,8 +67,26 @@ const loanLedger = oldLedger.replace('!world && state.worldSeed', '!world && sta
   + "    if (player) state.worldRoster = recordWorldRosterTransfer(state, {\n"
   + "      player, from: LJUBICIC_LOAN.parent, to: LJUBICIC_LOAN.parent, kind: 'snapshot', since: awayOnLoan.since,\n"
   + "    }).worldRoster;\n  }\n";
+// The historic draw and dated Italian competitions bracket the existing
+// opening checks in 8ae2ef355. Preserve both exact blocks, or neither on
+// earlier trees. A new statement, a changed guard or a reorder must fail.
+const openingFields = { length: 1958, sha256: '0d81769c7f1c49f74003e61096f0648b6c3ad8eb4960df94a665a43753985dbe' };
+const italianDates = { length: 4736, sha256: '47d5eabd708797a0809571630612a79280b17d6726717badb49c8e7281c2d826' };
+function matchesBlock(text, start, block) {
+  return createHash('sha256').update(text.slice(start, start + block.length)).digest('hex') === block.sha256;
+}
 const afterSeedBlock = (text, end) => {
   let at = end;
+  if (matchesBlock(text, at, openingFields)) {
+    at += openingFields.length;
+    for (const block of NAMED_BLOCKS.slice(0, -1)) {
+      if (!text.startsWith(block, at)) return false;
+      at += block.length;
+    }
+    if (!matchesBlock(text, at, italianDates)) return false;
+    at += italianDates.length;
+    return text.startsWith(loanLedger + AFTERS[1], at);
+  }
   for (const block of NAMED_BLOCKS.slice(0, -1)) {
     if (text.startsWith(block, at)) at += block.length;
   }

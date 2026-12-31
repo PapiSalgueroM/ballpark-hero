@@ -1,3 +1,4 @@
+import { cupRecording } from './soccerCareerCupArchive';
 import type { SeasonRecord, UCLResult } from './soccerCareerEngine';
 import type { CupRun, CupStage } from './soccerCareerCup';
 import type { PokalCall } from './soccerCareerPokalMatch';
@@ -154,7 +155,7 @@ export function projectPokalPlayer(row: SeasonRecord, league: PlayedLeague, cup:
   if (cup.pokal.v === 2 && cup.pokal.injuryStart !== injuryStart) return null;
   const ties: PokalAppearance[] = [];
   for (let i = 0; i < cup.stages.length; i++) {
-    const record = savedCupMoments(row.cupRun?.moments, cup, row.year, row.club, i);
+    const record = savedCupMoments(cupRecording(row, cup), cup, row.year, row.club, i);
     if (!record) return null;
     const tie = pokalAppearance(league, row, injuryStart, i, record.game, cup.pokal.v === 2 ? cup.pokal.calls[i] : undefined,
       cup.pokal.v === 2 ? cup.pokal.opening : undefined);

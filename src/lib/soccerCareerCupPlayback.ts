@@ -1,3 +1,4 @@
+import { cupRecording } from './soccerCareerCupArchive';
 import type { SeasonRecord, UCLKnockoutMatch } from './soccerCareerEngine';
 import { continentalShootoutReplay } from './soccerCareerContinentalShootout';
 import { readEuropeanFinal } from './soccerCareerEuropeanFinal';
@@ -93,7 +94,7 @@ export function recordedCupTotals(row: SeasonRecord) {
       for (const leg of tie.sheets) add(cupShotTotals(leg.shots));
     } else if (tie?.single) add(cupShotTotals(tie.single.shots));
     else {
-      const match = savedCupMoments(row.cupRun?.moments, cup, row.year, row.club, index);
+      const match = savedCupMoments(cupRecording(row, cup), cup, row.year, row.club, index);
       if (match) add(match);
     }
   }
@@ -421,7 +422,7 @@ function buildCupSteps(
         return steps;
       }
     }
-    const record = cup && savedCupMoments(row.cupRun?.moments, cup, row.year, row.club, index);
+    const record = cup && savedCupMoments(cupRecording(row, cup), cup, row.year, row.club, index);
     if (record && record.opponent === shown.opponent && record.goals[0] === score[0] && record.goals[1] === score[1])
       return recordedSteps(record, row.club, record.game.stage === 'F' ? readDomesticFinal(row, cup) : null,
         { review, player: cup?.pokal ? readPokalPlayer(row, cup)?.ties[index] : undefined,

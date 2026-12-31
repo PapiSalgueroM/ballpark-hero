@@ -1,3 +1,4 @@
+import { archiveLastCup, type ArchivedCup } from './soccerCareerCupArchive';
 import { isoDate } from './calDate';
 import { dutyRecovery, returnRounds } from './soccerCareerDutyRecovery';
 import { nationsLeagueSchedule } from './soccerNationsLeagueDates';
@@ -360,7 +361,7 @@ export interface SeasonRecord {
       on a playing season whose association played a cup and could name the
       opponents; every row from before that round has no key. Read it through
       readCupRun, which checks it against domesticCup. */
-  cupRun?: CupRun;
+  cupRun?: CupRun | ArchivedCup;
   /** Individual appearances are optional. Older brackets carry team scores only. */
   pokalPlayer?: PokalPlayer;
   /** Set only for a completed playable domestic cup final. */
@@ -6027,6 +6028,7 @@ export function advanceProSeason(prev: CareerState, clubs: ClubData[], inSeasonR
   const requestedLeague = offerPlayedLeague && !requestedFinal && canOfferPlayedLeague(prev, clubs)
     && (!requestedKick || (openingKickCompetition(prev) === 'german-supercup' && nextShieldYear(prev) < 2027));
   const s = repairCareer({ ...prev }); s.age += 1; s.story = archiveSeasonStory(s); s.events = [];
+  s.seasons = archiveLastCup(s.seasons);
   if (s.seniorDeferral !== undefined && !firstSeniorPlan(prev)?.deferred) delete s.seniorDeferral;
   if ((s.spanishAcademyYear || s.italianAcademyYear || s.frenchAcademyYear) && s.currentClub === s.academyClubName) {
     const year = nextSeasonYear(s);
@@ -8266,7 +8268,7 @@ function settleProSeason(
   const cupAssoc = seasonCupAssociation(season, s);
   const germanCup = s.historicalBundesliga === 1 && season.year >= 2005 && season.year < 2026
     && cupAssoc === 'Germany' && season.playedLeague?.league === 'Bundesliga' && !season.playedDomesticFinal
-    ? season.cupRun?.pokal?.v === 2 ? season.cupRun : drawPokal(season.playedLeague, season.domesticCup)
+    ? season.cupRun?.pokal?.v === 2 && !('roundsV1' in season.cupRun) ? season.cupRun : drawPokal(season.playedLeague, season.domesticCup)
     : null;
   // Retired award lotteries must still consume exactly the original draws.
   // Actual awards below use the reconciled season.
@@ -8546,7 +8548,7 @@ function settleProSeason(
   const lostEuropeanFinal = europeanRun?.cup === 'ucl' && europeanRun.result === 'Final'
     && europeanRun.seasonYear === thisYear && europeanRun.club === season.club
     && europeanFinal?.round === 'Final' && !europeanFinal.won;
-  const copaFinal = season.playedLeague?.spanishCalendar && season.cupRun?.copa && (season.cupRun.final || season.cupRun.copa.v === 2)
+  const copaFinal = season.playedLeague?.spanishCalendar && season.cupRun?.copa && !('roundsV1' in season.cupRun) && (season.cupRun.final || season.cupRun.copa.v === 2)
     ? season.cupRun : undefined;
   const coppa = season.playedLeague && (season.playedLeague.italianCalendar || isFrenchCupSeason(season.playedLeague)) && season.cupRun?.coppa ? readCupRun(season) : null;
   const domesticOpponent = season.playedDomesticFinal?.opponent

@@ -1,4 +1,5 @@
 import { keyedRng } from './keyedRng';
+import type { ArchivedCup } from './soccerCareerCupArchive';
 import type { CupRun, CupStage } from './soccerCareerCup';
 
 type Side = 0 | 1; // career club, opponent
@@ -118,10 +119,10 @@ function eligible(run: CupRun, year: number) {
 
 // Called at the original season draw only. Condition the shot log on the
 // existing cup result and the actual extra-time branch. No global RNG calls.
-export function recordCupMoments(run: CupRun, year: number, club: string, seed: string, finalET: boolean,
+export function recordCupMoments(run: CupRun | ArchivedCup, year: number, club: string, seed: string, finalET: boolean,
   recordedKicks?: Partial<Record<CupStage, Shootout>>,
 ): CupMoments | undefined {
-  if (!run.cup || !eligible(run, year) || !club) return;
+  if ('roundsV1' in run || !run.cup || !eligible(run, year) || !club) return;
   const ties: CupMoments['ties'] = [];
   for (let i = 0; i < run.stages.length; i++) {
     const tie = tieAt(run, i);
@@ -168,8 +169,8 @@ export function recordCupMoments(run: CupRun, year: number, club: string, seed: 
 
 // Optional rows never invalidate the core score. A bad or unrecognised
 // recording falls back to the ordinary match report.
-export function savedCupMoments(raw: CupMoments | undefined, run: CupRun, year: number, club: string, index: number) {
-  if (!raw || raw.v !== 1 || !run.cup || raw.year !== year || !eligible(run, year) || raw.club !== club || raw.cup !== run.cup
+export function savedCupMoments(raw: CupMoments | undefined, run: CupRun | ArchivedCup, year: number, club: string, index: number) {
+  if (!raw || raw.v !== 1 || 'roundsV1' in run || !run.cup || raw.year !== year || !eligible(run, year) || raw.club !== club || raw.cup !== run.cup
     || !Array.isArray(raw.ties) || raw.ties.length > run.stages.length) return;
   const tie = tieAt(run, index);
   if (!tie || tie.opponent === club) return;

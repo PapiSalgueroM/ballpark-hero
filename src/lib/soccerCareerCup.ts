@@ -1,3 +1,4 @@
+import { expandDraw, type ArchivedCup } from './soccerCareerCupArchive';
 /* Round 1041: the domestic cup, named by country and played as a run.
 
    Before this round a cup was one Math.random coin by tier, stored as the
@@ -540,7 +541,9 @@ function readCupFinal(raw: { final?: unknown }, run: CupRun) {
 export function readCupRun(row: unknown): CupRun | null {
   if (!row || typeof row !== "object") return null;
   const r = row as { cupRun?: unknown; domesticCup?: unknown; year?: unknown; club?: unknown };
-  const raw = r.cupRun as { copa?: CopaRoute; cup?: unknown; stages?: unknown; final?: unknown; opening?: unknown } | undefined;
+  const stored = r.cupRun;
+  const raw = (stored && typeof stored === 'object' && 'roundsV1' in stored
+    ? expandDraw(stored as ArchivedCup) : stored) as { copa?: CopaRoute; cup?: unknown; stages?: unknown; final?: unknown; opening?: unknown } | undefined;
   if (!raw || typeof raw !== "object" || !Array.isArray(raw.stages)) return null;
   if ('coppa' in raw) return readCoppa(r);
   if ('pokal' in raw) return 'copa' in raw ? null : readPokalRun(row);

@@ -1,6 +1,6 @@
 import { readCupReply } from '@/lib/clubManagerCupReply';
 import { ResultScreen } from '@/components/game/ResultScreen';
-import { revealDelay } from './Celebration';
+import { revealDelay } from '@/components/club-manager/Celebration';
 import { SavePointsDoor } from './SavePointsDoor';
 import { cabinetTrophyLabel, closedNationalJobs, managerJobAvailable, trophyLabel, type CareerState } from '@/lib/clubManager';
 import type { SeasonFate } from '@/lib/clubManagerBoardVerdict';

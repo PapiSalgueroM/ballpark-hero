@@ -98,7 +98,11 @@ function mutate(src, needle, replacement, what) {
 }
 
 /* The branch's engine and editor, with the control's mutation if any. */
-const cmOriginal = fs.readFileSync(path.join(ROOT, 'src/lib/clubManager.ts'), 'utf8');
+// The editor tests compile two private engine copies in a temporary
+// folder. Resolve their local dependencies from the same source directory
+// as the real engine, just like the existing @/lib imports.
+const cmOriginal = fs.readFileSync(path.join(ROOT, 'src/lib/clubManager.ts'), 'utf8')
+  .replace(/(from ['"])\.\//g, '$1@/lib/');
 let cmSrc = cmOriginal;
 let weSrc = fs.readFileSync(path.join(ROOT, 'src/lib/clubManagerWorldEdit.ts'), 'utf8');
 if (CONTROL === 'noregister') cmSrc = mutate(cmSrc, 'registerLeagueOverrides(worldEdit);', 'registerLeagueOverrides(null);', 'edit registration');
@@ -127,7 +131,9 @@ fs.writeFileSync(path.join(TMP, 'clubManagerBoardAsks.ts'), baSrc.replaceAll("fr
    run rather than leaving a baseline that quietly includes it. */
 let baseSrc = cmOriginal;
 baseSrc = mutate(baseSrc, 'registerLeagueOverrides(worldEdit);', 'registerLeagueOverrides(null);', 'baseline: edit registration');
-baseSrc = mutate(baseSrc, 'if (worldEdit) state.leagueOverrides = worldEdit;', '', 'baseline: save write of the edit');
+// Remove only the edit clause. Preserve the German handover on the next
+// else branch and the opening draw on the previous branch.
+baseSrc = mutate(baseSrc, 'else if (worldEdit) state.leagueOverrides = worldEdit;', '', 'baseline: save write of the edit');
 baseSrc = mutate(baseSrc, 'TITLE_STATURE.has(clubName) && playsInRealLeague(clubName);', 'TITLE_STATURE.has(clubName);', 'baseline: real league stature guard');
 baseSrc = mutate(baseSrc, QUAL_LEAGUE, 'const qualLeague = league;', 'baseline: season one real league read');
 const basePath = path.join(TMP, 'clubManager.base.ts').replaceAll('\\', '/');

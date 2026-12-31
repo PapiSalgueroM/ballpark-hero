@@ -140,7 +140,7 @@ function drawField(league: League, won: boolean | null,
 
 type Absences = { injuryWeeks?: number; suspensionMatches?: number;
   germanSupercup?: import('./soccerCareerExtraCups').GermanSupercupResult };
-type PokalRow = Absences & { year?: unknown; club?: unknown; playedLeague?: League; domesticCup?: unknown; cupRun?: CupRun };
+type PokalRow = Absences & { year?: unknown; club?: unknown; playedLeague?: League; domesticCup?: unknown; cupRun?: CupRun | import('./soccerCareerCupArchive').ArchivedCup };
 
 // The whole field plays out, but the save only needs the player's path.
 function project(league: League, won: boolean) {
@@ -509,7 +509,7 @@ export function samePokalFacts(expected: unknown, raw: unknown): boolean {
 
 function validated(row: PokalRow) {
   const { playedLeague: league, year, club, domesticCup, cupRun: raw } = row;
-  if (!league || !raw || raw.cup !== 'DFB-Pokal' || raw.opening !== undefined || !raw.pokal
+  if (!league || !raw || 'roundsV1' in raw || raw.cup !== 'DFB-Pokal' || raw.opening !== undefined || !raw.pokal
     || league.year !== year || league.club !== club || league.edition !== raw.pokal.edition || typeof domesticCup !== 'boolean'
     || !Array.isArray(raw.stages) || !raw.stages.length || raw.stages.length > 6) return null;
   if (raw.pokal.v === 2) {

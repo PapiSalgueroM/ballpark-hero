@@ -60,8 +60,12 @@ jobs:
           previous=c3912a4d0861bd0fb75cf89ab6842c81aac02ba5
           test "$(git rev-parse "$reviewed:$driver")" = afa174e35b3459993bc3c5b5f49727d5b570352d
           test "$(git rev-parse "$previous:$driver")" = bf6873ebb241bfe23178e675c2c6f42b813fb6fa
-          test "$(git rev-parse "HEAD:$driver")" = 7df5c5b59c182beb2fce1e00d0a4d68c547bf67c
-          test "$(git diff --numstat "$previous" HEAD -- "$driver")" = "$(printf '14\t0\t%s' "$driver")"
+          pooled=167e7040455f537fa07c6d04cdffc64d77fd404a
+          test "$(git rev-parse "$pooled:$driver")" = 7df5c5b59c182beb2fce1e00d0a4d68c547bf67c
+          test "$(git diff --numstat "$previous" "$pooled" -- "$driver")" = "$(printf '14\t0\t%s' "$driver")"
+          # The next change stores and re-reads each complete compiled arm as gzip.
+          test "$(git rev-parse "HEAD:$driver")" = b982d9ce3c8ae9b2450de34d3b4ce414d592f790
+          test "$(git diff --numstat "$pooled" HEAD -- "$driver")" = "$(printf '14\t4\t%s' "$driver")"
           git diff --exit-code HEAD -- src package.json package-lock.json scripts/lib scripts/simSoccerVeteranOffers.mjs
           git diff --no-renames --raw --no-abbrev "$reviewed" HEAD -- src package.json package-lock.json scripts/lib > career-veteran-offers-artifacts/integrated-changes.log
           git rev-parse HEAD > career-veteran-offers-artifacts/source-head.txt

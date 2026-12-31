@@ -20,6 +20,7 @@ on:
       - scripts/qa/checkCareerContextClose.mjs
       - scripts/qa/careerPressMarketKit.mjs
       - scripts/qa/soccerSeasonReference.mjs
+      - scripts/qa/soccerSeasonRecords.mjs
       - scripts/qa/checkCareerPressMarket.mjs
   workflow_dispatch:
 permissions:
@@ -99,8 +100,12 @@ jobs:
         env:
           SOCCER_SEASON_PROOF: integrated
         run: |
-          NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/simCareerPressMarket.mjs 2>&1 | tee career-press-market-artifacts/outcomes.log
-          node scripts/qa/checkCareerPressMarket.mjs outcomes
+          failed=0
+          SOCCER_PRE_RECORDS=1 NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/simCareerPressMarket.mjs 2>&1 | tee career-press-market-artifacts/before-records.log || failed=1
+          SOCCER_PRE_RECORDS=1 node scripts/qa/checkCareerPressMarket.mjs outcomes || failed=1
+          NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/simCareerPressMarket.mjs 2>&1 | tee career-press-market-artifacts/outcomes.log || failed=1
+          node scripts/qa/checkCareerPressMarket.mjs outcomes || failed=1
+          exit "$failed"
       - name: Check a delayed local response during browser shutdown
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         timeout-minutes: 3

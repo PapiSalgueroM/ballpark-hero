@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
-import { gzipSync } from 'node:zlib';
+import { gzipSync, gunzipSync } from 'node:zlib';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.resolve(ROOT, process.env.SOCCER_VETERAN_OFFERS_OUT || '.tmp-fx/soccer-veteran-offers');
@@ -118,7 +118,7 @@ async function bundle(id, { baseline = false, observed = false, fault = null } =
   let faultApplied = false;
   const result = await esbuild.build({
     stdin: { contents: entry, sourcefile: 'veteran-offers-entry.ts', resolveDir: ROOT, loader: 'ts' },
-    outfile: path.join(dir, 'bundle.cjs'), bundle: true, format: 'cjs', platform: 'node',
+    outfile: path.join(dir, 'bundle.cjs'), write: false, bundle: true, format: 'cjs', platform: 'node',
     absWorkingDir: ROOT, alias: { '@': path.join(ROOT, 'src') }, nodePaths: [path.join(ROOT, 'node_modules')],
     define: { 'import.meta.env': ENV_EXPRESSION }, logLevel: 'error', metafile: true,
     plugins: [{ name: 'held-source', setup(build) {
@@ -153,7 +153,17 @@ async function bundle(id, { baseline = false, observed = false, fault = null } =
     } }],
   });
   if (fault) assert.equal(faultApplied, true, fault.id + ' loaded');
-  const code = fs.readFileSync(path.join(dir, 'bundle.cjs'), 'utf8');
+  // Keep the complete executable for every arm alongside its sources. Run
+  // exactly what a reviewer can recover from the compressed artifact.
+  assert.equal(result.outputFiles.length, 1);
+  assert.equal(result.outputFiles[0].path, path.join(dir, 'bundle.cjs'));
+  const compiled = Buffer.from(result.outputFiles[0].contents);
+  const compiledSha256 = retain(compiled);
+  const compiledFile = objects.get(compiledSha256).file;
+  const recovered = gunzipSync(fs.readFileSync(path.join(OUT, compiledFile)));
+  assert.deepEqual(recovered, compiled);
+  const code = recovered.toString('utf8');
+  assert.equal(sha(code), compiledSha256);
   loaded.sort((a, b) => a.file.localeCompare(b.file));
   const inputs = Object.keys(result.metafile.inputs).map(file => {
     if (file === 'veteran-offers-entry.ts' || file === '<stdin>') return { file, kind: 'entry', raw: retain(entry), sha256: sha(entry) };
@@ -163,7 +173,7 @@ async function bundle(id, { baseline = false, observed = false, fault = null } =
     return measured ? { file, kind: 'loaded-source', servedSha256: measured.servedSha256 }
       : { file, kind: 'dependency', raw: retain(fs.readFileSync(absolute)), sha256: sha(fs.readFileSync(absolute)) };
   });
-  const metadata = { id, baseline, observed, fault: fault?.id ?? null, entrySha256: sha(entry), compiledSha256: sha(code), loaded, inputs, patches, metafile: result.metafile };
+  const metadata = { id, baseline, observed, fault: fault?.id ?? null, entrySha256: sha(entry), compiledSha256, compiledFile, loaded, inputs, patches, metafile: result.metafile };
   write('bundles/' + id + '/receipt.json', metadata);
   fs.writeFileSync(path.join(dir, 'metafile.json'), json(result.metafile));
   return { id, code, metadata };

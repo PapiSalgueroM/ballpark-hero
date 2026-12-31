@@ -25,10 +25,13 @@ fs.writeFileSync(ENTRY, `
 globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
 const mod = await import('${ROOT.replaceAll('\\', '/')}/src/lib/clubManager.ts');
 export const cm = mod;
+export { nationalClubs2020 } from '${ROOT.replaceAll('\\', '/')}/src/lib/clubManagerNationalLeague.ts';
+export { italianSecondClubs } from '${ROOT.replaceAll('\\', '/')}/src/lib/clubManagerItalianSlot.ts';
+export { frenchOpening, frenchExpansion } from '${ROOT.replaceAll('\\', '/')}/src/lib/clubManagerFrenchMovement.ts';
 `);
 execSync(`${ROOT}/node_modules/.bin/esbuild ${ENTRY} --bundle --format=esm --platform=node --outfile=${BUNDLE} --log-level=error`, { stdio: 'inherit' });
 
-const { cm } = await import(pathToFileURL(BUNDLE).href);
+const { cm, nationalClubs2020, italianSecondClubs, frenchOpening, frenchExpansion } = await import(pathToFileURL(BUNDLE).href);
 const {
   startCareer, playNextEntry, finishSeason, startNextSeason,
   REAL_LEAGUES, CLUB_MANAGER_START_LEAGUES, leagueOf, sortedTable, leagueRounds,
@@ -449,6 +452,30 @@ console.log('8) All eight UCL groups play, and the bracket is earned');
     ...CLUB_MANAGER_START_LEAGUES.map(lg => lg.id),
     ...Object.values(ERA_LEAGUES).flat().map(lg => lg.id),
   ]);
+  // Optional divisions only appear in the league browser after the
+  // career has its own memberships. Check each country's flag against
+  // real opening fields and require the browser to expose those IDs.
+  for (const year of [2005, 2010, 2015, 2020]) {
+    const eraId = 'era' + year;
+    const english = cm.openingEnglishField(eraId, year === 2020 ? 1 : undefined);
+    const german = cm.openingGermanField(eraId);
+    const first = ERA_LEAGUES[eraId].find(l => l.id === 'ligue1' + year).clubs;
+    const leagueOverrides = { ...english, ...german,
+      ['ligue2' + year]: frenchOpening(first)?.second, ['national' + year]: frenchExpansion(first),
+      ...(year === 2010 && { serieb2010: italianSecondClubs }),
+      ...(year === 2020 && { conference2020: nationalClubs2020 }) };
+    const flags = { ['championship' + year]: 'England', ['zweite' + year]: 'Germany',
+      ['ligue2' + year]: 'France', ['national' + year]: 'France',
+      ...(year === 2010 && { serieb2010: 'Italy' }),
+      ...(year === 2020 && { leagueOne2020: 'England', leagueTwo2020: 'England', conference2020: 'England' }) };
+    const actual = cm.worldLeagueDefs({ eraId, clubName: first[0], leagueOverrides });
+    for (const [id, flag] of Object.entries(flags)) {
+      const league = actual.find(l => l.id === id);
+      if (!league?.clubs.length || league.clubs.length !== leagueOverrides[id]?.length) fail('missing historical league ' + id);
+      else knownIds.add(id);
+      if (LEAGUE_NATIONS[id] !== flag) fail('incorrect historical flag for ' + id);
+    }
+  }
   for (const id of Object.keys(LEAGUE_NATIONS)) {
     if (!knownIds.has(id)) fail(`LEAGUE_NATIONS names an unknown league id: ${id}`);
   }

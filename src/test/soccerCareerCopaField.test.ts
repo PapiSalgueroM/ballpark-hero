@@ -158,6 +158,7 @@ describe('Two editions of the Copa del Rey', () => {
       for (let seed = 0; seed < 300; seed++) {
         const saved = row(year, 'Real Madrid', seed);
         const run = saved.cupRun!;
+        if ('roundsV1' in run) throw Error('A historical Copa draw cannot be a modern cup archive');
         const legs = run.copa!.legs[0];
         const kind = legs?.awayGoals ? 'away' : legs?.shootout ? 'pens' : legs?.at90 ? 'extra' : legs ? 'aggregate' : 'early';
         if (found.has(kind)) continue;
@@ -200,7 +201,7 @@ describe('Two editions of the Copa del Rey', () => {
     const broken = (edit: (games: CopaGame[], run: CupRun) => void) => {
       const copy = structuredClone(saved);
       const run = copy.cupRun!;
-      if (run.copa?.v !== 2) throw Error('No draw');
+      if ('roundsV1' in run || run.copa?.v !== 2) throw Error('No draw');
       edit(run.copa.games, run);
       expect(readCupRun(copy)).toBeNull();
     };

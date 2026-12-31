@@ -6,6 +6,7 @@ on:
       - scripts/lib/prepareCareerActivity.mjs
       - scripts/qa/compareSoccerHistory.mjs
       - scripts/qa/soccerSeasonReference.mjs
+      - scripts/qa/soccerSeasonRecords.mjs
       - .github/workflows/soccer-agent-review.yml
       - src/lib/soccerAgentReview*
       - src/lib/soccerCareerEngine.ts
@@ -77,10 +78,12 @@ jobs:
         id: outcomes
         if: ${{ !cancelled() }}
         run: |
-          # Both comparisons must run. A failure on either version stays red.
+          # Run the original pair and compare both save formats against the same release.
           failed=0
           NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/qa/compareSoccerHistory.mjs AgentReview --retain 2>&1 | tee soccer-agent-review-artifacts/history.log || failed=1
           export SOCCER_SEASON_PROOF=integrated
+          SOCCER_PRE_RECORDS=1 NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/simSoccerAgentReview.mjs 2>&1 | tee soccer-agent-review-artifacts/before-records.log || failed=1
+          SOCCER_PRE_RECORDS=1 node scripts/qa/checkSoccerAgentReview.mjs outcomes || failed=1
           NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/simSoccerAgentReview.mjs 2>&1 | tee soccer-agent-review-artifacts/outcomes.log || failed=1
           node scripts/qa/checkSoccerAgentReview.mjs outcomes || failed=1
           exit "$failed"

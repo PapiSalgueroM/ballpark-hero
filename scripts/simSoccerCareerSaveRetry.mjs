@@ -14,7 +14,7 @@ const controls = {
   warning: { from: "if (saved === 'failed') { setSaveFailed(true); setRecordOutcome(null); return null; }", to: "if (saved === 'failed') { setSaveFailed(false); setRecordOutcome(null); return null; }", test: cases.initial },
   memory: { from: "if (saved === 'failed') { setSaveFailed(true); setRecordOutcome(null); return null; }", to: "if (saved === 'failed') { setCareer(null); setSaveFailed(true); setRecordOutcome(null); return null; }", test: cases.initial },
   disk: { from: "if (saved === 'failed') { setSaveFailed(true); setRecordOutcome(null); return null; }", to: "if (saved === 'failed') { localStorage.removeItem(saveKey); setSaveFailed(true); setRecordOutcome(null); return null; }", test: cases.initial },
-  toast: { from: 'if (saveFailed) toast.error(', to: 'if (false) toast.error(', test: cases.initial },
+  toast: { from: 'if (!saveFailed) return;\n    const warning = toast.error(', to: 'if (true) return;\n    const warning = toast.error(', test: cases.initial },
   repeatedToast: { from: "if (saved === 'failed') { setSaveFailed(true); setRecordOutcome(null); return null; }", to: "if (saved === 'failed') { toast.error(\"Save refused\"); setSaveFailed(true); setRecordOutcome(null); return null; }", test: cases.repeat },
   stale: { from: "const raw = serializeSoccerCareerSave(career, SOCCER_CAREER_SAVE_VERSION);", to: "const raw = serializeSoccerCareerSave(restoredSave.career!, SOCCER_CAREER_SAVE_VERSION);", test: cases.latest },
   staleCallback: { from: "  }, [career, saveKey, sourceIsCurrent, checkSaveMoved, restoredSave]);", to: "  }, []);", test: cases.training },

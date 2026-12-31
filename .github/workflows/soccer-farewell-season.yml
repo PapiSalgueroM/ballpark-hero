@@ -6,6 +6,7 @@ on:
       - scripts/lib/prepareCareerActivity.mjs
       - scripts/qa/compareSoccerHistory.mjs
       - scripts/qa/soccerSeasonReference.mjs
+      - scripts/qa/soccerSeasonRecords.mjs
       - .github/workflows/soccer-farewell-season.yml
       - src/lib/soccerCareerFarewell*
       - src/lib/soccerCareerEngine.ts
@@ -82,10 +83,12 @@ jobs:
         id: outcomes
         if: ${{ !cancelled() }}
         run: |
-          # Both comparisons must run. A failure on either version stays red.
+          # Run the original pair and compare both save formats against the same release.
           failed=0
           NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/qa/compareSoccerHistory.mjs Farewell --retain 2>&1 | tee soccer-farewell-artifacts/history.log || failed=1
           export SOCCER_SEASON_PROOF=integrated
+          SOCCER_PRE_RECORDS=1 NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/simSoccerFarewell.mjs 2>&1 | tee soccer-farewell-artifacts/before-records.log || failed=1
+          SOCCER_PRE_RECORDS=1 node scripts/qa/checkSoccerFarewell.mjs outcomes || failed=1
           NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/simSoccerFarewell.mjs 2>&1 | tee soccer-farewell-artifacts/outcomes.log || failed=1
           node scripts/qa/checkSoccerFarewell.mjs outcomes || failed=1
           exit "$failed"

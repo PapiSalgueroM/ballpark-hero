@@ -1,3 +1,4 @@
+import { referenceSource, seasonFolder, seasonRecords } from './soccerSeasonRecords.mjs';
 import { seasonReference } from './soccerSeasonReference.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -20,7 +21,7 @@ import { inverseSoccerDeck, soccerDeckReceiptProblem } from '../lib/careerSoccer
 export const ROOT = process.cwd();
 export const BASE = seasonReference();
 export const NOW = 1791658800000;
-export const OUT = path.resolve('soccer-farewell-artifacts');
+export const OUT = seasonFolder(path.resolve('soccer-farewell-artifacts'));
 export const KEY = 'soccerCareerSave';
 export const copy = value => JSON.parse(JSON.stringify(value));
 export const sha = value => createHash('sha256').update(value).digest('hex');
@@ -84,8 +85,9 @@ export async function bundleFarewell({ original = false, patches = [], browser =
         builder.onLoad({ filter: /\.(ts|tsx|json)$/ }, args => {
           const relative = path.relative(ROOT, args.path).replaceAll('\\', '/');
           if (!relative.startsWith('src/')) return;
-          const raw = original ? execFileSync('git', ['show', BASE + ':' + relative], { maxBuffer: 30 * 1024 * 1024 }) : fs.readFileSync(args.path);
+          const raw = original ? referenceSource(BASE, relative) : fs.readFileSync(args.path);
           let contents = raw.toString('utf8').replaceAll('\r\n', '\n');
+          if (!browser) contents = seasonRecords(relative, contents, original);
           if (!browser) contents = inverseDeckFair(relative, inverseWorldTruth(relative, inverseSoccerDeck(relative, contents, soccerDeck), worldTruth), deckFair);
           if (!browser && relative === 'src/lib/soccerCareerEngine.ts') {
             const rows = [];

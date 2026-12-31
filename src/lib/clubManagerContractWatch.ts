@@ -135,7 +135,8 @@ export function releasedTarget(c: CareerState, target: RecruitmentTarget) {
   return freeAgentsAtCurrentRatings(c).find(p => p.worldRosterKey === key);
 }
 
-// FIFA RSTP, January 2027 edition, art. 18(3). The six calendar months
+// Regulations on the Status and Transfer of Players (RSTP), January 2027,
+// art. 18(3). The six calendar months
 // concern concluding a contract. They do not grant permission to approach.
 export function withinSixMonths(today: string, expiry: string) {
   const parse = (s: string) => {
