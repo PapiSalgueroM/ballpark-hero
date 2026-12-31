@@ -195,7 +195,7 @@ const MEASURED_HARNESSES = {
 // The season-five parking exercise is after the budget and interleaving
 // measurements. Check the reviewed delta independently of HEAD. It must keep
 // both the old per-opponent assertion and the stronger ordered comparison.
-function parkedMeetingContract(original, source) {
+function parkedMeetingContract(original, source, measuredRef) {
   const ref = '7c71d01b06beac87a1161595e6d80b5fd34156a0';
   const file = 'simClubManagerSlots.mjs';
   assert.equal(git(['rev-parse', ref + ':scripts/' + file]), 'b4240e90bf19f2bf29c0c01d5ae5d01d49e519dc');
@@ -209,7 +209,33 @@ function parkedMeetingContract(original, source) {
   const anchor = '    // Derive the expected contents independently, including the order';
   assert.equal(ordered.split(anchor).length, 2);
   assert.equal(source, ordered.replace(anchor, () => previous[0] + anchor), 'Both parking assertions and no other edits');
-  return { ref: HEAD, blob: '17accab0d84a6e068570d35e4c05b3c8550145fe', parkingRef: ref, original: MEASURED_HARNESSES[file] };
+  return { ref: measuredRef, blob: '17accab0d84a6e068570d35e4c05b3c8550145fe', parkingRef: ref, original: MEASURED_HARNESSES[file] };
+}
+// Named academy slots have their own stable IDs. The fixture clock now
+// intercepts only fallback IDs. Prove the change is confined to the loader
+// before accepting the measured file, including its original parking checks.
+function slotClockContract(original, source) {
+  const file = 'simClubManagerSlots.mjs';
+  const ref = 'db8bb623da672dc17ddee382e05b968cb63d063c';
+  const before = git(['rev-parse', ref + '^']);
+  const parked = harnessSource(before, file);
+  const previous = parkedMeetingContract(original, parked, before);
+  assert.equal(git(['rev-parse', before + ':scripts/' + file]), previous.blob);
+  const start = '        let contents = readLF(file);\n';
+  const end = "        return { contents, loader: 'ts', resolveDir: path.dirname(file) };";
+  function clockBlock(text, digest) {
+    assert.equal(text.split(start).length, 2, 'One Slots engine read');
+    assert.equal(text.split(end).length, 2, 'One Slots engine return');
+    const block = text.slice(text.indexOf(start) + start.length, text.indexOf(end));
+    assert.equal(sha(block), digest, 'Exact Slots ID clock handling');
+    return block;
+  }
+  const oldClock = clockBlock(parked, '022f007f8afb27ad8f05002d44e0917ed8420456ea71e969e63a26b4f8631c70');
+  const newClock = clockBlock(source, '4205a19525add7ca1574851d598c1fe1a8891f50f44f6ff8e69452260b6e6331');
+  assert.equal(source, parked.replace(oldClock, () => newClock), 'Only the Slots ID clock changed');
+  const blob = '9132193997c47535ac195ec4a64635cb3e4de380';
+  assert.equal(git(['rev-parse', ref + ':scripts/' + file]), blob);
+  return { ref, blob, previous };
 }
 function currentHarnessContract(name, source) {
   let measuredRelease = MEASURED_HARNESSES[name];
@@ -218,7 +244,7 @@ function currentHarnessContract(name, source) {
   const original = harnessSource(measuredRelease.ref, name);
   if (source !== original) {
     if (name === 'simClubManagerSlots.mjs' && source.includes('function hasSeventhMeeting(rows)')) {
-      measuredRelease = parkedMeetingContract(original, source);
+      measuredRelease = slotClockContract(original, source);
     } else return historicalHarnessContract(name, source);
   }
 

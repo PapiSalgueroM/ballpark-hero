@@ -502,6 +502,7 @@ console.log('2) Club Manager reads exactly what it read before the lift');
      the world is c37dbeb1ca09 over 438 clubs, the tree adds exactly 16
      and changes and drops none of the 438. */
   const RIVALS_HASH = '565e14623c2fe3607eec8864303d001fce77c4308c1a408c6c49114ea9b679d6';
+  const PRE_K_LEAGUE_BOARD_HASH = '8093c57e74818a8fae9742121e2d4e6e2d650e400f9680cbdc2735360e7595bf';
   // The current board now includes 466 clubs. Check each choice against
   // the competition field as well as pinning the complete ordered snapshot.
   const BOARD_HASH = 'af2fe475c6f87d3586c5d44b0fe4f3e54e90ea43dc5386cb67514a8e70fe69d8';
@@ -511,6 +512,15 @@ console.log('2) Club Manager reads exactly what it read before the lift');
   console.log(`   rivals ${h.slice(0, 12)} (${Object.keys(data.PRIMARY_RIVAL).length} keys), board ${b.slice(0, 12)} (${Object.keys(snap).length} clubs)`);
   if (h !== RIVALS_HASH) fail('the lifted rivals table is not the one Club Manager had');
   if (Object.keys(snap).length !== 466) fail('unexpected board size');
+  // Keep the original 454-club comparison independent of any future update
+  // to BOARD_HASH. The K League expansion added twelve boards and moved none.
+  const added = cm.REAL_LEAGUES.filter(lg => lg.id === 'kleague1');
+  const additions = new Set(added.flatMap(lg => lg.clubs));
+  if (added.length !== 1 || additions.size !== 12) fail('expected exactly twelve K League 1 clubs');
+  const previous = Object.fromEntries(Object.entries(snap).filter(([club]) => !additions.has(club)));
+  const previousHash = sha(sortedJson(previous));
+  console.log(`   pre-K League board ${previousHash.slice(0, 12)} (${Object.keys(previous).length} clubs)`);
+  if (Object.keys(previous).length !== 454 || previousHash !== PRE_K_LEAGUE_BOARD_HASH) fail('a pre-K League Club Manager board changed');
   for (const {clubs} of cm.REAL_LEAGUES) for (const club of clubs) {
     const rival = snap[club];
     if (rival === club || !clubs.includes(rival)) fail(club + ' names a rival outside its field');

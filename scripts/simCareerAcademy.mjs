@@ -94,6 +94,7 @@
  * Run: node scripts/simCareerAcademy.mjs
  */
 import fs from 'node:fs';
+import { pageStatsGenerator } from './lib/soccerCreatorStats.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -105,7 +106,6 @@ const ACADEMY = 'src/lib/soccerCareerAcademy.ts';
 const CARD = 'src/components/soccer-career/AcademyReportCard.tsx';
 const ENGINE = 'src/lib/soccerCareerEngine.ts';
 const PAGE = 'src/pages/SoccerCareer.tsx';
-const CREATOR = 'src/components/soccer-career/SoccerCareerCreator.tsx';
 const CONTROLS = {
   alwayswrite: { file: ACADEMY, from: '  if (!focus) return 0;\n  const before = s[focus];', to: '  if (!focus) { s.academyFocusAdded = 0; return 0; }\n  const before = s[focus];' },
   drawinreport: { file: ACADEMY, from: '(h % 4) + lift', to: 'Math.floor(Math.random() * 4) + lift' },
@@ -208,18 +208,6 @@ function pageCode(patches) {
     .replace(/\{\/\*[\s\S]*?\*\/\}/g, '')
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/(^|[^:"'`\\])\/\/[^\n]*/g, '$1');
-}
-
-/** The creation screen's own generateStatsFromOverall, lifted out of the page
-    source and compiled here, so section 7's careers are the ones a player
-    really gets and a change to the page shows up in this harness. */
-function pageStatsGenerator({ referenceLine, alignOpeningSkills }) {
-  const src = fs.readFileSync(path.join(ROOT, CREATOR), 'utf8').replaceAll('\r\n', '\n');
-  const at = src.indexOf('function generateStatsFromOverall(');
-  if (at < 0 || src.indexOf('function generateStatsFromOverall(', at + 1) >= 0) throw new Error(`${CREATOR} must define generateStatsFromOverall exactly once`);
-  const end = src.indexOf('\n}\n', at);
-  const js = esbuild.transformSync(`type Stats = Record<string, number>;\n${src.slice(at, end + 2)}`, { loader: 'ts' }).code;
-  return new Function('referenceLine', 'alignOpeningSkills', `${js}\nreturn generateStatsFromOverall;`)(referenceLine, alignOpeningSkills);
 }
 
 const mulberry32 = a => () => {

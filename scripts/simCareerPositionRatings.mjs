@@ -15,9 +15,9 @@
    This bundles the real engine twice from source: the tree, and the tree
    with the rule's one line taken out (the rule before this round). The fleet
    is every position the creation screen offers, a 2020 and a 1990 start,
-   PER careers each (default 60), built the way the creation screen builds a
-   player: rollStartingOverall, rollPotential and generateStatsFromOverall's
-   position offsets, every position on the same seeds. It measures:
+   PER careers each (default 60). Keep the original seven-stat rolls by
+   default. SIM_POSITION_RATINGS_CREATOR=1 plays the same seeds with the
+   current creator and checks every opening overall. Both runs measure:
 
    1. every outfield position's poor share (a season rated 6.3 or under, the
       club's strike line) and elite share (7.5 or over), ratingBand's own
@@ -158,6 +158,7 @@
 
    Run: node scripts/simCareerPositionRatings.mjs [seedOffset] [careersPerPositionAndEra] */
 import { build } from 'esbuild';
+import { pageStatsGenerator } from './lib/soccerCreatorStats.mjs';
 import crypto from 'node:crypto';
 import os from 'node:os';
 import fs from 'node:fs';
@@ -167,6 +168,7 @@ import { pathToFileURL, fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ENGINE_FILE = path.join(ROOT, 'src/lib/soccerCareerEngine.ts');
 const CONTROL = process.env.SIM_POSITION_RATINGS_CONTROL || '';
+const fromCreator = process.env.SIM_POSITION_RATINGS_CREATOR === '1';
 /* An argument shifts every seed, so the bands can be measured over several draws. */
 const OFFSET = Number(process.argv[2] || 0);
 const PER = Number(process.argv[3] || 60);
@@ -245,7 +247,8 @@ async function bundle(name, engineSrc) {
     `export * from '${fwd(ENGINE_FILE)}';`,
     `export * as R from '${fwd(path.join(ROOT, 'src/lib/careerSeasonRatings.ts'))}';`,
     `export { rollStartingOverall, rollPotential } from '${fwd(path.join(ROOT, 'src/lib/careerEras.ts'))}';`,
-    `export { POSITION_OFFSETS } from '${fwd(path.join(ROOT, 'src/lib/soccerCareerAttributes.ts'))}';`,
+    `export { alignOpeningSkills, skillOverall } from '${fwd(path.join(ROOT, 'src/lib/soccerCareerOverall.ts'))}';`,
+    `export { referenceLine, POSITION_OFFSETS } from '${fwd(path.join(ROOT, 'src/lib/soccerCareerAttributes.ts'))}';`,
   ].join('\n'));
   await build({
     entryPoints: [entry], bundle: true, format: 'esm', platform: 'node',
@@ -289,11 +292,17 @@ const DEFENCE = ['CB', 'LB', 'RB', 'CDM'];
 const POSITIONS = [...ATTACK, 'CM', ...DEFENCE, 'GK'];
 const ERAS = [[2020, '2020-24'], [1990, '1990-94']];
 
-/* The creation screen's generateStatsFromOverall (src/pages/SoccerCareer.tsx),
-   over the same POSITION_OFFSETS table. Flat stats would rate a centre back as
-   a bad build for his own position (his reference line is defending heavy)
-   and skew every share here, which the first draft of this harness did. */
+// Keep every original start and rerun separately with the current creator.
+// Both engines use the same opening profile and potential for each seed.
+const generators = new Map();
+if (fromCreator) for (const E of [CUR, OLD]) generators.set(E, pageStatsGenerator(E));
+console.log('Starting skills:', fromCreator ? 'Soccer Career creator' : 'original seven-stat profiles');
 function creationStats(E, overall, position) {
+  if (fromCreator) {
+    const skills = generators.get(E)(overall, position);
+    if (E.skillOverall(skills, position) !== overall) throw new Error(`${position} opening skills missed ${overall}`);
+    return skills;
+  }
   const off = E.POSITION_OFFSETS[position] || [0, 0, 0, 0, 0, 0, 0];
   const c = v => Math.max(25, Math.min(99, v));
   const vals = off.map(o => c(overall + o));
@@ -469,6 +478,8 @@ for (const k of ['peak', 'trophies', 'released']) {
   console.log(`   ${k} moved ${d >= 0 ? '+' : ''}${d.toFixed(2)} (band ${lo} to ${hi})`);
   if (d < lo || d > hi) fail(`defenders' ${k} moved ${d.toFixed(2)}, outside the measured band ${lo} to ${hi}`);
 }
+// A low rate on later seeds must never mask a failure in the original group.
+if (dNew.bdor > BDOR_CEILING) fail(`defenders win ${dNew.bdor.toFixed(2)} Ballon d'Or per 100 careers, over the ceiling of ${BDOR_CEILING}`);
 // Role scoring makes defender wins possible. One trophy changes the
 // default 480-career estimate by 0.21 per 100. Always measure three
 // consecutive groups, retaining the requested offset as the first. The

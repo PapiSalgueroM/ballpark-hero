@@ -27,7 +27,7 @@ Run `python3 scripts/sportStatus.py --check` each batch. The [count](scripts/spo
 
 Verified requires all eleven section 34.6 checks, including release evidence for the actual report. Soccer must also meet chapter 19 and sections 34.2 through 34.4. Basketball needs chapter 22 and X035 through X041. Pro football needs chapter 20 and X042 through X049. College football needs chapter 21 and X050 through X053.
 
-**Next action** Check the new #1255 job logs for Career Agent Destination Brief, Soccer career hub grid, Club Manager quick sim substitutions and Manager appeal isolation. Verify the career programme, combined NBA regression and full veteran proof through their final steps. Check the remaining jobs on both PR heads. Once both heads are green, resume Club Manager 19.6 and 34.4. Rebuild the 2014/15 Lega Pro draw with three groups of 20. Match 1,140 results, the four single quarterfinals, six remaining promotion legs and 12 survival legs. Keep the original sporting ranks separate from later rulings on Torres, Vigor Lamezia and Teramo. Account for Bassano, Foggia, Monza and SPAL already in the career before filling the 27 new places. Preserve older seasons, the Serie B waiting list, the inactive pool and all handoffs. Continue the budget, age and role checks, historical rosters and loans, cross-border cups, Spanish reserves, stadium income, live leagues, cup playback, long careers and published retests.
+**Next action** Check Manager World Save Size Diagnostic on the new #1255 commit. Require the original and current 45 Save Size seasons, all three sets of 65 Slots season frames, both parking checks and only the historical control-input budget failure. Check Career Agent Destination Brief, both starting profiles in Soccer career hub grid, Club Manager quick sim substitutions and Manager appeal isolation. Verify the career programme, combined NBA regression and full veteran proof through their final steps. Check the remaining jobs on both PR heads. Once both heads are green, resume Club Manager 19.6 and 34.4. Rebuild the 2014/15 Lega Pro draw with three groups of 20. Match 1,140 results, the four single quarterfinals, six remaining promotion legs and 12 survival legs. Keep the original sporting ranks separate from later rulings on Torres, Vigor Lamezia and Teramo. Account for Bassano, Foggia, Monza and SPAL already in the career before filling the 27 new places. Preserve older seasons, the Serie B waiting list, the inactive pool and all handoffs. Continue the budget, age and role checks, historical rosters and loans, cross-border cups, Spanish reserves, stadium income, live leagues, cup playback, long careers and published retests.
 
 ## Hosted CI repair
 
@@ -40,6 +40,20 @@ Checked the pull request refs and workflow lists again at 17:04 UTC on 31 Decemb
 ### Latest local checks
 
 Batches 231 through 281 each closed with the same Verified / Partial / Review / Missing counts, 0 / 172 / 651 / 0 for soccer, 0 / 11 / 789 / 0 for basketball, 0 / 11 / 798 / 0 for pro football and 0 / 9 / 744 / 0 for college football. No push, release or migration in these batches.
+
+#### 31 December, batch 413, historical comparisons and full saved careers
+
+[Batch 412 is on PR #1255](https://github.com/PapiSalgueroM/ballpark-hero/commit/db8bb623da672dc17ddee382e05b968cb63d063c). The [failure log](docs/HOSTED-CI-2e2a9d525.md#follow-up-on-the-31-december-jobs) records the missing youth ID counter, the later source check and the independent limits on awards, board rivals and loan appearances. No US replay fixture changed. The three hub reports retained the original source receipts when copied to the workflow evidence folder.
+
+The fresh local build passed the 20 combined season and site checks, plus site search, guide headings, titles and metadata. All 176 routes in the metadata check passed. Quick Sim settled each injury and fatigue case once, then reloaded without a second result at 320, 390 and 1280 pixels. All three browser controls fired. No external request was forwarded.
+
+All eight derby sections passed. Both the 454-club and 466-club rivalry lists matched. The healthy loan limit held in 300 cases alongside 300 matched injury cases. The academy check used the actual creator in 600 starts. Social Brands matched 48 earlier careers, 10,484 steps, 35 old saves and 72 contract cases.
+
+The current save-slot diagnostic captured all 65 season frames. The 20 switches matched separate careers and the three season-15 saves used 601,867 of 603,000 characters. Only this arm ran locally with the revised diagnostic. The full historical run remains a hosted gate.
+
+The original seven-skill profiles won 4, 1 and 1 Ballon d'Or awards across three groups of 480 defender careers. The current creator profiles won 4, 2 and 1. Both runs passed the original and combined limits, the 19,440 rating calculations, 120 unchanged comparison careers and all 112 held ratings in 16 saves. The [hosted transfer job](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53024220629/job/164184630597) on db8bb623d passed the outcome, rapid-click and native browser steps. The job still has other checks. The local browser run passed 1,341 checks in 27 journeys at 320, 390 and 1280 pixels, including 90 whole-save comparisons and 90 reloads. All 1,122 simulation scripts parsed locally. All 285 scripts with multiline source checks passed.
+
+Verified / Partial / Review / Missing remain 0 / 218 / 605 / 0 for soccer, 0 / 11 / 789 / 0 for basketball, 0 / 11 / 798 / 0 for pro football and 0 / 9 / 744 / 0 for college football. Hosted results remain separate from local runs. No published retest, release or migration.
 
 #### 31 December, batch 412, career replays and Club Manager continuity
 

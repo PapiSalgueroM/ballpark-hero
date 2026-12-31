@@ -278,6 +278,12 @@ jobs:
           test -n "$current"
           export SIM_LEAGUE_SEASONS_BASE="$current"
           export SIM_LEAGUE_SEASONS_ARTIFACTS="$PWD/soccer-hub-grid-artifacts/league-current"
+          # Keep the source receipts and replay digests with the CI logs.
+          # Full saves and draw streams remain available to the comparisons.
+          export SIM_AWARDS_NIGHT_ARTIFACTS="$RUNNER_TEMP/hub-awards"
+          export SIM_LEAGUE_FINISH_ARTIFACTS="$RUNNER_TEMP/hub-league"
+          export SOCIAL_BRANDS_ARTIFACTS="$RUNNER_TEMP/hub-brands"
+          export SIM_FULL_OUTPUT=1
           for harness in simRevealScroll simSoccerCareer simSoccerCareerUcl simSoccerCareerSaveRecovery simCareerAcademy simCareerAwardsNight simCareerCleanSheets simCareerClubPool simCareerContinental simCareerDerbies simCareerDilemmaReach simCareerDilemmaTruth simCareerDomesticCup simCareerDrills simCareerEngaged simCareerEras simCareerFacts simCareerInbox simCareerInboxBeats simCareerKeepPlaying simCareerLeagueFinish simCareerLeagueSeasons simCareerLife simCareerLifeCooldowns simCareerMoneyAfterRetirement simCareerNoDeadEnd simCareerParity simCareerPositionRatings simCareerRivalryEvents simCareerSeasonRatings simCareerSocialBrands simCareerStory simCareerTraining simSeasonCentreNeutral simSeasonCentreTable simSeasonCentreAgreement; do
             if [[ "$harness" == simRevealScroll ]]; then
               REVEAL_FIXTURE_REPORT="$PWD/soccer-hub-grid-artifacts/reveal-runner" NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs --require=$PWD/scripts/qa/revealScrollOffline1089.cjs" ONLY="$harness" node scripts/runAllSims.mjs --browser 2>&1 | tee "soccer-hub-grid-artifacts/regressions/$harness.log" || failed=1
@@ -294,7 +300,15 @@ jobs:
             else
               NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" ONLY="$harness" node scripts/runAllSims.mjs --browser 2>&1 | tee "soccer-hub-grid-artifacts/regressions/$harness.log" || failed=1
             fi
+            case "$harness" in
+              simCareerAwardsNight) report="$SIM_AWARDS_NIGHT_ARTIFACTS/healthy/report.json" ;;
+              simCareerLeagueFinish) report="$SIM_LEAGUE_FINISH_ARTIFACTS/healthy/report.json" ;;
+              simCareerSocialBrands) report="$SOCIAL_BRANDS_ARTIFACTS/report.json" ;;
+              *) continue ;;
+            esac
+            cp "$report" "soccer-hub-grid-artifacts/regressions/$harness.json" || failed=1
           done
+          SIM_POSITION_RATINGS_CREATOR=1 ONLY=simCareerPositionRatings node scripts/runAllSims.mjs 2>&1 | tee soccer-hub-grid-artifacts/regressions/position-creator.log || failed=1
           exit "$failed"
       - name: All twenty built readers and executable source anchors
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}

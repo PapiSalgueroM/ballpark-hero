@@ -32,6 +32,7 @@
  *
  * Run: node scripts/simLoanSpell.mjs
  */
+import assert from 'node:assert/strict';
 import { writeFileSync } from "node:fs";
 import os from 'node:os';
 import fs from "node:fs";
@@ -117,6 +118,25 @@ function proState(overall, age, club, contractYears) {
   return s;
 }
 
+// Replay one fresh player's season with identical league, European and cup
+// draws on both sides of the injury decision. Never advance the main stream.
+function replayFringeSeason(player, roll, injuryDraws) {
+  const tape = [roll, 0, 0.9, 0, 0, ...injuryDraws];
+  const random = Math.random;
+  let cursor = 0;
+  Math.random = () => {
+    assert.ok(cursor < tape.length, 'Unexpected extra appearance draw');
+    return tape[cursor++];
+  };
+  try {
+    const result = calcAppearances(player.overall, player.currentClubTier, player.age, structuredClone(player));
+    assert.equal(cursor, tape.length, 'The whole appearance and injury sequence must run');
+    return result;
+  } finally {
+    Math.random = random;
+  }
+}
+
 /* ------------------------------------------------------- 1. the shared table */
 console.log("1) the projection and the draw share one table");
 {
@@ -152,6 +172,14 @@ console.log("1) the projection and the draw share one table");
   let inBand = 0, draws = 0;
   const realRandom = Math.random;
   const rolls = new Set();
+  // Injury trigger, severity, name and duration. Use the shortest minor
+  // and moderate absences and the longest severe absence.
+  const injuries = [
+    { tape: [0, 0.8, 0, 0], weeks: 2 },
+    { tape: [0, 0.3, 0, 0], weeks: 5 },
+    { tape: [0, 0.1, 0, 0.99], weeks: 30 },
+  ];
+  let healthyInBand = 0, belowSix = 0, unchangedLeague = 0;
   for (let i = 0; i < 300; i++) {
     const s = proState(66, 18, elite, 4);
     // Exercise the whole raw band, including the end points. The final split
@@ -170,9 +198,28 @@ console.log("1) the projection and the draw share one table");
     draws += 1;
     const expected = projected + dressingRoomApps(phoneAppsSwing(s), s.morale);
     if (d.leagueApps === (d.injured ? Math.min(expected, d.apps) : expected)) inBand += 1;
+
+    // Keep the original absolute limit independent of both production
+    // helpers. Injuries can cut total appearances below this healthy floor.
+    const healthy = replayFringeSeason(s, roll, [0.99]);
+    assert.equal(healthy.injured, false);
+    if (healthy.leagueApps >= 8 - 2 && healthy.leagueApps <= 16 + 2) healthyInBand++;
+    const { tape, weeks } = injuries[i % injuries.length];
+    const hurt = replayFringeSeason(s, roll, tape);
+    assert.equal(hurt.injured, true);
+    assert.equal(hurt.injuryWeeks, weeks);
+    assert.equal(hurt.injurySevere, weeks === 30);
+    const available = healthy.apps - Math.round(healthy.apps * weeks / 46);
+    assert.equal(hurt.apps, available, `Total appearances after missing ${weeks} weeks`);
+    assert.equal(hurt.leagueApps, Math.min(healthy.leagueApps, available), 'League games cannot exceed the remaining appearances');
+    if (hurt.leagueApps < 6) belowSix++;
+    if (hurt.leagueApps === healthy.leagueApps) unchangedLeague++;
   }
+  assert.equal(healthyInBand, 300, 'All 300 healthy elite fringe draws must stay within 6 to 18 league games');
+  assert.ok(belowSix > 0 && unchangedLeague > 0, 'The injuries must exercise both the appearance cap and an unchanged league split');
   if (rolls.size !== 9 || inBand !== draws) fail(`elite fringe band leaked: ${draws - inBand} of ${draws} league draws differed from their projection`);
   console.log(`   table intact across ${CASES.length} cases, ${draws} fringe draws inside the band`);
+  console.log(`   ${healthyInBand} healthy draws in 6-18 league games, ${draws} paired injuries, ${belowSix} under six games and ${unchangedLeague} with the full league split`);
 }
 
 /* --------------------------------------------------------- 2. the offer law */
