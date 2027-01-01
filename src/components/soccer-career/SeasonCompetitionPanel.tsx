@@ -8,10 +8,10 @@ import { readCupRun } from '@/lib/soccerCareerCup';
 import { CopaBracket } from './CopaBracket';
 import { PokalBracket } from './PokalBracket';
 import { CupScoringReport } from './CupScoringReport';
-import { OpeningCupShootout } from './OpeningCupShootout';
+import { OpeningCupShootout, QualifyingCupShootout } from './OpeningCupShootout';
 import { cupReplayKey, type CupBookmark } from './cupBookmarks';
 import { CupPlayback } from './CupPlayback';
-import { recordedClubWorldTotals, recordedCupTotals, recordedEuropeanFinalTotals, savedCupReplay } from '@/lib/soccerCareerCupPlayback';
+import { recordedClubWorldTotals, recordedCupTotals, recordedEuropeanFinalTotals, qualifyingShootout, savedCupReplay } from '@/lib/soccerCareerCupPlayback';
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { CareerState, SeasonRecord } from '@/lib/soccerCareerEngine';
 import type { SavedSeasonCompetition } from '@/lib/soccerSeasonCompetitions';
@@ -65,11 +65,13 @@ export default function SeasonCompetitionPanel({ career, row, competition, calen
   const replay = useMemo(() => {
     if (!competition || picked === null || !competition.matches[picked]) return null;
     const { steps, notes, returnLeg } = savedCupReplay(career, row, competition, picked);
+    const kicks = competition.id === 'qualifying' && steps.at(-1)?.shootout
+      ? qualifyingShootout(career, row, competition, picked) : null;
     // The saved first leg is step zero. Keep the running total separate
     // from the original replay steps used to identify old bookmarks.
     const knockout = competition.matches[picked].frenchKnockout && steps[0]?.label === 'First leg';
     const leg = knockout ? { kickoff: 1, knockout: true } as const : returnLeg;
-    return { steps, notes, returnLeg: leg, identity: cupReplayKey(slot, career, row, competition, picked, steps) };
+    return { steps, notes, kicks, returnLeg: leg, identity: cupReplayKey(slot, career, row, competition, picked, steps) };
   }, [career, row, competition, picked, slot]);
   const [help, setHelp] = useState(false);
   const content = useRef<HTMLDivElement>(null);
@@ -210,6 +212,8 @@ export default function SeasonCompetitionPanel({ career, row, competition, calen
             </div> : match.playerGoals !== undefined && <p className="mt-1 text-xs">You scored {match.playerGoals}{opening && <span> in 90 minutes</span>}</p>}
           </div>
           </CupPlayback>
+          {replay.kicks && <QualifyingCupShootout key={slot + ':' + replay.identity.tie + ':' + replay.kicks.kicks}
+            club={row.club} log={replay.kicks} />}
           {opening && (competition.id === 'shield' || competition.id === 'german-supercup') &&
             <OpeningCupShootout key={competition.id} row={row} competition={competition.id} />}
           <div className="flex gap-2">

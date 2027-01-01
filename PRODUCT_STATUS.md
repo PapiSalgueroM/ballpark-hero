@@ -27,9 +27,11 @@ Run `python3 scripts/sportStatus.py --check` each batch. The [count](scripts/spo
 
 Verified requires all eleven section 34.6 checks, including release evidence for the actual report. Soccer must also meet chapter 19 and sections 34.2 through 34.4. Basketball needs chapter 22 and X035 through X041. Pro football needs chapter 20 and X042 through X049. College football needs chapter 21 and X050 through X053.
 
-**Next action** Check both PR heads after this batch. Compare every workflow and job against the [03:15 UTC inventory](docs/HOSTED-CI-ef60463fb.md), including all three Italian career editions. Investigate any failed step before advancing soccer. Then continue Club Manager 19.6 and 34.4 with the 2016/17 Lega Pro playoff changes. Reconstruct the three groups of 20, 1,140 league games, 28-team playoff, cup berth and survival ties. Use separate sporting and published tables. Preserve the 2014/15 and 2015/16 saves and compare settled funding after each league change. Continue the age and role checks, historical rosters and loans, cross-border cups, Spanish reserves, stadium income, live leagues, cup playback, long careers and published retests.
+**Next action** After pushing, compare every workflow, job and step on both PR heads with the [06:29 UTC inventory](docs/HOSTED-CI-cf4372dfa.md). Check the expanded Italian season and the extra qualifying replay step. Resolve any CI failure first. Then reproduce the discrepancy between projected personal cards and live match records in Soccer Career in Spain and Italy. Start with La Liga, check the competition’s rules for cautions, dismissals and suspensions, and compare fast play, individual decisions and reloads before changing settlement. Keep older saves on their recorded rules. Continue cup playback, the 2017/18 Italian changes, historical players and loans, preparation and discipline beyond England, long manager careers and published report checks.
 
 ## Hosted CI repair
+
+At 06:29 UTC on 1 January, [both PR heads](docs/HOSTED-CI-cf4372dfa.md) passed 77 workflows and 100 jobs. The 809 steps on #1255 at `cf4372dfa` kept their previous outcomes. The Italian career job now plays 84 seasons. All five [US career jobs](docs/US-CAREER-REPLAY.md) passed on both PRs with the original reference. This inventory covers batch 418.
 
 At 03:15 UTC on 1 January, [both PR heads](docs/HOSTED-CI-ef60463fb.md) passed 77 workflows and 100 jobs. All 800 previous steps on #1255 at `ef60463fb` kept the same outcomes. The extra Italian career job passed nine steps. The [unchanged US career comparison](docs/US-CAREER-REPLAY.md) passed. The exact #1255 commit also passed all 3,082 local tests in 255 files. These results precede batch 418.
 
@@ -42,6 +44,18 @@ Checked the pull request refs and workflow lists again at 17:04 UTC on 31 Decemb
 ### Latest local checks
 
 Batches 231 through 281 each closed with the same Verified / Partial / Review / Missing counts, 0 / 172 / 651 / 0 for soccer, 0 / 11 / 789 / 0 for basketball, 0 / 11 / 798 / 0 for pro football and 0 / 9 / 744 / 0 for college football. No push, release or migration in these batches.
+
+#### 1 January, batch 419, the Italian cup berth and qualifying shootouts
+
+[Club Manager in 2016/17](docs/SOCCER-ACCEPTANCE.md#italy-in-201617-batch-419) now follows the 60-team league, the separate Lega Pro Cup and a 28-team promotion playoff. Replayed all 1,140 league, 51 postseason and 73 cup games. All four save editions passed the Italian workflow commands locally, including 112 tests, 100 seasons and 268 reloads. The new career matched the original through the season six review apart from its format marker. All 11 stay-on forecasts matched the money available next summer. No licences or historical points deductions are applied to a player’s simulated season.
+
+[Soccer Career qualifying](docs/SOCCER-ACCEPTANCE.md#champions-league-qualifying-shootouts-batch-419) now lets you step through each penalty from a completed Champions League qualifier. The original bookmarks and football scores stay separate. The Monaco, Nice, Lille and Lyon shootouts passed on both browser engines, including 16 kicks in the Lyon tie. The new workflow commands passed 89 tests and 299 reloads locally.
+
+All 3,208 soccer tests passed in one 268-file run. In two older reviews the rotated plus sign extended eight pixels past its row. The fixed-width control passed the same layout checks. Chromium and WebKit each opened three seasons at 320, 390, 1,080 and 1,408 pixels and confirmed the next saved season. The public site still served the old entry and the same 11 tracked assets at 07:01 UTC. Published verification, live discipline, historical squad coverage, later league formats, cup playback and longer careers remain open.
+
+Verified / Partial / Review / Missing remain 0 / 218 / 605 / 0 for soccer, 0 / 11 / 789 / 0 for basketball, 0 / 11 / 798 / 0 for pro football and 0 / 9 / 744 / 0 for college football. No release, migration or live report change.
+
+In addition to the 24 new Italian review checks, the candidate passed 16 older-save journeys and all 17 local report checks. The empty-club purchase and refund and the RW results passed at 320, 390 and 1,366 pixels. Coventry’s lineup report still needs confirmation of what the player expected to see.
 
 #### 1 January, batch 418, Italy in 2015/16 and summer funding
 

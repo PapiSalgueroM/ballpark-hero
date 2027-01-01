@@ -72,11 +72,12 @@ const loanLedger = oldLedger.replace('!world && state.worldSeed', '!world && sta
 // earlier trees. A new statement, a changed guard or a reorder must fail.
 const openingFields = { length: 1958, sha256: '0d81769c7f1c49f74003e61096f0648b6c3ad8eb4960df94a665a43753985dbe' };
 const italianDates = { length: 4736, sha256: '47d5eabd708797a0809571630612a79280b17d6726717badb49c8e7281c2d826' };
-// The 2014 and 2015 editions each add a creation guard and a copy on a job
+// The 2014, 2015 and 2016 editions each add a creation guard and a copy on a job
 // change. Match a whole edition, keeping both statements in place while
 // removing the independent seed block.
 const italianMerger = { length: 4989, sha256: '85d3291fd5352e0f6fc779a6aaeaa977fed7ae2243981398b6d82488f5fa7290' };
 const italianLega2015 = { length: 5245, sha256: '1bdbe605de1af0fa5f1231d02ff14aa2daef713b56f5fcf804b77fb7808f6f5d' };
+const italianLega2016 = { length: 5498, sha256: 'ac5c8ad8bed1b782a27b3d0a10b223341f69e3b80357b7edac674d5df3a8dc7c' };
 function matchesBlock(text, start, block) {
   return createHash('sha256').update(text.slice(start, start + block.length)).digest('hex') === block.sha256;
 }
@@ -88,7 +89,7 @@ const afterSeedBlock = (text, end) => {
       if (!text.startsWith(block, at)) return false;
       at += block.length;
     }
-    const dates = [italianDates, italianMerger, italianLega2015].find(block => matchesBlock(text, at, block));
+    const dates = [italianDates, italianMerger, italianLega2015, italianLega2016].find(block => matchesBlock(text, at, block));
     if (!dates) return false;
     at += dates.length;
     return text.startsWith(loanLedger + AFTERS[1], at);

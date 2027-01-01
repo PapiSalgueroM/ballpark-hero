@@ -12,7 +12,7 @@ import type { LiveMatch } from './soccerCareerLiveMatch';
 import { readDomesticFinal } from './soccerCareerDomesticFinal';
 import { readCupRun } from './soccerCareerCup';
 import { readWorldAttempts } from './soccerClubWorldAttempts';
-import { countAttempt, cupShotTotals, savedCupMoments } from './soccerCareerCupMoments';
+import { countAttempt, cupShotTotals, savedCupMoments, shootoutScore } from './soccerCareerCupMoments';
 import { clubWorldShootout, readClubWorldCup } from './soccerClubWorldCup';
 import { pokalKickText } from './soccerCareerPokalShootout';
 import { pokalOptions, type PokalCall } from './soccerCareerPokalMatch';
@@ -307,6 +307,36 @@ function coppaSteps(game: CoppaTie, club: string, round: number, guide?: ReplayG
 // Replay saved score changes only. A score alone does not identify when,
 // how, or by whom a goal was scored. Keep such games in the normal report.
 type CupReplayArgs = [career: ReplayCareer, row: SeasonRecord, competition: SavedSeasonCompetition, index: number];
+
+// The existing "Penalty result" step identifies old bookmarks. Keep the
+// kicks beside that sequence, in venue order. The home side kicks first.
+export function qualifyingShootout(career: ReplayCareer, row: SeasonRecord, competition: SavedSeasonCompetition, index: number) {
+  if (competition.id !== 'qualifying' || !Number.isSafeInteger(index) || index < 1 || index % 2 !== 1) return null;
+  const shown = competition.matches[index], opening = competition.matches[index - 1];
+  if (!shown || !opening || typeof shown.home !== 'boolean' || !shown.opponent || shown.opponent === row.club) return null;
+  const qualifier = savedQualifyingTie(career, row);
+  const round = Math.floor(index / 2);
+  const tie = qualifier?.ties[round];
+  if (!qualifier || !tie || tie.legs.length !== 2 || tie.byAwayGoals || !tie.winner || !level(tie.aggregate)) return null;
+  const [first, leg] = tie.legs;
+  const { home, away, extra, shootout } = leg;
+  if (!extra || !shootout || first.extra || first.shootout || first.home !== away || first.away !== home
+    || home !== (shown.home ? row.club : shown.opponent) || away !== (shown.home ? shown.opponent : row.club)
+    || opening.opponent !== shown.opponent || opening.home !== !shown.home
+    || shown.round !== qualifyingRound(qualifier.path, round, 1)
+    || opening.round !== qualifyingRound(qualifier.path, round, 0)) return null;
+  const side = shown.home ? 0 : 1;
+  const score = plus(leg.goals, extra);
+  if (opening.goalsFor !== first.goals[1 - side] || opening.goalsAgainst !== first.goals[side]
+    || shown.goalsFor !== score[side] || shown.goalsAgainst !== score[1 - side]
+    || first.goals[0] + score[1] !== tie.aggregate[0] || first.goals[1] + score[0] !== tie.aggregate[1]) return null;
+  const result = shootoutScore(0, shootout.kicks);
+  if (!result?.finished || result.score[0] !== shootout.score[0] || result.score[1] !== shootout.score[1]
+    || !shown.note?.split(' · ').includes(result.score[side] + '-' + result.score[1 - side] + ' on penalties')
+    || tie.winner !== (result.score[0] > result.score[1] ? home : away)
+    || shown.result !== (tie.winner === row.club ? 'Through' : 'Out')) return null;
+  return { home, away, kicks: shootout.kicks, score: result.score };
+}
 
 // Notes live outside the replay. The step data also identifies bookmarks in older saves.
 export function savedCupSteps(...args: CupReplayArgs) {

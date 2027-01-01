@@ -187,6 +187,9 @@ function play(year, start, calls, expected, result, injury = false, injurySeed =
     if (gameLeg.shootout) steps.push({ label: 'Penalty result', score: ours(gameLeg.shootout.score), shootout: true });
     assert.deepEqual(review.steps, steps);
     assert.deepEqual(review.notes, []);
+    assert.deepEqual(game.qualifyingShootout(end, row, record, i), gameLeg.shootout
+      ? { home: gameLeg.home, away: gameLeg.away, kicks: gameLeg.shootout.kicks, score: gameLeg.shootout.score }
+      : null);
   }
   assert.deepEqual(game.cupCalendar([record], fourth ? 34 : 38), []);
   if (path.frenchDirect && !injury) {
@@ -257,6 +260,31 @@ async function onPhone(browser, { end, record }, index, width) {
     await target.scrollIntoViewIfNeeded();
     await photo('round');
     await tap(target);
+    const kicks = game.qualifyingShootout(end, row, record, index);
+    const penalties = panel.getByRole('region', { name: 'Qualifying shootout' });
+    assert.equal(await penalties.count(), kicks ? 1 : 0);
+    if (kicks) {
+      const control = name => penalties.getByRole('button', { name, exact: true });
+      await tap(control('Replay shootout'));
+      const status = penalties.getByRole('status');
+      assert.ok((await status.innerText()).includes(kicks.home + ' take the first kick.'));
+      const score = [0, 0], teams = [kicks.home, kicks.away], side = teams.indexOf(club);
+      for (const [n, kick] of [...kicks.kicks].entries()) {
+        await tap(control('Next kick'));
+        if (kick === '1') score[n % 2]++;
+        const line = 'Kick ' + (n + 1) + ' · ' + teams[n % 2] + (kick === '1' ? ' scored' : ' missed');
+        assert.ok((await status.innerText()).startsWith(line + ' · ' + score[side] + '–' + score[1 - side]));
+        assert.ok(await penalties.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+      }
+      assert.deepEqual(score, kicks.score);
+      assert.ok((await status.innerText()).includes(teams[score[0] > score[1] ? 0 : 1] + ' won on penalties.'));
+      await photo('penalties');
+      await tap(control('Replay again'));
+      await tap(control('Show all kicks'));
+      await tap(control('Close shootout replay'));
+      assert.deepEqual((await read()).seasons, end.seasons);
+      console.log('QUALIFYING KICKS', width, year, club, kicks.kicks.length, score.join('-'));
+    }
     await tap(button('Replay cup tie'));
     await replay.getByText('First leg', { exact: true }).waitFor();
     assert.equal(await replay.locator('strong').innerText(), steps[0].score.join('-'));

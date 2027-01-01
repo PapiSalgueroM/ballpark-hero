@@ -3,7 +3,7 @@ import { italianSecondFinish2010 } from './clubManagerItalianDivision';
 import { italianFirstSummer2011 } from './clubManagerItalianIntake';
 import { italianEntrants, italianFirstClubs, italianLowerClubs as lower } from './clubManagerItalianSlot';
 import { italianSquad2010, validItalianSeed } from './clubManagerItalianRoster';
-import { bestElevenAvg, italianDivisionSquad, projectedXIAvg } from './clubManagerEras';
+import { bestElevenAvg, italianDivisionSquad, projectedRoster, projectedXIAvg } from './clubManagerEras';
 import { squadRevision } from '@/data/clubManagerHistoricalSquads';
 import { completeLeagueFinish, type LeagueFinish } from './clubManagerLeagueFinish';
 import { italianMovement2010, italianSerieBOrder, italianTopOrder } from './clubManagerItalianMovement';
@@ -12,7 +12,7 @@ import { simulateSerieB } from './clubManagerItalianPlayoffs';
 import { simulateSurvival, thirdTierPromotion, type SerieBSurvival } from './clubManagerItalianSurvival';
 import { prima2011, entrants2012, entrants2013, primaArrivals, primaClubs } from './clubManagerPrimaClubs';
 import { primaExchange, primaSeasonReport } from './clubManagerPrimaSeasons';
-import { lega2015Arrivals, legaArrivals } from './clubManagerLegaClubs';
+import { lega2015Arrivals, lega2016Arrivals, lega2016Names, legaArrivals } from './clubManagerLegaClubs';
 import { legaExchange, legaFormat, legaReport, type LegaReport } from './clubManagerLegaPro';
 import { primaDivisione2011, type PrimaReport } from './clubManagerPrimaDivisione';
 import { keyedRng } from './keyedRng';
@@ -27,8 +27,11 @@ export function italianLeague(id: string) {
 // the non-loaned registrations can seed a side after the first summer.
 // The four newcomers have dated team sheets, not July contracts.
 export function italianReturningSide(seed: number, club: string, years: number, linked = false, merged = false,
-  contraction = false) {
+  contraction = false, expanded = false) {
   if (years < 1) return;
+  if (expanded && contraction && merged && linked && years >= 6 && lega2016Arrivals.includes(club)) {
+    return italianDivisionSquad(seed, lega2016Arrivals, club, years, true, () => [], 2016);
+  }
   if (contraction && merged && linked && years >= 5 && lega2015Arrivals.includes(club)) {
     return italianDivisionSquad(seed, lega2015Arrivals, club, years, true, () => [], 2015);
   }
@@ -48,21 +51,40 @@ export function italianReturningSide(seed: number, club: string, years: number, 
 // The ordinary world ratings cover the playable leagues. Use the same
 // projected players a promoted club will bring with it, without adding
 // inactive teams to the player market or advancing the career RNG.
-export function legaStrengths(state: Pick<CareerState, 'season' | 'worldSeed' | 'historicalRoster' | 'clubStrengths' | 'italianLega2015'>,
+type LegaWorld = Pick<CareerState, 'season' | 'worldSeed' | 'historicalRoster' | 'clubStrengths' | 'italianLega2015' | 'italianLega2016'>;
+export function legaStrengths(state: LegaWorld,
   clubs: readonly string[]) {
   const seed = state.worldSeed!, years = state.season - 1;
   const strengths = { ...state.clubStrengths };
   for (const club of clubs) {
     if (strengths[club] != null) continue;
-    const team = state.italianLega2015 && years === 4 && lega2015Arrivals.includes(club)
+    const team = state.italianLega2016 && years === 5 && lega2016Arrivals.includes(club)
+      ? italianDivisionSquad(seed, lega2016Arrivals, club, years, true, () => [], 2016)
+      : state.italianLega2015 && years === 4 && lega2015Arrivals.includes(club)
       ? italianDivisionSquad(seed, lega2015Arrivals, club, years, true, () => [], 2015)
       : years === 4 && legaArrivals.includes(club)
       ? italianDivisionSquad(seed, legaArrivals, club, years, true, () => [], 2014)
-      : italianReturningSide(seed, club, years, true, true, state.italianLega2015 === 1);
+      : italianReturningSide(seed, club, years, true, true, state.italianLega2015 === 1, state.italianLega2016 === 1);
     const rating = team ? bestElevenAvg(team) : projectedXIAvg(club, years, 'era2010', seed, squadRevision(state));
     if (rating !== null) strengths[club] = rating;
   }
   return strengths;
+}
+
+// The background league has scorelines but no minute-by-minute team sheets.
+// Estimate the age of players used with a projected starting XI and one GK.
+export function legaAges(state: LegaWorld, clubs: readonly string[]) {
+  const seed = state.worldSeed!, years = state.season - 1;
+  const ages: Record<string, number> = {};
+  for (const club of clubs) {
+    const players = italianReturningSide(seed, club, years, true, true, true, true)
+      ?? projectedRoster(club, years, 'era2010', seed, squadRevision(state));
+    const ranked = [...players].sort((a, b) => b.r - a.r);
+    const keeper = ranked.find(p => p.p === 'GK');
+    const outfield = ranked.filter(p => p.p !== 'GK').slice(0, 10);
+    if (keeper && outfield.length === 10) ages[club] = (keeper.a + outfield.reduce((sum, p) => sum + p.a, 0)) / 11;
+  }
+  return ages;
 }
 
 function firstSlot(spec?: CustomClubSpec) {
@@ -86,8 +108,11 @@ export function italianMembership(state: CareerState) {
   const contraction = state.italianLega2015 === 1;
   if (state.italianLega2015 !== undefined && (!contraction || state.italianLega2014 !== 1
     || custom && lega2015Arrivals.some(c => c.toLowerCase() === custom.name.toLowerCase()))) return null;
+  const expanded = state.italianLega2016 === 1;
+  if (state.italianLega2016 !== undefined && (!expanded || !contraction
+    || custom && lega2016Names.some(c => c.toLowerCase() === custom.name.toLowerCase()))) return null;
   const format = state.italianLega2014 === 1 && state.season >= 5
-    ? legaFormat(2009 + state.season, contraction) : null;
+    ? legaFormat(2009 + state.season, contraction, expanded) : null;
   const lowerPool = state.italianLowerPool;
   const poolSize = !linked || state.season < 3 ? 0 : state.season === 3 ? 10 : state.season === 4 ? 16 : format?.lower ?? 13;
   if (poolSize ? !Array.isArray(lowerPool) || lowerPool.length !== poolSize : lowerPool !== undefined) return null;
@@ -107,7 +132,8 @@ export function italianMembership(state: CareerState) {
     const expectedSize = format ? format.size * 3 : linked && (state.season === 3 || state.season === 4) ? 33 : 36;
     if (!Array.isArray(outside) || outside.length !== expectedSize || outside.includes(state.clubName)) return null;
     const arrivals = !poolSize ? [] : state.season === 3 ? entrants2012 : format
-      ? [...primaArrivals, ...legaArrivals, ...(contraction && state.season >= 6 ? lega2015Arrivals : [])] : primaArrivals;
+      ? [...primaArrivals, ...legaArrivals, ...(contraction && state.season >= 6 ? lega2015Arrivals : []),
+        ...(expanded && state.season >= 7 ? lega2016Arrivals : [])] : primaArrivals;
     const all = new Set([...total, ...outside, ...(lowerPool ?? [])]);
     if (all.size !== 78 + arrivals.length || [...top, ...lower, ...prima2011, ...arrivals].some(c => !all.has(c))) return null;
     if (state.season === 2 && !prima2011.every(c => outside.includes(c))) return null;
@@ -120,6 +146,9 @@ export function italianMembership(state: CareerState) {
     // Only three 2015 qualifiers could have played for promotion so far.
     if (contraction && state.season === 7 && (lega2015Arrivals.some(c => a.includes(c))
       || lega2015Arrivals.filter(c => b.includes(c)).length > 3)) return null;
+    if (expanded && state.season === 7 && lega2016Arrivals.some(c => total.has(c))) return null;
+    if (expanded && state.season === 8 && (lega2016Arrivals.some(c => a.includes(c))
+      || lega2016Arrivals.filter(c => b.includes(c)).length > 4)) return null;
     const destination = state.jobHunt?.summerMove?.club;
     if (lowerPool?.includes(state.clubName) || destination &&
       (outside.includes(destination) || lowerPool?.includes(destination))) return null;
@@ -214,12 +243,14 @@ export function italianChanges(state: CareerState): ItalianExchange | null {
       : usePrima ? primaDivisione2011(field, seed, state.clubStrengths) : null;
     const merged = state.italianLega2014 === 1 && year >= 2014;
     const contraction = state.italianLega2015 === 1;
+    const expansion = state.italianLega2016 === 1;
     const pool = state.italianLowerPool ?? [];
     const strengths = state.italianLega2014 === 1 && year >= 2013
-      ? legaStrengths(state, merged ? [...field, ...pool, ...legaFormat(year, contraction).newcomers] : pool) : state.clubStrengths;
+      ? legaStrengths(state, merged ? [...field, ...pool, ...legaFormat(year, contraction, expansion).newcomers] : pool) : state.clubStrengths;
     const primaMove = linked && report
       ? primaExchange(report, survival.out, pool, seed, strengths, state.italianLega2014 === 1) : null;
-    const lega = merged ? legaReport(year, field, seed, strengths, pool, contraction) : null;
+    const ages = expansion && year === 2016 ? legaAges(state, field) : undefined;
+    const lega = merged ? legaReport(year, field, seed, strengths, pool, contraction, expansion, ages) : null;
     const exchange = lega ? legaExchange(lega, survival.out) : primaMove;
     if ((linked || merged) && !exchange || usePrima && !report) return null;
     const prima = primaMove?.prima ?? report;

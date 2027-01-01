@@ -13,6 +13,12 @@ on:
       - src/lib/soccerCareerCup.ts
       - src/lib/soccerCupOpening.test.ts
       - src/lib/soccerSeasonCompetitions.ts
+      - src/lib/soccerCareerCupPlayback.ts
+      - src/lib/soccerEuropeanQualifying.ts
+      - src/components/soccer-career/OpeningCupShootout.tsx
+      - src/test/soccerCareerQualifyingShootout.test.tsx
+      - src/test/soccerCareerFrenchEntry.test.ts
+      - scripts/qa/soccerCareerFrenchReplays.mjs
       - src/components/soccer-career/SoccerSeasonCentre.tsx
       - src/components/soccer-career/SeasonCompetitionPanel.tsx
       - src/components/season-centre/SeasonCentre.tsx
@@ -85,6 +91,12 @@ jobs:
         run: |
           NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node node_modules/vitest/vitest.mjs run src/lib/soccerCareerProgramme.test.ts src/test/soccerCareerProgrammeUi.test.tsx src/lib/usCareerProgramme.test.ts src/test/usCareerProgrammeUi.test.tsx src/lib/careerChanceWheel.test.ts src/test/careerChanceWheelUi.test.tsx src/lib/soccerSeasonCalendar.test.ts src/test/soccerSeasonCalendarUi.test.tsx src/lib/soccerCupOpening.test.ts src/test/soccerClubStartingElevenUi.test.tsx src/lib/soccerClubSquad.test.ts src/test/soccerSeasonCompetitions.test.tsx src/test/cookieConsentStorage.test.tsx src/test/helpConsentFocus.test.tsx --maxWorkers=1 --minWorkers=1 --reporter=default --reporter=json --outputFile=career-programme-artifacts/units.json 2>&1 | tee career-programme-artifacts/units.log
           node scripts/checkCareerProgrammeUnits.mjs 2>&1 | tee career-programme-artifacts/units-actual.log
+      - name: Keep qualifying kicks and saved cup bookmarks in sync
+        run: |
+          export NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs"
+          node node_modules/vitest/vitest.mjs run src/test/soccerCareerQualifyingShootout.test.tsx src/test/soccerCareerFrenchEntry.test.ts src/test/soccerCareerCupPlayback.test.tsx --maxWorkers=1 --minWorkers=1
+          node scripts/qa/soccerCareerFrenchReplays.mjs --fourth
+          node scripts/qa/soccerCareerFrenchReplays.mjs
       - name: Actual engine outcomes and effective controls
         id: programme
         if: ${{ !cancelled() }}

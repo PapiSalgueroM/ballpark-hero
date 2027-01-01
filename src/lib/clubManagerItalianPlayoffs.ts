@@ -93,12 +93,15 @@ export function simulateSerieB(year: number, table: readonly Standing[], seed: n
   return serieBPlayoffs(year, table, serieBMatchStream(year, seed, strengths, 'serie-b-playoffs'));
 }
 
-export function serieBMatchStream(year: number, seed: number, strengths: Record<string, number>, competition: string): SerieBPeriod {
+export function serieBMatchStream(year: number, seed: number, strengths: Record<string, number>, competition: string,
+  neutral = false): SerieBPeriod {
   return (home, away, period) => {
     const rng = keyedRng(JSON.stringify([competition, seed, year, home, away, period]));
     if (period === 'penalties') return simulateShootout(rng).score;
     const advantage = ((strengths[home] ?? 65) - (strengths[away] ?? 65)) / 30;
     const duration = period === 'extra' ? 1 / 3 : 1;
+    if (neutral) return [poissonGoals(1.215 * duration * Math.exp(advantage), rng),
+      poissonGoals(1.215 * duration * Math.exp(-advantage), rng)];
     return [poissonGoals(1.39 * duration * Math.exp(advantage), rng),
       poissonGoals(1.04 * duration * Math.exp(-advantage), rng)];
   };

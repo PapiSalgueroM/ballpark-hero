@@ -1,15 +1,33 @@
 import { useMemo, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import type { SeasonRecord } from '@/lib/soccerCareerEngine';
-import { openingCupShootout } from '@/lib/soccerCareerExtraCups';
+import { openingCupShootout, type OpeningCupKick } from '@/lib/soccerCareerExtraCups';
+import type { qualifyingShootout } from '@/lib/soccerCareerCupPlayback';
 
 /** A read-only review. There is no second opportunity to take the kick. */
 export function OpeningCupShootout({ row, competition }: {
   row: SeasonRecord; competition: 'shield' | 'german-supercup';
 }) {
   const log = useMemo(() => openingCupShootout(row, competition), [row, competition]);
+  return log ? <KickReplay label="Penalty shootout" log={log} /> : null;
+}
+
+type QualifyingLog = NonNullable<ReturnType<typeof qualifyingShootout>>;
+
+export function QualifyingCupShootout({ log, club }: { log: QualifyingLog; club: string }) {
+  const score: [number, number] = [0, 0];
+  const kicks = Array.from(log.kicks, (value, i): OpeningCupKick => {
+    const side = i % 2 === 0 ? 0 : 1;
+    if (value === '1') score[side]++;
+    return { side, scored: value === '1', round: Math.floor(i / 2) + 1, tally: [...score] };
+  });
+  return <KickReplay label="Qualifying shootout" log={{
+    teams: [log.home, log.away], side: club === log.home ? 0 : 1, kicks, playerKick: undefined,
+  }} />;
+}
+
+function KickReplay({ log, label }: { log: NonNullable<ReturnType<typeof openingCupShootout>>; label: string }) {
   const [shown, setShown] = useState<number | null>(null);
-  if (!log) return null;
   const { teams, side, kicks, playerKick } = log;
   const other = side === 0 ? 1 : 0;
   const index = Math.min(shown ?? 0, kicks.length);
@@ -19,7 +37,7 @@ export function OpeningCupShootout({ row, competition }: {
   const last = index === kicks.length;
   const own = current && current.side === playerKick?.side && current.round === playerKick.round;
   const rounds = Math.max(5, current?.round ?? 0);
-  return <section aria-label="Penalty shootout" className="overflow-hidden rounded-xl border border-border bg-background">
+  return <section aria-label={label} className="overflow-hidden rounded-xl border border-border bg-background">
     <button type="button" aria-expanded={shown !== null} onClick={() => setShown(shown === null ? 0 : null)}
       className="flex min-h-11 w-full items-center justify-between gap-2 px-3 text-left text-sm font-bold">
       {shown === null ? 'Replay shootout' : 'Close shootout replay'}

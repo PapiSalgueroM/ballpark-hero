@@ -143,6 +143,7 @@ test('world seed attribution retains the actual UCL schedule and loan snapshot o
 });
 
 const merger2014 = 'ef60463fbbb4e500207fee43d1906b5318dc4793';
+const contraction2015 = 'cf4372dfa76893ad0390ffc54ff25e5ad7931fec';
 function managerAt(revision) {
   return execFileSync('git', ['show', revision + ':src/lib/clubManager.ts'],
     { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
@@ -184,12 +185,27 @@ test('the Italian merger preserves the earlier dates, creation guard and job han
 });
 
 test('only the 2015 Lega Pro opening and job handoff extend the 2014 seed comparison', () => {
-  const current = readFileSync('src/lib/clubManager.ts', 'utf8').replaceAll('\r\n', '\n');
-  const previous = checkItalianGuards(current, 5245,
+  const previous = checkItalianGuards(managerAt(contraction2015), 5245,
     '      if (state.italianLega2014 && opts.italianLega2015 === 1\n'
     + '        && !lega2015Arrivals.some(c => c.toLowerCase() === state.clubName.toLowerCase())) state.italianLega2015 = 1;\n',
     '    if (world.rosterCareer.italianLega2015 === 1) state.italianLega2015 = 1;\n');
   assert.equal(previous, dates(withoutWorldSeed(managerAt(merger2014))));
+});
+
+test('only the 2016 Lega Pro opening and job handoff extend the 2015 seed comparison', () => {
+  const current = readFileSync('src/lib/clubManager.ts', 'utf8').replaceAll('\r\n', '\n');
+  const opening = '      if (state.italianLega2015 && opts.italianLega2016 === 1\n'
+    + '        && !lega2016Names.some(c => c.toLowerCase() === state.clubName.toLowerCase())) state.italianLega2016 = 1;\n';
+  const move = '    if (world.rosterCareer.italianLega2016 === 1) state.italianLega2016 = 1;\n';
+  const previous = checkItalianGuards(current, 5498, opening, move);
+  assert.equal(previous, dates(withoutWorldSeed(managerAt(contraction2015))));
+  for (const bad of [
+    current.replace(opening, opening.replace('italianLega2015', 'italianLega2014')),
+    current.replace(opening, opening.replace('!lega2016Names', ' lega2016Names')),
+    current.replace(move, move.replace('rosterCareer.italianLega2016', 'rosterCareer.italianLega2015')),
+  ]) {
+    assert.throws(() => withoutWorldSeed(bad), /not the last thing/);
+  }
 });
 
 test('the variable range applies only to shipped faces and requested weights', () => {

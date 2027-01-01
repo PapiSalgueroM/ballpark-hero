@@ -30,15 +30,16 @@ export function GroupScores({ group, label }: { group: PrimaTable; label: string
   </details>;
 }
 
-export function GroupDecider({ group, place, title, rules2015 }: {
-  group: PrimaTable; place: number; title?: string; rules2015?: boolean;
+export function GroupDecider({ group, place, title, rules2015, rules2016 }: {
+  group: PrimaTable; place: number; title?: string; rules2015?: boolean; rules2016?: boolean;
 }) {
   const edge = primaTiebreak(group, place);
   if (!edge) return null;
   const { higher, lower, count } = edge;
   // The 18-club qualifying table uses the earlier rules too. Only the
   // three Lega Pro groups can go beyond goals scored before drawing lots.
-  const further = rules2015 && group.table.length === 18 && edge.reason === 'drawing lots'
+  const extended = (rules2015 && group.table.length === 18) || (rules2016 && group.table.length === 20);
+  const further = extended && edge.reason === 'drawing lots'
     ? lega2015Edge(group.table[place - 1], group.table[place], [group.results]) : null;
   const { reason, values } = further ?? edge;
   const label = place === 1 ? 'First place' : place === group.table.length - 5 ? 'Last safe spot'
@@ -90,14 +91,17 @@ export function PrimaDivisioneReview({ report }: { report: PrimaReport }) {
     {expanded && <p className="text-xs">No one goes down ahead of the league reform.</p>}
     {report.groups.map(({ direct, playoff, table, ties, survival }, i) => {
       const group = 'Group ' + (i ? 'B' : 'A');
-      return <details key={group} className="group rounded-xl bg-muted/40 px-3">
+      return <details key={group} className="group/standings rounded-xl bg-muted/40 px-3">
         <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 py-2">
           <span className="min-w-0 break-words text-xs">
             <strong className="block text-sm">{group}</strong>
             <span className="block">Winners · {direct}</span>
             <span className="block">Playoffs · {playoff}</span>
           </span>
-          <span aria-hidden className="text-lg text-primary group-open:rotate-45">+</span>
+          <span aria-hidden className="w-5 shrink-0 text-center text-lg text-primary">
+            <span className="group-open/standings:hidden">+</span>
+            <span className="hidden group-open/standings:inline">−</span>
+          </span>
         </summary>
         <GroupTable group={report.groups[i]} label={group + ' final table'} promoted={[direct, playoff]}
           lines={survival ? [1, last, table.length - 5, table.length - 1] : [1, last]} />

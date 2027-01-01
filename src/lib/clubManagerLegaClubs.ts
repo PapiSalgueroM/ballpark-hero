@@ -33,3 +33,17 @@ export const lega2015Groups = [
 // Cuneo, Padova and Siena already have identities in the pyramid. Andria
 // BAT stays with its career history. Fidelis Andria is the new registration.
 export const lega2015Arrivals = ['Akragas', 'Fidelis Andria', 'Lupa Castelli Romani', 'Maceratese', 'Monopoli', 'Rimini'];
+
+// 2016/17 registrations. Racing Roma was Lupa Castelli Romani, not
+// the other Roman club in group A. Use one career identity across years.
+export const lega2016Groups = [
+  ['Alessandria', 'Arezzo', 'Carrarese', 'Como', 'Cremonese', 'Giana Erminio', 'Livorno', 'Lucchese', 'Lupa Roma',
+    'Olbia', 'Piacenza', 'Pistoiese', 'Pontedera', 'Prato', 'Pro Piacenza', 'Racing Roma', 'Renate', 'Siena', 'Tuttocuoio', 'Viterbese Castrense'],
+  ['AlbinoLeffe', 'Ancona', 'Bassano', 'Fano', 'Feralpisalò', 'Forlì', 'Gubbio', 'Lumezzane', 'Maceratese', 'Mantova',
+    'Modena', 'Padova', 'Parma', 'Pordenone', 'Reggiana', 'Sambenedettese', 'Santarcangelo', 'Südtirol', 'Teramo', 'Venezia'],
+  ['Akragas', 'Casertana', 'Catania', 'Catanzaro', 'Cosenza', 'Fidelis Andria', 'Foggia', 'Fondi', 'Juve Stabia',
+    'Lecce', 'Matera', 'Melfi', 'Messina', 'Monopoli', 'Paganese', 'Reggina', 'Siracusa', 'Taranto', 'Vibonese', 'Virtus Francavilla'],
+];
+
+export const lega2016Arrivals = ['Fano', 'Fondi', 'Olbia', 'Sambenedettese', 'Vibonese', 'Virtus Francavilla', 'Viterbese Castrense'];
+export const lega2016Names = [...lega2016Arrivals, 'Racing Roma'];

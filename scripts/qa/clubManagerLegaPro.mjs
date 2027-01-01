@@ -1,7 +1,8 @@
-// node scripts/qa/clubManagerCareerContinuity.mjs --italian-groups --italian-lega --italian-contraction
+// node scripts/qa/clubManagerCareerContinuity.mjs --italian-groups --italian-lega --italian-contraction --italian-expansion
 // Separate from the recorded four-group career. Follow the club's actual results,
 // including any job changes forced by relegation. Dismissal is disabled.
 import assert from 'node:assert/strict';
+import { additions, checkExpansion, checkPlayout } from './clubManagerLegaExpansion.mjs';
 import { foundClub } from './clubManagerFoundingCup.mjs';
 
 // Of the 27 clubs from Seconda Divisione and Serie D in the historical draw,
@@ -64,25 +65,7 @@ function checkTie({ games, winner }, legs, survival = false) {
   return winner === home ? away : home;
 }
 
-function checkLega(lega, state, moves, log, contraction) {
-  const { year, groups, promotion, promoted, entries, intake } = lega;
-  assert.equal(year, 2009 + state.season);
-  assert.equal(lega.contraction, contraction ? true : undefined);
-  const size = contraction && year === 2015 ? 18 : 20;
-  assert.equal(groups.length, 3);
-  sameClubs(groups.flatMap(clubs), state.italianThirdTier);
-  const dropped = [];
-  for (const g of groups) {
-    log.league += checkScores(g, size);
-    const { ties, out } = g.survival;
-    assert.equal(ties.length, 2);
-    const losses = ties.map(t => checkTie(t, 2, true));
-    sameClubs(ties.map(t => t.games[1].home), clubs(g).slice(size - 5, size - 3));
-    sameClubs(ties.map(t => t.games[0].home), clubs(g).slice(size - 3, size - 1));
-    sameClubs(out, [g.table[size - 1].club, ...losses]);
-    dropped.push(...out);
-    log.survival += ties.flatMap(t => t.games).length;
-  }
+function checkOriginalPromotion(promotion, groups, log) {
   const { seeds, ties, winner } = promotion;
   assert.equal(seeds.length, 8);
   sameClubs(seeds.slice(0, 3), groups.map(g => g.table[1].club));
@@ -103,14 +86,45 @@ function checkLega(lega, state, moves, log, contraction) {
     field = round.map(t => t.winner);
   }
   assert.deepEqual(field, [winner]);
+}
+
+function checkLega(lega, state, moves, log, contraction, expanded) {
+  const { year, groups, promotion, promoted, entries, intake } = lega;
+  assert.equal(year, 2009 + state.season);
+  assert.equal(lega.contraction, contraction ? true : undefined);
+  assert.equal(lega.expanded, expanded ? true : undefined);
+  const revised = expanded && year === 2016;
+  if (!revised) assert.deepEqual([lega.cup, lega.ages], [undefined, undefined]);
+  const size = contraction && year === 2015 ? 18 : 20;
+  assert.equal(groups.length, 3);
+  sameClubs(groups.flatMap(clubs), state.italianThirdTier);
+  const dropped = [];
+  for (const g of groups) {
+    log.league += checkScores(g, size);
+    const { ties, out } = g.survival;
+    if (revised) checkPlayout(g, checkTie);
+    else {
+      assert.equal(ties.length, 2);
+      const losses = ties.map(t => checkTie(t, 2, true));
+      sameClubs(ties.map(t => t.games[1].home), clubs(g).slice(size - 5, size - 3));
+      sameClubs(ties.map(t => t.games[0].home), clubs(g).slice(size - 3, size - 1));
+      sameClubs(out, [g.table[size - 1].club, ...losses]);
+    }
+    dropped.push(...out);
+    log.survival += ties.flatMap(t => t.games).length;
+  }
+  if (revised) checkExpansion(lega, state, log, checkTie);
+  else checkOriginalPromotion(promotion, groups, log);
+  const { winner } = promotion;
   sameClubs(promoted, [...groups.map(g => g.table[0].club), winner]);
   sameClubs(promoted, moves.promotedToB);
   // Nine clubs lose their places every summer. The next field shrinks
   // by six and grows back a year later, independently of who goes down.
   const places = contraction && year === 2014 ? 3 : size === 18 ? 15 : 9;
-  const newClubs = contraction && year === 2014 ? contenders : [];
+  const newClubs = contraction && year === 2014 ? contenders : expanded && year === 2015 ? additions : [];
   assert.equal(intake.places, places);
-  log.qualifiers += checkScores(intake, contraction ? size === 18 ? 24 : 18 : 12);
+  const pool = expanded && year >= 2015 ? year === 2015 ? 31 : 25 : contraction ? size === 18 ? 24 : 18 : 12;
+  log.qualifiers += checkScores(intake, pool);
   sameClubs(clubs(intake), [...state.italianLowerPool, ...newClubs]);
   sameClubs(entries, clubs(intake).slice(0, places));
   sameClubs(moves.lowerPool, [...clubs(intake).slice(places), ...dropped]);
@@ -171,13 +185,14 @@ function checkHomeLosses(game, moves, seed) {
   return { original: before.outside, official: moves.outside };
 }
 
-export function checkItalianLega({ game, storage, checkTable, hash, reopen, contraction = false }) {
+export function checkItalianLega({ game, storage, checkTable, hash, reopen, contraction = false, expanded = false }) {
   const { cm, italianChanges } = game;
   const before = cm.engineRegistrations(), clock = Date.now, rng = Math.random;
   const log = { signings: 0, reloads: 0, peakChars: 0, rejected: 0, serieB: 0,
     league: 0, playoffs: 0, survival: 0, qualifiers: 0 };
   const saves = [], jobs = [];
   const current = [], differences = [];
+  const beforeExpansion = [];
   let fields;
   const edition = contraction ? 1 : undefined;
   log.forecasts = 0;
@@ -191,10 +206,16 @@ export function checkItalianLega({ game, storage, checkTable, hash, reopen, cont
     assert.equal(snapshot(next), expected);
     assert.equal(next.italianLega2014, 1);
     assert.equal(next.italianLega2015, edition);
+    assert.equal(next.italianLega2016, expanded ? 1 : undefined);
     assert.equal(next.italianPrima2012, 1);
     const digest = hash(next);
     current.push(digest);
-    if (contraction && next.season === 7) {
+    if (expanded && next.season <= 6) {
+      const previous = { ...next };
+      delete previous.italianLega2016;
+      beforeExpansion.push(hash(previous));
+    }
+    if (contraction && !expanded && next.season === 7) {
       assert.deepEqual(next.italianThirdTier, fields.official);
       const prior = hash({ ...next, italianThirdTier: fields.original });
       assert.notEqual(digest, prior);
@@ -232,6 +253,20 @@ export function checkItalianLega({ game, storage, checkTable, hash, reopen, cont
         });
       }
     }
+    if (expanded) {
+      reject(c => { c.italianLega2016 = 2; });
+      if (state.season >= 7) reject(c => { delete c.italianLega2016; });
+      if (state.season === 6) reject(c => { c.italianLowerPool[0] = additions[0]; });
+      if (state.season === 7) {
+        reject(c => {
+          const pool = c.italianThirdTier.some(name => additions.includes(name)) ? c.italianThirdTier : c.italianLowerPool;
+          const i = pool.findIndex(name => additions.includes(name));
+          const b = c.leagueOverrides.serieb2010;
+          const j = b.findIndex(name => name !== c.clubName);
+          [pool[i], b[j]] = [b[j], pool[i]];
+        });
+      }
+    }
     if (state.season < 3) reject(c => { c.italianLowerPool = []; });
     else {
       reject(c => { c.italianThirdTier.pop(); });
@@ -253,6 +288,7 @@ export function checkItalianLega({ game, storage, checkTable, hash, reopen, cont
   try {
     assert.equal(game.CAREER_RULES.italianLega2014, 1);
     assert.equal(game.CAREER_RULES.italianLega2015, edition);
+    assert.equal(game.CAREER_RULES.italianLega2016, expanded ? 1 : undefined);
     let time = Date.UTC(2026, 7, 1);
     Date.now = () => time++;
     Math.random = game.keyedRng('italian-first|null');
@@ -272,16 +308,16 @@ export function checkItalianLega({ game, storage, checkTable, hash, reopen, cont
       capture();
       const inactive = [...(s.italianThirdTier ?? []), ...(s.italianLowerPool ?? []), ...(s.italianReserveClubs ?? [])];
       if (season >= 5) {
-        const newcomers = contraction && season === 5 ? contenders : [];
+        const newcomers = contraction && season === 5 ? contenders : expanded && season === 6 ? additions : [];
         const participants = [...s.italianThirdTier, ...s.italianLowerPool, ...newcomers];
         const ratings = game.legaStrengths(s, participants);
-        assert.equal(participants.length, contraction ? 78 : 72);
+        assert.equal(participants.length, expanded && season >= 6 ? 85 : contraction ? 78 : 72);
         assert.equal(new Set(participants).size, participants.length);
         assert.ok(participants.every(club => Number.isFinite(ratings[club])));
         assert.ok(new Set(participants.map(club => ratings[club])).size > 1);
-        if (contraction && season === 6) {
+        if (contraction && season === 6 || expanded && season === 7) {
           const names = new Set();
-          for (const club of contenders) {
+          for (const club of season === 6 ? contenders : additions) {
             assert.ok(participants.includes(club), club);
             const squad = cm.worldRosterFor(s, club);
             assert.equal(squad.length, 24, club);
@@ -291,7 +327,8 @@ export function checkItalianLega({ game, storage, checkTable, hash, reopen, cont
               names.add(player.n);
             }
           }
-          log.newcomerPlayers = names.size;
+          assert.equal(names.size, season === 6 ? 144 : 168);
+          log.newcomerPlayers += names.size;
         }
       }
       assert.ok(!s.cupBracket?.some(t => inactive.includes(t.home) || inactive.includes(t.away)));
@@ -321,7 +358,7 @@ export function checkItalianLega({ game, storage, checkTable, hash, reopen, cont
       assert.equal(waiting.length, season < 8 ? 0 : season === 8 ? 3 : 2);
       if (contraction && season >= 5) {
         assert.equal(outside.length, season === 5 ? 54 : 60);
-        assert.equal(lowerPool.length, season === 5 ? 24 : 18);
+        assert.equal(lowerPool.length, season === 5 ? 24 : expanded ? 25 : 18);
       } else {
         assert.equal(outside.length, season === 1 ? 36 : season < 4 ? 33 : 60);
         assert.equal(lowerPool.length, season === 1 ? 0 : season === 2 ? 10 : season === 3 ? 16 : 12);
@@ -331,6 +368,10 @@ export function checkItalianLega({ game, storage, checkTable, hash, reopen, cont
       if (contraction) {
         assert.equal(field.filter(c => contenders.includes(c)).length, season < 5 ? 0 : 6);
         if (season === 5) assert.ok(contenders.every(c => outside.includes(c) || lowerPool.includes(c)));
+      }
+      if (expanded) {
+        assert.equal(field.filter(c => additions.includes(c)).length, season < 6 ? 0 : 7);
+        if (season === 6) assert.ok(additions.every(c => outside.includes(c) || lowerPool.includes(c)));
       }
       if (season > 1) {
         const n = season < 9 ? 22 : season === 9 ? 19 : 20;
@@ -346,8 +387,8 @@ export function checkItalianLega({ game, storage, checkTable, hash, reopen, cont
       if (season < 5) assert.equal(lega, undefined);
       else {
         assert.equal(prima, undefined);
-        checkLega(lega, s, moves, log, contraction);
-        if (contraction && season === 6) fields = checkHomeLosses(game, moves, s.worldSeed);
+        checkLega(lega, s, moves, log, contraction, expanded);
+        if (contraction && !expanded && season === 6) fields = checkHomeLosses(game, moves, s.worldSeed);
       }
       if (prima || lega) capture();
       capture();
@@ -397,7 +438,23 @@ export function checkItalianLega({ game, storage, checkTable, hash, reopen, cont
     }
     assert.deepEqual(jobs[0], [3, 'Atalanta']);
     assert.equal(log.forecasts + jobs.length, 16);
-    if (contraction) {
+    if (expanded) {
+      assert.equal(log.legaCup, 73);
+      assert.deepEqual([log.signings, log.reloads, log.rejected, log.serieB], [15, 49, 239, 6236]);
+      assert.deepEqual([log.league, log.playoffs, log.qualifiers], [13458, 149, 7236]);
+      assert.deepEqual([log.cupTies, log.newcomerPlayers], [240, 312]);
+      // Group A's nine-point gap takes out one tie. The new qualifiers
+      // reach Serie B on merit, changing the job offers from season ten.
+      assert.deepEqual([log.survival, log.forecasts], [142, 11]);
+      assert.deepEqual(jobs, [[3, 'Atalanta'], [6, 'Triestina'], [10, 'Cesena'], [13, 'AlbinoLeffe'], [16, 'Chievo Verona']]);
+      // Separate capture with the 2016 marker, including all 49 reloads.
+      assert.equal(hash(current), '7eaf8c7233e365c2a747dbbbc3f9651b4bcc788887d3e6becb08ba6ac4061b2f');
+      // The first six seasons must reproduce the pre-expansion career
+      // exactly, except for the new format marker. Summer 2016 is the
+      // first change to membership, after the season six review.
+      assert.equal(beforeExpansion.length, 18);
+      assert.equal(hash(beforeExpansion), '3c3b1cc62f8f4932a09d346b21e05303be35ad4648be733c0cb070088c7c3881');
+    } else if (contraction) {
       assert.deepEqual([log.forecasts, log.cupTies, log.newcomerPlayers], [11, 240, 144]);
       assert.deepEqual([log.signings, log.reloads, log.rejected, log.serieB], [15, 49, 211, 6236]);
       assert.deepEqual([log.league, log.playoffs, log.survival, log.qualifiers], [13458, 120, 144, 3918]);
@@ -414,7 +471,7 @@ export function checkItalianLega({ game, storage, checkTable, hash, reopen, cont
       assert.deepEqual(jobs, [[3, 'Atalanta'], [6, 'Triestina'], [7, 'Bologna'], [12, 'Sassuolo'], [14, 'Bari']]);
       assert.equal(hash(saves), '642a9b97582eed2ed3b758c4bf0a3cebbea8e19773c649d2d4d0345747f92db0');
     }
-    console.log(contraction ? 'ITALIAN CONTRACTION' : 'ITALIAN LEGA', JSON.stringify({ ...log, jobs }), hash(current));
+    console.log(expanded ? 'ITALIAN EXPANSION' : contraction ? 'ITALIAN CONTRACTION' : 'ITALIAN LEGA', JSON.stringify({ ...log, jobs }), hash(current));
     return current;
   } finally {
     Date.now = clock;

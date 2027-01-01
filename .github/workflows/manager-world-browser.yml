@@ -18,12 +18,14 @@ on:
       - scripts/qa/clubManagerCareerContinuity.mjs
       - scripts/qa/clubManagerItalianGroups.mjs
       - scripts/qa/clubManagerLegaPro.mjs
+      - scripts/qa/clubManagerLegaExpansion.mjs
       - scripts/qa/fixtures/italy2010/**
       - src/lib/clubManagerItalian*.ts
       - src/lib/clubManagerPrima*.ts
       - src/lib/clubManagerLega*.ts
       - src/components/club-manager/PrimaDivisioneReview.tsx
       - src/components/club-manager/LegaProReview.tsx
+      - src/components/club-manager/LegaPro2016Review.tsx
       - src/test/clubManagerPrima*.test.tsx
       - src/test/clubManagerItalianBudgetForecast.test.ts
       - src/test/clubManagerLega*.test.*
@@ -58,10 +60,13 @@ jobs:
             src/test/clubManagerLegaPro.test.ts src/test/clubManagerLegaProArchive.test.ts \
             src/test/clubManagerLegaPro2015.test.ts src/test/clubManagerLegaPro2015Archive.test.ts \
             src/test/clubManagerLegaPro2015Review.test.tsx \
+            src/test/clubManagerLegaPro2016.test.ts src/test/clubManagerLegaCup2016.test.ts \
+            src/test/clubManagerLegaPro2016Career.test.ts src/test/clubManagerLegaPro2016Archive.test.ts \
+            src/test/clubManagerLegaPro2016Review.test.tsx \
             src/test/clubManagerItalianBudgetForecast.test.ts \
             src/test/clubManagerLegaProReview.test.tsx --maxWorkers=1 --minWorkers=1
-      - name: Play the original career, merger and 54-club season through 2025/26
-        run: NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/qa/clubManagerCareerContinuity.mjs --italian-groups --italian-lega --italian-contraction
+      - name: Play the original career, merger, 54-club season and expanded playoffs through 2025/26
+        run: NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/qa/clubManagerCareerContinuity.mjs --italian-groups --italian-lega --italian-contraction --italian-expansion
 
   verify:
     runs-on: ubuntu-24.04
