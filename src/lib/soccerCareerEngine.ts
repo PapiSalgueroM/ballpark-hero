@@ -6830,7 +6830,7 @@ function lastItalianBan(career: CareerState): ItalianBan | undefined {
   }
 }
 
-// FIFA RSTP art. 12. Short outstanding sanctions go with the player.
+// Regulations on the Status and Transfer of Players, article 12.
 // Model service in the incoming club's league, keeping cup eligibility
 // separate. The first Spanish save edition predates transfer enforcement.
 function incomingBan(career: CareerState, league: string, year: number): TransferredBan | undefined {

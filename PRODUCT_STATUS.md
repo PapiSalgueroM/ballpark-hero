@@ -31,6 +31,12 @@ Verified requires all eleven section 34.6 checks, including release evidence for
 
 ## Hosted CI repair
 
+Batch 421 follow-up on 1 January. At [b080131b9](https://github.com/PapiSalgueroM/ballpark-hero/commit/b080131b946b477e79d0102af1d817c5f2521b8e), four completed checks reported one source comment, in [Home](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53140136058), [career appearance](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53140136075), [career entry](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53140136072) and [promotion](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53140136073). The local scan reproduced one finding in 7,209 files. The comment now spells out the regulation for international transfers and retains article 12. The [dated citation](docs/SERIE-A-DISCIPLINE.md), name checker, assertions and historical references are unchanged. Recheck all workflows on the new head before returning to the next soccer action above.
+
+The [waiver workflow](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53140136448) subsequently reported the same line. The corrected source passed both the direct scan and the offline workflow command locally. Compiling the engine before and after the change produced identical output with minification on and off.
+
+The committed batch passed all 3,677 tests again alongside manager career checks. The Sunderland injury and academy cases took 1.494 and 1.660 seconds. Verified / Partial / Review / Missing are unchanged at 0 / 218 / 605 / 0 for soccer, 0 / 11 / 789 / 0 for basketball, 0 / 11 / 798 / 0 for pro football and 0 / 9 / 744 / 0 for college football. Published verification remains open.
+
 At 11:21 UTC on 1 January, [both PR heads](docs/HOSTED-CI-0ae169927.md) passed 77 workflows and 100 jobs. All 810 previous steps on #1255 kept their outcomes. The added Spanish discipline and continuity check passed. All five US career jobs passed on both branches with the [original reference](docs/US-CAREER-REPLAY.md).
 
 At 08:55 UTC on 1 January, [the two PR heads](docs/HOSTED-CI-f0b8850f5.md) passed 77 workflows and 100 jobs. The Italian career coverage expanded to 100 seasons. The new qualifying shootout and bookmark check passed and every earlier step retained its outcome. The [US replay investigation](docs/US-CAREER-REPLAY.md) explains all four first differences. Both PRs passed all five US jobs with the original fixture.
