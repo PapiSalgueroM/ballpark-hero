@@ -2,7 +2,10 @@ import { serieBMatchStream, type SerieBPeriod, type SerieBTie } from './clubMana
 import { orderItalianRows, sortItalianGroup } from './clubManagerItalianMovement';
 import { completeLeagueFinish, type LeagueFinish } from './clubManagerLeagueFinish';
 import { lega2014Groups, lega2015Arrivals, lega2015Groups, lega2016Arrivals, lega2016Groups,
-  lega2017Aliases, lega2017Arrivals, lega2017Groups } from './clubManagerLegaClubs';
+  juventusReserve, lega2017Aliases, lega2017Arrivals, lega2017Groups, lega2018Arrivals } from './clubManagerLegaClubs';
+import { serieCAdmission, serieCGroups2018, type SerieCAdmission, type SerieCContext } from './clubManagerSerieCRegistration';
+import { legaCup2018 } from './clubManagerLegaCup2018';
+import { legaPromotion2018, legaSurvival2018, type Lega2018Promotion } from './clubManagerLegaPro2018';
 import { legaCup2017 } from './clubManagerLegaCup2017';
 import { legaPromotion2017, legaSurvival2017, type Lega2017Promotion } from './clubManagerLegaPro2017';
 import { legaCup2016, type LegaCup2016 } from './clubManagerLegaCup2016';
@@ -123,10 +126,13 @@ export type LegaReport = {
   contraction?: true;
   expanded?: true;
   serieC?: true;
+  series2018?: true;
+  admission?: SerieCAdmission;
+  cross?: SerieBTie;
   ages?: Record<string, number>;
   cup?: LegaCup2016;
   groups: (PrimaTable & { survival: NonNullable<ReturnType<typeof legaSurvival>> | Lega2016Survival })[];
-  promotion: NonNullable<ReturnType<typeof legaPromotion>> | Lega2016Promotion | Lega2017Promotion;
+  promotion: NonNullable<ReturnType<typeof legaPromotion>> | Lega2016Promotion | Lega2017Promotion | (Lega2018Promotion & { winner?: never });
   promoted: string[];
   entries: string[];
   intake: PrimaTable & { places: number };
@@ -135,7 +141,14 @@ export type LegaReport = {
 // Four go up and four come down. Nine sporting exits leave three
 // places when the field shrinks by six, and fifteen when it grows back.
 // The 2015 edition adds six contenders to the lower pool in summer 2015.
-export function legaFormat(year: number, contraction: boolean, expanded = false, serieC = false) {
+export function legaFormat(year: number, contraction: boolean, expanded = false, serieC = false,
+  series2018 = false, reserveActive = false) {
+  if (series2018 && year >= 2017) {
+    if (year === 2017) return { size: 19, lower: 36, newcomers: lega2018Arrivals, places: 8 } as const;
+    // Group C plays with 19 teams. The next season's field is 60 again.
+    const lower = (year === 2018 ? 43 : 42) + Number(reserveActive);
+    return { size: 20, lower, newcomers: [], places: 9 } as const;
+  }
   // In 2017, three fewer places after nine sporting exits. In 2018,
   // six sporting exits and three places added for the continuation.
   if (serieC && year >= 2016) {
@@ -154,55 +167,72 @@ export function legaFormat(year: number, contraction: boolean, expanded = false,
 // streams. Save only the two lists of clubs that enter the next season.
 export function legaReport(year: number, field: readonly string[], seed: number,
   strengths: Record<string, number>, lower: readonly string[], contraction = false, expanded = false,
-  ages?: Record<string, number>, serieC = false): LegaReport | null {
-  if (expanded && !contraction || serieC && !expanded) return null;
+  ages?: Record<string, number>, serieC = false, registration?: SerieCContext): LegaReport | null {
+  if (expanded && !contraction || serieC && !expanded || registration && (!serieC || year < 2017)) return null;
   const revised = expanded && year === 2016;
   const national = serieC && year === 2017;
-  const format = legaFormat(year, contraction, expanded, serieC);
-  const draw = legaDraw(field, format.size, revised);
+  const dual = !!registration && year === 2018;
+  const format = legaFormat(year, contraction, expanded, serieC, !!registration,
+    registration && (registration.reserveInB || field.includes(juventusReserve)));
+  const draw = dual ? serieCGroups2018(field) : legaDraw(field, format.size, revised);
   if (!draw || !Number.isSafeInteger(year) || year < 2014 || !Number.isInteger(seed) || seed < 0 || seed > 0xffffffff
     || !validField(lower, format.lower)) return null;
   const candidates = [...lower, ...format.newcomers].sort();
+  if (registration && (candidates.includes(juventusReserve) || registration.fromB.some(c => candidates.includes(c))
+    || registration.waiting && candidates.includes(registration.waiting))) return null;
   if (!validField([...field, ...candidates], field.length + candidates.length)) return null;
   if (serieC && new Set([...field, ...candidates].map(c => lega2017Aliases.get(c) ?? c)).size !== field.length + candidates.length) return null;
   if (revised && (!ages || Object.keys(ages).length !== field.length
     || field.some(c => !Number.isFinite(ages[c]) || ages[c] <= 0))) return null;
-  const cup = national ? legaCup2017(field, seed, serieBMatchStream(year, seed, strengths, 'lega-cup-2017'))
+  const cup = dual ? legaCup2018(field, seed, serieBMatchStream(year, seed, strengths, 'lega-cup-2018'))
+    : national ? legaCup2017(field, seed, serieBMatchStream(year, seed, strengths, 'lega-cup-2017'))
     : revised ? legaCup2016(field, seed, serieBMatchStream(year, seed, strengths, 'lega-cup-2016')) : undefined;
-  if ((revised || national) && !cup) return null;
-  const extended = format.size === 18 || revised || national;
+  if ((revised || national || dual) && !cup) return null;
+  const extended = format.size === 18 || revised || national || dual;
   const league = serieBMatchStream(year, seed, strengths, 'lega-league');
   const playout = serieBMatchStream(year, seed, strengths, 'lega-survival');
-  const groups: LegaReport['groups'] = [];
+  const played: PrimaTable[] = [];
   for (const clubs of draw) {
     const finish = primaSeason(clubs, (h, a) => league(h, a, 'regulation'));
-    if (extended && !completeLeagueFinish(finish, format.size)) return null;
+    if (extended && !completeLeagueFinish(finish, clubs.length)) return null;
     const table = extended ? legaTable2015(finish.table, finish.results, seed)
       : sortItalianGroup(finish, format.size, seed);
     if (!table) return null;
-    const survival = national ? legaSurvival2017(table, playout)
+    played.push({ table, results: finish.results });
+  }
+  const tables = played.map(g => g.table);
+  const survivalDraw = dual ? legaSurvival2018(tables, seed, playout) : null;
+  if (dual && !survivalDraw) return null;
+  const groups: LegaReport['groups'] = [];
+  for (const [i, group] of played.entries()) {
+    const { table } = group;
+    const survival = survivalDraw ? survivalDraw.groups[i] : national ? legaSurvival2017(table, playout)
       : revised ? legaSurvival2016(table, playout) : legaSurvival(table.map(t => t.club), playout);
     if (!survival) return null;
-    groups.push({ table, results: finish.results, survival });
+    groups.push({ ...group, survival });
   }
   const promotionPlay = serieBMatchStream(year, seed, strengths, 'lega-promotion');
   const neutral = serieBMatchStream(year, seed, strengths, 'lega-neutral', true);
   const play: Lega2016Period = (home, away, period, neutralVenue) =>
     (neutralVenue ? neutral : promotionPlay)(home, away, period);
-  const tables = groups.map(g => g.table);
-  const promotion = national && cup ? legaPromotion2017(tables, seed, play, cup)
+  const promotion = dual && cup ? legaPromotion2018(tables, seed, play, cup)
+    : national && cup ? legaPromotion2017(tables, seed, play, cup)
     : cup ? legaPromotion2016(tables, seed, play, cup, ages!)
     : legaPromotion(tables, seed, promotionPlay, groups.map(g => g.results));
   if (!promotion) return null;
-  const promoted = [...groups.map(g => g.table[0].club), promotion.winner];
+  const promoted = [...groups.map(g => g.table[0].club), ...('winners' in promotion ? promotion.winners : [promotion.winner])];
+  const admission = registration && serieCAdmission(year, registration, field, promoted, groups.flatMap(g => g.survival.out));
+  if (registration && !admission) return null;
   const qualify = serieBMatchStream(year, seed, strengths, 'lega-intake');
   const finish = primaSeason(candidates, (h, a) => qualify(h, a, 'regulation'));
-  const table = sortItalianGroup(finish, candidates.length, seed);
+  const table = registration ? completeLeagueFinish(finish, candidates.length) && orderItalianRows(finish, [], seed)
+    : sortItalianGroup(finish, candidates.length, seed);
   if (!table) return null;
-  const { places } = format;
+  const places = admission?.places ?? format.places;
   const entries = table.slice(0, places).map(t => t.club);
   return { year, ...(contraction && { contraction: true }), ...(expanded && { expanded: true }),
     ...(serieC && year >= 2016 && { serieC: true }), ...(cup && { cup }), ...(revised && { ages }),
+    ...(admission && { series2018: true, admission }), ...(survivalDraw && { cross: survivalDraw.cross }),
     groups, promotion, promoted, entries, intake: { table, results: finish.results, places } };
 }
 
@@ -210,6 +240,19 @@ export function legaExchange(report: LegaReport, fromB: string[]) {
   const relegated = report.groups.flatMap(g => g.survival.out);
   const leaving = new Set([...relegated, ...report.promoted]);
   const retained = report.groups.flatMap(g => g.table.map(r => r.club)).filter(c => !leaving.has(c));
+  if (report.admission) {
+    const { status, drops, waiting, promoted, reprieve } = report.admission;
+    const allowed = (club: string) => club !== juventusReserve || status === 'registered';
+    if (!validField(fromB, 4) || fromB.filter(c => allowed(c) && c !== reprieve).join('|') !== drops.join('|')) return null;
+    const outside = [...retained.filter(allowed), ...report.entries, ...(status === 'joined' ? [juventusReserve] : []), ...drops];
+    const lowerPool = [...report.intake.table.slice(report.intake.places).map(t => t.club),
+      ...relegated.filter(c => c !== juventusReserve), ...(waiting ? [waiting] : [])];
+    const size = report.year === 2017 ? 59 : 60;
+    const lower = (report.year === 2017 ? 43 : 42) + Number(status === 'registered' || status === 'joined');
+    if (outside.length !== size || lowerPool.length !== lower ||
+      !validField([...outside, ...lowerPool, ...promoted], size + lower + promoted.length)) return null;
+    return { outside, lowerPool };
+  }
   const outside = [...retained, ...report.entries, ...fromB];
   const lowerPool = [...report.intake.table.slice(report.intake.places).map(t => t.club), ...relegated];
   const next = legaFormat(report.year + 1, !!report.contraction, !!report.expanded, !!report.serieC);

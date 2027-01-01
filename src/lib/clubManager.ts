@@ -188,7 +188,7 @@ import {
 import { italianTopOrder, italianSerieBOrder } from '@/lib/clubManagerItalianMovement';
 import { italianA, italianB, italianChanges, italianLeague, italianMembership, italianReturningSide } from '@/lib/clubManagerItalianPyramid';
 import { prima2011, primaArrivals } from '@/lib/clubManagerPrimaClubs';
-import { lega2015Arrivals, lega2016Names, lega2017Names, legaArrivals } from '@/lib/clubManagerLegaClubs';
+import { juventusReserve, lega2015Arrivals, lega2016Names, lega2017Names, lega2018Names, legaArrivals } from '@/lib/clubManagerLegaClubs';
 import { italianOpeningField } from '@/lib/clubManagerItalianSlot';
 import { prepareItalianReturns2010 } from '@/lib/clubManagerItalianSummer';
 import { FRANCE_2010, promotedLoans10, promotedRoles10 } from '@/data/clubManagerFrance2010';
@@ -801,6 +801,7 @@ function reserveLoansFrom(career: CareerState, parent: string): LoanOut[] {
 }
 
 function reserveTransferRefusal(career: CareerState, candidate: MarketPlayer): string | null {
+  if (isJuventusReserve(career, candidate.club)) return 'Juventus U23 don’t handle transfers. Check the senior squad instead.';
   const record = reserveRecord(career, candidate.worldRosterKey);
   if (!record) return null;
   if (record.status !== 'owned' || record.owner !== candidate.club) return `${candidate.name} has moved on from ${candidate.club}.`;
@@ -1902,7 +1903,7 @@ export function worldRosterFor(
     // The opening, reserve and extension schedules already place those
     // players. A negotiated outgoing deal always has a recall price.
     if (loan.season !== career.season || p.loanOutSeason !== loan.season || loan.recallFee === undefined
-      || p.openingLoan || p.openingReserve || p.onLoan || loan.club === career.clubName
+      || p.openingLoan || p.openingReserve || p.onLoan || loan.club === career.clubName || isJuventusReserve(career, loan.club)
       || (club !== career.clubName && club !== loan.club)) continue;
     const owner = p.worldRosterKey && worldRosterOwner(career, p.worldRosterKey);
     if (owner !== undefined && owner !== career.clubName) continue;
@@ -2062,7 +2063,7 @@ export function worldRosterXIAvg(career: CareerState, club: string): number | nu
 /* Release AZ fix (reviewer 1, MAJOR 1): buildMarket runs on every change of the save, and with a ledger this
    walked every club of the world each time. The list is kept per ledger object and world year, so a tap that
    changes no deal reads it back; it is shared like marketBase's, and buildMarket only ever filters it. */
-const WORLD_MARKET_MEMO = new WeakMap<object, { years: number; year: number; start: unknown; era: unknown; seed: number | undefined; club: string; asianLeague: string | undefined; progress: number; timed: boolean; openingLoan: boolean; araujoLoan: boolean; openingReserves: boolean; german: boolean; revision?: Revision; datedReturns?: number; beforeRajkovic: boolean; beforeLamprecht: boolean; beforeBachini: boolean; beforeBen: boolean; exchange?: CareerState['trevisoKeepers']; france?: string[]; england?: string[]; out: MarketPlayer[] }>();
+const WORLD_MARKET_MEMO = new WeakMap<object, { years: number; year: number; start: unknown; era: unknown; seed: number | undefined; club: string; asianLeague: string | undefined; progress: number; timed: boolean; openingLoan: boolean; araujoLoan: boolean; openingReserves: boolean; german: boolean; revision?: Revision; datedReturns?: number; beforeRajkovic: boolean; beforeLamprecht: boolean; beforeBachini: boolean; beforeBen: boolean; exchange?: CareerState['trevisoKeepers']; france?: string[]; england?: string[]; italianLega2018?: 1; out: MarketPlayer[] }>();
 
 /* Release AZ fix pass 4, the lead's ruling (the manager's own club is read from his squad, never the world
    roster), and since Round 1339 in every career, seeded or not: the market lists nobody at my own club. My club is
@@ -2092,7 +2093,8 @@ function worldMarket(career: CareerState): MarketPlayer[] {
     && !!current.leagueOverrides?.['zweite' + current.startYear] && !!historicGermanData;
   const england = current.historicalEnglishPyramid === 1 ? current.leagueOverrides?.['championship' + current.startYear] : undefined;
   if (!held && !timed && !modeledClubs.length && !german && !england) {
-    return fallback.filter(p => p.club !== career.clubName && !currentHistoricalLoan(current, p.name) && (!openingLoan || p.name !== LJUBICIC_LOAN.name));
+    return fallback.filter(p => p.club !== career.clubName && !isJuventusReserve(current, p.club)
+      && !currentHistoricalLoan(current, p.name) && (!openingLoan || p.name !== LJUBICIC_LOAN.name));
   }
   const raw = (held ? current.worldRoster : fallback) as object, years = yearsOn(current), year = worldYear(current), seed = worldSeedOf(current);
   const france = current.historicalFrenchPyramid === 1 ? current.leagueOverrides?.['ligue2' + current.startYear] : undefined;
@@ -2101,7 +2103,8 @@ function worldMarket(career: CareerState): MarketPlayer[] {
   const beforeBen = benYedderPending(current);
   const beforeBachini = bachiniPending(current.historicalRoster, current);
   const hit = WORLD_MARKET_MEMO.get(raw);
-  if (hit && hit.beforeRajkovic === beforeRajkovic && hit.beforeLamprecht === beforeLamprecht && hit.beforeBachini === beforeBachini && hit.beforeBen === beforeBen && hit.years === years && hit.year === year && hit.start === current.startYear && hit.era === current.eraId && hit.seed === seed && hit.club === current.clubName && hit.asianLeague === current.asianSquadLeague && hit.progress === progress && hit.timed === timed && hit.openingLoan === openingLoan && hit.araujoLoan === !!araujoLoan && hit.openingReserves === openingReserves && hit.german === german && hit.revision === squadRevision(current) && hit.datedReturns === (timedReturns(current)) && hit.exchange === (current.trevisoKeepers ?? current.bariExchange) && hit.france === france && hit.england === england) return hit.out;
+  if (hit && hit.italianLega2018 === current.italianLega2018
+    && hit.beforeRajkovic === beforeRajkovic && hit.beforeLamprecht === beforeLamprecht && hit.beforeBachini === beforeBachini && hit.beforeBen === beforeBen && hit.years === years && hit.year === year && hit.start === current.startYear && hit.era === current.eraId && hit.seed === seed && hit.club === current.clubName && hit.asianLeague === current.asianSquadLeague && hit.progress === progress && hit.timed === timed && hit.openingLoan === openingLoan && hit.araujoLoan === !!araujoLoan && hit.openingReserves === openingReserves && hit.german === german && hit.revision === squadRevision(current) && hit.datedReturns === (timedReturns(current)) && hit.exchange === (current.trevisoKeepers ?? current.bariExchange) && hit.france === france && hit.england === england) return hit.out;
   const clubs = new Set([...fallback.map(p => p.club), ...modeledClubs]);
   if (current.historicalItalianPyramid && current.leagueOverrides?.[italianB]) {
     for (const id of [italianA, italianB]) for (const club of current.leagueOverrides[id]) clubs.add(club);
@@ -2114,6 +2117,8 @@ function worldMarket(career: CareerState): MarketPlayer[] {
   }
   if (german) for (const club of germanChallengers(current.startYear!) ?? []) clubs.add(club);
   for (const record of held?.records ?? []) if (record.owner) clubs.add(record.owner);
+  // A promotion to B adds a league opponent, never a second Juventus seller.
+  if (current.italianLega2018 === 1) clubs.delete(juventusReserve);
   // Recompute once per market, including a recall or an exchange. All
   // candidates share this date and the same historical registration list.
   const loanNames = new Set(historicalLoansFor(current).map(loan => loan.name));
@@ -2147,7 +2152,7 @@ function worldMarket(career: CareerState): MarketPlayer[] {
     if (!had || (had.club !== baseClub.get(p.name) && p.club === baseClub.get(p.name))) chosen.set(p.name, p);
   }
   const once = chosen.size === out.length ? out : out.filter(p => chosen.get(p.name) === p);
-  WORLD_MARKET_MEMO.set(raw, { beforeRajkovic, beforeLamprecht, beforeBachini, beforeBen, years, year, start: current.startYear, era: current.eraId, seed, club: current.clubName,
+  WORLD_MARKET_MEMO.set(raw, { italianLega2018: current.italianLega2018, beforeRajkovic, beforeLamprecht, beforeBachini, beforeBen, years, year, start: current.startYear, era: current.eraId, seed, club: current.clubName,
     asianLeague: current.asianSquadLeague, progress, timed, openingLoan, araujoLoan: !!araujoLoan, openingReserves, german, revision: squadRevision(current), datedReturns: timedReturns(current), exchange: current.trevisoKeepers ?? current.bariExchange, france, england, out: once });
   return once;
 }
@@ -2175,6 +2180,7 @@ function actualRosterTransferSource(state: CareerState, player: CMPlayer, from: 
 }
 
 export function recordActualRosterTransfer(state: CareerState, player: CMPlayer, from: string, to: string | null, kind: 'permanent' | 'summerOption' | 'marketPurchase' | 'release' | 'retire', pack = true): CareerState {
+  if (isJuventusReserve(state, from) || isJuventusReserve(state, to)) return state;
   const summerOption = kind === 'summerOption';
   const marketPurchase = kind === 'marketPurchase';
   if (kind === 'summerOption' || kind === 'marketPurchase') kind = 'permanent';
@@ -2294,6 +2300,7 @@ function acceptableMove(state: CareerState, player: Pick<CMPlayer, 'rating' | 'p
  * never an age estimate. This is also used when a bidding war is restored. */
 export function aiRecruitmentReason(state: CareerState, player: MarketPlayer, buyer: ClubDef, fee: number,
   opening: readonly AiDeal[] = []): RecruitmentReason | null {
+  if (isJuventusReserve(state, player.club) || isJuventusReserve(state, buyer.name)) return null;
   if (buyer.name === player.club || buyer.name === state.clubName || !Number.isFinite(fee) || fee <= 0
     || !aiTransferPriceAllowed(player, buyer, fee) || !acceptableMove(state, player, player.club, buyer)
     || !incomingBidBudget(state, state.incomingBids ?? [])(buyer, fee) || !rivalHasForeignRoom(state, buyer.name, player)) return null;
@@ -4795,7 +4802,7 @@ export function enterWilderness(career: CareerState): CareerState {
      whichever job you take here is the one you get. */
   const hunt = career.jobHunt ? jobHuntOf(career) : null;
   const agreed = hunt ? (hunt.summerMove?.club ?? waitingYes(hunt)) : null;
-  const offers = agreed && !closedNationalJobs(career).includes(agreed) ? [agreedJobOffer(career, agreed)] : [];
+  const offers = agreed && !isJuventusReserve(career, agreed) && !closedNationalJobs(career).includes(agreed) ? [agreedJobOffer(career, agreed)] : [];
   return {
     ...career,
     ...(hunt ? { jobHunt: dropOnSack(hunt) } : {}),
@@ -4837,7 +4844,7 @@ function eraOfferClubs(career: CareerState): OfferClub[] | null {
     const country = NATIONS.find(n => n.id === leagueRulesOf(league.id).nationId)?.name ?? '';
     return league.clubs.map(name => eraClubDefFor(name, eraId, career))
       .sort((a, b) => a.expectation - b.expectation)
-      .filter(c => !outsideFrenchJobs(career, c.name)
+      .filter(c => !outsideManagerJobs(career, c.name)
         && !(career.customClub?.foundingItalianLeague && c.name === career.customClub.replacedClub))
       .map(c => ({ name: c.name, country, tier: c.tier as ClubTier, league: league.name, budget: c.budget }));
   });
@@ -4910,7 +4917,9 @@ function dismissalScore(state: CareerState, id: string, round: number, home: str
 export function closedNationalJobs(career: CareerState): string[] {
   if (career.italianSurvival && career.sacked && career.season >= 2) {
     const moves = italianChanges(career) ?? italianChanges(finishAfterDismissal(career));
-    return [...(moves?.survival?.out ?? []), ...(moves?.waiting ?? [])];
+    const closed = [...(moves?.survival?.out ?? []), ...(moves?.waiting ?? [])];
+    if (career.italianLega2018 === 1 && !closed.includes(juventusReserve)) closed.push(juventusReserve);
+    return closed;
   }
   if (!career.historicalEfl || career.season < 2 || !career.sacked || career.worldSeed === undefined) return [];
   const clubs = career.leagueOverrides?.[conferenceId];
@@ -5329,6 +5338,10 @@ export interface CareerState {
   italianLega2016?: 1;
   /** Serie C registration, cup, national playoffs and survival from summer 2017. */
   italianLega2017?: 1;
+  /** The 59-club season and the fifth promotion to Serie B. */
+  italianLega2018?: 1;
+  /** First summer without the reserve registration. No automatic readmission. */
+  italianReserveExit?: number;
   italianReserveClubs?: string[];
   italianThirdTier?: string[];
   /** Outside the active draw. Never part of the Serie B resizing queue. */
@@ -7657,7 +7670,13 @@ export function ordinaryClubAllowed(name: string, custom?: CustomClubSpec | null
 }
 
 type CareerWorldContext = Pick<CareerState, 'eraId'>
-  & Partial<Pick<CareerState, 'clubName' | 'customClub' | 'world' | 'leagueOverrides'>>;
+  & Partial<Pick<CareerState, 'clubName' | 'customClub' | 'world' | 'leagueOverrides' | 'italianLega2018'>>;
+
+// This registration is an AI opponent. Unmarked saves can have a custom
+// club with the same name, so its spelling alone cannot close a job or deal.
+function isJuventusReserve(career: Pick<CareerState, 'italianLega2018'>, club: string | null | undefined) {
+  return career.italianLega2018 === 1 && club === juventusReserve;
+}
 
 /** Existing saved worlds keep their membership scope through every job. */
 export function careerHasKLeagueWorld(career: CareerWorldContext): boolean {
@@ -7683,6 +7702,7 @@ export function careerScopedLeagueId(career: CareerWorldContext): string | undef
 // A friendly opponent or a parent club can exist outside this era's leagues.
 // Recheck saved offers at acceptance, before a handover touches the old save.
 export function managerJobAvailable(career: CareerWorldContext, name: string): boolean {
+  if (isJuventusReserve(career, name)) return false;
   if (!clubAvailableInCareer(career, name)) return false;
   if (career.customClub?.foundingItalianLeague && name === career.customClub.replacedClub) return false;
   if (!career.eraId || !isHistoricEra(career.eraId) || name === career.customClub?.name) return true;
@@ -15040,6 +15060,7 @@ function alreadyLoaned(career: CareerState, player: Pick<CMPlayer, 'name' | 'age
  * you Yamal) and squad-level players will come on loan.
  */
 export function loanEligible(career: CareerState, mp: MarketPlayer): boolean {
+  if (isJuventusReserve(career, mp.club)) return false;
   if (mp.rating > MAX_LOAN_RATING) return false;
   const value = mp.value ?? mp.price;
   return (mp.age <= 23 && value <= 25) || mp.rating <= xiAverageRating(career) - 2;
@@ -15361,6 +15382,7 @@ export interface ExtensionOffer {
 // A January review of a market loan. Dated opening agreements and reserve
 // assignments use separate registration rules. Leave their terms alone.
 export function loanExtensionOffer(career: CareerState, p: CMPlayer): ExtensionOffer | null {
+  if (isJuventusReserve(career, p.loanFrom)) return null;
   if (!p.onLoan || !p.loanFrom || p.openingLoan || p.loanBreakFee === undefined || p.openingReserve ||
     reserveRecord(career, p.worldRosterKey) || !livingWorldOf(career)) return null;
   const agreed = activeExtension(career, p.worldRosterKey);
@@ -15510,6 +15532,7 @@ function registerLoanPurchases(state: CareerState) {
  */
 export function exerciseLoanOption(career: CareerState, playerId: string): CareerState | null {
   const p = career.squad.find(x => x.id === playerId);
+  if (isJuventusReserve(career, p?.loanFrom)) return null;
   if (!p || !p.onLoan) return null;
   const hertha = hasHerthaOption(career, p);
   const cesena = hasCesenaOption(career, p);
@@ -17180,6 +17203,7 @@ export function buyerSquadFull(career: CareerState, bid: IncomingBid): boolean {
 }
 
 export function incomingBidRegistrationRefusal(career: CareerState, bid: IncomingBid, player: CMPlayer): string | null {
+  if (isJuventusReserve(career, bid.club)) return 'Juventus U23 can’t sign players independently.';
   if (bid.loan) {
     const limit = premierHostLimit(career, player, bid.club);
     if (limit) return limit;
@@ -17266,12 +17290,16 @@ export function rejectBid(career: CareerState, playerId: string): CareerState {
  */
 function actingClubsByLeague(state: CareerState): ClubDef[][] {
   const eraId = state.eraId;
+  let clubs: ClubDef[][];
   if (state.historicalGermanPyramid === 1 && state.leagueOverrides) {
-    return worldLeagueDefs(state).map(l => l.clubs.map(name => eraClubDefFor(name, eraId, state))
+    clubs = worldLeagueDefs(state).map(l => l.clubs.map(name => eraClubDefFor(name, eraId, state))
       .sort((a, b) => a.expectation - b.expectation));
+  } else if (eraId && isHistoricEra(eraId)) {
+    clubs = (ERA_LEAGUES[eraId] ?? []).map(l => eraPlayableClubs(eraId, l.id));
+  } else {
+    clubs = worldLeagueDefs(state).map(l => playableClubs(l.id));
   }
-  if (eraId && isHistoricEra(eraId)) return (ERA_LEAGUES[eraId] ?? []).map(l => eraPlayableClubs(eraId, l.id));
-  return worldLeagueDefs(state).map(l => playableClubs(l.id));
+  return state.italianLega2018 === 1 ? clubs.map(group => group.filter(c => !isJuventusReserve(state, c.name))) : clubs;
 }
 
 /** The top eight buyers in each league of this save's world. */
@@ -17288,6 +17316,7 @@ export function loanHostClubs(state: CareerState): ClubDef[] {
 }
 
 export function loanHostRefusal(career: CareerState, host: ClubDef, player: CMPlayer, fee: number): string | null {
+  if (isJuventusReserve(career, host.name)) return 'Juventus U23 can’t take players on loan independently.';
   const limit = premierHostLimit(career, player, host.name);
   if (limit) return limit;
   if (career.buyerSquadLimit === 1 && !buyerRoom(career)(host.name)) {
@@ -17323,6 +17352,7 @@ export function loanHostRefusal(career: CareerState, host: ClubDef, player: CMPl
 function buyerRoom(career: CareerState, bids: readonly IncomingBid[] = career.incomingBids ?? []) {
   const remaining = new Map<string, number>();
   return (club: string, agreed = 0) => {
+    if (isJuventusReserve(career, club)) return false;
     if (career.buyerSquadLimit !== 1) return true;
     if (!remaining.has(club)) {
       const roster = baseRegistrationRoster(career, club);
@@ -17674,6 +17704,7 @@ export function loanOutPlayer(
 
 /** Quote an option for the next opening day, under the selling club even if the manager moves. */
 export function summerLoanSale(career: CareerState, player: CMPlayer, buyer: string, fee: number) {
+  if (isJuventusReserve(career, buyer)) return null;
   if (player.sellOnOwed === undefined) return { net: fee, receipt: undefined };
   if (!sellOnHistory(career)) return null;
   const receipt = sellOnReceipt({ ...career, season: career.season + 1, week: 0 }, player, buyer, fee, 'option');
@@ -20485,6 +20516,7 @@ export interface StartCareerOptions {
   italianLega2015?: 1;
   italianLega2016?: 1;
   italianLega2017?: 1;
+  italianLega2018?: 1;
   historicalItalianCalendar?: 1;
   italianCupClock?: 1;
   italianCupLegs?: 1;
@@ -22489,7 +22521,7 @@ function cupCountryClubs(state: CareerState): ClubDef[] {
     const lg = careerLeagueOf(state);
     if (laterCoppaLegs(state)) {
       return [italianA, italianB].flatMap(id => state.leagueOverrides![id])
-        .filter(c => c !== state.clubName && c !== dropped)
+        .filter(c => c !== state.clubName && c !== dropped && (!state.italianLega2018 || c !== juventusReserve))
         .map(c => eraClubDefFor(c, state.eraId, state));
     }
     if (state.historicalEnglishPyramid === 1 && englishLeague(lg.id)) {
@@ -22503,7 +22535,7 @@ function cupCountryClubs(state: CareerState): ClubDef[] {
         .flatMap(l => l.clubs.filter(c => c !== state.clubName && clubEntersCup(l.id, c))
           .map(c => eraClubDefFor(c, state.eraId, state)));
     }
-    return lg.clubs.filter(c => c !== dropped && c !== state.clubName)
+    return lg.clubs.filter(c => c !== dropped && c !== state.clubName && (!state.italianLega2018 || c !== juventusReserve))
       .map(c => eraClubDefFor(c, state.eraId));
   }
   const myLeague = careerLeagueOf(state);
@@ -24212,7 +24244,8 @@ function prepareChampionshipPlayoffs(state: CareerState): void {
 function additionalHistoricSquad(career: CareerState | undefined, club: string, years: number) {
   if (career?.historicalItalianPyramid === 1 && career.worldSeed !== undefined) {
     const italian = italianReturningSide(career.worldSeed, club, years, career.italianPrima2012 === 1,
-      career.italianLega2014 === 1, career.italianLega2015 === 1, career.italianLega2016 === 1, career.italianLega2017 === 1);
+      career.italianLega2014 === 1, career.italianLega2015 === 1, career.italianLega2016 === 1, career.italianLega2017 === 1,
+      career.italianLega2018 === 1 && (club !== juventusReserve || !career.italianReserveExit));
     if (italian) return italian;
   }
   if (career?.historicalGermanPyramid !== 1 || career.worldSeed === undefined || !career.startYear) return;
@@ -31485,6 +31518,8 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
         && !lega2016Names.some(c => c.toLowerCase() === state.clubName.toLowerCase())) state.italianLega2016 = 1;
       if (state.italianLega2016 && opts.italianLega2017 === 1
         && !lega2017Names.some(c => c.toLowerCase() === state.clubName.toLowerCase())) state.italianLega2017 = 1;
+      if (state.italianLega2017 && opts.italianLega2018 === 1
+        && !lega2018Names.some(c => c.toLowerCase() === state.clubName.toLowerCase())) state.italianLega2018 = 1;
       // A created Italian club also needs the August Lisbon slots clear of
       // the domestic restart. Other custom starts keep their own calendar.
       if (state.europeanSeasonRules && opts.europeanKnockoutRules === 1) state.europeanKnockoutRules = 1;
@@ -31503,6 +31538,8 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
     if (world.rosterCareer.italianLega2015 === 1) state.italianLega2015 = 1;
     if (world.rosterCareer.italianLega2016 === 1) state.italianLega2016 = 1;
     if (world.rosterCareer.italianLega2017 === 1) state.italianLega2017 = 1;
+    if (world.rosterCareer.italianLega2018 === 1) state.italianLega2018 = 1;
+    if (world.rosterCareer.italianReserveExit !== undefined) state.italianReserveExit = world.rosterCareer.italianReserveExit;
     if (world.rosterCareer.italianLowerPool) state.italianLowerPool = [...world.rosterCareer.italianLowerPool];
     if (world.rosterCareer.italianThirdTier) state.italianThirdTier = [...world.rosterCareer.italianThirdTier];
     if (world.rosterCareer.italianReserveClubs) state.italianReserveClubs = [...world.rosterCareer.italianReserveClubs];
@@ -33357,7 +33394,8 @@ export function boardVerdictLine(state: CareerState, line: string): string {
 /** The suitor pool: bigger clubs than mine, era aware, custom-safe. */
 // Before the contraction, the bottom four leave the playable leagues.
 // Only make those new second-tier jobs available after the summer change.
-function outsideFrenchJobs(state: CareerState, club: string) {
+function outsideManagerJobs(state: CareerState, club: string) {
+  if (isJuventusReserve(state, club)) return true;
   return state.historicalFrenchPyramid === 1 && worldYear(state) === 2022
     && state.leagueOverrides?.['ligue2' + state.startYear]?.includes(club);
 }
@@ -33371,7 +33409,7 @@ function approachSuitors(state: CareerState): ClubDef[] {
   const droppedClub = state.customClub && state.clubName === state.customClub.name
     ? state.customClub.replacedClub
     : null;
-  return everyClub.filter(c => c.tier < club.tier && c.name !== state.clubName && c.name !== droppedClub && !outsideFrenchJobs(state, c.name));
+  return everyClub.filter(c => c.tier < club.tier && c.name !== state.clubName && c.name !== droppedClub && !outsideManagerJobs(state, c.name));
 }
 
 /**
@@ -33523,7 +33561,7 @@ export function applyTargets(state: CareerState): ApplyTarget[] {
       ? league.clubs.map(c => eraClubDefFor(c, state.eraId, state))
       : playableClubs(league.id);
     for (const c of defs) {
-      if (c.name === state.clubName || c.name === droppedClub || outsideFrenchJobs(state, c.name)) continue;
+      if (c.name === state.clubName || c.name === droppedClub || outsideManagerJobs(state, c.name)) continue;
       const standing = clubSeasonStanding(state, c.name);
       out.push({
         club: c.name, league: league.name, leagueId: league.id, tier: c.tier, budget: c.budget,
@@ -33608,6 +33646,7 @@ export function myLeagueMatchesLeft(state: CareerState): number {
 
 /** Why an application to `club` cannot go out today, every rule included. */
 export function jobApplyRefusal(state: CareerState, club: string) {
+  if (isJuventusReserve(state, club)) return 'Juventus U23 don’t have a separate manager job.';
   return applyRefusal(state, club, myLeagueMatchesLeft(state));
 }
 
@@ -33649,6 +33688,10 @@ export function applyForJob(career: CareerState, club: string): CareerState | nu
 function tickJobApplication(state: CareerState): string | null {
   const open = state.jobHunt?.open;
   if (!open || open.status !== 'pending' || state.sacked) return null;
+  if (isJuventusReserve(state, open.club)) {
+    state.jobHunt = { ...state.jobHunt!, open: null };
+    return null;
+  }
   const hunt = jobHuntOf(state);
   const ticked = countDown(hunt);
   state.jobHunt = ticked.hunt;
@@ -33985,6 +34028,8 @@ export function finishSeason(career: CareerState): { state: CareerState; summary
      flat season, because you shook hands on it. The one out is a genuine
      collapse: finish six or more places below expectation and they watched
      it happen and walk away, publicly. */
+  if (isJuventusReserve(state, state.pendingMove?.club)) state.pendingMove = null;
+  if (isJuventusReserve(state, state.jobHunt?.summerMove?.club)) state.jobHunt = { ...state.jobHunt!, summerMove: null };
   if (state.pendingMove) {
     if (position - expectation >= 6) {
       state.aiHeadlines = [
@@ -34009,7 +34054,7 @@ export function finishSeason(career: CareerState): { state: CareerState; summary
     tickJobApplication(state);
   }
   const yesClub = state.jobHunt ? waitingYes(jobHuntOf(state)) : null;
-  if (yesClub && !offers.some(o => o.club === yesClub)) {
+  if (yesClub && !isJuventusReserve(state, yesClub) && !offers.some(o => o.club === yesClub)) {
     offers.unshift({
       club: yesClub,
       blurb: `✅ They said yes to your application · ${hiredBlurb(state, yesClub, state.jobHunt?.open?.league ?? '')}`,
@@ -34049,7 +34094,7 @@ export function finishSeason(career: CareerState): { state: CareerState; summary
        two shuffles, so the season's draws are what they were and the first callers keep their order. The
        handshake and an application's yes above are never filtered; the old rules keep every caller. */
     const big = (position === 1 && !PYRAMIDS.some(p => p.second === careerLeagueOf(state).id)) || weighed.includes('Champions League');
-    const suitors = [...vacancySuitors, ...classic].filter(c => !outsideFrenchJobs(state, c.name) && (legacy || offerStepOk(club.tier, c.tier, big)));
+    const suitors = [...vacancySuitors, ...classic].filter(c => !outsideManagerJobs(state, c.name) && (legacy || offerStepOk(club.tier, c.tier, big)));
     for (const s of suitors.slice(0, ri(1, 2))) {
       const myLeague = careerLeagueOf(state);
       const abroad = !myLeague.clubs.includes(s.name);
@@ -35773,6 +35818,8 @@ function rollIntoSeason(career: CareerState, acceptOfferClub: string | undefined
     leagueOverrides: pr.overrides ?? undefined,
   };
   if (italy?.waiting) state.italianReserveClubs = [...italy.waiting];
+  if (italy?.lega?.admission && ['parent', 'relegated'].includes(italy.lega.admission.status))
+    state.italianReserveExit = italy.lega.year + 1;
   if (italy?.lowerPool) state.italianLowerPool = [...italy.lowerPool];
   if (italy?.outside) state.italianThirdTier = italy.outside.map(c =>
     moving && career.customClub?.name === c ? career.customClub.replacedClub : c);
@@ -36745,7 +36792,8 @@ export function loadCareer(slotSave?: string): CareerState | null {
       || parsed.historicalItalianPyramid !== 1 || parsed.customClub.foundingEnglishLeague !== undefined)) return null;
     if (parsed.expandedItalianPlayoffs !== undefined
       && (parsed.expandedItalianPlayoffs !== 1 || parsed.historicalItalianPyramid !== 1)) return null;
-    if ((parsed.italianLega2017 !== undefined || parsed.italianLega2016 !== undefined
+    if ((parsed.italianLega2018 !== undefined || parsed.italianReserveExit !== undefined
+      || parsed.italianLega2017 !== undefined || parsed.italianLega2016 !== undefined
       || parsed.italianLega2015 !== undefined || parsed.italianLega2014 !== undefined
       || parsed.italianPrima2012 !== undefined || parsed.italianLowerPool !== undefined
       || parsed.italianPrima2011 !== undefined || parsed.italianSurvival !== undefined || parsed.italianThirdTier !== undefined
@@ -36756,6 +36804,14 @@ export function loadCareer(slotSave?: string): CareerState | null {
         || (parsed.customClub && !parsed.customClub.foundingItalianLeague)) return null;
       const italy = italianMembership(parsed);
       if (!italy) return null;
+      // Reserve players come solely from the youth squad. A stale deal
+      // must never move a senior player there or change his ownership.
+      if (parsed.italianLega2018 === 1 && (
+        parsed.loanedOut?.some(l => l.club === juventusReserve)
+        || parsed.squad.some(p => p.onLoan && p.loanFrom === juventusReserve)
+        || parsed.loanExtensions?.some(l => l.club === juventusReserve || l.parent === juventusReserve)
+        || worldRosterView(parsed)?.records.some(r => r.owner === juventusReserve || r.origin.club === juventusReserve)
+      )) return null;
       for (const [id, members] of Object.entries(italy)) {
         const home = members.includes(parsed.clubName);
         const table = home ? parsed.table : parsed.world?.[id]?.table;

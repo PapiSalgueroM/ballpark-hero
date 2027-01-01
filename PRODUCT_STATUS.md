@@ -27,9 +27,11 @@ Run `python3 scripts/sportStatus.py --check` each batch. The [count](scripts/spo
 
 Verified requires all eleven section 34.6 checks, including release evidence for the actual report. Soccer must also meet chapter 19 and sections 34.2 through 34.4. Basketball needs chapter 22 and X035 through X041. Pro football needs chapter 20 and X042 through X049. College football needs chapter 21 and X050 through X053.
 
-**Next action** Compare both PR heads with [all 77 workflows and 100 jobs](docs/HOSTED-CI-8266b664f.md). Check the new Serie C career step and resolve any hosted failures first. Once green, check the 2018/19 Italian registration lists against the Serie B contraction, including the reserve team restrictions and later exclusions. Reconstruct the actual promotion places before changing the 2014/15 fallback in new careers. Preserve older saves as controls. Remaining live leagues, cup playback, long-career balance, historical player and loan coverage and published report checks stay open.
+**Next action** Compare both PR heads with [all 77 workflows and 100 jobs](docs/HOSTED-CI-16bd1e4e5.md). Check the 2018 registration, reserve and match tests first. Once green, reconcile the 2019/20 Italian registrations with the 2018/19 promotions, exclusions and readmissions. Check the interrupted season, the cup and both sets of playoffs against dated rules before changing the 2014/15 fallback. Other live leagues, cup playback, long-career balance, historical player and loan coverage and published report checks remain open.
 
 ## Hosted CI repair
+
+At 20:02 UTC on 1 January, [both pull requests](docs/HOSTED-CI-16bd1e4e5.md) passed all 77 workflows and 100 jobs. The soccer branch kept the outcomes of all 813 previous steps and passed the new Serie C career step. All five US career jobs on each branch still use the [original comparisons](docs/US-CAREER-REPLAY.md).
 
 At 14:59 UTC on 1 January, [both PR heads](docs/HOSTED-CI-8266b664f.md) passed all 77 workflows and 100 jobs. The 811 previous steps on #1255 retained their outcomes and the new Italian discipline and manager registration checks passed. The original US career replays passed on both heads without any reference changes.
 
@@ -51,11 +53,29 @@ At 00:40 UTC on 1 January, [both PR heads](docs/HOSTED-CI-2dcff9db1.md) passed 7
 
 ### Pushed and local work
 
-The last green comparison covers [#1255 at 8266b664f](https://github.com/PapiSalgueroM/ballpark-hero/commit/8266b664fe879f0f574c6021a7327b1164ee1d1f) with 38 workflows and [#1256 at 18269c180](https://github.com/PapiSalgueroM/ballpark-hero/commit/18269c180a2c40d0dbbc29e51b4c449498c58be6) with 39. This includes the Italian cards and loan changes through batch 421. All 3,677 local cases passed again with the manager career checks running. Neither pull request is a production release.
+The latest green comparison covers [#1255 at 16bd1e4e5](https://github.com/PapiSalgueroM/ballpark-hero/commit/16bd1e4e5b1b915bd47162d8fb5c21df9fc7a26c) with 38 workflows and [#1256 at 18269c180](https://github.com/PapiSalgueroM/ballpark-hero/commit/18269c180a2c40d0dbbc29e51b4c449498c58be6) with 39. All 3,727 tests in 289 files passed on the committed batch 422 alongside the manager career checks. Recheck both heads after the next push. Neither pull request is a production release.
 
 ### Latest local checks
 
 Batches 231 through 281 each closed with the same Verified / Partial / Review / Missing counts, 0 / 172 / 651 / 0 for soccer, 0 / 11 / 789 / 0 for basketball, 0 / 11 / 798 / 0 for pro football and 0 / 9 / 744 / 0 for college football. No push, release or migration in these batches.
+
+#### 1 January, batch 423, two promotion finals and a reserve team
+
+The [2018/19 record](docs/ITALY-SERIE-C-2018.md) accounts for all 59 registrations, 1,083 counted league games, 19 void matches, 72 cup games, 37 playoff games and eight survival games. New Italian manager careers that start in 2010 keep all 59 clubs playing in 2018/19. Three group winners and two playoff winners earn promotion. Serie B goes from 19 to 20 clubs. The first waiting club enters qualifying for Serie C instead of taking a second copy of the twentieth spot.
+
+The [career comparison](docs/SOCCER-ACCEPTANCE.md#201819-career-checks) covers 16 seasons, 49 reloads, 80 rejected damaged saves, 12 budget forecasts and four job changes. The first 24 reloads agree with the older save apart from the new rules marker. The 512-seed check repeated 4,652,618 games with both lists reversed. Every result matched.
+
+In a separate run with the reserve strength raised for the promotion draw, Triestina faced Juventus U23 twice and Lazio in the main cup. The [match engine](scripts/qa/clubManagerReserve2019.mjs) produced 3-3, 0-0 and 0-2 on both quick paths and in live play. The 24 reloads preserved lineups, clocks and results. All 380 league scores rebuilt the final standings. The reserve stayed out of all 15 cup games.
+
+The [browser checks](docs/SOCCER-ACCEPTANCE.md#browser-checks-and-name-display) covered 24 season reviews and 48 live or quick matches. These checks covered all four widths on both Chromium and WebKit, including 24 halftime reloads. The score selector was unreadable in WebKit. All 96 corrected selectors passed the contrast and size checks. Match Centre and halftime now wrap long team names, and the pitch uses surnames for the reserve team.
+
+The name test timed out after checking 109,012 names. It now checks each condition directly. The same 15-second limit held and the same output took 1.159 seconds. Across the two hosted test commands run locally, all 160 older cases and 67 further cases passed. The historical comparisons have the original inputs.
+
+All 3,789 tests in 296 files passed together. A comparison by filename, full test name and occurrence preserved all 3,727 earlier cases and added 62. The name test took 1.317 seconds in this run. Type checking and all 15 CI guards passed. Lint reported three existing hook dependency warnings and no errors.
+
+All 17 local report checks passed on `index-BvHRqP-I.js`. On each of two earlier builds, 20 job starts and 12 empty-club careers saved and resumed. Fourteen of 14 free agents were open to negotiations after the reported 93-point title. Across 120 starts, none had more than four unavailable players at once. At 20:19 UTC the three public routes still served `index-Bka413Vt.js`. The 11 tracked assets were unchanged. Keep the reports open for published verification.
+
+Verified / Partial / Review / Missing remain 0 / 218 / 605 / 0 for soccer, 0 / 11 / 789 / 0 for basketball, 0 / 11 / 798 / 0 for pro football and 0 / 9 / 744 / 0 for college football. No release, migration or live report change.
 
 #### 1 January, batch 422, Serie C in Club Manager
 

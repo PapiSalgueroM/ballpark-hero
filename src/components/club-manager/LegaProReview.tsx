@@ -1,8 +1,8 @@
 import { lega2015Edge, type LegaReport } from '@/lib/clubManagerLegaPro';
-import { lega2015Arrivals, lega2016Arrivals } from '@/lib/clubManagerLegaClubs';
+import { juventusReserve, lega2015Arrivals, lega2016Arrivals } from '@/lib/clubManagerLegaClubs';
 import { GroupDecider, GroupScores, GroupTable, QualifyingTable } from './PrimaDivisioneReview';
 import { ItalianPlayoffTies } from './SerieBPlayoffReview';
-import { LegaPro2016Review } from './LegaPro2016Review';
+import { LegaPro2016Review, SerieCIntake } from './LegaPro2016Review';
 
 function FourthPlaceRace({ report, rules2015 }: { report: LegaReport; rules2015: boolean }) {
   // The bracket already settled any draw. Never sort equal sides by name or
@@ -40,8 +40,12 @@ function FourthPlaceRace({ report, rules2015 }: { report: LegaReport; rules2015:
 }
 
 export function LegaProReview({ report }: { report: LegaReport }) {
-  const { year, groups, promotion, promoted, entries, intake } = report;
-  if (report.expanded && year === 2016 || report.serieC && year === 2017) return <LegaPro2016Review report={report} />;
+  const { year, groups, promotion, entries, intake } = report;
+  const promoted = report.admission?.promoted ?? report.promoted;
+  const blocked = report.admission?.status === 'parent' ? juventusReserve : undefined;
+  if (report.expanded && year === 2016 || report.serieC && year === 2017 || report.series2018 && year === 2018) {
+    return <LegaPro2016Review report={report} />;
+  }
   const size = groups[0].table.length;
   const rules2015 = !!report.contraction && year === 2015 && size === 18;
   const arrivals = report.contraction && year === 2014 ? lega2015Arrivals
@@ -50,7 +54,7 @@ export function LegaProReview({ report }: { report: LegaReport }) {
   return <section aria-label="Lega Pro" className="min-w-0 space-y-3 border-t border-border pt-3 text-xs leading-relaxed [overflow-wrap:anywhere]">
     <h5 className="text-sm font-semibold">Lega Pro · {year}/{String(year + 1).slice(-2)}</h5>
     {year > 2014 && !report.contraction && <p className="text-muted-foreground">This save keeps the 2014/15 format for later seasons.</p>}
-    {year > 2015 && report.contraction && <p className="text-muted-foreground">From {report.serieC ? '2018/19' : report.expanded ? '2017/18' : '2016/17'}, this save simulates Lega Pro using the 2014/15 format.</p>}
+    {year > 2015 && report.contraction && <p className="text-muted-foreground">From {report.series2018 ? '2019/20' : report.serieC ? '2018/19' : report.expanded ? '2017/18' : '2016/17'}, this save simulates Lega Pro using the 2014/15 format.</p>}
     <p>Three groups of {size} play home and away.{size === 18 && ' That’s 34 games each.'} The winners go straight up. Second and third join the two best fourth-place teams in the playoffs.</p>
     {rules2015 && <p className="text-muted-foreground">Level on points in the same group? Head-to-head points and then head-to-head goal difference come before the full-season stats.</p>}
     {groups.map((group, i) => {
@@ -61,7 +65,7 @@ export function LegaProReview({ report }: { report: LegaReport }) {
       return <details key={name} className="group/standings space-y-2 rounded-xl bg-muted/40 px-3">
         <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 py-2">
           <span className="min-w-0">
-            <strong className="block text-sm">{name} · {table[0].club} go up</strong>
+            <strong className="block text-sm">{name} · {table[0].club} {!report.admission || promoted.includes(table[0].club) ? 'go up' : 'win the group'}</strong>
             Playoffs · {qualified.map(r => r.club).join(', ')}
           </span>
           <span aria-hidden className="w-5 shrink-0 text-center text-lg text-primary">
@@ -83,7 +87,7 @@ export function LegaProReview({ report }: { report: LegaReport }) {
             : 'The four teams above them play two legs.'}
             {' '}
             If the total is level, the higher league finish wins.</p>
-          <ItalianPlayoffTies ties={survival.ties} />
+          <ItalianPlayoffTies ties={survival.ties} blocked={blocked} />
           <p><strong>Down after the playoffs</strong> · {survival.out.slice(1).join(', ')}</p>
         </section>
       </details>;
@@ -91,19 +95,19 @@ export function LegaProReview({ report }: { report: LegaReport }) {
     <FourthPlaceRace report={report} rules2015={rules2015} />
     <section aria-label="Promotion playoffs">
       <details className="rounded-xl bg-muted/40 px-3">
-        <summary className="min-h-11 cursor-pointer py-3 font-semibold">Promotion playoffs · {promotion.winner} go up</summary>
+        <summary className="min-h-11 cursor-pointer py-3 font-semibold">Promotion playoffs · {promotion.winner} {report.admission && promotion.winner && !promoted.includes(promotion.winner) ? 'win the final' : 'go up'}</summary>
         <p className="mb-2">Quarterfinals are one game. Semifinals and the final are two legs. If it’s level after extra time, penalties decide it.</p>
         <strong>Playoff seeds</strong>
         <ol className="mb-3 list-inside list-decimal tabular-nums">
           {promotion.seeds.map(club => <li key={club}>{club}</li>)}
         </ol>
         <p className="mb-2 text-muted-foreground">Home team first.</p>
-        {!('cupSource' in promotion) && <div className="pb-3"><ItalianPlayoffTies ties={promotion.ties} /></div>}
+        {!('cupSource' in promotion) && <div className="pb-3"><ItalianPlayoffTies ties={promotion.ties} blocked={blocked} /></div>}
       </details>
     </section>
     <section aria-label="Next Lega Pro draw" className="space-y-2 border-t border-border pt-3">
       <h6 className="font-semibold">Next season</h6>
-      {report.contraction ? <>
+      {report.series2018 ? <SerieCIntake report={report} /> : report.contraction ? <>
         <p>{year === 2014 ? 'Lega Pro drops to 54 clubs in 2015/16. ' : year === 2015 ? 'Lega Pro returns to 60 clubs in 2016/17. ' : ''}
           Four teams come down from Serie B. The top {intake.places} of {intake.table.length} qualify from below.</p>
         {newcomers.length > 0 && <p><strong>New to qualifying</strong> · {newcomers.join(', ')}</p>}

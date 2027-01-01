@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -89,18 +90,20 @@ describe('the pitch name and the initials (Round 1340b)', () => {
     const lastName = (n: string) => n.replace(' (Youth)', '').split(' ').slice(-1)[0];
     const changed: string[] = [];
     let longest = '';
+    // Apply the same checks directly to each name. Building over half
+    // a million matcher chains made the full run CPU bound.
     for (const name of [...real, ...generated]) {
       const surname = pitchName(name);
       const words = name.replace(/\s*\(Youth\)\s*$/i, '').split(/\s+/).filter(w => w && !/\d/.test(w));
       while (words.length > 1 && /^(jr\.?|sr\.?|ii|iii|iv)$/i.test(words[words.length - 1])) words.pop();
       /* Only words of the name, a run that ends it, never a digit, never empty. */
-      expect(surname, name).not.toBe('');
-      expect(/\d/.test(surname), name).toBe(false);
-      expect(` ${words.join(' ')}`.endsWith(` ${surname}`), name).toBe(true);
+      assert.notStrictEqual(surname, '', name);
+      assert.strictEqual(/\d/.test(surname), false, name);
+      assert.strictEqual(` ${words.join(' ')}`.endsWith(` ${surname}`), true, name);
       /* Never a first name standing alone where the name has more words: a one word pitch name is the last word
          (by place, not by spelling: "Jhon Jhon" is a generated name whose two words are the same). */
-      if (words.length > 1 && !surname.includes(' ')) expect(surname, name).toBe(words[words.length - 1]);
-      expect(pitchInitials(name), name).toMatch(/^\p{L}{2,3}$/u);
+      if (words.length > 1 && !surname.includes(' ')) assert.strictEqual(surname, words[words.length - 1], name);
+      assert.match(pitchInitials(name), /^\p{L}{2,3}$/u, name);
       if (real.has(name) && surname !== lastName(name)) changed.push(`${name} -> ${surname}`);
       if (real.has(name) && surname.length > longest.length) longest = surname;
     }

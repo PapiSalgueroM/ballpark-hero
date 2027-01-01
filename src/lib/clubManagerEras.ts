@@ -987,6 +987,28 @@ export function italianDivisionSquad(seed: number, clubs: readonly string[], clu
   return divisionSquad('era2010', seed, clubs, club, years, entrant, 'italy', undefined, intake, registrations);
 }
 
+// A separate simulated academy pool. Nobody is borrowed from the first
+// team or its transfer list. Each cohort ages together and leaves at 23.
+// A full homegrown sheet avoids reserving overage or senior-player places.
+export function italianDevelopmentSide(seed: number, club: string, years: number): ProjectedPlayer[] {
+  const positions: Position[] = ['GK', 'RB', 'CB', 'CB', 'LB', 'CDM', 'CM', 'CAM', 'RW', 'LW', 'ST',
+    'GK', 'GK', 'RB', 'CB', 'CB', 'LB', 'CDM', 'CM', 'CAM', 'RW', 'LW', 'ST'];
+  const names = new Set<string>();
+  return positions.map((p, slot) => {
+    const a = 18 + (slot + years - 8) % 5;
+    const born = 2010 + years - a;
+    const since = Math.max(8, born + 18 - 2010);
+    const id = JSON.stringify([club, seed, born, slot]);
+    const group = ['first', 'second'];
+    const n = historicalAcademyName(group, group[Math.floor(slot / 16)], slot % 16, id, names, names, ' (Simulated U23)');
+    names.add(n);
+    const r = rndInt(id + '|rating', 55, 64) + a - 18;
+    return { n, p, a, r, g: true, nation: 'Italy', since, anchor: levelForShown('era2010', r, a),
+      v: Math.max(0.2, Math.round(bakedValueForRating(r) * 10) / 10),
+      worldRosterKey: JSON.stringify(['era2010', club, n, p, born, since]) };
+  });
+}
+
 function divisionSquad(era: string, seed: number, clubs: readonly string[], club: string, years: number, expansion: boolean,
   country: 'england' | 'france' | 'italy', lowerTier?: 3 | 4 | 5, intake?: number,
   registrations?: () => ProjectedPlayer[]) {
@@ -1036,6 +1058,11 @@ function divisionSquad(era: string, seed: number, clubs: readonly string[], club
     }
     if (country === 'italy' && intake === 2017) {
       const middle = ['Alessio', 'Simone', 'Enrico', 'Domenico', 'Emilio', 'Nicolò', 'Mauro', 'Sergio']
+        .filter(n => !name.startsWith(n + ' '));
+      return name.replace(' ', ' ' + middle[hash32(source + '|' + token) % middle.length] + ' ');
+    }
+    if (country === 'italy' && intake === 2018) {
+      const middle = ['Elia', 'Giacomo', 'Matteo', 'Alberto', 'Silvio', 'Federico', 'Vittorio', 'Cesare']
         .filter(n => !name.startsWith(n + ' '));
       return name.replace(' ', ' ' + middle[hash32(source + '|' + token) % middle.length] + ' ');
     }

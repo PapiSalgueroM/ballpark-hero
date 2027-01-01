@@ -20,7 +20,7 @@ const clubs = group => group.table.map(r => r.club);
 
 // Independently reconcile every row to the match scores. In particular,
 // sanctions from an archived table must never follow a club into a save.
-function checkScores({ table, results }, size) {
+export function checkScores({ table, results }, size) {
   assert.equal(table.length, size);
   assert.equal(new Set(table.map(r => r.club)).size, size);
   assert.equal(Object.keys(results).length, size * (size - 1));

@@ -35,6 +35,9 @@ export function resizeSerieB(state: CareerState, second: string[], order: readon
   }
   if (state.season === 9) {
     const [returning, ...waiting] = reserve;
+    // Five clubs rise from C and four go down. The twentieth place
+    // is already filled, so the waiting side joins the qualifying pool.
+    if (state.italianLega2018) return second.length === 20 ? { second, waiting } : null;
     return { second: [...second, returning], waiting, returning };
   }
   return { second, waiting: reserve.length ? reserve : undefined };

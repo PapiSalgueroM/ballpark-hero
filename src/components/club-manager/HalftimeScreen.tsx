@@ -98,17 +98,17 @@ export function HalftimeScreen({ career, onSub, onShape, onTalk, onSecondHalf, o
         </div>
         {/* Round 1340: home side first, like every scoreboard, my club picked out in green wherever it sits. The
             score's colour is about me (leading, level, behind) and stays so. */}
-        <div className="flex items-center justify-center gap-3">
-          <span className={cn('text-sm truncate max-w-[38%] text-right', mineFirst ? 'text-primary' : 'text-muted-foreground')}>{nameFirst}</span>
+        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+          <span className={cn('text-sm [overflow-wrap:anywhere] text-right', mineFirst ? 'text-primary' : 'text-muted-foreground')}>{nameFirst}</span>
           <span
             className={cn(
-              'text-3xl font-black tabular-nums px-3',
+              'text-3xl font-black tabular-nums whitespace-nowrap',
               leading ? 'text-emerald-400' : level ? 'text-foreground' : 'text-destructive',
             )}
           >
             {goalsFirst}-{goalsSecond}
           </span>
-          <span className={cn('text-sm truncate max-w-[38%] text-left', mineFirst ? 'text-muted-foreground' : 'text-primary')}>{nameSecond}</span>
+          <span className={cn('text-sm [overflow-wrap:anywhere] text-left', mineFirst ? 'text-muted-foreground' : 'text-primary')}>{nameSecond}</span>
         </div>
         <p className="text-[11px] text-muted-foreground mt-2 italic">{live.read}</p>
       </div>

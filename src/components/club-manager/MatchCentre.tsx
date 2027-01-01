@@ -131,7 +131,7 @@ export function MatchCentre({
   const mineFirst = myClubFirst(f.home);
   const myBlock = (
     <div className={cn('flex-1 min-w-0', mineFirst ? 'text-right' : 'text-left')} data-cm-mc-side="me">
-      <div className="text-sm font-bold text-primary truncate">{career.clubName}</div>
+      <div className="text-sm font-bold text-primary [overflow-wrap:anywhere]">{career.clubName}</div>
       {myPosLabel && <div className="text-[9px] text-muted-foreground">{myPosLabel} in league</div>}
     </div>
   );
@@ -140,8 +140,8 @@ export function MatchCentre({
   const oppDugout = dugoutOf(career, f.opponent);
   const oppBlock = (
     <div className={cn('flex-1 min-w-0', mineFirst ? 'text-left' : 'text-right')} data-cm-mc-side="opp">
-      <div className="text-sm font-bold text-foreground truncate">{f.opponent}</div>
-      {oppPosLabel && <div className="text-[9px] text-muted-foreground truncate">{oppPosLabel}</div>}
+      <div className="text-sm font-bold text-foreground [overflow-wrap:anywhere]">{f.opponent}</div>
+      {oppPosLabel && <div className="text-[9px] text-muted-foreground [overflow-wrap:anywhere]">{oppPosLabel}</div>}
       {oppDugout && (
         <div className={cn('text-[9px] text-muted-foreground flex flex-wrap items-center gap-x-1 gap-y-0.5 min-w-0', mineFirst ? 'justify-start' : 'justify-end')} data-cm-mc-dugout={oppDugout.real ? 'real' : 'made-up'}>
           <span className="min-w-0 max-w-full break-words">Manager: {oppDugout.name}</span>
@@ -155,7 +155,7 @@ export function MatchCentre({
   const myWatch = (
     <div className={mineFirst ? undefined : 'text-right'} data-cm-mc-side="me">
       {f.myDanger.map(n => (
-        <p key={n} className="text-[11px] text-foreground truncate">⚽ {n}</p>
+        <p key={n} className="text-[11px] text-foreground [overflow-wrap:anywhere]">⚽ {n}</p>
       ))}
       {f.myDanger.length === 0 && <p className="text-[10px] text-muted-foreground">-</p>}
     </div>
@@ -163,7 +163,7 @@ export function MatchCentre({
   const oppWatch = (
     <div className={mineFirst ? 'text-right' : undefined} data-cm-mc-side="opp">
       {f.oppDanger.map(n => (
-        <p key={n} className="text-[11px] text-muted-foreground truncate">⚠️ {n}</p>
+        <p key={n} className="text-[11px] text-muted-foreground [overflow-wrap:anywhere]">⚠️ {n}</p>
       ))}
       {f.oppDanger.length === 0 && <p className="text-[10px] text-muted-foreground">-</p>}
     </div>

@@ -21,6 +21,58 @@ At 21:07 UTC the rebuilt local candidate `index-8fk-IBPi.js` passed both 390 px 
 
 A separate read of the public pages at 21:07 UTC still fetched `index-Bka413Vt.js`. The test career finished fourth with 50 points against 59 for third and 61 for first. The comparison control was missing. All three Everton players showed 78 again. These were disposable examples based on the original reports. No original player save was supplied, no admin status was changed and no public API received the test data.
 
+### Two promotion finals and the reserve team, batch 423
+
+The [2018/19 archive](ITALY-SERIE-C-2018.md) covers 59 registrations, both exclusions, 1,083 counted games, 19 voids and 2,378 goals. It checks the amended field against the official notices independently of the career rules. The [cup](../src/lib/clubManagerLegaCup2018.ts) plays 72 games. All 37 promotion and eight historical survival games run through the [period-by-period rules](../src/lib/clubManagerLegaPro2018.ts). Notice coverage is incomplete. In particular, 120 rounds and home sides are reconstructed from the reverse fixtures.
+
+#### 2018/19 career checks
+
+The [new control](../scripts/qa/clubManagerSerieC2018.mjs) starts a linked Italian career in 2010, signs 15 players and plays 16 seasons. The old control still checks its original 49 reloads. The first 24 reloads of the new career match that control after removing only the new edition marker. The 2017/18 league, playoffs and cup match through the final whistle. The registration decision then admits seven of 45 qualifiers alongside Juventus U23. The opening comparison excludes only the edition, reserve exit and two lower-division lists.
+
+The 2018/19 season has 1,102 league fixtures. Novara, Lupa Castelli Romani and Torino win their groups. Varese and Virtus Verona win the two promotion finals. Juventus U23 go down and leave the field. Serie B takes five promotions and loses four teams. The first waiting club joins the next qualifying pool, leaving the other two outside. The first waiting club can no longer also take a Serie B place. The [registration rules](../src/lib/clubManagerSerieCRegistration.ts) keep the sporting outcome separate from the final list of clubs.
+
+The career checks counted 13,306 third-tier games and 18,218 qualifying games. All 12 forecasts agreed with the next budget and division. Relegation led to jobs at Atalanta, Triestina, Bologna and Torino. The 49 reloads reached 2026/27. All 80 deliberately damaged saves were rejected. The replay digest was `179fde7eeb4e167f60775b715aeacfc3b2c34556d325c37277243d5a127edc46`. The earlier 2017 run still ended at `40c7fe2b4360fad99c013aeb9a00187c388858b5ec0b02ff2e0f40c74a78082e`.
+
+The local export tool originally wrote nine files inside the controlled career clock. Each file write read the clock once. The first eight exports agreed with a second run, including all competition results. Only three academy player IDs in the ninth export differed, each by eight ticks. Holding snapshots in memory until the clock was restored reproduced the original full replay digest without changing the control or the game.
+
+#### Serie B against a promoted reserve
+
+The [separate branch](../scripts/qa/clubManagerSerieC2018.mjs) reopens the same 2018/19 review after the entire control has finished. Only the reserve strength changes to 99 for the promotion draw. The following season uses the actual 23-player squad again. The [match checks](../scripts/qa/clubManagerReserve2019.mjs) cover both league meetings and Triestina’s domestic cup run. The tests check starting lineups, a seven-player bench, scoring events, the result log, league records and the cup bracket.
+
+| Triestina fixture | Quick | Quick without coaching | Live without coaching |
+| --- | ---: | ---: | ---: |
+| Lazio at home in the cup | 0-2 | 0-2 | 0-2 |
+| Juventus U23 at home | 3-3 | 3-3 | 3-3 |
+| Juventus U23 away | 0-0 | 0-0 | 0-0 |
+
+The 24 reloads include minute 26, halftime, minute 63 and minute 90. For each league match the background simulation added exactly ten results apiece in England, Spain and Serie A at kickoff. All 30 matched both quick paths. Every earlier result stayed unchanged. The full records at kickoff stayed fixed during each pause and no Serie B score appeared early. A fresh table built from all 380 league games matched the end of season. The reserve had 29 points from seven wins and eight draws. All 15 cup ties finished without the reserve and Fiorentina won the final. This covers the match engine. Browser playback and checks on a published build remain open.
+
+#### Browser checks and name display
+
+Build `index-DCYefhoZ.js` showed a white score selector behind light lettering in WebKit at 320 px. The [results picker](../src/components/club-manager/PrimaDivisioneReview.tsx) now uses the same native [control](../src/components/club-manager/ClubSelect.tsx) as squad selection, with the browser’s own button background disabled. On `index-BNNu4Um3.js`, all 96 pickers measured 15.65 to 1 contrast, 16 px text and at least 44 px in height. The 24 reviews covered 2017/18, 2018/19 and 2019/20 at 320, 390, 1,080 and 1,408 px in Chromium and WebKit. Each check selected every club, compared the home and away scores and reopened the following season. The 2018/19 review included Ancona surviving on penalties and Virtus Verona earning promotion on penalties. The 2019/20 review included accepting the Bologna job.
+
+The [pitch labels](../src/lib/cmMatchDisplay.ts) split “Wout Boateng (Simulated U23)” into a surname of “(Simulated” and initials of “WBS”. The new suffix check gives “Boateng” and “WB”. The [test](../src/test/clubManagerCupShape.test.tsx) retains all previous suffixes. Build `index-KMAR-TwM.js` passed both league legs and the domestic cup tie on a narrow screen. It also revealed that the Match Centre showed “Juventus…” and the halftime score cut off both names. Only layout classes changed on those two screens. The next build wraps names. The playing field shows the surname or initials of each generated player with an asterisk.
+
+The [name test](../src/lib/cmMatchDisplay.test.ts) ran for 16.516 seconds under load, past its existing 15-second deadline. It spent most of that time constructing assertion chains for each name. Direct strict assertions check the same five conditions, including the conditional last-word test. The deadline, inputs, all seven tests and the two archived baseline commits remain unchanged. With the 2018 fixtures and browser checks running, the case took 1.159 seconds. Both logs give the same 9,334 real names, 99,678 generated names, 190 changed surname lines in the same order and 20-character longest surname.
+
+The full local run passed 3,789 tests in 296 files with two workers and the original deadlines. Matching filename, full case name and occurrence kept all 3,727 tests from 289 files, including four repeated names. It added 62 tests in seven files. The name test took 1.317 seconds. TypeScript passed and the lint check on 39 edited source and test files reported three prior warnings in `useClubManager.ts`. All 15 CI guards passed. The [original US comparison](US-CAREER-REPLAY.md), season sources and fixture are unchanged.
+
+The [browser report cases](../scripts/qa/soccerDecemberReports.mjs) and [entry and market checks](../scripts/qa/soccerReportParity.mjs) passed on `index-BvHRqP-I.js`. All 48 match runs used the three pre-match saves in both quick and live modes on Chromium and WebKit at 320, 390, 1,080 and 1,408 px. There were 32 league runs and 16 cup runs. The 24 live runs checked both XIs, the halftime reload and the full-time report. Five of the 48 games finished 0-0. Each match kept its own score through the final report, table or bracket and reload. The browser runs draw fresh outcomes, so their scores can differ. Identical draws are checked in the separate engine test above.
+
+The first WebKit cup check finished 0-0, then Lazio won the shootout 5-4. The local browser test had expected two goal columns even in a scoreless match. The report correctly counted no goals. The corrected check requires zero columns for 0-0, the original two columns in home and away order for every other score, and the exact goal counts in the timeline for both teams. It checks the shootout result separately against the bracket. In the next Chromium run, Lazio advanced on penalties after a 1-1 draw.
+
+On both `index-DCYefhoZ.js` and `index-BNNu4Um3.js`, the [job checks](../scripts/qa/clubManagerTakeJob.mjs) saved and resumed 20 starts. Twelve [empty-club careers](../scripts/qa/clubManagerFoundingScreen.mjs) per build kept 15 purchases and the correct balance after a refund. The [free-agent checks](../scripts/qa/clubManagerFreeAgentInterest.mjs) found all 14 eligible for talks after a 93-point title, a single registration for each of three accepted summer offers and none for either refusal. In the opening injury test, 120 starts covered 1,392 matches and 389 injuries. The number of unavailable players peaked at four for two teams. Four absences lasted at least 125 days.
+
+At 20:19 UTC on 1 January, `/club-manager`, `/soccer-career` and `/budget-builder` still served `index-Bka413Vt.js`. All 11 checked assets were byte-identical to the previous release. These results leave the published verification and the exact Coventry complaint open.
+
+#### Registration stress check
+
+A separate local run used 512 seeds across 2017/18, 2018/19 and 2019/20. It reversed the third-tier and qualifying lists and compared every report and subsequent club exchange. Both orders agreed for all 1,536 seasons. Each order simulated 1,673,216 league games, 2,848,832 qualifiers, 72,192 cup games, 43,520 playoff games and 14,858 survival games. The digest was `813e13628c008e874cb6926d5c97bb80732901d480c732cada5186adb4e24c84`.
+
+The check controlled the parent club’s division and varied reserve strength. It put the reserve in 256 draws. In summer 2019, 90 went down, 86 lost registration because of Juventus and 80 stayed registered. Sixteen cases kept a club in Serie B after a reserve vacancy, with another four in summer 2020. The input choices deliberately exercise rare cases. A separate balance run is needed to measure how often they happen in normal play.
+
+The [reserve tests](../src/test/clubManagerU23Jobs.test.ts) check offers, transfers, outgoing and incoming loans, extensions, ownership and an older custom club with the same name. A real outgoing loan must load successfully. A changed host, reserve ownership or a stale job offer must fail on a marked save. The review distinguishes winning a playoff from being able to enter the division.
+
 ### Serie C qualification and national rounds, batch 422
 
 The [2017/18 record and sources](ITALY-SERIE-C-2017.md) separate Modena’s place at registration and in the August cup from the official 56-club finish. The [replay](../src/test/clubManagerLegaPro2017Archive.test.ts) checks the three complete tables, the shorter schedule in Group B and its effect on the final national seed. The initial 57-club rules apply to a new Club Manager career. Neither the real league deductions nor Modena’s expulsion transfer into a save.

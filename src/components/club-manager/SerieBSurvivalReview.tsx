@@ -3,11 +3,13 @@ import { LegaProReview } from './LegaProReview';
 import type { PrimaReport } from '@/lib/clubManagerPrimaDivisione';
 import type { LegaReport } from '@/lib/clubManagerLegaPro';
 import type { SerieBSurvival } from '@/lib/clubManagerItalianSurvival';
+import { juventusReserve } from '@/lib/clubManagerLegaClubs';
 
 export function SerieBSurvivalReview({ result, promoted, club, prima, lega }: {
   result: SerieBSurvival; promoted: string[]; club: string; prima?: PrimaReport; lega?: LegaReport;
 }) {
   const { games, decision, upper, lower, gap, stayed, out } = result;
+  const blocked = stayed === juventusReserve && lega?.admission?.status === 'parent';
   const [first, last] = games;
   const total = last && [first.goals[1] + last.goals[0] + (last.extra?.[0] ?? 0),
     first.goals[0] + last.goals[1] + (last.extra?.[1] ?? 0)];
@@ -23,7 +25,7 @@ export function SerieBSurvivalReview({ result, promoted, club, prima, lega }: {
       </div>)}
       {last.extra && <p className="text-xs">Second leg after 90 minutes · {last.goals.join('-')}</p>}
       <p className="text-xs text-muted-foreground">Aggregate · {upper} {total.join('-')} {lower}</p>
-      <p className="font-semibold">{stayed} stay up{decision === 'seed' ? ' on league position'
+      <p className="font-semibold">{stayed} {blocked ? 'win the playoff' : 'stay up'}{decision === 'seed' ? ' on league position'
         : last.penalties ? ' on penalties, ' + (stayed === upper ? last.penalties : [...last.penalties].reverse()).join('-')
         : last.extra ? ' after extra time' : ''}.</p>
     </div> : <p>{upper} finished {gap} points ahead of {lower}, so there’s no survival playoff.</p>}

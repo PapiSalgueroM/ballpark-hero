@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { lega2015Edge } from '@/lib/clubManagerLegaPro';
 import { primaTiebreak, type PrimaReport, type PrimaTable } from '@/lib/clubManagerPrimaDivisione';
 import { ItalianPlayoffTies } from './SerieBPlayoffReview';
+import { ClubSelect } from './ClubSelect';
 
 export function GroupScores({ group, label }: { group: PrimaTable; label: string }) {
   const { table, results } = group;
@@ -10,10 +11,10 @@ export function GroupScores({ group, label }: { group: PrimaTable; label: string
   return <details className="my-2 border-y border-border">
     <summary className="min-h-11 cursor-pointer py-3 text-xs font-semibold text-primary">All {label} scores</summary>
     <label className="block text-xs">Show results for
-      <select className="my-2 min-h-11 min-w-0 w-full max-w-full rounded-lg border border-border bg-card px-2 text-base" value={row.club}
+      <ClubSelect className="my-2 text-base font-normal" value={row.club}
         onChange={event => setSelected(event.target.value)}>
         {table.map(t => <option key={t.club}>{t.club}</option>)}
-      </select>
+      </ClubSelect>
     </label>
     <p className="text-xs tabular-nums">{row.w} wins · {row.d} draws · {row.l} losses</p>
     <p className="mb-2 text-xs text-muted-foreground">{row.club}’s score comes first.</p>

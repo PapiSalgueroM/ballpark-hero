@@ -11,12 +11,14 @@ beforeEach(() => { vi.spyOn(Math, 'random').mockImplementation(keyedRng('cup she
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 it('keeps the surname and initials readable across historical roster sources', () => {
-  for (const tag of ['EFL', 'Academy', 'Sim', 'Simulated', 'Simulated NL', 'Simulated NL25']) {
+  for (const tag of ['EFL', 'Academy', 'Sim', 'Simulated', 'Simulated NL', 'Simulated NL25', 'Simulated U23']) {
     const name = 'Alvaro Abara (' + tag + ')';
     expect(pitchName(name)).toBe('Abara');
     expect(pitchInitials(name)).toBe('AA');
   }
   expect(pitchName('Leo de Jong (Simulated)')).toBe('de Jong');
+  expect(pitchName('Wout Boateng (Simulated U23)')).toBe('Boateng');
+  expect(pitchInitials('Wout Boateng (Simulated U23)')).toBe('WB');
 });
 
 function interval() {

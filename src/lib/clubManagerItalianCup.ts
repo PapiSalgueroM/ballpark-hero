@@ -1,4 +1,5 @@
 import type { CalendarEntry, CareerState, CupRound, CupTie } from './clubManager';
+import { juventusReserve } from './clubManagerLegaClubs';
 import { uclTieOutcome, type UclLegScore } from './uclTieRule';
 import { coppaDraws, italianCupDraws } from './soccerCareerCoppaCalendar';
 import { isCupScorerLedger } from './clubManagerCupScorers';
@@ -211,6 +212,7 @@ function validReturnDraw(s: CareerState, labels: Record<CupRound, string>) {
     || (e.cupLeg !== undefined && e.cupLeg !== 1 && e.cupLeg !== 2))
     || s.calendar.some(e => !e || (e.type !== 'cup' && e.cupLeg !== undefined))) return false;
   const field = new Set([...(s.leagueOverrides?.seriea2010 ?? []), ...(s.leagueOverrides?.serieb2010 ?? [])]);
+  if (s.italianLega2018) field.delete(juventusReserve);
   const members = new Set<string>();
   const played = s.calendar.slice(0, s.week).filter(e => e.type === 'cup').length;
   const closed = !!(s.sacked || s.pendingSummary);

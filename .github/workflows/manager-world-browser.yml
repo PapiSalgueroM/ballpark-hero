@@ -26,6 +26,17 @@ on:
       - scripts/qa/clubManagerItalianGroups.mjs
       - scripts/qa/clubManagerLegaPro.mjs
       - scripts/qa/clubManagerLegaExpansion.mjs
+      - scripts/qa/clubManagerSerieC2018.mjs
+      - scripts/qa/clubManagerReserve2019.mjs
+      - src/lib/clubManagerSerieCRegistration.ts
+      - src/test/clubManagerU23Jobs.test.ts
+      - src/test/clubManagerCupShape.test.tsx
+      - src/lib/cmMatchDisplay.ts
+      - src/lib/cmMatchDisplay.test.ts
+      - src/components/club-manager/SerieBField.tsx
+      - src/components/club-manager/SerieBPlayoffReview.tsx
+      - src/components/club-manager/ClubManagerSeasonSummary.tsx
+      - src/components/club-manager/ClubSelect.tsx
       - scripts/qa/fixtures/italy2010/**
       - src/lib/clubManagerItalian*.ts
       - src/lib/clubManagerPrima*.ts
@@ -82,10 +93,18 @@ jobs:
             src/test/clubManagerLegaPro2017Review.test.tsx \
             src/test/clubManagerItalianBudgetForecast.test.ts \
             src/test/clubManagerLegaProReview.test.tsx --maxWorkers=1 --minWorkers=1
+      - name: Check 2018 registrations, reserve jobs, group draws, cup and both promotion finals
+        run: |
+          NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node node_modules/vitest/vitest.mjs run \
+            src/test/clubManagerLegaPro2018.test.ts src/test/clubManagerLegaCup2018.test.ts \
+            src/test/clubManagerLegaPro2018Career.test.ts src/test/clubManagerLegaPro2018Archive.test.ts \
+            src/test/clubManagerLegaPro2018Review.test.tsx src/test/clubManagerU23Jobs.test.ts \
+            src/test/clubManagerCupShape.test.tsx src/lib/cmMatchDisplay.test.ts \
+            --no-cache --maxWorkers=1 --minWorkers=1
       - name: Play the original career, merger, 54-club season and expanded playoffs through 2025/26
         run: NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/qa/clubManagerCareerContinuity.mjs --italian-groups --italian-lega --italian-contraction --italian-expansion
       - name: Check 2017 Serie C promotion, survival, returns and save continuity
-        run: NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/qa/clubManagerCareerContinuity.mjs --italian-lega-2017
+        run: NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/qa/clubManagerCareerContinuity.mjs --italian-lega-2017 --italian-lega-2018
 
   verify:
     runs-on: ubuntu-24.04

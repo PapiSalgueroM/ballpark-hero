@@ -145,6 +145,7 @@ test('world seed attribution retains the actual UCL schedule and loan snapshot o
 const merger2014 = 'ef60463fbbb4e500207fee43d1906b5318dc4793';
 const contraction2015 = 'cf4372dfa76893ad0390ffc54ff25e5ad7931fec';
 const expansion2016 = '8266b664fe879f0f574c6021a7327b1164ee1d1f';
+const serieC2017 = '16bd1e4e5b1b915bd47162d8fb5c21df9fc7a26c';
 function managerAt(revision) {
   return execFileSync('git', ['show', revision + ':src/lib/clubManager.ts'],
     { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
@@ -210,7 +211,7 @@ test('only the 2016 Lega Pro opening and job handoff extend the 2015 seed compar
 });
 
 test('only the Serie C opening and job handoff extend the 2016 seed comparison', () => {
-  const current = readFileSync('src/lib/clubManager.ts', 'utf8').replaceAll('\r\n', '\n');
+  const current = managerAt(serieC2017);
   const opening = '      if (state.italianLega2016 && opts.italianLega2017 === 1\n'
     + '        && !lega2017Names.some(c => c.toLowerCase() === state.clubName.toLowerCase())) state.italianLega2017 = 1;\n';
   const move = '    if (world.rosterCareer.italianLega2017 === 1) state.italianLega2017 = 1;\n';
@@ -220,6 +221,25 @@ test('only the Serie C opening and job handoff extend the 2016 seed comparison',
     current.replace(opening, opening.replace('italianLega2016', 'italianLega2015')),
     current.replace(opening, opening.replace('!lega2017Names', ' lega2017Names')),
     current.replace(move, move.replace('rosterCareer.italianLega2017', 'rosterCareer.italianLega2016')),
+  ]) {
+    assert.throws(() => withoutWorldSeed(bad), /not the last thing/);
+  }
+});
+
+test('only the 2018 draw, handover and reserve exit extend the original Serie C seed comparison', () => {
+  const current = readFileSync('src/lib/clubManager.ts', 'utf8').replaceAll('\r\n', '\n');
+  const opening = '      if (state.italianLega2017 && opts.italianLega2018 === 1\n'
+    + '        && !lega2018Names.some(c => c.toLowerCase() === state.clubName.toLowerCase())) state.italianLega2018 = 1;\n';
+  const move = '    if (world.rosterCareer.italianLega2018 === 1) state.italianLega2018 = 1;\n'
+    + '    if (world.rosterCareer.italianReserveExit !== undefined) state.italianReserveExit = world.rosterCareer.italianReserveExit;\n';
+  const previous = checkItalianGuards(current, 6131, opening, move);
+  assert.equal(previous, dates(withoutWorldSeed(managerAt(serieC2017))));
+  for (const bad of [
+    current.replace(opening, opening.replace('italianLega2017', 'italianLega2016')),
+    current.replace(opening, opening.replace('!lega2018Names', ' lega2018Names')),
+    current.replace(move, move.replace('rosterCareer.italianLega2018', 'rosterCareer.italianLega2017')),
+    current.replace(move, move.replace('!== undefined', '=== undefined')),
+    current.replace(move, move.slice(0, move.indexOf('\n') + 1)),
   ]) {
     assert.throws(() => withoutWorldSeed(bad), /not the last thing/);
   }

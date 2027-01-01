@@ -65,3 +65,17 @@ export const lega2017Aliases: ReadonlyMap<string, string> = new Map([
   ['Viterbese', 'Viterbese Castrense'], ['Racing Roma', 'Lupa Castelli Romani'],
 ]);
 export const lega2017Names = [...lega2017Arrivals, ...lega2017Aliases.keys()];
+
+// 101/L, 11 September 2018. The archive uses Vicenza for L.R. Vicenza
+// (formerly Bassano). A career keeps both original registrations distinct.
+export const juventusReserve = 'Juventus U23';
+export const lega2018Groups = [
+  ['Albissola', 'Alessandria', 'Arezzo', 'Arzachena', 'Carrarese', 'Cuneo', 'Gozzano', juventusReserve, 'Lucchese',
+    'Novara', 'Olbia', 'Piacenza', 'Pisa', 'Pistoiese', 'Pontedera', 'Pro Patria', 'Pro Piacenza', 'Pro Vercelli', 'Siena', 'Virtus Entella'],
+  ['AlbinoLeffe', 'Fano', 'Feralpisalò', 'Fermana', 'Giana Erminio', 'Gubbio', 'Imolese', 'Monza', 'Pordenone', 'Ravenna',
+    'Renate', 'Rimini', 'Sambenedettese', 'Südtirol', 'Teramo', 'Ternana', 'Triestina', 'Vicenza', 'Virtus Verona', 'Vis Pesaro'],
+  ['Bisceglie', 'Casertana', 'Catania', 'Catanzaro', 'Cavese', 'Juve Stabia', 'Matera', 'Monopoli', 'Paganese', 'Potenza',
+    'Rende', 'Rieti', 'Sicula Leonzio', 'Siracusa', 'Trapani', 'Reggina', 'Vibonese', 'Virtus Francavilla', 'Viterbese Castrense'],
+];
+export const lega2018Arrivals = ['Albissola', 'Arezzo', 'Cavese', 'Gozzano', 'Imolese', 'Potenza', 'Rieti', 'Virtus Verona', 'Vis Pesaro'];
+export const lega2018Names = [...lega2018Arrivals, juventusReserve, 'L.R. Vicenza', 'Virtusvecomp Verona'];
