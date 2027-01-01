@@ -188,7 +188,7 @@ import {
 import { italianTopOrder, italianSerieBOrder } from '@/lib/clubManagerItalianMovement';
 import { italianA, italianB, italianChanges, italianLeague, italianMembership, italianReturningSide } from '@/lib/clubManagerItalianPyramid';
 import { prima2011, primaArrivals } from '@/lib/clubManagerPrimaClubs';
-import { legaArrivals } from '@/lib/clubManagerLegaClubs';
+import { lega2015Arrivals, legaArrivals } from '@/lib/clubManagerLegaClubs';
 import { italianOpeningField } from '@/lib/clubManagerItalianSlot';
 import { prepareItalianReturns2010 } from '@/lib/clubManagerItalianSummer';
 import { FRANCE_2010, promotedLoans10, promotedRoles10 } from '@/data/clubManagerFrance2010';
@@ -5271,8 +5271,10 @@ export interface CareerState {
   italianSurvival?: 1;
   italianPrima2011?: 1;
   italianPrima2012?: 1;
-  /** New careers keep 60 clubs in the third tier after the 2014 merger. */
+  /** Start the three-group competition at the 2014 merger. */
   italianLega2014?: 1;
+  /** New starts shrink to 54 teams in 2015 and return to 60 in 2016. */
+  italianLega2015?: 1;
   italianReserveClubs?: string[];
   italianThirdTier?: string[];
   /** Outside the active draw. Never part of the Serie B resizing queue. */
@@ -7851,12 +7853,15 @@ const ERA_DEF_CACHE = new Map<string, Map<string, ClubDef>>();
  * the absolute thresholds of 2026 would file 2010 Barcelona as a mid tier
  * club, and no tier system that does that is describing football.
  */
-function eraClubDefMap(eraId: string): Map<string, ClubDef> {
-  const hit = ERA_DEF_CACHE.get(eraId);
+function eraClubDefMap(eraId: string, preview?: Membership): Map<string, ClubDef> {
+  const hit = !preview && ERA_DEF_CACHE.get(eraId);
   if (hit) return hit;
   const map = new Map<string, ClubDef>();
-  const leagues = ACTIVE_LEAGUE_OVERRIDES?.['zweite' + eraId.slice(3)] || ACTIVE_LEAGUE_OVERRIDES?.['championship' + eraId.slice(3)]
-    ? ERA_LEAGUES[eraId] : eraLeaguesFor(eraId);
+  // A forecast must use the same ranking rules as a registered summer,
+  // including linked German and English worlds. Never cache a preview.
+  const field = preview ?? ACTIVE_LEAGUE_OVERRIDES;
+  const leagues = field?.['zweite' + eraId.slice(3)] || field?.['championship' + eraId.slice(3)]
+    ? ERA_LEAGUES[eraId] : historicLeagues(eraId, field);
   /* Round 166: tiers, budgets and expectations read the RAW bake on
      purpose. The rating uplift stretches the top of the scale, and running
      these gap thresholds over stretched numbers would file the era's mid
@@ -7883,7 +7888,7 @@ function eraClubDefMap(eraId: string): Map<string, ClubDef> {
       });
     });
   }
-  ERA_DEF_CACHE.set(eraId, map);
+  if (!preview) ERA_DEF_CACHE.set(eraId, map);
   return map;
 }
 
@@ -7899,13 +7904,14 @@ function germanChallengerDef(clubName: string, year: number, promoted: boolean):
 /** ClubDef inside an era, falling back to the modern def for odd states.
  *  Round 154: a custom club outranks the era map here too, because a custom
  *  save inside a historic era still has to color and rank its own club. */
-export function eraClubDefFor(clubName: string, eraId: string | undefined, career?: CareerWorldContext): ClubDef {
-  if (ACTIVE_CUSTOM && ACTIVE_CUSTOM.def.name === clubName) return ACTIVE_CUSTOM.def;
+export function eraClubDefFor(clubName: string, eraId: string | undefined, career?: CareerWorldContext,
+  preview?: Membership): ClubDef {
+  if (!preview && ACTIVE_CUSTOM && ACTIVE_CUSTOM.def.name === clubName) return ACTIVE_CUSTOM.def;
   if (eraId && isHistoricEra(eraId)) {
-    const def = eraClubDefMap(eraId).get(clubName);
+    const def = eraClubDefMap(eraId, preview).get(clubName);
     if (def) return def;
     const year = Number(eraId.slice(3));
-    const active = career ? career.leagueOverrides : ACTIVE_LEAGUE_OVERRIDES;
+    const active = preview ?? (career ? career.leagueOverrides : ACTIVE_LEAGUE_OVERRIDES);
     if (year === 2010 && active?.[italianB] && (active[italianB].includes(clubName) || active[italianA]?.includes(clubName))) {
       const promoted = active[italianA]?.includes(clubName);
       return { name: clubName, tier: 4, color: CLUB_COLORS[clubName] ?? '#43709b',
@@ -20422,6 +20428,7 @@ export interface StartCareerOptions {
   italianPrima2011?: 1;
   italianPrima2012?: 1;
   italianLega2014?: 1;
+  italianLega2015?: 1;
   historicalItalianCalendar?: 1;
   italianCupClock?: 1;
   italianCupLegs?: 1;
@@ -24142,7 +24149,8 @@ function prepareChampionshipPlayoffs(state: CareerState): void {
 
 function additionalHistoricSquad(career: CareerState | undefined, club: string, years: number) {
   if (career?.historicalItalianPyramid === 1 && career.worldSeed !== undefined) {
-    const italian = italianReturningSide(career.worldSeed, club, years, career.italianPrima2012 === 1, career.italianLega2014 === 1);
+    const italian = italianReturningSide(career.worldSeed, club, years, career.italianPrima2012 === 1,
+      career.italianLega2014 === 1, career.italianLega2015 === 1);
     if (italian) return italian;
   }
   if (career?.historicalGermanPyramid !== 1 || career.worldSeed === undefined || !career.startYear) return;
@@ -31409,6 +31417,8 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
         && !primaArrivals.some(c => c.toLowerCase() === state.clubName.toLowerCase())) state.italianPrima2012 = 1;
       if (state.italianPrima2012 && opts.italianLega2014 === 1
         && !legaArrivals.some(c => c.toLowerCase() === state.clubName.toLowerCase())) state.italianLega2014 = 1;
+      if (state.italianLega2014 && opts.italianLega2015 === 1
+        && !lega2015Arrivals.some(c => c.toLowerCase() === state.clubName.toLowerCase())) state.italianLega2015 = 1;
       // A created Italian club also needs the August Lisbon slots clear of
       // the domestic restart. Other custom starts keep their own calendar.
       if (state.europeanSeasonRules && opts.europeanKnockoutRules === 1) state.europeanKnockoutRules = 1;
@@ -31424,6 +31434,7 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
     if (world.rosterCareer.italianPrima2011 === 1) state.italianPrima2011 = 1;
     if (world.rosterCareer.italianPrima2012 === 1) state.italianPrima2012 = 1;
     if (world.rosterCareer.italianLega2014 === 1) state.italianLega2014 = 1;
+    if (world.rosterCareer.italianLega2015 === 1) state.italianLega2015 = 1;
     if (world.rosterCareer.italianLowerPool) state.italianLowerPool = [...world.rosterCareer.italianLowerPool];
     if (world.rosterCareer.italianThirdTier) state.italianThirdTier = [...world.rosterCareer.italianThirdTier];
     if (world.rosterCareer.italianReserveClubs) state.italianReserveClubs = [...world.rosterCareer.italianReserveClubs];
@@ -34844,10 +34855,11 @@ export function summerForecastAssessment(career: CareerState, finish: number, pl
     const moves = settled && italianChanges(career);
     if (!moves || moves.survival?.out.includes(career.clubName))
       return { club: currentClub, division: playedLeague, settled: false };
-    const leagueOverrides = { ...career.leagueOverrides, [italianA]: moves.top, [italianB]: moves.second };
+    const other = otherMemberships(career, playedLeague.id).overrides;
+    const leagueOverrides = { ...other, [italianA]: moves.top, [italianB]: moves.second };
     const division = historicLeagues('era2010', leagueOverrides).find(l => l.clubs.includes(career.clubName))!;
     return { club: custom ? foundingSummerBoard(withItalianReturns(career), custom, division)
-      : eraClubDefFor(career.clubName, career.eraId, { ...career, leagueOverrides }), division, settled };
+      : eraClubDefFor(career.clubName, career.eraId, career, leagueOverrides), division, settled };
   }
   // A historical German club can switch divisions without changing
   // its starting roster. Read the completed race before the era fallback.
@@ -36658,7 +36670,8 @@ export function loadCareer(slotSave?: string): CareerState | null {
       || parsed.historicalItalianPyramid !== 1 || parsed.customClub.foundingEnglishLeague !== undefined)) return null;
     if (parsed.expandedItalianPlayoffs !== undefined
       && (parsed.expandedItalianPlayoffs !== 1 || parsed.historicalItalianPyramid !== 1)) return null;
-    if ((parsed.italianLega2014 !== undefined || parsed.italianPrima2012 !== undefined || parsed.italianLowerPool !== undefined
+    if ((parsed.italianLega2015 !== undefined || parsed.italianLega2014 !== undefined
+      || parsed.italianPrima2012 !== undefined || parsed.italianLowerPool !== undefined
       || parsed.italianPrima2011 !== undefined || parsed.italianSurvival !== undefined || parsed.italianThirdTier !== undefined
       || parsed.italianLeagueSizes !== undefined || parsed.italianReserveClubs !== undefined)
       && parsed.historicalItalianPyramid !== 1) return null;

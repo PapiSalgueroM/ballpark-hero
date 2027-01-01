@@ -142,31 +142,54 @@ test('world seed attribution retains the actual UCL schedule and loan snapshot o
   assert.throws(() => withoutWorldSeed(current.replace(loan, '')), /not the last thing/);
 });
 
-test('the Italian merger preserves the earlier dates, creation guard and job handoff in the seed comparison', () => {
-  const file = 'src/lib/clubManager.ts';
-  const current = readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
-  const prior = execFileSync('git', ['show', '2dcff9db10175e8095578f08d288ab9ef634ee09:' + file],
+const merger2014 = 'ef60463fbbb4e500207fee43d1906b5318dc4793';
+function managerAt(revision) {
+  return execFileSync('git', ['show', revision + ':src/lib/clubManager.ts'],
     { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
-  const opening = '      if (state.italianPrima2012 && opts.italianLega2014 === 1\n'
-    + '        && !legaArrivals.some(c => c.toLowerCase() === state.clubName.toLowerCase())) state.italianLega2014 = 1;\n';
-  const move = '    if (world.rosterCareer.italianLega2014 === 1) state.italianLega2014 = 1;\n';
-  const dates = text => {
-    const start = text.indexOf('  if (!world && opts?.editionFixtureDates === 1');
-    const end = text.indexOf('  /* Round 1600 fix: a new seeded career', start);
-    assert(start !== -1 && end > start);
-    return text.slice(start, end);
-  };
+}
+
+function dates(text) {
+  const start = text.indexOf('  if (!world && opts?.editionFixtureDates === 1');
+  const end = text.indexOf('  /* Round 1600 fix: a new seeded career', start);
+  assert(start !== -1 && end > start);
+  return text.slice(start, end);
+}
+
+function checkItalianGuards(current, length, opening, move) {
   const after = withoutWorldSeed(current);
+  assert.equal(dates(after).length, length);
   assert.equal(dates(after), dates(current));
-  assert.equal(dates(after).replace(opening, '').replace(move, ''), dates(withoutWorldSeed(prior)));
   for (const block of [opening, move]) {
     assert.equal(dates(after).split(block).length, 2);
-    for (const bad of ['', block.repeat(2), block.replace('=== 1', '!== 1')]) {
+    for (const bad of ['', block.repeat(2), block.replace('=== 1', '!== 1'), block.replace('= 1;', '= 0;')]) {
       assert.throws(() => withoutWorldSeed(current.replace(block, bad)), /not the last thing/);
     }
   }
   const swapped = current.replace(opening, '<<opening>>').replace(move, opening).replace('<<opening>>', move);
   assert.throws(() => withoutWorldSeed(swapped), /not the last thing/);
+  return dates(after).replace(opening, '').replace(move, '');
+}
+
+test('the Italian merger preserves the earlier dates, creation guard and job handoff in the seed comparison', () => {
+  const prior = managerAt('2dcff9db10175e8095578f08d288ab9ef634ee09');
+  checkItalianGuards(prior, 4736,
+    '      if (state.italianPrima2011 && opts.italianPrima2012 === 1\n'
+    + '        && !primaArrivals.some(c => c.toLowerCase() === state.clubName.toLowerCase())) state.italianPrima2012 = 1;\n',
+    '    if (world.rosterCareer.italianPrima2012 === 1) state.italianPrima2012 = 1;\n');
+  const previous = checkItalianGuards(managerAt(merger2014), 4989,
+    '      if (state.italianPrima2012 && opts.italianLega2014 === 1\n'
+    + '        && !legaArrivals.some(c => c.toLowerCase() === state.clubName.toLowerCase())) state.italianLega2014 = 1;\n',
+    '    if (world.rosterCareer.italianLega2014 === 1) state.italianLega2014 = 1;\n');
+  assert.equal(previous, dates(withoutWorldSeed(prior)));
+});
+
+test('only the 2015 Lega Pro opening and job handoff extend the 2014 seed comparison', () => {
+  const current = readFileSync('src/lib/clubManager.ts', 'utf8').replaceAll('\r\n', '\n');
+  const previous = checkItalianGuards(current, 5245,
+    '      if (state.italianLega2014 && opts.italianLega2015 === 1\n'
+    + '        && !lega2015Arrivals.some(c => c.toLowerCase() === state.clubName.toLowerCase())) state.italianLega2015 = 1;\n',
+    '    if (world.rosterCareer.italianLega2015 === 1) state.italianLega2015 = 1;\n');
+  assert.equal(previous, dates(withoutWorldSeed(managerAt(merger2014))));
 });
 
 test('the variable range applies only to shipped faces and requested weights', () => {

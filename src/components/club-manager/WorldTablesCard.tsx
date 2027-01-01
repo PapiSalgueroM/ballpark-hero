@@ -229,7 +229,9 @@ export function WorldTablesCard({ career, myRows, onClubClick }: WorldTablesCard
                   {yearB === 2013 && career.italianLega2014 && ' Next year, Lega Pro expands to three groups of 20.'}</p>}
               {career.italianLega2014 && yearB >= 2014 && <p>
                 The three Lega Pro group winners go up. Second, third and the two best fourth-place teams play for the last spot.
-                {yearB > 2014 && ' This save keeps the 2014/15 format.'}
+                {career.italianLega2015 && yearB === 2014 && ' Next year, each group drops to 18 clubs.'}
+                {career.italianLega2015 && yearB === 2015 && ' Each club plays 34 games. The groups return to 20 clubs next year.'}
+                {yearB > (career.italianLega2015 ? 2015 : 2014) && ' This save uses the 2014/15 format.'}
               </p>}
               <p className="text-muted-foreground">Serie B is the lowest playable league in Italy. If you go down, you’ll need a new job.</p>
             </div>}

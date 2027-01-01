@@ -18,3 +18,18 @@ export const legaArrivals = [
   'Lucchese', 'Lupa Roma', 'Mantova', 'Matera', 'Melfi', 'Messina', 'Pistoiese', 'Pordenone', 'Pro Piacenza',
   'Real Vicenza', 'Renate', 'Santarcangelo', 'Savoia', 'Teramo', 'Tuttocuoio', 'Vigor Lamezia',
 ];
+
+// 2015/16 regional allocation. Licence decisions apply to the archive only.
+// https://it.wikipedia.org/wiki/Lega_Pro_2015-2016
+export const lega2015Groups = [
+  ['AlbinoLeffe', 'Alessandria', 'Bassano', 'Cittadella', 'Cremonese', 'Cuneo', 'Feralpisalò', 'Giana Erminio',
+    'Lumezzane', 'Mantova', 'Padova', 'Pavia', 'Pordenone', 'Pro Patria', 'Pro Piacenza', 'Reggiana', 'Renate', 'Südtirol'],
+  ['Ancona', 'Arezzo', 'Carrarese', "L'Aquila", 'Lucchese', 'Lupa Roma', 'Maceratese', 'Pisa', 'Pistoiese',
+    'Pontedera', 'Prato', 'Rimini', 'Santarcangelo', 'Savona', 'Siena', 'SPAL', 'Teramo', 'Tuttocuoio'],
+  ['Akragas', 'Benevento', 'Casertana', 'Catania', 'Catanzaro', 'Cosenza', 'Fidelis Andria', 'Foggia', 'Ischia Isolaverde',
+    'Juve Stabia', 'Lecce', 'Lupa Castelli Romani', 'Martina', 'Matera', 'Melfi', 'Messina', 'Monopoli', 'Paganese'],
+];
+
+// Cuneo, Padova and Siena already have identities in the pyramid. Andria
+// BAT stays with its career history. Fidelis Andria is the new registration.
+export const lega2015Arrivals = ['Akragas', 'Fidelis Andria', 'Lupa Castelli Romani', 'Maceratese', 'Monopoli', 'Rimini'];

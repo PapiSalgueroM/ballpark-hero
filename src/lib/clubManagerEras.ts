@@ -1022,6 +1022,13 @@ function divisionSquad(era: string, seed: number, clubs: readonly string[], club
       const initials = String.fromCharCode(65 + code % 26) + '.' + String.fromCharCode(65 + (code >>> 8) % 26) + '.';
       return name.replace(' ', ' ' + initials + ' ');
     }
+    // A second given name keeps the new six-club intake distinct from
+    // prior players without moving anyone in the earlier name sequences.
+    if (country === 'italy' && intake === 2015) {
+      const middle = ['Carlo', 'Luca', 'Paolo', 'Andrea', 'Mario', 'Marco', 'Giovanni', 'Pietro']
+        .filter(n => !name.startsWith(n + ' '));
+      return name.replace(' ', ' ' + middle[hash32(source + '|' + token) % middle.length] + ' ');
+    }
     return name;
   };
   const opening = positions.map((p, index): ProjectedPlayer => {

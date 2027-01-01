@@ -1,5 +1,5 @@
 import { primaClubs } from '@/lib/clubManagerPrimaClubs';
-import { legaArrivals } from '@/lib/clubManagerLegaClubs';
+import { lega2015Arrivals, legaArrivals } from '@/lib/clubManagerLegaClubs';
 import { PlayerNation } from './PlayerNation';
 import { useMemo, useState } from 'react';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
@@ -92,7 +92,8 @@ export function CustomClubForm({ leagueName, leagueId, eraId, initialClub, initi
   );
 
   const nameError = useMemo(() => validateCustomClubName(name) ?? (eraId === 'era2010' && leagueId === 'seriea2010'
-    && [...primaClubs, ...legaArrivals].some(c => c.toLowerCase() === name.trim().toLowerCase()) ? 'That club is already in the Italian leagues.' : null), [name, eraId, leagueId]);
+    && [...primaClubs, ...legaArrivals, ...lega2015Arrivals].some(c => c.toLowerCase() === name.trim().toLowerCase())
+    ? 'That club is already in the Italian leagues.' : null), [name, eraId, leagueId]);
   const editingFounders = !empty && founderSlot !== null;
   /* The quality slider feeds the SAME preview the live board reads, so
      dragging it visibly moves the demand: a division-topping squad gets told

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { CAREER_RULES } from '@/hooks/useClubManager';
 import { loadCareer, playNextEntry, startCareer, trimCareer, type CareerState } from '@/lib/clubManager';
 import { entryDatesOf, joinClubNow, seasonDays, simToWeek } from '@/lib/clubManagerCalendar';
@@ -124,28 +124,43 @@ describe('January appointments in a 2010/11 Italian career', () => {
 
 describe('spring job changes', () => {
   const resume = italianCheckpoint(() => before(open(), '2011-04-19'));
-  it('keeps the Monday league match after Madrid plays Zaragoza', () => {
-    const madrid = move(resume(), 'Real Madrid');
-    expect(today(madrid)).toBe('2011-04-20');
-    const s = reload(step(before(madrid, '2011-04-30')))!;
-    expect(book(s)!.nights).toBe(11);
-    const back = move(s, 'Juventus');
-    expect(back.handover!.played).toBe(34);
-    expect(today(back)).toBe('2011-05-02');
+
+  // Each appointment rebuilds the club's season to date. Start the fixture
+  // checks after that real move, on the same stream and with its saved roster.
+  describe('April appointment in Madrid', () => {
+    let madrid: CareerState;
+    beforeEach(() => {
+      madrid = move(resume(), 'Real Madrid');
+    });
+
+    it('keeps the Monday league match after Madrid plays Zaragoza', () => {
+      expect(today(madrid)).toBe('2011-04-20');
+      const s = reload(step(before(madrid, '2011-04-30')))!;
+      expect(book(s)!.nights).toBe(11);
+      const back = move(s, 'Juventus');
+      expect(back.handover!.played).toBe(34);
+      expect(today(back)).toBe('2011-05-02');
+    });
   });
 
-  it('settles just one semifinal on 10 May, then the second before returning from Villarreal', () => {
-    const madrid = move(before(resume(), '2011-05-10'), 'Real Madrid');
-    const first = reload(step(madrid))!;
-    expect(book(first)!.nights).toBe(12);
-    expect(first.italianAwayCup!.bracket.filter(t => t.round === 'SF' && t.winner)).toHaveLength(1);
-    const s = reload(step(before(first, '2011-05-15')))!;
-    expect(book(s)!.nights).toBe(13);
-    // Valid goals and credits are still wrong when the second leg isn't due yet.
-    expect(reload({ ...first, italianAwayCup: s.italianAwayCup })).toBeNull();
-    expect(reload({ ...s, italianAwayCup: first.italianAwayCup })).toBeNull();
-    const back = move(s, 'Juventus');
-    expect(back.handover!.played).toBe(37);
-    expect(today(back)).toBe('2011-05-22');
+  describe('May appointment in Madrid', () => {
+    let madrid: CareerState;
+    beforeEach(() => {
+      madrid = move(before(resume(), '2011-05-10'), 'Real Madrid');
+    });
+
+    it('settles just one semifinal on 10 May, then the second before returning from Villarreal', () => {
+      const first = reload(step(madrid))!;
+      expect(book(first)!.nights).toBe(12);
+      expect(first.italianAwayCup!.bracket.filter(t => t.round === 'SF' && t.winner)).toHaveLength(1);
+      const s = reload(step(before(first, '2011-05-15')))!;
+      expect(book(s)!.nights).toBe(13);
+      // Valid goals and credits are still wrong when the second leg isn't due yet.
+      expect(reload({ ...first, italianAwayCup: s.italianAwayCup })).toBeNull();
+      expect(reload({ ...s, italianAwayCup: first.italianAwayCup })).toBeNull();
+      const back = move(s, 'Juventus');
+      expect(back.handover!.played).toBe(37);
+      expect(today(back)).toBe('2011-05-22');
+    });
   });
 });

@@ -21,6 +21,65 @@ At 21:07 UTC the rebuilt local candidate `index-8fk-IBPi.js` passed both 390 px 
 
 A separate read of the public pages at 21:07 UTC still fetched `index-Bka413Vt.js`. The test career finished fourth with 50 points against 59 for third and 61 for first. The comparison control was missing. All three Everton players showed 78 again. These were disposable examples based on the original reports. No original player save was supplied, no admin status was changed and no public API received the test data.
 
+### Italy in 2015/16, batch 418
+
+**Playing across the change** A linked 2010 Club Manager career uses the [new draw](../src/lib/clubManagerLegaPro.ts) when created with `italianLega2015`. This option follows a manager through a job change. Before 2015, neither this option nor the new qualifying clubs change who wins the three groups or their playoffs. Existing saves retain the rules they started with. No conversion is required.
+
+| Season played | Groups | League games per team | Promotion and relegation | Places from qualifying for the next season |
+| --- | --- | ---: | --- | --- |
+| 2014/15 | Three of 20 | 38 | Four up, nine down | Three of 18 |
+| 2015/16 | Three of 18 | 34 | Four up, nine down | 15 of 24 |
+| From 2016/17 in this simulation | Three of 20 | 38 | Four up, nine down | Nine of 18 |
+
+The [review](../src/components/club-manager/LegaProReview.tsx) explains who gets into each draw. In 2015/16 the team in 13th stays up, 14th plays 17th, 15th plays 16th and 18th goes down. On a level aggregate the higher league place decides survival. The three group winners go up. The next two finishers in each group and the two best fourth-place teams play for one place. The eight-team bracket uses single quarterfinals and two legs in the semifinals and final.
+
+**Real clubs and simulated results** In 2014/15, 47 clubs finish outside the four promotion and nine relegation places. Keep those 47 and four dropping from Serie B. For the last three spots in the smaller field, the 12 clubs outside the draw compete with Akragas, Fidelis Andria, Lupa Castelli Romani, Maceratese, Monopoli and Rimini. The other three historical arrivals, Cuneo, Padova and Siena, already have careers. Andria BAT and the club founded in August 2013 have separate records. Both can play in a save that keeps Andria BAT going. Each new squad has 24 simulated players.
+
+**League rules** Lega Pro [87/L](https://web.archive.org/web/20160305032111id_/http://www.lega-pro.com/com/1516-87L.pdf) lists the 54 clubs. [106/L](https://web.archive.org/web/20160412151622id_/http://www.lega-pro.com/com/1516-106L.pdf) requires both survival ties regardless of the points gap. [159/DIV](https://web.archive.org/web/20160508102243id_/http://www.lega-pro.com:80/com/1516-159DIV.pdf), pages 389 to 392, sets the bracket and ranking rules. Within a group, clubs level on points first compare head-to-head points and goal difference among all clubs in the tie. Next compare overall goal difference, goals scored, fewer goals conceded, wins, fewer losses, away wins and fewer home losses. Across groups start with points and skip the head-to-head step. In the simulation a complete tie goes to a seeded draw. The review gives the deciding figures. The earlier rules still apply to the separate qualifying table.
+
+**Sources and disagreements** The [historical record](../scripts/qa/fixtures/italy2010/lega-pro-2015.json) preserves the league circulars alongside the [Italian results](https://it.wikipedia.org/wiki/Lega_Pro_2015-2016), [English tables](https://en.wikipedia.org/wiki/2015%E2%80%9316_Lega_Pro), [RSSSF](https://www.rsssf.org/tablesi/ital2016.html) and club records. The [archive tests](../src/test/clubManagerLegaPro2015Archive.test.ts) reconstruct 918 results, 2,061 goals and 54 records including 16 point deductions. All 918 regular-season scores agree with 45 official league results notices, including the four disputed entries below. The first 31 rounds checked account for 837 results. Older league directories yielded notices 85/DIV, 156/DIV and 160/DIV for matchdays 14, 29 and 30. Together with the two postponed matches in 86/DIV they account for the remaining 81 scores. The archive links 61 official documents covering results, standings, rules and schedules. Cittadella, SPAL, Benevento and Pisa went up. No historical penalty or administrative decision is imposed on a save.
+
+All 22 postseason scores agree with the circulars. [171/DIV](https://web.archive.org/web/20160527081714id_/http://www.lega-pro.com:80/com/1516-171DIV.pdf) confirms all four quarterfinals on 15 May 2016. The return leg at Melfi ended 0-0. The results bulletin lists Martina first, contrary to the schedule and club records. [170/DIV](https://web.archive.org/web/20160527183523id_/http://www.lega-pro.com:80/com/1516-170DIV.pdf) places Melfi 15th and Martina 16th after the regular season. [191/DIV](https://web.archive.org/web/20160803221315id_/http://www.lega-pro.com:80/com/1516-191DIV.pdf) reverses those places after the playoff.
+
+| Match | Published score grid | Match calendar and club records |
+| --- | --- | --- |
+| Feralpisalò vs Padova | 1-3 | 1-1 |
+| Feralpisalò vs Pavia | 1-1 | 1-3 |
+| Pro Patria vs Renate | 1-3 | 0-1 |
+| Savona vs Rimini | 1-0 | 0-0 |
+
+**Board forecasts** A review used the club's old league to rank it against next year's opponents. The [summer forecast](../src/lib/clubManager.ts) now ranks the incoming field separately, without changing the current table, registrations or cached rankings. The first long run caught the Forlì discrepancy. Across two different 16-season careers, all 22 reviews where the manager stayed now quote the opening budget correctly. Each opening save matched its pre-fix counterpart, including players, fixtures and funds.
+
+| Club | Finish | Old forecast | Corrected forecast and actual opening |
+| --- | ---: | ---: | ---: |
+| Forlì | 11 | £26m | £24m |
+| Torino | 14 | £24m | £20m |
+| Sassuolo in the earlier edition | 12 | £26m | £20m |
+
+The [Cesena tests](../src/test/clubManagerItalianBudgetForecast.test.ts) follow relegation in two worlds. With the German league linked the board expects 20th, while in the Italy-only game it expects third. Both clubs receive the £20m minimum. The tests compare the board rankings as well as the money and check that forecasting leaves the career, active club cache and random draws alone.
+
+**Membership checks** In summer 2016 a damaged save could swap whole clubs between leagues while preserving every head count. At most three of the six new clubs can be in Serie B and none can be in Serie A that summer. The [regression](../src/test/clubManagerLegaPro2015.test.ts) reproduced the fourth promotion being accepted. It now rejects both illegal moves, accepts zero through three promotions and allows a second promotion the following summer.
+
+**Repeated simulation** Replay 512 seeds through three seasons, then reverse the club lists. All 2,267,136 games repeated across the two orderings. All 18 qualifiers reached the draw at least once. The 512 runs gave 511 different ordered groups of promoted clubs in 2015/16. On the career used for the browser check, Akragas, San Marino and Lupa Castelli Romani qualified. In the next summer Ancona on 59 points and Carpi on 56 made the playoff bracket ahead of Paganese on 55. Ischia Isolaverde won promotion through the playoffs.
+
+The additional ranking rules changed two decisions in the 512 runs. In [seed 42](../src/test/clubManagerLegaPro2015.test.ts), Taranto and Akragas tied on head-to-head results, 43 points and 38 goals for and 43 against. Taranto won 11 to Akragas’s 10 and finished 13th. Akragas had to face Melfi in the survival playoff. In seed 159, Barletta and Spezia finished second in their groups on 56 points and identical 45-35 goal records. Barletta won 16 to Spezia’s 15 and took the higher seed. The number of ties decided by penalties across the runs rose from 1,277 to 1,278. These are simulated results.
+
+**Save continuity** The new [16-season replay](../scripts/qa/clubManagerLegaPro.mjs) starts with £83m, an empty squad and 15 purchases. The manager moves to Atalanta, Triestina, Grosseto, Forlì and Torino. It checks 6,236 Serie B results, 13,458 third-tier league games, 120 promotion and 144 survival games, 3,918 qualifying matches and 240 cup ties. It rejects 211 damaged copies. The largest save has 246,941 characters.
+
+On the first comparison the fourth reload differed in the IDs of three academy prospects. The independent capture closed a file after each season opener, review and third-tier results sheet. The file wrapper read the draft's simulated clock once per close. The first two file closes accounted for the two-millisecond difference. Advancing that same clock at each checkpoint without writing files reproduced all 49 original save hashes and the full `3dc7e7c27554bc0e4db545b97ff7e675fc0e2faedd84d82d522df393e22f2a7d` digest. No field was excluded or reference replaced.
+
+**Effect of the corrected tiebreak** The original capture was taken before finding 159/DIV. In this simulated career Savoia and Ancona each won a head-to-head game by two goals. Both had 59 points, 51 goals for and 35 against, 17 wins, 8 draws, 9 losses and 7 away wins. Savoia lost three home games to Ancona’s four. Savoia now finishes third and Ancona fourth. They swap the fifth and seventh seeds. Ischia Isolaverde still wins the playoff. Both clubs stay in the division.
+
+Only reloads 19 to 21 differ. In the next season's membership list the two clubs swap array positions 15 and 16. Every other field stays identical. Reload 22 matches again. The career check reconstructs the previous order from the same results for the original digest above. The additional check covers the 49 unmodified current saves and their complete `a03dc378c6a47e50e6613d48ea2df929925d8f5ae45ed14813866224bf8701f6` digest. The browser check uses the same original review save and checks the updated positions before and after rollover.
+
+**Local checks** Both Italian workflow commands passed locally, including 72 tests in nine files and 84 career seasons. The broader soccer run passed 3,163 tests in 262 files in one process with two workers. The 25 changed inputs to the build and checks were identical before and after the run. Four timeouts had combined months of preparation or an entire appointment with the actual match checks. Setup now plays each preceding week or makes the initial appointment before the match test. All 161 assertions in the three affected files remain in order. No deadline or historical comparison was removed.
+
+Chromium and WebKit completed 16 career journeys at 320, 390 and 1,080 pixels. They checked 17,052 league and qualifying scores, the playoff legs, three job changes per browser and the next save. Four more checks compared the new and previous tiebreak explanations. Both browsers showed Savoia's three home defeats against Ancona’s four. Six checks compared the three summer quotes with the next budgets after reload. The 17 local checks for original reports passed, including the empty club and right wing at 320, 390 and 1,366 pixels.
+
+On one Chromium run at 320 pixels, the club picker appeared instead of the resume tile. The first test did not record whether a save reached that browser. A fresh context opened the same 204,240-character save on 12 consecutive visits. Both full browser runs now check the stored data before the app loads. The cause of that one miss remains unconfirmed. Keep the same save and viewport for the next published check.
+
+**Limits** Serie B is still the lowest playable league. Third-tier clubs do not enter the Coppa Italia in this save. Squads, qualifying and replacements for missing regional clubs are simulated. The real 2016/17 promotion bracket had 28 teams. The game still uses the earlier eight-team format after 2015/16 and says so. These results remain Partial under the sport and manager gates. They do not establish a published fix.
+
 ### Italy’s 2014/15 merger, batch 417
 
 **What changes in a new save** In a linked Club Manager 2010 start, finish 2013/14 and open the Serie B review. The new [season report](../src/components/club-manager/LegaProReview.tsx) shows the final table in each group, every team's home and away scores, the race between the three fourth-place teams, playoff seeds, ties and qualifying results. The [simulation](../src/lib/clubManagerLegaPro.ts) uses this career's results. The [historical ledger](../scripts/qa/fixtures/italy2010/lega-pro-2014.json) is test data only.

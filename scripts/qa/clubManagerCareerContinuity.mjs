@@ -6,7 +6,8 @@
 // Add --italian-cup-seasons for single matches in 2011/12 through 2025/26.
 // Add --italian-survival for four relegation spots and playable job changes.
 // Add --italian-groups to play all three Prima Divisione seasons and the subsequent Serie B changes.
-// Add --italian-lega for the 2014 reform and 12 seasons of the new three-group draw.
+// Add --italian-lega for the 2014 reform and 12 seasons of the original three-group draw.
+// Add --italian-contraction for the 54-club season and the return to 60 clubs.
 // Add --italian-academy to compare the new 16-season intake after previous careers and in a new session.
 // Add --italian-prima for the 2011/12 two-group promotion draw and its follow-up.
 // Add --italian-returns for two-legged semifinals in new 2010 careers.
@@ -117,7 +118,7 @@ globalThis.localStorage = {
 };
 const harness = {
   stdin: { resolveDir: process.cwd(), contents: `
-    ${['--rehire-seasons', '--founder-twelve', '--spanish-founders', '--spanish-appointments', '--spanish-arrivals', '--italian-arrivals', '--italian-live', '--italian-legs', '--italian-dates', '--italian-field', '--italian-windows', '--italian-evenings', '--italian-founder', '--italian-pyramid', '--italian-playoffs', '--italian-sizes', '--italian-survival', '--italian-prima', '--italian-academy', '--italian-groups', '--italian-lega', '--italian-returns', '--italian-cup-seasons', '--italian-knockout', '--linked-dates', '--spanish-dates', '--italian-fixtures', '--spanish-fixtures', '--foreign-fixtures', '--edition-fixtures', '--direct-fixtures', '--founder-depth', '--promoted-board'].some(flag => process.argv.includes(flag)) ? "export { CAREER_RULES } from './src/hooks/useClubManager';" : ''}
+    ${['--rehire-seasons', '--founder-twelve', '--spanish-founders', '--spanish-appointments', '--spanish-arrivals', '--italian-arrivals', '--italian-live', '--italian-legs', '--italian-dates', '--italian-field', '--italian-windows', '--italian-evenings', '--italian-founder', '--italian-pyramid', '--italian-playoffs', '--italian-sizes', '--italian-survival', '--italian-prima', '--italian-academy', '--italian-groups', '--italian-lega', '--italian-contraction', '--italian-returns', '--italian-cup-seasons', '--italian-knockout', '--linked-dates', '--spanish-dates', '--italian-fixtures', '--spanish-fixtures', '--foreign-fixtures', '--edition-fixtures', '--direct-fixtures', '--founder-depth', '--promoted-board'].some(flag => process.argv.includes(flag)) ? "export { CAREER_RULES } from './src/hooks/useClubManager';" : ''}
     export { premierRunIn } from './src/lib/clubManagerRunIn';
     export { clubManagerSeasonReport } from './src/lib/clubManagerSeasonReport';
     export { summerFinanceQuote } from './src/lib/clubManagerSummerForecast';
@@ -140,6 +141,8 @@ const harness = {
     export { bookRows, bookFits } from './src/lib/clubManagerLeagueBook';
     export { germanOfferRecord } from './src/lib/clubManagerGermanAppointment';
     export { italianChanges, legaStrengths } from './src/lib/clubManagerItalianPyramid';
+    export { sortItalianGroup } from './src/lib/clubManagerItalianMovement';
+    export { legaExchange } from './src/lib/clubManagerLegaPro';
     export { italianLoanReturns2010 } from './src/lib/clubManagerItalianRoster';
     export { germanExchange } from './src/lib/clubManagerGermanMovement';
     export { boardMeter } from './src/lib/clubManagerMeters';
@@ -164,6 +167,7 @@ async function loadGame(alias = {}, instance = '') {
 // inputs predate the merger. Reopen every saved state without edits.
 function beforeLega(engine) {
   const rules = { ...engine.CAREER_RULES };
+  delete rules.italianLega2015;
   delete rules.italianLega2014;
   return rules;
 }
@@ -1108,7 +1112,15 @@ try {
   if (process.argv.includes('--italian-lega')) {
     const { checkItalianLega } = await import('./clubManagerLegaPro.mjs');
     const fresh = await loadGame({}, '#italian-lega');
-    checkItalianLega({ game: fresh, storage, checkTable, hash,
+    const rules = { ...fresh.CAREER_RULES };
+    delete rules.italianLega2015;
+    checkItalianLega({ game: { ...fresh, CAREER_RULES: rules }, storage, checkTable, hash,
+      reopen: (state, record) => reopen(state, record, fresh.cm) });
+  }
+  if (process.argv.includes('--italian-contraction')) {
+    const { checkItalianLega } = await import('./clubManagerLegaPro.mjs');
+    const fresh = await loadGame({}, '#italian-contraction');
+    checkItalianLega({ game: fresh, storage, checkTable, hash, contraction: true,
       reopen: (state, record) => reopen(state, record, fresh.cm) });
   }
   if (process.argv.includes('--italian-returns')) {

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { lega2015Edge } from '@/lib/clubManagerLegaPro';
 import { primaTiebreak, type PrimaReport, type PrimaTable } from '@/lib/clubManagerPrimaDivisione';
 import { ItalianPlayoffTies } from './SerieBPlayoffReview';
 
@@ -29,14 +30,21 @@ export function GroupScores({ group, label }: { group: PrimaTable; label: string
   </details>;
 }
 
-export function GroupDecider({ group, place, title }: { group: PrimaTable; place: number; title?: string }) {
+export function GroupDecider({ group, place, title, rules2015 }: {
+  group: PrimaTable; place: number; title?: string; rules2015?: boolean;
+}) {
   const edge = primaTiebreak(group, place);
   if (!edge) return null;
-  const { higher, lower, reason, count, values } = edge;
+  const { higher, lower, count } = edge;
+  // The 18-club qualifying table uses the earlier rules too. Only the
+  // three Lega Pro groups can go beyond goals scored before drawing lots.
+  const further = rules2015 && group.table.length === 18 && edge.reason === 'drawing lots'
+    ? lega2015Edge(group.table[place - 1], group.table[place], [group.results]) : null;
+  const { reason, values } = further ?? edge;
   const label = place === 1 ? 'First place' : place === group.table.length - 5 ? 'Last safe spot'
     : place === group.table.length - 1 ? 'Last survival playoff spot' : 'Last playoff spot';
   return <p className="mt-2 text-xs">
-    <strong>{title ?? label}</strong> · {higher} finish ahead of {lower} on {reason}
+    <strong>{title ?? label}</strong> · {higher} finish ahead of {lower} {reason.startsWith('fewer ') ? 'with' : 'on'} {reason}
     {values && ' (' + values.join(' to ') + ')'}.
     {count > 2 && ' All ' + count + ' teams level on points count in the head-to-head table.'}
   </p>;

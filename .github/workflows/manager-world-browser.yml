@@ -25,6 +25,7 @@ on:
       - src/components/club-manager/PrimaDivisioneReview.tsx
       - src/components/club-manager/LegaProReview.tsx
       - src/test/clubManagerPrima*.test.tsx
+      - src/test/clubManagerItalianBudgetForecast.test.ts
       - src/test/clubManagerLega*.test.*
 permissions:
   contents: read
@@ -55,9 +56,12 @@ jobs:
           NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node node_modules/vitest/vitest.mjs run \
             src/test/clubManagerPrimaDivisione.test.tsx src/test/clubManagerPrimaSeasons.test.tsx \
             src/test/clubManagerLegaPro.test.ts src/test/clubManagerLegaProArchive.test.ts \
+            src/test/clubManagerLegaPro2015.test.ts src/test/clubManagerLegaPro2015Archive.test.ts \
+            src/test/clubManagerLegaPro2015Review.test.tsx \
+            src/test/clubManagerItalianBudgetForecast.test.ts \
             src/test/clubManagerLegaProReview.test.tsx --maxWorkers=1 --minWorkers=1
-      - name: Play the original career and the 2014 merger through 2025/26
-        run: NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/qa/clubManagerCareerContinuity.mjs --italian-groups --italian-lega
+      - name: Play the original career, merger and 54-club season through 2025/26
+        run: NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/qa/clubManagerCareerContinuity.mjs --italian-groups --italian-lega --italian-contraction
 
   verify:
     runs-on: ubuntu-24.04

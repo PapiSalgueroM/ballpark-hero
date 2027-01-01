@@ -92,17 +92,25 @@ describe('Spanish league results before the January deadline', () => {
     });
   });
 
-  it('preserves all 209 scores and goal credits across a transfer to Italy and back', () => {
-    const away = switchClub(madrid(), 'Juventus');
-    const field = away.world!.laliga2010;
-    expect(bookFits(field.recordedBook!, field.table)).toBe(true);
-    const back = switchClub(away, 'Valencia');
-    expect(back.handover!.played).toBe(20);
-    expect(back.transferWindow).toBe('january');
-    expect(scores(back)[deadline]).toBeUndefined();
-    const closed = reload(step(away))!;
-    expect(scores(closed)[deadline]).toBeDefined();
-    expect(switchClub(closed, 'Real Madrid').transferWindow).toBeNull();
+  describe('Juventus appointment', () => {
+    // Reconstruct the Italian league and validate the initial handover
+    // before testing the two returns on the same seeded career.
+    let away: CareerState;
+    beforeEach(() => {
+      away = switchClub(madrid(), 'Juventus');
+    });
+
+    it('preserves all 209 scores and goal credits across a transfer to Italy and back', () => {
+      const field = away.world!.laliga2010;
+      expect(bookFits(field.recordedBook!, field.table)).toBe(true);
+      const back = switchClub(away, 'Valencia');
+      expect(back.handover!.played).toBe(20);
+      expect(back.transferWindow).toBe('january');
+      expect(scores(back)[deadline]).toBeUndefined();
+      const closed = reload(step(away))!;
+      expect(scores(closed)[deadline]).toBeDefined();
+      expect(switchClub(closed, 'Real Madrid').transferWindow).toBeNull();
+    });
   });
 
   it('rejects a full Monday table on Sunday and a missing result after the close', () => {

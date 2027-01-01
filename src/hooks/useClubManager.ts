@@ -122,6 +122,7 @@ export const CAREER_RULES = {
   italianPrima2011: 1,
   italianPrima2012: 1,
   italianLega2014: 1,
+  italianLega2015: 1,
   spanishFixtureDates: 1,
   foreignFixtureDates: 1,
   editionFixtureDates: 1,

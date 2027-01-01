@@ -1,8 +1,9 @@
-import type { LegaReport } from '@/lib/clubManagerLegaPro';
+import { lega2015Edge, type LegaReport } from '@/lib/clubManagerLegaPro';
+import { lega2015Arrivals } from '@/lib/clubManagerLegaClubs';
 import { GroupDecider, GroupScores, GroupTable, QualifyingTable } from './PrimaDivisioneReview';
 import { ItalianPlayoffTies } from './SerieBPlayoffReview';
 
-function FourthPlaceRace({ report }: { report: LegaReport }) {
+function FourthPlaceRace({ report, rules2015 }: { report: LegaReport; rules2015: boolean }) {
   // The bracket already settled any draw. Never sort equal sides by name or
   // rerun that draw just because the player opens the season review.
   const fourths = report.groups.map(({ table }) => table[3]);
@@ -10,7 +11,9 @@ function FourthPlaceRace({ report }: { report: LegaReport }) {
   const rows = [...order.map(c => fourths.find(r => r.club === c)!), ...fourths.filter(r => !order.includes(r.club))];
   const [, through, missed] = rows;
   const gd = (r: typeof through) => r.gf - r.ga;
-  const reason = through.pts !== missed.pts ? 'points'
+  const edge = rules2015 ? lega2015Edge(through, missed, report.groups.map(g => g.results)) : null;
+  const reason = rules2015 ? edge?.reason
+    : through.pts !== missed.pts ? 'points'
     : gd(through) !== gd(missed) ? 'goal difference'
     : through.gf !== missed.gf ? 'goals scored' : null;
   return <section aria-label="Fourth-place race" className="space-y-2">
@@ -26,22 +29,32 @@ function FourthPlaceRace({ report }: { report: LegaReport }) {
         <td className="pl-2 font-semibold">{r.pts}</td>
       </tr>)}</tbody>
     </table>
-    <p>{reason ? <>{through.club} edged out {missed.club} on {reason}.</>
+    <p>{reason ? <>{through.club} edged out {missed.club} {reason.startsWith('fewer ') ? 'with' : 'on'} {reason}
+      {edge && ' (' + edge.values.join(' to ') + ')'}.</>
       : <>They drew lots. {through.club} took the last spot ahead of {missed.club}.</>}</p>
-    <p className="text-muted-foreground">Points come first, then goal difference. This save breaks any remaining tie on goals scored, then by drawing lots.</p>
+    <p className="text-muted-foreground">{rules2015
+      ? 'Across groups, points come first, then goal difference, goals scored and fewer goals conceded. Still level? Check wins, fewer losses, away wins and fewer home losses, in that order. Drawing lots is the last resort.'
+      : 'Points come first, then goal difference. This save breaks any remaining tie on goals scored, then by drawing lots.'}</p>
   </section>;
 }
 
 export function LegaProReview({ report }: { report: LegaReport }) {
   const { year, groups, promotion, promoted, entries, intake } = report;
+  const size = groups[0].table.length;
+  const rules2015 = !!report.contraction && year === 2015 && size === 18;
+  const newcomers = report.contraction && year === 2014 ? lega2015Arrivals.filter(club =>
+    intake.table.some(row => row.club === club)) : [];
   return <section aria-label="Lega Pro" className="min-w-0 space-y-3 border-t border-border pt-3 text-xs leading-relaxed [overflow-wrap:anywhere]">
     <h5 className="text-sm font-semibold">Lega Pro · {year}/{String(year + 1).slice(-2)}</h5>
-    {year > 2014 && <p className="text-muted-foreground">This save keeps the 2014/15 format for later seasons.</p>}
-    <p>Three groups of 20 play home and away. The winners go straight up. Second and third join the two best fourth-place teams in the playoffs.</p>
+    {year > 2014 && !report.contraction && <p className="text-muted-foreground">This save keeps the 2014/15 format for later seasons.</p>}
+    {year > 2015 && report.contraction && <p className="text-muted-foreground">From 2016/17, this save simulates Lega Pro using the 2014/15 format.</p>}
+    <p>Three groups of {size} play home and away.{size === 18 && ' That’s 34 games each.'} The winners go straight up. Second and third join the two best fourth-place teams in the playoffs.</p>
+    {rules2015 && <p className="text-muted-foreground">Level on points in the same group? Head-to-head points and then head-to-head goal difference come before the full-season stats.</p>}
     {groups.map((group, i) => {
       const name = 'Group ' + 'ABC'[i];
       const { table, survival } = group;
       const qualified = table.filter(r => promotion.seeds.includes(r.club));
+      const safe = table.length - 5, lastPlayoff = table.length - 1;
       return <details key={name} className="group space-y-2 rounded-xl bg-muted/40 px-3">
         <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 py-2">
           <span className="min-w-0">
@@ -50,23 +63,26 @@ export function LegaProReview({ report }: { report: LegaReport }) {
           </span>
           <span aria-hidden className="text-lg text-primary group-open:rotate-45">+</span>
         </summary>
-        <GroupTable group={group} label={name + ' final table'} promoted={promoted} lines={[1, 1 + qualified.length, 15, 19]} />
-        <GroupDecider group={group} place={1} />
-        <GroupDecider group={group} place={3} title="Last guaranteed playoff spot" />
-        <GroupDecider group={group} place={4} title="Fourth place" />
-        <GroupDecider group={group} place={15} />
-        <GroupDecider group={group} place={19} />
+        <GroupTable group={group} label={name + ' final table'} promoted={promoted} lines={[1, 1 + qualified.length, safe, lastPlayoff]} />
+        <GroupDecider group={group} place={1} rules2015={rules2015} />
+        <GroupDecider group={group} place={3} title="Last guaranteed playoff spot" rules2015={rules2015} />
+        <GroupDecider group={group} place={4} title="Fourth place" rules2015={rules2015} />
+        <GroupDecider group={group} place={safe} rules2015={rules2015} />
+        <GroupDecider group={group} place={lastPlayoff} rules2015={rules2015} />
         <GroupScores group={group} label={name} />
         <section aria-label={name + ' survival'} className="space-y-2 pb-3">
           <h6 className="font-bold">Who stayed up?</h6>
-          <p>{survival.out[0]} finished last and go down. The four teams above them play two legs.
+          <p>{survival.out[0]} finished last and go down. {size === 18
+            ? '14th play 17th and 15th play 16th over two legs.'
+            : 'The four teams above them play two legs.'}
+            {' '}
             If the total is level, the higher league finish wins.</p>
           <ItalianPlayoffTies ties={survival.ties} />
           <p><strong>Down after the playoffs</strong> · {survival.out.slice(1).join(', ')}</p>
         </section>
       </details>;
     })}
-    <FourthPlaceRace report={report} />
+    <FourthPlaceRace report={report} rules2015={rules2015} />
     <section aria-label="Promotion playoffs">
       <details className="rounded-xl bg-muted/40 px-3">
         <summary className="min-h-11 cursor-pointer py-3 font-semibold">Promotion playoffs · {promotion.winner} go up</summary>
@@ -81,7 +97,11 @@ export function LegaProReview({ report }: { report: LegaReport }) {
     </section>
     <section aria-label="Next Lega Pro draw" className="space-y-2 border-t border-border pt-3">
       <h6 className="font-semibold">Next season</h6>
-      <p>Four teams come down from Serie B. Nine clubs earned a spot from below.</p>
+      {report.contraction ? <>
+        <p>{year === 2014 ? 'Lega Pro drops to 54 clubs in 2015/16. ' : year === 2015 ? 'Lega Pro returns to 60 clubs in 2016/17. ' : ''}
+          Four teams come down from Serie B. The top {intake.places} of {intake.table.length} qualify from below.</p>
+        {newcomers.length > 0 && <p><strong>New to qualifying</strong> · {newcomers.join(', ')}</p>}
+      </> : <p>Four teams come down from Serie B. Nine clubs earned a spot from below.</p>}
       <p><strong>Joining from below</strong> · {entries.join(', ')}</p>
       <QualifyingTable intake={intake} />
       <p className="text-muted-foreground">Lega Pro is simulated. Its clubs miss the Coppa Italia in this save. Clubs on the Serie B waiting list sit out this draw.</p>

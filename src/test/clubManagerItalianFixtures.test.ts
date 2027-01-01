@@ -146,17 +146,25 @@ it.each([
   }
 });
 
-it('shows Inter vs Cesena and both cup games on the same day and settles them once', () => {
-  const s = before(open('Inter Milan'), '2011-01-19');
-  const day = seasonDays(s).entryDays.get(20110119)!;
-  expect(day).toMatchObject({ kind: 'match', opponent: 'Cesena', isToday: true });
-  expect(day.cupGames).toHaveLength(2);
-  const half = reload(playNextEntry(s).state)!;
-  expect(half.domesticCupScorers).toEqual(s.domesticCupScorers);
-  const next = reload(resumeMatch(half, true).state)!;
-  expect(next.domesticCupScorers!.nights).toBe(s.domesticCupScorers!.nights + 1);
-  expect(next.books!.season.weeks).toBe(s.books!.season.weeks + 1);
-  expect(scores(next)['Inter Milan|Cesena']).toBeDefined();
+describe('Inter on 19 January 2011', () => {
+  // Play every preceding week on the seeded stream. Keep the live state
+  // and draw position intact so the first reload is still at halftime.
+  let s: CareerState;
+  beforeEach(() => {
+    s = before(open('Inter Milan'), '2011-01-19');
+  });
+
+  it('shows Inter vs Cesena and both cup games on the same day and settles them once', () => {
+    const day = seasonDays(s).entryDays.get(20110119)!;
+    expect(day).toMatchObject({ kind: 'match', opponent: 'Cesena', isToday: true });
+    expect(day.cupGames).toHaveLength(2);
+    const half = reload(playNextEntry(s).state)!;
+    expect(half.domesticCupScorers).toEqual(s.domesticCupScorers);
+    const next = reload(resumeMatch(half, true).state)!;
+    expect(next.domesticCupScorers!.nights).toBe(s.domesticCupScorers!.nights + 1);
+    expect(next.books!.season.weeks).toBe(s.books!.season.weeks + 1);
+    expect(scores(next)['Inter Milan|Cesena']).toBeDefined();
+  });
 });
 
 const previousCalendar = italianCheckpoint(() => {

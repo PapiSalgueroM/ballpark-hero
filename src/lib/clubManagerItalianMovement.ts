@@ -1,6 +1,6 @@
 import { keyedRng } from './keyedRng';
 import { shuffled } from './keyedShuffle';
-import { sortedTable } from './clubManager';
+import { sortedTable, type TableRow } from './clubManager';
 import { completeLeagueFinish, type LeagueFinish } from './clubManagerLeagueFinish';
 
 // Italian second division, 2010-11 only. Do not carry the old six-team
@@ -38,12 +38,20 @@ function order(field: LeagueFinish, size: number, cutoffs: number[], archived = 
   const check = archived ? { ...field, table: field.table.map(r => r?.club === penalised
     ? { ...r, pts: r.pts + (size === 20 ? 3 : 6) } : r) } : field;
   if (!completeLeagueFinish(check, size)) return null;
+  return orderItalianRows(field, cutoffs, archived ? undefined : seed);
+}
+
+// Call only after checking the ledger. Published tables may include
+// deductions, so resolve tied places using the points supplied by the caller.
+export function orderItalianRows(field: Pick<LeagueFinish, 'table' | 'results'>, cutoffs: number[],
+  seed?: number, extra?: (a: TableRow, b: TableRow) => number) {
+  const size = field.table.length;
   const rows = sortedTable(field.table.map(({ club, w, d, l, gf, ga, pts }) =>
     ({ club, w, d, l, gf, ga, pts })), { rule: 'h2h', pairs: field.results });
-  // After head-to-head points and GD, overall GD and goals, the
-  // last sporting test is a draw. Never settle a berth alphabetically.
+  // Apply season-specific tests only after head-to-head points and GD,
+  // overall GD and goals. Never settle a berth alphabetically.
   // An archive cannot invent a draw and old callers have no draw seed.
-  const canDraw = !archived && seed !== undefined && Number.isInteger(seed) && seed >= 0 && seed <= 0xffffffff;
+  const canDraw = seed !== undefined && Number.isInteger(seed) && seed >= 0 && seed <= 0xffffffff;
   const mini = (club: string, points: number) => {
     let pts = 0, gd = 0;
     for (const other of rows) {
@@ -72,7 +80,9 @@ function order(field: LeagueFinish, size: number, cutoffs: number[], archived = 
       if (canDraw) {
         const tied = rows.slice(i, end).sort((x, y) => x.club < y.club ? -1 : 1);
         const key = JSON.stringify(['italian-lots-2010', seed, size, tied.map(r => r.club)]);
-        rows.splice(i, end - i, ...shuffled(tied, keyedRng(key)));
+        const drawn = shuffled(tied, keyedRng(key));
+        // Stable sorting preserves the draw only for clubs that are still tied.
+        rows.splice(i, end - i, ...(extra ? drawn.sort(extra) : drawn));
       } else if (cutoffs.some(c => i < c && c < end)) return null;
     }
     i = end;
@@ -89,7 +99,7 @@ export function italianPrimaOrder(field: LeagueFinish, seed: number, year = 2011
 }
 
 export function sortItalianGroup(field: LeagueFinish, size: number, seed: number) {
-  if (![7, 12, 16, 17, 18, 20].includes(size)) return null;
+  if (![7, 12, 16, 17, 18, 20, 24].includes(size)) return null;
   return order(field, size, Array.from({ length: size - 1 }, (_, i) => i + 1), false, seed);
 }
 

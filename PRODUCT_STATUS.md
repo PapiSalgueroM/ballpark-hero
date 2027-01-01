@@ -27,9 +27,11 @@ Run `python3 scripts/sportStatus.py --check` each batch. The [count](scripts/spo
 
 Verified requires all eleven section 34.6 checks, including release evidence for the actual report. Soccer must also meet chapter 19 and sections 34.2 through 34.4. Basketball needs chapter 22 and X035 through X041. Pro football needs chapter 20 and X042 through X049. College football needs chapter 21 and X050 through X053.
 
-**Next action** Inspect all 38 workflows and every job on the new #1255 head, including the added Italian career tests. Recheck all 39 workflows on #1256. Compare against the [1 January inventory](docs/HOSTED-CI-2dcff9db1.md) and trace any failure before changing soccer again. Once both heads pass, continue Club Manager 19.6 and 34.4 with the 2015/16 Lega Pro contraction. Reconstruct 918 regular games and 22 playoff games for three groups of 18. Reconcile the historical admissions with 47 sporting survivors, four clubs from Serie B and three open places in a linked save. Test the change in field size with the 2014/15 saves, preserve earlier draws and keep the Serie B waiting list separate. Continue the budget, age and role checks, historical rosters and loans, cross-border cups, Spanish reserves, stadium income, live leagues, cup playback, long careers and published retests.
+**Next action** Check both PR heads after this batch. Compare every workflow and job against the [03:15 UTC inventory](docs/HOSTED-CI-ef60463fb.md), including all three Italian career editions. Investigate any failed step before advancing soccer. Then continue Club Manager 19.6 and 34.4 with the 2016/17 Lega Pro playoff changes. Reconstruct the three groups of 20, 1,140 league games, 28-team playoff, cup berth and survival ties. Use separate sporting and published tables. Preserve the 2014/15 and 2015/16 saves and compare settled funding after each league change. Continue the age and role checks, historical rosters and loans, cross-border cups, Spanish reserves, stadium income, live leagues, cup playback, long careers and published retests.
 
 ## Hosted CI repair
+
+At 03:15 UTC on 1 January, [both PR heads](docs/HOSTED-CI-ef60463fb.md) passed 77 workflows and 100 jobs. All 800 previous steps on #1255 at `ef60463fb` kept the same outcomes. The extra Italian career job passed nine steps. The [unchanged US career comparison](docs/US-CAREER-REPLAY.md) passed. The exact #1255 commit also passed all 3,082 local tests in 255 files. These results precede batch 418.
 
 At 00:40 UTC on 1 January, [both PR heads](docs/HOSTED-CI-2dcff9db1.md) passed 77 workflows and 99 jobs. PR #1255 at `2dcff9db1` passed 38 workflows and 49 jobs, including all 13 display cases, 43 comparisons and 28 deliberately broken examples. PR #1256 at `18269c180` passed 39 workflows and 50 jobs. The [earlier inventory][b7] and [US replay investigation][b15] preserve the original comparisons. Recheck both heads after pushing the soccer changes below.
 
@@ -40,6 +42,16 @@ Checked the pull request refs and workflow lists again at 17:04 UTC on 31 Decemb
 ### Latest local checks
 
 Batches 231 through 281 each closed with the same Verified / Partial / Review / Missing counts, 0 / 172 / 651 / 0 for soccer, 0 / 11 / 789 / 0 for basketball, 0 / 11 / 798 / 0 for pro football and 0 / 9 / 744 / 0 for college football. No push, release or migration in these batches.
+
+#### 1 January, batch 418, Italy in 2015/16 and summer funding
+
+In [the linked Italian career](docs/SOCCER-ACCEPTANCE.md#italy-in-201516-batch-418), three groups of 20 shrink to 18 clubs each, then expand again. Earlier saves keep their rules. The historical check covers 918 league games, all 54 places and 22 playoff games. The league circulars confirm four disputed scores and add tiebreakers for clubs still level on goals scored. The review shows which figures decided the outcome. Replaying the earlier ranking reproduces all 49 original saves. The corrected ranking swaps Savoia and Ancona in three saves, with all other data unchanged. The new and earlier comparisons are both retained.
+
+The 16-season test caught Forlì being promised £26m before receiving £24m. A second comparison found the same issue at Torino and Sassuolo. The forecast now uses the incoming clubs for the board ranking. All 22 forecasts for managers staying at their clubs match the actual budgets. The 22 opening saves stayed byte-identical. Historical third-tier rosters, the later playoff system and published player checks remain open.
+
+All 3,163 local checks in the 262-file soccer suite passed together. Four fixture tests first hit five seconds under load. Separating the opening weeks and first appointments from the match checks preserved all 161 assertions, their order and the deadlines. The Italian workflow commands passed 72 tests and 84 seasons. All 17 local player-report checks passed. A 320-pixel resume miss remains under observation after 12 successful launches and both full browser runs.
+
+Verified / Partial / Review / Missing remain 0 / 218 / 605 / 0 for soccer, 0 / 11 / 789 / 0 for basketball, 0 / 11 / 798 / 0 for pro football and 0 / 9 / 744 / 0 for college football. No release, migration or live report change.
 
 #### 1 January, batch 417, Italy’s 2014/15 promotion and survival playoffs
 
