@@ -319,8 +319,11 @@ export const SOCCER: SeasonSport<SeasonRecord, SoccerSeasonCtx> = {
     const room = Math.min(severe ? M : M - block, M - fixedMissed);
     const want = Math.min(row.leagueApps ?? annual.apps, room, annual.apps);
     const played = Math.min(Math.max(want, fixedPlayed), room, annual.apps);
-    const suspended = Math.min(row.suspensionMatches ?? 0, Math.max(0, M - played - (severe ? 0 : block)));
-    return { played, block, severe, ...(suspended > 0 ? { suspended } : {}) };
+    // A one-click season can serve a dismissal carried over from a played
+    // league. Played seasons show their own exact fixture records instead.
+    const opener = row.playedLeague === undefined && row.leagueSuspensions === 1 ? 1 : 0;
+    const suspended = Math.min((row.suspensionMatches ?? 0) + opener, Math.max(0, M - played - (severe ? 0 : block)));
+    return { played, block, severe, ...(suspended > 0 ? { suspended, ...(opener && { openingBan: true as const }) } : {}) };
   },
   totals: (row, ctx): StatTotal[] => {
     const annual = careerOpeningAnnualStats(row);

@@ -17,6 +17,20 @@ on:
       - src/lib/soccerEuropeanQualifying.ts
       - src/components/soccer-career/OpeningCupShootout.tsx
       - src/test/soccerCareerQualifyingShootout.test.tsx
+      - src/lib/soccerCareerSpanishDiscipline.ts
+      - src/lib/soccerCareerPlayedLeague.ts
+      - src/lib/soccerCareerLiveMatch.ts
+      - src/lib/soccerCareerSeasonHistory.ts
+      - src/lib/season/soccer.ts
+      - src/lib/season/core.ts
+      - src/lib/soccerCareerPress.ts
+      - src/test/soccerCareerSpanishPromises.test.ts
+      - src/components/soccer-career/PersonalBookings.tsx
+      - src/components/soccer-career/LiveLeagueMatch.tsx
+      - src/components/soccer-career/PlayedLeagueSeason.tsx
+      - src/test/soccerCareerSpanishDiscipline.test.ts
+      - src/test/soccerCareerSpanishBookings.test.tsx
+      - scripts/qa/soccerCareerSpanish*.mjs
       - src/test/soccerCareerFrenchEntry.test.ts
       - scripts/qa/soccerCareerFrenchReplays.mjs
       - src/components/soccer-career/SoccerSeasonCentre.tsx
@@ -97,6 +111,13 @@ jobs:
           node node_modules/vitest/vitest.mjs run src/test/soccerCareerQualifyingShootout.test.tsx src/test/soccerCareerFrenchEntry.test.ts src/test/soccerCareerCupPlayback.test.tsx --maxWorkers=1 --minWorkers=1
           node scripts/qa/soccerCareerFrenchReplays.mjs --fourth
           node scripts/qa/soccerCareerFrenchReplays.mjs
+      - name: Check Spanish bookings, suspension service and save continuity
+        if: ${{ !cancelled() }}
+        run: |
+          export NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs"
+          node node_modules/vitest/vitest.mjs run src/test/soccerCareerSpanishDiscipline.test.ts src/test/soccerCareerSpanishBookings.test.tsx src/test/soccerCareerSpanishPromises.test.ts --maxWorkers=1 --minWorkers=1 2>&1 | tee career-programme-artifacts/bookings.log
+          node scripts/qa/soccerCareerSpanishDiscipline.mjs 2>&1 | tee career-programme-artifacts/suspensions.log
+          node scripts/qa/soccerCareerSpanishCardBalance.mjs 2>&1 | tee career-programme-artifacts/card-balance.log
       - name: Actual engine outcomes and effective controls
         id: programme
         if: ${{ !cancelled() }}

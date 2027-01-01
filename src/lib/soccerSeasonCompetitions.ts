@@ -1,4 +1,5 @@
 import { europeanEntry, type History as CupHistory } from './soccerCareerCupRules';
+import { completedDiscipline } from './soccerCareerSpanishDiscipline';
 import { coppaMark } from './soccerCareerCoppaMatch';
 import { coppaGround, coppaSheets, coppaLeagueDates, coppaTies, coppaDecision, coppaRounds, legLabel } from './soccerCareerCoppa';
 import type { CareerState, SeasonRecord, UCLResult } from './soccerCareerEngine';
@@ -34,7 +35,17 @@ export function readCareerPlayedLeague(season: SeasonRecord): PlayedLeague | nul
     || season.playedFrenchModelSeal !== ledger.frenchModelSeal
     || season.playedGermanModelSeal !== ledger.germanModelSeal
     || season.playedSpanishShotsSeal !== ledger.spanishShotsSeal
+    || season.playedSpanishDisciplineSeal !== ledger.spanishDisciplineSeal
     || season.playedLeagueStrengthSeal !== ledger.strengthSeal) return null;
+  const discipline = completedDiscipline(ledger);
+  if (discipline) {
+    const stats = playedLeagueStats(ledger);
+    if (!stats || season.leagueApps !== stats.apps || !(season.apps >= stats.apps
+      && season.goals >= stats.goals && season.assists >= stats.assists && season.cleanSheets >= stats.cleanSheets)
+      || season.leagueSuspensions !== (discipline.suspensions || undefined)
+      || ledger.league === 'La Liga' && (season.yellowCards !== discipline.yellowCards
+        || season.redCards !== discipline.redCards)) return null;
+  }
   if ((season.playedEuropeanFinal !== undefined || season.clubCupRun?.liveFinalSeal !== undefined)
     && !readEuropeanFinal(season)) return null;
   if (ledger.germanGroupStatus) {

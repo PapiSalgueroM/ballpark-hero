@@ -1,12 +1,13 @@
 import { cardsThroughMinute } from '@/lib/soccerCareerFrenchDiscipline';
 import { CardLines } from './LeagueCards';
+import { PersonalBookings } from './PersonalBookings';
 import { survivalAwayGoals } from '@/lib/soccerSurvivalTie';
 import { coppaRules } from '@/lib/soccerCareerCoppaRules';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { cupShotTotals } from '@/lib/soccerCareerCupMoments';
 import { scoreLayout } from './leagueScoreLayout';
 import { Button } from '@/components/ui/button';
-import { leagueControl, leagueShots, matchMark, type LiveMatch, type LiveMatchAction, type LiveStop } from '@/lib/soccerCareerLiveMatch';
+import { cardImpact, leagueControl, leagueShots, matchMark, type LiveMatch, type LiveMatchAction, type LiveStop } from '@/lib/soccerCareerLiveMatch';
 import type { PlayoffLeg } from '@/lib/soccerCareerTwoLegMatch';
 import type { DomesticView } from '@/lib/soccerCareerDomesticFinal';
 import type { PlayedLeagueFixture } from '@/lib/soccerCareerPlayedLeague';
@@ -18,6 +19,9 @@ function MarkDetails({ mark }: { mark: NonNullable<ReturnType<typeof matchMark>>
   return <div className="space-y-1 pb-2 text-xs">
     <p>{mark.minutes} min · {mark.scored} goals · {mark.assists} assists · {mark.conceded} conceded on the pitch</p>
     <p>Start at 6.0. Each 30 minutes adds 0.1, a goal 1.0 and an assist 0.7. Decisions this match {signed(mark.decisions)}.</p>
+    {!!mark.discipline && <p>Cards this match {signed(mark.discipline)}. {mark.discipline === cardImpact('yellow')
+      ? 'Your yellow cost 0.3.' : mark.discipline === cardImpact('red')
+        ? 'Your straight red cost 1.5.' : 'Your first yellow cost 0.3 and the second cost 1.5.'}</p>}
     <p>Each goal conceded costs 0.3 for keepers and defenders or 0.1 elsewhere, up to 1.2. A clean sheet after 60 minutes adds 0.7 for keepers and defenders when they finish playing.</p>
     <p className="text-muted-foreground">Your season rating covers all competitions and uses the final season totals.</p>
   </div>;
@@ -70,7 +74,7 @@ function LeagueReport({ fixture, position, club }: { fixture: PlayedLeagueFixtur
 export function FinalMatchMark({ club, position, fixture }: { club: string; position: string; fixture: PlayedLeagueFixture }) {
   if (fixture.appearance === undefined || fixture.homeGoals === null) return null;
   const mark = matchMark({ position, home: fixture.home === club, appearance: fixture.appearance,
-    goals: fixture.goals ?? [], plays: fixture.plays ?? [] }, 90);
+    goals: fixture.goals ?? [], plays: fixture.plays ?? [], personalDiscipline: fixture.personalDiscipline }, 90);
   if (!mark) return null;
   return <details className="rounded-lg border border-border px-3 text-sm" data-matchday-rating>
     <summary className="min-h-11 cursor-pointer py-3 font-semibold">
@@ -88,6 +92,7 @@ export function FinalMatchMark({ club, position, fixture }: { club: string; posi
 }
 
 type MatchProps = {
+  lastLeagueGame?: boolean;
   paused?: boolean; onPause?: (minute: number, paused: boolean) => void;
   match: LiveMatch; club: string; disabled: boolean; onAction: (action: LiveMatchAction) => void;
   final?: { cup: string; ground?: string; playoff?: PlayoffLeg; extra: boolean; extraNeeded: boolean; shots: DomesticView['shots']; shootout?: ReactNode };
@@ -105,6 +110,12 @@ function eventsFor(match: LiveMatch, home: string, away: string, shots: Domestic
     const label = (side === 'home' ? home : away) + (colour === 'yellow' ? ' · Yellow card' : ' · Red card');
     events.push({ minute, label, change: 0 });
   }
+  const cards = match.personalDiscipline?.cards ?? [];
+  for (const { minute, kind } of cards) {
+    const label = kind === 'yellow' ? 'You get a yellow card.'
+      : kind === 'second-yellow' ? 'Second yellow. You’re off.' : 'Straight red. You’re off.';
+    events.push({ minute, label, change: cardImpact(kind) });
+  }
   for (const { minute, side } of flow?.awards ?? []) {
     events.push({ minute, label: (side ? away : home) + ' win a corner.', change: 0 });
   }
@@ -115,11 +126,13 @@ function eventsFor(match: LiveMatch, home: string, away: string, shots: Domestic
   }
   for (const p of match.plays) events.push({ minute: p.minute, label: p.label, change: p.points });
   if (app && app.onAt > 1) events.push({ minute: app.onAt, label: 'You come off the bench.', change: 0 });
-  if (app && app.offAt <= 90) events.push({ minute: app.offAt, label: 'You come off the pitch.', change: 0 });
+  if (app && app.offAt <= 90 && !cards.some(c => c.kind !== 'yellow')) {
+    events.push({ minute: app.offAt, label: 'You come off the pitch.', change: 0 });
+  }
   return events.sort((a, b) => b.minute - a.minute);
 }
 
-export function LiveLeagueMatch({ match, club, disabled, onAction, keyMoment, final, paused: savedPause, onPause }: MatchProps) {
+export function LiveLeagueMatch({ match, club, disabled, onAction, keyMoment, final, lastLeagueGame = false, paused: savedPause, onPause }: MatchProps) {
   const [minute, setMinute] = useState(match.startMinute);
   const [localPause, setPaused] = useState(false);
   const paused = onPause ? !!savedPause : localPause;
@@ -155,7 +168,9 @@ export function LiveLeagueMatch({ match, club, disabled, onAction, keyMoment, fi
   const visible = events.filter(event => event.minute <= minute);
   const last = visible[0];
   const prompt = decision?.id ?? (suspended ? 'suspended' : half ? 'half' : full ? 'full' : '');
-  const role = !app ? 'Not playing' : minute < app.onAt ? app.onAt === 1 ? 'Starting XI' : 'On the bench'
+  const sentOff = match.personalDiscipline?.cards.some(c => c.kind !== 'yellow' && c.minute <= minute);
+  const role = match.personalDiscipline?.suspended ? 'Suspended' : sentOff ? 'Sent off'
+    : !app ? 'Not playing' : minute < app.onAt ? app.onAt === 1 ? 'Starting XI' : 'On the bench'
     : minute >= app.offAt ? 'Substituted' : full ? 'Finished' : 'On the pitch';
   useLayoutEffect(() => {
     root.current?.focus({ preventScroll: true });
@@ -222,6 +237,7 @@ export function LiveLeagueMatch({ match, club, disabled, onAction, keyMoment, fi
         <strong data-live-rating className="rounded-lg bg-primary/15 px-2 py-1 text-xl tabular-nums text-primary">{mark ? mark.value.toFixed(1) : 'N/A'}</strong>
       </div>
     </div>
+    <PersonalBookings record={match.personalDiscipline} when={minute} lastGame={lastLeagueGame} />
     <div ref={actionBox} tabIndex={-1} className="space-y-2 outline-none">
       {decision ? decision.kind === 'duel' ? (
         <div key={decision.id} className="space-y-2 rounded-xl border border-primary/40 bg-primary/5 p-3" data-live-duel>
@@ -263,7 +279,8 @@ export function LiveLeagueMatch({ match, club, disabled, onAction, keyMoment, fi
           <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{event.label}</span>
           {!!event.change && <span className="tabular-nums">{signed(event.change)}</span>}
         </li>)}
-        <li className="text-muted-foreground">Kickoff · {app?.onAt === 1 ? 'You start.' : app ? 'You start on the bench.' : 'No appearance today.'}</li>
+        <li className="text-muted-foreground">Kickoff · {match.personalDiscipline?.suspended ? 'You’re serving a league ban.'
+          : app?.onAt === 1 ? 'You start.' : app ? 'You start on the bench.' : 'No appearance today.'}</li>
       </ol>
     </div>
     {mark && <details className="text-sm"><summary className="min-h-11 cursor-pointer py-3 font-semibold">How your rating works</summary>

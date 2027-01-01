@@ -91,6 +91,8 @@ export interface Availability {
   severe: boolean;
   /** Already served bans, placed outside injuries and protected fixed games. */
   suspended?: number;
+  /** A recorded opening ban reserves the first date before placing rivalries. */
+  openingBan?: true;
 }
 
 /** `teamFor`: each unit of this stat is also his club's score, so the club
@@ -345,7 +347,7 @@ interface Placed {
 
 /** Every fixed opponent takes a slot whose games with his club, in time
  *  order, have the fixed meetings' home flags in the saved order. */
-function placeFixed(rounds: [number, number][][], fixed: FixedGame[], rng: Rng): Placed | null {
+function placeFixed(rounds: [number, number][][], fixed: FixedGame[], rng: Rng, openingBan = false): Placed | null {
   const mine: Placed['mine'] = [];
   rounds.forEach((pairs, r) => {
     for (const [h, a] of pairs) if (h === 0 || a === 0) mine.push({ r, opp: h === 0 ? a : h, home: h === 0 });
@@ -355,6 +357,7 @@ function placeFixed(rounds: [number, number][][], fixed: FixedGame[], rng: Rng):
   const keys: string[] = [];
   for (const f of fixed) if (!keys.includes(f.key)) keys.push(f.key);
   const taken = new Set<number>();
+  if (openingBan && mine.length) taken.add(mine[0].opp);
   for (const key of keys) {
     const meetings = fixed.filter(f => f.key === key);
     const slots = [...new Set(mine.map(m => m.opp))].filter(s => !taken.has(s)).sort((x, y) => x - y);
@@ -742,9 +745,10 @@ export function deriveSeasonOrWhy<R, C>(sport: SeasonSport<R, C>, row: R, ctx: C
   const frame = sport.frame(row, ctx);
   const cal = keyedRng(`${key}|cal`);
   const rounds = sport.fixtures(frame, cal);
-  const p = placeFixed(rounds, sport.fixed(row, ctx, frame), cal);
+  const availability = sport.availability(row, ctx, frame);
+  const p = placeFixed(rounds, sport.fixed(row, ctx, frame), cal, availability.openingBan);
   if (!p) return 'fixed';
-  const av = chooseAvailability(p, sport.availability(row, ctx, frame), keyedRng(`${key}|avail`));
+  const av = chooseAvailability(p, availability, keyedRng(`${key}|avail`));
   if (!av) return 'availability';
   const shown = av.played.filter(Boolean).length;
   const bucketApps = sport.apps(row) - shown;
@@ -871,6 +875,7 @@ export function disagreements<R, C>(sport: SeasonSport<R, C>, row: R, ctx: C, s:
   } else if (run !== a.block) out.push(`injury run ${run} != ${a.block}`);
   const redKey = sport.totals(row, ctx).find(t => t.kind === 'sum' && t.suspends)?.key;
   if (s.games.filter(g => g.why === 'suspended').length < (a.suspended ?? 0)) out.push('served bans missing from availability');
+  if (a.openingBan && s.games[0]?.why !== 'suspended') out.push('opening ban missing from first game');
   for (const [i, g] of s.games.entries()) {
     const red = !!redKey && (g.line[redKey] ?? 0) > 0;
     if (red && s.games[i + 1]?.why !== 'suspended' && s.games.slice(i + 1).some(x => x.played)) out.push(`md ${g.md}: a red with no suspension`);

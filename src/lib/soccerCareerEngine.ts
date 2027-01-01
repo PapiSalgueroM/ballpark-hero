@@ -46,6 +46,7 @@ import { changeCopaLeg, copaMark, playCopaLeg } from './soccerCareerCopaLeg';
 import { calendarView, copaDayText, type CopaProgress, type CopaView } from './soccerCareerCopaCalendar';
 import { frenchPlayoffDates, frenchPlayoffSeason, frenchPlayoffVersion } from './soccerLigue1Playoff';
 import { frenchDisciplineYear } from './soccerCareerFrenchDiscipline';
+import { spanishCardPlan, spanishRulesKey, type Dismissal, type SpanishCardRules } from './soccerCareerSpanishDiscipline';
 import { usesFrenchCalendar } from './soccerCareerFrenchCalendar';
 import { usesSpanishCalendar } from './soccerCareerSpanishCalendar';
 import { historicalLaLigaMembers, historicalLaLigaStrength, spanishAcademyClubs, spanishGraduateClub } from './soccerCareerHistoricalLaLiga';
@@ -317,6 +318,8 @@ export interface SeasonRecord {
   leagueApps?: number;
   /** Club matches actually missed for a ban queued before this season. */
   suspensionMatches?: number;
+  /** Served in a named league round, separate from general club sanctions. */
+  leagueSuspensions?: number;
   goals: number;
   assists: number;
   cleanSheets: number;
@@ -347,6 +350,7 @@ export interface SeasonRecord {
   playedLeague?: PlayedLeague;
   playedLeagueStrengthSeal?: string;
   playedSpanishShotsSeal?: string;
+  playedSpanishDisciplineSeal?: string;
   playedGermanModelSeal?: string;
   playedFrenchModelSeal?: string;
   playedItalianModelSeal?: string;
@@ -1226,6 +1230,8 @@ export interface CareerState {
   playedLeagueDepth?: PlayedPremierDepth;
   englishMatchStats?: 1;
   spanishMatchStats?: 1;
+  spanishDiscipline?: 1;
+  pendingSpanishDismissal?: Dismissal;
   /** New careers only. Existing saves retain their scoring and shot history. */
   germanMatchModel?: 1;
   frenchMatchModel?: 1;
@@ -4699,7 +4705,14 @@ function generateSeasonStats(
   const fx = careerBuildEffects(state);
 
   const appearance = calcAppearances(overall, currentClubTier, age, state, fx);
-  const { apps, leagueApps, served } = serveClubSuspension(appearance.apps, appearance.leagueApps, state.pendingSuspensionMatches);
+  const generic = serveClubSuspension(appearance.apps, appearance.leagueApps, state.pendingSuspensionMatches);
+  const { served } = generic;
+  // The match-by-match path serves this on the actual fixture. A season
+  // played in one click (including injury recovery) still has an opener.
+  const servesOpener = (!offerPlayedLeague || appearance.injurySevere)
+    && !!spanishRules(state, state.currentLeague, lastYear + 1)?.openingBan;
+  const missed = servesOpener && generic.leagueApps > 0 && generic.apps > 0 ? 1 : 0;
+  const apps = generic.apps - missed, leagueApps = generic.leagueApps - missed;
   const { injured, injuryWeeks, injuryName, injurySevere } = appearance;
   const programme = programmeEffects(state);
   const goalRoll = !isGK ? Math.random() : undefined;
@@ -4809,6 +4822,7 @@ function generateSeasonStats(
     apps, leagueApps: leagueGames, goals, assists, cleanSheets, yellowCards, redCards, rating,
     ...(appearance.academySelectionPlaces !== undefined ? { academySelectionPlaces: appearance.academySelectionPlaces } : {}),
     ...(served > 0 ? { suspensionMatches: served } : {}),
+    ...(servesOpener && { leagueSuspensions: 1 }),
     ovr: effectiveOvr,
     ...(ratingPath ? { ratingPath } : {}),
     injury: injured ? injuryName : null, injuryWeeks: injured ? injuryWeeks : 0, injurySevere: injured ? injurySevere : false,
@@ -6035,6 +6049,11 @@ export function advanceProSeason(prev: CareerState, clubs: ClubData[], inSeasonR
   const requestedLeague = offerPlayedLeague && !requestedFinal && canOfferPlayedLeague(prev, clubs)
     && (!requestedKick || (openingKickCompetition(prev) === 'german-supercup' && nextShieldYear(prev) < 2027));
   const s = repairCareer({ ...prev }); s.age += 1; s.story = archiveSeasonStory(s); s.events = [];
+  if (s.spanishDiscipline === 1) {
+    const openingBan = lastSpanishDismissal(s);
+    if (openingBan) s.pendingSpanishDismissal = openingBan;
+    else delete s.pendingSpanishDismissal;
+  }
   if (s.seniorDeferral !== undefined && !firstSeniorPlan(prev)?.deferred) delete s.seniorDeferral;
   if ((s.spanishAcademyYear || s.italianAcademyYear || s.frenchAcademyYear) && s.currentClub === s.academyClubName) {
     const year = nextSeasonYear(s);
@@ -6753,6 +6772,31 @@ function usesSpanishShots(career: CareerState, league: string, year: number) {
   return career.spanishMatchStats === 1 && league === 'La Liga' && year >= 2020;
 }
 
+// Rebuild this small carry from the last Spanish competition once per
+// season. A transfer or a damaged pending flag must not add or clear a ban.
+function lastSpanishDismissal(career: CareerState): Dismissal | undefined {
+  for (let i = career.seasons.length - 1; i >= 0; i--) {
+    const season = career.seasons[i];
+    if (season.playedLeague === undefined && season.leagueSuspensions === 1) return;
+    if (!season.playedSpanishDisciplineSeal && !season.playedLeague?.spanishDisciplineSeal) continue;
+    const ledger = readCareerPlayedLeague(season);
+    if (!ledger) return;
+    const ban = spanishCardPlan(ledger)?.at(-1)?.ban;
+    return ban === 'red' || ban === 'second-yellow' ? ban : undefined;
+  }
+}
+
+function spanishRules(career: CareerState, league: string, year: number): SpanishCardRules | undefined {
+  if (career.spanishDiscipline !== 1 || year < 2024) return;
+  const openingBan = career.pendingSpanishDismissal === 'red' || career.pendingSpanishDismissal === 'second-yellow'
+    ? career.pendingSpanishDismissal : undefined;
+  if (league === 'Segunda Division' && openingBan) return { v: 1, openingBan };
+  if (!usesSpanishShots(career, league, year)) return;
+  const { yellowCardMult } = programmeEffects(career);
+  const captain = yellowCardMult < 1 ? 'calm' : yellowCardMult > 1 ? 'rally' : undefined;
+  return { v: 1, ...(captain && { captain }), ...(openingBan && { openingBan }) };
+}
+
 function openCareerPlayedLeague(career: CareerState, clubs: ClubData[], season: SeasonRecord, cupReview: CupFirstReview | undefined, baseline: PlayedLeagueBaseline): PendingCareerPlayedLeague | null {
   const historical = historicalMatchdays(career, season.year, season.club);
   const snapshot = historical ?? readLeagueWorldSeason(season);
@@ -6764,10 +6808,16 @@ function openCareerPlayedLeague(career: CareerState, clubs: ClubData[], season: 
   const seed = Math.floor(random() * 0x100000000);
   const totalRounds = playedMatchdays(snapshot.league, season.year, season.club);
   const fixtures = Array.from({ length: totalRounds }, (_, index) => ({ index, draw: random() }));
+  const conduct = spanishRules(career, snapshot.league, season.year);
   const unavailable = Math.min(totalRounds - season.leagueApps, season.suspensionMatches ?? 0);
   const injuryLength = Math.min(totalRounds - season.leagueApps - unavailable, Math.round((season.injuryWeeks ?? 0) * totalRounds / 46));
   const injuryStart = unavailable + Math.floor(random() * Math.max(1, totalRounds - unavailable - injuryLength + 1));
-  const eligibleAt = (index: number) => index >= unavailable && (index < injuryStart || index >= injuryStart + injuryLength);
+  const eligibleAt = (index: number) => {
+    // Keep other outstanding sanctions consecutive if a final-day red
+    // already accounts for the opening league game.
+    if (conduct?.openingBan && unavailable && index <= unavailable) return index === 0 && unavailable < totalRounds;
+    return index >= unavailable && (index < injuryStart || index >= injuryStart + injuryLength);
+  };
   const available = fixtures.filter(({ index }) => eligibleAt(index));
   const modernPlayedLeague = premier && career.playedLeaguePreparation === PLAYED_LEAGUE_PREPARATION;
   const scoring = premier && career.playedLeagueScoring === PLAYED_PREMIER_SCORING_2026_V2 ? career.playedLeagueScoring
@@ -6834,6 +6884,7 @@ function openCareerPlayedLeague(career: CareerState, clubs: ClubData[], season: 
     ...(frenchModel && { frenchModel }),
     ...(usesGermanModel(career, snapshot.league, season.year) && { germanModel: 'bundesliga-1' as const }),
     ...(usesSpanishShots(career, snapshot.league, season.year) && { spanishShots: 'laliga-1' as const }),
+    ...(conduct && { spanishDiscipline: conduct }),
     ...(career.englishMatchStats === 1 && season.year >= 2020
       && (snapshot.league === 'Premier League' || snapshot.league === 'Championship')
       && { englishShots: snapshot.league === 'Premier League' ? 'premier-1' : 'championship-1' }),
@@ -6939,6 +6990,10 @@ function heldCareerPlayedLeague(career: CareerState) {
   if (career.germanMatchModel !== undefined && career.germanMatchModel !== 1) return null;
   if (!!ledger.germanModel !== usesGermanModel(career, ledger.league, ledger.year)) return null;
   if (!!ledger.spanishShots !== usesSpanishShots(career, ledger.league, ledger.year)) return null;
+  if (career.spanishDiscipline !== undefined && career.spanishDiscipline !== 1) return null;
+  const rules = spanishRules(career, ledger.league, ledger.year);
+  if (rules ? !ledger.spanishDiscipline || spanishRulesKey(rules) !== spanishRulesKey(ledger.spanishDiscipline)
+    : ledger.spanishDiscipline !== undefined) return null;
   if (!!ledger.spanishCalendar !== (ledger.league === 'La Liga' && usesSpanishCalendar(career, ledger.year))) return null;
   if (!!ledger.frenchDiscipline !== (!!ledger.frenchCalendar && career.frenchDiscipline === 1 && frenchDisciplineYear(ledger.year))) return null;
   if (ledger.frenchPlayoff !== (ledger.frenchCalendar ? frenchPlayoffVersion(career, ledger.year) : undefined)) return null;
@@ -7528,10 +7583,13 @@ function playToLeagueDecision(career: CareerState, held: PendingCareerPlayedLeag
   }
   const rounds = Math.min(nextCup ?? ledger.player.appearances.length, nextStop ?? Infinity);
   let current = ledger;
+  const discipline = spanishCardPlan(ledger);
   while (!current.pending && current.rounds.length < rounds) {
     const next = advancePlayedLeague(current);
     if (next === current) break;
     current = applyCupMoves(next, cup, career, held);
+    const match = discipline?.[current.rounds.length - 1];
+    if (match?.ban || match?.report.suspended) break;
   }
   return current;
 }
@@ -7796,6 +7854,19 @@ export function advanceCareerPlayedLeague(prev: CareerState, clubs: ClubData[], 
   if (held.ledger.frenchModelSeal) season.playedFrenchModelSeal = held.ledger.frenchModelSeal;
   if (held.ledger.germanModelSeal) season.playedGermanModelSeal = held.ledger.germanModelSeal;
   if (held.ledger.spanishShotsSeal) season.playedSpanishShotsSeal = held.ledger.spanishShotsSeal;
+  if (held.ledger.spanishDisciplineSeal) {
+    const last = spanishCardPlan(held.ledger)!.at(-1)!;
+    season.playedSpanishDisciplineSeal = held.ledger.spanishDisciplineSeal;
+    if (held.ledger.league === 'La Liga') {
+      // Only the player's recorded bookings count. Keep the opening
+      // projection in the checkpoint until play has actually finished.
+      season.yellowCards = last.after.yellowCards;
+      season.redCards = last.after.redCards;
+    }
+    if (last.after.suspensions) season.leagueSuspensions = last.after.suspensions;
+    if (last.ban === 'red' || last.ban === 'second-yellow') s.pendingSpanishDismissal = last.ban;
+    else delete s.pendingSpanishDismissal;
+  }
   if (held.ledger.strengthSeal) season.playedLeagueStrengthSeal = held.ledger.strengthSeal;
   season.leagueSize = order.length;
   season.leagueFinish = place;
@@ -8022,6 +8093,14 @@ function continueProSeason(s: CareerState, clubs: ClubData[], worldClubs: ClubDa
     if (remaining > 0) s.pendingSuspensionMatches = remaining;
     else delete s.pendingSuspensionMatches;
     s.events.push(`🟥 Served ${season.suspensionMatches} suspended club matches this season.`);
+  }
+  if (season.leagueSuspensions) {
+    if (!season.playedSpanishDisciplineSeal) delete s.pendingSpanishDismissal;
+    const n = season.leagueSuspensions;
+    s.events.push(`You served ${n} league ${n === 1 ? 'game' : 'games'} of suspension.`);
+  }
+  if (season.playedSpanishDisciplineSeal && s.pendingSpanishDismissal) {
+    s.events.push('Sent off in the last game. You’ll miss your next league match in Spain.');
   }
   // Injury report, named injuries that actually cost matches
   if (season.injury) s.events.push(`🚑 Injury: ${season.injury}, out ${season.injuryWeeks} weeks, missed matches`);

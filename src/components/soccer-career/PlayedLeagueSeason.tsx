@@ -27,6 +27,7 @@ import { BookDisclosure, LeagueBookDate, LeagueBookFixture, LeagueBookLeaders, L
 import { PreparationChapter, PreparationReceipt } from './PlayedLeaguePreparation';
 import { LeagueForecast } from './LeagueForecast';
 import { TeamCardReport } from './LeagueCards';
+import { PersonalBookings, PersonalCardSummary } from './PersonalBookings';
 import { FinalMatchMark, LiveLeagueMatch } from './LiveLeagueMatch';
 import type { LiveMatchAction } from '@/lib/soccerCareerLiveMatch';
 import { formatForSeason, italianDirectPlaces, playedFormats, type PlayedLeagueName } from '@/lib/soccerCareerPlayedFormats';
@@ -313,9 +314,10 @@ function PersonalReport({ played, view, preparation, showGoals }: { played: Fixt
     <FinalMatchMark fixture={played} club={view.club} position={view.position} />
     <LeagueForecast fixture={played} club={view.club} />
     <TeamCardReport fixture={played} />
+    <PersonalBookings record={played.personalDiscipline} when="report" lastGame={played.round === view.totalRounds} />
     {preparation
       ? <PreparationReceipt receipt={preparation} />
-      : <p>{played.appearance ? `${played.appearance.offAt - played.appearance.onAt} minutes played` : 'You did not make an appearance.'}</p>}
+      : !played.personalDiscipline?.suspended && <p>{played.appearance ? `${played.appearance.offAt - played.appearance.onAt} minutes played` : 'You did not make an appearance.'}</p>}
     {played.recovery && <ReturnReport report={played.recovery} />}
     {played.defense && <DefenseReport receipt={played.defense} />}
     {showGoals && (played.goals && played.goals.length > 0 ? <ol className="space-y-1" aria-label="Goals">
@@ -392,6 +394,7 @@ function Fixtures({ view, choice, chooseRound, selected, selectFixture }: {
           </li>;
         })}
       </ul>
+      {played && played.id === view.nextOwn?.id && <PersonalBookings record={played.personalDiscipline} when="preview" lastGame={played.round === view.totalRounds} />}
       {!book && played?.appearance !== undefined && <details className="rounded-lg border border-border px-3 text-sm" data-played-league-report="">
         <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Your match report</summary>
         <div className="pb-3"><PersonalReport view={view} played={played} preparation={preparation} showGoals /></div>
@@ -663,6 +666,7 @@ export function PlayedLeagueSeason(props: SeasonProps) {
   const { view, disabled, onLive, readOnly } = props;
   if (view.live && onLive && !readOnly) {
     return <LiveLeagueMatch key={view.live.fixture} match={view.live} club={view.club} onAction={onLive} disabled={disabled}
+      lastLeagueGame={view.live.round === view.totalRounds}
       keyMoment={stop => stop.kind === 'shot'
         ? <GoalDecision club={view.club} moment={stop} disabled={disabled}
           onResolve={(id, choice) => onLive({ kind: 'match-call', id, choice })} />
@@ -912,6 +916,7 @@ function SeasonBoard({ view, seasons, disabled, readOnly = false, qualifyingFixt
     <FinalMatchMark fixture={latest} club={view.club} position={view.position} />
     <LeagueForecast fixture={latest} club={view.club} />
     <TeamCardReport fixture={latest} />
+    <PersonalBookings record={latest.personalDiscipline} when="report" lastGame={latest.round === view.totalRounds} />
     {latest.recovery && latest.recovery.minutes < latest.recovery.planned &&
       <p className="mt-1 text-xs font-semibold">Limited to {latest.recovery.minutes} minutes after {latest.recovery.nation} duty</p>}
   </div>;
@@ -921,12 +926,14 @@ function SeasonBoard({ view, seasons, disabled, readOnly = false, qualifyingFixt
   const canPlayToDecision = !readOnly && !activePreparation && view.state === 'playing' && Boolean(onNextDecision);
   const playControls = !readOnly && (!activePreparation || activePreparation.phase === 'ready') && (
     <div data-played-book-actions={book ? '' : undefined} className={`grid w-full gap-2 sm:w-auto ${canPlayToDecision ? 'grid-cols-2' : 'grid-cols-1'} ${book ? 'sticky bottom-[max(env(safe-area-inset-bottom),var(--dukb-consent-height,0px))] z-10 rounded-lg bg-card py-1 sm:static sm:py-0' : ''}`}>
-      <Button type="button" className={`${control} min-w-0`} disabled={disabled || !onAdvance} data-game-entry={view.upcomingPokal ? '' : undefined} data-played-league-advance="" onClick={onAdvance}>Play matchday</Button>
+      <Button type="button" className={`${control} min-w-0`} disabled={disabled || !onAdvance} data-game-entry={view.upcomingPokal ? '' : undefined} data-played-league-advance="" onClick={onAdvance}>
+        {view.nextOwn?.personalDiscipline?.suspended ? 'Sim matchday' : 'Play matchday'}
+      </Button>
       {canPlayToDecision && <Button type="button" className={`${control} min-w-0`} variant="outline" disabled={disabled}
         data-played-league-next-decision="" aria-describedby={nextDecisionDescription} onClick={onNextDecision}>Play to next decision</Button>}
       {onLive && view.nextOwn && <Button type="button" className={`${control} col-span-full border-primary/50 text-primary`}
         variant="outline" disabled={disabled} data-live-kickoff onClick={() => onLive({ kind: 'kickoff', fixture: view.nextOwn!.id })}>
-        Play 90 minutes
+        {view.nextOwn.personalDiscipline?.suspended ? 'Watch 90 minutes' : 'Play 90 minutes'}
       </Button>}
     </div>
   );
@@ -1029,6 +1036,7 @@ function SeasonBoard({ view, seasons, disabled, readOnly = false, qualifyingFixt
                         <p className="my-1 text-sm font-semibold" data-french-break="">World Cup break. Ligue 1 returns on 28 Dec.</p>}
                       {view.nextOwn.date && <p className="text-xs text-muted-foreground"><LeagueBookDate date={view.nextOwn.date} /> · {view.nextOwn.sourceRound ? `Round ${view.nextOwn.sourceRound}` : 'In-game date'}{view.nextOwn.rescheduled && ' · Rescheduled'}{view.nextOwn.movedForQualifying && ' · Moved for qualifying'}{view.nextOwn.movedForGroups && ' · Moved for the Champions League'}{view.nextOwn.movedForPokal && ' · Moved for the DFB-Pokal'}</p>}
                       <QualifyingPreview game={view.qualifier} />
+                      <PersonalBookings record={view.nextOwn.personalDiscipline} when="preview" lastGame={view.nextOwn.round === view.totalRounds} />
                     </div>
                     {!book && !activePreparation && playControls}
                   </div>
@@ -1047,7 +1055,9 @@ function SeasonBoard({ view, seasons, disabled, readOnly = false, qualifyingFixt
                   </>}
                   {book && playControls}
                   {!openCall && dutyCard}
-                  {onLive && playControls && <p className="text-xs text-muted-foreground">Play 90 minutes to follow the clock and make decisions on the pitch. Watch from the sidelines if you miss selection.</p>}
+                  {onLive && playControls && <p className="text-xs text-muted-foreground">{view.nextOwn.personalDiscipline?.suspended
+                    ? 'Watch from the stands or sim the game. Both count toward your ban.'
+                    : 'Play 90 minutes to follow the clock and make decisions on the pitch. Watch from the sidelines if you miss selection.'}</p>}
                   {canPlayToDecision && <p id={nextDecisionDescription} className="text-xs text-muted-foreground">{view.duty?.nextDecision
                     ? 'Stops for your next international decision, a key moment or the end of the season.'
                     : phaseJump
@@ -1056,7 +1066,8 @@ function SeasonBoard({ view, seasons, disabled, readOnly = false, qualifyingFixt
                       ? 'Stops for your next Coupe de France match or an earlier league decision.'
                       : 'Stops for your next Coppa Italia game or an earlier league decision.'
                     : view.copa?.next ? 'Stops for your next Copa del Rey game or an earlier league decision.'
-                    : 'Simulates and saves each matchday. Stops for a late chance, a break to defend, a playoff that affects the final table, or the end of the season.'}</p>}
+                    : 'Simulates and saves each matchday. Stops for a late chance, a break to defend, a playoff that affects the final table, or the end of the season.'}
+                    {view.discipline && view.league === 'La Liga' && ' Also stops when you pick up a ban or serve it.'}</p>}
                 </div>}
                 {view.copa && <CopaTrail copa={view.copa} />}
                 {view.state === 'finished' && !readOnly && view.europeanProgress && <GroupSchedule view={view} />}
@@ -1119,6 +1130,7 @@ function SeasonBoard({ view, seasons, disabled, readOnly = false, qualifyingFixt
             </dl>
           </>
         )}
+        {view.discipline && view.league === 'La Liga' && screen !== 'Fixtures' && <PersonalCardSummary totals={view.discipline} />}
       </section>
       {seasons && <LeagueMeetings view={view} seasons={seasons} />}
       <LeagueHelp roundCount={view.totalRounds} showPreparation={!!preparation} showBook={!!book} showDepth={!!book?.depth} showPromotion={view.league === 'Championship' || !!promotionPanel} showClubEstimates={!!estimates} />

@@ -27,9 +27,11 @@ Run `python3 scripts/sportStatus.py --check` each batch. The [count](scripts/spo
 
 Verified requires all eleven section 34.6 checks, including release evidence for the actual report. Soccer must also meet chapter 19 and sections 34.2 through 34.4. Basketball needs chapter 22 and X035 through X041. Pro football needs chapter 20 and X042 through X049. College football needs chapter 21 and X050 through X053.
 
-**Next action** After pushing, compare every workflow, job and step on both PR heads with the [06:29 UTC inventory](docs/HOSTED-CI-cf4372dfa.md). Check the expanded Italian season and the extra qualifying replay step. Resolve any CI failure first. Then reproduce the discrepancy between projected personal cards and live match records in Soccer Career in Spain and Italy. Start with La Liga, check the competition’s rules for cautions, dismissals and suspensions, and compare fast play, individual decisions and reloads before changing settlement. Keep older saves on their recorded rules. Continue cup playback, the 2017/18 Italian changes, historical players and loans, preparation and discipline beyond England, long manager careers and published report checks.
+**Next action** Compare every workflow, job and step on both PR heads against the [08:55 UTC inventory](docs/HOSTED-CI-f0b8850f5.md), including the new discipline check in Career gameplay programmes. Resolve hosted failures first. With both heads green, reproduce the personal card and suspension discrepancy in a dated Serie A career. Confirm Italian accumulation thresholds and carry rules from the federation for each supported edition before changing the simulation. Preserve older draws. Keep the remaining cup and live league work, 2017/18 Italian manager rules, long careers, historical player and loan records and published report verification open.
 
 ## Hosted CI repair
+
+At 08:55 UTC on 1 January, [the two PR heads](docs/HOSTED-CI-f0b8850f5.md) passed 77 workflows and 100 jobs. The Italian career coverage expanded to 100 seasons. The new qualifying shootout and bookmark check passed and every earlier step retained its outcome. The [US replay investigation](docs/US-CAREER-REPLAY.md) explains all four first differences. Both PRs passed all five US jobs with the original fixture.
 
 At 06:29 UTC on 1 January, [both PR heads](docs/HOSTED-CI-cf4372dfa.md) passed 77 workflows and 100 jobs. The 809 steps on #1255 at `cf4372dfa` kept their previous outcomes. The Italian career job now plays 84 seasons. All five [US career jobs](docs/US-CAREER-REPLAY.md) passed on both PRs with the original reference. This inventory covers batch 418.
 
@@ -39,11 +41,21 @@ At 00:40 UTC on 1 January, [both PR heads](docs/HOSTED-CI-2dcff9db1.md) passed 7
 
 ### Pushed and local work
 
-Checked the pull request refs and workflow lists again at 17:04 UTC on 31 December. [#1255 at 08fa006c3](https://github.com/PapiSalgueroM/ballpark-hero/commit/08fa006c341ddff9e7ad251b17ebb62e97636781) has 38 successful workflows. [#1256 at 6c82f195a](https://github.com/PapiSalgueroM/ballpark-hero/commit/6c82f195aac60090beddf94633284119ed143c08) has 39. See the [job inventory][b7]. The feedback branch includes [the vote comparison](https://github.com/PapiSalgueroM/ballpark-hero/commit/00a5113a9), [manager form](https://github.com/PapiSalgueroM/ballpark-hero/commit/8185ba49e) and [Premier League and Championship matchdays](https://github.com/PapiSalgueroM/ballpark-hero/commit/588ac11c5). The local batches below, starting with batch 14, have separate results. Neither pull request is a production release.
+The last green comparison covers [#1255 at f0b8850f5](https://github.com/PapiSalgueroM/ballpark-hero/commit/f0b8850f5dd3509d0f7581c37f00ded21367b8b6) with 38 workflows and [#1256 at 18269c180](https://github.com/PapiSalgueroM/ballpark-hero/commit/18269c180a2c40d0dbbc29e51b4c449498c58be6) with 39. The first branch includes the Italian 2016/17 career and Champions League qualifier replays through batch 419. Neither pull request is a production release.
 
 ### Latest local checks
 
 Batches 231 through 281 each closed with the same Verified / Partial / Review / Missing counts, 0 / 172 / 651 / 0 for soccer, 0 / 11 / 789 / 0 for basketball, 0 / 11 / 798 / 0 for pro football and 0 / 9 / 744 / 0 for college football. No push, release or migration in these batches.
+
+#### 1 January, batch 420, La Liga cards and suspensions
+
+[Soccer Career in Spain](docs/SOCCER-ACCEPTANCE.md#la-liga-cards-and-suspensions-batch-420) now records the player’s bookings during La Liga games in new careers from 2024/25. Dismissals end playing time and personal credit. The live rating and saved match report agree. Season totals, coach promises, press questions and suspensions follow the games played. Final-day dismissals follow players between seasons and through transfers. A fifth caution on the last date is exempt. The [sources and limits](docs/LA-LIGA-DISCIPLINE.md) cover one-game dismissals, the absence of personal cup cards and the gap in red-card rates when teams make five substitutions.
+
+The two-season comparison passed 2,155 save reads, including 103 unchanged older saves, a one-click season, injury, concurrent bans and a return from England. The new check caught a played derby on a suspended opener. After the calendar fix the two original US board comparisons passed. The browser check caught a rating of 5.8 instead of 4.3 after a red. The full run also caught the explanation mentioning a second yellow after only one booking. Fixed both displays and retained the assertions.
+
+Local build `index-BvinxoUv.js` passed all 3,512 tests in 277 files together, including the previous 3,208 tests. TypeScript, 13 CI regressions, 260 focused tests, eight Chromium and WebKit journeys and 17 player-report checks passed. Lint recorded six existing warnings and no errors. At 09:11 UTC all 11 tracked public assets were unchanged on `index-Bka413Vt.js`. The published checks and clarification of the Coventry lineup report are still open.
+
+Verified / Partial / Review / Missing remain 0 / 218 / 605 / 0 for soccer, 0 / 11 / 789 / 0 for basketball, 0 / 11 / 798 / 0 for pro football and 0 / 9 / 744 / 0 for college football. No release, migration or live report change.
 
 #### 1 January, batch 419, the Italian cup berth and qualifying shootouts
 

@@ -1,4 +1,5 @@
 import type { TeamCard } from './soccerCareerFrenchDiscipline';
+import type { PersonalCard, PersonalDiscipline } from './soccerCareerSpanishDiscipline';
 import { keyedRng } from './keyedRng';
 import type { CupMoments } from './soccerCareerCupMoments';
 import { LAW } from './leagueScoreLaw';
@@ -32,6 +33,7 @@ export type LiveStop = Duel | ({ kind: 'shot' } & PlayedLeagueMoment)
   | ({ kind: 'break' } & PlayedLeagueDefenseMoment);
 
 export interface LiveTimeline {
+  personalDiscipline?: PersonalDiscipline;
   position: string;
   stop?: LiveStop | null;
   home: boolean;
@@ -346,6 +348,12 @@ export function leagueControl(match: ControlInput, shots: ReturnType<typeof leag
   return { minutes, awards };
 }
 
+// Same scale as the annual match replay. A second booking is charged as
+// the dismissal alone. The first booking has already counted.
+export function cardImpact(kind: PersonalCard['kind']) {
+  return kind === 'yellow' ? -3 : -15;
+}
+
 /** Match marks use only on-pitch events visible by this minute. Points are tenths.
  * Season ratings remain the career engine's aggregate across all competitions. */
 export function matchMark(timeline: LiveTimeline, minute: number) {
@@ -364,7 +372,10 @@ export function matchMark(timeline: LiveTimeline, minute: number) {
   const awaitingCall = timeline.stop?.minute === end;
   const clean = defender && minutes >= 60 && conceded === 0 && end === app.offAt - 1 && !awaitingCall;
   const decisions = plays.reduce((value, play) => value + (play.minute >= app.onAt && play.minute <= end ? play.points : 0), 0);
-  const value = 60 + Math.floor(minutes / 30) + scored * 10 + assists * 7 + decisions
+  const discipline = timeline.personalDiscipline?.cards.reduce((sum, c) =>
+    c.minute >= app.onAt && c.minute <= end ? sum + cardImpact(c.kind) : sum, 0) ?? 0;
+  const value = 60 + Math.floor(minutes / 30) + scored * 10 + assists * 7 + decisions + discipline
     + Number(clean) * 7 - Math.min(12, conceded * (defender ? 3 : 1));
-  return { value: Math.max(10, Math.min(value, 100)) / 10, minutes, scored, assists, conceded, clean, decisions };
+  return { value: Math.max(10, Math.min(value, 100)) / 10, minutes, scored, assists, conceded, clean, decisions,
+    ...(discipline && { discipline }) };
 }

@@ -623,7 +623,7 @@ function SeasonSummaryCard({ tournament, season, goals, position, onContinue, co
             : <strong className="text-foreground">{summaryRating.toFixed(1)}</strong>}
           {summaryOvr !== null && <span data-summary-ovr> · {path ? 'Avg OVR' : 'Played at OVR'} <strong className="text-foreground">{summaryOvr}</strong></span>}
         </span>
-        <span>🟨 {season.yellowCards} 🟥 {season.redCards}</span>
+        <span>{season.playedSpanishDisciplineSeal && season.playedLeague?.league === 'La Liga' && 'La Liga · '}🟨 {season.yellowCards} 🟥 {season.redCards}</span>
       </div>
       {path && (
         <div data-soccer-rating-path className="rounded-lg bg-muted/20 p-2">
@@ -955,6 +955,7 @@ export function startSoccerCareer(draft: SoccerCareerDraft): CareerState {
   if (draft.preferPlayedLeague) career.preferPlayedLeague = true;
   career.englishMatchStats = 1;
   career.spanishMatchStats = 1;
+  career.spanishDiscipline = 1;
   career.germanMatchModel = 1;
   career.frenchMatchModel = 1;
   career.italianMatchModel = 1;

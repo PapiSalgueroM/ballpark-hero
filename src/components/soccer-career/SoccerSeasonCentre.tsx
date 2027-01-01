@@ -46,6 +46,7 @@ import { readCommunityShield, communityShieldWinningSeasons, readGermanSupercup,
 import { cupCalendar, CUP_CALENDAR_NOTE, type CalendarCupGame } from '@/lib/soccerSeasonCalendar';
 import { ballonDorSeasonForDisplay } from '@/lib/soccerAwardReveal';
 import { soccerCardLine } from '@/lib/soccerDiscipline';
+import { savedSeasonAvailability } from '@/lib/soccerCareerSeasonHistory';
 import { readChampionshipPromotion, readLeagueWorldSeason } from '@/lib/soccerCareerLeagueWorld';
 import { championshipPromotionExample } from '@/lib/soccerCareerChampionshipPromotionHelp';
 import { ChampionshipPromotionPanel } from './ChampionshipPromotionPanel';
@@ -200,6 +201,11 @@ const RESUME_GAME = 'soccer';
 
 const RESULTS_WORDS = 'Results only: the game does not have a verified table for this league that season.';
 
+function suspensionLine(row: SeasonRecord) {
+  const missed = savedSeasonAvailability(row).suspensionMatches;
+  return missed ? `${missed} club ${missed === 1 ? 'match' : 'matches'} missed through suspension.` : null;
+}
+
 function buildModel(row: SeasonRecord, goals: number, ctx: SoccerSeasonCtx, s: DerivedSeason, moments: CentreMoments | null, color: string, shieldWin: boolean, germanSupercupWin: boolean,
   promotion: ReturnType<typeof readChampionshipPromotion>): CentreModel {
   const historical = historicalOpponentLabels(row, ctx, s);
@@ -227,7 +233,8 @@ function buildModel(row: SeasonRecord, goals: number, ctx: SoccerSeasonCtx, s: D
   if (ctx.keepsSheets && ctx.position !== 'GK') notes.push(`🧤 ${row.cleanSheets} clean sheets in all competitions.`);
   const cards = soccerCardLine(row.yellowCards, row.redCards);
   if (cards) notes.push(`Discipline: ${cards} in all competitions.`);
-  if ((row.suspensionMatches ?? 0) > 0) notes.push(`${row.suspensionMatches} club ${row.suspensionMatches === 1 ? 'match' : 'matches'} missed through suspension.`);
+  const missed = suspensionLine(row);
+  if (missed) notes.push(missed);
   const last = ctx.lastSeason;
   /* the match rating's own lowest and highest value: the two numbers the season was derived with, not a copy of them */
   const rating = SOCCER.totals(row, ctx).find(t => t.key === 'rating');
@@ -428,7 +435,10 @@ function CentreBody({ career, clubs, row, mode, onClose, onCareer, offer, resume
     return playedLeagueView(ledger, finalists);
   }, [row]);
   const promotion = useMemo(() => readChampionshipPromotion(row), [row]);
-  const plan = useMemo(() => (row.playedLeague === undefined && key && leagueAvailable ? deriveSeason(SOCCER, row, ctx) : null), [key, leagueAvailable, row, ctx]);
+  // A recorded La Liga card total belongs to its fixtures. Even if the
+  // ledger is missing, never redistribute those cards into simulated cups.
+  const recordedLeague = row.playedLeague !== undefined || row.playedSpanishDisciplineSeal !== undefined;
+  const plan = useMemo(() => (!recordedLeague && key && leagueAvailable ? deriveSeason(SOCCER, row, ctx) : null), [recordedLeague, key, leagueAvailable, row, ctx]);
   /* moments are the latest season's only: its key is the one the ledger and the bank answer to */
   const latest = career.seasons[career.seasons.length - 1];
   const canPlay = offer !== false && !!onCareer && !!plan && !!key && !!latest && soccerSeasonKey(career.playerName, latest) === key;
@@ -528,11 +538,15 @@ function CentreBody({ career, clubs, row, mode, onClose, onCareer, offer, resume
   };
   const showPhase = (phase.length === 6 || phase.length === 8) && (phase[0].previous === null || playoffSeen);
   const datedFixtures = qualifying.length > 0 || showPhase;
-  if (row.playedLeague !== undefined && screen === 'league') return (
+  if (recordedLeague && screen === 'league') return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-background/90 p-2 sm:p-5" data-season-centre>
       <div role="dialog" aria-modal="true" aria-label="Saved league season" tabIndex={-1} ref={focusDialogOnMount}
         onKeyDown={event => { if (!keepTabInside(event)) escapeCloses(leave)(event); }} className="w-full max-w-4xl space-y-3 rounded-xl border border-border bg-card p-3">
         {navigation}
+        {played?.discipline && <div className="space-y-1 text-xs" role="group" aria-label="Season discipline">
+          {played.league === 'La Liga' && <p>Cards cover La Liga only. Cup cards aren’t recorded.</p>}
+          <p>{suspensionLine(row)}</p>
+        </div>}
         {played ? <PlayedLeagueSeason view={played} seasons={career.seasons} disabled={false} readOnly onBack={leave}
           returnToFixtures={fixture !== undefined}
           savedFixtureRound={datedFixtures ? savedRound : undefined}

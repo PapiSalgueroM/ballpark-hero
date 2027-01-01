@@ -170,7 +170,7 @@ function topicOf(career: CareerState, source: SoccerPressSource): SoccerPressTop
   if (row.injurySevere === true || text(row.injury)) return 'injury';
   if (source.apps < 15) return 'benched';
   if (career.currentClub !== source.club || previous && previous.club !== source.club) return 'move';
-  if (count(row.redCards) && row.redCards > 0 || count(row.suspensionMatches) && row.suspensionMatches > 0) return 'discipline';
+  if ([row.redCards, row.suspensionMatches, row.leagueSuspensions].some(n => count(n) && n > 0)) return 'discipline';
   if (source.apps >= 10 && source.rating !== null && source.rating >= 7.5) return 'strong_form';
   if (count(career.contractYearsLeft) && career.contractYearsLeft <= 1) return 'contract';
   return 'normal';

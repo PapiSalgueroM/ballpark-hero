@@ -130,6 +130,10 @@ function readCoachRepair(raw: unknown): CoachPromiseRepair | null {
     && (row.reviewAppearances === null || row.reviewAppearances < COACH_REPAIR_TARGET) ? row : null;
 }
 
+function servedSuspension(season: SeasonRecord): boolean {
+  return [season.suspensionMatches, season.leagueSuspensions].some(n => count(n) && n > 0);
+}
+
 function verifiedMissedStarterPromise(career: CareerState, club: string, year: number): SeasonRecord | null {
   const seasons = career.seasons.filter(row => row.year === year);
   const receipts = stateOf(career)?.receipts.filter(row => row.year === year && row.club === club);
@@ -137,6 +141,7 @@ function verifiedMissedStarterPromise(career: CareerState, club: string, year: n
   if (seasons.length !== 1 || receipts?.length !== 1 || season.club !== club || season.type !== 'playing'
     || !leagueAppsKnown(season) || season.apps === 0 || season.leagueApps! >= COACH_REPAIR_ORIGINAL || season.injury || season.injurySevere
     || (season.suspensionMatches !== undefined && season.suspensionMatches !== 0)
+    || (season.leagueSuspensions !== undefined && season.leagueSuspensions !== 0)
     || !receipt || receipt.status !== 'completed' || receipt.promise !== 'broken' || receipt.choices.promise !== 'starter' || receipt.coachRepair
     || report?.club !== club || report.year !== year || report.status !== 'completed' || report.promise !== 'broken'
     || report.choices?.promise !== 'starter' || report.coachRepair) return null;
@@ -186,7 +191,7 @@ function judgeCoachRepair(row: CoachPromiseRepair, season: SeasonRecord, interru
   const review = { ...row, reviewAppearances: recorded };
   if (!interrupted && recorded !== null && recorded >= COACH_REPAIR_TARGET) return { ...review, status: 'repaired' };
   const reason = interrupted ? 'interrupted' : season.injury || season.injurySevere ? 'injury'
-    : count(season.suspensionMatches) && season.suspensionMatches > 0 ? 'suspension'
+    : servedSuspension(season) ? 'suspension'
     : season.apps === 0 ? 'interrupted' : recorded === null ? 'missing-evidence' : null;
   return reason ? { ...review, status: 'excused', reason } : { ...review, status: 'missed' };
 }
@@ -544,7 +549,7 @@ export function settleSoccerProgramme(career: CareerState, season: SeasonRecord)
   } else if (pick.set_pieces) receipt.outcomes.set_pieces = `${receipt.penaltyGoals} penalty goals and ${receipt.freeKickGoals} free kick goals, included in your ${season.goals} recorded goals. This is the simulation's season duty allocation.`;
   if (!settleCoachRepair(state, career, season, receipt) && (pick.promise === 'rotation' || pick.promise === 'starter')) {
     const target = pick.promise === 'starter' ? 26 : 18;
-    const excuse = !played || !!season.injury || (count(season.suspensionMatches) && season.suspensionMatches > 0) || !count(season.leagueApps);
+    const excuse = !played || !!season.injury || servedSuspension(season) || !count(season.leagueApps);
     receipt.promise = count(season.leagueApps) && season.leagueApps >= target ? 'met' : excuse ? 'excused' : 'broken';
     receipt.outcomes.promise = receipt.promise === 'met' ? `The ${target}-appearance promise was met: ${season.leagueApps} league appearances.` : receipt.promise === 'broken' ? `The ${target}-appearance promise was missed: ${season.leagueApps} league appearances. You can request a move in the transfer window.` : 'Availability or missing league data prevented a fair promise verdict.';
     if (finite(career.morale)) career.morale = clamp(career.morale + (receipt.promise === 'met' ? 3 : receipt.promise === 'broken' ? -5 : 0), 0, 100);

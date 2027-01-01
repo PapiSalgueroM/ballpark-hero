@@ -57,6 +57,8 @@ const zeroAppStatus: Record<string, string> = { BANNED: 'Banned', 'BANNED (PED)'
 /** Saved facts only. Injury weeks are never converted into matches missed. */
 export function savedSeasonAvailability(row: SeasonRecord): SavedSeasonAvailability {
   const apps = count(row.apps);
+  const leagueBans = count(row.leagueSuspensions);
+  const otherBans = count(row.suspensionMatches);
   const injury = savedName(row.injury);
   const injuryRecorded = row.injury === null || injury !== null;
   const injurySevere = typeof row.injurySevere === 'boolean' ? row.injurySevere : null;
@@ -67,7 +69,7 @@ export function savedSeasonAvailability(row: SeasonRecord): SavedSeasonAvailabil
     apps, injury, injuryRecorded,
     injuryWeeks: count(row.injuryWeeks),
     injurySevere,
-    suspensionMatches: count(row.suspensionMatches),
+    suspensionMatches: leagueBans === null ? otherBans : count((otherBans ?? 0) + leagueBans),
     zeroAppsReason,
   };
 }
