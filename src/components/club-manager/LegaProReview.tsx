@@ -41,7 +41,7 @@ function FourthPlaceRace({ report, rules2015 }: { report: LegaReport; rules2015:
 
 export function LegaProReview({ report }: { report: LegaReport }) {
   const { year, groups, promotion, promoted, entries, intake } = report;
-  if (report.expanded && year === 2016) return <LegaPro2016Review report={report} />;
+  if (report.expanded && year === 2016 || report.serieC && year === 2017) return <LegaPro2016Review report={report} />;
   const size = groups[0].table.length;
   const rules2015 = !!report.contraction && year === 2015 && size === 18;
   const arrivals = report.contraction && year === 2014 ? lega2015Arrivals
@@ -50,7 +50,7 @@ export function LegaProReview({ report }: { report: LegaReport }) {
   return <section aria-label="Lega Pro" className="min-w-0 space-y-3 border-t border-border pt-3 text-xs leading-relaxed [overflow-wrap:anywhere]">
     <h5 className="text-sm font-semibold">Lega Pro · {year}/{String(year + 1).slice(-2)}</h5>
     {year > 2014 && !report.contraction && <p className="text-muted-foreground">This save keeps the 2014/15 format for later seasons.</p>}
-    {year > 2015 && report.contraction && <p className="text-muted-foreground">From {report.expanded ? '2017/18' : '2016/17'}, this save simulates Lega Pro using the 2014/15 format.</p>}
+    {year > 2015 && report.contraction && <p className="text-muted-foreground">From {report.serieC ? '2018/19' : report.expanded ? '2017/18' : '2016/17'}, this save simulates Lega Pro using the 2014/15 format.</p>}
     <p>Three groups of {size} play home and away.{size === 18 && ' That’s 34 games each.'} The winners go straight up. Second and third join the two best fourth-place teams in the playoffs.</p>
     {rules2015 && <p className="text-muted-foreground">Level on points in the same group? Head-to-head points and then head-to-head goal difference come before the full-season stats.</p>}
     {groups.map((group, i) => {

@@ -26,14 +26,17 @@ function stream(initial: number) {
 async function observe<T>(seed: number, body: (m: Modules) => T) {
   vi.resetModules();
   const draws: number[] = [], next = stream(seed);
-  const random = vi.spyOn(Math, 'random').mockImplementation(() => { const n = next(); draws.push(n); return n; });
-  const now = vi.spyOn(Date, 'now').mockReturnValue(1793743200000);
+  // Record every draw once. A spy also retains the arguments, context
+  // and result for every roll and clock read across all 18 plan summers.
+  const random = Math.random, now = Date.now;
+  Math.random = () => { const n = next(); draws.push(n); return n; };
+  Date.now = () => 1793743200000;
   try {
     const cm = await import('@/lib/clubManager');
     const fac = await import('@/lib/clubManagerFacilities');
     const staff = await import('@/lib/clubManagerStaff');
     return { value: copy(body({ cm, fac, staff })), draws, nextDraw: next() };
-  } finally { random.mockRestore(); now.mockRestore(); }
+  } finally { Math.random = random; Date.now = now; }
 }
 function scene(m: Modules): CareerState {
   const c = m.cm.startCareer('Training Receipt Club', m.cm.DEFAULT_ERA_ID, {

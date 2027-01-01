@@ -78,6 +78,7 @@ const italianDates = { length: 4736, sha256: '47d5eabd708797a0809571630612a79280
 const italianMerger = { length: 4989, sha256: '85d3291fd5352e0f6fc779a6aaeaa977fed7ae2243981398b6d82488f5fa7290' };
 const italianLega2015 = { length: 5245, sha256: '1bdbe605de1af0fa5f1231d02ff14aa2daef713b56f5fcf804b77fb7808f6f5d' };
 const italianLega2016 = { length: 5498, sha256: 'ac5c8ad8bed1b782a27b3d0a10b223341f69e3b80357b7edac674d5df3a8dc7c' };
+const italianLega2017 = { length: 5751, sha256: '69f103fcd5a26083331c9c1c4f10aea9de30db494cdb27eb1ee9d1bead66b58e' };
 function matchesBlock(text, start, block) {
   return createHash('sha256').update(text.slice(start, start + block.length)).digest('hex') === block.sha256;
 }
@@ -89,7 +90,7 @@ const afterSeedBlock = (text, end) => {
       if (!text.startsWith(block, at)) return false;
       at += block.length;
     }
-    const dates = [italianDates, italianMerger, italianLega2015, italianLega2016].find(block => matchesBlock(text, at, block));
+    const dates = [italianDates, italianMerger, italianLega2015, italianLega2016, italianLega2017].find(block => matchesBlock(text, at, block));
     if (!dates) return false;
     at += dates.length;
     return text.startsWith(loanLedger + AFTERS[1], at);

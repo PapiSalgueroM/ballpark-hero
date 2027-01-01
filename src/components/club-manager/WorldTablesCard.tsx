@@ -228,14 +228,17 @@ export function WorldTablesCard({ career, myRows, onClubClick }: WorldTablesCard
                   {yearB === 2013 && ' Second to ninth get a playoff spot this year.'}
                   {yearB === 2013 && career.italianLega2014 && ' Next year, Lega Pro expands to three groups of 20.'}</p>}
               {career.italianLega2014 && yearB >= 2014 && <p>
-                The three Lega Pro group winners go up. {career.italianLega2016 && yearB === 2016
+                The three {career.italianLega2017 && yearB === 2017 ? 'Serie C' : 'Lega Pro'} group winners go up. {career.italianLega2017 && yearB === 2017
+                  ? 'Each team plays 36 games. Another 28 clubs play for one place in Serie B. Third place and the cup spot get you to the national rounds. Second gets you straight to the quarterfinals.'
+                  : career.italianLega2016 && yearB === 2016
                   ? '28 clubs play for the last spot. The runners-up and the team with the cup place skip the first round.'
                   : 'Second, third and the two best fourth-place teams play for the last spot.'}
                 {career.italianLega2015 && yearB === 2014 && ' Next year, each group drops to 18 clubs.'}
                 {career.italianLega2015 && yearB === 2015 && ' Each club plays 34 games. The groups return to 20 clubs next year.'}
                 {career.italianLega2016 && yearB === 2015 && ' The playoffs expand to 28 clubs next season.'}
+                {career.italianLega2017 && yearB === 2016 && ' Next season it’s Serie C, with three groups of 19.'}
                 {career.italianLega2016 && yearB >= 2016 && ' Lupa Castelli Romani became Racing Roma in 2016. This save keeps their original name.'}
-                {yearB > (career.italianLega2016 ? 2016 : career.italianLega2015 ? 2015 : 2014) && ' This save uses the 2014/15 format.'}
+                {yearB > (career.italianLega2017 ? 2017 : career.italianLega2016 ? 2016 : career.italianLega2015 ? 2015 : 2014) && ' This save uses the 2014/15 format.'}
               </p>}
               <p className="text-muted-foreground">Serie B is the lowest playable league in Italy. If you go down, you’ll need a new job.</p>
             </div>}

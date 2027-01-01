@@ -27,9 +27,11 @@ Run `python3 scripts/sportStatus.py --check` each batch. The [count](scripts/spo
 
 Verified requires all eleven section 34.6 checks, including release evidence for the actual report. Soccer must also meet chapter 19 and sections 34.2 through 34.4. Basketball needs chapter 22 and X035 through X041. Pro football needs chapter 20 and X042 through X049. College football needs chapter 21 and X050 through X053.
 
-**Next action** Compare both PR heads with [all 77 workflows and 100 jobs](docs/HOSTED-CI-0ae169927.md), including the added Italian discipline and manager registration steps. Resolve hosted failures first. Once green, test the Club Manager 2016/17 to 2017/18 Italian changeover against the 57 registered third-tier teams. Check the 56 finishing clubs after Modena’s exclusion separately from the initial draw. Confirm the playoff and cup rules before changing the existing 60-club fallback in new careers. Keep the old saves as controls. Remaining live leagues, cup playback, long-career balance, historical player and loan coverage and published report checks stay open.
+**Next action** Compare both PR heads with [all 77 workflows and 100 jobs](docs/HOSTED-CI-8266b664f.md). Check the new Serie C career step and resolve any hosted failures first. Once green, check the 2018/19 Italian registration lists against the Serie B contraction, including the reserve team restrictions and later exclusions. Reconstruct the actual promotion places before changing the 2014/15 fallback in new careers. Preserve older saves as controls. Remaining live leagues, cup playback, long-career balance, historical player and loan coverage and published report checks stay open.
 
 ## Hosted CI repair
+
+At 14:59 UTC on 1 January, [both PR heads](docs/HOSTED-CI-8266b664f.md) passed all 77 workflows and 100 jobs. The 811 previous steps on #1255 retained their outcomes and the new Italian discipline and manager registration checks passed. The original US career replays passed on both heads without any reference changes.
 
 Batch 421 follow-up on 1 January. At [b080131b9](https://github.com/PapiSalgueroM/ballpark-hero/commit/b080131b946b477e79d0102af1d817c5f2521b8e), four completed checks reported one source comment, in [Home](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53140136058), [career appearance](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53140136075), [career entry](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53140136072) and [promotion](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53140136073). The local scan reproduced one finding in 7,209 files. The comment now spells out the regulation for international transfers and retains article 12. The [dated citation](docs/SERIE-A-DISCIPLINE.md), name checker, assertions and historical references are unchanged. Recheck all workflows on the new head before returning to the next soccer action above.
 
@@ -49,11 +51,29 @@ At 00:40 UTC on 1 January, [both PR heads](docs/HOSTED-CI-2dcff9db1.md) passed 7
 
 ### Pushed and local work
 
-The last green comparison covers [#1255 at 0ae169927](https://github.com/PapiSalgueroM/ballpark-hero/commit/0ae169927a7805284e958f15c59cc4c9e8b964a9) with 38 workflows and [#1256 at 18269c180](https://github.com/PapiSalgueroM/ballpark-hero/commit/18269c180a2c40d0dbbc29e51b4c449498c58be6) with 39. This includes La Liga personal cards through batch 420. The same commit passed the full 3,512-test local run again during the 100-season Italian manager exercise. Neither pull request is a production release.
+The last green comparison covers [#1255 at 8266b664f](https://github.com/PapiSalgueroM/ballpark-hero/commit/8266b664fe879f0f574c6021a7327b1164ee1d1f) with 38 workflows and [#1256 at 18269c180](https://github.com/PapiSalgueroM/ballpark-hero/commit/18269c180a2c40d0dbbc29e51b4c449498c58be6) with 39. This includes the Italian cards and loan changes through batch 421. All 3,677 local cases passed again with the manager career checks running. Neither pull request is a production release.
 
 ### Latest local checks
 
 Batches 231 through 281 each closed with the same Verified / Partial / Review / Missing counts, 0 / 172 / 651 / 0 for soccer, 0 / 11 / 789 / 0 for basketball, 0 / 11 / 798 / 0 for pro football and 0 / 9 / 744 / 0 for college football. No push, release or migration in these batches.
+
+#### 1 January, batch 422, Serie C in Club Manager
+
+The [2017/18 record](docs/ITALY-SERIE-C-2017.md) separates 57 original registrations from 56 final records. The archive reproduces all 990 league matches, 38 promotion games, six survival games and 69 cup fixtures. The new career draw keeps all three groups of 19. It awards four promotions, six sporting relegations and a playoff place linked to the cup. No club is forced to repeat a historical exclusion. Earlier saves keep their own format.
+
+The [career checks](docs/SOCCER-ACCEPTANCE.md#201718-career-checks) followed 16 seasons through 2025/26, with 49 reloads, 274 rejected damaged saves, five job changes and 11 budget forecasts. A separate run repeated 5,261,582 matches with the input order reversed. All results and club movements matched. The league archive accounts for all 68 penalty points after the appeals. The recovered 2017/18 cup rules confirm away goals in two-leg ties. They also changed the group schedule after a simulated opener and the last tiebreak before drawing lots. Four groups changed match order in the career comparison. Every score was preserved.
+
+The [primary notices](docs/ITALY-SERIE-C-2017.md#independent-check-against-league-notices) confirm all 990 rounds and home sides, plus 268 scores. The remaining 722 scores still lack direct confirmation in the recovered notices. The archive now rebuilds the tables before and after the May appeals. Vicenza’s opponent changed from Teramo to Santarcangelo.
+
+All 3,727 tests in 289 files passed in one run, including all 3,677 previous cases. Two appointment tests were repeating the same job changes, the live viewer redrew unchanged players each frame, and a training check kept a second record of every roll. All four passed with the original five-second limit. The [comparison](docs/SOCCER-ACCEPTANCE.md#january-handovers-and-player-reports) matched 50 handover serializations and all nine training logs. The 160 competition checks and 89 motion cases passed too. Lint found five existing warnings and no errors.
+
+Build `index-BrB9io_c.js` passed 16 career journeys, 48 manager reviews and all 17 local report checks. After applying the cup group rules, a second 512-seed comparison agreed in both input orders. Away goals decided 145 groups and 173 two-leg ties.
+
+The [final local build](docs/SOCCER-ACCEPTANCE.md#final-local-build-and-public-comparison) `index-C0-MsfKD.js` passed 48 reviews with save and resume, 24 each for new and older careers. All 17 report cases and 20 job starts passed. All 14 free agents could negotiate after a 93-point La Liga title. Twelve empty-club careers kept all 15 signings and the right balance. Across 120 starts, two teams peaked at four unavailable for the next match and none reached five. Four of 389 injuries lasted at least 125 days.
+
+At 17:48 UTC all three public routes still loaded `index-Bka413Vt.js`. All 11 tracked assets matched the previous release. The original player reports, including the unclear Coventry lineup report, still need published verification.
+
+Verified / Partial / Review / Missing remain 0 / 218 / 605 / 0 for soccer, 0 / 11 / 789 / 0 for basketball, 0 / 11 / 798 / 0 for pro football and 0 / 9 / 744 / 0 for college football. No release, migration or live report change.
 
 #### 1 January, batch 421, Italian cards and international transfers
 

@@ -47,3 +47,21 @@ export const lega2016Groups = [
 
 export const lega2016Arrivals = ['Fano', 'Fondi', 'Olbia', 'Sambenedettese', 'Vibonese', 'Virtus Francavilla', 'Viterbese Castrense'];
 export const lega2016Names = [...lega2016Arrivals, 'Racing Roma'];
+
+// 2017/18 registration, before Modena's exclusion. Preserve the existing
+// Bassano, Siena and Fondi identities when a career crosses that summer.
+export const lega2017Groups = [
+  ['Alessandria', 'Arezzo', 'Arzachena', 'Carrarese', 'Cuneo', 'Gavorrano', 'Giana Erminio', 'Livorno',
+    'Lucchese', 'Monza', 'Olbia', 'Piacenza', 'Pisa', 'Pistoiese', 'Pontedera', 'Prato', 'Pro Piacenza', 'Siena', 'Viterbese Castrense'],
+  ['AlbinoLeffe', 'Bassano', 'Fano', 'Feralpisalò', 'Fermana', 'Gubbio', 'Mestre', 'Modena', 'Padova', 'Pordenone',
+    'Ravenna', 'Reggiana', 'Renate', 'Sambenedettese', 'Santarcangelo', 'Südtirol', 'Teramo', 'Triestina', 'Vicenza'],
+  ['Akragas', 'Bisceglie', 'Casertana', 'Catania', 'Catanzaro', 'Cosenza', 'Fidelis Andria', 'Fondi', 'Juve Stabia',
+    'Lecce', 'Matera', 'Monopoli', 'Paganese', 'Reggina', 'Rende', 'Sicula Leonzio', 'Siracusa', 'Trapani', 'Virtus Francavilla'],
+];
+
+export const lega2017Arrivals = ['Arzachena', 'Bisceglie', 'Fermana', 'Gavorrano', 'Mestre', 'Ravenna', 'Rende', 'Sicula Leonzio'];
+export const lega2017Aliases: ReadonlyMap<string, string> = new Map([
+  ['Bassano Virtus', 'Bassano'], ['Robur Siena', 'Siena'], ['Racing Fondi', 'Fondi'],
+  ['Viterbese', 'Viterbese Castrense'], ['Racing Roma', 'Lupa Castelli Romani'],
+]);
+export const lega2017Names = [...lega2017Arrivals, ...lega2017Aliases.keys()];

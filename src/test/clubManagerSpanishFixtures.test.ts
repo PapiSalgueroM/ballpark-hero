@@ -67,13 +67,12 @@ describe('Spanish league results before the January deadline', () => {
   });
 
   describe.each(['Racing Santander', 'Valencia'])('%s appointment', club => {
-    let appointed: CareerState;
-    beforeEach(() => {
-      appointed = switchClub(madrid(), club);
-    });
+    // Replay the inherited fixtures once. Open the actual deadline-day
+    // save independently for each path, with the same next match roll.
+    const appointed = italianCheckpoint(() => switchClub(madrid(), club));
 
     it(`starts ${club} on deadline day and closes after the final whistle`, () => {
-      const s = appointed;
+      const s = appointed();
       expect(dates(s)[s.week]).toBe('2011-01-31');
       expect(fixtureFor(s, s.calendar[s.week])?.home).toBe(club === 'Racing Santander');
       const half = reload(playNextEntry(s, { noCoach: true }).state)!;
@@ -81,7 +80,10 @@ describe('Spanish league results before the January deadline', () => {
       expect(scores(half)).toEqual(scores(s));
       expect(half.transferWindow).toBe('january');
       const full = reload(resumeMatch(half, true).state)!;
-      const quick = reload(step(switchClub(madrid(), club)))!;
+      const quickStart = appointed();
+      expect(quickStart).not.toBe(s);
+      expect(JSON.stringify(quickStart)).toBe(JSON.stringify(s));
+      const quick = reload(step(quickStart))!;
       expect(scores(quick)).toEqual(scores(full));
       expect(quick.table).toEqual(full.table);
       expect(full.transferWindow).toBeNull();

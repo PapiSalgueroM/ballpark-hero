@@ -38,7 +38,7 @@ export function GroupDecider({ group, place, title, rules2015, rules2016 }: {
   const { higher, lower, count } = edge;
   // The 18-club qualifying table uses the earlier rules too. Only the
   // three Lega Pro groups can go beyond goals scored before drawing lots.
-  const extended = (rules2015 && group.table.length === 18) || (rules2016 && group.table.length === 20);
+  const extended = (rules2015 && group.table.length === 18) || (rules2016 && [19, 20].includes(group.table.length));
   const further = extended && edge.reason === 'drawing lots'
     ? lega2015Edge(group.table[place - 1], group.table[place], [group.results]) : null;
   const { reason, values } = further ?? edge;

@@ -144,6 +144,7 @@ test('world seed attribution retains the actual UCL schedule and loan snapshot o
 
 const merger2014 = 'ef60463fbbb4e500207fee43d1906b5318dc4793';
 const contraction2015 = 'cf4372dfa76893ad0390ffc54ff25e5ad7931fec';
+const expansion2016 = '8266b664fe879f0f574c6021a7327b1164ee1d1f';
 function managerAt(revision) {
   return execFileSync('git', ['show', revision + ':src/lib/clubManager.ts'],
     { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
@@ -193,7 +194,7 @@ test('only the 2015 Lega Pro opening and job handoff extend the 2014 seed compar
 });
 
 test('only the 2016 Lega Pro opening and job handoff extend the 2015 seed comparison', () => {
-  const current = readFileSync('src/lib/clubManager.ts', 'utf8').replaceAll('\r\n', '\n');
+  const current = managerAt(expansion2016);
   const opening = '      if (state.italianLega2015 && opts.italianLega2016 === 1\n'
     + '        && !lega2016Names.some(c => c.toLowerCase() === state.clubName.toLowerCase())) state.italianLega2016 = 1;\n';
   const move = '    if (world.rosterCareer.italianLega2016 === 1) state.italianLega2016 = 1;\n';
@@ -203,6 +204,22 @@ test('only the 2016 Lega Pro opening and job handoff extend the 2015 seed compar
     current.replace(opening, opening.replace('italianLega2015', 'italianLega2014')),
     current.replace(opening, opening.replace('!lega2016Names', ' lega2016Names')),
     current.replace(move, move.replace('rosterCareer.italianLega2016', 'rosterCareer.italianLega2015')),
+  ]) {
+    assert.throws(() => withoutWorldSeed(bad), /not the last thing/);
+  }
+});
+
+test('only the Serie C opening and job handoff extend the 2016 seed comparison', () => {
+  const current = readFileSync('src/lib/clubManager.ts', 'utf8').replaceAll('\r\n', '\n');
+  const opening = '      if (state.italianLega2016 && opts.italianLega2017 === 1\n'
+    + '        && !lega2017Names.some(c => c.toLowerCase() === state.clubName.toLowerCase())) state.italianLega2017 = 1;\n';
+  const move = '    if (world.rosterCareer.italianLega2017 === 1) state.italianLega2017 = 1;\n';
+  const previous = checkItalianGuards(current, 5751, opening, move);
+  assert.equal(previous, dates(withoutWorldSeed(managerAt(expansion2016))));
+  for (const bad of [
+    current.replace(opening, opening.replace('italianLega2016', 'italianLega2015')),
+    current.replace(opening, opening.replace('!lega2017Names', ' lega2017Names')),
+    current.replace(move, move.replace('rosterCareer.italianLega2017', 'rosterCareer.italianLega2016')),
   ]) {
     assert.throws(() => withoutWorldSeed(bad), /not the last thing/);
   }

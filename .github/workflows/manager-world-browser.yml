@@ -77,10 +77,15 @@ jobs:
             src/test/clubManagerLegaPro2016.test.ts src/test/clubManagerLegaCup2016.test.ts \
             src/test/clubManagerLegaPro2016Career.test.ts src/test/clubManagerLegaPro2016Archive.test.ts \
             src/test/clubManagerLegaPro2016Review.test.tsx \
+            src/test/clubManagerLegaPro2017.test.ts src/test/clubManagerLegaCup2017.test.ts \
+            src/test/clubManagerLegaPro2017Career.test.ts src/test/clubManagerLegaPro2017Archive.test.ts \
+            src/test/clubManagerLegaPro2017Review.test.tsx \
             src/test/clubManagerItalianBudgetForecast.test.ts \
             src/test/clubManagerLegaProReview.test.tsx --maxWorkers=1 --minWorkers=1
       - name: Play the original career, merger, 54-club season and expanded playoffs through 2025/26
         run: NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/qa/clubManagerCareerContinuity.mjs --italian-groups --italian-lega --italian-contraction --italian-expansion
+      - name: Check 2017 Serie C promotion, survival, returns and save continuity
+        run: NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/qa/clubManagerCareerContinuity.mjs --italian-lega-2017
 
   verify:
     runs-on: ubuntu-24.04

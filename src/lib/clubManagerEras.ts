@@ -1034,6 +1034,11 @@ function divisionSquad(era: string, seed: number, clubs: readonly string[], club
         .filter(n => !name.startsWith(n + ' '));
       return name.replace(' ', ' ' + middle[hash32(source + '|' + token) % middle.length] + ' ');
     }
+    if (country === 'italy' && intake === 2017) {
+      const middle = ['Alessio', 'Simone', 'Enrico', 'Domenico', 'Emilio', 'Nicolò', 'Mauro', 'Sergio']
+        .filter(n => !name.startsWith(n + ' '));
+      return name.replace(' ', ' ' + middle[hash32(source + '|' + token) % middle.length] + ' ');
+    }
     return name;
   };
   const opening = positions.map((p, index): ProjectedPlayer => {

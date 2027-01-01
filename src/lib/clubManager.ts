@@ -188,7 +188,7 @@ import {
 import { italianTopOrder, italianSerieBOrder } from '@/lib/clubManagerItalianMovement';
 import { italianA, italianB, italianChanges, italianLeague, italianMembership, italianReturningSide } from '@/lib/clubManagerItalianPyramid';
 import { prima2011, primaArrivals } from '@/lib/clubManagerPrimaClubs';
-import { lega2015Arrivals, lega2016Names, legaArrivals } from '@/lib/clubManagerLegaClubs';
+import { lega2015Arrivals, lega2016Names, lega2017Names, legaArrivals } from '@/lib/clubManagerLegaClubs';
 import { italianOpeningField } from '@/lib/clubManagerItalianSlot';
 import { prepareItalianReturns2010 } from '@/lib/clubManagerItalianSummer';
 import { FRANCE_2010, promotedLoans10, promotedRoles10 } from '@/data/clubManagerFrance2010';
@@ -1013,10 +1013,29 @@ function historicalLoanRecord(ledger: WorldRosterContext, loan: HistoricalLoan) 
     && r.origin.name === loan.name && r.origin.position === loan.position && r.status === 'owned');
 }
 
+// A replay reads hundreds of squads on the same side of a loan deadline.
+// Only cache the dated list of eligible loans. Read ownership from each save.
+type LoanSchedule = Parameters<typeof activeHistoricalLoans>;
+let lastLoanSchedule: { args: LoanSchedule; clubs: Map<string, HistoricalLoan[]> } | undefined;
+function loansAtClub(club: string, ...args: LoanSchedule): readonly HistoricalLoan[] {
+  const last = lastLoanSchedule;
+  if (last && last.args.length === args.length && args.every((value, i) => value === last.args[i])) return last.clubs.get(club) ?? [];
+  const clubs = new Map<string, HistoricalLoan[]>();
+  for (const loan of activeHistoricalLoans(...args)) {
+    for (const name of new Set([loan.club, loan.parent])) {
+      const rows = clubs.get(name);
+      if (rows) rows.push(loan);
+      else clubs.set(name, [loan]);
+    }
+  }
+  lastLoanSchedule = { args, clubs };
+  return clubs.get(club) ?? [];
+}
+
 function historicalRegistrations(ledger: (WorldRosterContext & Pick<CareerState, 'februaryReturns15' | 'cesenaReturns10' | 'nagatomoBought10' | 'januaryReturns20' | 'westHamReturns05' | 'trevisoKeepers' | 'bariExchange' | 'pantelicBought05' | 'mainzDeal'>) | undefined, revision: Revision | undefined, years: number, club: string) {
   if (!ledger || !hasHistoricalLoans(revision) || ledger.season !== years + 1) return [];
-  return activeHistoricalLoans(revision, years + 1, timedReturns(ledger), ledger.trevisoKeepers ?? ledger.bariExchange, ledger.nagatomoBought10 ?? ledger.pantelicBought05, ledger.mainzDeal).flatMap(loan => {
-    if (club !== loan.club && club !== loan.parent) return [];
+  return loansAtClub(club, revision, years + 1, timedReturns(ledger), ledger.trevisoKeepers ?? ledger.bariExchange,
+    ledger.nagatomoBought10 ?? ledger.pantelicBought05, ledger.mainzDeal).flatMap(loan => {
     const record = historicalLoanRecord(ledger, loan);
     return record ? [{ loan, record }] : [];
   });
@@ -2782,6 +2801,8 @@ const thinBacks = (outfield: readonly BookMan[]): BookMan[] => outfield.filter(p
 
 /** One side of a match between two other clubs: its goals dealt over its eleven, and its clean sheet. */
 function noteBookSide(state: CareerState, book: LeagueBook, key: string, club: string, goals: number, against: number, mine: ReadonlySet<string>): void {
+  // A scoreless loss has neither scorers nor a clean sheet to credit.
+  if (goals === 0 && against > 0) return;
   /* The roster is asked for once: a club with no named eleven needs it a second time below. */
   const roster = oppRosterFor(state, club, mine);
   const xi = pickOppSquad(roster)?.xi ?? null;
@@ -5306,6 +5327,8 @@ export interface CareerState {
   /** New starts shrink to 54 teams in 2015 and return to 60 in 2016. */
   italianLega2015?: 1;
   italianLega2016?: 1;
+  /** Serie C registration, cup, national playoffs and survival from summer 2017. */
+  italianLega2017?: 1;
   italianReserveClubs?: string[];
   italianThirdTier?: string[];
   /** Outside the active draw. Never part of the Serie B resizing queue. */
@@ -20461,6 +20484,7 @@ export interface StartCareerOptions {
   italianLega2014?: 1;
   italianLega2015?: 1;
   italianLega2016?: 1;
+  italianLega2017?: 1;
   historicalItalianCalendar?: 1;
   italianCupClock?: 1;
   italianCupLegs?: 1;
@@ -22395,6 +22419,7 @@ function advanceUclWorld(state: CareerState): void {
   const group = state.uclGroup;
   if (!group) return;
   if (!state.uclWorld) state.uclWorld = initUclWorld(state);
+  let checked = false;
   for (const g of state.uclWorld ?? []) {
     while (g.matchday < Math.min(6, group.matchday)) {
       for (const [h, a] of groupFixtures(g.clubs, g.matchday)) {
@@ -22402,7 +22427,12 @@ function advanceUclWorld(state: CareerState): void {
         applyResult(g.table, h, a, hg, ag);
         // Round 478: and into the ledger, because this group's own order
         // reads the games between its level clubs.
-        noteUclPair(state, h, a, hg, ag);
+        // Validate the entire domestic and European ledger once per batch.
+        if (!checked) {
+          ensurePairLedger(state);
+          checked = true;
+        }
+        noteUclGroupResult(state.pairResults!, h, a, hg, ag);
         noteForm(state, h, a, hg, ag);
       }
       g.matchday += 1;
@@ -24182,7 +24212,7 @@ function prepareChampionshipPlayoffs(state: CareerState): void {
 function additionalHistoricSquad(career: CareerState | undefined, club: string, years: number) {
   if (career?.historicalItalianPyramid === 1 && career.worldSeed !== undefined) {
     const italian = italianReturningSide(career.worldSeed, club, years, career.italianPrima2012 === 1,
-      career.italianLega2014 === 1, career.italianLega2015 === 1, career.italianLega2016 === 1);
+      career.italianLega2014 === 1, career.italianLega2015 === 1, career.italianLega2016 === 1, career.italianLega2017 === 1);
     if (italian) return italian;
   }
   if (career?.historicalGermanPyramid !== 1 || career.worldSeed === undefined || !career.startYear) return;
@@ -31453,6 +31483,8 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
         && !lega2015Arrivals.some(c => c.toLowerCase() === state.clubName.toLowerCase())) state.italianLega2015 = 1;
       if (state.italianLega2015 && opts.italianLega2016 === 1
         && !lega2016Names.some(c => c.toLowerCase() === state.clubName.toLowerCase())) state.italianLega2016 = 1;
+      if (state.italianLega2016 && opts.italianLega2017 === 1
+        && !lega2017Names.some(c => c.toLowerCase() === state.clubName.toLowerCase())) state.italianLega2017 = 1;
       // A created Italian club also needs the August Lisbon slots clear of
       // the domestic restart. Other custom starts keep their own calendar.
       if (state.europeanSeasonRules && opts.europeanKnockoutRules === 1) state.europeanKnockoutRules = 1;
@@ -31470,6 +31502,7 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
     if (world.rosterCareer.italianLega2014 === 1) state.italianLega2014 = 1;
     if (world.rosterCareer.italianLega2015 === 1) state.italianLega2015 = 1;
     if (world.rosterCareer.italianLega2016 === 1) state.italianLega2016 = 1;
+    if (world.rosterCareer.italianLega2017 === 1) state.italianLega2017 = 1;
     if (world.rosterCareer.italianLowerPool) state.italianLowerPool = [...world.rosterCareer.italianLowerPool];
     if (world.rosterCareer.italianThirdTier) state.italianThirdTier = [...world.rosterCareer.italianThirdTier];
     if (world.rosterCareer.italianReserveClubs) state.italianReserveClubs = [...world.rosterCareer.italianReserveClubs];
@@ -31821,8 +31854,11 @@ export function playNextEntry(career: CareerState, opts?: { faCupBench?: string[
     }
     if (replay) {
       drawSecondHalf(state, entry, live, replay.second);
-      state.live = live;
-      return resumeMatch(state, false, replay.results);
+      // This match never leaves the private copy made by playNextEntry.
+      // Detach the generated teams from their source rows, keeping the
+      // normal validation for a missing or invalid live sheet.
+      state.live = JSON.parse(JSON.stringify(live));
+      return resumeOnCopy(state, false, replay.results, true);
     }
     if (equalizer) live.lateEqualizerPlan = { ...equalizer, decision: opts?.skipHalftime ? 'auto' : equalizer.decision };
     if (dismissal) live.dismissalPlan = { ...dismissal, decision: opts?.skipHalftime ? 'auto' : dismissal.decision };
@@ -32918,6 +32954,10 @@ function coachOnCopy(career: CareerState, order: BenchOrder | undefined, private
 
 /** Play the second half and finish the match. */
 export function resumeMatch(career: CareerState, finishPenalties = false, previousResults?: PairLedger[string]): PlayResult {
+  return resumeOnCopy(career, finishPenalties, previousResults, false);
+}
+
+function resumeOnCopy(career: CareerState, finishPenalties: boolean, previousResults: PairLedger[string] | undefined, privateReplay: boolean): PlayResult {
   if (career.live?.penaltyCalls && !finishPenalties) return { state: career, kind: 'halftime', live: career.live };
   if (career.live && !livePositionsValid(career.live)) return { state: career, kind: 'halftime', live: career.live, blocked: 'position-state-invalid' };
   if (career.live && ((isDismissalPlan(career.live.dismissalPlan) && career.live.dismissalReceipt === undefined)
@@ -32933,7 +32973,7 @@ export function resumeMatch(career: CareerState, finishPenalties = false, previo
       if (awaitsDismissal(career,career.live!.et!.to)) return {state:career,kind:'halftime',live:career.live!};
     }
   }
-  const state: CareerState = JSON.parse(JSON.stringify(career));
+  const state: CareerState = privateReplay ? career : JSON.parse(JSON.stringify(career));
   const live = state.live;
   if (!live) return playNextEntry(state);
   const entry = state.calendar[live.week];
@@ -36705,7 +36745,8 @@ export function loadCareer(slotSave?: string): CareerState | null {
       || parsed.historicalItalianPyramid !== 1 || parsed.customClub.foundingEnglishLeague !== undefined)) return null;
     if (parsed.expandedItalianPlayoffs !== undefined
       && (parsed.expandedItalianPlayoffs !== 1 || parsed.historicalItalianPyramid !== 1)) return null;
-    if ((parsed.italianLega2016 !== undefined || parsed.italianLega2015 !== undefined || parsed.italianLega2014 !== undefined
+    if ((parsed.italianLega2017 !== undefined || parsed.italianLega2016 !== undefined
+      || parsed.italianLega2015 !== undefined || parsed.italianLega2014 !== undefined
       || parsed.italianPrima2012 !== undefined || parsed.italianLowerPool !== undefined
       || parsed.italianPrima2011 !== undefined || parsed.italianSurvival !== undefined || parsed.italianThirdTier !== undefined
       || parsed.italianLeagueSizes !== undefined || parsed.italianReserveClubs !== undefined)

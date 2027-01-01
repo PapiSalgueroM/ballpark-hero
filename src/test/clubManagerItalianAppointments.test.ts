@@ -61,10 +61,13 @@ function move(s: CareerState, club: string) {
 
 describe('January appointments in a 2010/11 Italian career', () => {
   const resume = italianCheckpoint(() => before(open(), '2011-01-25'));
+  // Both return dates start with the very same 20-match handover.
+  // Keep its preview and ownership checks in move and reopen a fresh
+  // copy with the post-appointment draw position for each route.
+  const resumeMadrid = italianCheckpoint(() => move(resume(), 'Real Madrid'));
 
   it('plays Osasuna before the deadline and returns to Juventus after Real Sociedad', () => {
-    const s = resume();
-    const madrid = move(s, 'Real Madrid');
+    const madrid = resumeMadrid();
     expect(madrid.handover!.played).toBe(20);
     expect(today(madrid)).toBe('2011-01-30');
     expect(madrid.windowWeeksLeft).toBe(2);
@@ -105,7 +108,8 @@ describe('January appointments in a 2010/11 Italian career', () => {
 
   it('keeps a same-day return intact and refuses a forged deadline or calendar', () => {
     const s = resume();
-    const b = move(s, 'Real Madrid');
+    const b = resumeMadrid();
+    expect(b.pairResults!.seriea2010).toMatchObject(s.pairResults!.seriea2010);
     const back = move(b, 'Juventus');
     expect(back.week).toBe(s.week);
     expect(today(back)).toBe('2011-01-25');
