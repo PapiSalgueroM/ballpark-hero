@@ -10,6 +10,13 @@ on:
       - src/components/club-manager/WorldTablesCard.tsx
       - src/components/club-manager/LeagueTableCard.tsx
       - src/lib/clubManager.ts
+      - src/lib/clubManagerWorldRoster.ts
+      - src/lib/clubManagerReserves.test.ts
+      - src/test/clubManagerRegistrationIndex.test.ts
+      - src/test/clubManagerLoanSquads.test.ts
+      - src/test/clubManagerReportsDecember25.test.tsx
+      - src/test/clubManagerFoundingAcademy.test.ts
+      - src/test/clubManagerFoundingSummer.test.ts
       - src/lib/clubManagerEras.ts
       - src/lib/clubManagerWorldEdit.ts
       - src/test/managerWorldBrowser.test.tsx
@@ -53,6 +60,13 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Check reserves, ownership, founding summers and opening injuries
+        run: |
+          NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node node_modules/vitest/vitest.mjs run \
+            src/test/clubManagerRegistrationIndex.test.ts src/lib/clubManagerReserves.test.ts \
+            src/test/clubManagerLoanSquads.test.ts src/test/clubManagerReportsDecember25.test.tsx \
+            src/test/clubManagerFoundingAcademy.test.ts src/test/clubManagerFoundingSummer.test.ts \
+            --no-cache --maxWorkers=1 --minWorkers=1
       - name: Check Italian group tables, historical results and playoff reviews
         run: |
           NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node node_modules/vitest/vitest.mjs run \

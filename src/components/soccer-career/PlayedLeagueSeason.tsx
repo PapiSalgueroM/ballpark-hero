@@ -899,6 +899,7 @@ function SeasonBoard({ view, seasons, disabled, readOnly = false, qualifyingFixt
   const previous = useRef<PlayedLeagueView['state'] | null>(null);
   const latest = view.rounds.find(round => round.round === view.roundsPlayed)?.matches.find(match => match.home === view.club || match.away === view.club);
   const myStanding = view.table.find(row => row.club === view.club);
+  const cardTotals = view.league === 'La Liga' || view.league === 'Serie A' ? view.discipline : undefined;
   const goal = view.pending;
   const defense = view.defensePending;
   const tiebreak = view.tiebreak;
@@ -1067,7 +1068,7 @@ function SeasonBoard({ view, seasons, disabled, readOnly = false, qualifyingFixt
                       : 'Stops for your next Coppa Italia game or an earlier league decision.'
                     : view.copa?.next ? 'Stops for your next Copa del Rey game or an earlier league decision.'
                     : 'Simulates and saves each matchday. Stops for a late chance, a break to defend, a playoff that affects the final table, or the end of the season.'}
-                    {view.discipline && view.league === 'La Liga' && ' Also stops when you pick up a ban or serve it.'}</p>}
+                    {cardTotals && ' Also stops when you pick up a ban or serve it.'}</p>}
                 </div>}
                 {view.copa && <CopaTrail copa={view.copa} />}
                 {view.state === 'finished' && !readOnly && view.europeanProgress && <GroupSchedule view={view} />}
@@ -1130,7 +1131,7 @@ function SeasonBoard({ view, seasons, disabled, readOnly = false, qualifyingFixt
             </dl>
           </>
         )}
-        {view.discipline && view.league === 'La Liga' && screen !== 'Fixtures' && <PersonalCardSummary totals={view.discipline} />}
+        {cardTotals && screen !== 'Fixtures' && <PersonalCardSummary totals={cardTotals} />}
       </section>
       {seasons && <LeagueMeetings view={view} seasons={seasons} />}
       <LeagueHelp roundCount={view.totalRounds} showPreparation={!!preparation} showBook={!!book} showDepth={!!book?.depth} showPromotion={view.league === 'Championship' || !!promotionPanel} showClubEstimates={!!estimates} />

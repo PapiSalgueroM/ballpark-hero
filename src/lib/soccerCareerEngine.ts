@@ -47,6 +47,8 @@ import { calendarView, copaDayText, type CopaProgress, type CopaView } from './s
 import { frenchPlayoffDates, frenchPlayoffSeason, frenchPlayoffVersion } from './soccerLigue1Playoff';
 import { frenchDisciplineYear } from './soccerCareerFrenchDiscipline';
 import { spanishCardPlan, spanishRulesKey, type Dismissal, type SpanishCardRules } from './soccerCareerSpanishDiscipline';
+import { italianCardPlan, italianDisciplineYear, italianRulesKey, type ItalianBan, type ItalianCardRules } from './soccerCareerItalianDiscipline';
+import { leagueAbsences, transferBanKey, validTransferBan, type TransferredBan } from './soccerCareerPersonalDiscipline';
 import { usesFrenchCalendar } from './soccerCareerFrenchCalendar';
 import { usesSpanishCalendar } from './soccerCareerSpanishCalendar';
 import { historicalLaLigaMembers, historicalLaLigaStrength, spanishAcademyClubs, spanishGraduateClub } from './soccerCareerHistoricalLaLiga';
@@ -60,7 +62,7 @@ import { PREMIER_STRENGTH_V1, capturePremierStrength } from './soccerCareerPremi
 import { advancePlayedLeague, recordDutyReturn, survivalSeal, openPlayedLeague, playedLeagueBookInjuries, playedLeagueFinalOrder, playedLeagueOwnResults, playedLeagueStandings, playedLeagueStats, winterLeagueStats, playedLeagueView, readPlayedLeague, preparePlayedLeagueMatch, resolvePlayedLeaguePreparation, resolvePlayedLeagueDefense, resolvePlayedLeagueGoal, settlePlayedLeagueTiebreak, PLAYED_PREMIER_SCORING_2026_V1, PLAYED_PREMIER_SCORING_2026_V2, type PlayedLeague, type PlayedLeaguePreparationChoice, type PlayedLeagueDefenseChoice, type PlayedLeagueGoalChoice } from './soccerCareerPlayedLeague';
 import { PLAYED_LEAGUE_PREPARATION, PLAYER_PREPARATION_ROUNDS, type PlayerPreparationChoice } from './soccerCareerMatchPreparation';
 import { capturePlayedBook } from './soccerCareerPlayedLeagueBookCapture';
-import { playLeagueMinutes } from './soccerCareerPlayedLeague';
+import { leagueCardPlan, playLeagueMinutes } from './soccerCareerPlayedLeague';
 import { isPlayedLeagueName, playedFormats, playedMatchdays, type PlayedLeagueName } from './soccerCareerPlayedFormats';
 import { hasCompletePyramid } from './soccerCareerLeagueWorld';
 import { changeSurvival, isFrenchRun, survivalKickoff, replaySurvival, type SurvivalRun, type PlayoffAction } from './soccerCareerSurvival';
@@ -320,6 +322,8 @@ export interface SeasonRecord {
   suspensionMatches?: number;
   /** Served in a named league round, separate from general club sanctions. */
   leagueSuspensions?: number;
+  servedItalianBan?: ItalianBan;
+  transferredBan?: TransferredBan;
   goals: number;
   assists: number;
   cleanSheets: number;
@@ -351,6 +355,7 @@ export interface SeasonRecord {
   playedLeagueStrengthSeal?: string;
   playedSpanishShotsSeal?: string;
   playedSpanishDisciplineSeal?: string;
+  playedItalianDisciplineSeal?: string;
   playedGermanModelSeal?: string;
   playedFrenchModelSeal?: string;
   playedItalianModelSeal?: string;
@@ -1232,6 +1237,9 @@ export interface CareerState {
   spanishMatchStats?: 1;
   spanishDiscipline?: 1;
   pendingSpanishDismissal?: Dismissal;
+  italianDiscipline?: 1;
+  pendingItalianBan?: ItalianBan;
+  internationalDiscipline?: 1;
   /** New careers only. Existing saves retain their scoring and shot history. */
   germanMatchModel?: 1;
   frenchMatchModel?: 1;
@@ -4707,10 +4715,24 @@ function generateSeasonStats(
   const appearance = calcAppearances(overall, currentClubTier, age, state, fx);
   const generic = serveClubSuspension(appearance.apps, appearance.leagueApps, state.pendingSuspensionMatches);
   const { served } = generic;
+  const seasonYear = lastYear + 1;
+  const division = leagueKeyInYear({ name: state.currentClub, league: state.currentLeague }, seasonYear);
+  const historicalGap = seasonYear < 2026 && !division;
+  // Historical membership can establish that the club dropped out
+  // without supplying the following season's whole lower-division field.
+  const unlistedItaly = state.italianDiscipline === 1 && state.currentClubCountry === 'Italy'
+    && italianDisciplineYear(seasonYear) && historicalGap;
+  const unlistedSpain = state.internationalDiscipline === 1 && state.currentClubCountry === 'Spain'
+    && seasonYear >= 2024 && historicalGap;
   // The match-by-match path serves this on the actual fixture. A season
   // played in one click (including injury recovery) still has an opener.
-  const servesOpener = (!offerPlayedLeague || appearance.injurySevere)
-    && !!spanishRules(state, state.currentLeague, lastYear + 1)?.openingBan;
+  const annual = !offerPlayedLeague || appearance.injurySevere;
+  const servedItalianBan = annual
+    ? (unlistedItaly ? state.pendingItalianBan : italianRules(state, state.currentLeague, seasonYear)?.openingBan)
+    : undefined;
+  const transferredBan = incomingBan(state, state.currentLeague, seasonYear);
+  const servesOpener = !!transferredBan || !!servedItalianBan
+    || (annual && !!(unlistedSpain ? state.pendingSpanishDismissal : spanishRules(state, state.currentLeague, seasonYear)?.openingBan));
   const missed = servesOpener && generic.leagueApps > 0 && generic.apps > 0 ? 1 : 0;
   const apps = generic.apps - missed, leagueApps = generic.leagueApps - missed;
   const { injured, injuryWeeks, injuryName, injurySevere } = appearance;
@@ -4748,7 +4770,6 @@ function generateSeasonStats(
   /* Round 929: elite only in a season where the era tier rules leave the club
      at tier 1, so Man City and PSG stop winning two leagues in three in the
      1990s. Same Math.random calls below, only the threshold moves. */
-  const seasonYear = lastYear + 1;
   const isElite = eliteInYear(ELITE_CLUBS, state.currentClub, seasonYear);
   const performanceBoost = seasonPerformanceBoost(effectiveOvr, rating);
 
@@ -4762,7 +4783,7 @@ function generateSeasonStats(
      as before, so the run drawn after the season reads the coin's own odds. */
   const cupChance = cupChanceFor({ elite: isElite, tier: currentClubTier, performanceBoost });
 
-  const winLeague = Math.random() < leagueChance;
+  const winLeague = Math.random() < leagueChance && !unlistedItaly && !unlistedSpain;
   /* Round 1041: the coin is still drawn, so the main stream does not move,
      but a season in which the association played no cup (the KNVB Cup of
      2019-20, the U.S. Open Cup of 2020 and 2021, Mexico after the Copa MX,
@@ -4775,7 +4796,7 @@ function generateSeasonStats(
      that year, at that season's verified size, and a club in none of the
      six ledger leagues that year gets no finish but a title. */
   const finish = drawLeagueFinish({
-    league: leagueKeyInYear({ name: state.currentClub, league: state.currentLeague }, seasonYear), year: seasonYear, tier: currentClubTier, elite: isElite, rating, leagueTitle: winLeague,
+    league: division, year: seasonYear, tier: currentClubTier, elite: isElite, rating, leagueTitle: winLeague,
     seedKey: `${state.playerName}|${state.currentClub}|${seasonYear}|${apps}|${goals}|${assists}|${rating}`,
   });
   /* Round 1012: the season's derbies against real rivals in the same league,
@@ -4823,6 +4844,8 @@ function generateSeasonStats(
     ...(appearance.academySelectionPlaces !== undefined ? { academySelectionPlaces: appearance.academySelectionPlaces } : {}),
     ...(served > 0 ? { suspensionMatches: served } : {}),
     ...(servesOpener && { leagueSuspensions: 1 }),
+    ...(servedItalianBan && { servedItalianBan }),
+    ...(transferredBan && { transferredBan }),
     ovr: effectiveOvr,
     ...(ratingPath ? { ratingPath } : {}),
     injury: injured ? injuryName : null, injuryWeeks: injured ? injuryWeeks : 0, injurySevere: injured ? injurySevere : false,
@@ -6054,6 +6077,11 @@ export function advanceProSeason(prev: CareerState, clubs: ClubData[], inSeasonR
     if (openingBan) s.pendingSpanishDismissal = openingBan;
     else delete s.pendingSpanishDismissal;
   }
+  if (s.italianDiscipline === 1) {
+    const openingBan = lastItalianBan(s);
+    if (openingBan) s.pendingItalianBan = openingBan;
+    else delete s.pendingItalianBan;
+  }
   if (s.seniorDeferral !== undefined && !firstSeniorPlan(prev)?.deferred) delete s.seniorDeferral;
   if ((s.spanishAcademyYear || s.italianAcademyYear || s.frenchAcademyYear) && s.currentClub === s.academyClubName) {
     const year = nextSeasonYear(s);
@@ -6777,13 +6805,51 @@ function usesSpanishShots(career: CareerState, league: string, year: number) {
 function lastSpanishDismissal(career: CareerState): Dismissal | undefined {
   for (let i = career.seasons.length - 1; i >= 0; i--) {
     const season = career.seasons[i];
-    if (season.playedLeague === undefined && season.leagueSuspensions === 1) return;
+    // A later played season serves the previous short sanction even if
+    // a damaged summary lost its reminder. Rebuild only from a real close.
+    if (career.internationalDiscipline === 1 && season.type === 'playing' && season.leagueApps !== undefined
+      && !season.playedSpanishDisciplineSeal) return;
+    if (season.playedLeague === undefined && season.leagueSuspensions === 1 && !season.servedItalianBan && !season.transferredBan) return;
     if (!season.playedSpanishDisciplineSeal && !season.playedLeague?.spanishDisciplineSeal) continue;
     const ledger = readCareerPlayedLeague(season);
     if (!ledger) return;
     const ban = spanishCardPlan(ledger)?.at(-1)?.ban;
     return ban === 'red' || ban === 'second-yellow' ? ban : undefined;
   }
+}
+
+function lastItalianBan(career: CareerState): ItalianBan | undefined {
+  for (let i = career.seasons.length - 1; i >= 0; i--) {
+    const season = career.seasons[i];
+    if (season.type === 'playing' && season.leagueApps !== undefined && !season.playedItalianDisciplineSeal) return;
+    if (!season.playedItalianDisciplineSeal && !season.playedLeague?.italianDisciplineSeal) continue;
+    const ledger = readCareerPlayedLeague(season);
+    if (!ledger) return;
+    const ban = italianCardPlan(ledger)?.at(-1)?.ban;
+    return ban === 'five-yellows' ? undefined : ban;
+  }
+}
+
+// FIFA RSTP art. 12. Short outstanding sanctions go with the player.
+// Model service in the incoming club's league, keeping cup eligibility
+// separate. The first Spanish save edition predates transfer enforcement.
+function incomingBan(career: CareerState, league: string, year: number): TransferredBan | undefined {
+  const ban: TransferredBan | undefined = career.italianDiscipline === 1 && career.pendingItalianBan
+    ? { origin: 'Italy', reason: career.pendingItalianBan }
+    : career.internationalDiscipline === 1 && career.spanishDiscipline === 1 && career.pendingSpanishDismissal
+      ? { origin: 'Spain', reason: career.pendingSpanishDismissal } : undefined;
+  if (!league && (!career.currentClubCountry || career.currentClubCountry === ban?.origin)) return;
+  return ban && validTransferBan(ban, league, year) ? ban : undefined;
+}
+
+function italianRules(career: CareerState, league: string, year: number): ItalianCardRules | undefined {
+  if (career.italianDiscipline !== 1 || !italianDisciplineYear(year)) return;
+  const openingBan = career.pendingItalianBan;
+  if (league === 'Serie B' && year >= 2026 && openingBan) return { v: 1, openingBan };
+  if (league !== 'Serie A' || career.italianMatchModel !== 1) return;
+  const { yellowCardMult } = programmeEffects(career);
+  const captain = yellowCardMult < 1 ? 'calm' : yellowCardMult > 1 ? 'rally' : undefined;
+  return { v: 1, ...(captain && { captain }), ...(openingBan && { openingBan }) };
 }
 
 function spanishRules(career: CareerState, league: string, year: number): SpanishCardRules | undefined {
@@ -6809,14 +6875,16 @@ function openCareerPlayedLeague(career: CareerState, clubs: ClubData[], season: 
   const totalRounds = playedMatchdays(snapshot.league, season.year, season.club);
   const fixtures = Array.from({ length: totalRounds }, (_, index) => ({ index, draw: random() }));
   const conduct = spanishRules(career, snapshot.league, season.year);
-  const unavailable = Math.min(totalRounds - season.leagueApps, season.suspensionMatches ?? 0);
-  const injuryLength = Math.min(totalRounds - season.leagueApps - unavailable, Math.round((season.injuryWeeks ?? 0) * totalRounds / 46));
-  const injuryStart = unavailable + Math.floor(random() * Math.max(1, totalRounds - unavailable - injuryLength + 1));
+  const italianDiscipline = italianRules(career, snapshot.league, season.year);
+  const { unavailable, injuryLength, firstFit } = leagueAbsences(totalRounds, season.leagueApps, season, season.transferredBan);
+  const injuryStart = firstFit + Math.floor(random() * Math.max(1, totalRounds - firstFit - injuryLength + 1));
   const eligibleAt = (index: number) => {
     // Keep other outstanding sanctions consecutive if a final-day red
     // already accounts for the opening league game.
-    if (conduct?.openingBan && unavailable && index <= unavailable) return index === 0 && unavailable < totalRounds;
-    return index >= unavailable && (index < injuryStart || index >= injuryStart + injuryLength);
+    if ((conduct?.openingBan || italianDiscipline?.openingBan) && unavailable && index <= unavailable) {
+      return index === 0 && unavailable < totalRounds;
+    }
+    return index >= firstFit && (index < injuryStart || index >= injuryStart + injuryLength);
   };
   const available = fixtures.filter(({ index }) => eligibleAt(index));
   const modernPlayedLeague = premier && career.playedLeaguePreparation === PLAYED_LEAGUE_PREPARATION;
@@ -6885,6 +6953,8 @@ function openCareerPlayedLeague(career: CareerState, clubs: ClubData[], season: 
     ...(usesGermanModel(career, snapshot.league, season.year) && { germanModel: 'bundesliga-1' as const }),
     ...(usesSpanishShots(career, snapshot.league, season.year) && { spanishShots: 'laliga-1' as const }),
     ...(conduct && { spanishDiscipline: conduct }),
+    ...(italianDiscipline && { italianDiscipline }),
+    ...(season.transferredBan && { transferredBan: season.transferredBan }),
     ...(career.englishMatchStats === 1 && season.year >= 2020
       && (snapshot.league === 'Premier League' || snapshot.league === 'Championship')
       && { englishShots: snapshot.league === 'Premier League' ? 'premier-1' : 'championship-1' }),
@@ -6979,12 +7049,23 @@ function heldCareerPlayedLeague(career: CareerState) {
   if (!ledger || (ledger.year < 2026 && historicalMatchdays(career, ledger.year, ledger.club)?.league !== ledger.league)
     || ledger.club !== career.currentClub || ledger.club !== season.club || ledger.year !== season.year
     || season.year !== nextShieldYear(career) || season.age !== career.age || season.type !== 'playing'
-    || season.playedLeague !== undefined || season.injurySevere || held.checkpoint !== playedLeagueCheckpoint(career, held)) return null;
+    || season.playedLeague !== undefined || season.servedItalianBan !== undefined
+    || season.injurySevere || held.checkpoint !== playedLeagueCheckpoint(career, held)) return null;
   if (!!ledger.frenchCalendar !== (ledger.league === 'Ligue 1' && usesFrenchCalendar(career, ledger.year))) return null;
   // The existing checkpoint seeds a domestic final. Bind this presentation
   // setting to the career and the validated ledger without changing that seed.
   if (career.italianMatchModel !== undefined && career.italianMatchModel !== 1) return null;
   if (ledger.italianModel !== italianModelFor(career, ledger.league, ledger.year)) return null;
+  if (career.internationalDiscipline !== undefined && career.internationalDiscipline !== 1) return null;
+  if (career.pendingItalianBan !== undefined && career.pendingItalianBan !== 'red'
+    && career.pendingItalianBan !== 'second-yellow' && career.pendingItalianBan !== 'accumulation') return null;
+  if (season.transferredBan !== undefined && !validTransferBan(season.transferredBan, ledger.league, ledger.year)) return null;
+  if (transferBanKey(season.transferredBan) !== transferBanKey(ledger.transferredBan)
+    || transferBanKey(ledger.transferredBan) !== transferBanKey(incomingBan(career, ledger.league, ledger.year))) return null;
+  if (career.italianDiscipline !== undefined && career.italianDiscipline !== 1) return null;
+  const italy = italianRules(career, ledger.league, ledger.year);
+  if (italy ? !ledger.italianDiscipline || italianRulesKey(italy) !== italianRulesKey(ledger.italianDiscipline)
+    : ledger.italianDiscipline !== undefined) return null;
   if (career.frenchMatchModel !== undefined && career.frenchMatchModel !== 1) return null;
   if (ledger.frenchModel !== frenchModelFor(career, ledger.league, ledger.year)) return null;
   if (career.germanMatchModel !== undefined && career.germanMatchModel !== 1) return null;
@@ -7583,13 +7664,13 @@ function playToLeagueDecision(career: CareerState, held: PendingCareerPlayedLeag
   }
   const rounds = Math.min(nextCup ?? ledger.player.appearances.length, nextStop ?? Infinity);
   let current = ledger;
-  const discipline = spanishCardPlan(ledger);
+  const discipline = leagueCardPlan(ledger);
   while (!current.pending && current.rounds.length < rounds) {
     const next = advancePlayedLeague(current);
     if (next === current) break;
     current = applyCupMoves(next, cup, career, held);
     const match = discipline?.[current.rounds.length - 1];
-    if (match?.ban || match?.report.suspended) break;
+    if (match?.ban || match?.report.suspended || (ledger.transferredBan && current.rounds.length === 1)) break;
   }
   return current;
 }
@@ -7854,18 +7935,24 @@ export function advanceCareerPlayedLeague(prev: CareerState, clubs: ClubData[], 
   if (held.ledger.frenchModelSeal) season.playedFrenchModelSeal = held.ledger.frenchModelSeal;
   if (held.ledger.germanModelSeal) season.playedGermanModelSeal = held.ledger.germanModelSeal;
   if (held.ledger.spanishShotsSeal) season.playedSpanishShotsSeal = held.ledger.spanishShotsSeal;
-  if (held.ledger.spanishDisciplineSeal) {
-    const last = spanishCardPlan(held.ledger)!.at(-1)!;
-    season.playedSpanishDisciplineSeal = held.ledger.spanishDisciplineSeal;
-    if (held.ledger.league === 'La Liga') {
+  if (held.ledger.spanishDisciplineSeal || held.ledger.italianDisciplineSeal) {
+    const last = leagueCardPlan(held.ledger)!.at(-1)!;
+    if (held.ledger.league === 'La Liga' || held.ledger.league === 'Serie A') {
       // Only the player's recorded bookings count. Keep the opening
       // projection in the checkpoint until play has actually finished.
       season.yellowCards = last.after.yellowCards;
       season.redCards = last.after.redCards;
     }
     if (last.after.suspensions) season.leagueSuspensions = last.after.suspensions;
-    if (last.ban === 'red' || last.ban === 'second-yellow') s.pendingSpanishDismissal = last.ban;
-    else delete s.pendingSpanishDismissal;
+    if (held.ledger.italianDisciplineSeal) {
+      season.playedItalianDisciplineSeal = held.ledger.italianDisciplineSeal;
+      if (last.ban && last.ban !== 'five-yellows') s.pendingItalianBan = last.ban;
+      else delete s.pendingItalianBan;
+    } else {
+      season.playedSpanishDisciplineSeal = held.ledger.spanishDisciplineSeal;
+      if (last.ban === 'red' || last.ban === 'second-yellow') s.pendingSpanishDismissal = last.ban;
+      else delete s.pendingSpanishDismissal;
+    }
   }
   if (held.ledger.strengthSeal) season.playedLeagueStrengthSeal = held.ledger.strengthSeal;
   season.leagueSize = order.length;
@@ -8095,12 +8182,20 @@ function continueProSeason(s: CareerState, clubs: ClubData[], worldClubs: ClubDa
     s.events.push(`🟥 Served ${season.suspensionMatches} suspended club matches this season.`);
   }
   if (season.leagueSuspensions) {
-    if (!season.playedSpanishDisciplineSeal) delete s.pendingSpanishDismissal;
+    if (season.servedItalianBan || season.transferredBan?.origin === 'Italy') delete s.pendingItalianBan;
+    else if (season.transferredBan?.origin === 'Spain') delete s.pendingSpanishDismissal;
+    else if (!season.playedSpanishDisciplineSeal && !season.playedItalianDisciplineSeal) delete s.pendingSpanishDismissal;
     const n = season.leagueSuspensions;
     s.events.push(`You served ${n} league ${n === 1 ? 'game' : 'games'} of suspension.`);
   }
   if (season.playedSpanishDisciplineSeal && s.pendingSpanishDismissal) {
-    s.events.push('Sent off in the last game. You’ll miss your next league match in Spain.');
+    s.events.push(s.internationalDiscipline === 1 ? 'Sent off in the last game. You’ll miss next season’s league opener.'
+      : 'Sent off in the last game. You’ll miss your next league match in Spain.');
+  }
+  if (season.playedItalianDisciplineSeal && s.pendingItalianBan) {
+    s.events.push(s.pendingItalianBan === 'accumulation'
+      ? 'That last yellow means you’ll miss next season’s league opener.'
+      : 'Sent off in the last game. You’ll miss next season’s league opener.');
   }
   // Injury report, named injuries that actually cost matches
   if (season.injury) s.events.push(`🚑 Injury: ${season.injury}, out ${season.injuryWeeks} weeks, missed matches`);

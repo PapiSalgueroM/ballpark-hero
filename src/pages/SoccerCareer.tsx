@@ -623,7 +623,11 @@ function SeasonSummaryCard({ tournament, season, goals, position, onContinue, co
             : <strong className="text-foreground">{summaryRating.toFixed(1)}</strong>}
           {summaryOvr !== null && <span data-summary-ovr> · {path ? 'Avg OVR' : 'Played at OVR'} <strong className="text-foreground">{summaryOvr}</strong></span>}
         </span>
-        <span>{season.playedSpanishDisciplineSeal && season.playedLeague?.league === 'La Liga' && 'La Liga · '}🟨 {season.yellowCards} 🟥 {season.redCards}</span>
+        <span>
+          {season.playedSpanishDisciplineSeal && season.playedLeague?.league === 'La Liga' && 'La Liga · '}
+          {season.playedItalianDisciplineSeal && season.playedLeague?.league === 'Serie A' && 'Serie A · '}
+          🟨 {season.yellowCards} 🟥 {season.redCards}
+        </span>
       </div>
       {path && (
         <div data-soccer-rating-path className="rounded-lg bg-muted/20 p-2">
@@ -959,6 +963,8 @@ export function startSoccerCareer(draft: SoccerCareerDraft): CareerState {
   career.germanMatchModel = 1;
   career.frenchMatchModel = 1;
   career.italianMatchModel = 1;
+  career.italianDiscipline = 1;
+  career.internationalDiscipline = 1;
   if (startYear + 18 - career.age <= 2026) {
     career.nationsLeagueCalendar = 1;
     career.nationsLeagueRecovery = 1;

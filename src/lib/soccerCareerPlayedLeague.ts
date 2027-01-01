@@ -1,6 +1,8 @@
 import { dutyRecovery, returnAppearance, type DutyRecovery, type DutyTrip } from './soccerCareerDutyRecovery';
-import { completedDiscipline, spanishCardPlan, spanishRulesKey, validSpanishRules, visibleDiscipline,
-  type LeagueDiscipline, type PersonalDiscipline, type SpanishCardRules } from './soccerCareerSpanishDiscipline';
+import { completedDiscipline, spanishCardPlan, spanishRulesKey, validSpanishRules, type SpanishCardRules } from './soccerCareerSpanishDiscipline';
+import { italianCardPlan, italianOpening, italianRulesKey, validItalianRules, type ItalianCardRules } from './soccerCareerItalianDiscipline';
+import { transferBanKey, validTransferBan, visibleDiscipline,
+  type LeagueDiscipline, type PersonalDiscipline, type TransferredBan } from './soccerCareerPersonalDiscipline';
 import { validTiePlans, type TieOffer, type TiePlan } from './soccerCareerTiePlan';
 import { validGroupPlans, type GroupPlan } from './soccerCareerGroupPlan';
 import { replaySurvival, type GermanPlayoffRun, type FrenchPlayoffRun, type SurvivalRun } from './soccerCareerSurvival';
@@ -69,6 +71,8 @@ export interface PlayedLeagueInput {
   frenchModel?: FrenchLeagueModel;
   italianModel?: ItalianLeagueModel;
   italianCalendar?: 'serie-a-v1';
+  italianDiscipline?: ItalianCardRules;
+  transferredBan?: TransferredBan;
   spanishCalendar?: 'laliga-v1';
   frenchCalendar?: 'ligue-1-v1';
   frenchDiscipline?: 1;
@@ -226,6 +230,8 @@ export interface PlayedLeague extends PlayedLeagueInput {
   germanModelSeal?: string;
   frenchModelSeal?: string;
   italianModelSeal?: string;
+  italianDisciplineSeal?: string;
+  transferBanSeal?: string;
   frenchSurvival?: FrenchPlayoffRun;
   frenchSurvivalSeal?: string;
   germanSurvival?: GermanPlayoffRun;
@@ -397,6 +403,8 @@ function validInput(input: PlayedLeagueInput): boolean {
     || !isClubLabel(input.club) || !isInteger(input.seed, 0, 0xffffffff)
     || !Array.isArray(input.members) || input.members.length !== formatForSeason(input.league, input.year).clubs) return false;
   if (input.italianModel !== undefined && (input.league !== 'Serie A' || input.italianModel !== italianLeagueModel(input.year))) return false;
+  if (input.italianDiscipline !== undefined && (!validItalianRules(input.italianDiscipline, input.league, input.year)
+    || (input.league === 'Serie A' && input.italianModel !== italianLeagueModel(input.year)))) return false;
   if (input.frenchModel !== undefined && (input.league !== 'Ligue 1' || input.frenchModel !== frenchLeagueModel(input.year))) return false;
   if (input.germanModel !== undefined && (input.league !== 'Bundesliga' || input.year < 2020 || input.germanModel !== 'bundesliga-1')) return false;
   if (input.spanishShots !== undefined && (input.league !== 'La Liga' || input.year < 2020 || input.spanishShots !== 'laliga-1')) return false;
@@ -441,6 +449,9 @@ function validInput(input: PlayedLeagueInput): boolean {
   if (input.strength !== undefined && (input.league !== 'Premier League' || input.scoring !== PLAYED_PREMIER_SCORING_2026_V2
     || !validPremierStrength(input.strength))) return false;
   const { player } = input;
+  if (input.transferredBan !== undefined && (!validTransferBan(input.transferredBan, input.league, input.year)
+    || input.spanishDiscipline?.openingBan || input.italianDiscipline?.openingBan
+    || player?.appearances?.[0] !== null)) return false;
   return !!player && isLabel(player.position) && isShare(player.goalShare) && isShare(player.assistShare)
     && Array.isArray(player.appearances) && player.appearances.length === roundCount(input)
     && Array.from(player.appearances).every(isAppearance);
@@ -476,7 +487,7 @@ export function openPlayedLeague(input: PlayedLeagueInput, defendBreaks = false,
   let preparation: PlayedLeaguePreparation | undefined;
   if (input.year < 2026 && eligibleFirstThree !== undefined) return null;
   if (input.league === 'Premier League' && eligibleFirstThree !== undefined) {
-    if (!isPreparationEligibility(eligibleFirstThree)) return null;
+    if (!isPreparationEligibility(eligibleFirstThree) || (input.transferredBan && eligibleFirstThree[0])) return null;
     preparation = { version: PLAYED_LEAGUE_PREPARATION, eligible: [...eligibleFirstThree], rounds: [] };
   }
   const opened: PlayedLeagueInput = {
@@ -486,6 +497,8 @@ export function openPlayedLeague(input: PlayedLeagueInput, defendBreaks = false,
     player: { ...input.player, appearances: input.player.appearances.map(app => app && { onAt: app.onAt, offAt: app.offAt }) },
     ...(input.englishShots && { englishShots: input.englishShots }),
     ...(input.italianModel && { italianModel: input.italianModel }),
+    ...(input.italianDiscipline && { italianDiscipline: { ...input.italianDiscipline } }),
+    ...(input.transferredBan && { transferredBan: { ...input.transferredBan } }),
     ...(input.frenchModel && { frenchModel: input.frenchModel }),
     ...(input.germanModel && { germanModel: input.germanModel }),
     ...(input.spanishShots && { spanishShots: input.spanishShots }),
@@ -512,6 +525,8 @@ export function openPlayedLeague(input: PlayedLeagueInput, defendBreaks = false,
     // Keep shot presentation outside editionOf. The edition also seeds the fixtures and goals.
     // Keep the fixture and cup draw streams identical. Bind the scoring model separately.
     ...(opened.italianModel && { italianModelSeal: shortKey(edition + '|' + opened.italianModel) }),
+    ...(opened.italianDiscipline && { italianDisciplineSeal: shortKey(edition + '|' + italianRulesKey(opened.italianDiscipline)) }),
+    ...(opened.transferredBan && { transferBanSeal: shortKey(edition + '|' + transferBanKey(opened.transferredBan)) }),
     ...(opened.frenchModel && { frenchModelSeal: shortKey(edition + '|' + opened.frenchModel) }),
     ...(opened.germanModel && { germanModelSeal: shortKey(edition + '|' + opened.germanModel) }),
     ...(opened.spanishShots && { spanishShotsSeal: shortKey(edition + '|' + opened.spanishShots) }),
@@ -612,12 +627,31 @@ function validDutyReturns(league: PlayedLeague) {
   return dutySeal(league.edition, records) === league.dutySeal;
 }
 
+export function leagueCardPlan(league: PlayedLeague) {
+  return league.italianDiscipline ? italianCardPlan(league) : spanishCardPlan(league);
+}
+
+// Outside a league with its own card draw, report the transferred ban
+// and return without inventing any other disciplinary record.
+function transferReport(league: PlayedLeague, round: number): PersonalDiscipline | undefined {
+  const ban = league.transferredBan;
+  if (!ban || round > 2) return;
+  return round === 1
+    ? { cards: [], yellowsBefore: 0, suspended: ban.reason, transferredFrom: ban.origin }
+    : { cards: [], yellowsBefore: 0, back: true };
+}
+
+export function leagueDiscipline(league: PlayedLeague) {
+  if (!league.italianDiscipline) return completedDiscipline(league);
+  return italianCardPlan(league)?.[league.rounds.length - 1]?.after ?? italianOpening(league.year);
+}
+
 function drawRound(league: PlayedLeague, round: number, fixtures = roundAt(league, round)): PlayedLeagueRoundRecord {
   const mine = ownSlot(league);
   const ownIndex = fixtures.findIndex(pair => pair.includes(mine));
   const ownHome = fixtures[ownIndex][0] === mine;
   const original = league.player.appearances[round - 1];
-  const conduct = spanishCardPlan(league)?.[round - 1];
+  const conduct = leagueCardPlan(league)?.[round - 1];
   const appearance = conduct ? conduct.appearance : returnAppearance(league, round);
   const rng = keyedRng(`${league.edition}|timeline|${round}`);
   const goalEvent = (minute: number, side: PlayedLeagueGoalEvent['side']): PlayedLeagueGoalEvent => {
@@ -1083,7 +1117,7 @@ function ownFixture(league: PlayedLeague, round: number, calendar?: readonly Pai
 }
 
 function validRound(league: PlayedLeague, row: PlayedLeagueRoundRecord, round: number, calendar: readonly Pair[],
-  conduct: ReturnType<typeof spanishCardPlan>): boolean {
+  conduct: ReturnType<typeof leagueCardPlan>): boolean {
   if (!row || !Array.isArray(row.scores) || row.scores.length !== roundAt(league, round, calendar).length
     || !Array.from(row.scores).every(score => isScore(score)) || !isAppearance(row.appearance) || !Array.isArray(row.goals)) return false;
   if (league.preparation === undefined || round > PLAYER_PREPARATION_ROUNDS) {
@@ -1229,7 +1263,7 @@ function validPreparation(league: PlayedLeague, calendar: readonly Pair[]): bool
   const chapter = league.preparation;
   if (chapter === undefined) return true;
   if (!chapter || league.year < 2026 || league.league !== 'Premier League' || chapter.version !== PLAYED_LEAGUE_PREPARATION
-    || !isPreparationEligibility(chapter.eligible) || !Array.isArray(chapter.rounds)
+    || !isPreparationEligibility(chapter.eligible) || (league.transferredBan && chapter.eligible[0]) || !Array.isArray(chapter.rounds)
     || chapter.rounds.length !== Math.min(PLAYER_PREPARATION_ROUNDS, league.rounds.length)) return false;
   const nextRound = chapter.rounds.length + 1;
   if (nextRound <= PLAYER_PREPARATION_ROUNDS && league.pending) return false;
@@ -1270,6 +1304,8 @@ export function readPlayedLeague(raw: unknown): PlayedLeague | null {
   if ((league.version !== 1 && league.version !== 2) || !validInput(league) || ownSlot(league) < 0 || league.edition !== editionOf(league)
     || !Array.isArray(league.rounds) || league.rounds.length > roundCount(league)) return null;
   if (league.italianModelSeal !== (league.italianModel && shortKey(league.edition + '|' + league.italianModel))) return null;
+  if (league.italianDisciplineSeal !== (league.italianDiscipline && shortKey(league.edition + '|' + italianRulesKey(league.italianDiscipline)))) return null;
+  if (league.transferBanSeal !== (league.transferredBan && shortKey(league.edition + '|' + transferBanKey(league.transferredBan)))) return null;
   if (league.frenchModelSeal !== (league.frenchModel && shortKey(league.edition + '|' + league.frenchModel))) return null;
   if (league.germanModelSeal !== (league.germanModel && shortKey(league.edition + '|' + league.germanModel))) return null;
   if (league.spanishShotsSeal !== (league.spanishShots && shortKey(league.edition + '|' + league.spanishShots))) return null;
@@ -1279,7 +1315,7 @@ export function readPlayedLeague(raw: unknown): PlayedLeague | null {
   if (league.bookSeal !== (league.book ? shortKey(JSON.stringify(league.book)) : undefined)) return null;
   if (league.strengthSeal !== strengthSeal(league.edition, league) || !validDutyReturns(league)) return null;
   const calendar = calendarOf(league);
-  const conduct = spanishCardPlan(league);
+  const conduct = leagueCardPlan(league);
   if (!Array.from(league.rounds).every((row, index) => validRound(league, row, index + 1, calendar, conduct))) return null;
   if (!validPreparation(league, calendar)) return null;
   if (league.pending !== undefined) {
@@ -1479,7 +1515,7 @@ function liveRound(source: PlayedLeague, session: LiveSession): { view: LiveMatc
   const bookings = league.frenchDiscipline && frenchDisciplineYear(league.year)
     ? frenchCardTimeline(fixture, frenchMatchCards(league.year, league.seed, pair[0], pair[1]))
     : undefined;
-  const record = spanishCardPlan(league)?.[round - 1].report;
+  const record = leagueCardPlan(league)?.[round - 1].report ?? transferReport(league, round);
   // A choice in the same minute comes before a booking. Keep the player
   // eligible through the decision and reveal its aftermath on resume.
   const personal = record && visibleDiscipline(record, stop ? stop.minute - 1 : 90);
@@ -1529,7 +1565,7 @@ function fixtureForecast(league: PlayedLeague, pair: Pair, round: number) {
 }
 
 function fixturesOf(league: PlayedLeague, cards?: ReadonlyMap<number, FixtureCards>) {
-  const conduct = spanishCardPlan(league);
+  const conduct = leagueCardPlan(league);
   const calendar = calendarOf(league);
   const short = shortened(league);
   const dates = league.book ? bookCalendar(league)?.dates : undefined;
@@ -1541,8 +1577,8 @@ function fixturesOf(league: PlayedLeague, cards?: ReadonlyMap<number, FixtureCar
   return Array.from({ length: roundCount(league) }, (_, index) => {
     const round = index + 1;
     const held = league.rounds[index];
-    const personal = conduct && index <= league.rounds.length
-      ? visibleDiscipline(conduct[index].report, held ? 90 : 0) : undefined;
+    const record = conduct?.[index].report ?? transferReport(league, round);
+    const personal = record && index <= league.rounds.length ? visibleDiscipline(record, held ? 90 : 0) : undefined;
     const defense = league.defenseReceipts?.find(receipt => receipt.round === round);
     let plays = keyPlay(league.receipt?.round === round ? league.receipt : undefined, defense);
     if (held?.liveCalls) {
@@ -1703,7 +1739,7 @@ export function playedLeagueView(ledger: PlayedLeague, frenchFinalists?: readonl
   const preparation = preparationView(league);
   const book = projectMatchBook(league, rounds)?.view;
   const nextOwn = rounds[roundsPlayed]?.matches.find(match => match.home === league.club || match.away === league.club) ?? null;
-  const discipline = completedDiscipline(league);
+  const discipline = leagueDiscipline(league);
   const estimates = league.strength ? premierClubEstimates(league.strength, league.members) : undefined;
   const opponent = estimates?.find(entry => entry.club === (nextOwn?.home === league.club ? nextOwn.away : nextOwn?.home));
   return {

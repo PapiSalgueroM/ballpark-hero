@@ -18,6 +18,10 @@ on:
       - src/components/soccer-career/OpeningCupShootout.tsx
       - src/test/soccerCareerQualifyingShootout.test.tsx
       - src/lib/soccerCareerSpanishDiscipline.ts
+      - src/lib/soccerCareerItalianDiscipline.ts
+      - src/lib/soccerCareerPersonalDiscipline.ts
+      - src/lib/soccerCareerCoppa.ts
+      - src/lib/soccerCareerPokalPlayer.ts
       - src/lib/soccerCareerPlayedLeague.ts
       - src/lib/soccerCareerLiveMatch.ts
       - src/lib/soccerCareerSeasonHistory.ts
@@ -31,6 +35,11 @@ on:
       - src/test/soccerCareerSpanishDiscipline.test.ts
       - src/test/soccerCareerSpanishBookings.test.tsx
       - scripts/qa/soccerCareerSpanish*.mjs
+      - src/components/soccer-career/CoppaMatchday.tsx
+      - src/test/soccerCareerItalianDiscipline.test.ts
+      - src/test/soccerCareerItalianBookings.test.tsx
+      - scripts/qa/soccerCareerItalian*.mjs
+      - scripts/qa/soccerCareerInternationalBans.mjs
       - src/test/soccerCareerFrenchEntry.test.ts
       - scripts/qa/soccerCareerFrenchReplays.mjs
       - src/components/soccer-career/SoccerSeasonCentre.tsx
@@ -118,6 +127,14 @@ jobs:
           node node_modules/vitest/vitest.mjs run src/test/soccerCareerSpanishDiscipline.test.ts src/test/soccerCareerSpanishBookings.test.tsx src/test/soccerCareerSpanishPromises.test.ts --maxWorkers=1 --minWorkers=1 2>&1 | tee career-programme-artifacts/bookings.log
           node scripts/qa/soccerCareerSpanishDiscipline.mjs 2>&1 | tee career-programme-artifacts/suspensions.log
           node scripts/qa/soccerCareerSpanishCardBalance.mjs 2>&1 | tee career-programme-artifacts/card-balance.log
+      - name: Check Italian discipline eras and international service
+        if: ${{ !cancelled() }}
+        run: |
+          export NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs"
+          node node_modules/vitest/vitest.mjs run src/test/soccerCareerItalianDiscipline.test.ts src/test/soccerCareerItalianBookings.test.tsx --maxWorkers=1 --minWorkers=1 2>&1 | tee career-programme-artifacts/italian-bookings.log
+          node scripts/qa/soccerCareerItalianDiscipline.mjs 2>&1 | tee career-programme-artifacts/italian-suspensions.log
+          node scripts/qa/soccerCareerInternationalBans.mjs 2>&1 | tee career-programme-artifacts/international-bans.log
+          node scripts/qa/soccerCareerItalianCardBalance.mjs 2>&1 | tee career-programme-artifacts/italian-card-balance.log
       - name: Actual engine outcomes and effective controls
         id: programme
         if: ${{ !cancelled() }}

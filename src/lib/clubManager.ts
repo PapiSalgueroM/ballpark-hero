@@ -754,6 +754,28 @@ function reserveLoanAt(player: CMPlayer, year: number): ReserveLoan | undefined 
   return loan?.year === year ? loan : undefined;
 }
 
+// Only index the read-only ledger returned by worldRosterView. A loan,
+// recall or transfer replaces that ledger. The actual match date still
+// decides whether the reserve is eligible for this particular game.
+const reserveBorrowers = new WeakMap<WorldRosterState['records'], { year: number; clubs: Map<string, CMPlayer[]> }>();
+function borrowedReserves(held: WorldRosterState, year: number, club: string) {
+  let hit = reserveBorrowers.get(held.records);
+  if (hit?.year !== year) {
+    const clubs = new Map<string, CMPlayer[]>();
+    for (const row of held.records) {
+      if (row.status !== 'owned' || row.year !== year) continue;
+      const borrower = reserveLoanAt(row.player, year)?.club;
+      if (!borrower || row.owner === borrower) continue;
+      const players = clubs.get(borrower) ?? [];
+      players.push(row.player);
+      clubs.set(borrower, players);
+    }
+    hit = { year, clubs };
+    reserveBorrowers.set(held.records, hit);
+  }
+  return hit.clubs.get(club);
+}
+
 function writeReserveLoan(career: CareerState, key: string | undefined, loan?: ReserveLoan, actual?: CMPlayer): CareerState {
   const record = reserveRecord(career, key);
   if (!record?.owner || record.status !== 'owned') return career;
@@ -1754,9 +1776,14 @@ function settleScheduledLoans(state: CareerState) {
   }
 }
 
+function historicalLoansFor(state: CareerState) {
+  return activeHistoricalLoans(squadRevision(state), state.season, timedReturns(state),
+    state.trevisoKeepers ?? state.bariExchange, state.nagatomoBought10 ?? state.pantelicBought05, state.mainzDeal);
+}
+
 function currentHistoricalLoan(state: CareerState, name: string) {
   if (name === platte15.name && platteDue(state)) return platte15;
-  return activeHistoricalLoans(squadRevision(state), state.season, timedReturns(state), state.trevisoKeepers ?? state.bariExchange, state.nagatomoBought10 ?? state.pantelicBought05, state.mainzDeal).find(l => l.name === name);
+  return historicalLoansFor(state).find(l => l.name === name);
 }
 
 function opening2026Roster(clubName: string, includeMoves: boolean, includeContracts: boolean, includeReserves: boolean): WorldRosterContext {
@@ -1948,15 +1975,14 @@ function ownedWorldRosterFor(career: CareerState, club: string, onYears: number,
   if (!held) return fallback;
   const year = worldYear(career);
   const showReserves = career.premierLeagueReserves === PL_OPENING_RESERVES_2026;
-  const listed = !showReserves || reserveListedForCareer(career, matchDate);
-  const borrowed = showReserves && listed && playing && onYears === yearsOn(career)
-    ? held.records.filter(row => row.status === 'owned' && row.owner !== club && row.year === year
-      && reserveLoanAt(row.player, year)?.club === club).map(row => row.player)
-    : [];
+  const incoming = showReserves && playing && onYears === yearsOn(career)
+    ? borrowedReserves(held, year, club) : undefined;
   // Most AI fixtures have no ledger edits. Avoid creating and slugging
   // two complete squads per side just to discover that nothing changed.
   // Borrowed reserves can still be present without an ownership change.
-  if (!borrowed.length && !worldRosterTouches(held, club, fallback)) return fallback;
+  if (!incoming && !worldRosterTouches(held, club, fallback)) return fallback;
+  const listed = !showReserves || reserveListedForCareer(career, matchDate);
+  const borrowed = incoming && listed ? incoming : [];
   const base = fallback.map(bakedToCMPlayer);
   const roster = worldRosterClub(current, club, base);
   if (roster === base && !borrowed.length) return fallback;
@@ -2069,13 +2095,17 @@ function worldMarket(career: CareerState): MarketPlayer[] {
   }
   if (german) for (const club of germanChallengers(current.startYear!) ?? []) clubs.add(club);
   for (const record of held?.records ?? []) if (record.owner) clubs.add(record.owner);
+  // Recompute once per market, including a recall or an exchange. All
+  // candidates share this date and the same historical registration list.
+  const loanNames = new Set(historicalLoansFor(current).map(loan => loan.name));
+  if (platteDue(current)) loanNames.add(platte15.name);
   const out: MarketPlayer[] = [];
   for (const club of clubs) {
     if (club === current.clubName) continue;
     // A manager's loanee is not for sale at the borrower. The market
     // cache can also outlive a recall when no owner changed.
     for (const p of baseRegistrationRoster(current, club, years, progress)) {
-      if (currentHistoricalLoan(current, p.n)) continue;
+      if (loanNames.has(p.n)) continue;
       if (openingLoan && p.n === LJUBICIC_LOAN.name || araujoLoan && p.worldRosterKey === araujoLoan.key) continue;
       if (p.worldRosterKey && (reserveLoans?.has(p.worldRosterKey) || activeExtension(current, p.worldRosterKey))) continue;
       if (club === 'Biel-Bienne' && p.worldRosterKey === VASIC_ORIGIN) continue;

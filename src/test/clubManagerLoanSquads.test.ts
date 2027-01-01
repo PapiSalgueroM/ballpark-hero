@@ -95,10 +95,20 @@ it.each([
   const quote = loanPlanPreview(start, player.id, host, 'straight')!;
   expect(quote).toBeTruthy();
   let state = reload(agreeLoanPlan(start, quote)!);
-  for (let i = 0; i < 10; i++) {
+  // Udinese host Napoli on matchday 14 in the archived 2010/11 draw.
+  // The summer window also takes a turn. Check the old stopping point
+  // and the exact matchday before checking both teams.
+  const archived = era === 'era2010' && state.historicalItalianCalendar === 1;
+  for (let i = 0; i < (archived ? 14 : 10); i++) {
     const fixture = nextFixture(state);
+    if (archived && i === 10) expect(fixture).toMatchObject({ competition: 'league', opponent: 'Cagliari' });
     if (fixture.kind === 'match' && fixture.opponent === host) break;
     state = playNextEntry(state, { skipHalftime: true }).state;
+  }
+  if (era === 'era2010') {
+    expect(archived).toBe(true);
+    expect(state.resultLog!.filter(row => row.competition === 'league')).toHaveLength(13);
+    expect(nextFixture(state)).toMatchObject({ home: true });
   }
   expect(nextFixture(state)).toMatchObject({ competition: 'league', opponent: host });
   const eligible = team === 'Udinese';

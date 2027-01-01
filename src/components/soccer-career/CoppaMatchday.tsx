@@ -49,6 +49,10 @@ export function CoppaMatchday({ view, disabled, onAction }: {
       {total && <p>Aggregate · {view.club} {total.join('-')} {opponent}</p>}
       {review?.result && <p role="status" className="font-bold text-emerald-200">{review.result}</p>}
     </div>
+    {view.league === 'Serie A' && view.nextOwn?.personalDiscipline?.suspended && <p data-league-ban=""
+      className="rounded-lg bg-muted/60 px-3 py-2 text-xs font-semibold leading-relaxed">
+      This cup game doesn’t count toward your league ban. You still miss the next Serie A game.
+    </p>}
     {playoff && <p data-between-legs="" className="rounded-lg bg-muted/50 p-3">
       Playoff first leg · {view.club} {playoff.firstLeg.join('-')} {playoff.opponent}.{' '}
       {playoff.simulated ? 'We’ll sim the second leg' : 'You host the second leg'} on {playoff.returnDate}.

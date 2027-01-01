@@ -1,5 +1,6 @@
 import { europeanEntry, type History as CupHistory } from './soccerCareerCupRules';
-import { completedDiscipline } from './soccerCareerSpanishDiscipline';
+import { leagueDiscipline } from './soccerCareerPlayedLeague';
+import { transferBanKey, validTransferBan } from './soccerCareerPersonalDiscipline';
 import { coppaMark } from './soccerCareerCoppaMatch';
 import { coppaGround, coppaSheets, coppaLeagueDates, coppaTies, coppaDecision, coppaRounds, legLabel } from './soccerCareerCoppa';
 import type { CareerState, SeasonRecord, UCLResult } from './soccerCareerEngine';
@@ -31,19 +32,25 @@ import { playedLeagueOwnResults, playedLeagueFinalOrder, playedLeagueStandings, 
 export function readCareerPlayedLeague(season: SeasonRecord): PlayedLeague | null {
   const ledger = readPlayedLeague(season.playedLeague);
   if (!ledger || ledger.year !== season.year || ledger.club !== season.club || season.type !== 'playing'
+    || season.servedItalianBan !== undefined
     || season.playedItalianModelSeal !== ledger.italianModelSeal
+    || season.playedItalianDisciplineSeal !== ledger.italianDisciplineSeal
+    || (season.transferredBan !== undefined && !validTransferBan(season.transferredBan, ledger.league, ledger.year))
+    || transferBanKey(season.transferredBan) !== transferBanKey(ledger.transferredBan)
     || season.playedFrenchModelSeal !== ledger.frenchModelSeal
     || season.playedGermanModelSeal !== ledger.germanModelSeal
     || season.playedSpanishShotsSeal !== ledger.spanishShotsSeal
     || season.playedSpanishDisciplineSeal !== ledger.spanishDisciplineSeal
     || season.playedLeagueStrengthSeal !== ledger.strengthSeal) return null;
-  const discipline = completedDiscipline(ledger);
-  if (discipline) {
+  const discipline = leagueDiscipline(ledger);
+  if (discipline || ledger.transferredBan) {
     const stats = playedLeagueStats(ledger);
-    if (!stats || season.leagueApps !== stats.apps || !(season.apps >= stats.apps
+    const suspensions = discipline ? discipline.suspensions : 1;
+    if (![season.apps, season.goals, season.assists, season.cleanSheets].every(Number.isSafeInteger)
+      || !stats || season.leagueApps !== stats.apps || !(season.apps >= stats.apps
       && season.goals >= stats.goals && season.assists >= stats.assists && season.cleanSheets >= stats.cleanSheets)
-      || season.leagueSuspensions !== (discipline.suspensions || undefined)
-      || ledger.league === 'La Liga' && (season.yellowCards !== discipline.yellowCards
+      || season.leagueSuspensions !== (suspensions || undefined)
+      || discipline && (ledger.league === 'La Liga' || ledger.league === 'Serie A') && (season.yellowCards !== discipline.yellowCards
         || season.redCards !== discipline.redCards)) return null;
   }
   if ((season.playedEuropeanFinal !== undefined || season.clubCupRun?.liveFinalSeal !== undefined)

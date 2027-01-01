@@ -27,9 +27,11 @@ Run `python3 scripts/sportStatus.py --check` each batch. The [count](scripts/spo
 
 Verified requires all eleven section 34.6 checks, including release evidence for the actual report. Soccer must also meet chapter 19 and sections 34.2 through 34.4. Basketball needs chapter 22 and X035 through X041. Pro football needs chapter 20 and X042 through X049. College football needs chapter 21 and X050 through X053.
 
-**Next action** Compare every workflow, job and step on both PR heads against the [08:55 UTC inventory](docs/HOSTED-CI-f0b8850f5.md), including the new discipline check in Career gameplay programmes. Resolve hosted failures first. With both heads green, reproduce the personal card and suspension discrepancy in a dated Serie A career. Confirm Italian accumulation thresholds and carry rules from the federation for each supported edition before changing the simulation. Preserve older draws. Keep the remaining cup and live league work, 2017/18 Italian manager rules, long careers, historical player and loan records and published report verification open.
+**Next action** Compare both PR heads with [all 77 workflows and 100 jobs](docs/HOSTED-CI-0ae169927.md), including the added Italian discipline and manager registration steps. Resolve hosted failures first. Once green, test the Club Manager 2016/17 to 2017/18 Italian changeover against the 57 registered third-tier teams. Check the 56 finishing clubs after Modena’s exclusion separately from the initial draw. Confirm the playoff and cup rules before changing the existing 60-club fallback in new careers. Keep the old saves as controls. Remaining live leagues, cup playback, long-career balance, historical player and loan coverage and published report checks stay open.
 
 ## Hosted CI repair
+
+At 11:21 UTC on 1 January, [both PR heads](docs/HOSTED-CI-0ae169927.md) passed 77 workflows and 100 jobs. All 810 previous steps on #1255 kept their outcomes. The added Spanish discipline and continuity check passed. All five US career jobs passed on both branches with the [original reference](docs/US-CAREER-REPLAY.md).
 
 At 08:55 UTC on 1 January, [the two PR heads](docs/HOSTED-CI-f0b8850f5.md) passed 77 workflows and 100 jobs. The Italian career coverage expanded to 100 seasons. The new qualifying shootout and bookmark check passed and every earlier step retained its outcome. The [US replay investigation](docs/US-CAREER-REPLAY.md) explains all four first differences. Both PRs passed all five US jobs with the original fixture.
 
@@ -41,11 +43,23 @@ At 00:40 UTC on 1 January, [both PR heads](docs/HOSTED-CI-2dcff9db1.md) passed 7
 
 ### Pushed and local work
 
-The last green comparison covers [#1255 at f0b8850f5](https://github.com/PapiSalgueroM/ballpark-hero/commit/f0b8850f5dd3509d0f7581c37f00ded21367b8b6) with 38 workflows and [#1256 at 18269c180](https://github.com/PapiSalgueroM/ballpark-hero/commit/18269c180a2c40d0dbbc29e51b4c449498c58be6) with 39. The first branch includes the Italian 2016/17 career and Champions League qualifier replays through batch 419. Neither pull request is a production release.
+The last green comparison covers [#1255 at 0ae169927](https://github.com/PapiSalgueroM/ballpark-hero/commit/0ae169927a7805284e958f15c59cc4c9e8b964a9) with 38 workflows and [#1256 at 18269c180](https://github.com/PapiSalgueroM/ballpark-hero/commit/18269c180a2c40d0dbbc29e51b4c449498c58be6) with 39. This includes La Liga personal cards through batch 420. The same commit passed the full 3,512-test local run again during the 100-season Italian manager exercise. Neither pull request is a production release.
 
 ### Latest local checks
 
 Batches 231 through 281 each closed with the same Verified / Partial / Review / Missing counts, 0 / 172 / 651 / 0 for soccer, 0 / 11 / 789 / 0 for basketball, 0 / 11 / 798 / 0 for pro football and 0 / 9 / 744 / 0 for college football. No push, release or migration in these batches.
+
+#### 1 January, batch 421, Italian cards and international transfers
+
+[Soccer Career in Italy](docs/SOCCER-ACCEPTANCE.md#serie-a-cards-and-international-transfers-batch-421) now uses the [dated caution rules](docs/SERIE-A-DISCIPLINE.md) in new played Serie A seasons from 2005/06. The player can still start a Coppa Italia tie while suspended in the league. The next league match serves a ban after relegation or a transfer, including moves abroad in new saves. Older saves keep their original rules.
+
+The Juve and Monza checks caught delayed service and fictitious league titles in years outside the top flight. A separate check found a damaged foreign season could charge the player twice. A transferred ban could also take up an injury slot in a saved cup run. Added coverage for all three cases. The earlier international rules, detailed sanctions and personal cup cards remain open.
+
+The first combined run hit two tests and two setup deadlines in Club Manager. [The roster changes](docs/SOCCER-ACCEPTANCE.md#manager-roster-checks-in-the-same-batch) reduced calendar calculations from 7,838 to 494 in the Sunderland case. All 121 serialized states matched. The 2010 loan check now follows Udinese from the original stopping point against Cagliari to the actual Napoli match. The full run passed 3,677 tests in 283 files, with no skips or longer deadlines. The 53 manager cases and the 13 CI regression checks also passed. TypeScript and the build passed. Lint found six existing warnings.
+
+Build `index-C0jFIZkS.js` passed 16 browser journeys and all 17 local report checks. At 12:42 UTC the three public routes still loaded `index-Bka413Vt.js` and the 11 tracked assets matched the prior release. Published verification and clarification of the Coventry lineup report remain open.
+
+Verified / Partial / Review / Missing remain 0 / 218 / 605 / 0 for soccer, 0 / 11 / 789 / 0 for basketball, 0 / 11 / 798 / 0 for pro football and 0 / 9 / 744 / 0 for college football. No release, migration or live report change.
 
 #### 1 January, batch 420, La Liga cards and suspensions
 

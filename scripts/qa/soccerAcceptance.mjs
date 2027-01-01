@@ -6,6 +6,15 @@ import { resolve } from 'node:path';
 import assert from 'node:assert/strict';
 
 const groups = {
+  "Club registrations and opening seasons": [
+    "src/test/clubManagerRegistrationIndex.test.ts",
+    "src/lib/clubManagerReserves.test.ts",
+    "src/test/clubManagerLoanSquads.test.ts",
+    "src/lib/clubManagerWorldRoster.test.ts",
+    "src/test/clubManagerReportsDecember25.test.tsx",
+    "src/test/clubManagerFoundingAcademy.test.ts",
+    "src/test/clubManagerFoundingSummer.test.ts"
+  ],
   "Matches and cups": [
     "src/test/soccerCareerLeagueWorld.test.ts",
     "src/test/clubManagerVeteran.test.tsx",
@@ -17,6 +26,8 @@ const groups = {
     "src/test/soccerCareerSpanishDiscipline.test.ts",
     "src/test/soccerCareerSpanishPromises.test.ts",
     "src/test/soccerCareerSpanishBookings.test.tsx",
+    "src/test/soccerCareerItalianDiscipline.test.ts",
+    "src/test/soccerCareerItalianBookings.test.tsx",
     "src/test/soccerDiscipline.test.ts",
     "src/test/soccerSeasonAvailability.test.ts",
     "src/lib/soccerCareerProgramme.test.ts",

@@ -7,6 +7,7 @@ import { playedLeagueStats, type PlayedLeague } from './soccerCareerPlayedLeague
 import { pokalRoundAfter, type PokalOpening } from './soccerCareerPokalCalendar';
 import { simulateNeutralFinal } from './soccerCareerDomesticFinal';
 import { keyedRng } from './keyedRng';
+import { leagueAbsences } from './soccerCareerPersonalDiscipline';
 
 export interface PokalPlan {
   /** The same zero-based interval used for selection in the played league. */
@@ -100,10 +101,9 @@ export function pokalAppearance(league: PlayedLeague, row: Pick<SeasonRecord, 'i
     || !count(row.injuryWeeks ?? 0) || !count(row.suspensionMatches ?? 0)) return null;
   const apps = appearances.filter(Boolean).length;
   const starts = appearances.filter(a => a?.onAt === 1).length;
-  const banned = Math.min(34 - apps, row.suspensionMatches ?? 0);
-  const injured = Math.min(34 - apps - banned, Math.round((row.injuryWeeks ?? 0) * 34 / 46));
-  if (injuryStart < banned || injuryStart + injured > 34
-    || appearances.some((a, index) => a && (index < banned || (index >= injuryStart && index < injuryStart + injured)))) return null;
+  const { unavailable: banned, injuryLength: injured, firstFit } = leagueAbsences(34, apps, row, league.transferredBan);
+  if (injuryStart < firstFit || injuryStart + injured > 34
+    || appearances.some((a, index) => a && (index < firstFit || (index >= injuryStart && index < injuryStart + injured)))) return null;
   const { position, goalShare, assistShare } = league.player;
   const keeper = position === 'GK';
   const tie: PokalAppearance = { stage: game.stage, opponent: game.opponent, role: 'rested',

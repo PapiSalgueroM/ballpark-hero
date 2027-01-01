@@ -1,5 +1,5 @@
 import type { TeamCard } from './soccerCareerFrenchDiscipline';
-import type { PersonalCard, PersonalDiscipline } from './soccerCareerSpanishDiscipline';
+import type { PersonalCard, PersonalDiscipline } from './soccerCareerPersonalDiscipline';
 import { keyedRng } from './keyedRng';
 import type { CupMoments } from './soccerCareerCupMoments';
 import { LAW } from './leagueScoreLaw';

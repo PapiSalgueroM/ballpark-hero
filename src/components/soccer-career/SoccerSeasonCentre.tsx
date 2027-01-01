@@ -435,9 +435,10 @@ function CentreBody({ career, clubs, row, mode, onClose, onCareer, offer, resume
     return playedLeagueView(ledger, finalists);
   }, [row]);
   const promotion = useMemo(() => readChampionshipPromotion(row), [row]);
-  // A recorded La Liga card total belongs to its fixtures. Even if the
+  // A recorded league card total belongs to its fixtures. Even if the
   // ledger is missing, never redistribute those cards into simulated cups.
-  const recordedLeague = row.playedLeague !== undefined || row.playedSpanishDisciplineSeal !== undefined;
+  const recordedLeague = row.playedLeague !== undefined || row.playedSpanishDisciplineSeal !== undefined
+    || row.playedItalianDisciplineSeal !== undefined;
   const plan = useMemo(() => (!recordedLeague && key && leagueAvailable ? deriveSeason(SOCCER, row, ctx) : null), [recordedLeague, key, leagueAvailable, row, ctx]);
   /* moments are the latest season's only: its key is the one the ledger and the bank answer to */
   const latest = career.seasons[career.seasons.length - 1];
@@ -543,8 +544,10 @@ function CentreBody({ career, clubs, row, mode, onClose, onCareer, offer, resume
       <div role="dialog" aria-modal="true" aria-label="Saved league season" tabIndex={-1} ref={focusDialogOnMount}
         onKeyDown={event => { if (!keepTabInside(event)) escapeCloses(leave)(event); }} className="w-full max-w-4xl space-y-3 rounded-xl border border-border bg-card p-3">
         {navigation}
-        {played?.discipline && <div className="space-y-1 text-xs" role="group" aria-label="Season discipline">
-          {played.league === 'La Liga' && <p>Cards cover La Liga only. Cup cards aren’t recorded.</p>}
+        {played && (played.discipline || row.transferredBan) && <div className="space-y-1 text-xs" role="group" aria-label="Season discipline">
+          {played.discipline && (played.league === 'La Liga' || played.league === 'Serie A') &&
+            <p>Cards cover {played.league} only. Cup cards aren’t recorded.</p>}
+          {row.transferredBan && <p>You served a ban from {row.transferredBan.origin} in your first league game.</p>}
           <p>{suspensionLine(row)}</p>
         </div>}
         {played ? <PlayedLeagueSeason view={played} seasons={career.seasons} disabled={false} readOnly onBack={leave}

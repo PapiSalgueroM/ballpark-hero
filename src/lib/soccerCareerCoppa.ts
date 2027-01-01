@@ -7,6 +7,7 @@ import { keyedRng } from './keyedRng';
 import { coppaDraws, italianCupDraws, latestItalianCup, type ItalianCupThrough } from './soccerCareerCoppaCalendar';
 import { italianCalendar } from './soccerCareerHistoricalSerieA';
 import { playedLeagueStats, readPlayedLeague, type PlayedLeague } from './soccerCareerPlayedLeague';
+import { leagueAbsences } from './soccerCareerPersonalDiscipline';
 import { simulateShootout } from './soccerCareerCupMoments';
 import { samePokalFacts } from './soccerCareerPokal';
 import { clubTieOutcome } from './uclTieRule';
@@ -370,10 +371,11 @@ export function readCoppa(row: { year?: unknown; club?: unknown; cupRun?: unknow
       || !(row.cleanSheets! >= stats.cleanSheets + marks.filter(m => m.clean).length)) return null;
     const plan = saved.record?.plan;
     if (!plan || ![row.apps, row.goals, row.assists, row.cleanSheets].every(Number.isSafeInteger)) return null;
-    const missed = rounds - stats.apps;
-    const unavailable = Math.min(missed, row.suspensionMatches ?? 0);
-    const injured = Math.min(missed - unavailable, Math.round((row.injuryWeeks ?? 0) * rounds / 46));
-    if (plan.unavailable !== unavailable || plan.injuryLength !== injured) return null;
+    // The injury window predates league cards. A league ban is served in
+    // that competition and cannot extend an injury into a cup match.
+    const planned = league.italianDiscipline ? league.player.appearances.filter(Boolean).length : stats.apps;
+    const { unavailable, injuryLength } = leagueAbsences(rounds, planned, row, league.transferredBan);
+    if (plan.unavailable !== unavailable || plan.injuryLength !== injuryLength) return null;
   }
   const run = saved?.v === 2 ? session?.run : drawCoppa(league);
   return run?.coppa && row.domesticCup === (run.coppa.champion === row.club) && samePokalFacts(run, row.cupRun) ? run : null;
@@ -424,8 +426,13 @@ export function coppaSession(league: PlayedLeague, progress: CoppaProgress) {
   const { entries, plan, active } = progress;
   const { injuryStart, injuryLength, unavailable } = plan;
   if (Object.keys(plan).length !== 3 || ![injuryStart, injuryLength, unavailable].every(n => Number.isSafeInteger(n) && n >= 0)
-    || injuryStart < unavailable || injuryStart + injuryLength > league.player.appearances.length
-    || league.player.appearances.some((app, i) => app && (i < unavailable || (i >= injuryStart && i < injuryStart + injuryLength)))) return null;
+    || injuryStart < unavailable + (league.transferredBan ? 1 : 0) || injuryStart + injuryLength > league.player.appearances.length
+    || league.player.appearances.some((app, i) => {
+      if (!app) return false;
+      if (league.transferredBan && i <= unavailable) return true;
+      if (league.italianDiscipline?.openingBan && unavailable && i <= unavailable) return i !== 0;
+      return i < unavailable || (i >= injuryStart && i < injuryStart + injuryLength);
+    })) return null;
   const calendar = coppaLeagueDates(league);
   const played = league.rounds.length;
   const marks: NonNullable<ReturnType<typeof coppaMark>>[] = [];
