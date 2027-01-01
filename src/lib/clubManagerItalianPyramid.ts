@@ -3,7 +3,8 @@ import { italianSecondFinish2010 } from './clubManagerItalianDivision';
 import { italianFirstSummer2011 } from './clubManagerItalianIntake';
 import { italianEntrants, italianFirstClubs, italianLowerClubs as lower } from './clubManagerItalianSlot';
 import { italianSquad2010, validItalianSeed } from './clubManagerItalianRoster';
-import { italianDivisionSquad } from './clubManagerEras';
+import { bestElevenAvg, italianDivisionSquad, projectedXIAvg } from './clubManagerEras';
+import { squadRevision } from '@/data/clubManagerHistoricalSquads';
 import { completeLeagueFinish, type LeagueFinish } from './clubManagerLeagueFinish';
 import { italianMovement2010, italianSerieBOrder, italianTopOrder } from './clubManagerItalianMovement';
 import { italianReserveField, resizeSerieB } from './clubManagerItalianSizes';
@@ -11,6 +12,8 @@ import { simulateSerieB } from './clubManagerItalianPlayoffs';
 import { simulateSurvival, thirdTierPromotion, type SerieBSurvival } from './clubManagerItalianSurvival';
 import { prima2011, entrants2012, entrants2013, primaArrivals, primaClubs } from './clubManagerPrimaClubs';
 import { primaExchange, primaSeasonReport } from './clubManagerPrimaSeasons';
+import { legaArrivals } from './clubManagerLegaClubs';
+import { legaExchange, legaReport, type LegaReport } from './clubManagerLegaPro';
 import { primaDivisione2011, type PrimaReport } from './clubManagerPrimaDivisione';
 import { keyedRng } from './keyedRng';
 import { poissonGoals } from './soccerInternational';
@@ -23,8 +26,11 @@ export function italianLeague(id: string) {
 // Never assign disputed or jointly owned players to a sole owner. Only
 // the non-loaned registrations can seed a side after the first summer.
 // The four newcomers have dated team sheets, not July contracts.
-export function italianReturningSide(seed: number, club: string, years: number, linked = false) {
+export function italianReturningSide(seed: number, club: string, years: number, linked = false, merged = false) {
   if (years < 1) return;
+  if (merged && linked && years >= 5 && legaArrivals.includes(club)) {
+    return italianDivisionSquad(seed, legaArrivals, club, years, true, () => [], 2014);
+  }
   // Use one stable sequence for names across the entire linked field.
   if (prima2011.includes(club) || linked &&
     (years >= 3 && entrants2012.includes(club) || years >= 4 && entrants2013.includes(club))) {
@@ -33,6 +39,24 @@ export function italianReturningSide(seed: number, club: string, years: number, 
   if (!lower.includes(club)) return;
   return italianDivisionSquad(seed, lower, club, years, italianEntrants.includes(club), () =>
     (italianSquad2010(club, seed, 43) ?? []).filter(p => p.registration === 'unlisted'));
+}
+
+// The ordinary world ratings cover the playable leagues. Use the same
+// projected players a promoted club will bring with it, without adding
+// inactive teams to the player market or advancing the career RNG.
+export function legaStrengths(state: Pick<CareerState, 'season' | 'worldSeed' | 'historicalRoster' | 'clubStrengths'>,
+  clubs: readonly string[]) {
+  const seed = state.worldSeed!, years = state.season - 1;
+  const strengths = { ...state.clubStrengths };
+  for (const club of clubs) {
+    if (strengths[club] != null) continue;
+    const team = years === 4 && legaArrivals.includes(club)
+      ? italianDivisionSquad(seed, legaArrivals, club, years, true, () => [], 2014)
+      : italianReturningSide(seed, club, years, true, true);
+    const rating = team ? bestElevenAvg(team) : projectedXIAvg(club, years, 'era2010', seed, squadRevision(state));
+    if (rating !== null) strengths[club] = rating;
+  }
+  return strengths;
 }
 
 function firstSlot(spec?: CustomClubSpec) {
@@ -51,8 +75,11 @@ export function italianMembership(state: CareerState) {
   const linked = state.italianPrima2012 === 1;
   if (state.italianPrima2012 !== undefined && (!linked || state.italianPrima2011 !== 1
     || custom && primaArrivals.some(c => c.toLowerCase() === custom.name.toLowerCase()))) return null;
+  if (state.italianLega2014 !== undefined && (state.italianLega2014 !== 1 || !linked
+    || custom && legaArrivals.some(c => c.toLowerCase() === custom.name.toLowerCase()))) return null;
+  const merged = state.italianLega2014 === 1 && state.season >= 5;
   const lowerPool = state.italianLowerPool;
-  const poolSize = !linked || state.season < 3 ? 0 : state.season === 3 ? 10 : state.season === 4 ? 16 : 13;
+  const poolSize = !linked || state.season < 3 ? 0 : state.season === 3 ? 10 : state.season === 4 ? 16 : merged ? 12 : 13;
   if (poolSize ? !Array.isArray(lowerPool) || lowerPool.length !== poolSize : lowerPool !== undefined) return null;
   if (state.italianPrima2011 !== undefined && (state.italianPrima2011 !== 1 || state.italianSurvival !== 1)) return null;
   if (state.italianSurvival !== undefined && (state.italianSurvival !== 1 || state.italianCupReturns !== 1
@@ -67,16 +94,19 @@ export function italianMembership(state: CareerState) {
   if (total.size !== 42 || custom && !state.leagueOverrides![custom.leagueId].includes(custom.name)) return null;
   if (state.italianSurvival && state.season > 1) {
     const outside = state.italianThirdTier;
-    const expectedSize = linked && (state.season === 3 || state.season === 4) ? 33 : 36;
+    const expectedSize = merged ? 60 : linked && (state.season === 3 || state.season === 4) ? 33 : 36;
     if (!Array.isArray(outside) || outside.length !== expectedSize || outside.includes(state.clubName)) return null;
-    const arrivals = !poolSize ? [] : state.season === 3 ? entrants2012 : primaArrivals;
+    const arrivals = !poolSize ? [] : state.season === 3 ? entrants2012 : merged ? [...primaArrivals, ...legaArrivals] : primaArrivals;
     const all = new Set([...total, ...outside, ...(lowerPool ?? [])]);
     if (all.size !== 78 + arrivals.length || [...top, ...lower, ...prima2011, ...arrivals].some(c => !all.has(c))) return null;
     if (state.season === 2 && !prima2011.every(c => outside.includes(c))) return null;
     if (linked && state.season === 3 && (entrants2012.filter(c => outside.includes(c)).length !== 3
       || entrants2012.some(c => total.has(c)))) return null;
     if (linked && state.season === 4 && !entrants2013.every(c => outside.includes(c))) return null;
-    if (lowerPool?.includes(state.jobHunt?.summerMove?.club ?? '')) return null;
+    if (merged && state.season === 5 && !legaArrivals.every(c => outside.includes(c))) return null;
+    const destination = state.jobHunt?.summerMove?.club;
+    if (lowerPool?.includes(state.clubName) || destination &&
+      (outside.includes(destination) || lowerPool?.includes(destination))) return null;
   }
   if ((!state.italianSurvival || state.season === 2) && ([...top, ...italianEntrants].some(c => !total.has(c))
     || [...total].some(c => !top.includes(c) && !lower.includes(c)))) return null;
@@ -129,6 +159,7 @@ type ItalianExchange = {
   survival?: SerieBSurvival;
   promotedToB?: string[];
   prima?: PrimaReport;
+  lega?: LegaReport;
   outside?: string[];
   lowerPool?: string[];
 };
@@ -165,17 +196,23 @@ export function italianChanges(state: CareerState): ItalianExchange | null {
     const usePrima = state.italianPrima2011 === 1 && year === 2011;
     const report = linked ? primaSeasonReport(year, field, seed, state.clubStrengths)
       : usePrima ? primaDivisione2011(field, seed, state.clubStrengths) : null;
-    const exchange = linked && report
-      ? primaExchange(report, survival.out, state.italianLowerPool ?? [], seed, state.clubStrengths) : null;
-    if (linked && !exchange || usePrima && !report) return null;
-    const prima = exchange?.prima ?? report;
-    const promotedToB = prima?.promoted ?? thirdTierPromotion(field, seed, year, state.clubStrengths);
+    const merged = state.italianLega2014 === 1 && year >= 2014;
+    const pool = state.italianLowerPool ?? [];
+    const strengths = state.italianLega2014 === 1 && year >= 2013
+      ? legaStrengths(state, merged ? [...field, ...pool] : pool) : state.clubStrengths;
+    const primaMove = linked && report
+      ? primaExchange(report, survival.out, pool, seed, strengths, state.italianLega2014 === 1) : null;
+    const lega = merged ? legaReport(year, field, seed, strengths, pool) : null;
+    const exchange = lega ? legaExchange(lega, survival.out) : primaMove;
+    if ((linked || merged) && !exchange || usePrima && !report) return null;
+    const prima = primaMove?.prima ?? report;
+    const promotedToB = lega?.promoted ?? prima?.promoted ?? thirdTierPromotion(field, seed, year, state.clubStrengths);
     if (!promotedToB) return null;
     const outside = exchange?.outside ?? [...field.filter(c => !promotedToB.includes(c)), ...survival.out];
     const staying = second.clubs.filter(c => !up.includes(c) && !survival.out.includes(c));
     const size = resizeSerieB(state, [...staying, ...down, ...promotedToB], b);
     return size && { down, up, playoffs, top: [...first.clubs.filter(c => !down.includes(c)), ...up],
-      survival, promotedToB, ...(prima && { prima }), outside, ...(exchange && { lowerPool: exchange.lowerPool }), ...size };
+      survival, promotedToB, ...(prima && { prima }), ...(lega && { lega }), outside, ...(exchange && { lowerPool: exchange.lowerPool }), ...size };
   }
   const next = resizeSerieB(state, [...second.clubs.filter(c => !up.includes(c)), ...down], b);
   return next && { down, up, playoffs, top: [...first.clubs.filter(c => !down.includes(c)), ...up], ...next };

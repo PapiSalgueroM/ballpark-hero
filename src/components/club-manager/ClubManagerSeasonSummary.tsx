@@ -184,7 +184,7 @@ export default function ClubManagerSeasonSummary({ sm, c, g }: {
                 <h3 className="font-bold">Italy next season</h3>
                 <p><span className="font-semibold text-primary">Up to Serie A</span> · {italy.up.join(', ')}</p>
                 <p><span className="font-semibold text-foreground">Down to Serie B</span> · {italy.down.join(', ')}</p>
-                {italy.survival && italy.promotedToB && <SerieBSurvivalReview result={italy.survival} promoted={italy.promotedToB} club={c.clubName} prima={italy.prima} />}
+                {italy.survival && italy.promotedToB && <SerieBSurvivalReview result={italy.survival} promoted={italy.promotedToB} club={c.clubName} prima={italy.prima} lega={italy.lega} />}
                 <SerieBField career={c} next={italy} />
                 {italy.playoffs && <SerieBPlayoffReview result={italy.playoffs} club={c.clubName} />}
               </section>}

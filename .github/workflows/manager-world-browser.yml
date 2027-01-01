@@ -15,6 +15,17 @@ on:
       - src/test/managerWorldBrowser.test.tsx
       - scripts/simManagerWorldBrowser.mjs
       - scripts/qa/managerWorldBrowser1077.mjs
+      - scripts/qa/clubManagerCareerContinuity.mjs
+      - scripts/qa/clubManagerItalianGroups.mjs
+      - scripts/qa/clubManagerLegaPro.mjs
+      - scripts/qa/fixtures/italy2010/**
+      - src/lib/clubManagerItalian*.ts
+      - src/lib/clubManagerPrima*.ts
+      - src/lib/clubManagerLega*.ts
+      - src/components/club-manager/PrimaDivisioneReview.tsx
+      - src/components/club-manager/LegaProReview.tsx
+      - src/test/clubManagerPrima*.test.tsx
+      - src/test/clubManagerLega*.test.*
 permissions:
   contents: read
 concurrency:
@@ -22,6 +33,32 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  italian-careers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      TZ: UTC
+      SIM_NETWORK: offline
+      VITEST_MAX_FORKS: 1
+      VITEST_MIN_FORKS: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Check Italian group tables, historical results and playoff reviews
+        run: |
+          NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node node_modules/vitest/vitest.mjs run \
+            src/test/clubManagerPrimaDivisione.test.tsx src/test/clubManagerPrimaSeasons.test.tsx \
+            src/test/clubManagerLegaPro.test.ts src/test/clubManagerLegaProArchive.test.ts \
+            src/test/clubManagerLegaProReview.test.tsx --maxWorkers=1 --minWorkers=1
+      - name: Play the original career and the 2014 merger through 2025/26
+        run: NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/qa/clubManagerCareerContinuity.mjs --italian-groups --italian-lega
+
   verify:
     runs-on: ubuntu-24.04
     timeout-minutes: 55

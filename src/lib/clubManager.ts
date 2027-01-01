@@ -188,6 +188,7 @@ import {
 import { italianTopOrder, italianSerieBOrder } from '@/lib/clubManagerItalianMovement';
 import { italianA, italianB, italianChanges, italianLeague, italianMembership, italianReturningSide } from '@/lib/clubManagerItalianPyramid';
 import { prima2011, primaArrivals } from '@/lib/clubManagerPrimaClubs';
+import { legaArrivals } from '@/lib/clubManagerLegaClubs';
 import { italianOpeningField } from '@/lib/clubManagerItalianSlot';
 import { prepareItalianReturns2010 } from '@/lib/clubManagerItalianSummer';
 import { FRANCE_2010, promotedLoans10, promotedRoles10 } from '@/data/clubManagerFrance2010';
@@ -5270,6 +5271,8 @@ export interface CareerState {
   italianSurvival?: 1;
   italianPrima2011?: 1;
   italianPrima2012?: 1;
+  /** New careers keep 60 clubs in the third tier after the 2014 merger. */
+  italianLega2014?: 1;
   italianReserveClubs?: string[];
   italianThirdTier?: string[];
   /** Outside the active draw. Never part of the Serie B resizing queue. */
@@ -20418,6 +20421,7 @@ export interface StartCareerOptions {
   italianSurvival?: 1;
   italianPrima2011?: 1;
   italianPrima2012?: 1;
+  italianLega2014?: 1;
   historicalItalianCalendar?: 1;
   italianCupClock?: 1;
   italianCupLegs?: 1;
@@ -24138,7 +24142,7 @@ function prepareChampionshipPlayoffs(state: CareerState): void {
 
 function additionalHistoricSquad(career: CareerState | undefined, club: string, years: number) {
   if (career?.historicalItalianPyramid === 1 && career.worldSeed !== undefined) {
-    const italian = italianReturningSide(career.worldSeed, club, years, career.italianPrima2012 === 1);
+    const italian = italianReturningSide(career.worldSeed, club, years, career.italianPrima2012 === 1, career.italianLega2014 === 1);
     if (italian) return italian;
   }
   if (career?.historicalGermanPyramid !== 1 || career.worldSeed === undefined || !career.startYear) return;
@@ -31403,6 +31407,8 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
       if (state.italianSurvival && opts.italianPrima2011 === 1) state.italianPrima2011 = 1;
       if (state.italianPrima2011 && opts.italianPrima2012 === 1
         && !primaArrivals.some(c => c.toLowerCase() === state.clubName.toLowerCase())) state.italianPrima2012 = 1;
+      if (state.italianPrima2012 && opts.italianLega2014 === 1
+        && !legaArrivals.some(c => c.toLowerCase() === state.clubName.toLowerCase())) state.italianLega2014 = 1;
       // A created Italian club also needs the August Lisbon slots clear of
       // the domestic restart. Other custom starts keep their own calendar.
       if (state.europeanSeasonRules && opts.europeanKnockoutRules === 1) state.europeanKnockoutRules = 1;
@@ -31417,6 +31423,7 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
     if (world.rosterCareer.italianSurvival === 1) state.italianSurvival = 1;
     if (world.rosterCareer.italianPrima2011 === 1) state.italianPrima2011 = 1;
     if (world.rosterCareer.italianPrima2012 === 1) state.italianPrima2012 = 1;
+    if (world.rosterCareer.italianLega2014 === 1) state.italianLega2014 = 1;
     if (world.rosterCareer.italianLowerPool) state.italianLowerPool = [...world.rosterCareer.italianLowerPool];
     if (world.rosterCareer.italianThirdTier) state.italianThirdTier = [...world.rosterCareer.italianThirdTier];
     if (world.rosterCareer.italianReserveClubs) state.italianReserveClubs = [...world.rosterCareer.italianReserveClubs];
@@ -36651,7 +36658,7 @@ export function loadCareer(slotSave?: string): CareerState | null {
       || parsed.historicalItalianPyramid !== 1 || parsed.customClub.foundingEnglishLeague !== undefined)) return null;
     if (parsed.expandedItalianPlayoffs !== undefined
       && (parsed.expandedItalianPlayoffs !== 1 || parsed.historicalItalianPyramid !== 1)) return null;
-    if ((parsed.italianPrima2012 !== undefined || parsed.italianLowerPool !== undefined
+    if ((parsed.italianLega2014 !== undefined || parsed.italianPrima2012 !== undefined || parsed.italianLowerPool !== undefined
       || parsed.italianPrima2011 !== undefined || parsed.italianSurvival !== undefined || parsed.italianThirdTier !== undefined
       || parsed.italianLeagueSizes !== undefined || parsed.italianReserveClubs !== undefined)
       && parsed.historicalItalianPyramid !== 1) return null;

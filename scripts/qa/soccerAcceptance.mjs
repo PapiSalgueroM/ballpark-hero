@@ -27,6 +27,7 @@ const groups = {
     "src/test/soccerCareerDomesticFinalSettlement.test.ts",
     "src/test/soccerCareerCupFirstRotation.test.ts",
     "src/test/soccerCareerContinentalFinal.test.ts",
+    "src/test/soccerCareerCupArchive.test.ts",
     "src/test/soccerOpeningCupKicks.test.tsx",
     "src/test/soccerCareerHistoricalSupercup.test.tsx",
     "src/lib/soccerCareerGermanSupercup.test.ts",
@@ -81,6 +82,11 @@ const groups = {
     "src/lib/clubManagerSubsRule.test.ts"
   ],
   "Long careers and archived draws": [
+    "src/test/clubManagerPrimaDivisione.test.tsx",
+    "src/test/clubManagerPrimaSeasons.test.tsx",
+    "src/test/clubManagerLegaPro.test.ts",
+    "src/test/clubManagerLegaProArchive.test.ts",
+    "src/test/clubManagerLegaProReview.test.tsx",
     "src/test/clubManagerKeeperCover.test.ts",
     "src/lib/clubManagerLongHistory.test.ts",
     "src/lib/clubManagerPortable.test.ts",

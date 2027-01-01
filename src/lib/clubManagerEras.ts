@@ -1015,6 +1015,13 @@ function divisionSquad(era: string, seed: number, clubs: readonly string[], club
       const initial = String.fromCharCode(65 + hash32(source + '|' + token) % 26);
       return name.replace(' ', ' ' + initial + '. ');
     }
+    // Two initials put the 2014 entrants in their own namespace. Keep the
+    // old name pools, ages, IDs and caches intact when loading an older year.
+    if (country === 'italy' && intake === 2014) {
+      const code = hash32(source + '|' + token);
+      const initials = String.fromCharCode(65 + code % 26) + '.' + String.fromCharCode(65 + (code >>> 8) % 26) + '.';
+      return name.replace(' ', ' ' + initials + ' ');
+    }
     return name;
   };
   const opening = positions.map((p, index): ProjectedPlayer => {
@@ -1187,7 +1194,7 @@ export function projectedClubXIAvg(club: string, yearsOn: number, eraId: string 
   return bestElevenAvg(projectedClubRoster(club, yearsOn, eraId, rev));
 }
 
-function bestElevenAvg(roster: readonly ProjectedPlayer[]): number | null {
+export function bestElevenAvg(roster: readonly ProjectedPlayer[]): number | null {
   if (!roster.length) return null;
   const rs = roster.map(p => p.r).sort((a, b) => b - a).slice(0, 11);
   while (rs.length < 11) rs.push(60);

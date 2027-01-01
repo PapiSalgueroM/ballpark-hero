@@ -1,0 +1,90 @@
+import type { LegaReport } from '@/lib/clubManagerLegaPro';
+import { GroupDecider, GroupScores, GroupTable, QualifyingTable } from './PrimaDivisioneReview';
+import { ItalianPlayoffTies } from './SerieBPlayoffReview';
+
+function FourthPlaceRace({ report }: { report: LegaReport }) {
+  // The bracket already settled any draw. Never sort equal sides by name or
+  // rerun that draw just because the player opens the season review.
+  const fourths = report.groups.map(({ table }) => table[3]);
+  const order = report.promotion.seeds.filter(c => fourths.some(r => r.club === c));
+  const rows = [...order.map(c => fourths.find(r => r.club === c)!), ...fourths.filter(r => !order.includes(r.club))];
+  const [, through, missed] = rows;
+  const gd = (r: typeof through) => r.gf - r.ga;
+  const reason = through.pts !== missed.pts ? 'points'
+    : gd(through) !== gd(missed) ? 'goal difference'
+    : through.gf !== missed.gf ? 'goals scored' : null;
+  return <section aria-label="Fourth-place race" className="space-y-2">
+    <h6 className="font-semibold">Who got the last playoff spot?</h6>
+    <table className="w-full text-right tabular-nums" aria-label="Fourth-place teams">
+      <thead className="text-muted-foreground"><tr>
+        <th scope="col" className="text-left">Club</th>
+        <th scope="col">GF</th><th scope="col">GD</th><th scope="col">Pts</th>
+      </tr></thead>
+      <tbody>{rows.map((r, i) => <tr key={r.club} className={i === 1 ? 'border-b border-border' : ''}>
+        <th scope="row" className={'py-1 text-left ' + (i < 2 ? 'font-bold text-primary' : 'font-normal')}>{r.club}</th>
+        <td className="pl-1">{r.gf}</td><td className="pl-1">{gd(r) > 0 && '+'}{gd(r)}</td>
+        <td className="pl-2 font-semibold">{r.pts}</td>
+      </tr>)}</tbody>
+    </table>
+    <p>{reason ? <>{through.club} edged out {missed.club} on {reason}.</>
+      : <>They drew lots. {through.club} took the last spot ahead of {missed.club}.</>}</p>
+    <p className="text-muted-foreground">Points come first, then goal difference. This save breaks any remaining tie on goals scored, then by drawing lots.</p>
+  </section>;
+}
+
+export function LegaProReview({ report }: { report: LegaReport }) {
+  const { year, groups, promotion, promoted, entries, intake } = report;
+  return <section aria-label="Lega Pro" className="min-w-0 space-y-3 border-t border-border pt-3 text-xs leading-relaxed [overflow-wrap:anywhere]">
+    <h5 className="text-sm font-semibold">Lega Pro · {year}/{String(year + 1).slice(-2)}</h5>
+    {year > 2014 && <p className="text-muted-foreground">This save keeps the 2014/15 format for later seasons.</p>}
+    <p>Three groups of 20 play home and away. The winners go straight up. Second and third join the two best fourth-place teams in the playoffs.</p>
+    {groups.map((group, i) => {
+      const name = 'Group ' + 'ABC'[i];
+      const { table, survival } = group;
+      const qualified = table.filter(r => promotion.seeds.includes(r.club));
+      return <details key={name} className="group space-y-2 rounded-xl bg-muted/40 px-3">
+        <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 py-2">
+          <span className="min-w-0">
+            <strong className="block text-sm">{name} · {table[0].club} go up</strong>
+            Playoffs · {qualified.map(r => r.club).join(', ')}
+          </span>
+          <span aria-hidden className="text-lg text-primary group-open:rotate-45">+</span>
+        </summary>
+        <GroupTable group={group} label={name + ' final table'} promoted={promoted} lines={[1, 1 + qualified.length, 15, 19]} />
+        <GroupDecider group={group} place={1} />
+        <GroupDecider group={group} place={3} title="Last guaranteed playoff spot" />
+        <GroupDecider group={group} place={4} title="Fourth place" />
+        <GroupDecider group={group} place={15} />
+        <GroupDecider group={group} place={19} />
+        <GroupScores group={group} label={name} />
+        <section aria-label={name + ' survival'} className="space-y-2 pb-3">
+          <h6 className="font-bold">Who stayed up?</h6>
+          <p>{survival.out[0]} finished last and go down. The four teams above them play two legs.
+            If the total is level, the higher league finish wins.</p>
+          <ItalianPlayoffTies ties={survival.ties} />
+          <p><strong>Down after the playoffs</strong> · {survival.out.slice(1).join(', ')}</p>
+        </section>
+      </details>;
+    })}
+    <FourthPlaceRace report={report} />
+    <section aria-label="Promotion playoffs">
+      <details className="rounded-xl bg-muted/40 px-3">
+        <summary className="min-h-11 cursor-pointer py-3 font-semibold">Promotion playoffs · {promotion.winner} go up</summary>
+        <p className="mb-2">Quarterfinals are one game. Semifinals and the final are two legs. If it’s level after extra time, penalties decide it.</p>
+        <strong>Playoff seeds</strong>
+        <ol className="mb-3 list-inside list-decimal tabular-nums">
+          {promotion.seeds.map(club => <li key={club}>{club}</li>)}
+        </ol>
+        <p className="mb-2 text-muted-foreground">Home team first.</p>
+        <div className="pb-3"><ItalianPlayoffTies ties={promotion.ties} /></div>
+      </details>
+    </section>
+    <section aria-label="Next Lega Pro draw" className="space-y-2 border-t border-border pt-3">
+      <h6 className="font-semibold">Next season</h6>
+      <p>Four teams come down from Serie B. Nine clubs earned a spot from below.</p>
+      <p><strong>Joining from below</strong> · {entries.join(', ')}</p>
+      <QualifyingTable intake={intake} />
+      <p className="text-muted-foreground">Lega Pro is simulated. Its clubs miss the Coppa Italia in this save. Clubs on the Serie B waiting list sit out this draw.</p>
+    </section>
+  </section>;
+}

@@ -1,0 +1,1267 @@
+{
+  "source": "https://it.wikipedia.org/wiki/Lega_Pro_2014-2015",
+  "crossChecks": [
+    "https://en.wikipedia.org/wiki/2014%E2%80%9315_Lega_Pro",
+    "https://it.wikipedia.org/wiki/Bassano_Virtus_55_Soccer_Team_2014-2015",
+    "https://it.wikipedia.org/wiki/Calcio_Como_2014-2015",
+    "https://it.wikipedia.org/wiki/Associazione_Calcio_Pavia_2014-2015",
+    "https://it.wikipedia.org/wiki/Ascoli_Picchio_F.C._1898_2014-2015",
+    "https://it.wikipedia.org/wiki/Associazione_Calcio_Reggiana_1919_2014-2015",
+    "https://it.wikipedia.org/wiki/Benevento_Calcio_2014-2015",
+    "https://it.wikipedia.org/wiki/Società_Sportiva_Juve_Stabia_2014-2015",
+    "https://it.wikipedia.org/wiki/Società_Sportiva_Matera_Calcio_2014-2015"
+  ],
+  "groups": [
+    {
+      "group": "A",
+      "clubs": [
+        "AlbinoLeffe",
+        "Alessandria",
+        "Arezzo",
+        "Bassano",
+        "Como",
+        "Cremonese",
+        "Feralpisalò",
+        "Giana Erminio",
+        "Lumezzane",
+        "Mantova",
+        "Monza",
+        "Novara",
+        "Pavia",
+        "Pordenone",
+        "Pro Patria",
+        "Real Vicenza",
+        "Renate",
+        "Südtirol",
+        "Torres",
+        "Venezia"
+      ],
+      "homeScores": {
+        "AlbinoLeffe": "- 2-0 0-0 1-1 0-2 0-2 0-0 0-3 0-1 2-1 1-0 0-0 0-2 2-4 1-0 1-2 0-0 2-1 0-1 3-3",
+        "Alessandria": "1-1 - 1-0 0-0 0-1 1-0 2-0 1-0 3-1 1-0 0-1 1-1 2-2 3-0 3-0 0-0 1-1 2-2 1-1 1-1",
+        "Arezzo": "0-1 1-1 - 1-0 0-1 0-1 0-0 2-1 2-0 1-0 2-1 0-0 1-1 1-0 2-2 2-0 3-2 1-3 0-0 0-2",
+        "Bassano": "2-0 3-2 2-1 - 1-0 0-0 3-1 1-1 3-1 3-1 2-1 1-2 0-1 1-0 3-2 1-1 2-1 0-0 0-0 0-2",
+        "Como": "1-2 0-2 1-1 1-2 - 1-3 1-1 1-0 2-0 0-2 0-0 1-0 3-0 3-1 4-3 1-1 2-0 0-0 0-0 3-0",
+        "Cremonese": "0-0 1-1 3-1 3-4 1-0 - 3-2 0-0 1-1 0-0 0-1 0-1 2-0 0-0 3-1 1-1 0-1 3-2 1-1 2-1",
+        "Feralpisalò": "1-1 0-0 0-0 1-1 0-2 1-0 - 1-0 2-0 0-0 1-0 1-1 3-4 5-4 0-0 1-0 0-0 4-1 2-1 2-1",
+        "Giana Erminio": "3-2 0-2 0-3 1-2 1-0 0-3 0-1 - 2-0 0-2 2-1 1-2 0-0 2-0 1-2 1-1 3-0 1-0 1-0 0-0",
+        "Lumezzane": "1-0 1-1 1-2 0-1 1-2 1-1 1-3 0-0 - 0-0 0-0 0-1 1-0 2-0 2-2 1-2 3-1 0-0 1-3 3-2",
+        "Mantova": "2-1 2-0 0-1 1-2 0-1 1-2 1-0 1-2 2-1 - 0-0 1-2 3-0 1-0 2-0 1-0 2-0 0-1 2-0 0-1",
+        "Monza": "1-1 2-3 1-1 0-0 2-1 1-1 0-0 2-0 3-0 0-1 - 2-0 1-1 1-0 2-2 1-2 0-1 0-1 3-0 1-2",
+        "Novara": "4-1 2-1 1-0 1-1 4-0 0-0 1-0 2-0 1-3 1-0 2-2 - 4-0 2-0 2-0 1-0 2-0 1-0 2-0 3-0",
+        "Pavia": "2-1 0-1 2-0 3-2 1-2 4-1 3-1 3-0 0-0 2-1 2-0 3-3 - 1-0 5-3 1-1 3-0 3-2 1-1 2-1",
+        "Pordenone": "1-0 0-1 1-0 0-3 2-5 1-0 1-1 0-0 2-0 2-1 0-1 1-1 0-1 - 2-3 1-1 1-3 2-0 2-0 1-1",
+        "Pro Patria": "1-0 1-3 1-2 2-2 0-1 3-1 1-0 0-0 1-0 2-2 3-2 2-2 2-3 0-0 - 1-1 1-1 1-0 0-1 0-2",
+        "Real Vicenza": "2-0 3-2 0-0 0-1 0-2 1-1 0-1 1-3 0-2 2-0 3-0 3-0 0-0 1-0 2-0 - 2-2 1-1 3-3 2-0",
+        "Renate": "1-0 0-0 1-1 2-1 0-1 2-2 1-2 1-0 1-1 2-2 2-3 1-3 0-1 0-1 1-1 1-0 - 1-0 1-0 1-1",
+        "Südtirol": "1-1 1-2 4-3 2-3 2-0 3-1 0-1 0-2 2-0 0-1 1-0 1-1 0-0 2-0 2-0 1-1 1-2 - 0-0 1-1",
+        "Torres": "2-0 0-2 1-0 0-1 0-2 3-2 3-3 0-0 1-0 1-1 0-0 2-0 0-0 2-0 4-0 2-2 0-1 0-1 - 2-1",
+        "Venezia": "2-0 0-3 0-0 1-2 0-0 3-0 4-1 2-1 1-1 1-0 0-1 1-2 1-1 2-0 1-2 1-2 3-0 0-1 2-0 -"
+      },
+      "official": [
+        {
+          "club": "Novara",
+          "deduction": 3,
+          "points": 74,
+          "record": [
+            22,
+            11,
+            5,
+            58,
+            30
+          ]
+        },
+        {
+          "club": "Bassano",
+          "deduction": 0,
+          "points": 74,
+          "record": [
+            21,
+            11,
+            6,
+            57,
+            37
+          ]
+        },
+        {
+          "club": "Pavia",
+          "deduction": 1,
+          "points": 68,
+          "record": [
+            19,
+            12,
+            7,
+            58,
+            43
+          ]
+        },
+        {
+          "club": "Como",
+          "deduction": 0,
+          "points": 67,
+          "record": [
+            20,
+            7,
+            11,
+            48,
+            33
+          ]
+        },
+        {
+          "club": "Alessandria",
+          "deduction": 0,
+          "points": 65,
+          "record": [
+            17,
+            14,
+            7,
+            51,
+            31
+          ]
+        },
+        {
+          "club": "Feralpisalò",
+          "deduction": 0,
+          "points": 56,
+          "record": [
+            14,
+            14,
+            10,
+            43,
+            41
+          ]
+        },
+        {
+          "club": "Real Vicenza",
+          "deduction": 0,
+          "points": 52,
+          "record": [
+            12,
+            16,
+            10,
+            44,
+            38
+          ]
+        },
+        {
+          "club": "Cremonese",
+          "deduction": 0,
+          "points": 50,
+          "record": [
+            12,
+            14,
+            12,
+            45,
+            44
+          ]
+        },
+        {
+          "club": "Arezzo",
+          "deduction": 0,
+          "points": 49,
+          "record": [
+            12,
+            13,
+            13,
+            35,
+            36
+          ]
+        },
+        {
+          "club": "Südtirol",
+          "deduction": 0,
+          "points": 47,
+          "record": [
+            12,
+            11,
+            15,
+            40,
+            41
+          ]
+        },
+        {
+          "club": "Torres",
+          "deduction": 0,
+          "points": 47,
+          "record": [
+            11,
+            14,
+            13,
+            35,
+            38
+          ]
+        },
+        {
+          "club": "Venezia",
+          "deduction": 3,
+          "points": 46,
+          "record": [
+            13,
+            10,
+            15,
+            47,
+            44
+          ]
+        },
+        {
+          "club": "Mantova",
+          "deduction": 3,
+          "points": 46,
+          "record": [
+            14,
+            7,
+            17,
+            37,
+            34
+          ]
+        },
+        {
+          "club": "Giana Erminio",
+          "deduction": 0,
+          "points": 45,
+          "record": [
+            12,
+            9,
+            17,
+            32,
+            39
+          ]
+        },
+        {
+          "club": "Renate",
+          "deduction": 0,
+          "points": 45,
+          "record": [
+            11,
+            12,
+            15,
+            35,
+            49
+          ]
+        },
+        {
+          "club": "Monza",
+          "deduction": 6,
+          "points": 39,
+          "record": [
+            11,
+            12,
+            15,
+            37,
+            38
+          ]
+        },
+        {
+          "club": "Pro Patria",
+          "deduction": 1,
+          "points": 38,
+          "record": [
+            9,
+            12,
+            17,
+            45,
+            65
+          ]
+        },
+        {
+          "club": "Lumezzane",
+          "deduction": 0,
+          "points": 35,
+          "record": [
+            8,
+            11,
+            19,
+            31,
+            50
+          ]
+        },
+        {
+          "club": "Pordenone",
+          "deduction": 0,
+          "points": 34,
+          "record": [
+            9,
+            7,
+            22,
+            30,
+            53
+          ]
+        },
+        {
+          "club": "AlbinoLeffe",
+          "deduction": 0,
+          "points": 32,
+          "record": [
+            7,
+            11,
+            20,
+            27,
+            51
+          ]
+        }
+      ],
+      "publishedOrder": [
+        "Novara",
+        "Bassano",
+        "Pavia",
+        "Como",
+        "Alessandria",
+        "Feralpisalò",
+        "Real Vicenza",
+        "Cremonese",
+        "Arezzo",
+        "Südtirol",
+        "Mantova",
+        "Venezia",
+        "Giana Erminio",
+        "Renate",
+        "Monza",
+        "Pro Patria",
+        "Lumezzane",
+        "Pordenone",
+        "AlbinoLeffe",
+        "Torres"
+      ],
+      "firstHalf": [
+        "Alessandria>Mantova|Bassano>Pavia|Como>Südtirol|Cremonese>AlbinoLeffe|Feralpisalò>Real Vicenza|Lumezzane>Pordenone|Monza>Novara|Pro Patria>Torres|Venezia>Renate|Arezzo>Giana Erminio",
+        "AlbinoLeffe>Arezzo|Giana Erminio>Lumezzane|Mantova>Cremonese|Novara>Feralpisalò|Pavia>Pro Patria|Pordenone>Venezia|Real Vicenza>Alessandria|Renate>Monza|Südtirol>Bassano|Torres>Como",
+        "Alessandria>Novara|Bassano>Giana Erminio|Como>Real Vicenza|Cremonese>Renate|Feralpisalò>Pordenone|Lumezzane>Mantova|Monza>Pavia|Pro Patria>AlbinoLeffe|Venezia>Südtirol|Arezzo>Torres",
+        "AlbinoLeffe>Como|Giana Erminio>Alessandria|Mantova>Venezia|Novara>Cremonese|Pavia>Feralpisalò|Pordenone>Bassano|Real Vicenza>Pro Patria|Renate>Arezzo|Südtirol>Monza|Torres>Lumezzane",
+        "Alessandria>Pavia|Bassano>AlbinoLeffe|Como>Venezia|Cremonese>Südtirol|Feralpisalò>Torres|Monza>Real Vicenza|Pordenone>Giana Erminio|Pro Patria>Novara|Renate>Mantova|Arezzo>Lumezzane",
+        "AlbinoLeffe>Monza|Cremonese>Bassano|Giana Erminio>Como|Lumezzane>Alessandria|Mantova>Arezzo|Novara>Pavia|Real Vicenza>Renate|Südtirol>Pro Patria|Torres>Pordenone|Venezia>Feralpisalò",
+        "Alessandria>Südtirol|Bassano>Arezzo|Feralpisalò>Como|Monza>Giana Erminio|Pavia>AlbinoLeffe|Pordenone>Cremonese|Pro Patria>Mantova|Real Vicenza>Venezia|Renate>Lumezzane|Torres>Novara",
+        "AlbinoLeffe>Feralpisalò|Como>Pro Patria|Cremonese>Alessandria|Giana Erminio>Torres|Lumezzane>Real Vicenza|Mantova>Pavia|Novara>Bassano|Südtirol>Renate|Venezia>Monza|Arezzo>Pordenone",
+        "Alessandria>Pordenone|Bassano>Lumezzane|Feralpisalò>Cremonese|Monza>Como|Pavia>Arezzo|Pro Patria>Giana Erminio|Real Vicenza>Südtirol|Renate>AlbinoLeffe|Torres>Mantova|Venezia>Novara",
+        "AlbinoLeffe>Alessandria|Bassano>Torres|Como>Renate|Cremonese>Venezia|Giana Erminio>Real Vicenza|Lumezzane>Pro Patria|Mantova>Monza|Novara>Südtirol|Pordenone>Pavia|Arezzo>Feralpisalò",
+        "Alessandria>Arezzo|Como>Pordenone|Mantova>Feralpisalò|Monza>Lumezzane|Pavia>Torres|Pro Patria>Bassano|Real Vicenza>Cremonese|Renate>Novara|Südtirol>AlbinoLeffe|Venezia>Giana Erminio",
+        "AlbinoLeffe>Real Vicenza|Bassano>Mantova|Cremonese>Monza|Feralpisalò>Südtirol|Giana Erminio>Renate|Lumezzane>Pavia|Novara>Como|Pordenone>Pro Patria|Torres>Alessandria|Arezzo>Venezia",
+        "Alessandria>Bassano|Como>Cremonese|Mantova>Pordenone|Monza>Torres|Pavia>Giana Erminio|Pro Patria>Arezzo|Real Vicenza>Novara|Renate>Feralpisalò|Südtirol>Lumezzane|Venezia>AlbinoLeffe",
+        "Bassano>Como|Feralpisalò>Monza|Giana Erminio>Mantova|Lumezzane>Venezia|Novara>AlbinoLeffe|Pavia>Cremonese|Pordenone>Renate|Pro Patria>Alessandria|Torres>Südtirol|Arezzo>Real Vicenza",
+        "AlbinoLeffe>Giana Erminio|Como>Lumezzane|Cremonese>Arezzo|Feralpisalò>Pro Patria|Monza>Alessandria|Novara>Mantova|Real Vicenza>Torres|Renate>Pavia|Südtirol>Pordenone|Venezia>Bassano",
+        "Alessandria>Feralpisalò|Bassano>Real Vicenza|Giana Erminio>Novara|Lumezzane>Cremonese|Mantova>Südtirol|Pavia>Venezia|Pordenone>Monza|Pro Patria>Renate|Torres>AlbinoLeffe|Arezzo>Como",
+        "AlbinoLeffe>Lumezzane|Como>Alessandria|Cremonese>Pro Patria|Feralpisalò>Giana Erminio|Monza>Arezzo|Novara>Pordenone|Real Vicenza>Mantova|Renate>Bassano|Südtirol>Pavia|Venezia>Torres",
+        "Alessandria>Renate|Bassano>Monza|Giana Erminio>Südtirol|Lumezzane>Feralpisalò|Mantova>AlbinoLeffe|Pavia>Como|Pordenone>Real Vicenza|Pro Patria>Venezia|Torres>Cremonese|Arezzo>Novara",
+        "AlbinoLeffe>Pordenone|Como>Mantova|Cremonese>Giana Erminio|Feralpisalò>Bassano|Monza>Pro Patria|Novara>Lumezzane|Real Vicenza>Pavia|Renate>Torres|Südtirol>Arezzo|Venezia>Alessandria"
+      ],
+      "playouts": {
+        "Pordenone|Monza": [
+          0,
+          2
+        ],
+        "Monza|Pordenone": [
+          6,
+          3
+        ],
+        "Lumezzane|Pro Patria": [
+          1,
+          0
+        ],
+        "Pro Patria|Lumezzane": [
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "group": "B",
+      "clubs": [
+        "Ancona",
+        "Ascoli",
+        "Carrarese",
+        "Forlì",
+        "Grosseto",
+        "Gubbio",
+        "L'Aquila",
+        "Lucchese",
+        "Pisa",
+        "Pistoiese",
+        "Pontedera",
+        "Prato",
+        "Pro Piacenza",
+        "Reggiana",
+        "San Marino",
+        "Savona",
+        "SPAL",
+        "Santarcangelo",
+        "Teramo",
+        "Tuttocuoio"
+      ],
+      "homeScores": {
+        "Ancona": "- 2-1 2-1 0-0 0-2 2-4 2-0 2-2 1-1 0-0 0-0 1-1 4-0 2-0 2-0 1-1 0-3 0-0 0-0 2-1",
+        "Ascoli": "2-1 - 3-2 4-0 1-1 2-2 2-1 3-1 1-1 6-3 1-0 1-1 1-1 1-1 1-1 1-0 2-1 2-0 0-0 4-1",
+        "Carrarese": "0-0 0-0 - 1-1 0-0 1-1 1-2 3-0 1-2 3-3 1-1 0-1 4-0 1-3 0-0 2-2 1-2 2-2 1-5 5-1",
+        "Forlì": "1-2 2-1 2-2 - 1-1 2-1 2-2 1-0 5-1 1-0 2-1 2-2 0-0 1-0 1-0 1-1 1-0 0-2 0-1 0-1",
+        "Grosseto": "1-1 1-1 2-1 2-2 - 2-3 1-2 1-1 0-1 1-1 1-0 1-0 0-1 0-0 2-1 3-0 2-3 1-0 0-1 2-2",
+        "Gubbio": "0-2 2-2 1-2 2-1 1-1 - 0-0 0-2 1-1 1-1 0-1 1-1 0-1 3-1 2-0 3-2 1-1 1-1 1-4 4-0",
+        "L'Aquila": "1-1 3-0 1-0 0-2 0-1 0-0 - 1-0 1-4 2-0 1-1 1-1 0-1 0-1 1-1 1-0 0-1 2-1 0-0 1-0",
+        "Lucchese": "0-2 0-2 0-1 2-0 2-1 1-1 3-1 - 2-1 1-2 1-0 0-0 3-2 0-3 3-0 2-2 2-0 0-0 0-0 0-0",
+        "Pisa": "2-1 0-1 0-1 0-1 1-2 3-1 0-2 0-0 - 4-2 1-1 0-0 1-0 0-0 1-0 2-0 0-1 1-0 3-1 2-1",
+        "Pistoiese": "1-1 0-1 1-1 2-1 0-2 3-2 3-1 0-2 2-0 - 1-1 2-1 1-0 0-4 2-1 2-2 1-5 0-0 4-1 3-2",
+        "Pontedera": "4-1 0-0 0-2 2-1 2-1 0-1 0-0 2-0 0-0 1-1 - 4-3 2-1 0-0 2-1 1-1 2-1 0-1 2-4 0-1",
+        "Prato": "2-3 3-1 1-1 3-1 1-1 0-1 1-1 4-3 0-1 2-1 0-4 - 0-1 1-1 2-0 3-1 1-0 1-1 1-0 1-4",
+        "Pro Piacenza": "1-1 0-3 1-2 3-0 4-2 1-0 1-0 1-1 1-0 2-0 1-1 1-1 - 2-0 1-0 0-1 0-1 1-1 0-3 0-1",
+        "Reggiana": "2-1 0-2 3-0 1-0 1-0 3-1 1-1 1-1 1-1 1-0 2-0 4-0 1-0 - 3-2 5-0 0-2 1-1 0-0 2-0",
+        "San Marino": "0-1 2-3 1-1 3-1 1-1 2-0 3-2 0-1 1-0 1-0 3-0 1-1 3-0 5-4 - 1-2 0-1 1-1 1-2 1-1",
+        "Savona": "1-2 0-1 1-0 2-1 0-0 1-1 0-3 0-3 0-2 2-0 0-1 0-0 2-1 1-0 4-1 - 3-1 2-0 0-2 2-2",
+        "SPAL": "0-0 1-0 0-2 3-0 1-0 1-0 0-3 2-0 0-1 1-1 0-3 0-0 4-0 0-1 1-1 2-0 - 3-0 0-0 3-1",
+        "Santarcangelo": "1-0 1-2 0-0 1-1 2-1 0-2 0-1 0-0 1-1 3-0 2-1 1-0 2-0 0-1 3-1 1-0 0-0 - 1-2 2-3",
+        "Teramo": "2-1 2-2 1-1 3-1 1-3 2-1 0-1 4-3 1-1 2-0 2-0 1-0 1-1 1-0 2-0 4-0 1-1 3-2 - 3-0",
+        "Tuttocuoio": "0-2 0-0 0-0 3-2 1-0 1-0 1-1 2-1 1-4 0-2 2-1 1-1 3-3 1-1 1-2 3-0 1-0 2-1 0-0 -"
+      },
+      "official": [
+        {
+          "club": "Teramo",
+          "deduction": 0,
+          "points": 75,
+          "record": [
+            21,
+            12,
+            5,
+            62,
+            32
+          ]
+        },
+        {
+          "club": "Ascoli",
+          "deduction": 0,
+          "points": 71,
+          "record": [
+            19,
+            14,
+            5,
+            61,
+            37
+          ]
+        },
+        {
+          "club": "Reggiana",
+          "deduction": 0,
+          "points": 65,
+          "record": [
+            18,
+            11,
+            9,
+            53,
+            31
+          ]
+        },
+        {
+          "club": "SPAL",
+          "deduction": 0,
+          "points": 62,
+          "record": [
+            18,
+            8,
+            12,
+            46,
+            31
+          ]
+        },
+        {
+          "club": "Pisa",
+          "deduction": 0,
+          "points": 59,
+          "record": [
+            16,
+            11,
+            11,
+            44,
+            35
+          ]
+        },
+        {
+          "club": "Ancona",
+          "deduction": 0,
+          "points": 57,
+          "record": [
+            14,
+            15,
+            9,
+            46,
+            38
+          ]
+        },
+        {
+          "club": "L'Aquila",
+          "deduction": 0,
+          "points": 54,
+          "record": [
+            14,
+            12,
+            12,
+            40,
+            36
+          ]
+        },
+        {
+          "club": "Tuttocuoio",
+          "deduction": 0,
+          "points": 50,
+          "record": [
+            13,
+            11,
+            14,
+            45,
+            58
+          ]
+        },
+        {
+          "club": "Pontedera",
+          "deduction": 0,
+          "points": 48,
+          "record": [
+            12,
+            12,
+            14,
+            41,
+            41
+          ]
+        },
+        {
+          "club": "Lucchese",
+          "deduction": 0,
+          "points": 48,
+          "record": [
+            12,
+            12,
+            14,
+            43,
+            45
+          ]
+        },
+        {
+          "club": "Grosseto",
+          "deduction": 1,
+          "points": 46,
+          "record": [
+            11,
+            14,
+            13,
+            43,
+            41
+          ]
+        },
+        {
+          "club": "Santarcangelo",
+          "deduction": 0,
+          "points": 44,
+          "record": [
+            10,
+            14,
+            14,
+            35,
+            39
+          ]
+        },
+        {
+          "club": "Prato",
+          "deduction": 0,
+          "points": 44,
+          "record": [
+            9,
+            17,
+            12,
+            41,
+            48
+          ]
+        },
+        {
+          "club": "Pistoiese",
+          "deduction": 0,
+          "points": 44,
+          "record": [
+            11,
+            11,
+            16,
+            45,
+            62
+          ]
+        },
+        {
+          "club": "Carrarese",
+          "deduction": 0,
+          "points": 44,
+          "record": [
+            9,
+            17,
+            12,
+            47,
+            46
+          ]
+        },
+        {
+          "club": "Gubbio",
+          "deduction": 0,
+          "points": 43,
+          "record": [
+            10,
+            13,
+            15,
+            46,
+            51
+          ]
+        },
+        {
+          "club": "Forlì",
+          "deduction": 0,
+          "points": 43,
+          "record": [
+            11,
+            10,
+            17,
+            41,
+            55
+          ]
+        },
+        {
+          "club": "Pro Piacenza",
+          "deduction": 5,
+          "points": 40,
+          "record": [
+            12,
+            9,
+            17,
+            34,
+            50
+          ]
+        },
+        {
+          "club": "Savona",
+          "deduction": 2,
+          "points": 38,
+          "record": [
+            10,
+            10,
+            18,
+            36,
+            59
+          ]
+        },
+        {
+          "club": "San Marino",
+          "deduction": 0,
+          "points": 36,
+          "record": [
+            9,
+            9,
+            20,
+            42,
+            56
+          ]
+        }
+      ],
+      "publishedOrder": [
+        "Teramo",
+        "Ascoli",
+        "Reggiana",
+        "SPAL",
+        "Pisa",
+        "Ancona",
+        "L'Aquila",
+        "Tuttocuoio",
+        "Pontedera",
+        "Lucchese",
+        "Grosseto",
+        "Santarcangelo",
+        "Prato",
+        "Pistoiese",
+        "Carrarese",
+        "Gubbio",
+        "Forlì",
+        "Pro Piacenza",
+        "Savona",
+        "San Marino"
+      ],
+      "firstHalf": [
+        "Ancona>Savona|Forlì>Reggiana|Grosseto>Pro Piacenza|L'Aquila>Gubbio|Lucchese>Santarcangelo|Pisa>Teramo|Pistoiese>Ascoli|SPAL>Pontedera|San Marino>Prato|Tuttocuoio>Carrarese",
+        "Ascoli>L'Aquila|Carrarese>Pistoiese|Gubbio>Lucchese|Pontedera>San Marino|Prato>Tuttocuoio|Pro Piacenza>Forlì|Reggiana>Ancona|Santarcangelo>Pisa|Savona>SPAL|Teramo>Grosseto",
+        "Ancona>Pontedera|Forlì>Teramo|Grosseto>Reggiana|L'Aquila>Prato|Lucchese>Savona|Pisa>Gubbio|Pistoiese>Pro Piacenza|SPAL>Santarcangelo|San Marino>Carrarese|Tuttocuoio>Ascoli",
+        "Ascoli>San Marino|Carrarese>Grosseto|Gubbio>SPAL|Pontedera>L'Aquila|Prato>Lucchese|Pro Piacenza>Tuttocuoio|Reggiana>Pistoiese|Santarcangelo>Forlì|Savona>Pisa|Teramo>Ancona",
+        "Ancona>Pro Piacenza|Forlì>Carrarese|Grosseto>Pistoiese|Lucchese>Pontedera|Pisa>Reggiana|Prato>Savona|SPAL>Ascoli|San Marino>Santarcangelo|Teramo>Gubbio|Tuttocuoio>L'Aquila",
+        "Ascoli>Prato|Carrarese>Ancona|Grosseto>Forlì|Gubbio>Savona|L'Aquila>San Marino|Pistoiese>Tuttocuoio|Pontedera>Reggiana|Pro Piacenza>Pisa|SPAL>Lucchese|Santarcangelo>Teramo",
+        "Ancona>Grosseto|Forlì>Pistoiese|Lucchese>Carrarese|Pisa>Pontedera|Prato>Gubbio|Reggiana>Pro Piacenza|San Marino>SPAL|Savona>Ascoli|Teramo>L'Aquila|Tuttocuoio>Santarcangelo",
+        "Ascoli>Pisa|Carrarese>Gubbio|Forlì>Ancona|Grosseto>Tuttocuoio|L'Aquila>Lucchese|Pistoiese>San Marino|Pontedera>Savona|Pro Piacenza>Prato|SPAL>Teramo|Santarcangelo>Reggiana",
+        "Ancona>Pistoiese|Gubbio>Pontedera|Lucchese>Ascoli|Pisa>Grosseto|Prato>SPAL|Reggiana>L'Aquila|San Marino>Pro Piacenza|Savona>Santarcangelo|Teramo>Carrarese|Tuttocuoio>Forlì",
+        "Ascoli>Gubbio|Carrarese>Santarcangelo|Forlì>Lucchese|Grosseto>SPAL|L'Aquila>Pisa|Pistoiese>Teramo|Pontedera>Prato|Pro Piacenza>Savona|Reggiana>Tuttocuoio|San Marino>Ancona",
+        "Ascoli>Pontedera|Gubbio>Reggiana|Lucchese>Grosseto|Pisa>San Marino|Prato>Forlì|SPAL>L'Aquila|Santarcangelo>Pistoiese|Savona>Carrarese|Teramo>Pro Piacenza|Tuttocuoio>Ancona",
+        "Ancona>Santarcangelo|Forlì>Gubbio|Grosseto>Savona|L'Aquila>Carrarese|Pisa>Lucchese|Pistoiese>Prato|Pro Piacenza>SPAL|Reggiana>Ascoli|San Marino>Teramo|Tuttocuoio>Pontedera",
+        "Ascoli>Forlì|Carrarese>Pro Piacenza|Gubbio>Tuttocuoio|Lucchese>Pistoiese|Pontedera>Grosseto|Prato>Pisa|SPAL>Ancona|Santarcangelo>L'Aquila|Savona>San Marino|Teramo>Reggiana",
+        "Ancona>Gubbio|Forlì>SPAL|Grosseto>Santarcangelo|L'Aquila>Savona|Pisa>Carrarese|Pistoiese>Pontedera|Pro Piacenza>Ascoli|Reggiana>Prato|San Marino>Lucchese|Tuttocuoio>Teramo",
+        "Ascoli>Grosseto|Carrarese>Reggiana|Gubbio>San Marino|L'Aquila>Pistoiese|Lucchese>Teramo|Pontedera>Forlì|Prato>Ancona|SPAL>Pisa|Santarcangelo>Pro Piacenza|Savona>Tuttocuoio",
+        "Ancona>Lucchese|Carrarese>Ascoli|Forlì>L'Aquila|Grosseto>San Marino|Pistoiese>Pisa|Pro Piacenza>Pontedera|Reggiana>Savona|Santarcangelo>Gubbio|Teramo>Prato|Tuttocuoio>SPAL",
+        "Ascoli>Santarcangelo|Gubbio>Pistoiese|L'Aquila>Pro Piacenza|Lucchese>Tuttocuoio|Pisa>Ancona|Pontedera>Teramo|Prato>Grosseto|SPAL>Carrarese|San Marino>Reggiana|Savona>Forlì",
+        "Ancona>Ascoli|Carrarese>Pontedera|Forlì>San Marino|Grosseto>L'Aquila|Pistoiese>SPAL|Pro Piacenza>Gubbio|Reggiana>Lucchese|Santarcangelo>Prato|Teramo>Savona|Tuttocuoio>Pisa",
+        "Ascoli>Teramo|Gubbio>Grosseto|L'Aquila>Ancona|Lucchese>Pro Piacenza|Pisa>Forlì|Pontedera>Santarcangelo|Prato>Carrarese|SPAL>Reggiana|San Marino>Tuttocuoio|Savona>Pistoiese"
+      ],
+      "playouts": {
+        "Savona|Gubbio": [
+          2,
+          1
+        ],
+        "Gubbio|Savona": [
+          1,
+          1
+        ],
+        "Pro Piacenza|Forlì": [
+          2,
+          1
+        ],
+        "Forlì|Pro Piacenza": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "group": "C",
+      "clubs": [
+        "Aversa Normanna",
+        "Barletta",
+        "Benevento",
+        "Casertana",
+        "Catanzaro",
+        "Cosenza",
+        "Foggia",
+        "Ischia Isolaverde",
+        "Juve Stabia",
+        "Lecce",
+        "Lupa Roma",
+        "Martina",
+        "Matera",
+        "Melfi",
+        "Messina",
+        "Paganese",
+        "Reggina",
+        "Salernitana",
+        "Savoia",
+        "Vigor Lamezia"
+      ],
+      "homeScores": {
+        "Aversa Normanna": "- 0-1 0-2 1-1 3-0 0-0 1-3 1-2 1-2 0-1 3-1 2-0 1-1 0-0 1-1 1-2 0-1 0-1 0-2 1-1",
+        "Barletta": "0-0 - 0-1 0-2 1-1 3-0 0-1 3-1 1-1 1-1 0-2 2-1 0-1 0-0 1-0 2-1 2-2 1-0 0-0 3-3",
+        "Benevento": "0-0 1-1 - 1-0 1-1 3-2 2-0 2-0 1-1 1-2 2-0 1-0 3-3 2-1 1-1 2-0 4-0 0-0 1-0 3-1",
+        "Casertana": "2-2 2-1 0-0 - 2-1 1-0 1-2 3-1 0-1 1-0 3-2 2-1 1-0 2-3 3-1 1-0 0-0 1-0 4-1 3-0",
+        "Catanzaro": "2-0 1-0 0-1 0-1 - 1-0 3-0 2-1 2-0 2-1 5-1 1-0 1-2 2-1 0-0 1-1 1-0 1-2 1-1 1-1",
+        "Cosenza": "2-0 1-1 0-1 2-2 0-0 - 2-2 3-1 0-1 1-0 1-2 0-0 2-0 2-0 0-0 1-1 2-0 0-0 0-0 3-0",
+        "Foggia": "0-0 0-1 2-2 1-0 1-1 4-1 - 6-0 1-1 2-0 1-0 3-2 0-0 0-0 2-0 3-0 3-2 1-1 1-0 0-0",
+        "Ischia Isolaverde": "1-2 3-0 0-1 1-1 0-0 1-1 1-3 - 1-2 2-1 1-1 1-0 1-2 0-1 2-2 0-2 2-0 0-1 2-0 0-0",
+        "Juve Stabia": "3-2 3-1 1-2 1-0 1-0 1-1 2-2 1-1 - 1-1 2-0 1-1 1-1 2-0 1-1 2-0 2-1 1-0 2-1 4-2",
+        "Lecce": "3-0 1-0 1-0 2-0 2-2 1-0 1-0 3-0 1-0 - 2-1 0-1 2-0 4-1 2-1 1-0 2-0 0-1 1-0 3-3",
+        "Lupa Roma": "0-2 2-0 1-1 1-1 1-2 1-0 1-1 1-0 0-3 2-1 - 0-0 0-2 0-0 2-2 1-0 3-1 0-4 2-2 0-0",
+        "Martina": "3-1 0-1 0-1 1-3 2-0 1-1 2-1 2-2 2-2 0-1 2-0 - 0-1 0-0 2-1 2-0 0-2 1-2 3-1 1-2",
+        "Matera": "1-0 2-1 2-1 2-1 2-4 2-3 2-5 0-0 3-1 0-0 3-1 3-1 - 1-0 3-1 1-1 1-0 1-2 2-0 0-0",
+        "Melfi": "3-4 3-0 2-2 1-0 2-4 4-3 2-1 0-0 2-1 1-0 3-0 0-0 1-1 - 0-0 1-0 2-0 0-2 2-2 1-2",
+        "Messina": "1-1 0-2 1-1 1-5 1-1 0-0 0-1 1-1 0-3 3-1 2-2 0-0 0-5 1-2 - 1-1 4-1 4-2 3-0 1-0",
+        "Paganese": "0-1 2-1 2-2 0-2 1-0 0-0 0-4 4-0 0-1 0-2 2-2 0-0 0-0 2-2 1-0 - 1-2 0-1 2-2 1-0",
+        "Reggina": "1-1 0-0 0-2 2-2 3-1 3-0 0-2 0-1 0-0 2-1 1-1 1-0 2-3 2-1 0-1 1-1 - 0-1 2-2 0-2",
+        "Salernitana": "4-3 3-1 2-0 1-1 2-1 1-1 2-2 2-1 3-2 1-3 4-1 1-0 0-1 0-0 1-0 1-0 2-1 - 2-0 2-2",
+        "Savoia": "1-0 0-1 2-3 0-3 4-1 1-1 2-1 1-1 1-3 0-0 1-3 1-2 0-2 1-1 2-1 0-1 2-0 0-1 - 2-1",
+        "Vigor Lamezia": "1-1 0-2 0-1 1-2 2-1 0-1 1-1 0-0 1-1 2-2 2-2 1-1 1-0 1-0 2-1 1-1 4-0 0-1 3-1 -"
+      },
+      "official": [
+        {
+          "club": "Salernitana",
+          "deduction": 0,
+          "points": 80,
+          "record": [
+            24,
+            8,
+            6,
+            56,
+            31
+          ]
+        },
+        {
+          "club": "Benevento",
+          "deduction": 0,
+          "points": 76,
+          "record": [
+            21,
+            13,
+            4,
+            55,
+            29
+          ]
+        },
+        {
+          "club": "Matera",
+          "deduction": 0,
+          "points": 70,
+          "record": [
+            20,
+            10,
+            8,
+            56,
+            38
+          ]
+        },
+        {
+          "club": "Juve Stabia",
+          "deduction": 0,
+          "points": 70,
+          "record": [
+            19,
+            13,
+            6,
+            58,
+            37
+          ]
+        },
+        {
+          "club": "Casertana",
+          "deduction": 0,
+          "points": 69,
+          "record": [
+            20,
+            9,
+            9,
+            59,
+            35
+          ]
+        },
+        {
+          "club": "Lecce",
+          "deduction": 0,
+          "points": 67,
+          "record": [
+            20,
+            7,
+            11,
+            50,
+            32
+          ]
+        },
+        {
+          "club": "Foggia",
+          "deduction": 1,
+          "points": 66,
+          "record": [
+            18,
+            13,
+            7,
+            63,
+            36
+          ]
+        },
+        {
+          "club": "Catanzaro",
+          "deduction": 0,
+          "points": 53,
+          "record": [
+            14,
+            11,
+            13,
+            48,
+            44
+          ]
+        },
+        {
+          "club": "Melfi",
+          "deduction": 2,
+          "points": 48,
+          "record": [
+            12,
+            14,
+            12,
+            43,
+            44
+          ]
+        },
+        {
+          "club": "Cosenza",
+          "deduction": 0,
+          "points": 44,
+          "record": [
+            9,
+            17,
+            12,
+            37,
+            39
+          ]
+        },
+        {
+          "club": "Vigor Lamezia",
+          "deduction": 0,
+          "points": 44,
+          "record": [
+            9,
+            17,
+            12,
+            43,
+            48
+          ]
+        },
+        {
+          "club": "Barletta",
+          "deduction": 6,
+          "points": 41,
+          "record": [
+            12,
+            11,
+            15,
+            35,
+            42
+          ]
+        },
+        {
+          "club": "Lupa Roma",
+          "deduction": 0,
+          "points": 40,
+          "record": [
+            9,
+            13,
+            16,
+            40,
+            62
+          ]
+        },
+        {
+          "club": "Martina",
+          "deduction": 0,
+          "points": 38,
+          "record": [
+            9,
+            11,
+            18,
+            34,
+            42
+          ]
+        },
+        {
+          "club": "Paganese",
+          "deduction": 0,
+          "points": 37,
+          "record": [
+            8,
+            13,
+            17,
+            30,
+            45
+          ]
+        },
+        {
+          "club": "Messina",
+          "deduction": 0,
+          "points": 34,
+          "record": [
+            6,
+            16,
+            16,
+            38,
+            55
+          ]
+        },
+        {
+          "club": "Aversa Normanna",
+          "deduction": 1,
+          "points": 33,
+          "record": [
+            7,
+            13,
+            18,
+            36,
+            50
+          ]
+        },
+        {
+          "club": "Ischia Isolaverde",
+          "deduction": 1,
+          "points": 33,
+          "record": [
+            7,
+            13,
+            18,
+            32,
+            55
+          ]
+        },
+        {
+          "club": "Reggina",
+          "deduction": 4,
+          "points": 29,
+          "record": [
+            8,
+            9,
+            21,
+            33,
+            59
+          ]
+        },
+        {
+          "club": "Savoia",
+          "deduction": 4,
+          "points": 28,
+          "record": [
+            7,
+            11,
+            20,
+            36,
+            59
+          ]
+        }
+      ],
+      "publishedOrder": [
+        "Salernitana",
+        "Benevento",
+        "Matera",
+        "Juve Stabia",
+        "Casertana",
+        "Lecce",
+        "Foggia",
+        "Catanzaro",
+        "Melfi",
+        "Cosenza",
+        "Barletta",
+        "Lupa Roma",
+        "Martina",
+        "Paganese",
+        "Messina",
+        "Aversa Normanna",
+        "Ischia Isolaverde",
+        "Reggina",
+        "Savoia",
+        "Vigor Lamezia"
+      ],
+      "firstHalf": [
+        "Aversa Normanna>Vigor Lamezia|Barletta>Messina|Catanzaro>Juve Stabia|Foggia>Martina|Ischia Isolaverde>Benevento|Lupa Roma>Lecce|Matera>Paganese|Reggina>Casertana|Salernitana>Cosenza|Savoia>Melfi",
+        "Benevento>Catanzaro|Casertana>Aversa Normanna|Juve Stabia>Matera|Lecce>Barletta|Martina>Salernitana|Melfi>Ischia Isolaverde|Messina>Lupa Roma|Cosenza>Foggia|Paganese>Reggina|Vigor Lamezia>Savoia",
+        "Barletta>Cosenza|Casertana>Juve Stabia|Catanzaro>Martina|Foggia>Melfi|Ischia Isolaverde>Vigor Lamezia|Lupa Roma>Paganese|Matera>Lecce|Reggina>Messina|Salernitana>Aversa Normanna|Savoia>Benevento",
+        "Aversa Normanna>Savoia|Benevento>Foggia|Juve Stabia>Barletta|Lecce>Reggina|Martina>Ischia Isolaverde|Melfi>Catanzaro|Messina>Matera|Cosenza>Lupa Roma|Paganese>Casertana|Vigor Lamezia>Salernitana",
+        "Casertana>Cosenza|Catanzaro>Matera|Foggia>Aversa Normanna|Ischia Isolaverde>Salernitana|Lupa Roma>Benevento|Martina>Juve Stabia|Melfi>Vigor Lamezia|Paganese>Messina|Reggina>Barletta|Savoia>Lecce",
+        "Aversa Normanna>Ischia Isolaverde|Barletta>Savoia|Benevento>Martina|Juve Stabia>Reggina|Lecce>Paganese|Matera>Lupa Roma|Messina>Casertana|Cosenza>Catanzaro|Salernitana>Melfi|Vigor Lamezia>Foggia",
+        "Casertana>Matera|Catanzaro>Aversa Normanna|Foggia>Salernitana|Lupa Roma>Barletta|Martina>Vigor Lamezia|Melfi>Benevento|Messina>Lecce|Paganese>Juve Stabia|Reggina>Cosenza|Savoia>Ischia Isolaverde",
+        "Aversa Normanna>Melfi|Barletta>Benevento|Ischia Isolaverde>Foggia|Juve Stabia>Messina|Lecce>Casertana|Lupa Roma>Martina|Matera>Reggina|Cosenza>Paganese|Salernitana>Savoia|Vigor Lamezia>Catanzaro",
+        "Benevento>Salernitana|Casertana>Barletta|Catanzaro>Ischia Isolaverde|Foggia>Savoia|Juve Stabia>Lecce|Martina>Aversa Normanna|Matera>Cosenza|Messina>Vigor Lamezia|Paganese>Melfi|Reggina>Lupa Roma",
+        "Aversa Normanna>Benevento|Barletta>Matera|Foggia>Catanzaro|Ischia Isolaverde>Paganese|Lupa Roma>Casertana|Melfi>Messina|Cosenza>Juve Stabia|Salernitana>Lecce|Savoia>Martina|Vigor Lamezia>Reggina",
+        "Benevento>Vigor Lamezia|Casertana>Ischia Isolaverde|Catanzaro>Savoia|Juve Stabia>Lupa Roma|Lecce>Cosenza|Martina>Melfi|Matera>Salernitana|Messina>Foggia|Paganese>Barletta|Reggina>Aversa Normanna",
+        "Aversa Normanna>Lecce|Barletta>Martina|Benevento>Casertana|Foggia>Lupa Roma|Ischia Isolaverde>Juve Stabia|Melfi>Reggina|Cosenza>Messina|Salernitana>Catanzaro|Savoia>Paganese|Vigor Lamezia>Matera",
+        "Barletta>Melfi|Casertana>Martina|Juve Stabia>Foggia|Lecce>Catanzaro|Lupa Roma>Ischia Isolaverde|Matera>Savoia|Messina>Aversa Normanna|Cosenza>Vigor Lamezia|Paganese>Benevento|Reggina>Salernitana",
+        "Aversa Normanna>Juve Stabia|Benevento>Lecce|Catanzaro>Barletta|Foggia>Matera|Ischia Isolaverde>Reggina|Martina>Messina|Melfi>Casertana|Salernitana>Paganese|Savoia>Cosenza|Vigor Lamezia>Lupa Roma",
+        "Barletta>Aversa Normanna|Casertana>Foggia|Juve Stabia>Savoia|Lecce>Melfi|Lupa Roma>Salernitana|Matera>Martina|Messina>Catanzaro|Cosenza>Ischia Isolaverde|Paganese>Vigor Lamezia|Reggina>Benevento",
+        "Aversa Normanna>Paganese|Benevento>Matera|Catanzaro>Casertana|Foggia>Lecce|Ischia Isolaverde>Messina|Martina>Cosenza|Melfi>Lupa Roma|Salernitana>Juve Stabia|Savoia>Reggina|Vigor Lamezia>Barletta",
+        "Barletta>Salernitana|Casertana>Vigor Lamezia|Juve Stabia>Melfi|Lecce>Martina|Lupa Roma>Savoia|Matera>Ischia Isolaverde|Messina>Benevento|Cosenza>Aversa Normanna|Paganese>Catanzaro|Reggina>Foggia",
+        "Aversa Normanna>Lupa Roma|Benevento>Cosenza|Catanzaro>Reggina|Foggia>Barletta|Ischia Isolaverde>Lecce|Martina>Paganese|Melfi>Matera|Salernitana>Messina|Savoia>Casertana|Vigor Lamezia>Juve Stabia",
+        "Barletta>Ischia Isolaverde|Casertana>Salernitana|Juve Stabia>Benevento|Lecce>Vigor Lamezia|Lupa Roma>Catanzaro|Matera>Aversa Normanna|Messina>Savoia|Cosenza>Melfi|Paganese>Foggia|Reggina>Martina"
+      ],
+      "playouts": {
+        "Reggina|Messina": [
+          1,
+          0
+        ],
+        "Messina|Reggina": [
+          0,
+          1
+        ],
+        "Ischia Isolaverde|Aversa Normanna": [
+          4,
+          1
+        ],
+        "Aversa Normanna|Ischia Isolaverde": [
+          3,
+          1
+        ]
+      }
+    }
+  ],
+  "seeds": [
+    "Benevento",
+    "Bassano",
+    "Ascoli",
+    "Matera",
+    "Pavia",
+    "Reggiana",
+    "Juve Stabia",
+    "Como"
+  ],
+  "playoffs": {
+    "Benevento|Como": [
+      1,
+      2
+    ],
+    "Ascoli|Reggiana": [
+      2,
+      2
+    ],
+    "Bassano|Juve Stabia": [
+      1,
+      1
+    ],
+    "Matera|Pavia": [
+      1,
+      1
+    ],
+    "Reggiana|Bassano": [
+      0,
+      0
+    ],
+    "Bassano|Reggiana": [
+      1,
+      1
+    ],
+    "Como|Matera": [
+      1,
+      1
+    ],
+    "Matera|Como": [
+      1,
+      1
+    ],
+    "Como|Bassano": [
+      2,
+      0
+    ],
+    "Bassano|Como": [
+      0,
+      0
+    ]
+  },
+  "extra": {
+    "Ascoli|Reggiana": [
+      0,
+      2
+    ],
+    "Bassano|Juve Stabia": [
+      0,
+      0
+    ],
+    "Matera|Pavia": [
+      1,
+      0
+    ],
+    "Bassano|Reggiana": [
+      0,
+      0
+    ],
+    "Matera|Como": [
+      0,
+      0
+    ]
+  },
+  "penalties": {
+    "Bassano|Juve Stabia": [
+      5,
+      4
+    ],
+    "Bassano|Reggiana": [
+      3,
+      1
+    ],
+    "Matera|Como": [
+      2,
+      4
+    ]
+  },
+  "attempts": {
+    "Bassano|Reggiana": [
+      "11001",
+      "0010"
+    ],
+    "Matera|Como": [
+      "1010",
+      "11101"
+    ]
+  },
+  "promoted": [
+    "Novara",
+    "Teramo",
+    "Salernitana",
+    "Como"
+  ],
+  "relegated": [
+    "Pordenone",
+    "Pro Patria",
+    "AlbinoLeffe",
+    "Gubbio",
+    "Forlì",
+    "San Marino",
+    "Messina",
+    "Aversa Normanna",
+    "Savoia"
+  ],
+  "origins": {
+    "Prima Divisione": [
+      "AlbinoLeffe",
+      "Como",
+      "Cremonese",
+      "Feralpisalò",
+      "Lumezzane",
+      "Pavia",
+      "Pro Patria",
+      "Südtirol",
+      "Venezia",
+      "Ascoli",
+      "Carrarese",
+      "Grosseto",
+      "Gubbio",
+      "L'Aquila",
+      "Pisa",
+      "Pontedera",
+      "Prato",
+      "Reggiana",
+      "San Marino",
+      "Savona",
+      "Barletta",
+      "Benevento",
+      "Catanzaro",
+      "Lecce",
+      "Paganese",
+      "Salernitana"
+    ],
+    "Serie B": [
+      "Novara",
+      "Juve Stabia",
+      "Reggina"
+    ],
+    "Seconda Divisione": [
+      "Alessandria",
+      "Bassano",
+      "Mantova",
+      "Monza",
+      "Real Vicenza",
+      "Renate",
+      "Forlì",
+      "Santarcangelo",
+      "SPAL",
+      "Teramo",
+      "Tuttocuoio",
+      "Casertana",
+      "Cosenza",
+      "Foggia",
+      "Ischia Isolaverde",
+      "Melfi",
+      "Messina",
+      "Vigor Lamezia"
+    ],
+    "Serie D": [
+      "Giana Erminio",
+      "Pordenone",
+      "Ancona",
+      "Lucchese",
+      "Pistoiese",
+      "Pro Piacenza",
+      "Lupa Roma",
+      "Matera",
+      "Savoia"
+    ],
+    "ripescato": [
+      "Arezzo",
+      "Torres",
+      "Aversa Normanna",
+      "Martina"
+    ]
+  },
+  "decisions": {
+    "relegatedByRuling": [
+      "Torres",
+      "Vigor Lamezia"
+    ],
+    "promotionRevoked": "Teramo",
+    "promotedInstead": "Ascoli"
+  },
+  "discrepancies": [
+    "The Italian table gives Reggina 29 points after a four-point deduction. The English table gives 32 after one point. Either total puts Reggina in the same survival tie.",
+    "Both published tables put Mantova above Venezia on 46 points. The sporting order uses both 1-0 Venezia wins.",
+    "The Bassano and Reggiana kick lists give 3-1. The Italian competition page shows 4-2, including the 1-1 score.",
+    "The Matera and Como kick lists give 2-4. The Matera match label shows 3-4."
+  ]
+}

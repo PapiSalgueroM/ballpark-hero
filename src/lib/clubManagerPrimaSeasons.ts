@@ -4,6 +4,7 @@
 // https://it.wikipedia.org/wiki/Lega_Pro_Prima_Divisione_2012-2013
 // https://it.wikipedia.org/wiki/Lega_Pro_Prima_Divisione_2013-2014
 import { entrants2012, entrants2013 } from './clubManagerPrimaClubs';
+import { legaArrivals } from './clubManagerLegaClubs';
 import { primaGroups, runPrima, primaSeason, type PrimaReport } from './clubManagerPrimaDivisione';
 import { serieBMatchStream } from './clubManagerItalianPlayoffs';
 import { sortItalianGroup } from './clubManagerItalianMovement';
@@ -39,14 +40,16 @@ export function primaSeasonReport(year: number, field: readonly string[], seed: 
 // Keep all clubs that won survival. The real 2012 draw had four licence
 // exclusions and seven entries. With no administrative removals there are
 // three openings instead. Simulate a qualifying table for those places.
-// In summer 2014 the simplified four-group draw resumes with three returns.
+// Older saves keep their 2014 draw. In new saves, 23 new arrivals and
+// four qualifiers fill all 27 extra places in the merged league.
 export function primaExchange(report: PrimaReport, fromB: string[], lower: readonly string[],
-  seed: number, strengths: Record<string, number>) {
+  seed: number, strengths: Record<string, number>, merge = false) {
   const { year, groups, promoted } = report;
+  const reform = merge && year === 2013;
   const relegated = groups.flatMap(g => g.survival?.out ?? []);
   const retained = groups.flatMap(g => g.table.map(r => r.club)).filter(c => !relegated.includes(c) && !promoted.includes(c));
   const candidates = year === 2011 ? entrants2012 : year === 2012 ? entrants2013 : [...lower].sort();
-  const taken = year === 2012 ? 6 : 3;
+  const taken = reform ? 4 : year === 2012 ? 6 : 3;
   if (fromB.length !== 4 || lower.length !== (year === 2011 ? 0 : year === 2012 ? 10 : 16)) return null;
   let intake;
   if (candidates.length > taken) {
@@ -57,9 +60,13 @@ export function primaExchange(report: PrimaReport, fromB: string[], lower: reado
     intake = { table, results: ledger.results, places: taken };
   }
   const entries = intake ? intake.table.slice(0, taken).map(r => r.club) : [...candidates];
+  if (reform) entries.push(...legaArrivals);
   const outside = [...retained, ...entries, ...fromB];
   const lowerPool = [...lower, ...relegated, ...(year === 2011 ? candidates : [])].filter(c => !entries.includes(c));
   const all = [...outside, ...lowerPool, ...promoted];
-  if (outside.length !== (year === 2013 ? 36 : 33) || all.length !== new Set(all).size) return null;
-  return { outside, lowerPool, prima: { ...report, entries, intake } };
+  if (outside.length !== (reform ? 60 : year === 2013 ? 36 : 33) || all.length !== new Set(all).size
+    || reform && lowerPool.length !== 12) return null;
+  const prima: PrimaReport = { ...report, entries, intake };
+  if (reform) prima.legaNext = true;
+  return { outside, lowerPool, prima };
 }

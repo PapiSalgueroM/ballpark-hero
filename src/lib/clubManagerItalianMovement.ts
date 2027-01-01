@@ -89,7 +89,7 @@ export function italianPrimaOrder(field: LeagueFinish, seed: number, year = 2011
 }
 
 export function sortItalianGroup(field: LeagueFinish, size: number, seed: number) {
-  if (![7, 16, 17, 18].includes(size)) return null;
+  if (![7, 12, 16, 17, 18, 20].includes(size)) return null;
   return order(field, size, Array.from({ length: size - 1 }, (_, i) => i + 1), false, seed);
 }
 

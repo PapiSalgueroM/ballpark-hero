@@ -225,7 +225,12 @@ export function WorldTablesCard({ career, myRows, onClubClick }: WorldTablesCard
               <p>The higher team hosts the second leg and stays up if the total is level.{yearB >= 2015 && ' If they also finished level on points, extra time and penalties can decide it instead.'}</p>
               {career.italianPrima2011 && (yearB === 2011 || career.italianPrima2012 && (yearB === 2012 || yearB === 2013)) &&
                 <p>Four teams come up from Prima Divisione. Each group sends its winner and one playoff winner.
-                  {yearB === 2013 && ' Second to ninth get a playoff spot this year.'}</p>}
+                  {yearB === 2013 && ' Second to ninth get a playoff spot this year.'}
+                  {yearB === 2013 && career.italianLega2014 && ' Next year, Lega Pro expands to three groups of 20.'}</p>}
+              {career.italianLega2014 && yearB >= 2014 && <p>
+                The three Lega Pro group winners go up. Second, third and the two best fourth-place teams play for the last spot.
+                {yearB > 2014 && ' This save keeps the 2014/15 format.'}
+              </p>}
               <p className="text-muted-foreground">Serie B is the lowest playable league in Italy. If you go down, you’ll need a new job.</p>
             </div>}
             <p className="text-muted-foreground">Players marked (Simulated) fill gaps in the historical squads, including at newly promoted clubs.</p>

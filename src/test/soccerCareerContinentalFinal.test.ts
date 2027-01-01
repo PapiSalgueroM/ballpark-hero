@@ -12,6 +12,9 @@ import { clubCupEntry, currentCupClub } from '@/lib/soccerCareerCupEntry';
 import { pressRoomView } from '@/lib/soccerCareerPress';
 import { playedLeagueView } from '@/lib/soccerCareerPlayedLeague';
 import { recordedClubGoals } from '@/lib/soccerCareerClubGoals';
+import { readCupRun } from '@/lib/soccerCareerCup';
+import { archiveLastCup, cupRecording } from '@/lib/soccerCareerCupArchive';
+import { recordedCupTotals } from '@/lib/soccerCareerCupPlayback';
 import { isSoccerCareerSave, parseSoccerCareerSave, serializeSoccerCareerSave } from '@/lib/soccerCareerSave';
 
 const clubs = FALLBACK_CLUBS;
@@ -242,6 +245,42 @@ it('moves the club to the Championship only if its completed table puts it in th
 });
 
 describe('Soccer Career continental final shootout', () => {
+  it('keeps the established compact save on a retirement offer before play starts', () => {
+    const prior = reload(opening);
+    const skills = { pace: 65, shooting: 65, passing: 65, dribbling: 65, defending: 65, physical: 65, reflexes: 65 };
+    const veteran = { ...prior, ...skills, overall: 65, age: 33, retirementSuggested: false };
+    const compact = archiveLastCup(veteran.seasons);
+    expect(compact.at(-1)?.cupRun).toHaveProperty('roundsV1');
+    for (const retirementSuggested of [false, true]) {
+      const offer = seeded(1, () => advanceProSeason({ ...veteran, retirementSuggested }, clubs)).result;
+      expect(offer.phase).toBe('retirement_suggestion');
+      expect(reload(offer).seasons).toEqual(compact);
+    }
+    expect(last(veteran).cupRun).toHaveProperty('moments');
+  });
+
+  it('keeps the full prior cup until settlement and still accepts an already packed checkpoint', () => {
+    const held = reload(playToFinal());
+    const original = JSON.stringify(held);
+    const prior = last(opening);
+    expect(prior.cupRun).toHaveProperty('moments');
+    expect(last(held).cupRun).toEqual(prior.cupRun);
+    const earlier = reload({ ...held, seasons: archiveLastCup(held.seasons) });
+    expect(last(earlier).cupRun).toHaveProperty('roundsV1');
+    const finish = (state: CareerState) => seeded(8109, () =>
+      resolvePendingContinentalFinal(state, clubs, readPendingContinentalFinal(state)!.id, 'right'));
+    const current = finish(held);
+    const legacy = finish(earlier);
+    expect(current.tape).toEqual(legacy.tape);
+    expect(JSON.stringify(current.result)).toBe(JSON.stringify(legacy.result));
+    expect(JSON.stringify(held)).toBe(original);
+    const archived = reload(current.result).seasons.at(-2)!;
+    expect(archived.cupRun).toHaveProperty('roundsV1');
+    expect(recordedCupTotals(archived)).toEqual(recordedCupTotals(prior));
+    expect(readCupRun(archived)).toEqual(readCupRun(prior));
+    expect(cupRecording(archived, readCupRun(archived)!)).toEqual(cupRecording(prior, readCupRun(prior)!));
+  });
+
   it('holds one genuine fifth kick, reloads it unchanged, and Fast follows the exact usual season tape', () => {
     const fast = seeded(finalSeed, () => advanceProSeason(reload(opening), clubs, true));
     const skipped = seeded(finalSeed, () => {

@@ -142,6 +142,33 @@ test('world seed attribution retains the actual UCL schedule and loan snapshot o
   assert.throws(() => withoutWorldSeed(current.replace(loan, '')), /not the last thing/);
 });
 
+test('the Italian merger preserves the earlier dates, creation guard and job handoff in the seed comparison', () => {
+  const file = 'src/lib/clubManager.ts';
+  const current = readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
+  const prior = execFileSync('git', ['show', '2dcff9db10175e8095578f08d288ab9ef634ee09:' + file],
+    { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
+  const opening = '      if (state.italianPrima2012 && opts.italianLega2014 === 1\n'
+    + '        && !legaArrivals.some(c => c.toLowerCase() === state.clubName.toLowerCase())) state.italianLega2014 = 1;\n';
+  const move = '    if (world.rosterCareer.italianLega2014 === 1) state.italianLega2014 = 1;\n';
+  const dates = text => {
+    const start = text.indexOf('  if (!world && opts?.editionFixtureDates === 1');
+    const end = text.indexOf('  /* Round 1600 fix: a new seeded career', start);
+    assert(start !== -1 && end > start);
+    return text.slice(start, end);
+  };
+  const after = withoutWorldSeed(current);
+  assert.equal(dates(after), dates(current));
+  assert.equal(dates(after).replace(opening, '').replace(move, ''), dates(withoutWorldSeed(prior)));
+  for (const block of [opening, move]) {
+    assert.equal(dates(after).split(block).length, 2);
+    for (const bad of ['', block.repeat(2), block.replace('=== 1', '!== 1')]) {
+      assert.throws(() => withoutWorldSeed(current.replace(block, bad)), /not the last thing/);
+    }
+  }
+  const swapped = current.replace(opening, '<<opening>>').replace(move, opening).replace('<<opening>>', move);
+  assert.throws(() => withoutWorldSeed(swapped), /not the last thing/);
+});
+
 test('the variable range applies only to shipped faces and requested weights', () => {
   for (const weight of [400, 500, 600, 700]) {
     assert(matchesFontWeight(String(weight), weight, false));

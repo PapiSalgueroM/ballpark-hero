@@ -6,6 +6,7 @@
 // Add --italian-cup-seasons for single matches in 2011/12 through 2025/26.
 // Add --italian-survival for four relegation spots and playable job changes.
 // Add --italian-groups to play all three Prima Divisione seasons and the subsequent Serie B changes.
+// Add --italian-lega for the 2014 reform and 12 seasons of the new three-group draw.
 // Add --italian-academy to compare the new 16-season intake after previous careers and in a new session.
 // Add --italian-prima for the 2011/12 two-group promotion draw and its follow-up.
 // Add --italian-returns for two-legged semifinals in new 2010 careers.
@@ -116,7 +117,7 @@ globalThis.localStorage = {
 };
 const harness = {
   stdin: { resolveDir: process.cwd(), contents: `
-    ${['--rehire-seasons', '--founder-twelve', '--spanish-founders', '--spanish-appointments', '--spanish-arrivals', '--italian-arrivals', '--italian-live', '--italian-legs', '--italian-dates', '--italian-field', '--italian-windows', '--italian-evenings', '--italian-founder', '--italian-pyramid', '--italian-playoffs', '--italian-sizes', '--italian-survival', '--italian-prima', '--italian-academy', '--italian-groups', '--italian-returns', '--italian-cup-seasons', '--italian-knockout', '--linked-dates', '--spanish-dates', '--italian-fixtures', '--spanish-fixtures', '--foreign-fixtures', '--edition-fixtures', '--direct-fixtures', '--founder-depth', '--promoted-board'].some(flag => process.argv.includes(flag)) ? "export { CAREER_RULES } from './src/hooks/useClubManager';" : ''}
+    ${['--rehire-seasons', '--founder-twelve', '--spanish-founders', '--spanish-appointments', '--spanish-arrivals', '--italian-arrivals', '--italian-live', '--italian-legs', '--italian-dates', '--italian-field', '--italian-windows', '--italian-evenings', '--italian-founder', '--italian-pyramid', '--italian-playoffs', '--italian-sizes', '--italian-survival', '--italian-prima', '--italian-academy', '--italian-groups', '--italian-lega', '--italian-returns', '--italian-cup-seasons', '--italian-knockout', '--linked-dates', '--spanish-dates', '--italian-fixtures', '--spanish-fixtures', '--foreign-fixtures', '--edition-fixtures', '--direct-fixtures', '--founder-depth', '--promoted-board'].some(flag => process.argv.includes(flag)) ? "export { CAREER_RULES } from './src/hooks/useClubManager';" : ''}
     export { premierRunIn } from './src/lib/clubManagerRunIn';
     export { clubManagerSeasonReport } from './src/lib/clubManagerSeasonReport';
     export { summerFinanceQuote } from './src/lib/clubManagerSummerForecast';
@@ -138,7 +139,7 @@ const harness = {
     export { leavingLeagueBook } from './src/lib/clubManagerGermanCredits';
     export { bookRows, bookFits } from './src/lib/clubManagerLeagueBook';
     export { germanOfferRecord } from './src/lib/clubManagerGermanAppointment';
-    export { italianChanges } from './src/lib/clubManagerItalianPyramid';
+    export { italianChanges, legaStrengths } from './src/lib/clubManagerItalianPyramid';
     export { italianLoanReturns2010 } from './src/lib/clubManagerItalianRoster';
     export { germanExchange } from './src/lib/clubManagerGermanMovement';
     export { boardMeter } from './src/lib/clubManagerMeters';
@@ -158,6 +159,13 @@ async function loadGame(alias = {}, instance = '') {
   const bundle = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64') + instance);
   await bundle.ensureAllEraRosters();
   return bundle;
+}
+// Only use this for the four archived Italian starts. Their original
+// inputs predate the merger. Reopen every saved state without edits.
+function beforeLega(engine) {
+  const rules = { ...engine.CAREER_RULES };
+  delete rules.italianLega2014;
+  return rules;
 }
 const game = await loadGame();
 const { cm } = game;
@@ -1061,7 +1069,7 @@ try {
     const fresh = await loadGame({}, '#' + flag);
     assert.notEqual(fresh.cm, cm);
     const primaEdition = flag === '--italian-prima';
-    const rules = { ...fresh.CAREER_RULES };
+    const rules = beforeLega(fresh);
     // Both archived careers predate academy IDs surviving a change of club.
     delete rules.foundingAcademyCarry;
     delete rules.italianPrima2012;
@@ -1076,7 +1084,7 @@ try {
     // Play after the 36 original seasons on purpose. A session counter
     // used to change the Torino intake, injuries and later results.
     const run = engine => checkItalianSurvival({
-      game: { ...engine, CAREER_RULES: { ...engine.CAREER_RULES, italianPrima2012: undefined } },
+      game: { ...engine, CAREER_RULES: { ...beforeLega(engine), italianPrima2012: undefined } },
       storage, checkTable, hash, primaEdition: true, academyEdition: true,
       reopen: (state, record) => reopen(state, record, engine.cm),
     });
@@ -1091,7 +1099,16 @@ try {
   if (process.argv.includes('--italian-groups')) {
     const { checkItalianGroups } = await import('./clubManagerItalianGroups.mjs');
     const fresh = await loadGame({}, '#italian-groups');
-    checkItalianGroups({ game: fresh, storage, checkTable, hash,
+    const saves = checkItalianGroups({ game: { ...fresh, CAREER_RULES: beforeLega(fresh) }, storage, checkTable, hash,
+      reopen: (state, record) => reopen(state, record, fresh.cm) });
+    // Batch 408, the ordered hashes of 49 reloads from the fixed clock.
+    assert.equal(saves.length, 49);
+    assert.equal(hash(saves), '76b50dbd87650fa1f1ff7dc0261cdd5563c074861802641555e2412f2778b2c6');
+  }
+  if (process.argv.includes('--italian-lega')) {
+    const { checkItalianLega } = await import('./clubManagerLegaPro.mjs');
+    const fresh = await loadGame({}, '#italian-lega');
+    checkItalianLega({ game: fresh, storage, checkTable, hash,
       reopen: (state, record) => reopen(state, record, fresh.cm) });
   }
   if (process.argv.includes('--italian-returns')) {

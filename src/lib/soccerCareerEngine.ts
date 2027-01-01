@@ -6019,6 +6019,13 @@ function endClubCaptaincy(s: CareerState, reason: "transfer" | "loan" | "handove
   else s.events.push(n >= 1 ? `©️ Retires as a club captain: ${n} season${n === 1 ? "" : "s"} with the ${club} armband` : "©️ Hands back the armband on the way out");
 }
 
+// Keep the previous result intact during play and while its review is
+// open. Retirement offers still use the compact pre-season checkpoint.
+function archivePreviousCup(s: CareerState) {
+  if (s.pendingSummary && s.pendingSummary.year === s.seasons.at(-1)?.year) return;
+  s.seasons = archiveLastCup(s.seasons);
+}
+
 export function advanceProSeason(prev: CareerState, clubs: ClubData[], inSeasonRatings = false, offerShieldKick = false,
   offerContinentalFinal = false, offerPlayedLeague = false): CareerState {
   if (prev.phase === "shield_kick" || prev.phase === "continental_final" || prev.phase === 'played_league' || prev.pendingPlayedLeague !== undefined) return prev;
@@ -6028,7 +6035,6 @@ export function advanceProSeason(prev: CareerState, clubs: ClubData[], inSeasonR
   const requestedLeague = offerPlayedLeague && !requestedFinal && canOfferPlayedLeague(prev, clubs)
     && (!requestedKick || (openingKickCompetition(prev) === 'german-supercup' && nextShieldYear(prev) < 2027));
   const s = repairCareer({ ...prev }); s.age += 1; s.story = archiveSeasonStory(s); s.events = [];
-  s.seasons = archiveLastCup(s.seasons);
   if (s.seniorDeferral !== undefined && !firstSeniorPlan(prev)?.deferred) delete s.seniorDeferral;
   if ((s.spanishAcademyYear || s.italianAcademyYear || s.frenchAcademyYear) && s.currentClub === s.academyClubName) {
     const year = nextSeasonYear(s);
@@ -6057,6 +6063,7 @@ export function advanceProSeason(prev: CareerState, clubs: ClubData[], inSeasonR
     if (s.matchFixBanned > 0) {
       // Skip season entirely, add empty record
       const lastYear = s.seasons[s.seasons.length - 1].year;
+      archivePreviousCup(s);
       s.seasons = [...s.seasons, {
         year: lastYear + 1, age: s.age, club: "BANNED", clubCountry: "", clubTier: 99,
         apps: 0, goals: 0, assists: 0, cleanSheets: 0, yellowCards: 0, redCards: 0, rating: 0,
@@ -6093,6 +6100,7 @@ export function advanceProSeason(prev: CareerState, clubs: ClubData[], inSeasonR
       ? `⛓️ A year served. ${s.prisonSeasons} more to go. You run laps of the yard to stay sharp.`
       : "⛓️ RELEASED. You walk out to forty cameras and one loyal agent. The comeback starts now.");
     const lastYearP = s.seasons[s.seasons.length - 1].year;
+    archivePreviousCup(s);
     s.seasons = [...s.seasons, {
       year: lastYearP + 1, age: s.age, club: "PRISON", clubCountry: "", clubTier: 99,
       apps: 0, goals: 0, assists: 0, cleanSheets: 0, yellowCards: 0, redCards: 0, rating: 0,
@@ -6166,6 +6174,7 @@ export function advanceProSeason(prev: CareerState, clubs: ClubData[], inSeasonR
        went by with no row, the market and the bank skipped it, and the
        calendar fell a year behind his age (the prison row comes the year
        after). A tournament that summer is played without him. */
+    archivePreviousCup(s);
     s.seasons = [...s.seasons, yearOutRow(s, "CONVICTED")];
     recordSoccerHistoricalArrivals(s, s.seasons[s.seasons.length - 1].year);
     settleSoccerPress(s, s.seasons[s.seasons.length - 1]);
@@ -6209,6 +6218,7 @@ export function advanceProSeason(prev: CareerState, clubs: ClubData[], inSeasonR
       s.events.push("🚨 FAILED DRUG TEST! Banned for 1 season. Legacy -25, reputation destroyed.");
       // Skip rest of season
       const lastYear = s.seasons[s.seasons.length - 1].year;
+      archivePreviousCup(s);
       s.seasons = [...s.seasons, {
         year: lastYear + 1, age: s.age, club: "BANNED (PED)", clubCountry: "", clubTier: 99,
         apps: 0, goals: 0, assists: 0, cleanSheets: 0, yellowCards: 0, redCards: 0, rating: 0,
@@ -6254,6 +6264,7 @@ export function advanceProSeason(prev: CareerState, clubs: ClubData[], inSeasonR
     const reason = s.age >= 45 ? "👋 Hung up the boots at 45. An incredible career!" : "👋 Body can no longer keep up. Forced retirement";
     s.events.push(reason);
     const lastYr = s.seasons[s.seasons.length - 1].year;
+    archivePreviousCup(s);
     s.seasons = [...s.seasons, {
       year: lastYr + 1, age: s.age, club: s.currentClub, clubCountry: s.currentClubCountry, clubTier: s.currentClubTier,
       apps: 0, goals: 0, assists: 0, cleanSheets: 0, yellowCards: 0, redCards: 0, rating: 0,
@@ -6272,6 +6283,7 @@ export function advanceProSeason(prev: CareerState, clubs: ClubData[], inSeasonR
   if (!readSoccerFarewell(s) && !s.retirementSuggested && s.age >= 30) {
     const dropFromPeak = s.peakOverall - s.overall;
     if (dropFromPeak >= 10 || s.overall <= 75) {
+      archivePreviousCup(s);
       s.retirementSuggested = true;
       s.phase = "retirement_suggestion";
       if (requestedKick) s.shieldKickAfterRetirement = true;
@@ -6282,6 +6294,7 @@ export function advanceProSeason(prev: CareerState, clubs: ClubData[], inSeasonR
   }
   // Also show suggestion again each season if OVR <=65 and age >=34 (body wearing out)
   if (!readSoccerFarewell(s) && s.age >= 34 && s.overall <= 65 && Math.random() < 0.4) {
+    archivePreviousCup(s);
     s.phase = "retirement_suggestion";
     if (requestedKick) s.shieldKickAfterRetirement = true;
     if (requestedFinal) s.continentalFinalAfterRetirement = true;
@@ -8053,6 +8066,7 @@ function continueProSeason(s: CareerState, clubs: ClubData[], worldClubs: ClubDa
       const french = completedFrenchQualifier(s, injuryRow, s.qualifyingPath);
       if (french) injuryRow.playedFrenchQualifier = { ...french.path, calls: [...french.path.calls] };
       if (s.loan) injuryRow.onLoanFrom = s.loan.parentClub;
+      archivePreviousCup(s);
       s.seasons = [...s.seasons, injuryRow];
       recordSoccerHistoricalArrivals(s, s.seasons[s.seasons.length - 1].year);
       settleReducedRole(s, injuryRow);
@@ -8485,6 +8499,7 @@ function settleProSeason(
     endClubCaptaincy(s, "handover", season.year);
     s.popularity = clamp(s.popularity + 3, 0, 100);
   }
+  archivePreviousCup(s);
   s.seasons = [...s.seasons, season];
   recordSoccerHistoricalArrivals(s, s.seasons[s.seasons.length - 1].year);
   settleReducedRole(s, season);
@@ -11893,6 +11908,7 @@ export function acceptRetirementSuggestion(prev: CareerState): CareerState {
   clearCupFirstRotation(s);
   s.events = [...s.events, "👋 Announced retirement from professional football"];
   const lastYear = s.seasons[s.seasons.length - 1].year;
+  archivePreviousCup(s);
   s.seasons = [...s.seasons, {
     year: lastYear + 1, age: s.age, club: s.currentClub, clubCountry: s.currentClubCountry, clubTier: s.currentClubTier,
     apps: 0, goals: 0, assists: 0, cleanSheets: 0, yellowCards: 0, redCards: 0, rating: 0,

@@ -41,7 +41,7 @@ export function primaSeason(clubs: readonly string[], play: Leg): LeagueFinish {
 
 // Home advantage belongs to the higher finisher on the deciding leg.
 // The 2013/14 bracket replaced the league-position tiebreak with kicks.
-function primaTie(order: readonly string[], a: number, b: number, stage: SerieBTie['stage'],
+export function primaTie(order: readonly string[], a: number, b: number, stage: SerieBTie['stage'],
   play: SerieBPeriod, expanded = false): SerieBTie {
   const high = order[Math.min(a, b)], low = order[Math.max(a, b)];
   const games: SerieBGame[] = [];
@@ -110,6 +110,7 @@ export type PrimaReport = {
   promoted: string[];
   entries?: string[];
   intake?: PrimaTable & { places: number };
+  legaNext?: true;
 };
 
 export function runPrima(draw: string[][], seed: number, strengths: Record<string, number>,
@@ -140,7 +141,7 @@ export function primaDivisione2011(field: readonly string[], seed: number, stren
 
 // Compare adjacent places using all teams tied on points, even when
 // the tie spans the playoff line. Scores come from the actual group.
-export function primaTiebreak(group: PrimaReport['groups'][number], place: number) {
+export function primaTiebreak(group: PrimaTable, place: number) {
   const { table, results } = group;
   const a = table[place - 1], b = table[place];
   if (!a || !b || a.pts !== b.pts) return null;

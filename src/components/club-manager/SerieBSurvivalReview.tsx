@@ -1,9 +1,11 @@
 import { PrimaDivisioneReview } from './PrimaDivisioneReview';
+import { LegaProReview } from './LegaProReview';
 import type { PrimaReport } from '@/lib/clubManagerPrimaDivisione';
+import type { LegaReport } from '@/lib/clubManagerLegaPro';
 import type { SerieBSurvival } from '@/lib/clubManagerItalianSurvival';
 
-export function SerieBSurvivalReview({ result, promoted, club, prima }: {
-  result: SerieBSurvival; promoted: string[]; club: string; prima?: PrimaReport;
+export function SerieBSurvivalReview({ result, promoted, club, prima, lega }: {
+  result: SerieBSurvival; promoted: string[]; club: string; prima?: PrimaReport; lega?: LegaReport;
 }) {
   const { games, decision, upper, lower, gap, stayed, out } = result;
   const [first, last] = games;
@@ -27,7 +29,7 @@ export function SerieBSurvivalReview({ result, promoted, club, prima }: {
     </div> : <p>{upper} finished {gap} points ahead of {lower}, so there’s no survival playoff.</p>}
     <p><strong>Down to the third tier</strong> · {out.join(', ')}</p>
     <p><strong>Up to Serie B</strong> · {promoted.join(', ')}</p>
-    {prima ? <PrimaDivisioneReview report={prima} /> :
+    {lega ? <LegaProReview report={lega} /> : prima ? <PrimaDivisioneReview report={prima} /> :
       <p className="text-xs text-muted-foreground">Promotion from below is simulated. Four groups of nine play home and away. Each group winner goes up.</p>}
   </section>;
 }

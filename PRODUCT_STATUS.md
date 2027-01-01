@@ -1,6 +1,6 @@
 # DoUKnowBall implementation checkpoint
 
-Updated 31 December 2026. Work is in progress on [player feedback and careers](https://github.com/PapiSalgueroM/ballpark-hero/pull/1255) and [the career engine][b23]. No production release, migration or change to a live report is included in this checkpoint.
+Updated 1 January 2027. Work is in progress on [player feedback and careers](https://github.com/PapiSalgueroM/ballpark-hero/pull/1255) and [the career engine][b23]. No production release, migration or change to a live report is included in this checkpoint.
 
 ## Current order and sport counts
 
@@ -27,11 +27,11 @@ Run `python3 scripts/sportStatus.py --check` each batch. The [count](scripts/spo
 
 Verified requires all eleven section 34.6 checks, including release evidence for the actual report. Soccer must also meet chapter 19 and sections 34.2 through 34.4. Basketball needs chapter 22 and X035 through X041. Pro football needs chapter 20 and X042 through X049. College football needs chapter 21 and X050 through X053.
 
-**Next action** On PR #1255 check the complete Large number display job after the career panel import change. Require all 13 ordinary cases and 28 copied faults including records, tournaments and trophies. Match the four historical presentation replays and saved-hash fault to the unchanged references. Verify all 38 workflows and their jobs on that same commit, especially world roster continuity, the save diagnostic, quick substitutions, veteran offers, career hub, press coverage and US save recovery. Compare with the last green job list, allowing for the extra long-career and saved-cup tests. Inspect any failed step against its uploaded evidence and recheck all 39 workflows on PR #1256. Once both heads are green, resume Club Manager 19.6 and 34.4. Rebuild the 2014/15 Lega Pro draw with three groups of 20. Match 1,140 results, the four single quarterfinals, six remaining promotion legs and 12 survival legs. Keep the original sporting ranks separate from later rulings on Torres, Vigor Lamezia and Teramo. Account for Bassano, Foggia, Monza and SPAL already in the career before filling the 27 new places. Preserve older seasons, the Serie B waiting list, the inactive pool and all handoffs. Continue the budget, age and role checks, historical rosters and loans, cross-border cups, Spanish reserves, stadium income, live leagues, cup playback, long careers and published retests.
+**Next action** Inspect all 38 workflows and every job on the new #1255 head, including the added Italian career tests. Recheck all 39 workflows on #1256. Compare against the [1 January inventory](docs/HOSTED-CI-2dcff9db1.md) and trace any failure before changing soccer again. Once both heads pass, continue Club Manager 19.6 and 34.4 with the 2015/16 Lega Pro contraction. Reconstruct 918 regular games and 22 playoff games for three groups of 18. Reconcile the historical admissions with 47 sporting survivors, four clubs from Serie B and three open places in a linked save. Test the change in field size with the 2014/15 saves, preserve earlier draws and keep the Serie B waiting list separate. Continue the budget, age and role checks, historical rosters and loans, cross-border cups, Spanish reserves, stadium income, live leagues, cup playback, long careers and published retests.
 
 ## Hosted CI repair
 
-The [workflow and job inventory][b7] and [US career replay investigation][b15] record the earlier green heads. Both PRs received new commits on 31 December. [The baseline PR](docs/HOSTED-CI-2e2a9d525.md#baseline-pr-on-31-december-at-2001-utc) passed all 39 workflows and 50 jobs. The player feedback PR still needs hosted results on its latest commit. No release or migration.
+At 00:40 UTC on 1 January, [both PR heads](docs/HOSTED-CI-2dcff9db1.md) passed 77 workflows and 99 jobs. PR #1255 at `2dcff9db1` passed 38 workflows and 49 jobs, including all 13 display cases, 43 comparisons and 28 deliberately broken examples. PR #1256 at `18269c180` passed 39 workflows and 50 jobs. The [earlier inventory][b7] and [US replay investigation][b15] preserve the original comparisons. Recheck both heads after pushing the soccer changes below.
 
 ### Pushed and local work
 
@@ -40,6 +40,16 @@ Checked the pull request refs and workflow lists again at 17:04 UTC on 31 Decemb
 ### Latest local checks
 
 Batches 231 through 281 each closed with the same Verified / Partial / Review / Missing counts, 0 / 172 / 651 / 0 for soccer, 0 / 11 / 789 / 0 for basketball, 0 / 11 / 798 / 0 for pro football and 0 / 9 / 744 / 0 for college football. No push, release or migration in these batches.
+
+#### 1 January, batch 417, Italy’s 2014/15 promotion and survival playoffs
+
+[The new Italian season](docs/SOCCER-ACCEPTANCE.md#italys-201415-merger-batch-417) gives linked 2010 starts three groups of 20 from summer 2014. The review shows each club's scores and how fourth place, promotion and survival were decided. Existing careers keep their original draw. All 1,140 archived league results, 60 team records and 22 playoff matches were checked separately from the simulation. The original 49 save hashes still match.
+
+The new 16-season career covered five job changes and rejected 178 damaged copies. The simulation used projected squad strengths and reproduced 662,528 games when the input order was reversed. Later years still repeat the 2014/15 format. Real third-tier player registrations, exact later formats and published report verification remain open.
+
+In Soccer Career the fifth kick of a final changed the previous cup record. The fix preserves that record during play and keeps the original compact format on retirement offers. All 57 tests across finals, archived cups, the Community Shield and the Lega Pro review passed. The same 11 player cases that reproduced on public `index-Bka413Vt.js` passed locally, including the first right wing and a club built from an empty squad.
+
+Verified / Partial / Review / Missing remain 0 / 218 / 605 / 0 for soccer, 0 / 11 / 789 / 0 for basketball, 0 / 11 / 798 / 0 for pro football and 0 / 9 / 744 / 0 for college football. No release, migration or live report change.
 
 #### 31 December, batch 416, Club Manager career record checks
 
