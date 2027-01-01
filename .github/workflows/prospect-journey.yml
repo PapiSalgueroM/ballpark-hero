@@ -16,6 +16,7 @@ on:
       - scripts/simCareerPreDraft.mjs
       - src/components/us-career/**
       - src/components/career/*Draft*.tsx
+      - src/components/career/FarewellCard.tsx
       - src/lib/*CareerSport.ts
       - src/lib/*CareerPreDraft.ts
       - src/lib/*MyCareer.ts
@@ -24,6 +25,15 @@ on:
       - src/test/usCareerProspect.test.tsx
       - src/test/careerPreDraft.test.tsx
       - src/test/usBoardFixture.test.tsx
+      - src/test/usBoardFarewell.ts
+      - src/test/usBoardFarewell.test.tsx
+      - scripts/lib/usBoardHistoricalReplay.mjs
+      - scripts/lib/usBoardReplayControls.mjs
+      - scripts/lib/usCareerFiles.mjs
+      - scripts/lib/usNflStaffRecoveryHunks.mjs
+      - scripts/simUsBoardParity.mjs
+      - scripts/data/usBoardFixture.json
+      - scripts/data/usBoardReviewed.json
 
 permissions:
   contents: read
@@ -104,6 +114,9 @@ jobs:
             grep -F "control $control: mutated" "prospect-journey-artifacts/predraft-$control.log"
             grep -E "simCareerPreDraft .*FAILURE\(S\)" "prospect-journey-artifacts/predraft-$control.log"
           done
+      - name: Check the farewell banner before and after the real module loads
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: node_modules/.bin/vitest run src/test/usBoardFarewell.test.tsx --maxWorkers=1 --no-file-parallelism --no-cache
       - name: Original career behavior and save replay
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |

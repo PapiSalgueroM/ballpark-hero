@@ -72,6 +72,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { revealFarewell } from './usBoardFarewell';
 
 vi.mock('@/lib/completions', () => ({
   recordCompletion: vi.fn(),
@@ -382,6 +383,7 @@ class Walker {
       expect(document.body.querySelector('[data-fa-sign-review]')).toBeNull();
     }
     this.record(label);
+    if (this.steps[this.steps.length - 1].d['c.retirement']) await revealFarewell(this.saveKey);
   }
 
   save(): Save | null { return readSave(this.saveKey).save; }

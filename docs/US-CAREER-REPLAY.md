@@ -6,6 +6,21 @@ Run `node scripts/simUsBoardParity.mjs` with the full Git history. The [loader](
 
 Directly comparing the two generations still produces the changes described here. These observations apply only to the feedback branch. The career engine branch has a different market and no equivalent champion record.
 
+## NFL farewell timing in the NHL label check
+
+The [prospect run on 119fb815a](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53204733229/job/164759687310) passed both full comparisons. The control that shortens an NHL label then reported an extra NFL failure. At step 38 of the NFL `noCoachKey` save, Ryder Blaze announces his last season. The 2033 farewell banner was already visible. Both recordings show the first paint of the hub with the last season line while the banner is loading. No saved field changed between the observed and expected frames. This is separate from the four first-season differences below.
+
+| Recording | Observations | Step 38 save hash | Step 38 markup hash |
+| --- | ---: | --- | --- |
+| Historical | 5,518 | `bfd1ab884a08` | `838455f90b50` |
+| Reviewed | 5,533 | `a324bfe51d70` | `d67927ea5f4c` |
+
+Each recording contains a single announcement with this timing. The season result at step 39 already includes its own farewell note. The [timing check](../src/test/usBoardFarewell.ts) holds the actual module until the walker records the first screen. It then releases the module, checks the rendered year and requires identical saved bytes and random draw counts before the next action. The [warm import test](../src/test/usBoardFarewell.test.tsx) makes the module finish loading before the first snapshot. The banner must still appear only after that snapshot.
+
+The [historical loader](../scripts/lib/usBoardHistoricalReplay.mjs) checks the original source tree and the archived walker hash. It adds only the timing import and the check after capture in the temporary copy. The [regression test](../scripts/qa/ciRegressionChecks.test.mjs) removes both lines and compares the recovered walker with the Git version byte for byte. There is no change to the recordings, saved inputs, game source, recorded screen text or assertion deadlines. The NHL control must still fail only NHL.
+
+The new test passed with all 103 existing board retirement tests. Four temporary copies each failed at the intended assertion. Removing the wait exposed the banner before capture. Removing the banner failed the year check. Writing a different save and drawing an extra random number each failed the corresponding equality check. Both normal replays passed on 1 January with the existing recordings and all four sports in each run.
+
 ## What was compared
 
 I mounted the original boards and the boards from `b0e34937c` in separate copies with the same clock, fixture, historical coaching panel and seeds. I kept the existing board projection, including the one-card offseason. I recorded the chosen action, cumulative game draws, buttons, screen text, markup hash and parsed local save after each action in the diagnostic copies. The walker has a separate random stream for choosing buttons.

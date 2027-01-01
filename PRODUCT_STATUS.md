@@ -27,9 +27,13 @@ Run `python3 scripts/sportStatus.py --check` each batch. The [count](scripts/spo
 
 Verified requires all eleven section 34.6 checks, including release evidence for the actual report. Soccer must also meet chapter 19 and sections 34.2 through 34.4. Basketball needs chapter 22 and X035 through X041. Pro football needs chapter 20 and X042 through X049. College football needs chapter 21 and X050 through X053.
 
-**Next action** Compare both PR heads with [all 77 workflows and 100 jobs](docs/HOSTED-CI-16bd1e4e5.md). Check the 2018 registration, reserve and match tests first. Once green, reconcile the 2019/20 Italian registrations with the 2018/19 promotions, exclusions and readmissions. Check the interrupted season, the cup and both sets of playoffs against dated rules before changing the 2014/15 fallback. Other live leagues, cup playback, long-career balance, historical player and loan coverage and published report checks remain open.
+**Next action** Check the prospect workflow on the new PR head. Confirm the warm farewell test, both untouched recordings and all six deliberate changes, including the NHL label in isolation. Compare every step on both PRs with [the last green run](docs/HOSTED-CI-16bd1e4e5.md). Once green, reconcile the 2019/20 Italian registrations with the 2018/19 promotions, exclusions and readmissions. Check the interrupted season, the cup and both sets of playoffs against dated rules before changing the 2014/15 fallback. Other live leagues, cup playback, long-career balance, historical player and loan coverage and published report checks remain open.
 
 ## Hosted CI repair
+
+At 23:20 UTC on 1 January, 37 of 38 workflows and 49 of 50 jobs passed on [119fb815a](https://github.com/PapiSalgueroM/ballpark-hero/commit/119fb815a1b42da9345f33a8a2a917a12a553486). All 39 workflows and 50 jobs on [18269c180](https://github.com/PapiSalgueroM/ballpark-hero/commit/18269c180a2c40d0dbbc29e51b4c449498c58be6) passed. The prospect failure below was the only one. Both US save recovery workflows passed all five jobs. Check both branches again after batch 424.
+
+The [prospect workflow at 119fb815a](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53204733229/job/164759687310) failed after two successful normal replays. Changing an NHL label exposed an independent timing issue at NFL `noCoachKey` step 38. The [investigation](docs/US-CAREER-REPLAY.md#nfl-farewell-timing-in-the-nhl-label-check) records the two original screen and save hashes. Both references are unchanged. The [2018 Italian career job](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53204733230/job/164759688143) passed, including the earlier editions.
 
 At 20:02 UTC on 1 January, [both pull requests](docs/HOSTED-CI-16bd1e4e5.md) passed all 77 workflows and 100 jobs. The soccer branch kept the outcomes of all 813 previous steps and passed the new Serie C career step. All five US career jobs on each branch still use the [original comparisons](docs/US-CAREER-REPLAY.md).
 
@@ -57,9 +61,17 @@ The latest green comparison covers [#1255 at 16bd1e4e5](https://github.com/PapiS
 
 ### Latest local checks
 
+#### 1 January, batch 424, US replay timing
+
+Both [US replay comparisons](docs/US-CAREER-REPLAY.md#nfl-farewell-timing-in-the-nhl-label-check) passed all four sports using the same 76 starting saves and all 11,051 recorded observations. All eleven fault checks detected their intended changes. The NHL label affected NHL alone on two runs. The prospect workflow now forces the banner module to load early. The test still requires the earlier frame, then the actual banner and unchanged save bytes and game draw count. It passed alongside all 103 existing retirement tests. Four deliberately broken copies each failed the expected assertion.
+
+The save recovery and prospect workflows now watch the recordings and their replay code. All earlier triggers, job commands and time limits remain. The exact prospect commands for the warm import, both replays and all six controls passed together locally. Type checking, lint, 16 CI checks and eight roadmap tests passed. Verified / Partial / Review / Missing stay at 0 / 218 / 605 / 0 for soccer, 0 / 11 / 789 / 0 for basketball, 0 / 11 / 798 / 0 for pro football and 0 / 9 / 744 / 0 for college football. No game code, saves, published assets or live reports changed.
+
 Batches 231 through 281 each closed with the same Verified / Partial / Review / Missing counts, 0 / 172 / 651 / 0 for soccer, 0 / 11 / 789 / 0 for basketball, 0 / 11 / 798 / 0 for pro football and 0 / 9 / 744 / 0 for college football. No push, release or migration in these batches.
 
 #### 1 January, batch 423, two promotion finals and a reserve team
+
+The committed version [119fb815a](https://github.com/PapiSalgueroM/ballpark-hero/commit/119fb815a1b42da9345f33a8a2a917a12a553486) passed all 3,789 tests again in 1,037 seconds with the manager checks running alongside them. The names test took 0.946 seconds in that run and 1.140 seconds in the manager workflow run locally. All 280 manager cases and 83 Spanish and Italian discipline cases passed. The Spanish annual comparison preserved both sets of season results over 528 and 552 reloads.
 
 The [2018/19 record](docs/ITALY-SERIE-C-2018.md) accounts for all 59 registrations, 1,083 counted league games, 19 void matches, 72 cup games, 37 playoff games and eight survival games. New Italian manager careers that start in 2010 keep all 59 clubs playing in 2018/19. Three group winners and two playoff winners earn promotion. Serie B goes from 19 to 20 clubs. The first waiting club enters qualifying for Serie C instead of taking a second copy of the twentieth spot.
 

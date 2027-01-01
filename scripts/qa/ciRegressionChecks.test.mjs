@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { inverseProgrammePlayingSizes, inverseProgrammePool, programmePlayingSizeReceiptProblem, programmePoolReceiptProblem } from '../lib/careerProgrammePoolAttribution.mjs';
 import { boardControls, replayWithFault } from '../lib/usBoardReplayControls.mjs';
+import { withFarewellCheck } from '../lib/usBoardHistoricalReplay.mjs';
 import { withoutWorldSeed } from '../lib/cmWorldSeed1250.mjs';
 import { transformSync } from 'esbuild';
 import { inverseAwardGenerations, AWARD_GENERATIONS_ADDITIONS } from '../lib/careerAwardGenerations1318.mjs';
@@ -298,6 +299,27 @@ test('the feed inverse keeps each champion binding and rejects missing or mixed 
   for (const broken of [current.replace(from, ''), current + from, current + earlier]) {
     assert.throws(() => inverseWorldTruth(file, broken), /phone-10/);
   }
+});
+
+test('the farewell load follows the captured frame in both walkers and preserves the original comparison', () => {
+  const path = 'src/test/usBoardFixture.test.tsx';
+  const archived = execFileSync('git', ['show', '6d109b351feb41032e56807e681ceb81af5e70ce:' + path], { encoding: 'utf8' });
+  const current = readFileSync(path, 'utf8').replaceAll('\r\n', '\n');
+  const additions = current.split('\n').filter(line => line.includes('revealFarewell'));
+  assert.equal(additions.length, 2);
+  const [load, check] = additions;
+  assert.match(load, /from '.\/usBoardFarewell'/);
+  assert.match(check, /await revealFarewell\(this.saveKey\)/);
+  const instrumented = withFarewellCheck(archived);
+  assert.equal(instrumented.replace(load + '\n', '').replace(check + '\n', ''), archived);
+  for (const source of [current, instrumented]) {
+    const capture = '    this.record(label);\n' + check;
+    assert.equal(source.split(capture).length, 2);
+    assert(source.indexOf('async click(') < source.indexOf(capture));
+    assert(source.indexOf(capture) < source.indexOf('  save():'));
+  }
+  assert.throws(() => withFarewellCheck(archived.repeat(2)), /Exactly one capture/);
+  assert.throws(() => withFarewellCheck(archived.replaceAll('this.record(label);', '')), /Exactly one capture/);
 });
 
 test('each US replay fault reaches its own module without replacing the healthy projection', () => {

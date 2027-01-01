@@ -10,6 +10,19 @@ const treeId = 'e9974cb853e4a836ecb026e994c7ac122ee09053';
 const fixtureHash = 'edd7319e8a070e45d31a0c97eb990d605226050be25fdc15f8b43ecb84d50b15';
 const hash = file => createHash('sha256').update(fs.readFileSync(file, 'utf8').replaceAll('\r\n', '\n')).digest('hex');
 
+// Give the archived walker the same import timing as the current one.
+// Only add an import and a post-capture check in the temporary archive.
+// Removing those two lines must recover every byte of the pinned walker.
+export function withFarewellCheck(source) {
+  const anchor = '    this.record(label);\n  }\n\n  save():';
+  const use = "import { revealFarewell } from './usBoardFarewell';\n";
+  const after = "    if (this.steps[this.steps.length - 1].d['c.retirement']) await revealFarewell(this.saveKey);\n";
+  assert.equal(source.split(anchor).length, 2, 'Exactly one capture at the end of click');
+  const result = use + source.replace(anchor, anchor.replace('  }\n', after + '  }\n'));
+  assert.equal(result.replace(use, '').replace(after, ''), source, 'Preserve every original walker instruction');
+  return result;
+}
+
 // The fixture inside the source commit predates the actual recording.
 // Supply the exact recording from this branch to the archived test instead.
 export function historicalReplay(root, tmp, fixture, installed) {
@@ -22,6 +35,11 @@ export function historicalReplay(root, tmp, fixture, installed) {
   runGit(['archive', '--format=tar', '--output=' + archive, recording,
     'src', 'package.json', 'tsconfig.app.json', 'tsconfig.json', 'vitest.config.ts']);
   execFileSync('tar', ['-xf', archive, '-C', cwd]);
+  const walker = path.join(cwd, 'src/test/usBoardFixture.test.tsx');
+  assert.equal(hash(walker), '1d6527e06e752ae3418311527a3eb5f015fdda592045b5411cf3f97301a443a1');
+  const timing = 'src/test/usBoardFarewell.ts';
+  fs.copyFileSync(path.join(root, timing), path.join(cwd, timing), fs.constants.COPYFILE_EXCL);
+  fs.writeFileSync(walker, withFarewellCheck(fs.readFileSync(walker, 'utf8').replaceAll('\r\n', '\n')));
   fs.symlinkSync(fs.realpathSync(path.join(root, 'node_modules')), path.join(cwd, 'node_modules'), 'junction');
   const panel = path.join(cwd, 'src/components/us-career/CoachCareerPanel.tsx');
   const restored = path.join(cwd, 'src/components/us-career/CoachCareerPanel.historical.tsx');

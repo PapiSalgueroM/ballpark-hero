@@ -174,8 +174,8 @@
  * and the recording's read had come before it. The banner is a React.lazy
  * component (UsCareerBoard.tsx), so that screen read races its chunk; the
  * save was equal, and the five replays after it on the same commit were
- * green. If this harness is ever red at that one step alone, rerun it once
- * before reading it as a change.
+ * green. Both walkers now hold that real module until the recorded frame,
+ * then check the loaded banner, saved bytes and game draws before moving on.
  * Taken once more from 4c010129, the head after the review's fix pass
  * (words, comments, harness checks and the merge of Release AT's main; no
  * engine line), on runner r1227-x6: all four sports byte for byte the
@@ -584,6 +584,7 @@ function wholeProblems(fx) {
 }
 
 function replay(env, archived = null) {
+  const { US_BOARD_CONTROL_ALIAS, US_BOARD_CONTROL_FILE, ...baseEnv } = process.env;
   const aliases = archived?.aliases ?? replayWithFault(replayAliases, SOURCE_CONTROLS[CONTROL], env, litter);
   assert.equal(read(historicalPanelFile), historicalCoachPanel, 'Proved historical Panel copy held');
   assert.equal(read(historicalBoardFile), historicalBoard, 'Only the restored last-season display fallback is excluded from the legacy replay');
@@ -595,7 +596,7 @@ function replay(env, archived = null) {
     [VITEST, 'run', TEST, '--reporter=json', `--outputFile.json=${out}`, '--reporter=default'],
     {
       cwd: archived?.cwd ?? ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024,
-      env: { ...process.env, US_BOARD_FIXTURE_IN: FIXTURE, ...env, NO_DOUBLE_SWAP: JSON.stringify(aliases), US_BOARD_FIXTURE: 'replay', US_BOARD_FIXTURE_REPORT: report, CI: '1', FORCE_COLOR: '0', NO_COLOR: '1' },
+      env: { ...baseEnv, US_BOARD_FIXTURE_IN: FIXTURE, ...env, NO_DOUBLE_SWAP: JSON.stringify(aliases), US_BOARD_FIXTURE: 'replay', US_BOARD_FIXTURE_REPORT: report, CI: '1', FORCE_COLOR: '0', NO_COLOR: '1' },
     },
   );
   const text = (r.stdout || '') + (r.stderr || '');

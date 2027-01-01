@@ -16,6 +16,16 @@ on:
       - scripts/simUsCareerActionConfirm.mjs
       - scripts/simUsCareerPractice.mjs
       - scripts/simUsCareerProspect.mjs
+      - scripts/data/usBoardFixture.json
+      - scripts/data/usBoardReviewed.json
+      - scripts/lib/usBoardHistoricalReplay.mjs
+      - scripts/lib/usBoardReplayControls.mjs
+      - scripts/lib/usCareerFiles.mjs
+      - scripts/lib/usNflStaffRecoveryHunks.mjs
+      - scripts/simUsBoardParity.mjs
+      - src/components/career/FarewellCard.tsx
+      - src/test/usBoardFarewell.ts
+      - src/test/usBoardFixture.test.tsx
 
 permissions:
   contents: read
