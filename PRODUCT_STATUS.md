@@ -1,6 +1,6 @@
 # DoUKnowBall implementation checkpoint
 
-Updated 1 January 2027. Work is in progress on [player feedback and careers](https://github.com/PapiSalgueroM/ballpark-hero/pull/1255) and [the career engine][b23]. No production release, migration or change to a live report is included in this checkpoint.
+Updated 2 January 2027. Work is in progress on [player feedback and careers](https://github.com/PapiSalgueroM/ballpark-hero/pull/1255) and [the career engine][b23]. No production release, migration or change to a live report is included in this checkpoint.
 
 ## Current order and sport counts
 
@@ -27,9 +27,13 @@ Run `python3 scripts/sportStatus.py --check` each batch. The [count](scripts/spo
 
 Verified requires all eleven section 34.6 checks, including release evidence for the actual report. Soccer must also meet chapter 19 and sections 34.2 through 34.4. Basketball needs chapter 22 and X035 through X041. Pro football needs chapter 20 and X042 through X049. College football needs chapter 21 and X050 through X053.
 
-**Next action** Check the prospect workflow on the new PR head. Confirm the warm farewell test, both untouched recordings and all six deliberate changes, including the NHL label in isolation. Compare every step on both PRs with [the last green run](docs/HOSTED-CI-16bd1e4e5.md). Once green, reconcile the 2019/20 Italian registrations with the 2018/19 promotions, exclusions and readmissions. Check the interrupted season, the cup and both sets of playoffs against dated rules before changing the 2014/15 fallback. Other live leagues, cup playback, long-career balance, historical player and loan coverage and published report checks remain open.
+**Next action** Check the desktop ad and Italian career jobs on the new PR head. Require both Ball IQ outcomes at 1280 pixels and the new Bologna halftime comparison. Compare every step on both PRs with [the last green run](docs/HOSTED-CI-16bd1e4e5.md), including the two new Italian checks and the farewell check. Once green, reconcile the 2019/20 Italian registrations with the 2018/19 promotions, exclusions and readmissions. Check the interrupted season, the cup and both sets of playoffs against dated rules before changing the 2014/15 fallback. Other live leagues, cup playback, long-career balance, historical player and loan coverage and published report checks remain open.
 
 ## Hosted CI repair
+
+At 01:07 UTC on 2 January, [8d738c2c0](https://github.com/PapiSalgueroM/ballpark-hero/commit/8d738c2c021a3a94abd44189a562202de18d1015) passed 37 of 38 workflows and 49 of 50 jobs. The desktop ad check was the only failure. All 39 workflows and 50 jobs on [18269c180](https://github.com/PapiSalgueroM/ballpark-hero/commit/18269c180a2c40d0dbbc29e51b4c449498c58be6) passed.
+
+The [prospect workflow at 8d738c2c0](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53215478004/job/164793783548) passed the new farewell test and all earlier comparisons. The [desktop ad check](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53215477839/job/164793782273) saw a footer alone at 1280 pixels on Ball IQ, followed by two side ads. The same build reproduced this with the scroll position held at zero. The test ignored a timeout at exactly 1,200 ms while the clue loader waited 400 and 800 ms between blocked requests. When the third request failed, the loading screen disappeared and the ad space became available.
 
 At 23:20 UTC on 1 January, 37 of 38 workflows and 49 of 50 jobs passed on [119fb815a](https://github.com/PapiSalgueroM/ballpark-hero/commit/119fb815a1b42da9345f33a8a2a917a12a553486). All 39 workflows and 50 jobs on [18269c180](https://github.com/PapiSalgueroM/ballpark-hero/commit/18269c180a2c40d0dbbc29e51b4c449498c58be6) passed. The prospect failure below was the only one. Both US save recovery workflows passed all five jobs. Check both branches again after batch 424.
 
@@ -60,6 +64,18 @@ At 00:40 UTC on 1 January, [both PR heads](docs/HOSTED-CI-2dcff9db1.md) passed 7
 The latest green comparison covers [#1255 at 16bd1e4e5](https://github.com/PapiSalgueroM/ballpark-hero/commit/16bd1e4e5b1b915bd47162d8fb5c21df9fc7a26c) with 38 workflows and [#1256 at 18269c180](https://github.com/PapiSalgueroM/ballpark-hero/commit/18269c180a2c40d0dbbc29e51b4c449498c58be6) with 39. All 3,727 tests in 289 files passed on the committed batch 422 alongside the manager career checks. Recheck both heads after the next push. Neither pull request is a production release.
 
 ### Latest local checks
+
+#### 2 January, batch 425, slow clue requests and Bologna vs Roma
+
+The [two browser checks](scripts/lib/hubEndAdCheck.mjs) now wait for the loading indicators to clear and for Quiz Board to show a score or its offline link. Without changing the ad code, the [desktop replay](scripts/playGameDesktopRails.mjs) kept every placement, scroll, collision and privacy assertion. On `index-BvHRqP-I.js` all 905 page and width combinations passed with ad traffic blocked. A separate delayed Ball IQ response showed no side ads or side requests during loading. After two failures, the third read delivered 12 questions. The two side placements and footer were each requested once. Active Soccer Career passed practice, signing and resume at 390, 1280, 1366 and 1920 pixels.
+
+The [publisher check](scripts/playGameAutoRails.mjs) passed on 170 game, hub and editorial routes. The home and priority checks passed with local fixtures, including 39 priority routes at three widths. Both deliberate policy failures were detected. The older checker still mentions the retired single consent key. The three purpose, privacy and withdrawal suites passed all 44 cases on the current consent code.
+
+With US career replays and browser checks running, 3,892 of 3,893 tests passed. The original Bologna to Madrid case took 5.079 seconds against its five-second deadline. The [fixture tests](src/test/clubManagerItalianFixtures.test.ts) now prepare the inherited 22 matches once. They compare the reopened appointment with the exact original state, carry the same random stream into each path and compare quick play with a halftime reload on 23 February 2011. Both paths must settle Bologna vs Roma once, pay one week and produce the same results and standings. The original case still checks the return to Madrid. The new hosted step includes the Italian and Spanish appointment tests.
+
+All 3,894 cases in 298 files passed in 1,067 seconds with both US career recordings and their controls running alongside them. All 3,893 earlier names and occurrence counts were retained. The original Bologna test took 0.845 seconds and the new halftime comparison 0.515 seconds. The test limits are unchanged.
+
+Verified / Partial / Review / Missing stay at 0 / 218 / 605 / 0 for soccer, 0 / 11 / 789 / 0 for basketball, 0 / 11 / 798 / 0 for pro football and 0 / 9 / 744 / 0 for college football. Published verification remains open.
 
 #### 1 January, batch 424, US replay timing
 

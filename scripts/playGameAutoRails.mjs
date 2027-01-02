@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { adVisitOrigin, guardedAdBrowser, openAdChoices, replaySiteRequest } from './lib/playwrightAdReplay.mjs';
-import { approachHubAd, footerClearance } from './lib/hubEndAdCheck.mjs';
+import { approachHubAd, footerClearance, waitForRailContent } from './lib/hubEndAdCheck.mjs';
 
 const base = new URL(process.env.BASE ?? 'http://127.0.0.1:4173');
 assert.equal(base.protocol, 'http:');
@@ -68,7 +68,8 @@ async function check(path, { width = 1280, advertising = true, expected = 1, gpc
       assert.deepEqual(intercepted, [publisherTag], path + ': exact publisher URL once');
       const attributes = await page.locator('script[src*="adsbygoogle.js"]').evaluate(el => ({ async: el.async, crossOrigin: el.crossOrigin }));
       assert.deepEqual(attributes, { async: true, crossOrigin: 'anonymous' }, path + ': standard publisher tag settings');
-      await page.waitForTimeout(450);
+      await waitForRailContent(page);
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(resolve)))));
       await approachHubAd(page, false, true);
       const inventory = await page.waitForFunction(() => {
         const slots = document.querySelectorAll('[data-dukb-manual-ad] ins.adsbygoogle').length;

@@ -46,6 +46,11 @@ on:
       - src/components/club-manager/LegaPro2016Review.tsx
       - src/test/clubManagerPrima*.test.tsx
       - src/test/clubManagerItalianBudgetForecast.test.ts
+      - src/test/clubManagerItalianFixtures.test.ts
+      - src/test/clubManagerItalianAppointments.test.ts
+      - src/test/clubManagerSpanishFixtures.test.ts
+      - src/test/italianCalendarFixture.ts
+      - src/lib/clubManagerCalendar.ts
       - src/test/clubManagerLega*.test.*
 permissions:
   contents: read
@@ -101,6 +106,11 @@ jobs:
             src/test/clubManagerLegaPro2018Review.test.tsx src/test/clubManagerU23Jobs.test.ts \
             src/test/clubManagerCupShape.test.tsx src/lib/cmMatchDisplay.test.ts \
             --no-cache --maxWorkers=1 --minWorkers=1
+      - name: Check postponed matches and midseason moves between Italy, Spain and England
+        run: |
+          NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node node_modules/vitest/vitest.mjs run \
+            src/test/clubManagerItalianFixtures.test.ts src/test/clubManagerItalianAppointments.test.ts \
+            src/test/clubManagerSpanishFixtures.test.ts --no-cache --maxWorkers=1 --minWorkers=1
       - name: Play the original career, merger, 54-club season and expanded playoffs through 2025/26
         run: NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/qa/clubManagerCareerContinuity.mjs --italian-groups --italian-lega --italian-contraction --italian-expansion
       - name: Check 2017 Serie C promotion, survival, returns and save continuity

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { build } from 'esbuild';
 import { guardedAdBrowser, isSiteAsset, staticReply } from './lib/playwrightAdReplay.mjs';
-import { approachHubAd } from './lib/hubEndAdCheck.mjs';
+import { approachHubAd, waitForRailContent } from './lib/hubEndAdCheck.mjs';
 
 const published = process.argv.includes('--published');
 const origin = new URL('https://douknowball.com');
@@ -168,8 +168,7 @@ async function verify(page, path, width, requiredDocks = 0) {
   if (path === '/career') await wrapper.getByRole('button', { name: /for career row/ }).first().waitFor({ state: 'attached' });
   const docks = '[data-career-utility],[data-career-action-bar="floating"],[data-game-rail-dock],[data-dukb-set-aside]';
   if (requiredDocks) await wrapper.locator(docks).first().waitFor({ state: 'visible' });
-  await page.waitForFunction(() => !document.querySelector('[data-game-desktop-rails] :is([aria-busy="true"],[data-game-help-pending],[data-seo-content="loading"])'),
-    undefined, { timeout: 1200 }).catch(error => { if (error.name !== 'TimeoutError') throw error; });
+  await waitForRailContent(page);
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(resolve)))));
   const capture = () => page.evaluate(readPlacements, placementArgs);
   let first = await capture();
@@ -356,6 +355,38 @@ async function verifyFantasyDraft() {
   }
 }
 
+// Keep the ordinary offline sweep as well. Here the same board gets real
+// question controls after the two failed reads instead of the error link.
+async function verifyDelayedClues() {
+  const ctx = await context(1280);
+  try {
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(15000);
+    let attempts = 0, pending;
+    await page.route('**/rest/v1/jeopardy_clues?*', async route => {
+      if (++attempts < 3) return route.abort();
+      // Simulated response latency puts the last read past the old 1.2s cutoff.
+      await new Promise(resolve => setTimeout(resolve, 500));
+      pending = await page.evaluate(() => ({
+        loading: !!document.querySelector('[data-game-desktop-rails] [aria-busy="true"]'),
+        sides: document.querySelectorAll('[data-ad-rail]').length,
+        requests: (window.__sweepRequests ?? []).filter(hit => hit.role !== 'public-footer').length,
+      }));
+      await route.fulfill({ json: Array.from({ length: 20 }, (_, i) => ({
+        clue_id: String(i), category: 'Clubs', value: 200 * (1 + Math.floor(i / 4)),
+        clue: 'Which club finished first?', answer: 'Club ' + i, event_year: 2000 + i,
+      })) });
+    });
+    const row = await verify(page, '/ball-iq', 1280);
+    assert.equal(attempts, 3);
+    assert.deepEqual(pending, { loading: true, sides: 0, requests: 0 });
+    assert.equal(await page.locator('[data-ball-iq-progress]').count(), 12);
+    assert.deepEqual(row.roles, ['left-rail', 'public-footer', 'right-rail']);
+    assert.equal(row.requests, 3);
+    console.log('Late Ball IQ questions at 1280px kept the side pair clear until the board was ready');
+  } finally { await ctx.close(); }
+}
+
 async function verifyCatalog() {
   // Delivered publisher frames can keep a fixed width after their parent track shrinks.
   const largeHome = await context(1920);
@@ -413,6 +444,7 @@ async function verifyCatalog() {
 
   await verifyActiveCareer();
   console.log('Non-game exclusions and active Soccer Career controls passed');
+  if (!published) await verifyDelayedClues();
   assert.deepEqual(failures, []);
 }
 

@@ -73,8 +73,18 @@ describe('a Spanish manager following Serie A in February 2011', () => {
     expect(juve.transferWindow).toBeNull();
   });
 
+  // Reconstruct the 22 inherited results once. Quick play and a halftime
+  // reload must start with identical state and the same next random draw.
+  let appointment: string;
+  const takeBologna = italianCheckpoint(() => {
+    const state = join(resume(), 'Bologna');
+    appointment = JSON.stringify(state);
+    return state;
+  });
+
   it('lets Bologna make up the postponed Roma game exactly once after the move', () => {
-    const bologna = join(resume(), 'Bologna');
+    const bologna = takeBologna();
+    expect(JSON.stringify(bologna)).toBe(appointment);
     expect(bologna.handover!.played).toBe(22);
     const start = before(bologna, '2011-02-23');
     expect(scores(start)['Bologna|Roma']).toBeUndefined();
@@ -84,6 +94,23 @@ describe('a Spanish manager following Serie A in February 2011', () => {
     expect(next.books!.season.weeks).toBe(start.books!.season.weeks + 1);
     const madrid = join(next, 'Real Madrid');
     expect(scores(madrid)['Bologna|Roma']).toEqual(scores(next)['Bologna|Roma']);
+  });
+
+  it('keeps the Bologna vs Roma score and paid week across a halftime reload', () => {
+    const start = before(takeBologna(), '2011-02-23');
+    const half = reload(playNextEntry(start, { noCoach: true }).state)!;
+    expect(half.live?.opponent).toBe('Roma');
+    expect(scores(half)['Bologna|Roma']).toBeUndefined();
+    const full = reload(resumeMatch(half, true).state)!;
+    const other = before(takeBologna(), '2011-02-23');
+    expect(other).not.toBe(start);
+    expect(JSON.stringify(other)).toBe(JSON.stringify(start));
+    const quick = reload(step(other))!;
+    expect(scores(full)['Bologna|Roma']).toBeDefined();
+    expect(scores(full)).toEqual(scores(quick));
+    expect(full.table).toEqual(quick.table);
+    expect(full.books!.season.weeks).toBe(quick.books!.season.weeks);
+    expect(full.books!.season.weeks).toBe(start.books!.season.weeks + 1);
   });
 
   describe('Chelsea appointment', () => {
