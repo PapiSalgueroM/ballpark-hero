@@ -19,6 +19,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import ClubManager from '@/pages/ClubManager';
+import { buildReportContext } from '@/lib/reportContext';
 import { registerLeagueOverrides } from '@/lib/clubManager';
 import { swapClubs } from '@/lib/clubManagerWorldEdit';
 
@@ -30,6 +31,19 @@ vi.mock('@/components/game/GameNav', () => ({ GameNav: () => null }));
 vi.mock('@/components/seo/PageSeo', () => ({ default: () => null }));
 vi.mock('@/components/seo/GameSeoContent', () => ({ default: () => null }));
 vi.mock('@/components/ads/AdBanner', () => ({ default: () => null }));
+
+function checkReportStep(step: string) {
+  const location = window.location.href;
+  try {
+    window.history.replaceState({}, '', '/club-manager');
+    const report = buildReportContext();
+    expect(report.clubManagerSeason).toMatchObject({ phase: 'clubSelect', step, save: { slot: 'empty' } });
+    expect(JSON.stringify(report.clubManagerSeason)).not.toMatch(/Celtic|Brentford|Alder/);
+    expect(buildReportContext({}, 'game-report-button', false)).not.toHaveProperty('clubManagerSeason');
+  } finally {
+    window.history.replaceState({}, '', location);
+  }
+}
 
 const SAVE_KEY = 'dukb-club-manager-save';
 const realFetch = globalThis.fetch;
@@ -64,7 +78,12 @@ describe('Club Manager page: the world editor reaches the career', () => {
     expect(screen.queryByRole('button', { name: /^Brentford/ })).toBe(null);
     expect(celtic.textContent).toMatch(/stay up|avoid relegation/i);
     click(celtic);
+    checkReportStep('team');
     click(await screen.findByText('Take the job', {}, { timeout: 10000 }));
+    const name = await screen.findByLabelText('Manager name', {}, { timeout: 20000 });
+    fireEvent.change(name, { target: { value: 'Alder' } });
+    checkReportStep('manager');
+    fireEvent.change(name, { target: { value: '' } });
     click(await screen.findByText('Skip: just manage', {}, { timeout: 20000 }));
 
     /* The career the page started carries the edit and plays it. */
@@ -76,3 +95,37 @@ describe('Club Manager page: the world editor reaches the career', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   }, 180000);
 });
+
+it('holds a 2015 edit while viewing another era, then takes a job with the original roster in the new league', async () => {
+  render(<MemoryRouter initialEntries={['/club-manager']}><ClubManager /></MemoryRouter>);
+  const limit = { timeout: 30000 };
+  const button = async (name: RegExp) => click((await screen.findAllByRole('button', { name }, limit))[0]);
+  await button(/2015/);
+  click(await screen.findByTestId('cm-world-editor-tile', {}, limit));
+  click(await screen.findByLabelText('Move Arsenal', {}, limit));
+  const select = screen.getByLabelText('League to swap into') as HTMLSelectElement;
+  expect([...select.options].map(o => o.value)).toEqual(['laliga2015', 'seriea2015', 'bundesliga2015', 'ligue12015']);
+  fireEvent.change(select, { target: { value: 'bundesliga2015' } });
+  click(screen.getByLabelText('Swap Arsenal with Bayern Munich'));
+  click(screen.getByText('Play this world (2 moved)'));
+  await button(/Starting .*2015/);
+  await button(/2010/);
+  expect((await screen.findByTestId('cm-world-editor-tile', {}, limit)).textContent).not.toContain('2 clubs moved');
+  await button(/Starting .*2010/);
+  await button(/2015/);
+  expect((await screen.findByTestId('cm-world-editor-tile', {}, limit)).textContent).toContain('2 clubs moved');
+  click(await screen.findByText('Germany', {}, limit));
+  await button(/Bundesliga/);
+  await button(/Arsenal/);
+  expect(screen.queryByRole('button', { name: /Bayern Munich/ })).toBeNull();
+  await button(/Take the job/);
+  click(await screen.findByText('Skip: just manage', {}, limit));
+  await waitFor(() => expect(localStorage.getItem(SAVE_KEY)).not.toBeNull(), limit);
+  const save = JSON.parse(localStorage.getItem(SAVE_KEY)!);
+  expect(save.clubName).toBe('Arsenal');
+  expect(save.eraId).toBe('era2015');
+  expect(save.leagueOverrides).toEqual(swapClubs(null, 'Arsenal', 'Bayern Munich', 'era2015'));
+  expect(save.leagueClubs).toHaveLength(18);
+  expect(save.leagueClubs).toContain('Borussia Dortmund');
+  expect(save.leagueClubs).not.toContain('Bayern Munich');
+}, 180000);

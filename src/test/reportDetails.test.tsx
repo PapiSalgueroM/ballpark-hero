@@ -2,6 +2,8 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ReportQuestion from '@/components/game/ReportQuestion';
 import ReportSiteIssue from '@/components/game/ReportSiteIssue';
+import { registerClubManagerReport } from '@/lib/reportContext';
+import { CATEGORIES } from '@/data/gameRegistry';
 import { REPORT_KINDS_SITEWIDE } from '@/components/game/reportKinds';
 
 const delivery = vi.hoisted(() => ({ invoke: vi.fn(), insert: vi.fn() }));
@@ -23,6 +25,26 @@ const surfaces = [
 
 for (const surface of surfaces) {
   describe(surface.name, () => {
+    it('keeps the subtype and game context on fallback and shows a matching prompt', async () => {
+      delivery.invoke.mockResolvedValue({ data: { ok: false }, error: null });
+      const view = open();
+      fireEvent.click(view.getByRole('button', { name: 'Wrong info' }));
+      const specific = view.getByRole('combobox', { name: 'Specific issue (optional)' });
+      fireEvent.change(specific, { target: { value: 'Wrong position' } });
+      expect(view.getByRole('button', { name: 'Wrong info' })).toHaveAttribute('aria-pressed', 'true');
+      expect(view.getByRole('textbox')).toHaveAccessibleDescription(/season and correction/);
+      fireEvent.click(view.getByRole('button', { name: 'Bug' }));
+      expect(specific).toHaveValue('Bug');
+      fireEvent.change(specific, { target: { value: 'Save or load' } });
+      expect(view.getByRole('textbox')).toHaveAccessibleDescription(/save slot/);
+      fireEvent.change(view.getByRole('textbox'), { target: { value: 'Slot three after playoffs' } });
+      await send(view);
+      expect(delivery.insert).toHaveBeenCalledWith(expect.objectContaining({
+        description: 'Save or load: Slot three after playoffs',
+        game_context: expect.objectContaining({ path: '/player-bingo', source: surface.source }),
+      }));
+    });
+
     const open = () => {
       const view = render(surface.page());
       fireEvent.click(view.getByRole('button', { name: 'Report a problem' }));
@@ -46,6 +68,18 @@ for (const surface of surfaces) {
       expect(view.getByRole('button', { name: surface.submit })).toBeEnabled(); await send(view);
       expect(delivery.invoke).toHaveBeenCalledExactlyOnceWith('report-relay', { body: expect.objectContaining({ game_type: surface.gameType, description: 'Stuck' }) });
       expect(delivery.insert).not.toHaveBeenCalled(); expect(view.getByText(surface.success)).toBeInTheDocument();
+    });
+
+    it('omits game and browser fields on both delivery paths when unchecked', async () => {
+      delivery.invoke.mockRejectedValue(new Error('Fixture outage'));
+      const view = open();
+      fireEvent.click(view.getByRole('checkbox', { name: /Include game and browser details/ }));
+      fireEvent.change(view.getByRole('textbox'), { target: { value: 'The clock stopped' } });
+      await send(view);
+      const payload = delivery.invoke.mock.calls[0][1].body;
+      expect(payload.game_context).toEqual({ path: '/player-bingo', date: '2026-10-11', submittedAt: '2026-10-12T02:00:00.000Z',
+        source: surface.source, contextTruncated: false });
+      expect(delivery.insert).toHaveBeenCalledExactlyOnceWith(payload);
     });
 
     it('sends trimmed details and shared diagnostics with the category', async () => {
@@ -121,4 +155,31 @@ describe('game report chips', () => {
     expect(sim.queryByRole('button', { name: 'Duplicate question' })).toBeNull();
     for (const kind of REPORT_KINDS_SITEWIDE) expect(sim.getByRole('button', { name: kind })).toBeInTheDocument();
   });
+});
+
+it('routes a footer report to a selected game on both paths without reading the current career', async () => {
+  window.history.replaceState({}, '', '/club-manager');
+  const read = vi.fn(() => ({ season: 7 }));
+  const unregister = registerClubManagerReport(read);
+  try {
+    delivery.invoke.mockRejectedValue(new Error('offline'));
+    const view = render(<ReportSiteIssue />);
+    fireEvent.click(view.getByRole('button', { name: 'Report a problem' }));
+    const games = view.getByRole('combobox', { name: 'Affected game' }) as HTMLSelectElement;
+    const options = Array.from(games.options, opt => opt.value);
+    expect(options).toHaveLength(CATEGORIES.flatMap(group => group.games).length + 6);
+    expect(new Set(options).size).toBe(options.length);
+    expect(options.every(game => game.length <= 50 && !game.includes('/'))).toBe(true);
+    expect(options).toContain('pack-battle');
+    fireEvent.change(games, { target: { value: 'soccer-career' } });
+    fireEvent.change(view.getByRole('textbox'), { target: { value: 'Reopen the youth season' } });
+    await act(async () => { fireEvent.click(view.getByRole('button', { name: 'Send report' })); });
+    const payload = delivery.invoke.mock.calls[0][1].body;
+    expect(payload).toMatchObject({ game_type: 'soccer-career', game_context: {
+      source: 'footer-report-button', path: '/club-manager', diagnostics: { browser: expect.any(String) },
+    } });
+    expect(read).not.toHaveBeenCalled();
+    expect(payload.game_context).not.toHaveProperty('clubManagerSeason');
+    expect(delivery.insert).toHaveBeenCalledExactlyOnceWith(payload);
+  } finally { unregister(); }
 });

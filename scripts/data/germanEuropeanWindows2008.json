@@ -1,0 +1,423 @@
+{
+  "2008": [
+    {
+      "round": "Group 1",
+      "games": 16,
+      "dates": [
+        "2008-09-16",
+        "2008-09-17"
+      ],
+      "actual": {
+        "Werder Bremen": "2008-09-16",
+        "Bayern Munich": "2008-09-17"
+      },
+      "afterLeague": 4,
+      "exceptions": {
+        "Frankfurt": 3,
+        "Karlsruhe": 3
+      },
+      "conflicts": []
+    },
+    {
+      "round": "Group 2",
+      "games": 16,
+      "dates": [
+        "2008-09-30",
+        "2008-10-01"
+      ],
+      "actual": {
+        "Bayern Munich": "2008-09-30",
+        "Werder Bremen": "2008-10-01"
+      },
+      "afterLeague": 6,
+      "exceptions": {
+        "Frankfurt": 5,
+        "Karlsruhe": 5
+      },
+      "conflicts": []
+    },
+    {
+      "round": "Group 3",
+      "games": 16,
+      "dates": [
+        "2008-10-21",
+        "2008-10-22"
+      ],
+      "actual": {
+        "Bayern Munich": "2008-10-21",
+        "Werder Bremen": "2008-10-22"
+      },
+      "afterLeague": 8,
+      "exceptions": {
+        "Frankfurt": 7,
+        "Karlsruhe": 7
+      },
+      "conflicts": [
+        [
+          "2008-10-22",
+          "Frankfurt",
+          "Karlsruhe"
+        ]
+      ]
+    },
+    {
+      "round": "Group 4",
+      "games": 16,
+      "dates": [
+        "2008-11-04",
+        "2008-11-05"
+      ],
+      "actual": {
+        "Werder Bremen": "2008-11-04",
+        "Bayern Munich": "2008-11-05"
+      },
+      "afterLeague": 11,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 5",
+      "games": 16,
+      "dates": [
+        "2008-11-25",
+        "2008-11-26"
+      ],
+      "actual": {
+        "Bayern Munich": "2008-11-25",
+        "Werder Bremen": "2008-11-26"
+      },
+      "afterLeague": 14,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 6",
+      "games": 16,
+      "dates": [
+        "2008-12-09",
+        "2008-12-10"
+      ],
+      "actual": {
+        "Werder Bremen": "2008-12-09",
+        "Bayern Munich": "2008-12-10"
+      },
+      "afterLeague": 16,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Last 16 leg 1",
+      "games": 8,
+      "dates": [
+        "2009-02-24",
+        "2009-02-25"
+      ],
+      "actual": {
+        "Bayern Munich": "2009-02-25"
+      },
+      "afterLeague": 21,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Last 16 leg 2",
+      "games": 8,
+      "dates": [
+        "2009-03-10",
+        "2009-03-11"
+      ],
+      "actual": {
+        "Bayern Munich": "2009-03-10"
+      },
+      "afterLeague": 23,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Quarter-final leg 1",
+      "games": 4,
+      "dates": [
+        "2009-04-07",
+        "2009-04-08"
+      ],
+      "actual": {
+        "Bayern Munich": "2009-04-08"
+      },
+      "afterLeague": 26,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Quarter-final leg 2",
+      "games": 4,
+      "dates": [
+        "2009-04-14",
+        "2009-04-15"
+      ],
+      "actual": {
+        "Bayern Munich": "2009-04-14"
+      },
+      "afterLeague": 27,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Semi-final leg 1",
+      "games": 2,
+      "dates": [
+        "2009-04-28",
+        "2009-04-29"
+      ],
+      "actual": {},
+      "afterLeague": 29,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Semi-final leg 2",
+      "games": 2,
+      "dates": [
+        "2009-05-05",
+        "2009-05-06"
+      ],
+      "actual": {},
+      "afterLeague": 30,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Final",
+      "games": 1,
+      "dates": [
+        "2009-05-27"
+      ],
+      "actual": {},
+      "afterLeague": 34,
+      "exceptions": {},
+      "conflicts": []
+    }
+  ],
+  "2009": [
+    {
+      "round": "Group 1",
+      "games": 16,
+      "dates": [
+        "2009-09-15",
+        "2009-09-16"
+      ],
+      "actual": {
+        "Bayern Munich": "2009-09-15",
+        "Wolfsburg": "2009-09-15",
+        "Stuttgart": "2009-09-16"
+      },
+      "afterLeague": 5,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 2",
+      "games": 16,
+      "dates": [
+        "2009-09-29",
+        "2009-09-30"
+      ],
+      "actual": {
+        "Stuttgart": "2009-09-29",
+        "Bayern Munich": "2009-09-30",
+        "Wolfsburg": "2009-09-30"
+      },
+      "afterLeague": 7,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 3",
+      "games": 16,
+      "dates": [
+        "2009-10-20",
+        "2009-10-21"
+      ],
+      "actual": {
+        "Stuttgart": "2009-10-20",
+        "Bayern Munich": "2009-10-21",
+        "Wolfsburg": "2009-10-21"
+      },
+      "afterLeague": 9,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 4",
+      "games": 16,
+      "dates": [
+        "2009-11-03",
+        "2009-11-04"
+      ],
+      "actual": {
+        "Bayern Munich": "2009-11-03",
+        "Wolfsburg": "2009-11-03",
+        "Stuttgart": "2009-11-04"
+      },
+      "afterLeague": 11,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 5",
+      "games": 16,
+      "dates": [
+        "2009-11-24",
+        "2009-11-25"
+      ],
+      "actual": {
+        "Stuttgart": "2009-11-24",
+        "Bayern Munich": "2009-11-25",
+        "Wolfsburg": "2009-11-25"
+      },
+      "afterLeague": 13,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 6",
+      "games": 16,
+      "dates": [
+        "2009-12-08",
+        "2009-12-09"
+      ],
+      "actual": {
+        "Bayern Munich": "2009-12-08",
+        "Wolfsburg": "2009-12-08",
+        "Stuttgart": "2009-12-09"
+      },
+      "afterLeague": 15,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Last 16 leg 1",
+      "games": 4,
+      "dates": [
+        "2010-02-16",
+        "2010-02-17"
+      ],
+      "actual": {
+        "Bayern Munich": "2010-02-17"
+      },
+      "afterLeague": 22,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Last 16 leg 1",
+      "games": 4,
+      "dates": [
+        "2010-02-23",
+        "2010-02-24"
+      ],
+      "actual": {
+        "Stuttgart": "2010-02-23"
+      },
+      "afterLeague": 23,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Last 16 leg 2",
+      "games": 4,
+      "dates": [
+        "2010-03-09",
+        "2010-03-10"
+      ],
+      "actual": {
+        "Bayern Munich": "2010-03-09"
+      },
+      "afterLeague": 25,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Last 16 leg 2",
+      "games": 4,
+      "dates": [
+        "2010-03-16",
+        "2010-03-17"
+      ],
+      "actual": {
+        "Stuttgart": "2010-03-17"
+      },
+      "afterLeague": 26,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Quarter-final leg 1",
+      "games": 4,
+      "dates": [
+        "2010-03-30",
+        "2010-03-31"
+      ],
+      "actual": {
+        "Bayern Munich": "2010-03-30"
+      },
+      "afterLeague": 28,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Quarter-final leg 2",
+      "games": 4,
+      "dates": [
+        "2010-04-06",
+        "2010-04-07"
+      ],
+      "actual": {
+        "Bayern Munich": "2010-04-07"
+      },
+      "afterLeague": 29,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Semi-final leg 1",
+      "games": 2,
+      "dates": [
+        "2010-04-20",
+        "2010-04-21"
+      ],
+      "actual": {
+        "Bayern Munich": "2010-04-21"
+      },
+      "afterLeague": 31,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Semi-final leg 2",
+      "games": 2,
+      "dates": [
+        "2010-04-27",
+        "2010-04-28"
+      ],
+      "actual": {
+        "Bayern Munich": "2010-04-27"
+      },
+      "afterLeague": 32,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Final",
+      "games": 1,
+      "dates": [
+        "2010-05-22"
+      ],
+      "actual": {
+        "Bayern Munich": "2010-05-22"
+      },
+      "afterLeague": 34,
+      "exceptions": {},
+      "conflicts": []
+    }
+  ]
+}

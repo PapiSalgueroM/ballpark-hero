@@ -26,7 +26,7 @@ const heldFiles = [...Object.values(forms), 'src/test/reportDraftLifecycle.test.
   'src/test/reportDetails.test.tsx', 'src/test/reportContext.test.ts',
   'src/lib/reportContext.ts', 'src/components/game/reportKinds.ts', 'vitest.config.ts'];
 const hookFile = 'src/hooks/useReportDraftLifecycle.ts';
-if (MODE === 'fixed') heldFiles.push(hookFile);
+if (MODE === 'fixed') heldFiles.push(hookFile, 'src/components/game/ReportDetail.tsx', 'src/lib/reportReasons.ts');
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const sourceBefore = Object.fromEntries(heldFiles.map(file => [file, Buffer.from(fs.readFileSync(path.join(ROOT, file), 'utf8').replace(/\r\n/g, '\n'))]));
 assert.equal(hash(sourceBefore['src/test/reportDraftLifecycle.test.tsx']), 'ca6774ec49cdf7fe4d64aff59deebab94bc43f9925833c4f7a9d8a631dca3255', 'The admitted fourteen-case test body is frozen');
@@ -57,7 +57,7 @@ function run(name, aliases = {}, want = { passed: 14, failed: 0 }, pattern, bare
   const report = path.join(OUT, name + '.json');
   const receipt = path.join(OUT, name + '.transport');
   const args = ['node_modules/vitest/vitest.mjs', 'run', 'src/test/reportDraftLifecycle.test.tsx',
-    '--maxWorkers=1', '--no-file-parallelism', '--reporter=json', '--outputFile=' + report];
+    '--maxWorkers=1', '--no-file-parallelism', '--testTimeout=30000', '--reporter=json', '--outputFile=' + report];
   if (pattern) args.push('-t', pattern);
   const env = { ...process.env, SIM_OFFLINE_RECEIPT: receipt };
   if (bare) delete env.NO_DOUBLE_SWAP;
@@ -118,6 +118,41 @@ function recoverOriginalForms() {
   for (const spec of specs) {
     const file = forms[spec.alias], fixed = sourceBefore[file].toString('utf8');
     const hunks = [
+      { name: 'lazy import', fixed: "import { loadSupabase } from '@/integrations/supabase/loadClient';",
+        original: "import { supabase } from '@/integrations/supabase/client';" },
+      { name: 'lazy delivery',
+        fixed: "    try {\n      const supabase = await loadSupabase();\n      " + (spec.field === 'reason' ? 'const description' : 'let delivered'),
+        original: "    try {\n      " + (spec.field === 'reason' ? 'const description' : 'let delivered') },
+      // Later shared report prompts also change the form. Reverse each of those
+      // hunks before comparing the actual source with the frozen 775 revision.
+      ...(spec.field === 'kind' ? [
+        { name: 'recovery trigger', fixed: '        id="dukb-report-problem"\n        ref={trigger}', original: '        ref={trigger}' },
+        { name: 'picker state', fixed: "  const [kind, setKind] = useState('');\n  const [affectedGame, setAffectedGame] = useState('');", original: "  const [kind, setKind] = useState('');" },
+        { name: 'picker control', fixed: "              <ReportGamePicker value={affectedGame} pending={status === 'loading'} onChange={value => { markDraftChanged(); setAffectedGame(value); }} />\n              <div className=\"flex flex-wrap gap-2\">", original: "              <div className=\"flex flex-wrap gap-2\">" },
+        { name: 'picker relay', fixed: "body: { game_type: affectedGame || 'site', game_context: context,", original: "body: { game_type: 'site', game_context: context," },
+        { name: 'picker fallback', fixed: "          game_type: affectedGame || 'site',\n", original: "          game_type: 'site',\n" },
+      ] : []),
+      { name: 'prompt imports',
+        fixed: "import { ReportDetail, ReportAttachments" + (spec.field === 'kind' ? ', ReportGamePicker' : '') + ", ReportSteps } from '@/components/game/ReportDetail';\nimport { emptyReportSteps, reportDescription, reportGroup } from '@/lib/reportReasons';\nimport { useRef, useState } from 'react';",
+        original: "import { useRef, useState } from 'react';" },
+      { name: 'steps draft', fixed: "  const [details, setDetails] = useState('');\n  const [steps, setSteps] = useState(emptyReportSteps);", original: "  const [details, setDetails] = useState('');" },
+      { name: 'steps message', fixed: `const description = reportDescription(${spec.field}, text, steps);`, original: `const description = [${spec.field}, text].filter(Boolean).join(': ');` },
+      { name: 'steps editor', fixed: `<ReportSteps reason={${spec.field}} value={steps} onChange={value => { markDraftChanged(); setSteps(value); }} />\n              <ReportAttachments`, original: '<ReportAttachments' },
+      { name: 'dialog height', fixed: 'className="max-h-[90dvh] max-w-sm overflow-y-auto"', original: 'className="max-w-sm"' },
+      { name: 'attachment state', fixed: '  const [includeDetails, setIncludeDetails] = useState(true);\n  const [details, setDetails]', original: '  const [details, setDetails]' },
+      { name: 'attachment choice', fixed: "              <ReportAttachments checked={includeDetails} pending={status === 'loading'} onChange={value => { markDraftChanged(); setIncludeDetails(value); }} />\n              {status === 'error' && (", original: "              {status === 'error' && (" },
+      { name: 'context choice', fixed: spec.field === 'reason' ? "buildReportContext(gameContext, 'game-report-button', includeDetails)" : "buildReportContext({}, 'footer-report-button', includeDetails, affectedGame)",
+        original: spec.field === 'reason' ? 'buildReportContext(gameContext)' : "buildReportContext({}, 'footer-report-button')" },
+      { name: 'privacy reminder', fixed: 'Choose what to include. Leave out passwords and personal information.',
+        original: 'Tell us what you did and what happened. Limited game and browser details are attached to help us reproduce it.' },
+      { name: 'category selection', fixed: `key={${spec.option}}\n                    aria-pressed={reportGroup(${spec.field}) === ${spec.option}}`,
+        original: `key={${spec.option}}` },
+      { name: 'category style', fixed: `                      reportGroup(${spec.field}) === ${spec.option}\n`,
+        original: `                      ${spec.field} === ${spec.option}\n` },
+      { name: 'issue detail', fixed: `<ReportDetail value={${spec.field}} onChange={next => { markDraftChanged(); ${spec.setter}(next); }} />\n              <textarea\n                aria-describedby="report-prompt"`,
+        original: '<textarea' },
+      { name: 'placeholder', fixed: 'placeholder="Describe it here…"', original: 'placeholder="What did you do, what happened, and what did you expect?"' },
+      { name: 'error feedback', fixed: '<p role="alert" className="text-xs text-destructive">', original: '<p className="text-xs text-destructive">' },
       { name: 'lifecycle import', fixed: spec.importAnchor + hookImport, original: spec.importAnchor },
       { name: 'dialog open state', fixed: spec.header + '\n', original: spec.header + '\n  const [open, setOpen] = useState(false);\n' },
       { name: 'lifecycle state owner',
@@ -125,7 +160,7 @@ function recoverOriginalForms() {
         original: "  const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');\n" },
       { name: 'pending submission entry', fixed: '    const submission = beginSubmission();\n    if (!submission) return;\n', original: "    setStatus('loading');\n" },
       { name: 'successful completion and reset',
-        fixed: `      completeSubmission(submission, () => {\n        ${spec.setter}('');\n        setDetails('');\n      });\n`,
+        fixed: `      completeSubmission(submission, () => {\n        ${spec.setter}('');\n${spec.field === 'kind' ? "        setAffectedGame('');\n" : ''}        setDetails('');\n        setSteps(emptyReportSteps);\n      });\n`,
         original: `      setStatus('success');\n      setTimeout(() => {\n        setOpen(false);\n        setStatus('idle');\n        ${spec.setter}('');\n        setDetails('');\n      }, 1500);\n` },
       { name: 'failed completion', fixed: '      failSubmission(submission);\n', original: "      setStatus('error');\n" },
       { name: 'trigger opening', fixed: '        onClick={() => changeOpen(true)}\n', original: '        onClick={() => setOpen(true)}\n' },

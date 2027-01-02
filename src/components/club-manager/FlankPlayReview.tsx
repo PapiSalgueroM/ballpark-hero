@@ -16,8 +16,9 @@ export function FlankPlayReview({ play, opponent, live = false }: { play: PlayEv
   const action = 'min-h-11 min-w-11 rounded-md border border-border px-2.5 text-xs font-semibold disabled:opacity-40';
   const sideName = move?.side === 'left' ? 'Left' : 'Right';
   const incident = <div aria-live="polite" aria-atomic="true" className="min-w-0 space-y-1 rounded-lg bg-secondary/35 p-2.5 text-xs">
-    <p className="font-bold">{minuteLabel(event)} · {move ? sideName + (move.support === 'overlap' ? ' overlap' : ' flank, holding cover') : shot === 'counter' ? 'Counterattack' : 'Chance from the flank'}</p>
+    <p className="font-bold">{minuteLabel(event)} · {move ? sideName + (move.support === 'short' ? ' flank, checking short' : move.support === 'farPost' ? ' cross to the far post' : move.support === 'underlap' ? ' underlap' : move.support === 'overlap' ? ' overlap' : ' flank, holding cover') : shot === 'counter' ? 'Counterattack' : 'Chance from the flank'}</p>
     {move ? <>
+      {move.holdWidth && <p>The winger held the touchline.</p>}
       <p>{event.who}{move.passerGenerated && <MadeUpTag className="ml-1" />} looked for {move.receiver}{move.receiverGenerated && <MadeUpTag className="ml-1" />}. {move.outcome === 'entry' ? 'The ball got through.' : move.outcome === 'turnover' ? 'Possession was lost.' : 'Your side kept the ball and rebuilt.'}</p>
       {move.outcome === 'turnover' && move.cover && <p>{move.cover}{move.coverGenerated && <MadeUpTag className="ml-1" />} was covering behind the ball.</p>}
       {move.response ? <p className="font-semibold">{opponent} shifted cover to the {move.side} after this entry.</p>

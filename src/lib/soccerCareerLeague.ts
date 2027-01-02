@@ -478,11 +478,38 @@ export function clubLedgerSeason(club: string, year: number): (LedgerSeason & { 
   /* A current-only profile does not bind an unnamed historical alias.
      An explicitly verified historical canon result remains authoritative. */
   const since = CAREER_POOL_SINCE[club];
-  if (m?.canon === null && since !== undefined && year < since
-    && (CAREER_LEAGUE_LADDER["Segunda Division"]?.some(group => group.includes(club))
-      || CAREER_LEAGUE_LADDER["K League 1"]?.some(group => group.includes(club)))) return null;
+  if (m?.canon === null && since !== undefined && year < since) return null;
   const s = m ? ledgerLeague(m.key, year) : null;
   return s && m ? { ...s, canon: m.canon } : null;
+}
+
+// Short names used by the historical Ligue 1 intake. Resolve these
+// only on French top-flight cards, never in the general market.
+const frenchCardNames = new Map([
+  ['Nancy', 'Nancy Lorraine'], ['Dijon', 'Dijon FCO'], ['Reims', 'Stade de Reims'],
+  ['Evian', 'Evian Thonon Gaillard'], ['Clermont', 'Clermont Foot'],
+]);
+
+// In 2000 and 2001 the Division 1 sources only list these clubs under longer names.
+// Do not use the extra spellings in the market or in other seasons.
+const divisionOneCardNames = new Map([
+  ['Sochaux', 'Sochaux Montbéliard'], ['Bordeaux', 'Girondins de Bordeaux'],
+  ['Montpellier', 'Montpellier HSC'], ['Guingamp', 'En Avant Guingamp'], ['Sedan', 'CS Sedan-Ardennes'],
+]);
+
+// A dated academy card can belong to an archived top-flight club
+// whose modern profile is only available in a lower division.
+// Keep the current profile and the unqualified name lookup unchanged.
+function cardLeague(club: { name: string; league: string }, year: number) {
+  const regular = clubLedgerSeason(club.name, year);
+  const historical = club.league === 'La Liga' && year >= 2005 || club.league === 'Serie A' && year >= 2000
+    || club.league === 'Ligue 1' && year >= 2000;
+  if (regular || !historical || year > 2025) return regular;
+  const name = club.name === 'SPAL' && club.league === 'Serie A' ? 'SPAL Ferrara'
+    : club.league === 'Ligue 1' && (year === 2000 || year === 2001) ? divisionOneCardNames.get(club.name) ?? frenchCardNames.get(club.name) ?? club.name
+    : club.league === 'Ligue 1' ? frenchCardNames.get(club.name) ?? club.name : club.name;
+  const member = ledgerMember(name, year);
+  return member?.key === club.league && member.canon === null ? ledgerLeague(member.key, year) : null;
 }
 
 /** The league to print for a club in the season starting in `year`: the
@@ -490,7 +517,7 @@ export function clubLedgerSeason(club: string, year: number): (LedgerSeason & { 
  *  today's label from LIST_SEASON on. */
 export function leagueInYear(club: { name: string; league: string }, year: number): string | null {
   if (year >= LIST_SEASON) return club.league || null;
-  return clubLedgerSeason(club.name, year)?.name ?? null;
+  return cardLeague(club, year)?.name ?? null;
 }
 
 /** The same answer in the career list's spelling, the one the size, derby
@@ -498,7 +525,7 @@ export function leagueInYear(club: { name: string; league: string }, year: numbe
  *  First Division). */
 export function leagueKeyInYear(club: { name: string; league: string }, year: number): string | null {
   if (year >= LIST_SEASON) return club.league || null;
-  return clubLedgerSeason(club.name, year)?.key ?? null;
+  return cardLeague(club, year)?.key ?? null;
 }
 
 /** Whether a club may be named as part of league `key` in the season

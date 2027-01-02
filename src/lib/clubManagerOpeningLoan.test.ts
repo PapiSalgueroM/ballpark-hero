@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
   aiDealPlayer, buildMarket, doorRefusal, engineRegistrations, loadCareer, marketForScreen, playNextEntry, releasePlayer,
-  restoreEngineRegistrations, saveCareer, signingRefusal, startCareer, startNextSeason, worldRosterFor,
+  restoreEngineRegistrations, saveCareer, signingRefusal, startCareer, startNextSeason, withWeeklyGroupRules, worldRosterFor,
   type CareerState,
 } from '@/lib/clubManager';
 import { joinClubNow } from '@/lib/clubManagerCalendar';
@@ -10,6 +10,7 @@ import { serializeParkedCareer } from '@/lib/clubManagerParkedSave';
 import { SAVE_KEY } from '@/lib/clubManagerSaveKeys';
 import { recordWorldRosterTransfer, worldRosterOwner } from '@/lib/clubManagerWorldRoster';
 import { withSeed } from '@/lib/managerHotSeat';
+import { openingGroup } from '@/test/fixtures/openingScorerReplay';
 import { saveFence } from '@/lib/saveFence';
 
 const player = 'Robert Ljubicic';
@@ -141,9 +142,9 @@ it('preserves a prior Porto transfer and leaves the shared daily start stable', 
   expect(countAt(daily, borrower)).toBe(0);
 });
 
-it('credits his LASK goal using the same AEK-origin identity', () => {
+it('credits his LASK goal using the same AEK-origin identity', () => withWeeklyGroupRules(() => {
   const seed = 116394;
-  let career = withSeed(seed, () => start(borrower));
+  let career = openingGroup(borrower, seed);
   while (career.week < 5) {
     const next = play(career, seed).state;
     expect(next.week).toBeGreaterThan(career.week);
@@ -155,4 +156,26 @@ it('credits his LASK goal using the same AEK-origin identity', () => {
     myScorers: expect.arrayContaining([expect.objectContaining({ name: player, minute: 90, plus: 5 })]),
   });
   expect(played.state.uclScorers?.players).toContainEqual([key, player, borrower, 1]);
+}));
+
+it('keeps the modern draw and credits the league assist without adding a European goal', () => {
+  const seed = 116394;
+  let career = withSeed(seed, () => start(borrower));
+  expect(career.uclGroup).toBeNull();
+  expect(career.worldComps?.ucl).toMatchObject({ f: 'l36', me: borrower });
+  expect(career.worldComps?.ucl?.clubs).toHaveLength(36);
+  while (career.week < 5) {
+    const next = play(career, seed).state;
+    expect(next.week).toBeGreaterThan(career.week);
+    career = next;
+  }
+  const played = play(career, seed);
+  expect(played.report).toMatchObject({
+    competition: 'league', home: 'Hartberg', away: borrower, homeGoals: 1, awayGoals: 2,
+    myScorers: expect.arrayContaining([expect.objectContaining({ name: 'Sasa Kalajdzic', minute: 47, assist: player })]),
+  });
+  const saved = loadCareer(JSON.stringify(played.state))!;
+  expect(saved.worldComps?.ucl).toEqual(played.state.worldComps?.ucl);
+  expect(saved.squad.find(p => p.name === player)).toMatchObject({ id, onLoan: true, loanFrom: parent });
+  expect(saved.uclScorers?.players?.some(row => row[0] === key) ?? false).toBe(false);
 });

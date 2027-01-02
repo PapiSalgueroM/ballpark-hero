@@ -1,3 +1,4 @@
+import { Children, isValidElement } from 'react';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
@@ -41,15 +42,23 @@ vi.mock('@/components/seo/GameSeoContent', () => ({ default: () => null }));
 vi.mock('@/components/auth/AuthModal', () => ({ AuthModal: () => null }));
 vi.mock('@/components/soccer-career/AppearanceBuilder', () => ({ default: () => null }));
 vi.mock('@/components/soccer-career/PlayerAvatar', () => ({ default: () => null }));
+// Native options accept text only. Keep the visible labels and ignore decorative flags.
+function optionText(children: React.ReactNode): string {
+  return Children.toArray(children).map(child => isValidElement<{children?: React.ReactNode}>(child)
+    ? optionText(child.props.children) : typeof child === 'string' || typeof child === 'number' ? String(child) : '').join('');
+}
+type SelectChildren = { children: React.ReactNode };
+type TestOption = SelectChildren & { value: string };
+type TestSelect = TestOption & { onValueChange: (value: string) => void };
 vi.mock('@/components/ui/select', () => ({
-  Select: ({ value, onValueChange, children }: any) => <select value={value} onChange={event => onValueChange(event.target.value)}>{children}</select>,
-  SelectContent: ({ children }: any) => <>{children}</>, SelectItem: ({ value, children }: any) => <option value={value}>{children}</option>,
-  SelectGroup: ({ children }: any) => <>{children}</>, SelectLabel: () => null, SelectTrigger: () => null, SelectValue: () => null,
+  Select: ({ value, onValueChange, children }: TestSelect) => <select value={value} onChange={event => onValueChange(event.target.value)}>{children}</select>,
+  SelectContent: ({ children }: SelectChildren) => <>{children}</>, SelectItem: ({ value, children }: TestOption) => <option value={value}>{optionText(children)}</option>,
+  SelectGroup: ({ children }: SelectChildren) => <>{children}</>, SelectLabel: () => null, SelectTrigger: () => null, SelectValue: () => null,
 }));
 
 import * as E from '@/lib/soccerCareerEngine';
 import { adjustClubsForYear } from '@/lib/careerEras';
-import { isSoccerCareerSave, parseSoccerCareerSave, serializeSoccerCareerSave } from '@/lib/soccerCareerSave';
+import { isSoccerCareerSave, parseSoccerCareerSave, serializeSoccerCareerSave, SOCCER_CAREER_SAVE_VERSION } from '@/lib/soccerCareerSave';
 import { FLAG_CODES } from '@/components/FlagImg';
 import { groupByConfederation } from '@/lib/confederationGroups';
 import SoccerCareer from '@/pages/SoccerCareer';
@@ -59,11 +68,14 @@ const KEY = 'soccerCareerSave', OTHER = 'segunda-creation-unrelated';
 type Draw = { value: number; sites: string[] };
 let draws: Draw[] = [];
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
-function retain(value: unknown) {
+// Only the optional report combines the two independent career starts.
+const report: Record<string, unknown> = {};
+function retain(part: Record<string, unknown>) {
   if (!process.env.SEGUNDA_EVIDENCE_DIR) return;
+  Object.assign(report, part);
   mkdirSync(process.env.SEGUNDA_EVIDENCE_DIR, { recursive: true });
   writeFileSync(join(process.env.SEGUNDA_EVIDENCE_DIR, 'creation-ui.json'),
-    JSON.stringify({ importDraws: importRng.values, value }, null, 2) + '\n');
+    JSON.stringify({ importDraws: importRng.values, value: report }, null, 2) + '\n');
 }
 const mount = () => render(<HelmetProvider><MemoryRouter><SoccerCareer /></MemoryRouter></HelmetProvider>);
 function options(select: HTMLSelectElement) {
@@ -116,7 +128,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllTimers(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('Soccer Career Segunda creation bridge', () => {
-  it('exposes Andorra and 2026 while retaining 2025 and starts at the shown FC Andorra academy', () => {
+  it('exposes Andorra and 2026 while retaining the 2025 academy and save', () => {
     const init = vi.spyOn(E, 'initCareer');
     const legacy = openForm('Segunda Old UI', 'Spain', '2025');
     const nationalityOptions = options(legacy.selects[0]), eraOptions = options(legacy.selects[2]);
@@ -138,15 +150,18 @@ describe('Soccer Career Segunda creation bridge', () => {
     expect(observation.hasAndorra && observation.has2026 && observation.has2025,
       'SC_SEGUNDA_CREATION_REACHABLE: the actual nationality and era controls must expose Andorra and 2026 while retaining 2025').toBe(true);
     expect(eraOptions.find(row => row.value === '2026')!.text).toBe('Current era (2026 start)');
+  });
 
-    cleanup(); localStorage.clear(); localStorage.setItem(OTHER, 'untouched'); init.mockClear(); draws = [];
+  it('starts at the shown FC Andorra academy in 2026 and preserves both save encodings', () => {
+    const init = vi.spyOn(E, 'initCareer');
+    // Keep the original second roll's saved-at clock.
+    vi.advanceTimersByTime(1200);
     const current = openForm('Segunda Current UI', 'Andorra', '2026');
     const shown = placement(current.view), before = { placement: shown, storage: storage(), html: current.view.container.innerHTML };
     fireEvent.click(current.view.getByRole('button', { name: /Begin Career/ }));
     const accepted = readSaved(), after = { saved: clone(accepted), initArgs: clone(init.mock.calls[0] ?? null), storage: storage(),
       html: current.view.container.innerHTML, draws: clone(draws) };
-    observation.current2026 = { before, after };
-    retain(observation);
+    retain({ current2026: { before, after } });
     expect(shown?.name, 'SC_SEGUNDA_CREATION_REACHABLE:2026 Andorran placement').toBe('FC Andorra');
     expect(accepted.valid).toBe(true);
     const state = accepted.parsed as E.CareerState;
@@ -159,7 +174,14 @@ describe('Soccer Career Segunda creation bridge', () => {
       currentClub: 'FC Andorra Youth', currentClubCountry: 'Andorra', currentClubTier: 4, currentLeague: 'Segunda Division',
       currentClubColor: '#1b458f' });
     expect(state.seasons).toHaveLength(1); expect(state.seasons[0]).toMatchObject({ year: 2026, club: 'FC Andorra Youth', clubCountry: 'Andorra', type: 'youth' });
-    expect(serializeSoccerCareerSave(state)).toBe(accepted.raw);
+    // The page writes v1. Parsing removes that header, so request the
+    // same encoding when comparing the stored bytes. Check v0 separately.
+    expect(SOCCER_CAREER_SAVE_VERSION).toBe(1);
+    expect(serializeSoccerCareerSave(state, SOCCER_CAREER_SAVE_VERSION)).toBe(accepted.raw);
+    expect(accepted.raw).toBe(JSON.stringify({ ...state, saveVersion: 1 }));
+    const untagged = JSON.stringify(state);
+    expect(serializeSoccerCareerSave(state)).toBe(untagged);
+    expect(parseSoccerCareerSave(untagged)).toStrictEqual(state);
     expect(current.view.queryByText('Create Your Player')).toBeNull();
     expect(localStorage.getItem(OTHER)).toBe('untouched');
     expect(FLAG_CODES.Andorra).toBe('ad');

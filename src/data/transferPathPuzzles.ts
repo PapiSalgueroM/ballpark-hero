@@ -160,10 +160,10 @@ const transferPathPuzzles: TransferPathPuzzle[] = [
   },
   {
     id: 'tp-19', playerA: 'Yaya Touré', playerB: 'Lamine Yamal', minSteps: 2,
-    oneOptimalPath: ['Yaya Touré', 'Gerard Piqué', 'Lamine Yamal'],
+    oneOptimalPath: ['Yaya Touré', 'Sergio Busquets', 'Lamine Yamal'],
     hint: 'One middle man does it. He was at Barcelona with Yaya Touré and, in another season, at Barcelona with Lamine Yamal.',
     active: null,
-    europe: { minSteps: 2, oneOptimalPath: ['Yaya Touré', 'Gerard Piqué', 'Lamine Yamal'], hint: 'One middle man does it. He was at Barcelona with Yaya Touré and, in another season, at Barcelona with Lamine Yamal.' },
+    europe: { minSteps: 2, oneOptimalPath: ['Yaya Touré', 'Sergio Busquets', 'Lamine Yamal'], hint: 'One middle man does it. He was at Barcelona with Yaya Touré and, in another season, at Barcelona with Lamine Yamal.' },
   },
   {
     id: 'tp-20', playerA: 'Franck Ribéry', playerB: 'Harry Kane', minSteps: 2,

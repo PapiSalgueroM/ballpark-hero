@@ -19,6 +19,7 @@ export default function SoccerCareerProgramme({ career, onChange, onClose }: {
   const [mode, setMode] = useState<Mode>("help");
   const [selected, setSelected] = useState<ProgrammeId | null>(null);
   const opener = useRef<HTMLElement | null>(document.activeElement as HTMLElement);
+  const openingY = useRef(window.scrollY);
   const heading = useRef<HTMLHeadingElement>(null);
   const help = useRef<HTMLButtonElement>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -71,7 +72,13 @@ export default function SoccerCareerProgramme({ career, onChange, onClose }: {
     <DialogContent data-soccer-programme data-programme-mode={mode}
       className="flex max-h-[88dvh] w-[calc(100%-1.5rem)] max-w-md flex-col gap-0 overflow-hidden rounded-2xl p-0 [&>button]:hidden"
       onOpenAutoFocus={event => { event.preventDefault(); heading.current?.focus({ preventScroll: true }); }}
-      onCloseAutoFocus={event => { event.preventDefault(); opener.current?.focus({ preventScroll: true }); }}>
+      onCloseAutoFocus={event => {
+        event.preventDefault();
+        if (!opener.current?.isConnected) return;
+        opener.current.focus({ preventScroll: true });
+        // An offer update behind the dialog can move the page's scroll anchor.
+        if (window.scrollY !== openingY.current) window.scrollTo({ top: openingY.current, behavior: "instant" });
+      }}>
       <div className="shrink-0 border-b border-border px-3 pb-3 pt-2">
         <div className="flex items-center justify-between gap-2">
           {mode === "detail" ? <button type="button" data-programme-back className={control} onClick={showList}>Back to plans</button>

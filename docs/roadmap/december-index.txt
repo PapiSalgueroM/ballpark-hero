@@ -1,0 +1,1802 @@
+164	## 1. PRODUCT VISION AND NON-NEGOTIABLE PRINCIPLES
+213	## 2. SCOPE, MODES, AUDIENCES, AND PRODUCT BOUNDARIES
+269	## 3. EXISTING SOCCER PRODUCT: PRESERVATION AND REUSE STRATEGY
+334	## 4. ARCHITECTURE: SHARED ENGINE PLUS SPORT-SPECIFIC ADAPTERS
+424	## 5. UNIVERSAL SIMULATION LOOP AND TIME SYSTEM
+483	## 6. DATA MODEL AND PERSISTENCE REQUIREMENTS
+591	## 7. PLAYER IDENTITY, ATTRIBUTES, ARCHETYPES, AND RATINGS
+649	## 8. PLAYER POTENTIAL, DEVELOPMENT, AGING, AND REGRESSION
+695	## 9. TRAINING, HEALTH, INJURIES, RECOVERY, AND FATIGUE
+744	## 10. MATCH AND COMPETITION SIMULATION FRAMEWORK
+796	## 11. PLAYER CAREER MODE: COMPLETE LIFE CYCLE
+858	## 12. MANAGER, COACH, GENERAL MANAGER, OWNER, AND EXECUTIVE MODES
+902	## 13. ROSTERS, DEPTH CHARTS, LINEUPS, TACTICS, AND TEAM CHEMISTRY
+924	## 14. SCOUTING, RECRUITING, DRAFTS, TRANSFERS, TRADES, AND FREE AGENCY
+958	## 15. CONTRACTS, SALARY SYSTEMS, BUDGETS, AND BUSINESS OPERATIONS
+998	## 16. AI WORLD: PLAYERS, TEAMS, STAFF, AGENTS, AND DECISION-MAKING
+1053	## 17. LIFE SIMULATION, RELATIONSHIPS, REPUTATION, AND OFF-FIELD CHOICES
+1085	## 18. NEWS, MEDIA, NARRATIVE, INBOX, AND DYNAMIC EVENTS
+1123	## 19. SPORT MODULE: SOCCER
+1161	## 20. SPORT MODULE: AMERICAN FOOTBALL / NFL / MADDEN-STYLE
+1209	## 21. SPORT MODULE: COLLEGE FOOTBALL
+1247	## 22. SPORT MODULE: BASKETBALL / NBA / 2K-STYLE
+1283	## 23. SPORT MODULE: BASEBALL / MLB-STYLE
+1323	## 24. SPORT MODULE: ICE HOCKEY / NHL-STYLE
+1355	## 25. BITLIFE-INSPIRED LIFE AND NON-SPORTS CAREERS
+1387	## 26. USER EXPERIENCE, NAVIGATION, DASHBOARDS, AND SIMULATION CONTROLS
+1433	## 27. CUSTOM WORLDS, COMMISSIONER TOOLS, MULTIPLAYER, AND SHARING
+1455	## 28. QUALITY, TESTING, BALANCING, ANALYTICS, AND RELEASE GATES
+1504	## 29. SECURITY, PRIVACY, LICENSING, AND RESPONSIBLE DATA USE
+1526	## 30. DEVELOPMENT ROADMAP AND PRIORITIZATION
+1586	## 31. REQUIRED DELIVERABLES AND CODING-AGENT WORK PROTOCOL
+1646	## 32. MASTER INSTRUCTION PROMPT FOR THE CODING AGENT
+1670	## 33. REUSABLE IMPLEMENTATION-TICKET TEMPLATE
+1734	## 34. ACCEPTANCE CRITERIA AND DEFINITION OF DONE
+1804	## 35. GLOSSARY AND DESIGN DECISIONS LOG
+2023	**Resume**
+2025	- D01.1 · Open the exact save and pending decision
+2026	- D01.2 · Preview opponent and in-world date
+2027	- D01.3 · Choose another slot
+2028	- D01.4 · Recover the previous checkpoint
+2029	- D01.5 · See last session changes
+2031	**Find a game**
+2033	- D02.1 · Search by nickname or sport
+2034	- D02.2 · Filter by available time
+2035	- D02.3 · Filter solo or local group
+2036	- D02.4 · Pin favorites
+2037	- D02.5 · Hide completed daily challenges
+2038	- D02.6 · Randomize among unplayed games
+2040	**New world**
+2042	- D03.1 · Pick era and rules edition
+2043	- D03.2 · Choose club or accept a job offer
+2044	- D03.3 · Preview difficulty and board demands
+2045	- D03.4 · Select simulated leagues
+2046	- D03.5 · Name the save
+2047	- D03.6 · Copy the world seed
+2049	**Control depth**
+2051	- D04.1 · Choose player or front office
+2052	- D04.2 · Delegate routine tasks
+2053	- D04.3 · Set stop conditions
+2054	- D04.4 · Choose text or visual recap
+2055	- D04.5 · Toggle hidden scouting
+2056	- D04.6 · Change units and date format
+2060	**Quick actions**
+2062	- D05.1 · Pin next match
+2063	- D05.2 · Jump to deadline
+2064	- D05.3 · Switch competition
+2065	- D05.4 · Open recent players
+2066	- D05.5 · Return to prior filter and scroll
+2067	- D05.6 · Search historical records
+2069	**Inbox**
+2071	- D06.1 · Group by storyline
+2072	- D06.2 · Sort by expiry
+2073	- D06.3 · Snooze until next decision
+2074	- D06.4 · Compare replies and costs
+2075	- D06.5 · Delegate categories
+2076	- D06.6 · Read past promises
+2078	**Tables**
+2080	- D07.1 · Pin player names
+2081	- D07.2 · Sort by two fields
+2082	- D07.3 · Switch totals to rates
+2083	- D07.4 · Set minimum sample
+2084	- D07.5 · Save a custom view
+2085	- D07.6 · Compare selected rows
+2087	**Calendar**
+2089	- D08.1 · View week or month
+2090	- D08.2 · Inspect travel load
+2091	- D08.3 · Reserve rest days
+2092	- D08.4 · Jump to transfer window
+2093	- D08.5 · Sim to selected event
+2094	- D08.6 · Cancel a queued advance
+2098	**Origins**
+2100	- D09.1 · Start as academy prospect
+2101	- D09.2 · Accept a walk-on trial
+2102	- D09.3 · Play a late bloomer
+2103	- D09.4 · Rebuild after injury
+2104	- D09.5 · Inherit a veteran season
+2105	- D09.6 · Randomize a balanced background
+2107	**Builder**
+2109	- D10.1 · Set position and secondary role
+2110	- D10.2 · Adjust body tradeoffs
+2111	- D10.3 · Choose preferred side
+2112	- D10.4 · Preview attribute ceilings
+2113	- D10.5 · Test a sample possession
+2114	- D10.6 · Save multiple builds
+2116	**Identity**
+2118	- D11.1 · Record name pronunciation text
+2119	- D11.2 · Pick number preferences
+2120	- D11.3 · Select original celebration
+2121	- D11.4 · Choose equipment colors
+2122	- D11.5 · Set hometown ties
+2123	- D11.6 · Track number changes by club
+2127	**Profile**
+2129	- D12.1 · Inspect base skills
+2130	- D12.2 · Open role-specific overall
+2131	- D12.3 · Compare percentile by league
+2132	- D12.4 · Trace weekly changes
+2133	- D12.5 · Separate current fitness
+2134	- D12.6 · View scouting confidence
+2136	**Behavior**
+2138	- D13.1 · Inspect shot selection
+2139	- D13.2 · Change passing risk instructions
+2140	- D13.3 · Review pressing frequency
+2141	- D13.4 · Track weak-side use
+2142	- D13.5 · Compare tendency with success rate
+2143	- D13.6 · Watch role familiarity change
+2145	**Projection**
+2147	- D14.1 · See floor and upside ranges
+2148	- D14.2 · Compare two development plans
+2149	- D14.3 · Review age curve
+2150	- D14.4 · Track injury setbacks
+2151	- D14.5 · See scout disagreements
+2152	- D14.6 · Request second opinion
+2156	**Skill trees**
+2158	- D15.1 · Preview prerequisites
+2159	- D15.2 · Queue next node
+2160	- D15.3 · Compare mutually exclusive paths
+2161	- D15.4 · Test a build before committing
+2162	- D15.5 · Refund within stated rules
+2163	- D15.6 · Inspect activation history
+2165	**Traits**
+2167	- D16.1 · Earn through qualifying plays
+2168	- D16.2 · Equip a limited active set
+2169	- D16.3 · Review conflicting traits
+2170	- D16.4 · Inspect cooldown
+2171	- D16.5 · See counters
+2172	- D16.6 · Review why a trait failed
+2174	**Training**
+2176	- D17.1 · Split weekly time
+2177	- D17.2 · Choose individual drill
+2178	- D17.3 · Pair with a mentor
+2179	- D17.4 · Switch tactical system
+2180	- D17.5 · Retrain position
+2181	- D17.6 · Schedule lighter return sessions
+2183	**Health**
+2185	- D18.1 · Inspect body-region fatigue
+2186	- D18.2 · Request assessment
+2187	- D18.3 · Choose recovery plan
+2188	- D18.4 · Set minutes limit
+2189	- D18.5 · Review recurrence risk
+2190	- D18.6 · Delay return without losing the decision
+2194	**Playing time**
+2196	- D19.1 · Ask for coach feedback
+2197	- D19.2 · Challenge for a starting spot
+2198	- D19.3 · Negotiate rotation role
+2199	- D19.4 · Request a loan
+2200	- D19.5 · Contest omission privately
+2201	- D19.6 · Track trust by coach
+2203	**Agent**
+2205	- D20.1 · Set preferred destinations
+2206	- D20.2 · Exclude rival clubs
+2207	- D20.3 · Choose salary or minutes priority
+2208	- D20.4 · Seek competing bids
+2209	- D20.5 · Change representative
+2210	- D20.6 · Review commission
+2212	**National team**
+2214	- D21.1 · Check eligibility
+2215	- D21.2 · Track selection bubble
+2216	- D21.3 · Accept a call-up
+2217	- D21.4 · Manage club conflict
+2218	- D21.5 · Review tournament squad
+2219	- D21.6 · Retire from international play
+2221	**Legacy**
+2223	- D22.1 · Compare award races
+2224	- D22.2 · Inspect voting rationale
+2225	- D22.3 · Track records within reach
+2226	- D22.4 · Save career highlights
+2227	- D22.5 · Retire into coaching
+2228	- D22.6 · Face a former teammate
+2232	**Squad**
+2234	- D23.1 · Drag any athlete into a tactical slot
+2235	- D23.2 · Use tap-to-swap
+2236	- D23.3 · Preview out-of-position cost
+2237	- D23.4 · Save alternate lineups
+2238	- D23.5 · Auto-fill unlocked slots
+2239	- D23.6 · Assign captain hierarchy
+2241	**Tactics**
+2243	- D24.1 · Choose buildup shape
+2244	- D24.2 · Adjust defensive line
+2245	- D24.3 · Set pressing triggers
+2246	- D24.4 · Assign marking
+2247	- D24.5 · Edit set-piece roles
+2248	- D24.6 · Save plans for leads and deficits
+2250	**Coaching**
+2252	- D25.1 · Scout opponent tendencies
+2253	- D25.2 · Allocate practice reps
+2254	- D25.3 · Install situational plays
+2255	- D25.4 · Assign assistants
+2256	- D25.5 · Unlock coaching specialties
+2257	- D25.6 · Review matchup results
+2259	**Staff**
+2261	- D26.1 · Interview candidates
+2262	- D26.2 · Compare tactical fit
+2263	- D26.3 · Negotiate staff budget
+2264	- D26.4 · Promote internally
+2265	- D26.5 · Replace poached assistants
+2266	- D26.6 · Track staff development
+2268	**Board**
+2270	- D27.1 · Negotiate season objectives
+2271	- D27.2 · Explain a missed goal
+2272	- D27.3 · Request extra funding
+2273	- D27.4 · Review job security
+2274	- D27.5 · Interview elsewhere
+2275	- D27.6 · Continue after dismissal
+2277	**Owner**
+2279	- D28.1 · Set ticket tiers
+2280	- D28.2 · Expand venue capacity
+2281	- D28.3 · Fund academy facilities
+2282	- D28.4 · Select sponsor terms
+2283	- D28.5 · Review operating cash
+2284	- D28.6 · Appoint a general manager
+2288	**Discovery**
+2290	- D29.1 · Assign regions
+2291	- D29.2 · Filter role requirements
+2292	- D29.3 · Set scouting hours
+2293	- D29.4 · Follow a prospect
+2294	- D29.5 · Watch recent performances
+2295	- D29.6 · Track report age
+2297	**Draft board**
+2299	- D30.1 · Rank by tier
+2300	- D30.2 · Flag medical uncertainty
+2301	- D30.3 · Compare combine with film
+2302	- D30.4 · Run mock draft
+2303	- D30.5 · Estimate availability
+2304	- D30.6 · Queue fallback picks
+2306	**Draft night**
+2308	- D31.1 · Trade up or down
+2309	- D31.2 · Shop current pick
+2310	- D31.3 · Pause on target selection
+2311	- D31.4 · Select best fit
+2312	- D31.5 · Delegate later rounds
+2313	- D31.6 · Review class after three seasons
+2317	**Trade finder**
+2319	- D32.1 · Shop a player or package
+2320	- D32.2 · Ask what a target costs
+2321	- D32.3 · Lock protected assets
+2322	- D32.4 · Require a position back
+2323	- D32.5 · Compare legal packages
+2324	- D32.6 · Save a search alert
+2326	**Trade desk**
+2328	- D33.1 · Include eligible bench players
+2329	- D33.2 · Include picks where permitted
+2330	- D33.3 · Route a third team
+2331	- D33.4 · Set protections
+2332	- D33.5 · Request a counter
+2333	- D33.6 · Withdraw before acceptance
+2335	**Transfer desk**
+2337	- D34.1 · Enquire about price
+2338	- D34.2 · Offer cash plus a player
+2339	- D34.3 · Schedule installments
+2340	- D34.4 · Set sell-on share
+2341	- D34.5 · Add performance bonuses
+2342	- D34.6 · Negotiate personal terms
+2344	**Loans**
+2346	- D35.1 · Split wages
+2347	- D35.2 · Promise playing time
+2348	- D35.3 · Set recall window
+2349	- D35.4 · Offer purchase option
+2350	- D35.5 · Agree mandatory purchase trigger
+2351	- D35.6 · Review usage at parent club
+2353	**Free agency**
+2355	- D36.1 · Invite a trialist
+2356	- D36.2 · Pitch roster role
+2357	- D36.3 · Schedule visits
+2358	- D36.4 · Bid against rivals
+2359	- D36.5 · Set walk-away price
+2360	- D36.6 · Track unsigned veterans
+2362	**Contracts**
+2364	- D37.1 · Offer option years
+2365	- D37.2 · Set guarantees
+2366	- D37.3 · Negotiate release clause
+2367	- D37.4 · Request movement consent
+2368	- D37.5 · Review projected cap
+2369	- D37.6 · Extend before expiry
+2371	**Roster compliance**
+2373	- D38.1 · Inspect illegal roster reason
+2374	- D38.2 · Compare cut consequences
+2375	- D38.3 · Process waivers
+2376	- D38.4 · Assign reserve status
+2377	- D38.5 · Replace injured player
+2378	- D38.6 · Recheck deadline eligibility
+2382	**Pregame**
+2384	- D39.1 · Preview rival history
+2385	- D39.2 · Check weather
+2386	- D39.3 · Compare projected starters
+2387	- D39.4 · Highlight key duel
+2388	- D39.5 · Choose risk appetite
+2389	- D39.6 · Select simulation speed
+2391	**Live play**
+2393	- D40.1 · Pause on any event
+2394	- D40.2 · Queue substitutions
+2395	- D40.3 · Adjust tempo
+2396	- D40.4 · Change shape
+2397	- D40.5 · Inspect live stats
+2398	- D40.6 · Jump to next key moment
+2400	**Clutch moments**
+2402	- D41.1 · Choose a penalty taker
+2403	- D41.2 · Call timeout
+2404	- D41.3 · Challenge a decision where legal
+2405	- D41.4 · Pull a goalie
+2406	- D41.5 · Go for two
+2407	- D41.6 · Take a last shot
+2409	**Recap**
+2411	- D42.1 · Replay event sequence
+2412	- D42.2 · Compare expected and actual outcomes
+2413	- D42.3 · Open scoring breakdown
+2414	- D42.4 · Inspect substitutions
+2415	- D42.5 · Read coach notes
+2416	- D42.6 · Bookmark turning points
+2420	**League center**
+2422	- D43.1 · Sort standings
+2423	- D43.2 · Explain tiebreakers
+2424	- D43.3 · Follow playoff picture
+2425	- D43.4 · Inspect relegation risk
+2426	- D43.5 · Preview qualification paths
+2427	- D43.6 · Watch out-of-town scores
+2429	**History**
+2431	- D44.1 · Review winners across leagues
+2432	- D44.2 · Trace a draft class
+2433	- D44.3 · Open trade transaction tree
+2434	- D44.4 · Compare franchise eras
+2435	- D44.5 · Inspect retired numbers
+2436	- D44.6 · Find previous head-to-head games
+2438	**News**
+2440	- D45.1 · Follow selected teams
+2441	- D45.2 · Mute rumor categories
+2442	- D45.3 · Inspect original event
+2443	- D45.4 · Read correction after deal collapses
+2444	- D45.5 · Track a rivalry
+2445	- D45.6 · Read local and national reactions
+2447	**Offseason**
+2449	- D46.1 · Review awards before rollover
+2450	- D46.2 · Vote on eligible rules
+2451	- D46.3 · Inspect retirements
+2452	- D46.4 · Follow coaching vacancies
+2453	- D46.5 · Review expiring deals
+2454	- D46.6 · Confirm next-season entry
+2458	**Club pyramid**
+2460	- D47.1 · Run youth intake
+2461	- D47.2 · Promote an academy player
+2462	- D47.3 · Register competition squads
+2463	- D47.4 · Manage fixture congestion
+2464	- D47.5 · Qualify through cup routes
+2465	- D47.6 · Survive promotion on a tight budget
+2467	**Touchline**
+2469	- D48.1 · Invert a fullback
+2470	- D48.2 · Choose a target for crosses
+2471	- D48.3 · Assign penalty order
+2472	- D48.4 · Change pressing after a red card
+2473	- D48.5 · Review shot map
+2474	- D48.6 · Compare goals and assists by competition
+2478	**Rotation**
+2480	- D49.1 · Allocate minutes by quarter
+2481	- D49.2 · Stagger stars
+2482	- D49.3 · Choose closing five
+2483	- D49.4 · Set switch coverage
+2484	- D49.5 · Assign shot priorities
+2485	- D49.6 · Review five-player net ratings
+2487	**Front office**
+2489	- D50.1 · Inspect salary matching
+2490	- D50.2 · Forecast tax cost
+2491	- D50.3 · Use permitted exceptions
+2492	- D50.4 · Protect a future pick
+2493	- D50.5 · Choose option decisions
+2494	- D50.6 · Track draft lottery odds
+2498	**Roster**
+2500	- D51.1 · Build special teams depth
+2501	- D51.2 · Choose practice squad
+2502	- D51.3 · Review bonus allocation
+2503	- D51.4 · Restructure eligible deals
+2504	- D51.5 · Project dead money
+2505	- D51.6 · Compare positional spending
+2507	**Sideline**
+2509	- D52.1 · Script opening drive
+2510	- D52.2 · Select personnel
+2511	- D52.3 · Adjust protection
+2512	- D52.4 · Set fourth-down approach
+2513	- D52.5 · Manage two-minute clock
+2514	- D52.6 · Review yards by coverage
+2518	**Recruiting**
+2520	- D53.1 · Build regional pipelines
+2521	- D53.2 · Allocate contact hours
+2522	- D53.3 · Discover dealbreakers
+2523	- D53.4 · Pair complementary visits
+2524	- D53.5 · Offer scholarships
+2525	- D53.6 · Monitor a commitment flip
+2527	**Campus**
+2529	- D54.1 · Balance study and training
+2530	- D54.2 · Check eligibility
+2531	- D54.3 · Track redshirt appearances
+2532	- D54.4 · Discuss transfer interest
+2533	- D54.5 · Recruit from the portal
+2534	- D54.6 · Follow graduates into a draft world
+2538	**Farm system**
+2540	- D55.1 · Assign minor league level
+2541	- D55.2 · Track service time
+2542	- D55.3 · Review option eligibility
+2543	- D55.4 · Promote a prospect
+2544	- D55.5 · Manage arbitration cases
+2545	- D55.6 · Compare platoon splits
+2547	**Dugout**
+2549	- D56.1 · Set rotation order
+2550	- D56.2 · Manage bullpen rest
+2551	- D56.3 · Choose pinch hitter
+2552	- D56.4 · Call a steal
+2553	- D56.5 · Shift coverage within rules
+2554	- D56.6 · Inspect pitch locations
+2558	**Ice time**
+2560	- D57.1 · Set forward lines
+2561	- D57.2 · Pair defenders
+2562	- D57.3 · Build power-play units
+2563	- D57.4 · Rotate goalies
+2564	- D57.5 · Manage shift duration
+2565	- D57.6 · Review shot quality
+2567	**Personnel**
+2569	- D58.1 · Track waiver exposure
+2570	- D58.2 · Negotiate no-trade list
+2571	- D58.3 · Seek clause waiver
+2572	- D58.4 · Retain salary if permitted
+2573	- D58.5 · Develop affiliate prospects
+2574	- D58.6 · Inspect deadline rentals
+2578	**List management**
+2580	- D59.1 · Track draft points by rules edition
+2581	- D59.2 · Prepare matching bids
+2582	- D59.3 · Trade picks
+2583	- D59.4 · Balance tall and small roles
+2584	- D59.5 · Plan interchange rotations
+2585	- D59.6 · Review inside-50 efficiency
+2589	**NRL**
+2591	- D60.1 · Set spine combinations
+2592	- D60.2 · Plan interchange bench
+2593	- D60.3 · Manage tackle-set exits
+2594	- D60.4 · Choose last-tackle kick
+2595	- D60.5 · Audit cap commitments
+2596	- D60.6 · Compare meters after contact
+2600	**Match plan**
+2602	- D61.1 · Choose scrum or lineout priorities
+2603	- D61.2 · Assign goal kicker
+2604	- D61.3 · Manage front-row cover
+2605	- D61.4 · Select territory strategy
+2606	- D61.5 · Monitor temporary dismissals
+2607	- D61.6 · Review breakdown penalties
+2611	**Team principal**
+2613	- D62.1 · Sign driver pairing
+2614	- D62.2 · Schedule upgrades
+2615	- D62.3 · Allocate research budget
+2616	- D62.4 · Call pit strategy
+2617	- D62.5 · Issue team orders
+2618	- D62.6 · Respond to safety car
+2622	**Fight camp**
+2624	- D63.1 · Accept short-notice bout
+2625	- D63.2 · Allocate sparring time
+2626	- D63.3 · Study opponent stance
+2627	- D63.4 · Learn counter move
+2628	- D63.5 · Manage career wear
+2629	- D63.6 · Negotiate title opportunity
+2633	**Tour**
+2635	- D64.1 · Choose tournaments
+2636	- D64.2 · Build shot repertoire
+2637	- D64.3 · Read wind and lie
+2638	- D64.4 · Select safe landing zone
+2639	- D64.5 · Track cut line
+2640	- D64.6 · Review strokes gained
+2644	**Weekly plans**
+2646	- D65.1 · Visit family
+2647	- D65.2 · Make time for a teammate
+2648	- D65.3 · Study for qualifications
+2649	- D65.4 · Attend sponsor shoot
+2650	- D65.5 · Rest at home
+2651	- D65.6 · Decline an invitation
+2653	**Relationships**
+2655	- D66.1 · Remember a promise
+2656	- D66.2 · Resolve teammate dispute
+2657	- D66.3 · Mentor a rookie
+2658	- D66.4 · Reconcile with former coach
+2659	- D66.5 · Discuss relocation
+2660	- D66.6 · Maintain friendships after trade
+2662	**Reputation**
+2664	- D67.1 · Answer a difficult question
+2665	- D67.2 · Challenge a false rumor
+2666	- D67.3 · Credit a teammate
+2667	- D67.4 · Accept a local partnership
+2668	- D67.5 · Organize community event
+2669	- D67.6 · Review stakeholder reactions
+2671	**Personal finances**
+2673	- D68.1 · Inspect take-home game income
+2674	- D68.2 · Compare housing costs
+2675	- D68.3 · Lease training space
+2676	- D68.4 · Budget for travel
+2677	- D68.5 · Fund a scholarship
+2678	- D68.6 · Set a retirement reserve
+2680	**City activities**
+2682	- D69.1 · Visit gym
+2683	- D69.2 · Play pickup at local court
+2684	- D69.3 · Meet an agent at café
+2685	- D69.4 · Attend alumni night
+2686	- D69.5 · Host youth clinic
+2687	- D69.6 · Unlock a neighborhood event
+2689	**Businesses**
+2691	- D70.1 · Scout locations
+2692	- D70.2 · Start training academy
+2693	- D70.3 · Hire operator
+2694	- D70.4 · Set program fees
+2695	- D70.5 · Respond to weak demand
+2696	- D70.6 · Sell or hand over operations
+2698	**After sport**
+2700	- D71.1 · Earn coaching credentials
+2701	- D71.2 · Become analyst
+2702	- D71.3 · Represent prospects
+2703	- D71.4 · Run a club
+2704	- D71.5 · Pursue unrelated career
+2705	- D71.6 · Continue with a fictional successor
+2709	**Perfect Season**
+2711	- D72.1 · Choose era pool
+2712	- D72.2 · Lock formation
+2713	- D72.3 · Roll a team
+2714	- D72.4 · Spend a scarce reroll
+2715	- D72.5 · Bank a wildcard
+2716	- D72.6 · Sim schedule and find first loss
+2718	**Bingo**
+2720	- D73.1 · Inspect criterion definition
+2721	- D73.2 · Search aliases
+2722	- D73.3 · Preview eligibility
+2723	- D73.4 · Challenge disputed cell
+2724	- D73.5 · Reveal supporting season
+2725	- D73.6 · Retry with same board
+2727	**Timed trivia**
+2729	- D74.1 · Select league mix
+2730	- D74.2 · Start on first input
+2731	- D74.3 · Accept alternate spellings
+2732	- D74.4 · Chain rare answers
+2733	- D74.5 · Review missed answers
+2734	- D74.6 · Race a personal best
+2736	**Blind ranking**
+2738	- D75.1 · Select category
+2739	- D75.2 · Lock a slot before reveal
+2740	- D75.3 · Use one optional swap
+2741	- D75.4 · Compare final order
+2742	- D75.5 · Review ranking metric
+2743	- D75.6 · Share spoiler-free result
+2745	**Draft duel**
+2747	- D76.1 · Choose snake order
+2748	- D76.2 · Ban a category
+2749	- D76.3 · Steal with preset limits
+2750	- D76.4 · Hide local opponent picks
+2751	- D76.5 · Sim head-to-head
+2752	- D76.6 · Rematch with sides reversed
+2754	**Daily and endless**
+2756	- D77.1 · Play dated seed
+2757	- D77.2 · Practice archived rounds
+2758	- D77.3 · Select endless difficulty
+2759	- D77.4 · Take an untimed run
+2760	- D77.5 · Resume interrupted round
+2761	- D77.6 · View personal streak calendar
+2765	**Cross-mode**
+2767	- D78.1 · Turn a lineup into exhibition
+2768	- D78.2 · Import a career athlete into sandbox
+2769	- D78.3 · Replay historic save moment
+2770	- D78.4 · Take over a struggling AI club in a copy
+2771	- D78.5 · Play trivia about own save
+2772	- D78.6 · Follow a graduate into pro career
+2774	**Collection**
+2776	- D79.1 · Earn club pennants
+2777	- D79.2 · Display rare feats
+2778	- D79.3 · Collect position mastery stamps
+2779	- D79.4 · Pin favorite season
+2780	- D79.5 · Unlock original themes
+2781	- D79.6 · Review missing achievements
+2783	**Challenges**
+2785	- D80.1 · Create budget rebuild
+2786	- D80.2 · Try academy-only season
+2787	- D80.3 · Escape last-place scenario
+2788	- D80.4 · Set one-club career
+2789	- D80.5 · Share rules and seed
+2790	- D80.6 · Compare equal-settings results
+2792	**Commissioner**
+2794	- D81.1 · Create fictional league
+2795	- D81.2 · Choose schedule format
+2796	- D81.3 · Edit draft order
+2797	- D81.4 · Expand league
+2798	- D81.5 · Realign divisions
+2799	- D81.6 · Validate custom playoffs
+2801	**Friends**
+2803	- D82.1 · Invite private league
+2804	- D82.2 · Set advance deadline
+2805	- D82.3 · Assign commissioner permissions
+2806	- D82.4 · Mark ready
+2807	- D82.5 · Delegate absence
+2808	- D82.6 · Review transaction log
+2812	**Controls**
+2814	- D83.1 · Remap shortcuts
+2815	- D83.2 · Toggle sound separately
+2816	- D83.3 · Reduce motion
+2817	- D83.4 · Use high contrast
+2818	- D83.5 · Scale text
+2819	- D83.6 · Replace drag with menu
+2821	**Saves**
+2823	- D84.1 · Name a branch
+2824	- D84.2 · Export supported save
+2825	- D84.3 · Preview import compatibility
+2826	- D84.4 · Restore last valid state
+2827	- D84.5 · Resolve device conflict
+2828	- D84.6 · Inspect last successful save
+2838	### X001 · First visit
+2840	- X001.1 · Skip intro
+2841	- X001.2 · Try a guest save
+2842	- X001.3 · Choose theme
+2843	- X001.4 · Set favorite sports
+2844	- X001.5 · Preview difficulty examples
+2845	- X001.6 · Choose guided setup
+2846	- X001.7 · Resume an interrupted tutorial
+2847	- X001.8 · Replay one lesson
+2849	**Check** — Skipping preserves defaults and leaves help accessible.
+2851	### X002 · Discover
+2853	- X002.1 · Search abbreviations
+2854	- X002.2 · Exclude unavailable modes
+2855	- X002.3 · Filter input type
+2856	- X002.4 · Show recently updated games
+2857	- X002.5 · Shuffle within a sport
+2858	- X002.6 · Clear one filter
+2859	- X002.7 · Undo a hidden game
+2860	- X002.8 · Pin a row
+2862	**Check** — A zero-result screen preserves the query and offers one useful reset.
+2864	### X003 · Continue
+2866	- X003.1 · Inspect last opponent
+2867	- X003.2 · View pending offers
+2868	- X003.3 · See device save time
+2869	- X003.4 · Preview save rules
+2870	- X003.5 · Rename slot
+2871	- X003.6 · Sort by last played
+2872	- X003.7 · Favorite an older world
+2873	- X003.8 · Inspect storage size
+2875	**Check** — In-world date remains distinct from real save time.
+2877	### X004 · Player drawer
+2879	- X004.1 · Open from commentary
+2880	- X004.2 · Cycle teammates
+2881	- X004.3 · Pin comparison
+2882	- X004.4 · Flip comparison sides
+2883	- X004.5 · Expand full name
+2884	- X004.6 · Inspect data provenance
+2885	- X004.7 · Copy sandbox player code
+2886	- X004.8 · Return to event
+2888	**Check** — Back restores the original minute and scroll position.
+2890	### X005 · List tools
+2892	- X005.1 · Search without accents
+2893	- X005.2 · Filter multiple positions
+2894	- X005.3 · Include loans
+2895	- X005.4 · Exclude injured athletes
+2896	- X005.5 · Hide unaffordable targets
+2897	- X005.6 · Choose visible columns
+2898	- X005.7 · Reset ordering
+2899	- X005.8 · Select across pages
+2901	**Check** — Bulk action shows the actual number affected across pages.
+2903	### X006 · Numbers
+2905	- X006.1 · Choose per-90 or per-game
+2906	- X006.2 · Toggle playoffs
+2907	- X006.3 · Split home and away
+2908	- X006.4 · View rolling form
+2909	- X006.5 · Remove garbage time where defined
+2910	- X006.6 · Inspect denominator
+2911	- X006.7 · Explain rounding
+2912	- X006.8 · Export selected rows
+2914	**Check** — A zero denominator renders unavailable, distinct from a real zero.
+2916	### X007 · Activity feed
+2918	- X007.1 · Mark read
+2919	- X007.2 · Mark unread
+2920	- X007.3 · Mute one thread
+2921	- X007.4 · Watch a single deadline
+2922	- X007.5 · Expand transaction terms
+2923	- X007.6 · Jump to player
+2924	- X007.7 · Hide spoilers
+2925	- X007.8 · Summarize skipped weeks
+2927	**Check** — A muted story cannot hide an expiring required decision.
+2929	### X008 · Calendar controls
+2931	- X008.1 · Jump to today
+2932	- X008.2 · Skip to next start
+2933	- X008.3 · Stop on injury
+2934	- X008.4 · Stop on rival bid
+2935	- X008.5 · Stop on record chance
+2936	- X008.6 · Preview skipped events
+2937	- X008.7 · Cancel advance
+2938	- X008.8 · Resume after review
+2940	**Check** — Two same-day decisions are both surfaced in a stable order.
+2942	### X009 · Match presentation
+2944	- X009.1 · Choose home commentary
+2945	- X009.2 · Choose neutral text
+2946	- X009.3 · Hide live odds
+2947	- X009.4 · Minimize score ticker
+2948	- X009.5 · Expand substitutions
+2949	- X009.6 · Toggle event icons
+2950	- X009.7 · Change clock format
+2951	- X009.8 · Skip walkout
+2953	**Check** — Changing presentation consumes no gameplay randomness.
+2955	### X010 · Accessibility
+2957	- X010.1 · Toggle dyslexia-friendly spacing
+2958	- X010.2 · Disable flashing
+2959	- X010.3 · Choose color-safe kits
+2960	- X010.4 · Adjust commentary speed
+2961	- X010.5 · Enable text event cues
+2962	- X010.6 · Mute crowd
+2963	- X010.7 · Test sound levels
+2964	- X010.8 · Reset one preference
+2966	**Check** — No essential cue depends solely on movement or sound.
+2968	### X011 · Input
+2970	- X011.1 · Inspect shortcuts
+2971	- X011.2 · Disable single-key actions
+2972	- X011.3 · Swap controller prompts where supported
+2973	- X011.4 · Adjust hold timing
+2974	- X011.5 · Cancel drag with Escape
+2975	- X011.6 · Move by menu
+2976	- X011.7 · Undo lineup edit
+2977	- X011.8 · Restore focus after popup
+2979	**Check** — Keyboard users can finish every roster task.
+2981	### X012 · System messages
+2983	- X012.1 · See autosave status
+2984	- X012.2 · Retry failed write
+2985	- X012.3 · Copy anonymous error code
+2986	- X012.4 · Dismiss success toast
+2987	- X012.5 · Expand rules error
+2988	- X012.6 · Reopen last notice
+2989	- X012.7 · Review conflict versions
+2990	- X012.8 · Retry offline queue
+2992	**Check** — A repeated request creates one result.
+2996	### X013 · Appearance
+2998	- X013.1 · Pick body preset
+2999	- X013.2 · Adjust proportions within sport limits
+3000	- X013.3 · Choose hair
+3001	- X013.4 · Set facial hair
+3002	- X013.5 · Select eyewear
+3003	- X013.6 · Choose accessory side
+3004	- X013.7 · Rotate preview
+3005	- X013.8 · Restore original look
+3007	**Check** — Cosmetic edits do not reroll ability.
+3009	### X014 · Equipment
+3011	- X014.1 · Choose boots or shoes
+3012	- X014.2 · Match team colors
+3013	- X014.3 · Set sleeve length
+3014	- X014.4 · Pick tape style
+3015	- X014.5 · Assign home gear
+3016	- X014.6 · Set away gear
+3017	- X014.7 · Preview alternate kit
+3018	- X014.8 · Apply outfit preset
+3020	**Check** — Changing teams removes unavailable colors without losing saved choices.
+3022	### X015 · Style
+3024	- X015.1 · Pick run style
+3025	- X015.2 · Select free-throw routine
+3026	- X015.3 · Choose penalty approach
+3027	- X015.4 · Pick batting stance
+3028	- X015.5 · Choose goal celebration
+3029	- X015.6 · Set walkout gesture
+3030	- X015.7 · Preview entrance
+3031	- X015.8 · Randomize favorites only
+3033	**Check** — Only actions valid for this sport appear.
+3035	### X016 · Build lab
+3037	- X016.1 · Compare height effects
+3038	- X016.2 · Preview reach
+3039	- X016.3 · Inspect weight tradeoffs
+3040	- X016.4 · Lock a key attribute
+3041	- X016.5 · Spend remaining points automatically
+3042	- X016.6 · Load role template
+3043	- X016.7 · Check unlock thresholds
+3044	- X016.8 · Run mirror matchup
+3046	**Check** — Preview and final build use identical caps.
+3048	### X017 · Attribute ledger
+3050	- X017.1 · Open progress to next point
+3051	- X017.2 · Inspect earned source
+3052	- X017.3 · View decay date
+3053	- X017.4 · See ceiling reason
+3054	- X017.5 · Compare trained and natural ability
+3055	- X017.6 · Trace temporary modifiers
+3056	- X017.7 · Preview role conversion
+3057	- X017.8 · Compare to own peak
+3059	**Check** — A temporary boost expiring cannot remove earned skill.
+3061	### X018 · Perks
+3063	- X018.1 · Preview next tier
+3064	- X018.2 · Track qualifying attempts
+3065	- X018.3 · Show activation window
+3066	- X018.4 · Inspect incompatibility
+3067	- X018.5 · Test a counter
+3068	- X018.6 · Save alternate loadout
+3069	- X018.7 · Pin a milestone
+3070	- X018.8 · View unused perks
+3072	**Check** — Switching loadouts cannot bypass cooldowns.
+3074	### X019 · Personality
+3076	- X019.1 · Choose preferred leadership style
+3077	- X019.2 · Declare ambition
+3078	- X019.3 · Set loyalty preference
+3079	- X019.4 · Express willingness to move
+3080	- X019.5 · Choose response tone
+3081	- X019.6 · Build media comfort
+3082	- X019.7 · Develop discipline
+3083	- X019.8 · Review teammate perception
+3085	**Check** — A quiet athlete can earn leadership through repeated actions.
+3087	### X020 · Training detail
+3089	- X020.1 · Choose drill intensity
+3090	- X020.2 · Watch demonstration
+3091	- X020.3 · Retry practice
+3092	- X020.4 · Record personal best
+3093	- X020.5 · Target weaker side
+3094	- X020.6 · Compare coach recommendations
+3095	- X020.7 · Plan rest between sessions
+3096	- X020.8 · Save a weekly routine
+3098	**Check** — Repeating a completed drill respects weekly reward limits.
+3100	### X021 · Medical detail
+3102	- X021.1 · Inspect previous setbacks
+3103	- X021.2 · Review cleared activities
+3104	- X021.3 · Request reduced contact
+3105	- X021.4 · Start rehab milestones
+3106	- X021.5 · Track expected return range
+3107	- X021.6 · Check match readiness
+3108	- X021.7 · Ask for restricted role
+3109	- X021.8 · View post-return workload
+3111	**Check** — No forced start while unavailable.
+3113	### X022 · Career goals
+3115	- X022.1 · Set single-match target
+3116	- X022.2 · Choose monthly focus
+3117	- X022.3 · Set record chase
+3118	- X022.4 · Replace impossible objective
+3119	- X022.5 · Request coach review
+3120	- X022.6 · Pin award criterion
+3121	- X022.7 · View progress after substitution
+3122	- X022.8 · Inspect failure explanation
+3124	**Check** — A substituted athlete cannot be blamed for later events outside their control.
+3126	### X023 · Agent negotiation
+3128	- X023.1 · Set minimum role
+3129	- X023.2 · Prioritize family location
+3130	- X023.3 · Ask for exit clause
+3131	- X023.4 · Check offer tax assumptions in game
+3132	- X023.5 · Compare bonus likelihood
+3133	- X023.6 · Seek shorter term
+3134	- X023.7 · Request response extension
+3135	- X023.8 · Reject all offers
+3137	**Check** — The decision sheet shows guaranteed and conditional totals separately.
+3139	### X024 · Retirement
+3141	- X024.1 · Announce final year
+3142	- X024.2 · Keep decision private
+3143	- X024.3 · Plan farewell appearance
+3144	- X024.4 · Review milestone reel
+3145	- X024.5 · Select testimonial opponent
+3146	- X024.6 · Preserve number history
+3147	- X024.7 · Nominate successor
+3148	- X024.8 · Export career summary
+3150	**Check** — The player can retire injured without blocking the world.
+3154	### X025 · Team sheets
+3156	- X025.1 · Name a formation
+3157	- X025.2 · Move a player freely
+3158	- X025.3 · Set in-possession shape
+3159	- X025.4 · Set defensive shape
+3160	- X025.5 · Mirror flanks
+3161	- X025.6 · Swap wingers
+3162	- X025.7 · Assign emergency keeper
+3163	- X025.8 · Restore last legal XI
+3165	**Check** — Out-of-role placement is allowed with clear effects while match eligibility still applies.
+3167	### X026 · Instructions
+3169	- X026.1 · Overlap outside
+3170	- X026.2 · Underlap inside
+3171	- X026.3 · Check short
+3172	- X026.4 · Attack far post
+3173	- X026.5 · Hold width
+3174	- X026.6 · Track runner
+3175	- X026.7 · Mark tightly
+3176	- X026.8 · Stay forward on counters
+3178	**Check** — Two opposing instructions identify the conflict before kickoff.
+3180	### X027 · Dead balls
+3182	- X027.1 · Assign left corners
+3183	- X027.2 · Assign right corners
+3184	- X027.3 · Select long free kicks
+3185	- X027.4 · Set near-post runner
+3186	- X027.5 · Keep defenders back
+3187	- X027.6 · Choose short routine
+3188	- X027.7 · Rank backup takers
+3189	- X027.8 · Practice shootout order
+3191	**Check** — An absent taker falls through to the next eligible athlete.
+3193	### X028 · Touchline
+3195	- X028.1 · Warm a substitute
+3196	- X028.2 · Queue double switch
+3197	- X028.3 · Cancel pending change
+3198	- X028.4 · Check remaining windows
+3199	- X028.5 · Switch captain
+3200	- X028.6 · Order time management
+3201	- X028.7 · React to extra time
+3202	- X028.8 · Replace dismissed goalkeeper legally
+3204	**Check** — A queued multi-player switch consumes the correct windows.
+3206	### X029 · Academy
+3208	- X029.1 · Choose scout country
+3209	- X029.2 · Target a role
+3210	- X029.3 · Set assignment length
+3211	- X029.4 · Read monthly intake
+3212	- X029.5 · Invite trial
+3213	- X029.6 · Monitor youth minutes
+3214	- X029.7 · Delay promotion
+3215	- X029.8 · Review release risk
+3217	**Check** — Youth moving to senior squad retain identity and growth history.
+3219	### X030 · Transfers
+3221	- X030.1 · Track expiring deals
+3222	- X030.2 · Offer future start
+3223	- X030.3 · Check permit requirement
+3224	- X030.4 · Negotiate buyback
+3225	- X030.5 · Propose swap from full squad
+3226	- X030.6 · Request loan extension
+3227	- X030.7 · List surplus player
+3228	- X030.8 · Unlist after injury
+3230	**Check** — Contracted players never reach free agency solely because a new year began.
+3232	### X031 · Registration
+3234	- X031.1 · Inspect homegrown count
+3235	- X031.2 · Review foreign slots
+3236	- X031.3 · Separate domestic roster
+3237	- X031.4 · Choose continental roster
+3238	- X031.5 · Check cup eligibility
+3239	- X031.6 · Identify exempt youth
+3240	- X031.7 · Preview deadline changes
+3241	- X031.8 · Fill last slot manually
+3243	**Check** — A league-eligible player can still be correctly unavailable for a cup.
+3245	### X032 · Competition
+3247	- X032.1 · Inspect aggregate result
+3248	- X032.2 · Check era-specific tiebreak
+3249	- X032.3 · View group permutations
+3250	- X032.4 · Follow coefficient changes where supported
+3251	- X032.5 · Review fixture rearrangement
+3252	- X032.6 · See playoff draw
+3253	- X032.7 · Inspect extra-time rules
+3254	- X032.8 · Review shootout log
+3256	**Check** — Shootout kicks do not inflate career goal totals.
+3258	### X033 · International
+3260	- X033.1 · Choose eligible association
+3261	- X033.2 · Inspect commitment implications
+3262	- X033.3 · Watch provisional squad
+3263	- X033.4 · Select injury replacement
+3264	- X033.5 · Manage travel fatigue
+3265	- X033.6 · Call dual-national prospect
+3266	- X033.7 · Track qualification
+3267	- X033.8 · Review separate national records
+3269	**Check** — Call-up overlap never creates two appearances at the same time.
+3271	### X034 · Awards and records
+3273	- X034.1 · Inspect shortlist
+3274	- X034.2 · Check qualifying dates
+3275	- X034.3 · Compare league strength
+3276	- X034.4 · Review keeper candidates
+3277	- X034.5 · See teammate vote split
+3278	- X034.6 · Inspect award history
+3279	- X034.7 · Track golden boot ties
+3280	- X034.8 · Review club world tournament scorers
+3282	**Check** — Changing controlled league alone does not change the winner.
+3286	### X035 · Shot profile
+3288	- X035.1 · Inspect rim attempts
+3289	- X035.2 · Compare midrange zones
+3290	- X035.3 · View corner threes
+3291	- X035.4 · Separate pull-ups
+3292	- X035.5 · Separate catch-and-shoot
+3293	- X035.6 · Filter contested looks
+3294	- X035.7 · Track assisted makes
+3295	- X035.8 · Inspect late-clock misses
+3297	**Check** — Map totals reconcile with field-goal attempts.
+3299	### X036 · Offense
+3301	- X036.1 · Call high screen
+3302	- X036.2 · Choose roll or pop
+3303	- X036.3 · Use handoff
+3304	- X036.4 · Request isolation
+3305	- X036.5 · Run off-ball curl
+3306	- X036.6 · Set transition pace
+3307	- X036.7 · Set crash priority
+3308	- X036.8 · Pick final-shot option
+3310	**Check** — A four-out lineup creates a measurable spacing tradeoff.
+3312	### X037 · Defense
+3314	- X037.1 · Switch screens
+3315	- X037.2 · Drop the big
+3316	- X037.3 · Hedge and recover
+3317	- X037.4 · Trap ball handler
+3318	- X037.5 · Deny catch
+3319	- X037.6 · Help from weak side
+3320	- X037.7 · Choose zone
+3321	- X037.8 · Protect fouling starter
+3323	**Check** — A defensive adjustment changes both coverage and available shots.
+3325	### X038 · Rotation detail
+3327	- X038.1 · Set stint length
+3328	- X038.2 · Save small-ball unit
+3329	- X038.3 · Choose inbounder
+3330	- X038.4 · Select foul shooter when rules allow
+3331	- X038.5 · Set foul trouble threshold
+3332	- X038.6 · Stagger playmakers
+3333	- X038.7 · Plan overtime group
+3334	- X038.8 · Set reserve blowout minutes
+3336	**Check** — Team minutes equal five times elapsed game minutes including overtime.
+3338	### X039 · Management
+3340	- X039.1 · Inspect cap holds
+3341	- X039.2 · Review restricted bids
+3342	- X039.3 · Match offer sheet
+3343	- X039.4 · Renounce eligible rights
+3344	- X039.5 · Choose rookie option
+3345	- X039.6 · Inspect pick swaps
+3346	- X039.7 · Review trade restrictions
+3347	- X039.8 · Track two-way availability
+3349	**Check** — Releasing a hold updates spending room and lost rights together.
+3351	### X040 · League customization
+3353	- X040.1 · Choose fantasy draft
+3354	- X040.2 · Seed lottery
+3355	- X040.3 · Rebrand club
+3356	- X040.4 · Design arena floor
+3357	- X040.5 · Retire jersey
+3358	- X040.6 · Vote on rule changes
+3359	- X040.7 · Run expansion protection
+3360	- X040.8 · Schedule showcase weekend
+3362	**Check** — Expansion preserves each protected player and future pick once.
+3364	### X041 · Street play
+3366	- X041.1 · Create one-on-one
+3367	- X041.2 · Choose three-on-three
+3368	- X041.3 · Set winner possession
+3369	- X041.4 · Set win-by-two
+3370	- X041.5 · Use half court
+3371	- X041.6 · Choose check-ball rule
+3372	- X041.7 · Pick captains
+3373	- X041.8 · Run king-of-court ladder
+3375	**Check** — Scoring and possession reflect the displayed house rules.
+3379	### X042 · Playbook
+3381	- X042.1 · Favorite a play
+3382	- X042.2 · Build opening script
+3383	- X042.3 · Assign audibles
+3384	- X042.4 · Set hot route
+3385	- X042.5 · Shift formation
+3386	- X042.6 · Motion receiver
+3387	- X042.7 · Choose cadence
+3388	- X042.8 · Flip run direction
+3390	**Check** — Play clock continues according to the active rules.
+3392	### X043 · Protection
+3394	- X043.1 · Slide left
+3395	- X043.2 · Slide right
+3396	- X043.3 · Identify pressure threat
+3397	- X043.4 · Assign back to block
+3398	- X043.5 · Keep tight end in
+3399	- X043.6 · Double an edge
+3400	- X043.7 · Set quick outlet
+3401	- X043.8 · Change snap timing
+3403	**Check** — Extra protection reduces eligible routes.
+3405	### X044 · Defense
+3407	- X044.1 · Set man or zone
+3408	- X044.2 · Disguise shell
+3409	- X044.3 · Choose press depth
+3410	- X044.4 · Assign spy
+3411	- X044.5 · Contain mobile QB
+3412	- X044.6 · Shift front
+3413	- X044.7 · User-select blitz lane
+3414	- X044.8 · Set goal-line package
+3416	**Check** — Coverage diagram identifies every responsibility.
+3418	### X045 · Special teams
+3420	- X045.1 · Select long kicker
+3421	- X045.2 · Select short kicker
+3422	- X045.3 · Choose returner
+3423	- X045.4 · Call fair catch
+3424	- X045.5 · Aim punt
+3425	- X045.6 · Attempt onside kick
+3426	- X045.7 · Fake a punt
+3427	- X045.8 · Set return blocking
+3429	**Check** — Blocked kicks and return touchdowns reconcile with play history.
+3431	### X046 · Clock management
+3433	- X046.1 · Hurry up
+3434	- X046.2 · Drain clock
+3435	- X046.3 · Spike
+3436	- X046.4 · Kneel
+3437	- X046.5 · Use timeout
+3438	- X046.6 · Decline penalty
+3439	- X046.7 · Review runoff decision
+3440	- X046.8 · Choose overtime possession
+3442	**Check** — Final play and untimed down respect the rules edition.
+3444	### X047 · Personnel
+3446	- X047.1 · Assign slot receiver
+3447	- X047.2 · Set receiving back
+3448	- X047.3 · Choose goal-line back
+3449	- X047.4 · Rotate rush ends
+3450	- X047.5 · Set slot corner
+3451	- X047.6 · Choose long snapper
+3452	- X047.7 · Designate backup returner
+3453	- X047.8 · Pick emergency quarterback
+3455	**Check** — An injury updates every affected sub-package.
+3457	### X048 · Contract desk
+3459	- X048.1 · Inspect signing bonus
+3460	- X048.2 · Compare cap by year
+3461	- X048.3 · Preview release timing
+3462	- X048.4 · Review rollover room
+3463	- X048.5 · Choose eligible tag
+3464	- X048.6 · Set tender
+3465	- X048.7 · Track guarantees vesting
+3466	- X048.8 · Review compensatory projection
+3468	**Check** — A restructured deal preserves owed amounts unless renegotiated.
+3470	### X049 · Draft combine
+3472	- X049.1 · Inspect sprint split
+3473	- X049.2 · Watch agility results
+3474	- X049.3 · Check measurements
+3475	- X049.4 · Compare positional rank
+3476	- X049.5 · Schedule private visit
+3477	- X049.6 · Ask interview question
+3478	- X049.7 · Flag scheme mismatch
+3479	- X049.8 · Track projection movement
+3481	**Check** — Scouting reduces uncertainty without editing underlying talent.
+3483	### X050 · High school pathway
+3485	- X050.1 · Pick hometown
+3486	- X050.2 · Choose school level
+3487	- X050.3 · Select recruiting target
+3488	- X050.4 · Play key drives
+3489	- X050.5 · Build highlight reel
+3490	- X050.6 · Attend camp
+3491	- X050.7 · Compare early offers
+3492	- X050.8 · Choose signing day announcement
+3494	**Check** — A low-ranked start has a path through playing time.
+3496	### X051 · College weekly budget
+3498	- X051.1 · Study for exams
+3499	- X051.2 · Meet tutor
+3500	- X051.3 · Attend film room
+3501	- X051.4 · Build campus profile
+3502	- X051.5 · Join community appearance
+3503	- X051.6 · Reserve recovery
+3504	- X051.7 · Review eligibility warning
+3505	- X051.8 · Apply for early graduation
+3507	**Check** — A missed threshold shows the actual rule and next opportunity.
+3509	### X052 · Recruiting board
+3511	- X052.1 · Filter uncommitted athletes
+3512	- X052.2 · Compare family priorities
+3513	- X052.3 · Send staff visit
+3514	- X052.4 · Pitch playing time
+3515	- X052.5 · Withdraw pitch
+3516	- X052.6 · Schedule rivalry weekend
+3517	- X052.7 · Track scholarship count
+3518	- X052.8 · Read commitment risk
+3520	**Check** — A withdrawn offer correctly releases only its own allocation.
+3522	### X053 · Dynasty
+3524	- X053.1 · Choose coordinator start
+3525	- X053.2 · Track coaching tree
+3526	- X053.3 · Protect rivalry week
+3527	- X053.4 · Realign conferences
+3528	- X053.5 · Edit nonconference slate
+3529	- X053.6 · Inspect playoff seeding
+3530	- X053.7 · Manage signing periods
+3531	- X053.8 · Handle players leaving early
+3533	**Check** — Generated schedules avoid duplicate and impossible fixtures.
+3537	### X054 · Pitching
+3539	- X054.1 · Choose repertoire
+3540	- X054.2 · Target quadrant
+3541	- X054.3 · Call pitchout
+3542	- X054.4 · Request mound visit
+3543	- X054.5 · Warm reliever
+3544	- X054.6 · Monitor pitch count
+3545	- X054.7 · Set opener
+3546	- X054.8 · Plan intentional walk
+3548	**Check** — A warming reliever is distinct from a rested one.
+3550	### X055 · Batting
+3552	- X055.1 · Choose contact swing
+3553	- X055.2 · Choose power swing
+3554	- X055.3 · Take pitch
+3555	- X055.4 · Bunt for hit
+3556	- X055.5 · Call sacrifice
+3557	- X055.6 · Send runner
+3558	- X055.7 · Tag up
+3559	- X055.8 · Challenge close play
+3561	**Check** — Sacrifices and walks use the correct statistical denominators.
+3563	### X056 · Fielding
+3565	- X056.1 · Set depth
+3566	- X056.2 · Guard lines
+3567	- X056.3 · Hold runner
+3568	- X056.4 · Select cutoff
+3569	- X056.5 · Choose throw target
+3570	- X056.6 · Attempt double play
+3571	- X056.7 · Replace for defense
+3572	- X056.8 · Inspect fielding error
+3574	**Check** — A charged error and earned-run calculation share the same play.
+3576	### X057 · Franchise
+3578	- X057.1 · Review protected roster
+3579	- X057.2 · Manage waiver claim
+3580	- X057.3 · Select call-ups
+3581	- X057.4 · Track draft signing pool
+3582	- X057.5 · Inspect service clock
+3583	- X057.6 · Tender contract
+3584	- X057.7 · Review winter meetings
+3585	- X057.8 · Set postseason roster
+3587	**Check** — A promotion cannot duplicate the same athlete at two levels.
+3589	### X058 · Ballpark
+3591	- X058.1 · Choose dimensions
+3592	- X058.2 · Adjust wall height
+3593	- X058.3 · Set foul territory
+3594	- X058.4 · Place lights
+3595	- X058.5 · Preview batter view
+3596	- X058.6 · Pick surface
+3597	- X058.7 · Check sightlines
+3598	- X058.8 · Test custom fence
+3600	**Check** — Validate fair territory before accepting competitive results.
+3602	### X059 · Hockey lines
+3604	- X059.1 · Set even-strength unit
+3605	- X059.2 · Set overtime trio
+3606	- X059.3 · Choose faceoff specialist
+3607	- X059.4 · Set penalty killers
+3608	- X059.5 · Assign power-play point
+3609	- X059.6 · Choose extra attacker
+3610	- X059.7 · Plan shootout order
+3611	- X059.8 · Match opponent lines
+3613	**Check** — Serving players cannot appear on active units.
+3615	### X060 · Hockey tactics
+3617	- X060.1 · Set forecheck
+3618	- X060.2 · Choose neutral-zone trap
+3619	- X060.3 · Adjust defensive collapse
+3620	- X060.4 · Select dump or carry
+3621	- X060.5 · Choose shot blocking
+3622	- X060.6 · Control line changes
+3623	- X060.7 · Pull goalie on delay
+3624	- X060.8 · Challenge where eligible
+3626	**Check** — An empty-net goal credits the correct situation.
+3628	### X061 · Goalie career
+3630	- X061.1 · Choose butterfly tendency
+3631	- X061.2 · Manage rebound direction
+3632	- X061.3 · Play puck
+3633	- X061.4 · Freeze puck
+3634	- X061.5 · Review screened shots
+3635	- X061.6 · Compare save zones
+3636	- X061.7 · Choose rest on back-to-back
+3637	- X061.8 · Track shutout
+3639	**Check** — A shared shutout uses the correct team and goalie records.
+3641	### X062 · Hockey management
+3643	- X062.1 · Negotiate entry deal
+3644	- X062.2 · Review qualifying offer
+3645	- X062.3 · Track arbitration
+3646	- X062.4 · Invite camp walk-on
+3647	- X062.5 · Set affiliate role
+3648	- X062.6 · Protect expansion list
+3649	- X062.7 · Check retained obligations
+3650	- X062.8 · Track unsigned draft rights
+3652	**Check** — An expired right cannot be traded.
+3656	### X063 · Race weekend
+3658	- X063.1 · Select practice program
+3659	- X063.2 · Plan qualifying run
+3660	- X063.3 · Check track evolution
+3661	- X063.4 · Choose starting compound
+3662	- X063.5 · Review penalties
+3663	- X063.6 · Inspect grid
+3664	- X063.7 · Set launch approach
+3665	- X063.8 · Preview forecast
+3667	**Check** — A grid penalty changes starting order without rewriting qualifying times.
+3669	### X064 · Race engineer
+3671	- X064.1 · Adjust wing balance
+3672	- X064.2 · Choose brake bias
+3673	- X064.3 · Set differential
+3674	- X064.4 · Monitor tire temperatures
+3675	- X064.5 · Conserve energy
+3676	- X064.6 · Deploy overtake
+3677	- X064.7 · Change target lap
+3678	- X064.8 · Request teammate gap
+3680	**Check** — Engineer estimates reflect fuel and traffic assumptions.
+3682	### X065 · Pit wall
+3684	- X065.1 · Compare undercut
+3685	- X065.2 · Compare overcut
+3686	- X065.3 · Stack both drivers
+3687	- X065.4 · Request wing repair
+3688	- X065.5 · React to rain
+3689	- X065.6 · Stay out under caution
+3690	- X065.7 · Serve penalty
+3691	- X065.8 · Abort pending stop
+3693	**Check** — A double stack accounts for service queue.
+3695	### X066 · Constructor
+3697	- X066.1 · Assign development slot
+3698	- X066.2 · Rush part
+3699	- X066.3 · Test reliability
+3700	- X066.4 · Choose engine supplier
+3701	- X066.5 · Approve facility upgrade
+3702	- X066.6 · Compare driver feedback
+3703	- X066.7 · Check budget limit
+3704	- X066.8 · Prepare for rule change
+3706	**Check** — A failed part produces a delay and a visible recovery choice.
+3708	### X067 · Time trial
+3710	- X067.1 · Choose ghost
+3711	- X067.2 · Hide ghost
+3712	- X067.3 · Show sector delta
+3713	- X067.4 · Restart lap
+3714	- X067.5 · Review track limits
+3715	- X067.6 · Compare telemetry
+3716	- X067.7 · Browse equal setups
+3717	- X067.8 · Save personal best
+3719	**Check** — An invalid lap remains reviewable without replacing a valid record.
+3721	### X068 · Fight preparation
+3723	- X068.1 · Choose weight class
+3724	- X068.2 · Request longer camp
+3725	- X068.3 · Invite sparring partner
+3726	- X068.4 · Learn transition
+3727	- X068.5 · Watch opponent tape
+3728	- X068.6 · Schedule interview
+3729	- X068.7 · Choose entrance
+3730	- X068.8 · Confirm bout terms
+3732	**Check** — A cancelled bout closes only the affected commitments.
+3734	### X069 · Fight tactics
+3736	- X069.1 · Switch stance
+3737	- X069.2 · Target body
+3738	- X069.3 · Check leg kick
+3739	- X069.4 · Attempt takedown
+3740	- X069.5 · Defend transition
+3741	- X069.6 · Work from clinch
+3742	- X069.7 · Manage round pace
+3743	- X069.8 · Ask corner advice
+3745	**Check** — Stamina and damage carry between rounds under stated rules.
+3747	### X070 · Combat legacy
+3749	- X070.1 · Inspect judges by round
+3750	- X070.2 · Review finish method
+3751	- X070.3 · Request rematch
+3752	- X070.4 · Move division
+3753	- X070.5 · Vacate title
+3754	- X070.6 · Watch ranking changes
+3755	- X070.7 · Track defenses
+3756	- X070.8 · Start optional prestige branch
+3758	**Check** — Prestige never resets the original career.
+3760	### X071 · Golf bag
+3762	- X071.1 · Swap club
+3763	- X071.2 · Compare carry gaps
+3764	- X071.3 · Choose loft
+3765	- X071.4 · Select ball flight
+3766	- X071.5 · Set spin
+3767	- X071.6 · Check lie penalty
+3768	- X071.7 · Preview wind
+3769	- X071.8 · Choose bailout target
+3771	**Check** — One club change updates distances and bag legality.
+3773	### X072 · Golf round
+3775	- X072.1 · Read green slope
+3776	- X072.2 · Use practice putt
+3777	- X072.3 · Choose draw or fade
+3778	- X072.4 · Declare unplayable
+3779	- X072.5 · Select drop zone
+3780	- X072.6 · Concede eligible putt
+3781	- X072.7 · Inspect scorecard
+3782	- X072.8 · Resume next hole
+3784	**Check** — Penalties and conceded holes follow stroke or match play rules.
+3786	### X073 · Tour ladder
+3788	- X073.1 · Start as amateur
+3789	- X073.2 · Enter qualifier
+3790	- X073.3 · Review entry exemption
+3791	- X073.4 · Choose full or short rounds
+3792	- X073.5 · Track projected cut
+3793	- X073.6 · Compare leaderboard ties
+3794	- X073.7 · Follow playoff holes
+3795	- X073.8 · Inspect season points
+3797	**Check** — Short rounds retain a complete auditable scorecard.
+3801	### X074 · AFL selection
+3803	- X074.1 · Set tall forwards
+3804	- X074.2 · Assign ruck backup
+3805	- X074.3 · Choose tagger
+3806	- X074.4 · Plan center bounce mix
+3807	- X074.5 · Set wing rotations
+3808	- X074.6 · Inspect interchange budget
+3809	- X074.7 · Assign substitute under active rules
+3810	- X074.8 · Save wet-weather side
+3812	**Check** — Unavailable personnel cannot enter rotations.
+3814	### X075 · AFL play
+3816	- X075.1 · Choose kick-in target
+3817	- X075.2 · Set corridor risk
+3818	- X075.3 · Choose stoppage shape
+3819	- X075.4 · Plan forward pressure
+3820	- X075.5 · Push spare defender
+3821	- X075.6 · Monitor contested marks
+3822	- X075.7 · Inspect behinds
+3823	- X075.8 · Compare inside-50 retention
+3825	**Check** — Scores reconcile goals and behinds separately.
+3827	### X076 · AFL offseason
+3829	- X076.1 · Rank academy bids
+3830	- X076.2 · Track father-son eligibility
+3831	- X076.3 · Check points cost
+3832	- X076.4 · Split picks
+3833	- X076.5 · Review list vacancies
+3834	- X076.6 · Select rookie
+3835	- X076.7 · Compare restricted compensation
+3836	- X076.8 · Track future picks
+3838	**Check** — A matched bid cannot reuse spent draft value.
+3840	### X077 · NRL roles
+3842	- X077.1 · Assign fullback
+3843	- X077.2 · Choose halves pairing
+3844	- X077.3 · Set dummy-half rotation
+3845	- X077.4 · Pick bench utility
+3846	- X077.5 · Plan interchange windows
+3847	- X077.6 · Select conversion kicker
+3848	- X077.7 · Assign captain challenge
+3849	- X077.8 · Review representative absences
+3851	**Check** — A withdrawn player is removed from every planned interchange.
+3853	### X078 · NRL tactics
+3855	- X078.1 · Plan early-set carries
+3856	- X078.2 · Kick for territory
+3857	- X078.3 · Attempt repeat set
+3858	- X078.4 · Target short side
+3859	- X078.5 · Choose field goal
+3860	- X078.6 · Manage sin bin
+3861	- X078.7 · Compare post-contact meters
+3862	- X078.8 · Review missed tackles
+3864	**Check** — A temporary dismissal expires at the correct play clock.
+3866	### X079 · Union
+3868	- X079.1 · Choose lineout caller
+3869	- X079.2 · Set scrum replacements
+3870	- X079.3 · Decide posts or corner
+3871	- X079.4 · Plan maul
+3872	- X079.5 · Choose box kick
+3873	- X079.6 · Set defensive width
+3874	- X079.7 · Compare gain-line success
+3875	- X079.8 · Inspect bonus points
+3877	**Check** — Try, conversion and penalty events reconcile with standings criteria.
+3881	### X080 · Collection binder
+3883	- X080.1 · Sort by acquisition
+3884	- X080.2 · Filter by edition
+3885	- X080.3 · Show duplicates
+3886	- X080.4 · Mark favorite
+3887	- X080.5 · Exclude locked items
+3888	- X080.6 · Preview upgrade history
+3889	- X080.7 · Compare owned versions
+3890	- X080.8 · See acquisition source
+3892	**Check** — An equipped card cannot disappear in a bulk exchange.
+3894	### X081 · Squad builder
+3896	- X081.1 · Select formation
+3897	- X081.2 · Preview chemistry links
+3898	- X081.3 · Choose active coach
+3899	- X081.4 · Fill cheapest eligible bench
+3900	- X081.5 · Validate restrictions
+3901	- X081.6 · Save themed lineup
+3902	- X081.7 · Duplicate squad
+3903	- X081.8 · Restore prior version
+3905	**Check** — A shared item can belong to saved squads without being duplicated.
+3907	### X082 · Earned rewards
+3909	- X082.1 · Preview reward choices
+3910	- X082.2 · Open earned bundle
+3911	- X082.3 · Skip reveal
+3912	- X082.4 · Resolve duplicate
+3913	- X082.5 · Choose alternate reward
+3914	- X082.6 · Claim objective group
+3915	- X082.7 · Inspect reward log
+3916	- X082.8 · Recover interrupted claim
+3918	**Check** — Use earned in-game rewards with exactly-once claims and no paid random purchases.
+3920	### X083 · Upgrade paths
+3922	- X083.1 · Check eligible items
+3923	- X083.2 · Preview final attributes
+3924	- X083.3 · Choose branch
+3925	- X083.4 · Track objective stage
+3926	- X083.5 · Pause progress
+3927	- X083.6 · Inspect expiry policy
+3928	- X083.7 · Compare cosmetic variants
+3929	- X083.8 · Claim evolved item
+3931	**Check** — A partially complete upgrade survives device reload.
+3933	### X084 · Exchange desk
+3935	- X084.1 · Select recipe
+3936	- X084.2 · Auto-fill unprotected items
+3937	- X084.3 · Inspect opportunity cost
+3938	- X084.4 · Exclude starters
+3939	- X084.5 · Preview missing requirements
+3940	- X084.6 · Save unfinished set
+3941	- X084.7 · Confirm exact items spent
+3942	- X084.8 · View receipt
+3944	**Check** — Confirmation cannot consume a newly locked asset.
+3946	### X085 · Fictional market
+3948	- X085.1 · Set watch price
+3949	- X085.2 · Place in-game bid
+3950	- X085.3 · Set buy-now price
+3951	- X085.4 · Filter expiring listings
+3952	- X085.5 · Review fees
+3953	- X085.6 · Relist unsold item
+3954	- X085.7 · Check completed sales
+3955	- X085.8 · Claim returns
+3957	**Check** — Escrow prevents double ownership and all value stays inside the game.
+3959	### X086 · Solo circuit
+3961	- X086.1 · Pick difficulty
+3962	- X086.2 · Choose branching opponent
+3963	- X086.3 · Earn bonus objective
+3964	- X086.4 · Protect run with earned retry
+3965	- X086.5 · Preview reward tier
+3966	- X086.6 · Play boss lineup
+3967	- X086.7 · Bank winnings
+3968	- X086.8 · Start tougher bracket
+3970	**Check** — Disconnect recovery returns to the same encounter.
+3972	### X087 · Competition formats
+3974	- X087.1 · Choose round robin
+3975	- X087.2 · Create knockout
+3976	- X087.3 · Seed double elimination
+3977	- X087.4 · Set best-of series
+3978	- X087.5 · Choose Swiss rounds
+3979	- X087.6 · Set byes
+3980	- X087.7 · Randomize draw
+3981	- X087.8 · Sim neutral fixtures
+3983	**Check** — Odd team counts advance without phantom losses.
+3985	### X088 · Club identity
+3987	- X088.1 · Name club
+3988	- X088.2 · Choose original crest components
+3989	- X088.3 · Set kit colors
+3990	- X088.4 · Assign captain
+3991	- X088.5 · Appoint recruiter
+3992	- X088.6 · Set membership type
+3993	- X088.7 · Choose home region
+3994	- X088.8 · Preview club page
+3996	**Check** — A member leaving cannot remove club-owned progress.
+3998	### X089 · Club sessions
+4000	- X089.1 · Reserve position
+4001	- X089.2 · Signal ready
+4002	- X089.3 · Fill vacant roles with AI
+4003	- X089.4 · Assign set pieces
+4004	- X089.5 · Change formation before lock
+4005	- X089.6 · Invite substitute
+4006	- X089.7 · Reconnect to role
+4007	- X089.8 · Review contribution
+4009	**Check** — A disconnected player and replacement never control the same slot.
+4011	### X090 · Season ladder
+4013	- X090.1 · Inspect placement progress
+4014	- X090.2 · Choose ranked or casual
+4015	- X090.3 · View promotion conditions
+4016	- X090.4 · Track remaining fixtures
+4017	- X090.5 · Check tiebreak
+4018	- X090.6 · Read season reset policy
+4019	- X090.7 · Inspect previous finishes
+4020	- X090.8 · Claim cosmetic banner
+4022	**Check** — Unranked matches cannot change ladder placement.
+4024	### X091 · Cooperative play
+4026	- X091.1 · Create private lobby
+4027	- X091.2 · Share expiring code
+4028	- X091.3 · Choose side
+4029	- X091.4 · Set input delay preference
+4030	- X091.5 · Agree to pause
+4031	- X091.6 · Request rematch
+4032	- X091.7 · Transfer host
+4033	- X091.8 · Report abandoned session
+4035	**Check** — A host disconnect preserves the result and removes stale invites.
+4039	### X092 · Early life
+4041	- X092.1 · Pick household background
+4042	- X092.2 · Choose school activity
+4043	- X092.3 · Make a friend
+4044	- X092.4 · Apply for scholarship
+4045	- X092.5 · Take part-time work
+4046	- X092.6 · Volunteer locally
+4047	- X092.7 · Choose vocational track
+4048	- X092.8 · Select university major
+4050	**Check** — Background provides different opportunities without a permanent progression lock.
+4052	### X093 · Relationships
+4054	- X093.1 · Remember birthdays
+4055	- X093.2 · Plan a visit
+4056	- X093.3 · Send congratulations
+4057	- X093.4 · Offer help
+4058	- X093.5 · Decline a request
+4059	- X093.6 · Discuss a move
+4060	- X093.7 · Repair a missed commitment
+4061	- X093.8 · See shared memories
+4063	**Check** — One decision cannot generate duplicate relationship changes.
+4065	### X094 · Household
+4067	- X094.1 · Choose shared housing
+4068	- X094.2 · Discuss partnership goals
+4069	- X094.3 · Plan family time
+4070	- X094.4 · Arrange childcare
+4071	- X094.5 · Relocate household
+4072	- X094.6 · Maintain long-distance ties
+4073	- X094.7 · Choose heirloom
+4074	- X094.8 · Review family tree
+4076	**Check** — Private family stories use fictional characters with age-appropriate settings.
+4078	### X095 · Education and jobs
+4080	- X095.1 · Apply for internship
+4081	- X095.2 · Prepare for interview
+4082	- X095.3 · Negotiate schedule
+4083	- X095.4 · Request raise
+4084	- X095.5 · Pursue certification
+4085	- X095.6 · Switch industry
+4086	- X095.7 · Train an assistant
+4087	- X095.8 · Review pension in game
+4089	**Check** — A new job updates the calendar before the next advance.
+4091	### X096 · Home
+4093	- X096.1 · Compare neighborhoods
+4094	- X096.2 · Rent apartment
+4095	- X096.3 · Buy fictional property
+4096	- X096.4 · Choose furniture theme
+4097	- X096.5 · Place trophy
+4098	- X096.6 · Upgrade gym
+4099	- X096.7 · Hire caretaker
+4100	- X096.8 · List for sale
+4102	**Check** — A move preserves earned objects and records running costs.
+4104	### X097 · Garage
+4106	- X097.1 · Browse fictional vehicles
+4107	- X097.2 · Test preview
+4108	- X097.3 · Choose paint
+4109	- X097.4 · Set preferred vehicle
+4110	- X097.5 · Pick garage slot
+4111	- X097.6 · Compare upkeep
+4112	- X097.7 · Trade in
+4113	- X097.8 · Retrieve stored vehicle
+4115	**Check** — Selling an active vehicle resets transport to a valid option.
+4117	### X098 · City map
+4119	- X098.1 · Filter open venues
+4120	- X098.2 · Pin activity
+4121	- X098.3 · Preview travel time
+4122	- X098.4 · Choose fast travel
+4123	- X098.5 · Save favorite venue
+4124	- X098.6 · View upcoming events
+4125	- X098.7 · Accept group invite
+4126	- X098.8 · Return home
+4128	**Check** — List view and map expose identical actions.
+4130	### X099 · Personal phone
+4132	- X099.1 · Read group chat
+4133	- X099.2 · Call agent
+4134	- X099.3 · Reply later
+4135	- X099.4 · Save contact
+4136	- X099.5 · Set quiet hours
+4137	- X099.6 · Review calendar invite
+4138	- X099.7 · Mute public reactions
+4139	- X099.8 · Open linked contract
+4141	**Check** — One reply closes all duplicate prompts for that thread.
+4143	### X100 · Public profile
+4145	- X100.1 · Set public bio
+4146	- X100.2 · Choose interview posture
+4147	- X100.3 · Approve sponsor content
+4148	- X100.4 · Attend fan signing
+4149	- X100.5 · Run charity event
+4150	- X100.6 · Decline rivalry bait
+4151	- X100.7 · Respond to criticism
+4152	- X100.8 · View regional following
+4154	**Check** — News distinguishes verified outcomes from fictional speculation.
+4156	### X101 · Business operations
+4158	- X101.1 · Name venture
+4159	- X101.2 · Choose location
+4160	- X101.3 · Compare rent with demand
+4161	- X101.4 · Hire staff
+4162	- X101.5 · Buy equipment
+4163	- X101.6 · Set operating hours
+4164	- X101.7 · Review customer feedback
+4165	- X101.8 · Expand to another district
+4167	**Check** — Revenue accrues once per simulated period.
+4169	### X102 · Business setbacks
+4171	- X102.1 · Address staff vacancy
+4172	- X102.2 · Repair facility
+4173	- X102.3 · Review falling demand
+4174	- X102.4 · Pause expansion
+4175	- X102.5 · Seek game-world partner
+4176	- X102.6 · Renegotiate lease
+4177	- X102.7 · Sell stake
+4178	- X102.8 · Close venture
+4180	**Check** — A closed business stops recurring charges except disclosed obligations.
+4182	### X103 · Side activities
+4184	- X103.1 · Enter street tournament
+4185	- X103.2 · Play trivia night
+4186	- X103.3 · Try precision challenge
+4187	- X103.4 · Coach local youth
+4188	- X103.5 · Visit museum
+4189	- X103.6 · Collect venue stamps
+4190	- X103.7 · Organize charity race
+4191	- X103.8 · Build event playlist
+4193	**Check** — Optional activities do not hold up the next match.
+4195	### X104 · Generations
+4197	- X104.1 · Choose heir
+4198	- X104.2 · Review inheritance
+4199	- X104.3 · Preserve family memorabilia
+4200	- X104.4 · Follow apprentice
+4201	- X104.5 · See old neighborhood change
+4202	- X104.6 · Visit retired teammate
+4203	- X104.7 · Track descendants in league
+4204	- X104.8 · Compare family records
+4206	**Check** — A successor has independent ability and an intact historical link.
+4210	### X105 · Perfect Season
+4212	- X105.1 · Choose historic roster year
+4213	- X105.2 · Inspect eligible clubs
+4214	- X105.3 · Set duplicate-team policy
+4215	- X105.4 · Preview position pool
+4216	- X105.5 · Freeze one draw
+4217	- X105.6 · Undo before reveal
+4218	- X105.7 · Compare strength by unit
+4219	- X105.8 · Review hardest opponent
+4221	**Check** — Every remaining slot has a reachable legal pick or a documented free redraw.
+4223	### X106 · Bingo detail
+4225	- X106.1 · Inspect row definition
+4226	- X106.2 · Inspect column definition
+4227	- X106.3 · Show alternate names
+4228	- X106.4 · Check edition cutoff
+4229	- X106.5 · Flag ambiguous year
+4230	- X106.6 · See used answers
+4231	- X106.7 · Choose diagonal rules
+4232	- X106.8 · Review disputed evidence
+4234	**Check** — A pending dispute cannot erase a completed board.
+4236	### X107 · Timed games
+4238	- X107.1 · Choose keyboard layout
+4239	- X107.2 · Test spelling rules
+4240	- X107.3 · Toggle hints
+4241	- X107.4 · Skip current prompt
+4242	- X107.5 · Return to missed prompt
+4243	- X107.6 · Accept multiword answers
+4244	- X107.7 · Show time earned
+4245	- X107.8 · Inspect rarity sample
+4247	**Check** — Background tab handling is disclosed before a ranked run.
+4249	### X108 · Guessing games
+4251	- X108.1 · Reveal silhouette clue
+4252	- X108.2 · Reveal career path
+4253	- X108.3 · Choose next clue
+4254	- X108.4 · Show direction arrows
+4255	- X108.5 · Compare age at cutoff
+4256	- X108.6 · Track guesses left
+4257	- X108.7 · Hide friend spoilers
+4258	- X108.8 · View valid alternatives
+4260	**Check** — Multiple valid answers are accepted under the displayed definition.
+4262	### X109 · Grid and connections
+4264	- X109.1 · Shuffle tiles
+4265	- X109.2 · Deselect group
+4266	- X109.3 · Clear selection
+4267	- X109.4 · Show near miss
+4268	- X109.5 · Inspect remaining lives
+4269	- X109.6 · Open category reasoning
+4270	- X109.7 · Replay alternate puzzle
+4271	- X109.8 · Challenge ambiguous grouping
+4273	**Check** — Shuffle leaves solution IDs unchanged.
+4275	### X110 · Draft party
+4277	- X110.1 · Choose hidden picks
+4278	- X110.2 · Set pick timer
+4279	- X110.3 · Allow one veto
+4280	- X110.4 · Set budget
+4281	- X110.5 · Auto-pick on timeout
+4282	- X110.6 · Review draft order
+4283	- X110.7 · Compare judges
+4284	- X110.8 · Rotate first pick
+4286	**Check** — An expired timer and manual pick cannot consume two slots.
+4288	### X111 · Bracket games
+4290	- X111.1 · Seed by rank
+4291	- X111.2 · Blind randomize
+4292	- X111.3 · Lock entrants
+4293	- X111.4 · Zoom bracket
+4294	- X111.5 · Pick upset
+4295	- X111.6 · Compare friend bracket
+4296	- X111.7 · Inspect path to final
+4297	- X111.8 · Replay alternate branch
+4299	**Check** — A changed winner clears dependent selections only.
+4301	### X112 · Rule editor
+4303	- X112.1 · Clone preset
+4304	- X112.2 · Set roster limits
+4305	- X112.3 · Choose scoring edition
+4306	- X112.4 · Edit promotion slots
+4307	- X112.5 · Set season length
+4308	- X112.6 · Check impossible pairings
+4309	- X112.7 · Run test season
+4310	- X112.8 · Save version
+4312	**Check** — A rules change cannot silently invalidate an existing save.
+4314	### X113 · Content editor
+4316	- X113.1 · Create fictional athlete
+4317	- X113.2 · Bulk edit by team
+4318	- X113.3 · Preview import errors
+4319	- X113.4 · Map duplicate identities
+4320	- X113.5 · Design original uniform
+4321	- X113.6 · Set contrast fallback
+4322	- X113.7 · Manage roster versions
+4323	- X113.8 · Export private pack
+4325	**Check** — Invalid rows are reported with recoverable line references.
+4327	### X114 · Challenge creator
+4329	- X114.1 · Place checkpoints
+4330	- X114.2 · Set time limit
+4331	- X114.3 · Choose eligible equipment
+4332	- X114.4 · Test route
+4333	- X114.5 · Require creator completion
+4334	- X114.6 · Add accessible text cues
+4335	- X114.7 · Preview challenge code
+4336	- X114.8 · Retire published version
+4338	**Check** — A changed route receives a separate leaderboard.
+4340	### X115 · Community safety
+4342	- X115.1 · Choose private profile
+4343	- X115.2 · Restrict invitations
+4344	- X115.3 · Mute opponent
+4345	- X115.4 · Block contact
+4346	- X115.5 · Report content
+4347	- X115.6 · Hide user creations
+4348	- X115.7 · Request review
+4349	- X115.8 · See moderation outcome
+4351	**Check** — Blocking removes the affected interactions across linked views.
+4353	### X116 · Admin feedback
+4355	- X116.1 · Select affected game
+4356	- X116.2 · Attach anonymous diagnostics by choice
+4357	- X116.3 · Choose issue type
+4358	- X116.4 · Capture reproduction steps
+4359	- X116.5 · Filter reopened reports
+4360	- X116.6 · Merge duplicate references
+4361	- X116.7 · Track verification build
+4362	- X116.8 · Reopen with evidence
+4364	**Check** — Admin totals reconcile across filters and pages without exposing private submissions.
+4366	### X117 · Save recovery
+4368	- X117.1 · Preview migration
+4369	- X117.2 · Compare timestamps and progress
+4370	- X117.3 · Duplicate before conversion
+4371	- X117.4 · Choose device copy
+4372	- X117.5 · Inspect last checkpoint
+4373	- X117.6 · Test import in sandbox
+4374	- X117.7 · View missing content
+4375	- X117.8 · Restore valid backup
+4377	**Check** — Failed conversion leaves source bytes untouched.
+4379	### X118 · Performance
+4381	- X118.1 · Choose low-effects mode
+4382	- X118.2 · Turn off autoplay
+4383	- X118.3 · Set compact feed
+4384	- X118.4 · Limit visible history
+4385	- X118.5 · Pause background sim
+4386	- X118.6 · Reduce crowd detail
+4387	- X118.7 · Load older records on demand
+4388	- X118.8 · Inspect sync progress
+4390	**Check** — A presentation downgrade cannot alter simulation results.

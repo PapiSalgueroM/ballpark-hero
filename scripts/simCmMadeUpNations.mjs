@@ -59,6 +59,8 @@ const N = 'clubManagerMadeUpNations.ts', E = 'clubManager.ts', A = 'clubManagerB
 const asEdit = ([file, , from, to]) => ({ file: path.basename(file), from, to });
 const promoteEdit = BRIDGE_EDITS_1520.find(([, label]) => label === 'a scouted boy takes no country');
 if (!promoteEdit) cannot('the bridge holds no scout country edit');
+const expiryEdit = BRIDGE_EDITS_1520.find(([, label]) => label === 'an expiry sends his own flag');
+if (!expiryEdit || !expiryEdit[2].includes(' ...(p.nation ? { nation: p.nation } : {}),')) cannot('the bridge holds no expiry country edit');
 const CONTROLS = {
   mainstream: [{ file: N, from: '  const rng = keyedRng(`cm-made-up-nation|${name}`);', to: '  const rng = Math.random;' }],
   flat: [{ file: N, from: '  if (rng() * count.known < count.home) return home;', to: '  if (rng() < 0.5) return home;' }],
@@ -76,7 +78,7 @@ const CONTROLS = {
   freeask: [{ file: A, from: '  if (changed) state.boardObjectives = next;', to: '  if (changed && !changed) state.boardObjectives = next;' }],
   aiswap: [{ file: E, from: "madeUpNationAt(player.name, from === state.clubName ? careerPlace(state) : clubPlace(from, state.eraId), state.eraId);",
     to: "madeUpNationAt(player.name, from === state.clubName ? careerPlace(state) : clubPlace(to, state.eraId), state.eraId);" }],
-  expiry: [{ file: E, from: 'generated: madeUp(p) || undefined, ...(p.nation ? { nation: p.nation } : {}), since: career.season + 1,', to: 'generated: madeUp(p) || undefined, since: career.season + 1,' }],
+  expiry: [{ file: E, from: expiryEdit[2], to: expiryEdit[2].replace(' ...(p.nation ? { nation: p.nation } : {}),', '') }],
   /* Release BV: the sign back's line reads a ledger record too since 43f611ff1, so the old anchor stood nowhere and
      the control could not run; the door now drops the country outright (a restored record can carry one as well). */
   fasign: [{ file: E, from: '    value: fa.value, generated: restored ? madeUp(restored) : fa.generated, ...(fa.nation ? { nation: fa.nation } : {}),',
@@ -93,7 +95,7 @@ if (NOASK.length !== NONATION.length - 2) cannot('the bridge no longer carries i
 
 /* ---- bundles: this tree as it is, with the board's old count, with no country drawn, and the base tree ---- */
 const MODS = { cm: 'lib/clubManager', asks: 'lib/clubManagerBoardAsks', eras: 'lib/clubManagerEras', nat: 'lib/clubManagerMadeUpNations',
-  pn: 'data/playerNationalities', wr: 'lib/clubManagerWorldRoster' };
+  pn: 'data/playerNationalities', wr: 'lib/clubManagerWorldRoster', korea: 'data/kLeague2026' };
 const patchPlugin = (edits, hits) => ({
   name: 'cm-nations-edits',
   setup(b) {
@@ -228,6 +230,26 @@ const DRAWS = 2000;
   const table = [];
   for (const p of places) {
     const counts = m.cm.nationCountsAt(p, p.era);
+    // K League 1 records membership but explicitly models every squad.
+    // With no measured distribution its fallback is the home country.
+    const league = m.korea.K_LEAGUE_2026;
+    if (p.era === 'now' && p.league === 'kleague1' && league.modelOnlyRoster === true) {
+      const clubs = m.cm.REAL_LEAGUES.find(l => l.id === league.id)?.clubs ?? [];
+      const names = new Set(league.clubs.map(c => c.name));
+      if (counts !== null || p.home !== 'South Korea' || p.home !== league.country || names.size !== 12
+        || new Set(clubs).size !== names.size || clubs.length !== names.size
+        || !clubs.every(name => names.has(name) && m.cm.usesGeneratedOpeningSquad(name))) {
+        fail('K League 1 must have twelve modelled clubs and no measured country shares');
+      } else {
+        let home = 0;
+        for (let i = 0; i < DRAWS; i++) {
+          if (m.cm.madeUpNationAt(`K League probe ${i}`, p, p.era) === p.home) home++;
+        }
+        if (home !== DRAWS) fail(`K League 1 fallback returned the home country for only ${home}/${DRAWS} draws`);
+        else ok(`K League 1: all ${clubs.length} clubs modelled, ${home} local draws without an invented distribution`);
+      }
+      continue;
+    }
     if (!counts) { fail(`${p.era} ${p.league} (${p.home}): no real count to draw from`); continue; }
     for (const young of [false]) {
       const c = counts;
@@ -480,15 +502,16 @@ let moved = null;
     s = { ...s, squad: s.squad.map(p => (expiring.some(([n]) => n === p.name) ? { ...p, contractYears: 1 } : p)) };
     s = mm.cm.startNextSeason(playSeason(mm, s));
     console.log(`   ${check('after the summer', s)} tracked men checked after the summer`);
-    let walked = 0;
+    let walked = 0, retained = 0;
     for (const [name, want] of expiring) {
       const fa = (s.freeAgents ?? []).find(f => f.name === name);
       if (!fa) continue;
       walked += 1;
       if (fa.nation !== want || fa.generated !== true) fail(`${name}, scouted as ${want}, walked to the pool as ${JSON.stringify({ nation: fa.nation, generated: fa.generated })}`);
+      else retained++;
     }
     if (walked < 3) fail(`only ${walked} of 3 scouted boys whose deals ran out reached the pool, the expiry door was not tried`);
-    else ok(`${walked} scouted boys whose deals ran out are in the pool marked, with the trip's country`);
+    else if (retained === walked) ok(`${walked} scouted boys whose deals ran out are in the pool marked, with the trip's country`);
     moved = s;
     /* The review's fix: a deal between two other clubs, written to the ledger (recordAiDeals). Ten made up men listed
        abroad, each bought by a La Liga club, must be listed at the buyer under the country the seller's listing had. */

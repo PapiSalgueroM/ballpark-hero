@@ -165,7 +165,10 @@ export function useCageClash(helpOpen = false) {
         }
         fightRef.current = next;
         if (next.phase !== 'fight' || practiceRef.current?.complete) clearInput();
-        if (now - clock.hud >= 100 || next.phase !== current.phase || practiceRef.current?.complete) {
+        // A clinch can last one tick. Refresh contextual controls when the
+        // position changes, even between the regular meter updates.
+        if (now - clock.hud >= 100 || next.phase !== current.phase ||
+            next.position !== current.position || practiceRef.current?.complete) {
           clock.hud = now;
           setFight(next);
           setPractice(practiceRef.current);

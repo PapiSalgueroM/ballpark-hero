@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HelmetProvider } from 'react-helmet-async';
 import { MemoryRouter } from 'react-router-dom';
 import '@/components/SaveMovedNotice';
@@ -80,16 +80,22 @@ function mount(raw: string, mode: typeof mainFault = 'none', refuseRecords = fal
   return render(<HelmetProvider><MemoryRouter initialEntries={['/soccer-career']}><SoccerCareer /></MemoryRouter></HelmetProvider>);
 }
 async function attempted() {
+  await act(async () => { await import('@/components/soccer-career/CareerStory'); });
   await waitFor(() => expect(attempts.length, 'SC_RECORD_BOUNDARY_REAL_WRITE_ATTEMPT').toBeGreaterThan(0));
 }
+// Scope the role lookup to the actual player header. A retired career
+// also has an entire record book and a second action in its bottom bar.
+function playerHeader(view: ReturnType<typeof render>) {
+  return within(view.container.querySelector<HTMLElement>('[data-career-player-row]')!);
+}
 function ordinaryConfirm(view: ReturnType<typeof render>) {
-  fireEvent.click(view.getAllByRole('button', { name: /New Career$/ })[0]);
+  fireEvent.click(playerHeader(view).getAllByRole('button', { name: /New Career$/ })[0]);
   const dialog = within(document.body).getByRole('dialog', { name: 'Start a new career?' });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Keep Copy & Start Over' }));
   return dialog;
 }
 const discardButton = (dialog: HTMLElement) => within(dialog).queryByRole('button', { name: 'Start over without the summary' });
-const stillCareer = (view: ReturnType<typeof render>) => view.queryAllByRole('button', { name: /New Career$/ }).length > 0;
+const stillCareer = (view: ReturnType<typeof render>) => playerHeader(view).queryAllByRole('button', { name: /New Career$/ }).length > 0;
 function raw(name: string, observations: unknown) {
   const value = { case: name, fixture: 'Real Page/engine/codec/fence; explicit fictional completed career and declared Storage faults, not natural gameplay', observations };
   const dir = process.env.SC_CAREER_RECORDS_BOUNDARY_RAW;
@@ -97,6 +103,10 @@ function raw(name: string, observations: unknown) {
   console.info('SC_CAREER_RECORDS_BOUNDARY_RAW ' + JSON.stringify(value));
 }
 function otherHeld() { expect(localStorage.getItem(OTHER), 'SC_RECORD_BOUNDARY_UNRELATED_KEY').toBe('untouched'); }
+
+// The retired page loads the real story chunk. Keep cold compilation out
+// of the transaction and let React finish mounting it in attempted().
+beforeAll(async () => { await import('@/components/soccer-career/CareerStory'); });
 
 beforeEach(() => {
   localStorage.clear(); localStorage.setItem(OTHER, 'untouched'); vi.clearAllMocks(); resetCounters();
@@ -133,7 +143,15 @@ beforeEach(() => {
     nativeRemove.call(this, key);
   });
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); localStorage.clear(); window.history.replaceState({}, '', '/'); });
+afterEach(async () => {
+  // A refused confirmation can mount the lazy save-moved notice. Finish
+  // that update before restoring storage or moving to another fixture.
+  try { await act(async () => { await vi.dynamicImportSettled(); }); }
+  finally {
+    cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); localStorage.clear();
+    window.history.replaceState({}, '', '/');
+  }
+});
 
 describe('Soccer Career completed record storage boundaries', () => {
   it.each(['ignore', 'alter'] as const)('rejects a nonthrowing %s source write before archive or discard', async mode => {

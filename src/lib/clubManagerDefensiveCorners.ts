@@ -71,7 +71,7 @@ export function defendCorners(order: DefensiveCornerOrder, play: PlayEvent[], ea
     const chance = ordered[i + 1];
     if (!chance || chance.minute > corner.minute + 6 || chance.kind !== 'shot' || chance.side !== 'opp'
       || !chance.who || chance.goal || chance.penalty || chance.freeKick || chance.cornerChance || chance.pressChance
-      || chance.phaseMove || chance.phaseChance || chance.flankChance || chance.review || ordered[i + 2]?.minute === chance.minute
+      || chance.markingChance || chance.phaseMove || chance.phaseChance || chance.flankChance || chance.review || ordered[i + 2]?.minute === chance.minute
       || ordered.some(e => e !== chance && e.minute === corner.minute && (e.kind === 'shot' || e.kind === 'var' || e.kind === 'buildup'))
       || stops.some(m => m >= corner.minute && m <= chance.minute)) continue;
     const shooters = opponents.filter(p => p.n === chance.who && p.n !== corner.who && p.p !== 'GK');

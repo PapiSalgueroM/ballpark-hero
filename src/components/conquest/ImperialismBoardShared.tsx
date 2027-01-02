@@ -9,6 +9,7 @@ import ConquestTerritoryHistory from '@/components/conquest/ConquestTerritoryHis
 import { ImperialismHowToPlay } from '@/components/conquest/ImperialismHowToPlay';
 import { CelebrationStyles, ConfettiBurst } from '@/components/club-manager/Celebration';
 import ShareButtons from '@/components/game/ShareButtons';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import type { ConquestMapSport } from '@/lib/conquestMapLook';
 import { bboxArea, pathBoundingBox } from '@/lib/conquestMapGeometry';
 import { arrowAngle, buildScenes, wheelSpec } from '@/lib/conquestScenes';
@@ -124,6 +125,8 @@ export default function ImperialismBoardShared({ sport, map, game, helpOpen = fa
      first paint, and useGameCompletion never sees a false finish. */
   const [session, setSession] = useState<Session | null>(() => restoreDailyRun(sport, todayStr));
   const [prediction, setPrediction] = useState<string | null>(null);
+  const [pendingClub, setPendingClub] = useState<ImperialismTeam | null>(null);
+  const clubButton = useRef<HTMLButtonElement | null>(null);
   const [settled, setSettled] = useState<Settled | null>(null);
 
   // Round 50: the Daily Challenge. Same seeded season for every player
@@ -413,7 +416,11 @@ export default function ImperialismBoardShared({ sport, map, game, helpOpen = fa
                   {teams.map(t => (
                     <button
                       key={t.id}
-                      onClick={() => start(t.id)}
+                      onClick={event => {
+                        if (sport.key !== 'soccer') return start(t.id);
+                        clubButton.current = event.currentTarget;
+                        setPendingClub(t);
+                      }}
                       className="rounded-lg border border-border bg-card px-2 py-2 text-left transition-all hover:scale-[1.02] hover:border-primary/60"
                     >
                       <span className="block h-1.5 w-full rounded-full" style={{ background: colorOf(t.id) }} />
@@ -424,6 +431,30 @@ export default function ImperialismBoardShared({ sport, map, game, helpOpen = fa
                 </div>
               </div>
             ))}
+            {pendingClub && (
+              <Dialog open onOpenChange={open => { if (!open) setPendingClub(null); }}>
+                <DialogContent className="w-[calc(100%-2rem)] max-w-sm rounded-xl" onCloseAutoFocus={event => {
+                  event.preventDefault();
+                  clubButton.current?.focus({ preventScroll: true });
+                }}>
+                  <DialogHeader>
+                    <DialogTitle>Back {pendingClub.name}?</DialogTitle>
+                    <DialogDescription>
+                      {pendingClub.group} · {mode === 'daily' ? 'Daily Challenge' : 'Free Play'}.
+                      {' '}This is your club for the whole season. Calling a rival to win will keep your club the same.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <button className="min-h-11 rounded-lg border border-border text-sm font-semibold" onClick={() => setPendingClub(null)}>
+                    Choose another club
+                  </button>
+                  <button className="min-h-11 rounded-lg bg-primary px-2 text-sm font-bold text-primary-foreground"
+                    data-confirm-club={pendingClub.id}
+                    onClick={() => { setPendingClub(null); start(pendingClub.id); }}>
+                    Confirm {pendingClub.name}
+                  </button>
+                </DialogContent>
+              </Dialog>
+            )}
           </>
         )}
         {help}
@@ -519,6 +550,9 @@ export default function ImperialismBoardShared({ sport, map, game, helpOpen = fa
         {/* preview: prediction + play */}
         {phase === 'preview' && featured && (
           <div data-conquest-call className="rounded-2xl border border-gold/40 bg-card p-4 text-center">
+            {sport.key === 'soccer' && favorite && (
+              <p className="mb-1 text-sm font-bold">Your club · {label(favorite)}</p>
+            )}
             <p className="text-[10px] font-semibold uppercase tracking-wider text-gold">
               <Swords className="mr-1 inline h-3.5 w-3.5" />
               {roundLabel}: {favorite && (featured[0] === favorite || featured[1] === favorite) ? 'your game. Call it.' : `game of the ${sport.roundNoun.toLowerCase()}. Call it.`}
@@ -538,6 +572,7 @@ export default function ImperialismBoardShared({ sport, map, game, helpOpen = fa
                   >
                     <span className="block h-1.5 w-full rounded-full" style={{ background: colorOf(tid) }} />
                     <span className="mt-1.5 block truncate text-sm font-bold text-foreground">{label(tid)}</span>
+                    {sport.key === 'soccer' && tid === favorite && <span className="block text-xs font-semibold text-primary">Your club</span>}
                     <span className="block text-[10px] text-muted-foreground">
                       {regionCountLabel(counts.get(tid) ?? 0)} · {recordLabel(records[tid])} · {percent}% to win
                     </span>

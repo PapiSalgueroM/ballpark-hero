@@ -42,6 +42,7 @@ import { MAX_WORLD_NAMES, hasSoccerHistoricalPlayer, readSoccerHistoricalArrival
 import type { CareerState } from "./soccerCareerEngine";
 import { getEraStars, getEraTopClubs, getEraLeagueClubs, getEraRivalName } from "./careerEras";
 import { leagueKeyInYear, ledgerLeague } from "./soccerCareerLeague";
+import { eraTitleWinner, mlsContenderAvailable } from "./soccerCareerEraTitles";
 import { cupFor, WORLD_LEAGUE_ASSOCIATION } from "./soccerCareerCup";
 import { LAST_REAL_YEAR, seasonHappened, summerHappened, feedPastSeasonLine, feedFutureSeasonLine } from "./soccerWorldTruth";
 
@@ -1612,6 +1613,8 @@ export function worldSeasonTick(
     europeanChampion?: string;
     /** Round 1041: the association whose cup the player's club played. */
     playerCupAssociation?: string;
+    /** Confirmed opponent from the played final, including lower divisions. */
+    domesticChampion?: string;
     /** Saved simulated league champions. Existing world RNG draws stay put. */
     leagueChampions?: Record<string, string>;
     /** Round 1041: the association a club of the era lists plays its cup in,
@@ -1626,7 +1629,7 @@ export function worldSeasonTick(
   const leagues = getEraLeagueClubs(year);
   const allClubs = Array.from(new Set([...topClubs, ...Object.values(leagues).flat()]));
   const realNames = year <= LAST_REAL_YEAR;
-  let stars: { name: string; position: string; club: string; baseGoals: [number, number]; power: number }[];
+  let stars: { seasonOnly?: true; name: string; position: string; club: string; baseGoals: [number, number]; power: number }[];
   if (realNames) {
     stars = getEraStars(year).map(st => ({ ...st, baseGoals: st.baseGoals as [number, number] }));
   } else {
@@ -1667,7 +1670,9 @@ export function worldSeasonTick(
   /* Transfers. Two to four of the era's names change clubs, and this map is
      the only place the answer lives, so nothing can contradict it later. */
   const moves: WorldMove[] = [];
-  const movers = stars.slice();
+  // Register season-specific contenders above, keeping the original transfer
+  // shuffle and world draws stable for historical saves.
+  const movers = stars.filter(st => !st.seasonOnly);
   for (let i = movers.length - 1; i > 0; i--) {
     const j = Math.floor(rng.next() * (i + 1));
     [movers[i], movers[j]] = [movers[j], movers[i]];
@@ -1721,9 +1726,17 @@ export function worldSeasonTick(
      the era lists say, his club wins no other league. */
   const myLeague = leagueKeyInYear({ name: s.currentClub, league: s.currentLeague }, year)
     ?? (ledgerLeague(s.currentLeague, year) ? null : s.currentLeague);
-  for (const [name, clubs] of Object.entries(leagues)) {
+  const historicalFields = s.historicalLeagueFields === 1 && year >= 1990 && year < 2026;
+  for (const [name, contenders] of Object.entries(leagues)) {
     const mine = name === myLeague;
-    leagueWinners[name] = draw(notMine(clubs, mine && opts.playerLeagueTitle));
+    const candidates = notMine(contenders, mine && opts.playerLeagueTitle);
+    const winner = historicalFields ? eraTitleWinner(candidates, name, year, rng.next()) : draw(candidates);
+    if (winner) leagueWinners[name] = winner;
+    // Playing a division down does not exclude a team from its national
+    // cup. A franchise which has not started playing yet is different.
+    const clubs = historicalFields && name === 'MLS'
+      ? contenders.filter(club => mlsContenderAvailable(club, year)) : contenders;
+    if (!clubs.length) { rng.next(); continue; }
     /* Round 1041: the league's cup winner is its association's. His cup win
        makes his club the winner whatever division it plays in (a Championship
        side that wins the FA Cup), only the association's own clubs can win it
@@ -1738,7 +1751,10 @@ export function worldSeasonTick(
     }
     const entrants = clubs.filter(c => { const a = opts.cupAssociationOf?.(c) ?? null; return a === null || a === assoc; });
     if (cupFor(assoc, year).kind === "NONE" || entrants.length === 0) { rng.next(); continue; }
-    cupWinners[name] = draw(notMine(entrants, assoc === opts.playerCupAssociation && !!opts.playerCup));
+    const drawn = draw(notMine(entrants, assoc === opts.playerCupAssociation && !!opts.playerCup));
+    const champion = opts.domesticChampion;
+    cupWinners[name] = champion && champion !== s.currentClub && !opts.playerCup && assoc === opts.playerCupAssociation
+      && opts.cupAssociationOf?.(champion) === assoc ? champion : drawn;
   }
   const ucl = draw(notMine(topClubs, opts.playerUcl));
 

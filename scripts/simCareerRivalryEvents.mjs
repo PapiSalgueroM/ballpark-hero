@@ -647,7 +647,15 @@ for (let seed = 1; seed <= 600; seed += 1) {
   scenarios += 1;
 
   const gPool = goldenPool(golden);
-  const rPool = rivalryMod.rivalryEventPool(real, real.rival, soccer.SOCCER_RIVALRY_EVENTS);
+  // Keep the complete historical comparison, including title card 107,
+  // against the candidate pool that consumes the pre-final random draws.
+  const rPool = rivalryMod.rivalryEventPool(real, real.rival, soccer.SOCCER_PRE_FINAL_RIVALRY_EVENTS);
+  // These fixtures have lifetime totals only. Every other card must also
+  // survive the final eligibility check, in order, with unchanged copy.
+  const finalPool = rivalryMod.rivalryEventPool(real, real.rival, soccer.SOCCER_RIVALRY_EVENTS);
+  if (JSON.stringify(finalPool) !== JSON.stringify(gPool.filter(e => e.id !== 107))) {
+    fail(`seed ${seed}: settled rivalry pool disagrees with the recorded season`);
+  }
   gPool.forEach(e => idsSeenGolden.add(e.id));
   if (JSON.stringify(gPool) !== JSON.stringify(rPool)) {
     poolMismatches += 1;
@@ -1454,4 +1462,4 @@ if (failures > 0) {
   console.error(`simCareerRivalryEvents: ${failures} failure${failures === 1 ? '' : 's'}`);
   process.exit(1);
 }
-console.log('simCareerRivalryEvents: green. Soccer is unchanged, the NFL, MLB, NBA and NHL beats fire, and the rival is never a real player.');
+console.log('simCareerRivalryEvents: green. Both soccer pools match, the NFL, MLB, NBA and NHL beats fire, and the rival is never a real player.');

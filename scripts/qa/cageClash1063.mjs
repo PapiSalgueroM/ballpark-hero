@@ -6,6 +6,7 @@ import { createServer } from 'node:net';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { captureShippedFonts } from '../lib/captureShippedFonts.mjs';
 import { chromium } from '../lib/playwrightLoader.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -14,8 +15,6 @@ fs.mkdirSync(OUT, { recursive: true }); assert(fs.existsSync(path.join(ROOT, 'di
 const sourceBytes = ['src/lib/cageClash.ts', 'src/lib/cagePractice.ts', 'src/lib/cageCircuit.ts', 'src/hooks/useCageClash.ts',
   'src/components/cage-clash/CageClashBoard.tsx', 'src/components/cage-clash/CageClashCanvas.tsx', 'src/components/cage-clash/CagePracticeFeedback.tsx']
   .map(file => ({ file, bytes: fs.readFileSync(path.join(ROOT, file)) }));
-const fontLinks = [...fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').matchAll(/<link\s+href="(https:\/\/fonts\.googleapis\.com\/[^\"]+)"\s+rel="stylesheet"/g)].map(m => new URL(m[1]).href);
-assert.equal(fontLinks.length, 1, 'Fonts use the actual template stylesheet');
 const profiles = [
   { width: 1280, height: 720, input: 'keyboard', theme: 'light', reduced: true },
   { width: 320, height: 780, input: 'touch', theme: 'dark', reduced: true },
@@ -151,7 +150,7 @@ try {
   for (const profile of profiles) {
     const id = `${profile.width}-${profile.input}-${profile.theme}${profile.reduced ? '-reduced' : ''}`;
     const row = { id, steps: [], screenshots: [], errors: [], assetErrors: [], blockedWrites: [], blockedDatabase: [], fonts: [], inputs: 0, fightStats: [], strikeAnimations: [], groundAnimation: null, practiceFeedback: [] };
-    report.cases.push(row); const fontAssets = new Set();
+    report.cases.push(row);
     const context = await browser.newContext({ viewport: { width: profile.width, height: profile.height }, hasTouch: profile.input === 'touch', isMobile: profile.input === 'touch',
       colorScheme: profile.theme, reducedMotion: profile.reduced ? 'reduce' : 'no-preference', serviceWorkers: 'block',
       storageState: { cookies: [], origins: [{ origin: BASE, localStorage: [{ name: 'dukb-theme', value: profile.theme }, { name: 'cookie-consent', value: 'essential' }, { name: 'rules-gate-seen:/cage-clash', value: '1' }, { name: 'cage-unrelated', value: 'untouched' }] }] } });
@@ -166,46 +165,39 @@ try {
         row.blockedWrites.push(write);
       }
       if (/supabase|\/rest\/|\/functions\//.test(url.hostname + url.pathname)) row.blockedDatabase.push({ method: request.method(), path: url.pathname });
-      const sheet = request.method() === 'GET' && fontLinks.includes(url.href);
-      if (sheet || (request.method() === 'GET' && request.resourceType() === 'font' && fontAssets.has(url.href))) {
-        try {
-          const response = await route.fetch({ maxRedirects: 0 }); assert(response.ok(), 'Actual font response succeeds');
-          if (sheet) { const body = await response.text(); const urls = [...body.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/url\(\s*(['"]?)(https:\/\/[^)'"\s]+)\1\s*\)/g)].map(m => new URL(m[2]));
-            assert(urls.length > 0); for (const asset of urls) { assert.equal(asset.origin, 'https://fonts.gstatic.com'); fontAssets.add(asset.href); }
-            return route.fulfill({ response, body }); } return route.fulfill({ response });
-        } catch (error) { row.assetErrors.push(String(error)); return route.abort(); }
-      }
       if (request.resourceType() === 'font') { row.assetErrors.push(`Undeclared font ${url.href}`); return route.abort('blockedbyclient'); }
       return route.fulfill({ status: 200, contentType: request.resourceType() === 'stylesheet' ? 'text/css' : 'application/json', body: request.resourceType() === 'stylesheet' ? '' : '[]' });
     });
     await context.routeWebSocket('**/*', socket => socket.close());
     const page = await context.newPage(); page.setDefaultTimeout(15000);
+    const verifyFonts = captureShippedFonts(page, BASE);
     page.on('pageerror', error => row.errors.push(String(error))); page.on('console', message => { if (message.type() === 'error') row.errors.push(message.text()); });
     page.on('requestfailed', request => { if (request.url().startsWith(BASE)) row.assetErrors.push(`${request.url()}: ${request.failure()?.errorText}`); });
     page.on('response', response => { if (response.url().startsWith(BASE) && response.status() >= 400) row.assetErrors.push(`${response.status()} ${response.url()}`); });
     const cdp = await context.newCDPSession(page);
     const control = name => page.locator(`[data-cage-control="${name}"]`);
     const button = name => page.getByRole('button', { name, exact: true });
-    async function hold(name, ms, cancel = false) {
+    const runClock = ms => page.clock.runFor(ms);
+    async function hold(name, ms, cancel = false, advance = runClock) {
       assert(!(await control(name).isDisabled()), `${name} is a contextual legal control`); row.inputs++;
       if (profile.input === 'keyboard') {
-        await page.locator('canvas').focus(); await page.keyboard.down(keys[name]); await page.clock.runFor(ms); await page.keyboard.up(keys[name]);
+        await page.locator('canvas').focus(); await page.keyboard.down(keys[name]); await advance(ms); await page.keyboard.up(keys[name]);
       } else {
         const box = await control(name).boundingBox(); assert(box); const x = box.x + box.width / 2, y = box.y + box.height / 2;
         if (profile.input === 'touch') {
-          await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 7 }] }); await page.clock.runFor(ms);
+          await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 7 }] }); await advance(ms);
           await cdp.send('Input.dispatchTouchEvent', { type: cancel ? 'touchCancel' : 'touchEnd', touchPoints: [] });
-        } else { await page.mouse.move(x, y); await page.mouse.down(); await page.clock.runFor(ms); await page.mouse.move(profile.width - 2, 2); await page.mouse.up(); }
+        } else { await page.mouse.move(x, y); await page.mouse.down(); await advance(ms); await page.mouse.move(profile.width - 2, 2); await page.mouse.up(); }
       }
-      await page.clock.runFor(112);
+      await advance(112);
     }
-    async function combatStep(state) {
-      if (state.player.stamina < 26) { await page.clock.runFor(700); return; }
+    async function combatStep(state, advance = runClock) {
+      if (state.player.stamina < 26) { await advance(700); return; }
       const next = state.position === 'standing' ? Math.abs(state.player.x - state.cpu.x) > 8.5 ? (state.player.x < state.cpu.x ? 'right' : 'left') : 'grapple'
         : state.position === 'clinch' ? 'grapple'
         : state.top === 'player' ? /Mount/.test(state.status) && !(await control('submit').isDisabled()) ? 'submit' : 'grapple'
         : /· Guard$/.test(state.status) ? 'grapple' : 'kick';
-      await hold(next, 250);
+      await hold(next, 250, false, advance);
     }
     async function inspectFeedback(stage, state = null) {
       state ??= await hud(page);
@@ -504,6 +496,7 @@ try {
         }
         return faces;
       });
+      row.fontReceipts = await verifyFonts();
       assert.equal(row.fonts.length, 8); assert(row.fonts.every(face => face.loaded), 'All eight actual site font faces load before native geometry');
       assert.equal(await page.locator('html').evaluate(el => el.classList.contains('light')), profile.theme === 'light');
       assert.equal(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches), profile.reduced);
@@ -733,6 +726,27 @@ try {
       await page.clock.runFor(500); assert.equal((await hud(page)).phase, 'setup'); assert.equal(row.blockedWrites.length, writesBeforeQuit, 'Leaving unfinished combat sends no completion attempt');
       await activate(button('Fight'), profile); await page.clock.runFor(112);
       const seen = new Set(['standing']);
+      // A 250ms press plus its 112ms release can span seven simulation ticks.
+      // Until both positions are captured, keep the same total input time
+      // and read the rendered canvas between ticks, including during release.
+      const observeFight = async ms => {
+        while (ms > 0) {
+          if (seen.has('clinch') && (seen.has('ground-player') || seen.has('ground-cpu'))) return runClock(ms);
+          const slice = Math.min(32, ms);
+          await runClock(slice);
+          ms -= slice;
+          const painted = await page.locator('canvas').evaluate(canvas => canvas.dataset.position);
+          if (painted === 'standing' || seen.has(painted)) continue;
+          assert(['clinch', 'ground'].includes(painted), 'A live frame reports its fight position');
+          await page.locator(`[data-cage-screen][data-cage-position="${painted}"]`).waitFor();
+          const frame = await hud(page);
+          assert.equal(frame.position, painted, 'Contextual controls match the painted position');
+          const position = frame.position === 'ground' ? `ground-${frame.top}` : frame.position;
+          if (seen.has(position)) continue;
+          seen.add(position); coverage.add(position);
+          await inspect(position);
+        }
+      };
       for (let turn = 0; turn < 620; turn++) {
         const state = await hud(page);
         if (state.phase === 'finished') { coverage.add('result'); row.result = state.text; await inspect('result'); break; }
@@ -741,7 +755,7 @@ try {
         coverage.add(position);
         if (!seen.has(position)) { seen.add(position); await inspect(position); }
         if (state.player.submission > 0 && !seen.has('submission')) { seen.add('submission'); coverage.add('submission'); await inspect('submission'); }
-        await combatStep(state);
+        await combatStep(state, observeFight);
       }
       assert.equal((await hud(page)).phase, 'finished', 'A whole real fight completes with actual controls');
       assert.match(row.result, /(?:KO|Submission|Decision).*\/100/); const terminal = await hud(page); await page.clock.runFor(1500); assert.deepEqual(await hud(page), terminal, 'Finished combat does not step or pay twice');

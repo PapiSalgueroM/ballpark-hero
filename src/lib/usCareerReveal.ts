@@ -48,6 +48,7 @@ export interface RevealLine {
 
 export interface SeasonReveal {
   seasonRating?: UsSeasonRating;
+  champion?: string | null;
   /** 'The 2029 season' */
   header: string;
   /** 'Dallas · age 24 · QB', built by the board from words it already shows */
@@ -84,6 +85,7 @@ export function toneOfLine(text: string): RevealLineTone {
 
 export interface RevealBuildArgs {
   seasonRating?: UsSeasonRating;
+  champion?: string | null;
   year: number;
   /** e.g. 'Dallas · age 24 · QB' */
   subHeader: string;
@@ -149,6 +151,7 @@ export function buildSeasonReveal(a: RevealBuildArgs): SeasonReveal {
   ];
   return {
     ...(a.seasonRating ? { seasonRating: a.seasonRating } : {}),
+    ...(a.champion ? { champion: a.champion } : {}),
     header: `The ${a.year} season`,
     subHeader: a.subHeader,
     result: banned ? 'Season served on the suspended list' : a.teamResult,

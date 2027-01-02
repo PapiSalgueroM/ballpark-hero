@@ -1,0 +1,2193 @@
+{
+  "club": "Levante",
+  "season": "2005/06",
+  "position": 3,
+  "points": 74,
+  "marketCandidates": [
+    {
+      "name": "Alberto Rivera",
+      "marketRole": "Central Midfield",
+      "candidateId": 72,
+      "previousName": "Alberto Rivera Pizarro",
+      "previousRole": "mig",
+      "inSeason": false,
+      "nextClub": "Real Betis Balompié"
+    },
+    {
+      "name": "Alexis",
+      "marketRole": "Left-Back",
+      "candidateId": 1385,
+      "previousName": "José Alejandro Suárez Martín",
+      "previousRole": "cen",
+      "inSeason": true,
+      "nextClub": "Levante UD"
+    },
+    {
+      "name": "Ángel Cuéllar",
+      "marketRole": "Left Winger",
+      "candidateId": 189,
+      "previousName": "Ángel Manuel Cuéllar Llanos",
+      "previousRole": "dav",
+      "inSeason": false,
+      "nextClub": "CD Lugo"
+    },
+    {
+      "name": "Diego Camacho",
+      "marketRole": "Defensive Midfield",
+      "candidateId": 569,
+      "previousName": "Diego Camacho Quesada",
+      "previousRole": "mig",
+      "inSeason": true,
+      "nextClub": "Levante UD"
+    },
+    {
+      "name": "Fabio Celestini",
+      "marketRole": "Defensive Midfield",
+      "candidateId": 723,
+      "previousName": "Fabio Celestini",
+      "previousRole": "mig",
+      "inSeason": false,
+      "nextClub": "Getafe CF"
+    },
+    {
+      "name": "Félix Ettien",
+      "marketRole": "Right Winger",
+      "candidateId": 745,
+      "previousName": "Félix Dja Ettien Yohou",
+      "previousRole": "mig",
+      "inSeason": true,
+      "nextClub": "Levante UD"
+    },
+    {
+      "name": "Ian Harte",
+      "marketRole": "Left-Back",
+      "candidateId": 1049,
+      "previousName": "Ian Patrick Harte",
+      "previousRole": "lti",
+      "inSeason": true,
+      "nextClub": "Levante UD"
+    },
+    {
+      "name": "Iñaki Descarga",
+      "marketRole": "Right-Back",
+      "candidateId": 1103,
+      "previousName": "Iñaki Descarga Retegui",
+      "previousRole": "ltd",
+      "inSeason": true,
+      "nextClub": "Levante UD"
+    },
+    {
+      "name": "Jofre Mateu",
+      "marketRole": "Left Winger",
+      "candidateId": 1292,
+      "previousName": "Jofre Mateu González",
+      "previousRole": "mig",
+      "inSeason": false,
+      "nextClub": "RCD Espanyol Barcelona"
+    },
+    {
+      "name": "Juan Luis Mora",
+      "marketRole": "Goalkeeper",
+      "candidateId": 1669,
+      "previousName": "Juan Luis Mora Palacios",
+      "previousRole": "por",
+      "inSeason": false,
+      "nextClub": "Valencia CF"
+    },
+    {
+      "name": "Juanma",
+      "marketRole": "Right Winger",
+      "candidateId": 1674,
+      "previousName": "Juan Manuel Gómez Sánchez",
+      "previousRole": "mig",
+      "inSeason": true,
+      "nextClub": "Levante UD"
+    },
+    {
+      "name": "Pablo Cavallero",
+      "marketRole": "Goalkeeper",
+      "candidateId": 2232,
+      "previousName": "Pablo Óscar Cavallero Rodríguez",
+      "previousRole": "por",
+      "inSeason": true,
+      "nextClub": "Levante UD"
+    },
+    {
+      "name": "Pablo Pinillos",
+      "marketRole": "Right-Back",
+      "candidateId": 2164,
+      "previousName": "Pablo Pinillos Caro",
+      "previousRole": "ltd",
+      "inSeason": false,
+      "nextClub": "Racing Santander"
+    },
+    {
+      "name": "Sergio García",
+      "marketRole": "Centre-Forward",
+      "candidateId": 2490,
+      "previousName": "Sergio García de la Fuente",
+      "previousRole": "dav",
+      "inSeason": false,
+      "nextClub": "Real Zaragoza"
+    },
+    {
+      "name": "Vladimir Manchev",
+      "marketRole": "Centre-Forward",
+      "candidateId": 2622,
+      "previousName": "Vladimir Manchev",
+      "previousRole": "dav",
+      "inSeason": true,
+      "nextClub": "Levante UD"
+    }
+  ],
+  "players": [
+    {
+      "name": "Cavallero",
+      "fullName": "Pablo Óscar Cavallero Rodríguez",
+      "role": "por",
+      "shirt": 1,
+      "flags": [],
+      "apps": 38,
+      "starts": 38,
+      "unused": 0,
+      "id": 2232,
+      "returning": true,
+      "firstListed": "2005-08-27",
+      "firstPlayed": "2005-08-27"
+    },
+    {
+      "name": "Descarga",
+      "fullName": "Iñaki Descarga Retegui",
+      "role": "ltd",
+      "shirt": 23,
+      "flags": [],
+      "apps": 36,
+      "starts": 31,
+      "unused": 3,
+      "id": 1103,
+      "returning": true,
+      "firstListed": "2005-08-27",
+      "firstPlayed": "2005-08-27"
+    },
+    {
+      "name": "Harte",
+      "fullName": "Ian Patrick Harte",
+      "role": "lti",
+      "shirt": 14,
+      "flags": [],
+      "apps": 36,
+      "starts": 36,
+      "unused": 0,
+      "id": 1049,
+      "returning": true,
+      "firstListed": "2005-08-27",
+      "firstPlayed": "2005-08-27"
+    },
+    {
+      "name": "Alexis Suárez",
+      "fullName": "José Alejandro Suárez Martín",
+      "role": "cen",
+      "shirt": 3,
+      "flags": [],
+      "apps": 38,
+      "starts": 38,
+      "unused": 0,
+      "id": 1385,
+      "returning": true,
+      "firstListed": "2005-08-27",
+      "firstPlayed": "2005-08-27"
+    },
+    {
+      "name": "Culebras",
+      "fullName": "José Antonio Culebras Arenas",
+      "role": "cen",
+      "shirt": 24,
+      "flags": [],
+      "apps": 29,
+      "starts": 28,
+      "unused": 6,
+      "id": 1396,
+      "returning": true,
+      "firstListed": "2005-08-27",
+      "firstPlayed": "2005-08-27"
+    },
+    {
+      "name": "Diego Camacho",
+      "fullName": "Diego Camacho Quesada",
+      "role": "mig",
+      "shirt": 4,
+      "flags": [],
+      "apps": 40,
+      "starts": 39,
+      "unused": 0,
+      "id": 569,
+      "returning": true,
+      "firstListed": "2005-08-27",
+      "firstPlayed": "2005-08-27"
+    },
+    {
+      "name": "Carmelo",
+      "fullName": "Carmelo José González Jiménez",
+      "role": "mig",
+      "shirt": 18,
+      "flags": [
+        "alta"
+      ],
+      "apps": 31,
+      "starts": 26,
+      "unused": 5,
+      "id": 398,
+      "returning": false,
+      "firstListed": "2005-08-27",
+      "firstPlayed": "2005-09-03"
+    },
+    {
+      "name": "Ettien",
+      "fullName": "Félix Dja Ettien Yohou",
+      "role": "mig",
+      "shirt": 7,
+      "flags": [],
+      "apps": 31,
+      "starts": 25,
+      "unused": 2,
+      "id": 745,
+      "returning": true,
+      "firstListed": "2005-08-27",
+      "firstPlayed": "2005-08-27"
+    },
+    {
+      "name": "Sandro",
+      "fullName": "Carlos Alejandro Sierra Fumero",
+      "role": "mig",
+      "shirt": 5,
+      "flags": [],
+      "apps": 28,
+      "starts": 22,
+      "unused": 10,
+      "id": 381,
+      "returning": true,
+      "firstListed": "2005-08-27",
+      "firstPlayed": "2005-08-27"
+    },
+    {
+      "name": "Riga",
+      "fullName": "Rahamat Riga Mustapha",
+      "role": "dav",
+      "shirt": 10,
+      "flags": [
+        "alta"
+      ],
+      "apps": 38,
+      "starts": 31,
+      "unused": 3,
+      "id": 2279,
+      "returning": false,
+      "firstListed": "2005-08-27",
+      "firstPlayed": "2005-08-27"
+    },
+    {
+      "name": "Manchev",
+      "fullName": "Vladimir Manchev",
+      "role": "dav",
+      "shirt": 11,
+      "flags": [],
+      "apps": 28,
+      "starts": 17,
+      "unused": 5,
+      "id": 2622,
+      "returning": true,
+      "firstListed": "2005-08-27",
+      "firstPlayed": "2005-09-18"
+    },
+    {
+      "name": "Aizpurúa",
+      "fullName": "José Ignacio Aizpurúa Alzaga",
+      "role": "por",
+      "shirt": 13,
+      "flags": [],
+      "apps": 6,
+      "starts": 4,
+      "unused": 36,
+      "id": 1435,
+      "returning": true,
+      "firstListed": "2005-08-27",
+      "firstPlayed": "2005-12-21"
+    },
+    {
+      "name": "Jesule",
+      "fullName": "Jesús Barbadilla Cervilla",
+      "role": "cen",
+      "shirt": 21,
+      "flags": [],
+      "apps": 23,
+      "starts": 22,
+      "unused": 10,
+      "id": 1237,
+      "returning": true,
+      "firstListed": "2005-08-27",
+      "firstPlayed": "2005-09-03"
+    },
+    {
+      "name": "N'Diaye",
+      "fullName": "Sylvain Patrick Jean N'Diaye",
+      "role": "mig",
+      "shirt": 25,
+      "flags": [
+        "durant"
+      ],
+      "apps": 27,
+      "starts": 15,
+      "unused": 3,
+      "id": 2536,
+      "returning": false,
+      "firstListed": "2005-09-03",
+      "firstPlayed": "2005-09-03"
+    },
+    {
+      "name": "Reggi",
+      "fullName": "Gustavo Enrique Reggi",
+      "role": "dac",
+      "shirt": 19,
+      "flags": [],
+      "apps": 26,
+      "starts": 15,
+      "unused": 5,
+      "id": 1012,
+      "returning": true,
+      "firstListed": "2005-08-27",
+      "firstPlayed": "2005-08-27"
+    },
+    {
+      "name": "Nagore",
+      "fullName": "Txomin Nagore Arbizu",
+      "role": "mig",
+      "shirt": 6,
+      "flags": [
+        "alta"
+      ],
+      "apps": 23,
+      "starts": 13,
+      "unused": 13,
+      "id": 2557,
+      "returning": false,
+      "firstListed": "2005-08-27",
+      "firstPlayed": "2005-08-27"
+    },
+    {
+      "name": "Manu Herrera",
+      "fullName": "Manuel Herrera Yagüe",
+      "role": "por",
+      "shirt": 26,
+      "flags": [
+        "filial"
+      ],
+      "apps": 0,
+      "starts": 0,
+      "unused": 4,
+      "id": 6316,
+      "returning": false,
+      "firstListed": "2006-01-08",
+      "firstPlayed": null
+    },
+    {
+      "name": "Juanma",
+      "fullName": "Juan Manuel Gómez Sánchez",
+      "role": "mig",
+      "shirt": 20,
+      "flags": [],
+      "apps": 20,
+      "starts": 15,
+      "unused": 1,
+      "id": 1674,
+      "returning": true,
+      "firstListed": "2005-08-27",
+      "firstPlayed": "2005-08-27"
+    },
+    {
+      "name": "Congo",
+      "fullName": "Edwin Arturo Congo Murillo",
+      "role": "dac",
+      "shirt": 16,
+      "flags": [],
+      "apps": 22,
+      "starts": 10,
+      "unused": 8,
+      "id": 653,
+      "returning": true,
+      "firstListed": "2005-11-05",
+      "firstPlayed": "2005-11-05"
+    },
+    {
+      "name": "Ceballos",
+      "fullName": "Juan Carlos Ceballos Pinto",
+      "role": "ltd",
+      "shirt": 2,
+      "flags": [
+        "filial"
+      ],
+      "apps": 18,
+      "starts": 12,
+      "unused": 16,
+      "id": 5565,
+      "returning": false,
+      "firstListed": "2005-08-27",
+      "firstPlayed": "2005-08-27"
+    },
+    {
+      "name": "Courtois",
+      "fullName": "Laurent Courtois",
+      "role": "mig",
+      "shirt": 12,
+      "flags": [
+        "alta"
+      ],
+      "apps": 19,
+      "starts": 12,
+      "unused": 3,
+      "id": 1731,
+      "returning": false,
+      "firstListed": "2005-08-27",
+      "firstPlayed": "2005-08-27"
+    },
+    {
+      "name": "Javi Rodríguez",
+      "fullName": "Javier Rodríguez Gonzalvo",
+      "role": "dac",
+      "shirt": 9,
+      "flags": [
+        "durant"
+      ],
+      "apps": 19,
+      "starts": 10,
+      "unused": 8,
+      "id": 4450,
+      "returning": false,
+      "firstListed": "2005-09-11",
+      "firstPlayed": "2005-09-11"
+    },
+    {
+      "name": "Tello",
+      "fullName": "Manuel Diego Tello Jorge",
+      "role": "mig",
+      "shirt": 8,
+      "flags": [
+        "alta"
+      ],
+      "apps": 7,
+      "starts": 1,
+      "unused": 8,
+      "id": 5566,
+      "returning": false,
+      "firstListed": "2005-09-03",
+      "firstPlayed": "2005-10-15"
+    },
+    {
+      "name": "Rubiales",
+      "fullName": "Luis Manuel Rubiales Béjar",
+      "role": "lti",
+      "shirt": 17,
+      "flags": [],
+      "apps": 3,
+      "starts": 1,
+      "unused": 8,
+      "id": 1807,
+      "returning": true,
+      "firstListed": "2006-01-08",
+      "firstPlayed": "2006-01-28"
+    },
+    {
+      "name": "Lombardi",
+      "fullName": "Fernando Lombardi",
+      "role": "def",
+      "shirt": 15,
+      "flags": [
+        "durant"
+      ],
+      "apps": 0,
+      "starts": 0,
+      "unused": 11,
+      "id": 9695,
+      "returning": false,
+      "firstListed": "2005-09-18",
+      "firstPlayed": null
+    },
+    {
+      "name": "Luismi Loro",
+      "fullName": "Luis Miguel Loro Santiago",
+      "role": "dav",
+      "shirt": 22,
+      "flags": [
+        "baixa",
+        "filial"
+      ],
+      "apps": 1,
+      "starts": 1,
+      "unused": 0,
+      "id": 4537,
+      "returning": false,
+      "firstListed": "2005-10-29",
+      "firstPlayed": "2005-10-29"
+    },
+    {
+      "name": "Vladimir",
+      "fullName": "Óscar Vladimir Ramos Afonso",
+      "role": "mig",
+      "shirt": 17,
+      "flags": [
+        "filial"
+      ],
+      "apps": 0,
+      "starts": 0,
+      "unused": 2,
+      "id": 200241,
+      "returning": false,
+      "firstListed": "2005-10-29",
+      "firstPlayed": null
+    }
+  ],
+  "matches": [
+    {
+      "round": 1,
+      "date": "2005-08-27",
+      "id": 111602,
+      "home": "Levante",
+      "away": "Polideportivo Ejido",
+      "goals": [
+        2,
+        0
+      ],
+      "starters": [
+        2232,
+        1103,
+        1385,
+        1396,
+        1049,
+        1731,
+        381,
+        569,
+        1674,
+        2279,
+        1012
+      ],
+      "bench": [
+        5565,
+        745,
+        2557,
+        1435,
+        2622,
+        398,
+        1237
+      ],
+      "cameOn": [
+        5565,
+        745,
+        2557
+      ],
+      "disputedShirts": {}
+    },
+    {
+      "round": 2,
+      "date": "2005-09-03",
+      "id": 111612,
+      "home": "Racing de Ferrol",
+      "away": "Levante",
+      "goals": [
+        1,
+        2
+      ],
+      "starters": [
+        2232,
+        1103,
+        1237,
+        1385,
+        1396,
+        1731,
+        381,
+        569,
+        1674,
+        2279,
+        1012
+      ],
+      "bench": [
+        2536,
+        398,
+        5565,
+        1435,
+        745,
+        5566,
+        2622
+      ],
+      "cameOn": [
+        2536,
+        398,
+        5565
+      ],
+      "disputedShirts": {}
+    },
+    {
+      "round": 3,
+      "date": "2005-09-11",
+      "id": 111628,
+      "home": "Levante",
+      "away": "Elche",
+      "goals": [
+        1,
+        0
+      ],
+      "starters": [
+        2232,
+        1103,
+        1396,
+        1385,
+        1049,
+        1731,
+        381,
+        2536,
+        1674,
+        2279,
+        1012
+      ],
+      "bench": [
+        745,
+        4450,
+        1237,
+        1435,
+        5566,
+        2622,
+        398
+      ],
+      "cameOn": [
+        745,
+        4450,
+        1237
+      ],
+      "disputedShirts": {}
+    },
+    {
+      "round": 4,
+      "date": "2005-09-18",
+      "id": 111643,
+      "home": "Murcia",
+      "away": "Levante",
+      "goals": [
+        0,
+        0
+      ],
+      "starters": [
+        2232,
+        1103,
+        1237,
+        1396,
+        1049,
+        1674,
+        745,
+        2536,
+        569,
+        2279,
+        1012
+      ],
+      "bench": [
+        2557,
+        398,
+        2622,
+        1435,
+        381,
+        4450,
+        9695
+      ],
+      "cameOn": [
+        2557,
+        398,
+        2622
+      ],
+      "disputedShirts": {}
+    },
+    {
+      "round": 5,
+      "date": "2005-09-25",
+      "id": 111650,
+      "home": "Levante",
+      "away": "Albacete",
+      "goals": [
+        1,
+        1
+      ],
+      "starters": [
+        2232,
+        1103,
+        1385,
+        1396,
+        1049,
+        1731,
+        2536,
+        381,
+        1674,
+        2279,
+        1012
+      ],
+      "bench": [
+        4450,
+        569,
+        745,
+        1435,
+        2557,
+        2622,
+        1237
+      ],
+      "cameOn": [
+        4450,
+        569,
+        745
+      ],
+      "disputedShirts": {}
+    },
+    {
+      "round": 6,
+      "date": "2005-10-01",
+      "id": 111656,
+      "home": "Gimnàstic de Tarragona",
+      "away": "Levante",
+      "goals": [
+        1,
+        0
+      ],
+      "starters": [
+        2232,
+        1103,
+        1396,
+        1385,
+        1049,
+        745,
+        2557,
+        569,
+        2536,
+        2279,
+        1012
+      ],
+      "bench": [
+        1674,
+        381,
+        4450,
+        1435,
+        2622,
+        398,
+        1237
+      ],
+      "cameOn": [
+        1674,
+        381,
+        4450
+      ],
+      "disputedShirts": {}
+    },
+    {
+      "round": 7,
+      "date": "2005-10-09",
+      "id": 111672,
+      "home": "Levante",
+      "away": "Recreativo de Huelva",
+      "goals": [
+        1,
+        3
+      ],
+      "starters": [
+        2232,
+        1103,
+        1237,
+        1385,
+        1396,
+        1731,
+        2536,
+        569,
+        745,
+        2279,
+        1012
+      ],
+      "bench": [
+        2622,
+        381,
+        4450,
+        1435,
+        5565,
+        2557,
+        398
+      ],
+      "cameOn": [
+        2622,
+        381,
+        4450
+      ],
+      "disputedShirts": {}
+    },
+    {
+      "round": 8,
+      "date": "2005-10-15",
+      "id": 111680,
+      "home": "Málaga B",
+      "away": "Levante",
+      "goals": [
+        0,
+        0
+      ],
+      "starters": [
+        2232,
+        1103,
+        1385,
+        1396,
+        1237,
+        1731,
+        569,
+        2557,
+        398,
+        2622,
+        2279
+      ],
+      "bench": [
+        1012,
+        5566,
+        1674,
+        1435,
+        5565,
+        745,
+        4450
+      ],
+      "cameOn": [
+        1012,
+        5566,
+        1674
+      ],
+      "disputedShirts": {}
+    },
+    {
+      "round": 9,
+      "date": "2005-10-23",
+      "id": 111691,
+      "home": "Levante",
+      "away": "Real Madrid Castilla",
+      "goals": [
+        3,
+        0
+      ],
+      "starters": [
+        2232,
+        1103,
+        1385,
+        1396,
+        1049,
+        1731,
+        569,
+        381,
+        398,
+        2622,
+        2279
+      ],
+      "bench": [
+        745,
+        2536,
+        1012,
+        1435,
+        2557,
+        4450,
+        1237
+      ],
+      "cameOn": [
+        745,
+        2536,
+        1012
+      ],
+      "disputedShirts": {}
+    },
+    {
+      "round": 10,
+      "date": "2005-10-29",
+      "id": 111702,
+      "home": "Almería",
+      "away": "Levante",
+      "goals": [
+        5,
+        1
+      ],
+      "starters": [
+        2232,
+        1103,
+        1385,
+        1396,
+        1049,
+        398,
+        381,
+        569,
+        2622,
+        4537,
+        4450
+      ],
+      "bench": [
+        2279,
+        2536,
+        1012,
+        1435,
+        5565,
+        9695,
+        200241
+      ],
+      "cameOn": [
+        2279,
+        2536,
+        1012
+      ],
+      "disputedShirts": {}
+    },
+    {
+      "round": 11,
+      "date": "2005-11-05",
+      "id": 111711,
+      "home": "Levante",
+      "away": "Castellón",
+      "goals": [
+        3,
+        2
+      ],
+      "starters": [
+        2232,
+        1103,
+        1237,
+        1385,
+        1049,
+        1731,
+        569,
+        381,
+        745,
+        2622,
+        2279
+      ],
+      "bench": [
+        398,
+        653,
+        2557,
+        1435,
+        5565,
+        5566,
+        4450
+      ],
+      "cameOn": [
+        398,
+        653,
+        2557
+      ],
+      "disputedShirts": {}
+    },
+    {
+      "round": 12,
+      "date": "2005-11-13",
+      "id": 111725,
+      "home": "Numancia",
+      "away": "Levante",
+      "goals": [
+        0,
+        1
+      ],
+      "starters": [
+        2232,
+        1103,
+        1237,
+        1385,
+        1049,
+        398,
+        569,
+        381,
+        745,
+        2622,
+        2279
+      ],
+      "bench": [
+        2536,
+        2557,
+        653,
+        1435,
+        5566,
+        9695,
+        1012
+      ],
+      "cameOn": [
+        2536,
+        2557,
+        653
+      ],
+      "disputedShirts": {}
+    },
+    {
+      "round": 13,
+      "date": "2005-11-20",
+      "id": 111737,
+      "home": "Levante",
+      "away": "Xerez",
+      "goals": [
+        2,
+        3
+      ],
+      "starters": [
+        2232,
+        1103,
+        1385,
+        1237,
+        1049,
+        1674,
+        381,
+        569,
+        745,
+        2279,
+        653
+      ],
+      "bench": [
+        1012,
+        2536,
+        2622,
+        1435,
+        2557,
+        5566,
+        9695
+      ],
+      "cameOn": [
+        1012,
+        2536,
+        2622
+      ],
+      "disputedShirts": {}
+    },
+    {
+      "round": 14,
+      "date": "2005-11-26",
+      "id": 111744,
+      "home": "Hércules",
+      "away": "Levante",
+      "goals": [
+        3,
+        0
+      ],
+      "starters": [
+        2232,
+        1103,
+        1237,
+        1385,
+        1396,
+        1674,
+        745,
+        2536,
+        569,
+        2557,
+        653
+      ],
+      "bench": [
+        2622,
+        381,
+        1012,
+        1435,
+        5565,
+        5566,
+        9695
+      ],
+      "cameOn": [
+        2622,
+        381,
+        1012
+      ],
+      "disputedShirts": {}
+    },
+    {
+      "round": 15,
+      "date": "2005-12-04",
+      "id": 111761,
+      "home": "Levante",
+      "away": "Ciudad de Murcia",
+      "goals": [
+        6,
+        0
+      ],
+      "starters": [
+        2232,
+        1103,
+        1385,
+        1237,
+        1049,
+        1674,
+        569,
+        381,
+        745,
+        2279,
+        653
+      ],
+      "bench": [
+        5566,
+        4450,
+        1012,
+        1435,
+        5565,
+        2557,
+        9695
+      ],
+      "cameOn": [
+        5566,
+        4450,
+        1012
+      ],
+      "disputedShirts": {}
+    },
+    {
+      "round": 16,
+      "date": "2005-12-11",
+      "id": 111769,
+      "home": "Tenerife",
+      "away": "Levante",
+      "goals": [
+        0,
+        1
+      ],
+      "starters": [
+        2232,
+        1103,
+        1385,
+        1237,
+        1049,
+        398,
+        381,
+        569,
+        745,
+        2279,
+        653
+      ],
+      "bench": [
+        2557,
+        5566,
+        2622,
+        1435,
+        4450,
+        1012,
+        1396
+      ],
+      "cameOn": [
+        2557,
+        5566,
+        2622
+      ],
+      "disputedShirts": {}
+    },
+    {
+      "round": 17,
+      "date": "2005-12-17",
+      "id": 111777,
+      "home": "Levante",
+      "away": "Sporting de Gijón",
+      "goals": [
+        0,
+        0
+      ],
+      "starters": [
+        2232,
+        1103,
+        1237,
+        1385,
+        1049,
+        5566,
+        569,
+        381,
+        745,
+        2279,
+        653
+      ],
+      "bench": [
+        1012,
+        398,
+        2622,
+        1435,
+        5565,
+        2557,
+        1396
+      ],
+      "cameOn": [
+        1012,
+        398,
+        2622
+      ],
+      "disputedShirts": {}
+    },
+    {
+      "round": 18,
+      "date": "2005-12-21",
+      "id": 111793,
+      "home": "Valladolid",
+      "away": "Levante",
+      "goals": [
+        3,
+        3
+      ],
+      "starters": [
+        2232,
+        1103,
+        1237,
+        1396,
+        1049,
+        398,
+        2557,
+        569,
+        745,
+        2622,
+        2279
+      ],
+      "bench": [
+        4450,
+        1435,
+        5566,
+        5565,
+        9695,
+        653,
+        1012
+      ],
+      "cameOn": [
+        4450,
+        1435,
+        5566
+      ],
+      "disputedShirts": {}
+    },
+    {
+      "round": 19,
+      "date": "2006-01-08",
+      "id": 111802,
+      "home": "Levante",
+      "away": "Eibar",
+      "goals": [
+        0,
+        0
+      ],
+      "starters": [
+        1435,
+        1103,
+        1385,
+        1237,
+        1049,
+        1731,
+        569,
+        381,
+        745,
+        2279,
+        653
+      ],
+      "bench": [
+        2557,
+        5566,
+        4450,
+        5565,
+        1807,
+        1396,
+        6316
+      ],
+      "cameOn": [
+        2557,
+        5566,
+        4450
+      ],
+      "disputedShirts": {}
+    },
+    {
+      "round": 20,
+      "date": "2006-01-15",
+      "id": 111815,
+      "home": "Lorca Deportiva",
+      "away": "Levante",
+      "goals": [
+        1,
+        1
+      ],
+      "starters": [
+        1435,
+        1103,
+        1237,
+        1385,
+        1049,
+        381,
+        745,
+        1731,
+        569,
+        2279,
+        653
+      ],
+      "bench": [
+        2557,
+        5565,
+        2536,
+        4450,
+        398,
+        1396,
+        6316
+      ],
+      "cameOn": [
+        2557,
+        5565,
+        2536
+      ],
+      "disputedShirts": {}
+    },
+    {
+      "round": 21,
+      "date": "2006-01-21",
+      "id": 111821,
+      "home": "Levante",
+      "away": "Lleida",
+      "goals": [
+        2,
+        0
+      ],
+      "starters": [
+        2232,
+        5565,
+        1237,
+        1385,
+        1049,
+        398,
+        2536,
+        2557,
+        569,
+        2279,
+        653
+      ],
+      "bench": [
+        1731,
+        4450,
+        745,
+        1435,
+        381,
+        1807,
+        1396
+      ],
+      "cameOn": [
+        1731,
+        4450,
+        745
+      ],
+      "disputedShirts": {}
+    },
+    {
+      "round": 22,
+      "date": "2006-01-28",
+      "id": 111833,
+      "home": "Polideportivo Ejido",
+      "away": "Levante",
+      "goals": [
+        0,
+        0
+      ],
+      "starters": [
+        2232,
+        1103,
+        5565,
+        1237,
+        1385,
+        1049,
+        398,
+        2536,
+        2557,
+        2279,
+        1012
+      ],
+      "bench": [
+        1396,
+        1807,
+        653,
+        1435,
+        5566,
+        4450,
+        1731,
+        200241
+      ],
+      "cameOn": [
+        1396,
+        1807,
+        653
+      ],
+      "disputedShirts": {
+        "17": [
+          1807,
+          200241
+        ]
+      }
+    },
+    {
+      "round": 23,
+      "date": "2006-02-05",
+      "id": 111848,
+      "home": "Levante",
+      "away": "Racing de Ferrol",
+      "goals": [
+        2,
+        1
+      ],
+      "starters": [
+        2232,
+        5565,
+        1385,
+        1396,
+        1049,
+        398,
+        569,
+        381,
+        745,
+        2279,
+        1012
+      ],
+      "bench": [
+        5566,
+        1731,
+        4450,
+        1435,
+        2557,
+        653,
+        1237
+      ],
+      "cameOn": [
+        5566,
+        1731,
+        4450
+      ],
+      "disputedShirts": {}
+    },
+    {
+      "round": 24,
+      "date": "2006-02-11",
+      "id": 111853,
+      "home": "Elche",
+      "away": "Levante",
+      "goals": [
+        0,
+        1
+      ],
+      "starters": [
+        2232,
+        5565,
+        1396,
+        1237,
+        1385,
+        398,
+        569,
+        381,
+        745,
+        4450,
+        653
+      ],
+      "bench": [
+        1103,
+        2536,
+        1674,
+        1435,
+        2557,
+        2279,
+        1731
+      ],
+      "cameOn": [
+        1103,
+        2536,
+        1674
+      ],
+      "disputedShirts": {}
+    },
+    {
+      "round": 25,
+      "date": "2006-02-19",
+      "id": 111870,
+      "home": "Levante",
+      "away": "Murcia",
+      "goals": [
+        1,
+        0
+      ],
+      "starters": [
+        2232,
+        5565,
+        1385,
+        1396,
+        1049,
+        398,
+        569,
+        381,
+        1674,
+        1012,
+        4450
+      ],
+      "bench": [
+        1103,
+        2279,
+        2622,
+        1435,
+        2536,
+        2557,
+        1807
+      ],
+      "cameOn": [
+        1103,
+        2279,
+        2622
+      ],
+      "disputedShirts": {}
+    },
+    {
+      "round": 26,
+      "date": "2006-02-25",
+      "id": 111875,
+      "home": "Albacete",
+      "away": "Levante",
+      "goals": [
+        1,
+        1
+      ],
+      "starters": [
+        1435,
+        5565,
+        1385,
+        1396,
+        1049,
+        398,
+        1674,
+        2536,
+        569,
+        2622,
+        4450
+      ],
+      "bench": [
+        2279,
+        1103,
+        2557,
+        381,
+        653,
+        1807,
+        6316
+      ],
+      "cameOn": [
+        2279,
+        1103,
+        2557
+      ],
+      "disputedShirts": {}
+    },
+    {
+      "round": 27,
+      "date": "2006-03-05",
+      "id": 111891,
+      "home": "Levante",
+      "away": "Gimnàstic de Tarragona",
+      "goals": [
+        1,
+        1
+      ],
+      "starters": [
+        2232,
+        5565,
+        1385,
+        1396,
+        1049,
+        398,
+        381,
+        569,
+        1674,
+        1012,
+        4450
+      ],
+      "bench": [
+        2279,
+        2536,
+        2622,
+        1435,
+        2557,
+        653,
+        1103
+      ],
+      "cameOn": [
+        2279,
+        2536,
+        2622
+      ],
+      "disputedShirts": {}
+    },
+    {
+      "round": 28,
+      "date": "2006-03-12",
+      "id": 111905,
+      "home": "Recreativo de Huelva",
+      "away": "Levante",
+      "goals": [
+        4,
+        1
+      ],
+      "starters": [
+        2232,
+        5565,
+        1385,
+        1049,
+        398,
+        569,
+        381,
+        1674,
+        2557,
+        2622,
+        4450
+      ],
+      "bench": [
+        1012,
+        2536,
+        1731,
+        1435,
+        2279,
+        9695,
+        1103
+      ],
+      "cameOn": [
+        1012,
+        2536,
+        1731
+      ],
+      "disputedShirts": {}
+    },
+    {
+      "round": 29,
+      "date": "2006-03-19",
+      "id": 111913,
+      "home": "Levante",
+      "away": "Málaga B",
+      "goals": [
+        2,
+        1
+      ],
+      "starters": [
+        2232,
+        5565,
+        1385,
+        1396,
+        1049,
+        398,
+        569,
+        381,
+        1674,
+        1012,
+        4450
+      ],
+      "bench": [
+        1731,
+        1103,
+        2279,
+        1435,
+        2536,
+        653,
+        1237
+      ],
+      "cameOn": [
+        1731,
+        1103,
+        2279
+      ],
+      "disputedShirts": {}
+    },
+    {
+      "round": 30,
+      "date": "2006-03-26",
+      "id": 111928,
+      "home": "Real Madrid Castilla",
+      "away": "Levante",
+      "goals": [
+        0,
+        0
+      ],
+      "starters": [
+        2232,
+        5565,
+        1385,
+        1396,
+        1807,
+        398,
+        1731,
+        2536,
+        569,
+        4450,
+        1012
+      ],
+      "bench": [
+        2622,
+        1103,
+        1435,
+        381,
+        2279,
+        653,
+        1237
+      ],
+      "cameOn": [
+        2622,
+        1103,
+        1435
+      ],
+      "disputedShirts": {}
+    },
+    {
+      "round": 31,
+      "date": "2006-04-02",
+      "id": 111935,
+      "home": "Levante",
+      "away": "Almería",
+      "goals": [
+        2,
+        4
+      ],
+      "starters": [
+        1435,
+        5565,
+        1385,
+        1396,
+        1049,
+        1731,
+        381,
+        398,
+        569,
+        4450,
+        1012
+      ],
+      "bench": [
+        2279,
+        745,
+        2536,
+        2557,
+        653,
+        1103,
+        6316
+      ],
+      "cameOn": [
+        2279,
+        745,
+        2536
+      ],
+      "disputedShirts": {}
+    },
+    {
+      "round": 32,
+      "date": "2006-04-08",
+      "id": 111941,
+      "home": "Castellón",
+      "away": "Levante",
+      "goals": [
+        0,
+        0
+      ],
+      "starters": [
+        2232,
+        1103,
+        1237,
+        1385,
+        1049,
+        398,
+        569,
+        2536,
+        745,
+        1012,
+        4450
+      ],
+      "bench": [
+        653,
+        2279,
+        2622,
+        1435,
+        5565,
+        381,
+        1674
+      ],
+      "cameOn": [
+        653,
+        2279,
+        2622
+      ],
+      "disputedShirts": {}
+    },
+    {
+      "round": 33,
+      "date": "2006-04-16",
+      "id": 111956,
+      "home": "Levante",
+      "away": "Numancia",
+      "goals": [
+        1,
+        0
+      ],
+      "starters": [
+        2232,
+        1103,
+        1385,
+        1237,
+        1049,
+        398,
+        745,
+        381,
+        569,
+        2622,
+        2279
+      ],
+      "bench": [
+        653,
+        5565,
+        1674,
+        1435,
+        2557,
+        1807,
+        1012
+      ],
+      "cameOn": [
+        653,
+        5565,
+        1674
+      ],
+      "disputedShirts": {}
+    },
+    {
+      "round": 34,
+      "date": "2006-04-22",
+      "id": 111966,
+      "home": "Xerez",
+      "away": "Levante",
+      "goals": [
+        0,
+        1
+      ],
+      "starters": [
+        2232,
+        1103,
+        1396,
+        1237,
+        1049,
+        398,
+        569,
+        2536,
+        745,
+        2622,
+        2279
+      ],
+      "bench": [
+        2557,
+        653,
+        1674,
+        1435,
+        5565,
+        1731,
+        9695
+      ],
+      "cameOn": [
+        2557,
+        653,
+        1674
+      ],
+      "disputedShirts": {}
+    },
+    {
+      "round": 35,
+      "date": "2006-04-29",
+      "id": 111974,
+      "home": "Levante",
+      "away": "Hércules",
+      "goals": [
+        2,
+        0
+      ],
+      "starters": [
+        2232,
+        1103,
+        1396,
+        1237,
+        1049,
+        1674,
+        2536,
+        569,
+        745,
+        2622,
+        2279
+      ],
+      "bench": [
+        1731,
+        1012,
+        2557,
+        1435,
+        5565,
+        381,
+        653
+      ],
+      "cameOn": [
+        1731,
+        1012,
+        2557
+      ],
+      "disputedShirts": {}
+    },
+    {
+      "round": 36,
+      "date": "2006-05-07",
+      "id": 111990,
+      "home": "Ciudad de Murcia",
+      "away": "Levante",
+      "goals": [
+        2,
+        1
+      ],
+      "starters": [
+        2232,
+        5565,
+        1385,
+        1237,
+        1049,
+        2536,
+        569,
+        2557,
+        745,
+        2622,
+        2279
+      ],
+      "bench": [
+        398,
+        381,
+        653,
+        1435,
+        5566,
+        1807,
+        1396
+      ],
+      "cameOn": [
+        398,
+        381,
+        653
+      ],
+      "disputedShirts": {}
+    },
+    {
+      "round": 37,
+      "date": "2006-05-13",
+      "id": 111996,
+      "home": "Levante",
+      "away": "Tenerife",
+      "goals": [
+        1,
+        0
+      ],
+      "starters": [
+        2232,
+        1103,
+        1385,
+        1396,
+        1049,
+        398,
+        745,
+        2536,
+        569,
+        2279,
+        653
+      ],
+      "bench": [
+        2622,
+        1012,
+        1807,
+        1435,
+        5565,
+        381,
+        2557
+      ],
+      "cameOn": [
+        2622,
+        1012,
+        1807
+      ],
+      "disputedShirts": {}
+    },
+    {
+      "round": 38,
+      "date": "2006-05-21",
+      "id": 112014,
+      "home": "Sporting de Gijón",
+      "away": "Levante",
+      "goals": [
+        0,
+        2
+      ],
+      "starters": [
+        2232,
+        1103,
+        1385,
+        1396,
+        1049,
+        398,
+        2557,
+        569,
+        745,
+        2279,
+        2622
+      ],
+      "bench": [
+        5565,
+        2536,
+        653,
+        1435,
+        381,
+        4450,
+        1237
+      ],
+      "cameOn": [
+        5565,
+        2536,
+        653
+      ],
+      "disputedShirts": {}
+    },
+    {
+      "round": 39,
+      "date": "2006-05-27",
+      "id": 112018,
+      "home": "Levante",
+      "away": "Valladolid",
+      "goals": [
+        2,
+        1
+      ],
+      "starters": [
+        2232,
+        1103,
+        1385,
+        1396,
+        1049,
+        398,
+        569,
+        2557,
+        745,
+        2622,
+        2279
+      ],
+      "bench": [
+        653,
+        5565,
+        2536,
+        1435,
+        381,
+        1807,
+        1237
+      ],
+      "cameOn": [
+        653,
+        5565,
+        2536
+      ],
+      "disputedShirts": {}
+    },
+    {
+      "round": 40,
+      "date": "2006-06-04",
+      "id": 112038,
+      "home": "Eibar",
+      "away": "Levante",
+      "goals": [
+        1,
+        1
+      ],
+      "starters": [
+        2232,
+        1103,
+        1385,
+        1396,
+        1049,
+        398,
+        745,
+        2557,
+        569,
+        2279,
+        2622
+      ],
+      "bench": [
+        653,
+        381,
+        1435,
+        2536,
+        5565,
+        9695,
+        1807
+      ],
+      "cameOn": [
+        653,
+        381
+      ],
+      "disputedShirts": {}
+    },
+    {
+      "round": 41,
+      "date": "2006-06-11",
+      "id": 112048,
+      "home": "Levante",
+      "away": "Lorca Deportiva",
+      "goals": [
+        0,
+        0
+      ],
+      "starters": [
+        2232,
+        1103,
+        1385,
+        1396,
+        1049,
+        398,
+        2557,
+        569,
+        745,
+        2622,
+        2279
+      ],
+      "bench": [
+        1012,
+        653,
+        1731,
+        1435,
+        5565,
+        381,
+        9695
+      ],
+      "cameOn": [
+        1012,
+        653,
+        1731
+      ],
+      "disputedShirts": {}
+    },
+    {
+      "round": 42,
+      "date": "2006-06-17",
+      "id": 112059,
+      "home": "Lleida",
+      "away": "Levante",
+      "goals": [
+        0,
+        1
+      ],
+      "starters": [
+        2232,
+        1103,
+        1396,
+        1385,
+        1049,
+        398,
+        2557,
+        569,
+        1674,
+        2622,
+        2279
+      ],
+      "bench": [
+        1731,
+        381,
+        653,
+        1435,
+        5565,
+        1012,
+        1237
+      ],
+      "cameOn": [
+        1731,
+        381,
+        653
+      ],
+      "disputedShirts": {}
+    }
+  ]
+}

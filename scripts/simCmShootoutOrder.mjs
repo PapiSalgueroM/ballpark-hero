@@ -292,7 +292,7 @@
  * Run: node scripts/simCmShootoutOrder.mjs
  */
 import './lib/seedRandom.mjs';
-import { buildSync, build } from 'esbuild';
+import { build } from 'esbuild';
 import { withoutWorldSeed } from './lib/cmWorldSeed1250.mjs';
 import { worldReadsAge1600, curve1Plugin1600 } from './lib/cmCurve1World1600.mjs';
 import { withoutMadeUpNations, BRIDGE_FILES_1520 } from './lib/cmNoMadeUpNations1520.mjs';
@@ -456,10 +456,100 @@ function withRound1326WordsBack(text) {
   }
   return text;
 }
-function unmanagedSource(text) {
-  const source = withRound1326WordsBack(text);
-  const header = 'export function coachQuickMatch(career: CareerState, order?: BenchOrder): CareerState {\n';
-  if (source.split(header).length - 1 !== 1) abort('Historical no-coach arm needs one executable coach header');
+// This cup save predates the transfer bid budget, the later Champions
+// League final date, elapsed-day recovery and opponent rotation. Guard
+// the exact changed functions before restoring their old implementations.
+// The candidate still supplies the match, penalty, save and reload code.
+function legacyCup(source, original) {
+  const names = ['buyerPool', 'generateIncomingBids', 'buildCalendar', 'fitnessAfterWeek', 'pickOppSquad'];
+  const definition = (text, name) => {
+    const tag = 'function ' + name + '(';
+    if (text.split(tag).length !== 2) abort('Expected one declaration of ' + name);
+    const start = text.indexOf(tag);
+    const end = text.indexOf('\n}\n', start);
+    if (end < 0) abort('Unclosed declaration of ' + name);
+    return text.slice(start, end + 2);
+  };
+  const blocks = names.map(name => definition(source, name));
+  const archiveSetupHash = '14d175c217f516c02406cbb0a6463986e7fdab2eabb4dc54db025366c389c42d';
+  const reviewed = [...blocks];
+  const setupHash = () => createHash('sha256').update(reviewed.join('\n')).digest('hex');
+  // The next two additions were buyer capacity (including Premier League
+  // loans) and the warm-up saving. Reconstruct the exact earlier setup
+  // before checking its digest too. No changes to the coached arm.
+  if (setupHash() === '79d1f5630ebcf98cbbee4e40d73b037f945e22df0e593b1ddf6c720e48cab794') {
+    const bids = names.indexOf('generateIncomingBids');
+    reviewed[bids] = blocks[bids].replace(
+      `  const room = buyerRoom(state, bids);
+  const buyersFor = (p: CMPlayer, kind: 'sale' | 'clause' | 'loan' = 'sale') => buyerClubs.filter(club =>
+    room(club.name) && rivalHasForeignRoom(state, club.name, p)
+    && (kind !== 'loan' || !premierHostLimit(state, p, club.name, bids))
+    && (kind !== 'sale' || acceptableMove(state, p, state.clubName, club)));`,
+      `  const buyersFor = (p: CMPlayer, permanent = true) => buyerClubs.filter(club => rivalHasForeignRoom(state, club.name, p)
+    && (!permanent || acceptableMove(state, p, state.clubName, club)));`)
+      .replace("buyersFor(p, 'clause')", 'buyersFor(p, false)')
+      .replace("buyersFor(p, 'loan')", 'buyersFor(p, false)');
+    const fitness = names.indexOf('fitnessAfterWeek');
+    reviewed[fitness] = blocks[fitness].replace(', ready = false', '')
+      .replace('ready && played ? Math.max(0, charged - WARMUP_SAVING) : charged', 'charged');
+    if (setupHash() !== archiveSetupHash) abort('Cup setup did not restore the archive edition rules');
+  }
+  // Historical team sheets pass the archive edition into intoSlots. Check
+  // the complete revised setup, then undo only those two additions for
+  // the original source check. The live engine keeps the edition.
+  if (setupHash() === archiveSetupHash) {
+    const i = names.indexOf('pickOppSquad');
+    reviewed[i] = blocks[i].replace('  edition?: Archive;\n', '')
+      .replace('FORMATIONS[1], match?.edition);', 'FORMATIONS[1]);');
+  }
+  const digest = setupHash();
+  if (digest !== 'a6c669bfdf53514ebab956b2e35525d97b91313738a36847b2ed96d0ba4690c2') abort('Cup setup rules changed. Review their original and current sources.');
+
+  let text = source;
+  const replace = (from, to, count = 1) => {
+    if (from === to || text.split(from).length !== count + 1) abort('Cup setup expected ' + count + ' edits at ' + from.slice(0, 60));
+    text = text.split(from).join(to);
+  };
+  names.forEach((name, i) => replace(blocks[i], definition(original, name)));
+  // The quick sim now calls its private fast path directly. Route just
+  // the historical engine back through the neutralized public entry so
+  // its second half stays unmanaged, including during the walk to the cup.
+  replace('const coached = (s: CareerState): CareerState => (opts?.noCoach ? s : coachOnCopy(s, opts?.benchOrder, true));',
+    'const coached = (s: CareerState): CareerState => (opts?.noCoach ? s : coachQuickMatch(s, opts?.benchOrder));');
+  // The pinned engine allocated message IDs in module order. The live
+  // game now resumes each inbox's numbering across reloads. Use only the
+  // original counter for this walk and still compare every ID and message.
+  const sender = definition(text, 'pushMessage');
+  if (createHash('sha256').update(sender).digest('hex') !== '47e3f5b1c504188f0011816fd3ac0ad78ea7f20a6c4ae15636fbda616318e7e9') {
+    abort('Review the current inbox counter before replaying the old cup');
+  }
+  replace(sender, 'let cupMessageSequence = 0;\n' + sender.replace('id: prefix + next,', 'id: prefix + (++cupMessageSequence),'));
+  // The original buyer list predates the K League. Keep its club order.
+  replace('return REAL_LEAGUES.flatMap(l => playableClubs(l.id).slice(0, 8).map(c => c.name))',
+    "return REAL_LEAGUES.filter(l => l.id !== 'kleague1').flatMap(l => playableClubs(l.id).slice(0, 8).map(c => c.name))");
+  // Only the isolated historical module uses the old cover selection.
+  replace('let legacyFullbackSelection = false;', 'let legacyFullbackSelection = true;');
+  // The old engine never created any of these three ledgers. Disable the
+  // writers in this copy. Never remove a field from a compared result.
+  replace('out.trainingExposure = { v: 1, club: state.clubName, season: state.season, counts };', 'void 0;');
+  replace('openChampionsLeagueScorers(state);', 'void 0;');
+  replace('state.domesticCupScorers = newCupScorerLedger();', 'void 0;', 3);
+  // Major injuries can replace a one-week knock with a dated absence,
+  // even when the score and the RNG cursor match (seed 782184).
+  replace('    ...(careerMatch && !state.worldRatingRunIn ? { majorInjuryRules: true as const } : {}),\n', '');
+  return text;
+}
+
+let coachingStep = null;
+function unmanagedSource(text, pinned = false) {
+  // The pinned blob predates the optional bench order.
+  const header = pinned
+    ? 'export function coachQuickMatch(career: CareerState): CareerState {\n'
+    : 'export function coachQuickMatch(career: CareerState, order?: BenchOrder): CareerState {\n';
+  if (text.split(header).length - 1 !== 1) abort('Historical no-coach arm needs one executable coach header');
+  const withoutCoach = text.replace(header, header + '  return career;\n');
+  if (!pinned && CONTROL) coachingStep = withoutCoach;
+  const source = withRound1326WordsBack(withoutCoach);
   /* Round 1146: and with no own goals. Since that round the engine now and
      then re-labels a goal the match already had as an own goal (a keyed tag,
      no draw), which moves who is credited and nothing else. The comparison
@@ -479,18 +569,19 @@ function unmanagedSource(text) {
      other change to the engine is still held to changing nothing. The fixture belongs to a frozen engine and
      is never taken again. */
   let coachless = '';
-  try { coachless = withoutWorldSeed(source.replace(header, header + '  return career;\n').replace(ownGoalCall, '')); }
+  try { coachless = withoutWorldSeed(source.replace(ownGoalCall, '')); }
   catch (e) { abort(`Historical arm needs the world seed block to take out: ${e.message}`); }
   return coachless;
 }
 if (!WRITE_FIXTURE) {
-  const coachless = unmanagedSource(readLF(enginePath));
-  fs.writeFileSync(historicalPath, coachless);
-  historicalEnginePath = historicalPath;
   const baselineRaw = execFileSync('git', ['show', `${BASELINE_REF}:src/lib/clubManager.ts`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
   const baselineGit = createHash('sha1').update(`blob ${Buffer.byteLength(baselineRaw)}\0`).update(baselineRaw).digest('hex');
   if (baselineGit !== BASELINE_GIT) abort('Pinned pre-feature main source does not match its exact Git blob');
-  const baselineSource = unmanagedSource(baselineRaw.split('\r\n').join('\n'));
+  const original = baselineRaw.replaceAll('\r\n', '\n');
+  const coachless = legacyCup(unmanagedSource(readLF(enginePath)), original);
+  fs.writeFileSync(historicalPath, coachless);
+  historicalEnginePath = historicalPath;
+  const baselineSource = unmanagedSource(original, true);
   fs.writeFileSync(baselinePath, baselineSource);
   baselineSourceHash = createHash('sha256').update(baselineSource).digest('hex');
   baselineEnginePath = baselinePath;
@@ -555,7 +646,19 @@ export const leagueOut = ${leagueOutEnginePath ? `await import('${leagueOutEngin
 `);
 /* esbuild through its own module rather than a path under ROOT, so a worktree
    that resolves node_modules by walking up (no junction, ever) bundles too. */
-buildSync({ entryPoints: [ENTRY], bundle: true, format: 'esm', platform: 'node', outfile: BUNDLE, logLevel: 'error', alias: { '@': `${ROOT_URL}/src` } });
+// Keep each engine's bytes intact when a temporary copy imports siblings.
+const engineCopies = new Set([enginePath, historicalEnginePath, baselineEnginePath, leagueOutEnginePath]
+  .filter(Boolean).map(file => path.resolve(file)));
+const engineImports = {
+  name: 'shootout-engine-imports',
+  setup(bundler) {
+    bundler.onLoad({ filter: /\.ts$/ }, ({ path: file }) => {
+      if (!engineCopies.has(file)) return;
+      return { contents: fs.readFileSync(file), loader: 'ts', resolveDir: path.join(ROOT, 'src/lib') };
+    });
+  },
+};
+await build({ entryPoints: [ENTRY], bundle: true, format: 'esm', platform: 'node', outfile: BUNDLE, logLevel: 'error', alias: { '@': `${ROOT_URL}/src` }, plugins: [engineImports] });
 const { cm, historical, baseline, leagueOut } = await import(pathToFileURL(BUNDLE).href);
 /* Round 1600 (2026-10-30): the world before the flip, for sections 4 and 5. Round 1600 put the modern world on
    curve 2 (each man's level plus points for his age, the level kept beside it as lv and read for what a club is),
@@ -582,7 +685,7 @@ export const baseline = await import('${baselineEnginePath}');
 export const leagueOut = ${leagueOutEnginePath ? `await import('${leagueOutEnginePath}')` : 'null'};
 `);
   const bridge = curve1Plugin1600(ROOT);
-  await build({ entryPoints: [ENTRY_1600], bundle: true, format: 'esm', platform: 'node', outfile: BUNDLE_1600, logLevel: 'error', alias: { '@': `${ROOT_URL}/src` }, plugins: [bridge.plugin] });
+  await build({ entryPoints: [ENTRY_1600], bundle: true, format: 'esm', platform: 'node', outfile: BUNDLE_1600, logLevel: 'error', alias: { '@': `${ROOT_URL}/src` }, plugins: [engineImports, bridge.plugin] });
   if (Object.values(bridge.served).some(n => n !== 1)) abort(`Round 1600 arm: the bundle did not take each curve 1 file exactly once (${JSON.stringify(bridge.served)})`);
   curve1Served = bridge.served;
   const loaded = await import(pathToFileURL(BUNDLE_1600).href);
@@ -656,7 +759,18 @@ const pct = x => `${(x * 100).toFixed(1)}%`;
 const oldRules = engine => !WRITE_FIXTURE && (engine === historical || engine === baseline || (!!leagueOut && engine === leagueOut)
   || (!!curve1 && (engine === curve1.historical || engine === curve1.arm)));
 const reachCup = (engine, baseSeed = BASE_SEED) => withSeed(baseSeed, () => {
-  const start = engine.startCareer(CLUB);
+  // The stored cup was scheduled before both expandable worlds. A modern
+  // Real Madrid start inserts two league-phase nights before the cup and
+  // draws strengths for twelve more clubs. Use the engine's legacy options
+  // only for the candidate paired with that save. Leave the pin, fixture
+  // writer and ordinary current matches on their actual defaults.
+  const legacyWorld = oldRules(engine) && engine !== baseline;
+  const start = legacyWorld
+    ? engine.startCareer(CLUB, undefined, undefined, undefined, undefined, undefined, { kLeagueActive: false, noWorldComps: true })
+    : engine.startCareer(CLUB);
+  if (legacyWorld && (start.calendar.some(e => e.type === 'uclNight') || start.world?.kleague1)) {
+    abort('Historical cup setup retained a later competition');
+  }
   if (oldRules(engine)) start.matchRules = 'base';
   /* Release BI's join, Round 1335's bridge carried here (as that round wrote it into simCmUnseededWorld and
      simManagerWorldContinuity): a new career now opens at BOARD_FRESH, which startCareer cannot be told about,
@@ -1432,6 +1546,11 @@ await new Promise(resolve => setImmediate(resolve));
 baselineEvidence.runtimeErrors = runtimeErrors;
 baselineEvidence.failedSections = failedSections;
 baselineEvidence.mutation = mutation;
+if (coachingStep !== null) {
+  const copy = `${CONTROL}-coachOnly.engine.ts`;
+  fs.writeFileSync(path.join(evidenceDir, copy), coachingStep);
+  baselineEvidence.coachOnly = { copy, hash: createHash('sha256').update(coachingStep).digest('hex') };
+}
 baselineEvidence.executedSources = [['candidate', enginePath], ['historical', historicalEnginePath], ['baseline428', baselineEnginePath], ...(leagueOutEnginePath ? [['leagueout1052', leagueOutEnginePath]] : [])].map(([role, file]) => {
   const bytes = fs.readFileSync(file);
   const copy = CONTROL ? `${CONTROL}-${role}.engine.ts` : null;

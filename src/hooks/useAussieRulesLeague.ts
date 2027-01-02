@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react';
 import { useGameCompletion } from '@/hooks/useGameCompletion';
 import { createLeague, CURRENT_CLUB_SET, LEGACY_SAVE_KEY, readLeagueSave, reduceLeague, SAVE_KEY, SLUG, switchClubSet, type LeagueAction, type LeagueState } from '@/lib/aussieRulesLeague';
+import { readManagerSave } from '@/lib/aussieRulesManager';
 import { markRestoredFinish } from '@/lib/restoredFinish';
 import { backupKeysOf, copyAside, routeSaveEntry } from '@/lib/brokenSaveRecovery';
 
-const unreadableSave = 'This save could not be read. Start a new career below; the old save is left where it is.';
+const unreadableSave = 'This save could not be read. Choosing a club starts a new career. The old file must be backed up before this browser can replace it.';
 
 function readBytes(): string | null | undefined {
   try { return localStorage.getItem(SAVE_KEY); }
@@ -14,8 +15,22 @@ function readBytes(): string | null | undefined {
 function load() {
   const raw = readBytes();
   const loaded = readLeagueSave(raw ?? null);
-  const notice = raw === undefined ? 'This browser could not load your save. You can still play.' : raw && !loaded ? unreadableSave : null;
-  return { raw, loaded, notice };
+  const notice = raw === undefined ? 'This browser could not load your save. You can still play.' : raw !== null && !loaded ? unreadableSave : null;
+  let legacy: string | null = null;
+  try { legacy = localStorage.getItem(LEGACY_SAVE_KEY); } catch { /* Keep any unseen older season. */ }
+  return { raw, loaded, notice, legacy };
+}
+
+// This can be a newer version of the game. Never discard unknown
+// bytes on the assumption that they are irreparable.
+function hasVerifiedCopy(raw: string): boolean {
+  try {
+    const entry = routeSaveEntry('/aussie-rules-manager');
+    if (!entry || entry.saveKey !== SAVE_KEY) return false;
+    if (backupKeysOf(entry, localStorage).some(key => localStorage.getItem(key) === raw)) return true;
+    const copy = copyAside(entry, localStorage, undefined, false, { raw, slot: 1 });
+    return copy.ok && !!copy.backupKey && localStorage.getItem(copy.backupKey) === raw;
+  } catch { return false; }
 }
 
 export function useAussieRulesLeague() {
@@ -24,6 +39,7 @@ export function useAussieRulesLeague() {
   const [storageNotice, setStorageNotice] = useState<string | null>(initial.notice);
   const stateRef = useRef(state);
   const savedBytes = useRef(initial.raw);
+  const protectOriginal = useRef(initial.raw != null && !initial.loaded);
   const nameSwitch = useRef<{ before: string; from: LeagueState; next: LeagueState; bytes: string; attempted: boolean } | null>(null);
   // One record per season: the hook only counts a finish it watched happen, so a restore stays quiet.
   useGameCompletion(SLUG, state?.phase === 'seasonOver', undefined);
@@ -38,6 +54,7 @@ export function useAussieRulesLeague() {
     const loaded = readLeagueSave(raw);
     if (loaded?.phase === 'seasonOver' && stateRef.current?.phase !== 'seasonOver') markRestoredFinish(SLUG);
     savedBytes.current = raw;
+    protectOriginal.current = raw !== null && !loaded;
     activate(loaded);
     setStorageNotice(loaded ? 'This career changed in another tab. The latest save is open.'
       : raw === null ? 'This career was cleared in another tab.' : unreadableSave);
@@ -51,16 +68,39 @@ export function useAussieRulesLeague() {
     if (adoptNewSave(stored)) return false;
     let notice: string | null = next ? 'Your season is running here, but this browser could not save it.'
       : 'This browser could not remove your old save.';
+    // When the original is unreadable, the new career can run in
+    // memory until a backup succeeds. Reset only drops that local run.
+    if (protectOriginal.current && !next) {
+      activate(null);
+      setStorageNotice(unreadableSave);
+      return true;
+    }
     if (stored !== undefined) {
+      if (protectOriginal.current && stored !== null) {
+        const kept = hasVerifiedCopy(stored);
+        const active = readBytes();
+        if (adoptNewSave(active)) return false;
+        if (!kept || active !== stored) {
+          activate(next);
+          setStorageNotice('This browser could not save the new career. The original file is still in place. The next action will retry the backup.');
+          return true;
+        }
+      }
       try {
         if (bytes === null) localStorage.removeItem(SAVE_KEY);
         else localStorage.setItem(SAVE_KEY, bytes);
-        savedBytes.current = bytes;
-        notice = null;
+        const receipt = readBytes();
+        if (receipt === bytes) {
+          savedBytes.current = bytes;
+          protectOriginal.current = false;
+          notice = null;
+        } else if (adoptNewSave(receipt)) return false;
       } catch { /* Keep the last accepted bytes as the comparison point for the next action. */ }
     }
-    if (replaceLegacy && notice === null) {
-      try { localStorage.removeItem(LEGACY_SAVE_KEY); } catch { /* The saved full season opens first on the next visit. */ }
+    if (replaceLegacy && notice === null && initial.legacy && readManagerSave(initial.legacy)) {
+      try {
+        if (localStorage.getItem(LEGACY_SAVE_KEY) === initial.legacy) localStorage.removeItem(LEGACY_SAVE_KEY);
+      } catch { /* The saved full season opens first on the next visit. */ }
     }
     activate(next);
     setStorageNotice(notice);

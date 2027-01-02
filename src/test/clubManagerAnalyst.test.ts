@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import '@/lib/clubManagerTactics';
 import { applyForJob, beginLeagueCoachSeason, benchFor, changeLive, finishSeason, playNextEntry, resumeMatch, startCareer, startNextSeason, startSecondHalf,
   type CareerState, type LiveMatch, type PlayEvent } from '@/lib/clubManager';
@@ -7,9 +7,9 @@ import { analystCompare, analystCurrent, analystHistory, canUseAnalyst, fileAnal
   setAnalystWatch, type AnalystMode, type AnalystNotebook } from '@/lib/clubManagerAnalyst';
 import type { PhaseOrder } from '@/lib/clubManagerPhaseShapes';
 const clone=<T>(x:T):T=>JSON.parse(JSON.stringify(x));
-function withTape<T>(seed:number, f:()=>T) {
+function withTape<T>(seed:number, f:()=>T, record=true) {
   const draws:number[]=[], original=Math.random;
-  Math.random=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;draws.push(seed);return seed/4294967296;};
+  Math.random=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;if(record)draws.push(seed);return seed/4294967296;};
   try{return {result:f(),draws};}finally{Math.random=original;}
 }
 const opening=(club='Brentford')=>withTape(7162,()=>beginLeagueCoachSeason(startCareer(club,'now',undefined,undefined,undefined,undefined,
@@ -154,8 +154,21 @@ describe('competitive opposition notebook',()=>{
     expect(fileAnalystObservation({...game,week:l.week+1},l)).toBeNull();
   });
 
+});
+
+describe('notebook continuity', () => {
+  let first: CareerState, end: CareerState;
+  // Prepare the full fixture list once. The job and the summer each branch
+  // from the same observed opening. No later match needs an RNG transcript.
+  beforeAll(() => {
+    first=withTape(47,()=>playNextEntry(opening('Aston Villa'),{analystMode:'full',skipHalftime:true})).result.state;
+    end=first;
+    for(let i=0;i<110&&end.week<end.calendar.length;i++) {
+      end=withTape(33000+i,()=>playNextEntry(end,{skipHalftime:true}),false).result.state;
+    }
+  });
+
   it('preserves the old club records at an accepted midseason job and across a real summer without adding background observations',()=>{
-    const first=withTape(47,()=>playNextEntry(opening('Aston Villa'),{analystMode:'full',skipHalftime:true})).result.state;
     const note=first.analystNotebook!.rows[0];let application:CareerState|null=null;
     for(let seed=1;seed<130&&!application;seed++){
       const submitted=withTape(Math.imul(seed,2654435761),()=>applyForJob(first,'Everton')).result;
@@ -169,8 +182,6 @@ describe('competitive opposition notebook',()=>{
     const hired=withTape(241,()=>joinClubNow(waiting)).result!;
     expect(hired.clubName).toBe('Everton');expect(analystHistory(hired,note.opponent)).toEqual([]);
     expect(analystHistory(hired,note.opponent,'Aston Villa')).toEqual([note]);
-    let end=first;
-    for(let i=0;i<110&&end.week<end.calendar.length;i++)end=withTape(33000+i,()=>playNextEntry(end,{skipHalftime:true})).result.state;
     expect(end.week).toBe(end.calendar.length);
     const summer=withTape(33444,()=>startNextSeason(finishSeason(end).state)).result;
     expect(summer.season).toBe(2);expect(summer.analystNotebook).toEqual(first.analystNotebook);

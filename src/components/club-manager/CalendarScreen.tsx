@@ -1,13 +1,15 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { CalendarDays, ChevronLeft, ChevronRight, FastForward } from 'lucide-react';
-import { INTENSITY_INFO, careerFixtureCoverage } from '@/lib/clubManager';
+import { INTENSITY_INFO, careerFixtureCoverage, SHORT_TURNAROUND_MAX_DAYS } from '@/lib/clubManager';
+import { HistoricalMatchdays } from './SpanishMatchdays';
+import { ShortTurnaround } from './ShortTurnaround';
 import type { CareerState, TrainingPlan, TrainingIntensity } from '@/lib/clubManager';
 import {
   seasonDays, monthGrid, fastForwardTargets, targetWeekForDate, dayEmoji, clubTag, shortDate, windowOpenLine,
-  MONTH_NAMES,
+  MONTH_NAMES, fixtureAdjustments, daysBetween,
 } from '@/lib/clubManagerCalendar';
-import type { CalendarDay, FastForward as FastForwardTarget } from '@/lib/clubManagerCalendar';
+import type { CalendarDay, FastForward as FastForwardTarget, FixtureAdjustment } from '@/lib/clubManagerCalendar';
 import { bannerClearance } from './deskCue';
 /* Round 978: the international breaks on the grid. */
 import { intlMarks, intlMarkLine } from '@/lib/clubManagerInternationals';
@@ -68,7 +70,8 @@ function venueLine(day: CalendarDay): string {
 
 /** What a day holds, in one line, for the strip and the cell's title. */
 function dayLine(day: CalendarDay): string {
-  if (day.kind === 'window') return 'January window opens';
+  if (day.kind === 'cupResults') return day.compLabel ?? 'Coppa Italia';
+  if (day.kind === 'window') return day.deadline ? `${WINDOW_NAME[day.deadline]} deadline day` : 'January window opens';
   if (day.kind === 'match') {
     if (day.potential) return `${day.compLabel ?? ''}, if you get there`;
     const played = day.res ? ` · ${day.res} ${day.score}` : '';
@@ -79,17 +82,51 @@ function dayLine(day: CalendarDay): string {
 
 const WINDOW_NAME: Record<'summer' | 'january', string> = { summer: 'summer', january: 'January' };
 
+function whyMoved({ first, minimumGap, reservedFor }: FixtureAdjustment) {
+  if (reservedFor) return 'The ' + reservedFor + ' takes that date. Your league games stay put.';
+  const neighbour = first.entry === 'window' ? 'the transfer window'
+    : first.entry === 'league' ? 'a league game'
+    : first.entry === 'cup' ? 'a cup slot'
+    : first.entry === 'oneOff' ? 'a Super Cup slot' : 'another European slot';
+  if (first.reason === 'fixed') return 'That would move ' + neighbour + ' on ' + shortDate(first.neighbour) + '.';
+  const distance = Math.abs(daysBetween(first.neighbour, first.day));
+  const gap = distance === 0 ? 'The same day as' : distance + (distance === 1 ? ' day ' : ' days ') + first.reason;
+  return gap + ' ' + neighbour + ' on ' + shortDate(first.neighbour) + '. You need ' + minimumGap + ' days between games.';
+}
+
 interface CalendarScreenProps {
   career: CareerState;
   /** Sim the save forward to a calendar index, through the hook's one loop. */
   onSimTo: (targetWeek: number) => void;
   onSetTraining: (plan: TrainingPlan) => void;
+  onSetMidweekRecovery?: (enabled: boolean) => boolean;
 }
 
-export function CalendarScreen({ career, onSimTo, onSetTraining }: CalendarScreenProps) {
+export function CalendarScreen({ career, onSimTo, onSetTraining, onSetMidweekRecovery }: CalendarScreenProps) {
   const c = career;
+  const deadlineToday = !!c.calendar[c.week]?.marketClose;
   const fixtureCoverage = careerFixtureCoverage(c);
   const days = useMemo(() => seasonDays(c), [c]);
+  const adjustments = useMemo(() => fixtureAdjustments(c, days), [c, days]);
+  const upcoming = useMemo(() => {
+    const gaps: { from: CalendarDay; to: CalendarDay; gap: number }[] = [];
+    let from: CalendarDay | undefined;
+    for (const day of [...days.entryDays.values()].sort((a, b) => a.key - b.key)) {
+      // Results from another club don't interrupt our recovery between fixtures.
+      if (day.kind === 'cupResults') continue;
+      if (day.past || day.kind !== 'match' || day.potential || !day.opponent) {
+        from = undefined;
+        continue;
+      }
+      if (from) {
+        const gap = daysBetween(from.date, day.date);
+        if (gap > 0 && gap <= SHORT_TURNAROUND_MAX_DAYS) gaps.push({ from, to: day, gap });
+      }
+      from = day;
+      if (gaps.length === 3) break;
+    }
+    return gaps;
+  }, [days]);
   const intensity: TrainingIntensity = c.training?.intensity ?? 'normal';
   const [view, setView] = useState<{ y: number; m: number }>({ y: days.today.y, m: days.today.m });
   const [selectedKey, setSelectedKey] = useState<number | null>(null);
@@ -164,6 +201,8 @@ export function CalendarScreen({ career, onSimTo, onSetTraining }: CalendarScree
     });
     if (!span) return null;
     if (selected.deadline) {
+      if (selected.kind === 'window') return selected.past
+        ? 'This window closed that day.' : 'Last chance for deals. Check the Market before you close the window.';
       return `Deadline day for the ${WINDOW_NAME[selected.deadline]} window: the market shuts at the final whistle.`;
     }
     /* Round 1021 review: the match number is counted off the deadline's own match weeks (a 2020-21 summer runs 5 to 9). */
@@ -191,10 +230,11 @@ export function CalendarScreen({ career, onSimTo, onSetTraining }: CalendarScree
 
   /* The month's match and window days, for the list under the grid. */
   const monthEntries = useMemo(
-    () => grid.filter((cell): cell is CalendarDay => cell !== null && (cell.kind === 'match' || cell.kind === 'window' || intlByKey.has(cell.key))),
+    () => grid.filter((cell): cell is CalendarDay => cell !== null && (cell.kind === 'match' || cell.kind === 'window' || cell.kind === 'cupResults' || intlByKey.has(cell.key))),
     [grid, intlByKey],
   );
   const selectedIntl = selected ? intlByKey.get(selected.key) ?? null : null;
+  const change = selected && adjustments.find(a => a.fixture.key === selected.key);
 
   const weeksLeft = tickingWeeksLeft(c.calendar, c.week);
 
@@ -224,6 +264,39 @@ export function CalendarScreen({ career, onSimTo, onSetTraining }: CalendarScree
         {fixtureCoverage.label}{' '}
         {fixtureCoverage.sources.map((source, i) => <span key={source.url}>{i > 0 ? ' / ' : 'Sources: '}<a href={source.url} target="_blank" rel="noopener noreferrer" className="underline scroll-mt-14">{source.label}</a></span>)}
       </p>}
+      {(c.historicalSpanishCalendar === 1 || c.historicalItalianCalendar === 1) && (
+        <HistoricalMatchdays career={c} days={days} onPick={day => {
+          setView({ y: day.date.y, m: day.date.m });
+          setSelectedKey(day.key);
+          requestAnimationFrame(() => {
+            stripRef.current?.focus({ preventScroll: true });
+            stripRef.current?.scrollIntoView?.({ block: 'center' });
+          });
+        }} />
+      )}
+      {adjustments.length > 0 && (
+        <details className="rounded-xl border border-border bg-card px-3" data-cm-date-changes>
+          <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold">European date changes · {adjustments.length}</summary>
+          <p className="pb-2 text-xs text-muted-foreground">The first date was a draft. Your league games stay put. Pick a match to see the new date on your calendar.</p>
+          <ul className="max-h-64 overflow-y-auto divide-y divide-border">
+            {adjustments.map(a => (
+              <li key={a.fixture.key}>
+                <button type="button" onClick={e => {
+                  const { date, key } = a.fixture;
+                  setView({ y: date.y, m: date.m });
+                  setSelectedKey(key);
+                  e.currentTarget.closest('details')?.removeAttribute('open');
+                  requestAnimationFrame(() => stripRef.current?.focus({ preventScroll: true }));
+                }} className="w-full min-h-11 py-3 text-left text-xs scroll-mt-14">
+                  <span className="block font-semibold">{dayLine(a.fixture)}</span>
+                  <span className="block text-primary my-1">{shortDate(a.first.day)} to {shortDate(a.fixture.date)}</span>
+                  <span className="text-muted-foreground">{whyMoved(a)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       {/* Month header and grid */}
       <div className="bg-card border border-border rounded-xl p-3">
         <div className="flex items-center justify-between mb-2">
@@ -303,7 +376,7 @@ export function CalendarScreen({ career, onSimTo, onSetTraining }: CalendarScree
                   )
                 )}
                 {cell.kind === 'training' && <Cone className="mt-1.5" />}
-                {cell.deadline && <span className="absolute top-0 right-0 text-[10px] leading-none" aria-hidden="true">🔒</span>}
+                {cell.deadline && cell.kind !== 'window' && <span className="absolute top-0 right-0 text-[10px] leading-none" aria-hidden="true">🔒</span>}
                 {intlByKey.has(cell.key) && (
                   <span data-cm-intl-day className={cn('absolute top-0 left-0 text-[10px] leading-none', intlByKey.get(cell.key)!.done && 'opacity-50')} aria-hidden="true">🌍</span>
                 )}
@@ -314,10 +387,17 @@ export function CalendarScreen({ career, onSimTo, onSetTraining }: CalendarScree
 
         {/* The tapped day: what it holds, and the button that sims to it. */}
         {selected && (
-          <div ref={stripRef} className="sticky bottom-3 z-10 mt-2 rounded-lg bg-card" data-testid="cm-calendar-day">
+          <div ref={stripRef} tabIndex={-1} className="sticky bottom-3 z-10 mt-2 rounded-lg bg-card" data-testid="cm-calendar-day">
             <div className="rounded-lg border border-primary/40 bg-primary/5 p-2">
               <div className="text-xs font-bold text-foreground">{shortDate(selected.date)}{selected.isToday ? ' · today' : ''}</div>
               <div className="text-xs text-foreground/90">{dayEmoji(selected) ? `${dayEmoji(selected)} ` : ''}{dayLine(selected)}</div>
+              {selected.cupGames && (
+                <div data-testid="cm-coppa-evening" className="mt-2 space-y-1 border-t border-border/50 pt-2 text-xs">
+                  {selected.kind === 'match' && <div className="text-muted-foreground">Elsewhere in the cup</div>}
+                  {selected.cupGames.map(line => <p key={line} className="break-words">{line}</p>)}
+                </div>
+              )}
+              {change && <p className="mt-1 text-xs text-muted-foreground">First choice was {shortDate(change.first.day)}. {whyMoved(change)}</p>}
               {selected.kind === 'match' && selected.competition === 'league' && selected.res && (
                 <div className="mt-1 text-xs text-muted-foreground" data-testid="cm-calendar-rating-review">
                   {selected.ratingChanges === undefined ? 'Squad OVR review was not recorded.'
@@ -330,7 +410,7 @@ export function CalendarScreen({ career, onSimTo, onSetTraining }: CalendarScree
                       </>}
                 </div>
               )}
-              {windowLine && <div className="text-xs text-gold mt-0.5">{selected.deadline ? '🔒' : '🔓'} {windowLine}</div>}
+              {windowLine && <div className="text-xs text-gold mt-0.5">{selected.kind !== 'window' && (selected.deadline ? '🔒 ' : '🔓 ')}{windowLine}</div>}
               {selectedIntl && <div data-cm-intl-line className="text-xs text-emerald-300 mt-0.5">🌍 {intlMarkLine(selectedIntl)}</div>}
               <div className="mt-1.5 flex items-center gap-2">
                 {selectedTarget !== null ? (
@@ -338,14 +418,14 @@ export function CalendarScreen({ career, onSimTo, onSetTraining }: CalendarScree
                     onClick={() => onSimTo(selectedTarget)}
                     className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-primary bg-primary/15 px-3 py-1.5 text-xs font-bold text-primary hover:bg-primary/25 transition-colors"
                   >
-                    Sim to {shortDate(selected.date)}
+                    {deadlineToday ? 'Close the window' : `Sim to ${shortDate(selected.date)}`}
                   </button>
                 ) : (
                   <span className="text-xs text-muted-foreground">
                     {selected.past || (selected.kind === 'match' && selected.res) ? 'Already played.' : 'Nothing to play before then.'}
                   </span>
                 )}
-                {selectedTarget !== null && (
+                {selectedTarget !== null && !deadlineToday && (
                   <span className="text-xs text-muted-foreground">
                     {matchesToSelected === 0 ? 'no match on the way' : matchesToSelected === 1 ? 'plays 1 match' : `plays ${matchesToSelected} matches`}
                     {stopsAtWindow ? ', then stops at the window' : ''}
@@ -371,11 +451,11 @@ export function CalendarScreen({ career, onSimTo, onSetTraining }: CalendarScree
                 )}
               >
                 <span className="w-12 shrink-0 text-muted-foreground">{shortDate(day.date)}</span>
-                <span className="shrink-0" aria-hidden="true">{day.kind === 'match' || day.kind === 'window' ? dayEmoji(day) : '🌍'}</span>
+                <span className="shrink-0" aria-hidden="true">{day.kind === 'match' || day.kind === 'window' || day.kind === 'cupResults' ? dayEmoji(day) : '🌍'}</span>
                 <span className={cn('truncate', day.potential ? 'text-muted-foreground italic' : 'text-foreground')}>
-                  {day.kind === 'window' ? 'January window opens' : day.kind === 'match' ? venueLine(day) : `International window, ${intlByKey.get(day.key)?.label ?? ''}`}
+                  {day.kind === 'window' || day.kind === 'cupResults' ? dayLine(day) : day.kind === 'match' ? venueLine(day) : `International window, ${intlByKey.get(day.key)?.label ?? ''}`}
                 </span>
-                {day.deadline && <span className="shrink-0 text-[9px] text-red-400 font-bold">🔒 deadline</span>}
+                {day.deadline && day.kind !== 'window' && <span className="shrink-0 text-[9px] text-red-400 font-bold">🔒 deadline</span>}
                 {day.res ? (
                   <span className={cn(
                     'ml-auto shrink-0 px-1.5 rounded-full text-[9px] font-bold',
@@ -414,7 +494,8 @@ export function CalendarScreen({ career, onSimTo, onSetTraining }: CalendarScree
           {(['light', 'normal', 'double'] as TrainingIntensity[]).map(k => (
             <button
               key={k}
-              onClick={() => onSetTraining({ intensity: k, focus: c.training?.focus ?? 'balanced' })}
+              aria-pressed={intensity === k}
+              onClick={() => onSetTraining({ ...c.training, intensity: k, focus: c.training?.focus ?? 'balanced' })}
               className={cn(
                 'min-h-[44px] min-w-[44px] rounded-lg border px-2 py-2 text-center transition-colors',
                 intensity === k ? 'border-primary bg-primary/10' : 'border-border hover:border-primary/50',
@@ -427,13 +508,26 @@ export function CalendarScreen({ career, onSimTo, onSetTraining }: CalendarScree
             </button>
           ))}
         </div>
-        <p className="text-[9px] text-muted-foreground mt-1.5">
-          Same engine as the training screen ({INTENSITY_INFO[intensity].label} intensity): this picks how hard the week is worked, and the cones above show it.
-        </p>
+        <p className="text-[11px] text-muted-foreground mt-1.5">The cones show your training days. Your usual workload is {INTENSITY_INFO[intensity].label}.</p>
+        {onSetMidweekRecovery && <>
+          <ShortTurnaround career={c} onSet={onSetMidweekRecovery} />
+          {upcoming.length > 0 && <section aria-label="Upcoming short turnarounds" className="mt-3 text-xs">
+            <h3 className="font-semibold">Next short gaps</h3>
+            <ul className="divide-y divide-border">
+              {upcoming.map(({ from, to, gap }) => <li key={to.key} className="flex items-center gap-2 py-2">
+                <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                  <p>{from.opponent} to {to.opponent}</p>
+                  <p className="text-muted-foreground">{shortDate(from.date)} to {shortDate(to.date)}</p>
+                </div>
+                <span className="shrink-0 font-bold tabular-nums">{gap} {gap === 1 ? 'day' : 'days'}</span>
+              </li>)}
+            </ul>
+          </section>}
+        </>}
       </div>
 
-      {/* Fast forward: four taps on chosen days. */}
-      {weeksLeft > 0 && (
+      {/* On the deadline itself all four targets would just close the market. */}
+      {weeksLeft > 0 && !deadlineToday && (
         <div className="bg-card border border-border rounded-xl p-3">
           <div className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1.5 flex items-center gap-1">
             <FastForward className="w-3 h-3" /> Fast forward
@@ -445,7 +539,7 @@ export function CalendarScreen({ career, onSimTo, onSetTraining }: CalendarScree
             {ffButton('Rest of season', ff.restOfSeason, true)}
           </div>
           <p className="text-[9px] text-muted-foreground mt-1.5">
-            Each one is a tap on the day shown, so it runs exactly what tapping that day runs. Every run stops early for the January window, the season review, the sack and a club's approach, because those need you. The last match simmed shows its full report.
+            Each one is a tap on the day shown, so it runs exactly what tapping that day runs. Every run stops early for transfer windows, the season review, the sack and a club's approach, because those need you. The last match simmed shows its full report.
           </p>
         </div>
       )}

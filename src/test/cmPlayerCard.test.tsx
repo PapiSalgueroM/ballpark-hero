@@ -7,7 +7,7 @@
  * The stack: a link opens the card it names and Back pops one; with no provider above it a link draws exactly its
  * children, so every render without the page's provider is the markup it was.
  */
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
@@ -24,16 +24,19 @@ import { SquadScreen } from '@/components/club-manager/SquadScreen';
 import { MemoryRouter } from 'react-router-dom';
 import type { ReactNode } from 'react';
 
-function seeded<T>(seed: number, run: () => T): T {
-  const original = Math.random;
+function seeded(seed: number) {
   let value = seed | 0;
-  Math.random = () => {
+  const random = () => {
     value = (value + 0x6d2b79f5) | 0;
     let n = Math.imul(value ^ (value >>> 15), 1 | value);
     n = (n + Math.imul(n ^ (n >>> 7), 61 | n)) ^ n;
     return ((n ^ (n >>> 14)) >>> 0) / 4294967296;
   };
-  try { return run(); } finally { Math.random = original; }
+  return function runSeeded<T>(run: () => T): T {
+    const original = Math.random;
+    Math.random = random;
+    try { return run(); } finally { Math.random = original; }
+  };
 }
 const play = (s: CareerState, n: number): CareerState => {
   for (let i = 0; i < n && s.week < s.calendar.length; i++) {
@@ -44,12 +47,26 @@ const play = (s: CareerState, n: number): CareerState => {
   return s;
 };
 
+// Play the same career through the year boundary. Keep the RNG stream across
+// phases without leaving a global override installed between hooks.
+const simulate = seeded(16012);
 let held: ReturnType<typeof engineRegistrations>;
+let first: CareerState;
 let s2: CareerState;
 beforeAll(() => {
   held = engineRegistrations();
   vi.spyOn(Date, 'now').mockReturnValue(1791979200000);
-  s2 = seeded(16012, () => play(startNextSeason(finishSeason(play(startCareer('Everton'), 220)).state), 24));
+  first = simulate(() => play(startCareer('Everton'), 220));
+  expect(first.week).toBe(first.calendar.length);
+});
+beforeAll(() => {
+  s2 = simulate(() => startNextSeason(finishSeason(first).state));
+  expect(s2.season).toBe(2);
+  expect(s2.pastLines?.length).toBeGreaterThan(0);
+});
+beforeAll(() => {
+  s2 = simulate(() => play(s2, 24));
+  expect(s2.week).toBeGreaterThan(0);
 });
 afterAll(() => { restoreEngineRegistrations(held); vi.restoreAllMocks(); });
 
@@ -79,6 +96,49 @@ describe('the card screen', () => {
     expect(line).toContain(p.seasonGoals === 1 ? '1 goal,' : '1 assist');
     expect(line).not.toMatch(/\b1 (apps|goals|assists|clean sheets)\b/);
   });
+  it('totals the current line once and only earlier recorded seasons at the saved club', () => {
+    const career = structuredClone(s2);
+    const player = career.squad.find(p => p.position === 'GK')!;
+    Object.assign(player, { apps: 5, seasonGoals: 2, seasonAssists: 1, cleanSheets: 1 });
+    player.comp = { league: { apps: 2, goals: 1, assists: 0, yellows: 0, reds: 0, ratingSum: 13 } };
+    career.season = 6;
+    career.history = [
+      { season: 1, club: career.clubName },
+      { season: 2, club: 'Arsenal' },
+      { season: 4, club: career.clubName },
+      { season: 6, club: career.clubName },
+    ].map(row => ({ ...row, position: 5, points: 60, trophies: [] }));
+    career.pastLines = [[player.id, [
+      [1, 12, 0, 3, 8, 588],
+      [2, 30, 6, 9, 15, 2100],
+      [3, 40, 8, 9, 17, 2500],
+      [4, 7, 1, 2, 5, 480],
+      [6, 5, 2, 1, 1, 325],
+    ]]];
+    const saved = JSON.stringify(career);
+    const view = render(<PlayerCardScreen card={{ k: 'mine', id: player.id }} career={career} onBack={() => {}} />);
+
+    expect(view.getByText('24 appearances, 3 goals, 6 assists, 14 clean sheets')).toBeVisible();
+    expect(view.getByText('All competitions at Everton in this save, from this season and 2 earlier recorded seasons.')).toBeVisible();
+    expect(view.getByText('Club not on record')).toBeVisible();
+    expect(JSON.stringify(career)).toBe(saved);
+  });
+  it('omits the total on a card with no earlier known club seasons and omits clean sheets for an outfield attacker', () => {
+    const career = structuredClone(s2);
+    const player = career.squad.find(p => p.position === 'ST')!;
+    Object.assign(player, { apps: 1, seasonGoals: 1, seasonAssists: 0, cleanSheets: 1 });
+    const ref: CardRef = { k: 'mine', id: player.id };
+    delete career.pastLines;
+    const view = render(<PlayerCardScreen card={ref} career={career} onBack={() => {}} />);
+    expect(view.getByText('1 app, 1 goal, 0 assists')).toBeVisible();
+    expect(view.queryByText('Recorded totals')).toBeNull();
+
+    const withHistory: CareerState = { ...career, pastLines: [[player.id, [[1, 9, 2, 1, 3, 620]]]] };
+    view.rerender(<PlayerCardScreen card={ref} career={withHistory} onBack={() => {}} />);
+    expect(view.getByText('10 appearances, 3 goals, 1 assist')).toBeVisible();
+    expect(view.getByText('All competitions at Everton in this save, from this season and 1 earlier recorded season.')).toBeVisible();
+    expect(view.queryByText(/clean sheets/)).toBeNull();
+  });
   it('draws a rival of my league with the book\'s count and no apps', () => {
     const boards = leagueBoardsOf(s2);
     const top = boards ? leaders(boards.input, 'goals', Number.MAX_SAFE_INTEGER).find(m => !m.mine) : undefined;
@@ -88,23 +148,42 @@ describe('the card screen', () => {
     expect(line).toContain(`${top.n} ${top.n === 1 ? 'goal' : 'goals'}`);
     expect(line).not.toContain('apps');
     expect(container.querySelector('[data-cm-card-past]')).toBeNull();
+    expect(container).not.toHaveTextContent('Recorded totals');
   });
   it('draws a man outside the league with the outside line, and a man who left with a plain line', () => {
     const man = oppRosterFor(s2, 'Real Madrid')[0];
     const { container } = render(<PlayerCardScreen card={{ k: 'man', name: man.n, pos: man.p, club: 'Real Madrid' }} career={s2} onBack={() => {}} />);
     expect(container.querySelector('[data-cm-card-note="outside"]')).toBeTruthy();
     expect(container.querySelector('[data-cm-card-line]')).toBeNull();
+    expect(container).not.toHaveTextContent('Recorded totals');
     const gone = render(<PlayerCardScreen card={{ k: 'mine', id: 'sold-long-ago' }} career={s2} onBack={() => {}} />);
     expect(gone.container.querySelector('[data-cm-card-gone]')).toBeTruthy();
   });
 });
 
 describe('the stack and the link', () => {
+  // jsdom has no scrollTo. Give each host a distinct scroll position and
+  // move away on the card so Back must use the position it saved on entry.
+  function scrollFrom(y: number) {
+    const scroll = vi.fn();
+    vi.stubGlobal('scrollY', y);
+    vi.stubGlobal('scrollTo', scroll);
+    return (back: string) => {
+      vi.stubGlobal('scrollY', 0);
+      expect(scroll).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByText(back));
+      expect(scroll).toHaveBeenCalledTimes(1);
+      expect(scroll).toHaveBeenCalledWith({ top: y, behavior: 'instant' });
+    };
+  }
+  afterEach(() => { vi.unstubAllGlobals(); });
+
   function Shown() {
     const cards = useCmCards();
     return <div data-shown>{cards?.top ? JSON.stringify(cards.top) : 'hub'}<button type="button" onClick={() => cards?.back()}>Pop</button></div>;
   }
   it('opens the card a link names, calls the host hold first, and Back pops one', () => {
+    const goBack = scrollFrom(215);
     const hold = vi.fn();
     const { container } = render(
       <CmCardsProvider><CmHost hold={hold}><CmCardLink card={{ k: 'mine', id: 'a' }}><span>A</span></CmCardLink></CmHost><Shown /></CmCardsProvider>,
@@ -112,7 +191,7 @@ describe('the stack and the link', () => {
     fireEvent.click(container.querySelector('[data-cm-card-link]') as Element);
     expect(hold).toHaveBeenCalledTimes(1);
     expect(container.querySelector('[data-shown]')?.textContent).toContain('"id":"a"');
-    fireEvent.click(screen.getByText('Pop'));
+    goBack('Pop');
     expect(container.querySelector('[data-shown]')?.textContent).toContain('hub');
   });
   it('with no provider draws exactly its children', () => {
@@ -127,6 +206,7 @@ describe('the stack and the link', () => {
       : <>{host}</>;
   }
   it('a board row opens that man\'s card, and Back finds the Stats screen on that board again', () => {
+    const goBack = scrollFrom(728);
     const { container } = render(<MemoryRouter><CmCardsProvider><Page host={<StatsScreen career={s2} />} /></CmCardsProvider></MemoryRouter>);
     fireEvent.click(container.querySelector('[data-cm-leaders-tile="goals"]') as Element);
     const row = container.querySelector('[data-cm-board-row]:not([data-mine]) [data-cm-card-link]');
@@ -134,10 +214,11 @@ describe('the stack and the link', () => {
     const name = row.querySelector('[data-cm-board-name]')?.textContent;
     fireEvent.click(row);
     expect(container.querySelector('[data-top]')?.getAttribute('data-top')).toContain(`"name":"${name}"`);
-    fireEvent.click(screen.getByText('Close card'));
+    goBack('Close card');
     expect(container.querySelector('[data-cm-board="goals"]')).toBeTruthy();
   });
   it('the Seasons button opens my man\'s card, and Back finds his row open again', () => {
+    const goBack = scrollFrom(1250);
     const { container } = render(<MemoryRouter><CmCardsProvider><Page host={<SquadScreen squad={s2.squad} xiIds={s2.xiIds} eraId={s2.eraId} career={s2} />} /></CmCardsProvider></MemoryRouter>);
     fireEvent.click(container.querySelector('[data-cm-squad-row] > button') as Element);
     const open = container.querySelector('[data-cm-squad-detail]');
@@ -145,7 +226,7 @@ describe('the stack and the link', () => {
     const opened = open.getAttribute('data-cm-squad-detail');
     fireEvent.click(open.querySelector('[data-cm-card-link]') as Element);
     expect(container.querySelector('[data-top]')?.getAttribute('data-top')).toBe(JSON.stringify({ k: 'mine', id: opened }));
-    fireEvent.click(screen.getByText('Close card'));
+    goBack('Close card');
     expect(container.querySelector(`[data-cm-squad-detail="${opened}"]`)).toBeTruthy();
   });
   it('draws no link anywhere with no provider above the hosts', () => {

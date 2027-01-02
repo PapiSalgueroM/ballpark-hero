@@ -1,13 +1,26 @@
+import { MAX_RIVAL_RELEASES, MAX_WAITING_RELEASES, surplusPlayers } from '@/lib/clubManagerRivalReleases';
+import { worldCoachBallot, worldCoachBonus, type CoachLeague, type WorldCoachAward } from '@/lib/clubManagerWorldCoach';
+import { returnEnglishSlot } from '@/lib/clubManagerEnglishSlot';
+import { checkedMembership, sameLeagueMembers, type Membership } from '@/lib/clubManagerMembership';
+import { closeGlobalCups, type CupSeries } from '@/lib/clubManagerCupSeries';
 import { canRegisterUcl, lockUclList, uclMatchIds, uclMatchSelection, uclNeedsCover, type UclRegistration } from '@/lib/clubManagerUclRegistration';
+import { endTrainingLoan, settleTrainingYear, startTrainingLoan, trainingForSigning, type TrainingHistory } from '@/lib/clubManagerTrainingHistory';
+import { finishIntake, logScouting, nextOut, pathFor, restoreAcademyPath, scoutLead, startIntake, tickAcademyTrial,
+  type AcademyPath, type ScoutMonth } from '@/lib/clubManagerAcademyPath';
+import { exchangeAcademies, rememberGraduates, restoreAcademyVisits, type AcademyVisit } from '@/lib/clubManagerAcademyVisits';
 import { playYouthFixture, restoreYouthTeam } from '@/lib/clubManagerYouthTeam';
 import { recordMentoringMatch, restoreMentoring, type AcademyMentoring } from '@/lib/clubManagerMentoring';
-import { closeSeniorSeason, type SeniorClub } from '@/lib/clubManagerSecondClub';
+import { closeSeniorSeason, seniorCoachingPoint, type SeniorClub } from '@/lib/clubManagerSecondClub';
+import { summerCupIncome } from '@/lib/clubManagerSummerCup';
 import { foldSpecialLatin } from '@/lib/nameFold';
 import { nameModerationError } from '@/lib/nameModeration';
 import { realLeagueFixtureKeyForStart, realLeagueFixturePairs, realLeagueFixtureCoverage } from '@/lib/clubManagerFixtures';
 import { clubWorldCup2025TeamCampaign } from '@/lib/soccerClubWorldCup';
+import { SUMMER_OUTFIELD } from '@/data/clubWorldCupOutfield2025';
+import { finishScore, worldGoalBook, type SummerCup, type WorldCupScorers } from '@/lib/clubManagerSummerScorers';
 import { INTERCONTINENTAL_CUP_SCHEDULE, INTERCONTINENTAL_CUP_YEAR, intercontinentalCupDate, simIntercontinentalCupMatch, type IntercontinentalCupMatch } from '@/lib/clubIntercontinentalCup';
 import { noteHighestScoring } from '@/lib/clubManagerRecords';
+import { matchPressQuestion, type MatchPressStory } from '@/lib/clubManagerMatchPress';
 import { premierLeagueGoalRates } from '@/lib/leagueScoreLaw';
 import { settleGoalReviews, penaltyReviews, awardReviewedPenalties, cmVarCovers, cmVarKindsAsked, cmVarKindsOf, cmVarGoalLift, type CmVarDecision, type CmVarKind, type CmVarAsk } from '@/lib/clubManagerVar';
 /* Round 201: the wilderness reuses the manager job market the retired
@@ -21,6 +34,7 @@ import { realJobOffers, allOfferClubs, invalidateOfferClubCache } from '@/lib/ma
 /* Round 202: the national team job runs on the international engine Soccer
    Career has used since Round 124, rather than a second thinner one. */
 import { runManagerSummer, NATION_CONFED, type IntlTournament, type ManagerSummerMatch } from '@/lib/soccerInternational';
+import { recordNationalStarts, type NationalCommitment } from '@/lib/clubManagerNationalProspects';
 import { selectedNationalXI, type NationalSquad, type NationalXI } from '@/lib/clubManagerNationalXI';
 import { nationalQualifierView, type NationalQualifiers } from '@/lib/clubManagerNationalQualifiers';
 import { nationalFinalsView, type NationalFinals } from '@/lib/clubManagerNationalFinals';
@@ -58,17 +72,25 @@ import { ALL_POSITIONS, eligiblePositions, FIT_PENALTY, gradeFit, type FitGrade 
 import { ownGoalRole, ownGoalTagged } from '@/lib/ownGoalRule';
 /* Round 1146: a roll keyed on a match (the quick sim coach's two minutes), never the seeded stream. */
 import { keyedRng } from '@/lib/keyedRng';
-import { bindReturn, departReturn, finishReturn, noteReturnTraining, returnAfterJob, returnCoachCue, type ReturnBook, type ReturnReceipt } from '@/lib/clubManagerReturnToPlay';
+import { historicalOpponentSquad } from '@/lib/clubManagerEraMatchday';
+import { closeWindow, type ClosedWindow } from '@/lib/clubManagerDeadline';
+import { askingFee, askingPrices, buyerInterest, buyerWillBid, readSaleApproach, type AskingPrice, type SaleApproach } from '@/lib/clubManagerBuyerFinder';
+import { acceptsDestination, recentPermanentMove, recruitmentReason, recruitmentScheduled, usesMarketFit, type RecruitmentReason } from '@/lib/clubManagerMarketFit';
+import { bindReturn, departReturn, finishReturn, noteReturnTraining, returnAfterJob, returnCoachCue, returnToPlayDesk, type ReturnBook, type ReturnReceipt } from '@/lib/clubManagerReturnToPlay';
 /* Round 1510: the shared night of a participant and the one match cups. Pure modules: no cycle. */
-import { nightsDoneAt, placeNights, tickingWeeksDone, tickingWeeksIn } from '@/lib/worldNights';
+import { inheritedUclSlots, nightsDoneAt, placeNights, tickingWeeksDone, tickingWeeksIn, tickingWeeksLeft } from '@/lib/worldNights';
 import { addDays, dateKey, daysBetween, isoDate, parseIsoDate, type CalDate } from '@/lib/calDate';
+import { historicalCalendar } from '@/data/historicalIntakes';
+import { staysThisSummer, type VeteranTalk } from '@/lib/clubManagerVeteran';
+import { reviewPotential, potentialReport, type PotentialReview } from '@/lib/clubManagerPotential';
 import { majorInjuryLabel, matchInjuryLabel, modelMatchInjury, readMajorInjury, readMatchInjury, type MajorInjury, type MatchInjury } from '@/lib/clubManagerInjuries';
 import { OPENING_RESERVES_2026 } from '@/data/clubManagerOpeningReserves2026';
 import { OPENING_2026_ARAUJO_LOAN, OPENING_CONTRACTS_2026, type OpeningContract2026 } from '@/data/clubManagerOpeningContracts2026';
 import { createRivalAvailability, readRivalAvailability, rivalSelectionPreferences, settleRivalFixture, type RivalAvailability } from '@/lib/clubManagerRivalAvailability';
 import type { NightRef, NightResult } from '@/lib/worldNights';
 import { entrantsFrom, evaluateOneOff, myOneOffFixture, oneOffNightsOf, oneOffPartial, oneOffPlayedIn, oneOffRowAt, oneOffRowFor } from '@/lib/worldOneOffs';
-import type { OneOffFixture, OneOffResult, OneOffRow, OneOffSkip, OneOffSlice, OneOffTables } from '@/lib/worldOneOffs';
+import type { OneOffFixture, OneOffResult, OneOffRow, OneOffScore, OneOffSkip, OneOffSlice, OneOffTables } from '@/lib/worldOneOffs';
+import { germanOpeningEdition } from '@/data/soccerGermanSupercup';
 import { CM_ONE_OFF_CUP_RUNNERS_UP_2025_26, CM_ONE_OFF_SEASON_ONE, CM_ONE_OFF_UEL_WINNER_2025_26 } from '@/data/cmOneOffRows';
 /* Round 1229: the one scorer weight table. It imports a type and nothing else, so there is no cycle. */
 import { goalWeight, assistWeight, ASSIST_SHARE } from '@/lib/clubManagerGoalWeight';
@@ -82,13 +104,20 @@ import { archiveCareerSeason } from '@/lib/clubManagerCareerLines';
 /* Round 1311: the league book's pure reader (the boards). It imports the book module and one type, never this file. */
 import { performanceBallonDor, ballonDorReason } from '@/lib/clubManagerBallonDor';
 import { TEAMS_KEPT, bookDecides, bookShare, isLeagueGoldenBootDecision, keepersOnRecord, leaders, recordedLeaguePlayers, leagueGoldenBoot, seasonAwards, type AwardMan, type BoardClub, type BoardDeparted, type BoardInput, type BoardMine, type LeagueGoldenBootDecision, type SeasonAwards } from '@/lib/clubManagerLeagueBoards';
-import { bornNear, compactWorldRoster, nearAges, plainCopy, recordWorldRosterTransfer, snapshotWorldRosterClub, worldRosterClub, worldRosterKey, worldRosterOwner, worldRosterView } from '@/lib/clubManagerWorldRoster';
+import { activeExtension, closeExtension, extendedLoansOut, extendedSquad, extensionBalance, extensionRegistrations,
+  loanPaymentRecorded, loanPayPoint, loanWageAdjustment, sharedLoanFee, validExtensions, type LoanExtension } from '@/lib/clubManagerLoanExtension';
+import { currentSummerOffer, eligibleForSummer, offerIdentity, offerLimits, offerTarget, type SummerOffer } from '@/lib/clubManagerSummerOffer';
+import { bornNear, compactWorldRoster, nearAges, plainCopy, recordWorldRosterTransfer, snapshotWorldRosterClub, worldRosterClub, worldRosterKey, worldRosterOwner, worldRosterTouches, worldRosterView } from '@/lib/clubManagerWorldRoster';
 import type { WorldRosterContext, WorldRosterState } from '@/lib/clubManagerWorldRoster';
-import { buybackId, priceBuyback, readBuybackOptions, saleProceeds, type BuybackOption, type BuybackSaleTerms, type BuybackStatus } from '@/lib/clubManagerBuybacks';
+import { sellOnHistory, sellOnReceipt, type SellOnReceipt } from '@/lib/clubManagerSellOns';
+import { sellBackPrices, readSellBacks, sellBackBalance, paidBySellBack, sellBackId, type SellBack } from '@/lib/clubManagerSellBack';
+import { buybackId, counterBuyback, negotiatedBuybackId, priceBuyback, type BuybackChoice, type BuybackCounter, readBuybackOptions, saleProceeds, seasonExchangeSpend, type BuybackOption, type BuybackSaleTerms, type BuybackStatus } from '@/lib/clubManagerBuybacks';
 import {
   cupScorerRace, isCupScorerLedger, newCupScorerLedger, recordCupScorerRound,
   type CupScorerCredit, type CupScorerLedger, type CupScorerRace, type CupScorerWinner,
 } from '@/lib/clubManagerCupScorers';
+import { drawAwayCup, englishDivisions, foreignDivisions, validAwayFaCup, validOpeningCup, openingLeagues, type AwayCup } from '@/lib/clubManagerLinkedCups';
+import { EUROPEAN_STARTERS_2019, visitorScorers2019 } from '@/data/clubManagerEuropeanStarters2019';
 import { HISTORIC_2005_CUP_ROSTERS } from '@/data/clubManagerHistoricCupRosters';
 import { OPENING_2026_CUP_SCORERS } from '@/data/clubManagerOpening2026CupScorers';
 import { players as RAW_POOL } from '@/data/players';
@@ -128,14 +157,82 @@ import {
   projectedRatingAt, projectedRatingValue, projectedRoster, projectedRosterAtProgress, projectedWorld, projectedXIAvg, projectedWorldFor, projectedClubXIAvg,
   ageDriftBand, declineScale, retireChance, is2015Messi,
   isHistoricEra, eraRosters, eraRostersRaw, eraUpliftRating, HISTORIC_PARTIAL,
-  makeGeneratedName, eraBakeRating, bakedValueForRating, asianSquadRoster,
+  makeGeneratedName, eraBakeRating, bakedValueForRating, asianSquadRoster, frenchDivisionSquad, englishDivisionSquad,
   eraRostersLoaded,
   // Round 1600: a man's level beside his shown rating (one holder, in the file that imports nothing of this one).
   levelOf, levelForShown,
 } from '@/lib/clubManagerEras';
+import { DEFENCES_2020, activeLoans20, januaryLoans20, hasJanuary20, additionalRoles20, isLoanEdition, openingDeals20, type Loan20, type LoanEdition } from '@/data/clubManagerLoans2020';
+import { isSquads20, type Squads20 } from '@/data/clubManagerDefenders2020';
+import { FRANCE_2005, franceLoans05, franceRoles05, ajaccio05, leMans05 } from '@/data/clubManagerFrance2005';
+import { BUNDESLIGA_2005, bundesligaRoles05, neziri05, pantelic05, lamprecht05 } from '@/data/clubManagerBundesliga2005';
+import { ITALY_2005, italyLoans05, italyRoles05, italySummerLoans05, rodolpho05 } from '@/data/clubManagerItaly2005';
+import { SIENA_2005, bachini05, nanni05, sienaSummerLoans05, sienaRoles05 } from '@/data/clubManagerSiena2005';
+import { MESSINA_2005, messinaRoles05, messinaLoans05 } from '@/data/clubManagerMessina2005';
+import { BAYER_2005, bayerRoles05, bayerLoans05 } from '@/data/clubManagerLeverkusen2005';
+import { EMPOLI_2005, empoliRoles05, empoliLoans05 } from '@/data/clubManagerEmpoli2005';
+import { ASCOLI_2005, aguilar05, aguilarClearance05, ascoliRoles05, ascoliSummerLoans05 } from '@/data/clubManagerAscoli2005';
+import { RACING_2005, antonito05, racingRoles05 } from '@/data/clubManagerRacing2005';
+import { GETAFE_2005, gavilan05, getafeRoles05 } from '@/data/clubManagerGetafe2005';
+import { WEST_HAM_2005, westHamLoans05, westHamRoles05 } from '@/data/clubManagerWestHam2005';
+import { KAISERSLAUTERN_2005, kaiserslauternRoles05 } from '@/data/clubManagerKaiserslautern2005';
+import { TREVISO_2005, afterExchange05, handanovic05, sereni05, trevisoLoans05, trevisoRoles05 } from '@/data/clubManagerTreviso2005';
+import { ALAVES_2005, alavesRoles05, linkedLoans05 } from '@/data/clubManagerAlaves2005';
+import { NANCY_2005, nancyRoles05 } from '@/data/clubManagerNancy2005';
+import { CADIZ_2005, additionalRoles05, cadizLoans05 } from '@/data/clubManagerCadiz2005';
+import { TROYES_2005, troyesLoans05 } from '@/data/clubManagerTroyes2005';
+import { DEFENCES_2005, loans05 } from '@/data/clubManagerBackLines2005';
+import {
+  BARI_2010, bari10, bariExchangeDay, bariLoans10, bariRoles10, bariSummer, bariWinter, bentivoglio10, dAlessandro10, pulzetti10,
+} from '@/data/clubManagerBari2010';
+import { italianTopOrder, italianSerieBOrder } from '@/lib/clubManagerItalianMovement';
+import { italianA, italianB, italianChanges, italianLeague, italianMembership, italianReturningSide } from '@/lib/clubManagerItalianPyramid';
+import { prima2011, primaArrivals } from '@/lib/clubManagerPrimaClubs';
+import { juventusReserve, lega2015Arrivals, lega2016Names, lega2017Names, lega2018Names, legaArrivals } from '@/lib/clubManagerLegaClubs';
+import { italianOpeningField } from '@/lib/clubManagerItalianSlot';
+import { prepareItalianReturns2010 } from '@/lib/clubManagerItalianSummer';
+import { FRANCE_2010, promotedLoans10, promotedRoles10 } from '@/data/clubManagerFrance2010';
+import { TOULOUSE_2010, benYedder10, toulouseLoans10, toulouseRoles10 } from '@/data/clubManagerToulouse2010';
+import { SOCHAUX_2010, sochauxRoles10 } from '@/data/clubManagerSochaux2010';
+import { MAINZ_2010, mainzDay, mainzFee, polanski10 } from '@/data/clubManagerMainz2010';
+import { BUNDESLIGA_2010, german10, germanLoans10, germanRoles10 } from '@/data/clubManagerBundesliga2010';
+import { BOLOGNA_2010, bologna10, bolognaRoles10, bolognaLoans10 } from '@/data/clubManagerBologna2010';
+import { TRANSFERS_2010, transferRoles10 } from '@/data/clubManagerTransfers2010';
+import { UDINESE_2010, serieA10, italianRoles10, italianLoans10, matic10 } from '@/data/clubManagerUdinese2010';
+import { SPAIN_2010, spain10, spanishRoles10, racingLoans10, ponce10, juneRacing10 } from '@/data/clubManagerSpain2010';
+import { SUNDERLAND_2010, sunderland10, sunderlandRoles10, wearsideLoans10, nosworthy10, championshipMoves10 } from '@/data/clubManagerSunderland2010';
+import { BLACKPOOL_2010, blackpool10, poolRoles10, varney10 } from '@/data/clubManagerBlackpool2010';
+import { CESENA_2010, cesena10, cesenaLoans10, cesenaRoles10, nagatomo10, nagatomoFee10, returnsCesena10, summerCesena10 } from '@/data/clubManagerCesena2010';
+import { BRESCIA_2010, brescia10, bresciaRoles10 } from '@/data/clubManagerBrescia2010';
+import { DEFENCES_2010, additionalRoles10, loans10 } from '@/data/clubManagerBackLines2010';
+import { LAS_PALMAS_2015, lasPalmasRoles15, lasPalmasRows15, lasPalmasLoans15 } from '@/data/clubManagerLasPalmas2015';
+import { DARMSTADT_2015, darmstadtRoles15, darmstadtRows15, caldirola15, platte15, rajkovic15 } from '@/data/clubManagerDarmstadt2015';
+import { ENGLAND_2015, englishRoles15, gnabry15 } from '@/data/clubManagerEngland2015';
+import { FRANCE_2015, frenchLoans15, frenchRoles15 } from '@/data/clubManagerFrance2015';
+import { DEFENCES_2015, additionalRoles15, loans15 } from '@/data/clubManagerBackLines2015';
+import { SEPT_2005, completedOpening15, hasDarmstadt15, hasEngland15, hasFrance15, hasBackLines15, hasFrance10, hasToulouse10, hasSochaux10, hasMainz10, hasGerman10, hasBari10, hasBologna10, hasTransfers10, hasUdinese10, hasSpain10, hasSunderland10, hasBlackpool10, hasCesena10, hasBrescia10, hasBackLines10, hasBundesliga05, hasItaly05, hasSiena05, hasMessina05, hasBayer05, hasEmpoli05, hasAscoli05, hasRacing05, hasGetafe05, hasWestHam05, hasKaiserslautern05, hasTreviso05, septemberLoans05, latestSquads, revisionFor, squadRevision, revisedSellerFor, type Archive, type Revision } from '@/data/clubManagerHistoricalSquads';
 import type { ProjectedPlayer, ProjectedRatingForecast, CMEra } from '@/lib/clubManagerEras';
 /* Round 1597 closing check: the world's own odds of leaving these leagues, for a made up free agent. */
-import { dropOutChance } from '@/lib/clubManagerEras';
+import { dropOutChance, historicGermanData } from '@/lib/clubManagerEras';
+import { germanMembership, germanChallengers } from '@/lib/clubManagerGermanMembership';
+import { germanRace, germanExchange, historicGermanRules, type GermanField } from '@/lib/clubManagerGermanMovement';
+import { frenchPlayoffExchange, frenchRace, frenchRun, nationalOrder, validFrenchDraw } from '@/lib/clubManagerFrenchRace';
+import { englishPoints } from '@/lib/clubManagerEnglishDeductions';
+import { nationalPoints, lowerEnglishSquad2020, nationalClubs2020, nationalOrder as conferenceOrder, nationalRace, nationalSeason2020 } from '@/lib/clubManagerNationalLeague';
+import { checkEflDraws, conferenceId, eflChange, eflIds, eflMembership, eflPlaces, eflRace, eflSummer, englishBracket, type EflPlayoffs, type EflSummer } from '@/lib/clubManagerEfl';
+import { leagueOne2020, leagueTwo2020, eflBoundaries, championshipPoints, englishArrivals, englishChallengers, englishExchange, englishMembership, englishOpening, englishOrder, englishRace, validEnglishDraw } from '@/lib/clubManagerEnglishMovement';
+import { frenchDivision, frenchDrop, frenchExchange, frenchExpansion, frenchMembership, frenchOpening, modeledFrenchClubs } from '@/lib/clubManagerFrenchMovement';
+import { frenchMeetingsSeason, frenchMeetingStandings } from '@/lib/ligue1Meetings';
+import { frenchWeeks, isShortFrenchSeason, shortFrenchDraw, shortFrenchStandings } from '@/lib/ligue1ShortSeason';
+import { spanishTable } from '@/lib/laLigaTiebreak';
+import {
+  coppaClockSeason, laterCoppaYear, laterCoppaLegs, coppaLegExtraTime, coppaExtraTime, validCoppaClock, coppaLegSeason, twoCoppaLegs, coppaCalendar,
+  coppaAwayGoals, cupLegLabel, cupLegsPlayed, cupGoals, openingCoppaField,
+} from '@/lib/clubManagerItalianCup';
+import { editionCalendar, editionCupFits, editionHome, editionLeagues, orderEdition, validEditionOrder, type EditionDates } from '@/lib/clubManagerEditionDates';
+import { coppaDay, coppaDays, knockoutDay, laterEvening, laterEvenings, dueAfterRound, extraCoppaNights, firstTieAfter, italianMarketRemaining, datedWindows, linkedDate, linkedLeague, appointmentDate, datedFixtures, datedLeague, gamesThrough, type FixtureLeague, otherRounds, spanishCupDays, spanishDates, stamp, openingDay, orderItalianDates, orderSpanishDates, waitingOpponent } from '@/lib/clubManagerItalianSchedule';
+import { openingFields, openingNations } from '@/lib/clubManagerOpeningCalendar';
+import { germanTableOrder } from '@/lib/clubManagerGermanPlaces';
 /* Round 1520: after the eras module, which brings the nationality maps in first, so the chunk keeps its order. */
 import { countNations, drawNation, mapSpelling, type NationCount } from '@/lib/clubManagerMadeUpNations';
 import { nationalityOf } from '@/data/playerNationalities';
@@ -148,7 +245,7 @@ import {
 import type { ClubFacilities } from '@/lib/clubManagerFacilities';
 import {
   concessionPerFan, ensureBooks, fanCrowdMult, noteAwayTrip, noteHomeGate, noteSponsorIncome,
-  rolloverBooks, setTicketPolicy, tickBooks,
+  payAcademyExpense, payAcademySigning, rolloverBooks, setTicketPolicy, tickBooks,
 } from '@/lib/clubManagerFinances';
 import type { ClubBooks } from '@/lib/clubManagerFinances';
 /* Round 979: the decisions desk, same cycle, same rule: pure exports, nothing
@@ -163,8 +260,8 @@ import type { ClubStaff } from '@/lib/clubManagerStaff';
    the board asks are in theirs. Every export is pure and nothing here is read
    at module scope, which is what keeps the cycle between the two files safe. */
 import {
-  ASK_CONVERGENCE, MAX_TERMS_YEARS, MIN_TERMS_YEARS, OPENING_PATIENCE_MIN,
-  OPENING_PATIENCE_SPREAD, askingTerms, counterTerms, dealCloseness, loanTermsFor,
+  ASK_CONVERGENCE, MAX_TERMS_YEARS, MIN_TERMS_YEARS, OPENING_PATIENCE_MIN, longDealWageFloor,
+  OPENING_PATIENCE_SPREAD, askingTerms, counterTerms, dealCloseness, eligibleAskingTerms, loanTermsFor, longDealBonusFloor, signingReleasePrice,
   loanOutTermsFor, offerVerdict, patienceCost, termsNote, termsVerdict,
 } from '@/lib/clubManagerDeals';
 import type { LoanTerms, OutgoingLoanKind, PersonalTerms } from '@/lib/clubManagerDeals';
@@ -178,8 +275,12 @@ import { addXp, askEdge, dutyEdge, ensureXp, gateEdge, levelFor, pressCushion, p
 import { NO_SACK_LINE, PATIENCE_FLOOR, askPremiumScale, boardMaySack, currencySymbol, ensureStartOptions, nationJobsOn, patienceDelta, startOptionsOf } from '@/lib/clubManagerStart';
 /* Round 1501: the difficulty dials. Every function there is the identity on Normal, and the file imports
    this one as a type only, so there is no cycle. */
-import { boardCheque, boardOpening, boardSwing, oppEdge, wageRoomFor } from '@/lib/clubManagerDifficulty';
+import { cupLoss, cupPlans, settleCupReply, type CupReply, type CupTarget } from '@/lib/clubManagerCupReply';
+import { fundingReceipt } from '@/lib/clubManagerFundingReceipt';
+import { boardCheque, boardOpening, boardSwing, markedPriceOf, oppEdge, wageRoomFor } from '@/lib/clubManagerDifficulty';
 /* Round 1331: the substitution rule by league and season, a pure table. */
+import { substituteShare } from '@/lib/clubManagerSubShare';
+import { minutesOnPitch, nextMinutes, nextStarts } from '@/lib/clubManagerMinutes';
 import { subsLeagueBase, subsRuleFor, type SubsRule } from '@/lib/clubManagerSubsRule';
 export { subsRuleFor, CM_SUBS_PARTIAL } from '@/lib/clubManagerSubsRule';
 /* Round 474: the five specific board asks, built and graded there for the
@@ -195,7 +296,7 @@ import type { IntlDuty } from '@/lib/clubManagerInternationals';
 /* Round 1021: the late 2020-21 start's summer window. Called inside
    startCareer only, never at module scope: the calendar module imports this
    one, the same loop the internationals module already closes. */
-import { dateOfEntries, entryDatesOf, kickoffOf, lateSummerWindowWeeks, placePremierEuropeanNights, premierLeagueRoundDates, seasonPlanOf, usesPremierLeagueCalendar, worldYearOf } from '@/lib/clubManagerCalendar';
+import { championshipDay, januaryMatchWeeks, dateOfEntries, entryDatesOf, restartDates, kickoffOf, lateSummerWindowWeeks, placePremierEuropeanNights, premierLeagueRoundDates, seasonPlanOf, usesPremierLeagueCalendar, worldYearOf } from '@/lib/clubManagerCalendar';
 import {
   readShortTurnaroundRecovery, SHORT_TURNAROUND_MAX_DAYS, type ShortTurnaroundRecoveryReceipt, type ShortTurnaroundRecoveryState,
 } from '@/lib/clubManagerRecovery';
@@ -204,18 +305,22 @@ export type { ShortTurnaroundRecoveryReceipt } from '@/lib/clubManagerRecovery';
 /* Round 478: the Champions League orders a level group table by its own
    rule, not a league one. That module imports nothing but types from here,
    so there is no cycle at all. */
-import { UCL_GROUP_LEDGER, countWaitingLevelRuns, noteUclGroupResult, sortedUclGroupTable, uclGroupFootnote } from '@/lib/clubManagerUclGroups';
+import { UCL_GROUP_LEDGER, UEFA_AWAY_GOALS_LAST_SEASON, historicalUclGroupOrder, countWaitingLevelRuns, noteUclGroupResult, sortedUclGroupTable, uclGroupFootnote } from '@/lib/clubManagerUclGroups';
 import type { UclGroupRule } from '@/lib/clubManagerUclGroups';
 import {
   PLAYOFF_LABELS, PLAYOFF_STAGES, drawNextPlayoffRound, openChampionshipPlayoffs,
-  promotionTieAt, promotionWinner, recordPromotionResult, type ChampionshipPlayoffs,
+  middlesbroughDecision, promotionQualifier, promotionRounds, promotionTieAt, promotionWinner, recordPromotionResult, type ChampionshipPlayoffs,
 } from '@/lib/clubManagerChampionshipPlayoffs';
 import {
   FRENCH_PLAYOFF_ROUNDS, frenchPlayoffLabel, frenchPlayoffTie, frenchTie, type FrenchPlayoffs,
 } from '@/lib/clubManagerFrenchPlayoffs';
+import {
+  SPANISH_LABELS, SPANISH_ROUNDS, drawSpanishFinal, openSpanishPlayoffs, simulateSpanishLeg,
+  spanishLeg, spanishTies, type SpanishPlayoffs,
+} from '@/lib/clubManagerSpanishPlayoffs';
 /* Round 670 review: how a Champions League tie is read, shared with Soccer
    Career. The module imports nothing. */
-import { uclTieOutcome } from '@/lib/uclTieRule';
+import { isLisbonRound, uclTieOutcome } from '@/lib/uclTieRule';
 /* Round 1347 E2: one competition engine. The AI's knockout tie is settled by
    settleTie and a group's matchday by groupFixtures, the same two functions
    the watched Champions League plays. The module imports nothing but types
@@ -224,7 +329,7 @@ import { uclTieOutcome } from '@/lib/uclTieRule';
    evaluated against the week by the binding block beside initUclWorld, with
    Round 1228's library drawing the league phase. */
 import {
-  groupFixtures, settleRecordedTie, settleTie, type SettleableTie,
+  byText, groupFixtures, settleRecordedTie, settleTie, type SettleableTie,
   G8_SHAPE, drawG8, evaluateWorldComp, g8DrawRules, leaguePhaseNightRounds, nightsOf, worldCompWinner, LEAGUE_PHASE_NIGHT_MARKS,
   /* Round 1593: the participant's own night, read off the evaluation. */
   myWorldNight, type MyWorldNight,
@@ -236,10 +341,18 @@ import {
   type EuroRoute, type EuroTable,
 } from '@/lib/euroAccess';
 import { UCL_LEAGUE, drawUclLeaguePhase } from '@/lib/uclLeaguePhase';
+import { callLeaguePath, historicalEuropaWinner, leaguePathView, leaguePathVisitors, hasLeaguePath, openLeaguePath,
+  qualifyingAssociation, validLeaguePath, type LeaguePath, type PathCall } from '@/lib/soccerEuropeanQualifying';
+import { HISTORICAL_ACCESS_YEAR, historicalGroupVisitors, visitorAssociation } from '@/lib/clubManagerEuropeanVisitors';
+import { historicEuropeanField, historicLeagueDraw } from '@/lib/clubManagerEraLeaguePhase';
 /* Round 781: the match clock with the board in it. The module imports nothing. */
-import { clockOrder, playedBy } from '@/lib/clubManagerClock';
+import { clockOrder, minuteLabel, playedBy } from '@/lib/clubManagerClock';
+import { cleanKickOrders, kickTaker as assignedOnPitch, markLongAttempts, type KickOrders } from '@/lib/clubManagerKickOrders';
+import { activeWarmups, canOrderClock, CLOCK_PLANS, clockOrderAt, closingRates, readySub, warmupRemaining,
+  WARMUP_LIMIT, WARMUP_SAVING, type ClockOrder, type ClockPlan, type Warmup } from '@/lib/clubManagerTouchline';
+import { pencePerMillion, toPence } from '@/lib/clubManagerTransferCash';
 import { addAppearanceFee, appearanceFeeTerms, canBookAppearanceFee, recordFeeAppearances, seasonAppearanceFeeSpend, settleAppearanceFees, voidAppearanceFee, type AppearanceFee } from '@/lib/clubManagerAppearanceFees';
-import { addTransferInstalment, canBookTransferInstalment, seasonTransferInstalmentSpend, settleTransferInstalments, transferInstalmentTerms, type TransferInstalment } from '@/lib/clubManagerTransferInstalments';
+import { addTransferInstalment, canBookTransferInstalment, seasonTransferInstalmentSpend, settleTransferInstalments, transferInstalmentPlan, type TransferInstalment } from '@/lib/clubManagerTransferInstalments';
 export { appearanceFeeClubs, appearanceFeeDesk, appearanceFeeTerms, canBookAppearanceFee, type AppearanceFee } from '@/lib/clubManagerAppearanceFees';
 import { cornerAssistId, resolveCornerDeliveries, type CornerDelivery } from '@/lib/clubManagerCornerDelivery';
 import { canRestoreDefensiveCorner, defendCorners, isDefensiveCorner, type DefensiveCornerDecision, type DefensiveCornerOrder } from '@/lib/clubManagerDefensiveCorners';
@@ -250,6 +363,7 @@ import {
 } from '@/lib/clubManagerFitnessBench';
 import type { FlankMove, FlankPlan } from '@/lib/clubManagerFlank';
 import type { AnalystMode, AnalystNotebook, AnalystWatch, AnalystObservation } from './clubManagerAnalyst';
+import type { MarkingPlan, MarkingMove } from './clubManagerMarking';
 import type { PhaseOrder, PhaseStep, PhaseMove } from '@/lib/clubManagerPhaseShapes';
 import type { ReturnPressEvent, ReturnPressOrder } from '@/lib/clubManagerReturnPress';
 /* Round 1522: team instructions. The engine carries only the small core (clubManagerTacticsCore.ts): the types,
@@ -301,6 +415,10 @@ export type CompBucket = 'league' | 'cup' | 'ucl' | 'other' | 'uel';
 
 export interface CompStatLine {
   apps: number;
+  /** Count a start only from the actual kickoff team, never from the final XI. */
+  starts?: number;
+  /** Present only when the whole competition record is timed. */
+  minutes?: number;
   goals: number;
   assists: number;
   yellows: number;
@@ -397,7 +515,13 @@ function projectedRosterWithout(club: string, yearsOnNow: number, eraId: string,
      club it always was (eraEuroName); the roster now does too, so its line up
      and its scorers are the 2015 squad rather than nobody. */
   const name = eraEuroName(eraId, club);
-  return (career ? worldRosterFor(career, name, yearsOnNow) : projectedRoster(name, yearsOnNow, eraId)).filter(p => !exclude.has(p.n));
+  const rows = (career ? worldRosterFor(career, name, yearsOnNow) : projectedRoster(name, yearsOnNow, eraId)).filter(p => !exclude.has(p.n));
+  // Only domestic members have an academy in this world. Never fill a
+  // visiting side, a managed club or a different edition with local names.
+  if (career?.historicalMatchdayCover !== 1 || name === career.clubName || !isHistoricEra(eraId)
+    || !eraLeagueOf(name, eraId)) return rows;
+  return historicalOpponentSquad(rows, name, eraId, career.season, exclude, groupOf,
+    career.historicalGermanPyramid === 1 || career.historicalItalianPyramid === 1 ? historicLeagues(eraId, career.leagueOverrides ?? null) : ERA_LEAGUES[eraId]);
 }
 const NO_NAMES: ReadonlySet<string> = new Set();
 
@@ -443,7 +567,7 @@ export function adoptLivingWorld(career: CareerState): CareerState {
   if (livingWorldOf(career) || !eraRostersLoaded(career.eraId)) return career;
   let adopted: CareerState = { ...career, worldRoster: { version: 1, eraId: career.eraId ?? 'now', records: [] } };
   const listedAt = new Map<string, string[]>();
-  for (const [club, roster] of Object.entries(projectedWorldFor(career.eraId ?? 'now', yearsOn(career)))) {
+  for (const [club, roster] of Object.entries(projectedWorldFor(career.eraId ?? 'now', yearsOn(career), undefined, squadRevision(career)))) {
     for (const p of roster) { const key = `${p.n}|${p.a}`; const clubs = listedAt.get(key); if (clubs) clubs.push(club); else listedAt.set(key, [club]); }
   }
   /* Round 1600 fix: every career adopted here was started before the age read moved today's ages a year on, so its
@@ -579,7 +703,7 @@ function pruneWorldRoster(career: CareerState): CareerState {
   /* Round 1600 fix: a ledger from before the age read matches a year either side, as worldRosterClub does (nearAges). */
   const near = nearAges(held);
   const listed = (record: WorldRosterState['records'][number]): boolean =>
-    (modelAsianRoster(career, record.origin.club, years) ?? projectedRoster(record.origin.club, years, era, seed))
+    (modelAsianRoster(career, record.origin.club, years) ?? projectedRoster(record.origin.club, years, era, seed, squadRevision(career)))
     .some(p => p.worldRosterKey === record.key || p.p === record.origin.position && p.n === record.origin.name && bornNear(year - p.a, record.origin.birthYear, near));
   const referenced = new Set((career.freeAgents ?? []).map(f => f.worldRosterKey).filter((key): key is string => typeof key === 'string'));
   const kept = held.records.filter(record => record.status === 'owned' || record.status === 'retired' && record.year >= year
@@ -630,6 +754,28 @@ function reserveLoanAt(player: CMPlayer, year: number): ReserveLoan | undefined 
   return loan?.year === year ? loan : undefined;
 }
 
+// Only index the read-only ledger returned by worldRosterView. A loan,
+// recall or transfer replaces that ledger. The actual match date still
+// decides whether the reserve is eligible for this particular game.
+const reserveBorrowers = new WeakMap<WorldRosterState['records'], { year: number; clubs: Map<string, CMPlayer[]> }>();
+function borrowedReserves(held: WorldRosterState, year: number, club: string) {
+  let hit = reserveBorrowers.get(held.records);
+  if (hit?.year !== year) {
+    const clubs = new Map<string, CMPlayer[]>();
+    for (const row of held.records) {
+      if (row.status !== 'owned' || row.year !== year) continue;
+      const borrower = reserveLoanAt(row.player, year)?.club;
+      if (!borrower || row.owner === borrower) continue;
+      const players = clubs.get(borrower) ?? [];
+      players.push(row.player);
+      clubs.set(borrower, players);
+    }
+    hit = { year, clubs };
+    reserveBorrowers.set(held.records, hit);
+  }
+  return hit.clubs.get(club);
+}
+
 function writeReserveLoan(career: CareerState, key: string | undefined, loan?: ReserveLoan, actual?: CMPlayer): CareerState {
   const record = reserveRecord(career, key);
   if (!record?.owner || record.status !== 'owned') return career;
@@ -655,6 +801,7 @@ function reserveLoansFrom(career: CareerState, parent: string): LoanOut[] {
 }
 
 function reserveTransferRefusal(career: CareerState, candidate: MarketPlayer): string | null {
+  if (isJuventusReserve(career, candidate.club)) return 'Juventus U23 don’t handle transfers. Check the senior squad instead.';
   const record = reserveRecord(career, candidate.worldRosterKey);
   if (!record) return null;
   if (record.status !== 'owned' || record.owner !== candidate.club) return `${candidate.name} has moved on from ${candidate.club}.`;
@@ -700,7 +847,7 @@ export function premierLeagueReserveRows(career: CareerState): {
     if (status !== 'owned' || owner !== career.clubName || !reserve || activeKeys.has(key) || activeIds.has(player.id)) return [];
     const reason = !listed ? 'September registration is pending.'
       : reserve.loan?.year === seasonYear ? `On loan at ${reserve.loan.club}.`
-      : career.squad.length >= 30 ? 'Your squad is full at 30.'
+      : squadPlacesUsed(career) >= 30 ? 'Your squad is full at 30.'
       : career.live || career.pendingSummary || career.sacked || career.wilderness || career.retired
         ? 'Call him up when you are back at the club desk.' : undefined;
     return [{ player: { ...plainCopy(player), wage: player.wage ?? wageFor(player) }, availableFrom: PL_RESERVE_LIST_DATE,
@@ -726,6 +873,937 @@ function verifiedOpeningDeal(term: OpeningContract2026): Pick<CMPlayer, 'opening
     },
     contractYears: term.endSummerYear - 2026,
   };
+}
+
+// Keep one owner through the dated playing registration.
+type HistoricalLoan = typeof lasPalmasLoans15[number] | typeof caldirola15 | typeof platte15 | typeof gnabry15 | typeof frenchLoans15[number] | typeof promotedLoans10[number] | typeof toulouseLoans10[number] | typeof polanski10 | typeof germanLoans10[number] | typeof bariWinter[number] | typeof bariLoans10[number] | typeof bolognaLoans10[number] | typeof matic10 | typeof italianLoans10[number] | typeof racingLoans10[number] | typeof nosworthy10 | typeof wearsideLoans10[number] | typeof varney10 | typeof cesenaLoans10[number] | Loan20 | typeof loans15[number] | typeof loans10[number] | typeof loans05[number] | typeof troyesLoans05[number] | typeof cadizLoans05[number] | typeof linkedLoans05[number] | typeof afterExchange05[number] | typeof westHamLoans05[number] | typeof gavilan05 | typeof antonito05 | typeof ascoliSummerLoans05[number] | typeof empoliLoans05[number] | typeof bayerLoans05[number] | typeof messinaLoans05[number] | typeof sienaSummerLoans05[number] | typeof italyLoans05[number] | typeof neziri05 | typeof pantelic05 | typeof franceLoans05[number];
+type SeptemberRolesEdition = typeof NANCY_2005 | typeof ALAVES_2005 | typeof TREVISO_2005 | typeof KAISERSLAUTERN_2005 | typeof WEST_HAM_2005 | typeof GETAFE_2005 | typeof RACING_2005 | typeof ASCOLI_2005 | typeof EMPOLI_2005 | typeof BAYER_2005 | typeof MESSINA_2005 | typeof SIENA_2005 | typeof ITALY_2005 | typeof BUNDESLIGA_2005 | typeof FRANCE_2005;
+// The stored recall count indexes the dated list for the save's own
+// edition. Never insert an Italian event in an existing English timeline.
+const ascoliReturns05 = [...westHamLoans05, aguilar05].sort((a, b) => a.endDate.localeCompare(b.endDate));
+const bayerReturns05 = [...ascoliReturns05, ...bayerLoans05].sort((a, b) => a.endDate.localeCompare(b.endDate));
+// Reuse the 30 January handover date. Nanni's return and the Treviso
+// exchange settle independently, even when that exchange is declined.
+const sienaReturns05 = [...bayerReturns05, nanni05].sort((a, b) => a.endDate.localeCompare(b.endDate));
+const italyReturns05 = [...sienaReturns05, rodolpho05].sort((a, b) => a.endDate.localeCompare(b.endDate));
+const bundesligaReturns05 = [...italyReturns05, pantelic05];
+function datedReturns05(version: Revision | undefined, bought = false) {
+  if (hasBundesliga05(version)) return bought ? italyReturns05 : bundesligaReturns05;
+  if (version === ITALY_2005) return italyReturns05;
+  if (version === SIENA_2005) return sienaReturns05;
+  return hasBayer05(version) ? bayerReturns05 : ascoliReturns05;
+}
+const trevisoOpening = [...septemberLoans05, ...trevisoLoans05];
+const trevisoWinter = [...septemberLoans05, ...afterExchange05];
+type LoanEdition05 = typeof DEFENCES_2005 | typeof TROYES_2005 | typeof CADIZ_2005 | SeptemberRolesEdition;
+type HistoricalLoanEdition = LoanEdition | typeof LAS_PALMAS_2015 | typeof DARMSTADT_2015 | typeof ENGLAND_2015 | typeof FRANCE_2015 | typeof DEFENCES_2015 | typeof DEFENCES_2010 | typeof BRESCIA_2010 | typeof CESENA_2010 | typeof BLACKPOOL_2010 | typeof SUNDERLAND_2010 | typeof SPAIN_2010 | typeof UDINESE_2010 | typeof TRANSFERS_2010 | typeof BOLOGNA_2010 | typeof BARI_2010 | typeof BUNDESLIGA_2010 | typeof MAINZ_2010 | typeof SOCHAUX_2010 | typeof TOULOUSE_2010 | typeof FRANCE_2010 | LoanEdition05;
+function hasSeptemberRoles05(version?: Revision): version is SeptemberRolesEdition {
+  return version === NANCY_2005 || version === ALAVES_2005 || hasTreviso05(version);
+}
+function isLoanEdition05(version?: Revision): version is LoanEdition05 {
+  return version === DEFENCES_2005 || version === TROYES_2005 || version === CADIZ_2005 || hasSeptemberRoles05(version);
+}
+function hasHistoricalLoans(version?: Revision): version is HistoricalLoanEdition {
+  return isLoanEdition05(version) || hasBackLines10(version) || hasBackLines15(version) || isLoanEdition(version);
+}
+const spanishSummer10 = [...summerCesena10, ...juneRacing10];
+const italianSummer10 = [...spanishSummer10, ...italianLoans10, matic10];
+const germanSecondYear10 = germanLoans10.filter(l => l.endDate === '2012-06-30');
+const bolognaSummer10 = [...italianSummer10, ...bolognaLoans10];
+const summerReturns10 = (version?: Revision, exchange?: CareerState['bariExchange']) =>
+  hasBari10(version) ? [...bolognaSummer10, ...(exchange === 'completed' ? bariWinter : bariSummer),
+    ...(hasGerman10(version) ? germanLoans10 : []), ...(hasToulouse10(version) ? toulouseLoans10 : []),
+    ...(hasFrance10(version) ? promotedLoans10 : [])]
+  : version === BOLOGNA_2010 ? bolognaSummer10
+  : hasUdinese10(version) ? italianSummer10 : version === SPAIN_2010 ? spanishSummer10 : summerCesena10;
+function datedReturns10(version?: Revision, bought = false) {
+  const loans = returnsCesena10(bought);
+  if (hasSpain10(version)) return [...loans, ponce10, nosworthy10, varney10, ...wearsideLoans10, ...(hasBari10(version) ? [dAlessandro10] : [])]
+    .sort((a, b) => a.endDate.localeCompare(b.endDate));
+  if (version === SUNDERLAND_2010) return [...loans, nosworthy10, varney10, ...wearsideLoans10];
+  return version === BLACKPOOL_2010 ? [...loans, varney10] : loans;
+}
+function activeHistoricalLoans(version: Revision | undefined, season: number, returned = 0, exchange?: CareerState['trevisoKeepers'], bought = false, mainzDeal?: CareerState['mainzDeal']): readonly HistoricalLoan[] {
+  if (isLoanEdition05(version)) {
+    const loans = hasTreviso05(version) ? (exchange === 'completed' ? trevisoWinter : trevisoOpening)
+      : version === ALAVES_2005 ? septemberLoans05
+      : version === CADIZ_2005 || version === NANCY_2005 ? [...loans05, ...troyesLoans05, ...cadizLoans05]
+      : version === TROYES_2005 ? [...loans05, ...troyesLoans05] : loans05;
+    // The Coventry recall falls in October, before the year changes.
+    if (hasAscoli05(version) && season === 1) {
+      return [...loans, ...datedReturns05(version, bought).slice(returned), gavilan05, antonito05, ...ascoliSummerLoans05,
+        ...(hasEmpoli05(version) ? empoliLoans05 : []),
+        ...(hasMessina05(version) ? messinaLoans05 : []),
+        ...(hasSiena05(version) ? sienaSummerLoans05 : []),
+        ...(hasItaly05(version) ? italySummerLoans05 : []),
+        ...(hasBundesliga05(version) ? [neziri05] : []),
+        ...(version === FRANCE_2005 ? franceLoans05 : [])];
+    }
+    if (version === RACING_2005 && season === 1) return [...loans, ...westHamLoans05.slice(returned), gavilan05, antonito05];
+    if (version === GETAFE_2005 && season === 1) return [...loans, ...westHamLoans05.slice(returned), gavilan05];
+    if (version === WEST_HAM_2005 && season === 1) return [...loans, ...westHamLoans05.slice(returned)];
+    const summer = hasSiena05(version) ? [...loans, ...sienaSummerLoans05] : loans;
+    return summer.filter(loan => season <= Number(loan.endDate.slice(0, 4)) - 2005);
+  }
+  if (hasCesena10(version) && season === 1) {
+    // Pellegrino is included in the full Cesena register. Torres keeps his two-year loan.
+    return [...loans10.filter(l => l.club !== 'Cesena'), ...datedReturns10(version, bought).slice(returned), ...summerReturns10(version, exchange),
+      ...(hasMainz10(version) && mainzDeal !== 'completed' ? [polanski10] : [])];
+  }
+  if (hasGerman10(version) && season === 2) {
+    return [...loans10.filter(l => l.endDate === '2012-06-30'), ...germanSecondYear10];
+  }
+  if (hasBackLines10(version)) return loans10.filter(loan => season <= Number(loan.endDate.slice(0, 4)) - 2010);
+  // Platte goes out on the same day Gnabry comes back. The second
+  // season still belongs to the loan, even after a change of manager.
+  if (hasDarmstadt15(version)) {
+    if (season === 2) return [platte15];
+    return season === 1 ? [...loans15, ...frenchLoans15, caldirola15, returned ? platte15 : gnabry15,
+      ...(version === LAS_PALMAS_2015 ? lasPalmasLoans15 : [])] : [];
+  }
+  if (version === ENGLAND_2015) return season === 1 ? [...loans15, ...frenchLoans15, ...[gnabry15].slice(returned)] : [];
+  if (version === FRANCE_2015) return season === 1 ? [...loans15, ...frenchLoans15] : [];
+  if (version === DEFENCES_2015) return season === 1 ? loans15 : [];
+  return activeLoans20(version, season, returned);
+}
+function openingLoanRoster(clubName: string, revision: HistoricalLoanEdition): WorldRosterContext {
+  const startYear = isLoanEdition05(revision) ? 2005 : hasBackLines10(revision) ? 2010 : hasBackLines15(revision) ? 2015 : 2020;
+  const eraId = 'era' + startYear;
+  const world: WorldRosterContext & Pick<CareerState, 'clubName' | 'squad'> = {
+    eraId, startYear, season: 1, clubName, squad: [],
+  };
+  if (hasSunderland10(revision)) {
+    for (const { row, to } of championshipMoves10) {
+      world.worldRoster = recordWorldRosterTransfer(world, {
+        from: 'Sunderland', to, player: bakedToCMPlayer(row), kind: 'permanent', since: 0,
+      }, false).worldRoster;
+    }
+  }
+  if (hasDarmstadt15(revision)) {
+    // One parent identity, including while he is still playing at Schalke.
+    const row = projectedRoster(platte15.parent, 0, eraId, undefined, revision).find(p => p.n === platte15.name);
+    if (!row) throw new Error('Missing Schalke registration for Felix Platte');
+    const player = bakedToCMPlayer(row);
+    player.contractYears = 3;
+    player.wage = wageFor(player);
+    player.shirtNumber = platte15.parentShirt;
+    world.worldRoster = recordWorldRosterTransfer({ ...world, clubName: platte15.parent }, {
+      from: platte15.parent, to: platte15.parent, kind: 'snapshot', player, since: row.since,
+    }, false).worldRoster;
+  }
+  for (const loan of activeHistoricalLoans(revision, 1)) {
+    const source = 'external' in loan ? projectedRoster('source' in loan ? loan.source : loan.parent, 0, eraId)
+      : projectedRoster(loan.club, 0, eraId, undefined, revision);
+    const row = source.find(p => p.n === loan.name && p.a === loan.age && p.p === loan.position);
+    if (!row) throw new Error('Check the ' + startYear + ' registration for ' + loan.name);
+    const player = bakedToCMPlayer(row);
+    if ('external' in loan) player.nation = loan.nation;
+    if (loan.other.length) player.verifiedPositions = [...loan.other];
+    // Keep a simulated year on the parent deal after the loan.
+    player.contractYears = Math.max(Number(loan.endDate.slice(0, 4)) - startYear + 1, renewalTerms(player).years);
+    player.wage = wageFor(player);
+    world.worldRoster = recordWorldRosterTransfer(world, {
+      from: loan.club, to: loan.parent, kind: 'permanent', since: row.since, player,
+    }, false).worldRoster;
+  }
+  return world;
+}
+
+function historicalLoanRecord(ledger: WorldRosterContext, loan: HistoricalLoan) {
+  return worldRosterView(ledger)?.records.find(r => r.origin.club === ('origin' in loan ? loan.origin : loan.club) && r.owner === loan.parent
+    && r.origin.name === loan.name && r.origin.position === loan.position && r.status === 'owned');
+}
+
+// A replay reads hundreds of squads on the same side of a loan deadline.
+// Only cache the dated list of eligible loans. Read ownership from each save.
+type LoanSchedule = Parameters<typeof activeHistoricalLoans>;
+let lastLoanSchedule: { args: LoanSchedule; clubs: Map<string, HistoricalLoan[]> } | undefined;
+function loansAtClub(club: string, ...args: LoanSchedule): readonly HistoricalLoan[] {
+  const last = lastLoanSchedule;
+  if (last && last.args.length === args.length && args.every((value, i) => value === last.args[i])) return last.clubs.get(club) ?? [];
+  const clubs = new Map<string, HistoricalLoan[]>();
+  for (const loan of activeHistoricalLoans(...args)) {
+    for (const name of new Set([loan.club, loan.parent])) {
+      const rows = clubs.get(name);
+      if (rows) rows.push(loan);
+      else clubs.set(name, [loan]);
+    }
+  }
+  lastLoanSchedule = { args, clubs };
+  return clubs.get(club) ?? [];
+}
+
+function historicalRegistrations(ledger: (WorldRosterContext & Pick<CareerState, 'februaryReturns15' | 'cesenaReturns10' | 'nagatomoBought10' | 'januaryReturns20' | 'westHamReturns05' | 'trevisoKeepers' | 'bariExchange' | 'pantelicBought05' | 'mainzDeal'>) | undefined, revision: Revision | undefined, years: number, club: string) {
+  if (!ledger || !hasHistoricalLoans(revision) || ledger.season !== years + 1) return [];
+  return loansAtClub(club, revision, years + 1, timedReturns(ledger), ledger.trevisoKeepers ?? ledger.bariExchange,
+    ledger.nagatomoBought10 ?? ledger.pantelicBought05, ledger.mainzDeal).flatMap(loan => {
+    const record = historicalLoanRecord(ledger, loan);
+    return record ? [{ loan, record }] : [];
+  });
+}
+
+function borrowedPlayer(player: CMPlayer, loan: HistoricalLoan): CMPlayer {
+  return { ...plainCopy(player), onLoan: true, loanFrom: loan.parent, openingLoan: { endDate: loan.endDate },
+    ...(loan === platte15 && { shirtNumber: platte15.shirt }),
+    ...(loan === nagatomo10 && { loanOptionFee: nagatomoFee10 }),
+    ...(loan === pantelic05 && { loanOptionFee: pantelic05.purchase }) };
+}
+
+function outgoingHistoricalLoans(ledger: WorldRosterContext | undefined, revision: Revision | undefined, years: number, club: string) {
+  return historicalRegistrations(ledger, revision, years, club)
+    .filter(({ loan }) => loan.parent === club)
+    .map(({ loan, record }) => ({
+      player: { ...plainCopy(record.player), openingLoan: { endDate: loan.endDate }, loanOutSeason: years + 1 },
+      club: loan.club, fee: 0, season: years + 1,
+    }));
+}
+
+// Treviso fielded Handanović as a substitute option on 29 January.
+// The agreement was public by 1 February. Apply it before the next fixture
+// from January 30, only if the original registration still exists.
+// Divisions have different fixture counts. A new job can inherit a league
+// round dated before the former club's latest settled loan. Keep that event
+// in the world without changing either club's results or fixture dates.
+const loanEvents05: string[] = [...westHamLoans05.map(l => l.endDate), '2006-01-30'].sort();
+const ascoliEvents05 = [...loanEvents05, aguilarClearance05, aguilar05.endDate].sort();
+const bayerEvents05 = [...ascoliEvents05, ...bayerLoans05.map(l => l.endDate)].sort();
+const italyEvents05 = [...bayerEvents05, rodolpho05.endDate].sort();
+const bundesligaEvents05 = [...italyEvents05, lamprecht05.firstSquad, pantelic05.endDate].sort();
+function registrationDates05(state: CareerState) {
+  if (hasBundesliga05(state.historicalRoster)) return bundesligaEvents05;
+  if (state.historicalRoster === ITALY_2005) return italyEvents05;
+  if (hasBayer05(state.historicalRoster)) return bayerEvents05;
+  return hasAscoli05(state.historicalRoster) ? ascoliEvents05 : loanEvents05;
+}
+
+function latestLoanEvent05(state: CareerState) {
+  const day = loanDay05(state);
+  return registrationDates05(state).filter(d => d <= day).at(-1);
+}
+function loanDay05(state: CareerState, next = entryDatesOf(state)[state.week]) {
+  const day = next ? isoDate(next) : '2006-06-30';
+  return state.loanHandover05 && state.loanHandover05 > day ? state.loanHandover05 : day;
+}
+
+function exchangeDue05(state: CareerState) {
+  return loanDay05(state) >= '2006-01-30';
+}
+
+export function canChangeKeeperExchange05(state: CareerState) {
+  return hasTreviso05(state.historicalRoster) && state.season === 1 && !state.live
+    && !state.sacked && !state.wilderness && !state.retired && !state.pendingSummary
+    && ['Lazio', 'Treviso', 'Udinese'].includes(state.clubName)
+    && (state.trevisoKeepers === 'scheduled' || state.trevisoKeepers === 'declined') && !exchangeDue05(state);
+}
+
+export function setKeeperExchange05(state: CareerState, scheduled: boolean): CareerState | null {
+  if (state.trevisoKeepers !== (scheduled ? 'declined' : 'scheduled') || !canChangeKeeperExchange05(state)) return null;
+  return { ...state, trevisoKeepers: scheduled ? 'scheduled' : 'declined' };
+}
+
+function settleTrevisoExchange(state: CareerState) {
+  if (!hasTreviso05(state.historicalRoster) || state.season !== 1 || !exchangeDue05(state)) return;
+  settleLoanExchange(state, handanovic05, sereni05, 2005, 'trevisoKeepers');
+}
+
+export function canChangeBariExchange(state: CareerState) {
+  return hasBari10(state.historicalRoster) && state.season === 1 && !state.live
+    && !state.sacked && !state.wilderness && !state.retired && !state.pendingSummary
+    && ['Bari', 'Chievo Verona'].includes(state.clubName)
+    && (state.bariExchange === 'scheduled' || state.bariExchange === 'declined') && loanDay10(state) < bariExchangeDay;
+}
+
+export function setBariExchange(state: CareerState, scheduled: boolean): CareerState | null {
+  if (state.bariExchange !== (scheduled ? 'declined' : 'scheduled') || !canChangeBariExchange(state)) return null;
+  return { ...state, bariExchange: scheduled ? 'scheduled' : 'declined' };
+}
+
+// A loanee changes borrower while the other club lends a player in return.
+// Preserve the original registration and give the manager's transfers priority.
+function settleLoanExchange(state: CareerState, outgoing: HistoricalLoan, counterpart: HistoricalLoan,
+  year: number, field: 'trevisoKeepers' | 'bariExchange') {
+  const { clubName: club } = state;
+  const borrower = historicalLoanRecord(state, outgoing);
+  const name = counterpart.name;
+  const same = (p: CMPlayer) => p.name === name && p.position === counterpart.position && p.age === counterpart.age;
+  const prior = worldRosterView(state)?.records.find(r => r.origin.name === name
+    && r.origin.birthYear === year - counterpart.age && r.origin.club === counterpart.parent);
+  const row = projectedRoster(counterpart.parent, 0, state.eraId, worldSeedOf(state), state.historicalRoster)
+    .find(p => p.n === name && p.p === counterpart.position && p.a === counterpart.age);
+  const owner = club === counterpart.parent ? state.squad.find(same) : prior?.player ?? (row && bakedToCMPlayer(row));
+  // A sale, release, change of position or another loan takes priority.
+  if (!borrower || !row || !owner || owner.onLoan || !same(owner) || (prior && prior.owner !== counterpart.parent)
+    || state.loanedOut?.some(l => same(l.player)) || state.squad.some(p => same(p) && club !== counterpart.parent)) {
+    state[field] = 'cancelled';
+    return;
+  }
+  const out = club === counterpart.parent ? owner : club === outgoing.club
+    ? state.squad.find(p => p.worldRosterKey === borrower.key) : undefined;
+  if (club === outgoing.club && !out) {
+    state[field] = 'cancelled';
+    return;
+  }
+  const player = { ...owner, contractYears: owner.contractYears ?? renewalTerms(owner).years,
+    wage: owner.wage ?? wageFor(owner) };
+  const ledger = recordWorldRosterTransfer({ ...state, clubName: counterpart.parent, squad: [player] }, {
+    kind: 'snapshot', from: counterpart.parent, to: counterpart.parent, player, since: row.since,
+  });
+  const replacement = historicalLoanRecord(ledger, counterpart);
+  if (!replacement) {
+    state[field] = 'cancelled';
+    return;
+  }
+  state.worldRoster = ledger.worldRoster;
+  state[field] = 'completed';
+  if (club === outgoing.parent) {
+    state.loanedOut = state.loanedOut?.map(l => l.player.worldRosterKey === borrower.key ? { ...l, club: counterpart.parent } : l);
+  }
+  if (out) {
+    state.departedLeagueLines = recordLeagueDeparture(state, out);
+    const incoming = club === counterpart.parent ? borrowedPlayer(borrower.player, outgoing) : borrowedPlayer(replacement.player, counterpart);
+    incoming.id = freeSquadId(state.squad, incoming.id);
+    state.squad = state.squad.map(p => p.id === out.id ? incoming : p);
+    state.xiIds = state.xiIds.map(id => id === out.id ? null : id);
+    state.setPieces = setPiecesWithout(state.setPieces, out.id);
+    state.incomingBids = state.incomingBids.filter(b => b.playerId !== out.id);
+    if (club === counterpart.parent) {
+      state.loanedOut = [...(state.loanedOut ?? []), {
+        player: { ...replacement.player, openingLoan: { endDate: counterpart.endDate }, loanOutSeason: 1 },
+        club: outgoing.club, fee: 0, season: 1,
+      }];
+    }
+  }
+  pushNews(state, { name: outgoing.name, from: outgoing.parent, to: counterpart.parent, fee: 0, loan: true });
+  pushNews(state, { name, from: counterpart.parent, to: outgoing.club, fee: 0, loan: true });
+}
+
+function validOpeningRegistrations(state: CareerState, loans: readonly HistoricalLoan[]) {
+  for (const loan of loans) {
+    const record = historicalLoanRecord(state, loan);
+    if (!record) return false;
+    const playing = state.squad.filter(p => p.worldRosterKey === record.key || (p.name === loan.name && p.openingLoan));
+    const away = (state.loanedOut ?? []).filter(l => l.player.worldRosterKey === record.key || (l.player.name === loan.name && l.player.openingLoan));
+    if (playing.length !== Number(state.clubName === loan.club) || away.length !== Number(state.clubName === loan.parent)
+      || playing.some(p => !p.onLoan || p.worldRosterKey !== record.key || p.loanFrom !== loan.parent || p.openingLoan?.endDate !== loan.endDate)
+      || away.some(l => l.player.worldRosterKey !== record.key || l.club !== loan.club || l.player.openingLoan?.endDate !== loan.endDate)) return false;
+  }
+  return true;
+}
+
+const getafeOpeningLoans05 = [...loans05.filter(l => l.club === 'Getafe'), gavilan05];
+function validSpanishOpeningLoans05(state: CareerState) {
+  if (state.eraId !== 'era2005') return true;
+  // A later transfer is legal. The opening registration cannot appear in
+  // a previous edition or remain on the books after the first summer.
+  const stale = (name: string) => state.squad.some(p => p.name === name && p.openingLoan)
+    || state.loanedOut?.some(l => l.player.name === name && l.player.openingLoan);
+  if (state.season !== 1 || !hasGetafe05(state.historicalRoster)) {
+    return !stale(gavilan05.name) && !stale(antonito05.name);
+  }
+  if (!validOpeningRegistrations(state, getafeOpeningLoans05)) return false;
+  return hasRacing05(state.historicalRoster)
+    ? validOpeningRegistrations(state, [antonito05])
+    : !stale(antonito05.name);
+}
+
+function validTrevisoExchange(state: CareerState) {
+  const stage = state.trevisoKeepers;
+  if (!hasTreviso05(state.historicalRoster) || state.season !== 1) return stage === undefined;
+  if (!stage || !['scheduled', 'declined', 'completed', 'cancelled'].includes(stage)) return false;
+  const finished = stage === 'completed';
+  if ((finished || stage === 'cancelled') && !exchangeDue05(state)) return false;
+  if (stage === 'scheduled' && exchangeDue05(state)) return false;
+  if (!validOpeningRegistrations(state, finished ? afterExchange05 : trevisoLoans05)) return false;
+  return finished || !(state.squad.some(p => p.name === sereni05.name && p.openingLoan)
+    || state.loanedOut?.some(l => l.player.name === sereni05.name && l.player.openingLoan));
+}
+
+// Reserve incoming places and protect a borrower from selling below
+// the minimum it will need after its last scheduled departure.
+// A new job may have its next match earlier than the last return at
+// the former club. A completed return must never be reversed by that change.
+function loanDay10(state: CareerState, next = entryDatesOf(state)[state.week]) {
+  const day = next ? isoDate(next) : '2011-06-30';
+  return state.loanHandover10 && state.loanHandover10 > day ? state.loanHandover10 : day;
+}
+
+function latestReturn10(state: CareerState) {
+  const day = loanDay10(state);
+  const last = datedReturns10(state.historicalRoster).filter(l => l.endDate <= day).at(-1)?.endDate;
+  if (hasMainz10(state.historicalRoster) && day >= mainzDay && (!last || last < mainzDay)) return mainzDay;
+  if (hasToulouse10(state.historicalRoster)) {
+    const milestone = day >= benYedder10.firstSquad ? benYedder10.firstSquad : benYedder10.callUp;
+    if (day >= milestone && (!last || last < milestone)) return milestone;
+  }
+  return hasBari10(state.historicalRoster) && day >= bariExchangeDay && (!last || last < bariExchangeDay)
+    ? bariExchangeDay : last;
+}
+
+function timedReturns(s: Pick<CareerState, 'cesenaReturns10' | 'westHamReturns05' | 'februaryReturns15' | 'januaryReturns20'>) {
+  return s.cesenaReturns10 ?? s.westHamReturns05 ?? s.februaryReturns15 ?? s.januaryReturns20;
+}
+
+// A move to a club with an earlier fixture cannot reverse an already played return.
+function loanDay15(state: CareerState, next = entryDatesOf(state)[state.week]) {
+  const day = next ? isoDate(next) : '2016-06-30';
+  return state.loanHandover15 && state.loanHandover15 > day ? state.loanHandover15 : day;
+}
+
+function timedLoanList(state: CareerState): readonly HistoricalLoan[] {
+  if (state.season !== 1) return [];
+  if (hasEngland15(state.historicalRoster)) return [gnabry15];
+  if (hasCesena10(state.historicalRoster)) return datedReturns10(state.historicalRoster, state.nagatomoBought10);
+  if (hasAscoli05(state.historicalRoster)) return datedReturns05(state.historicalRoster, state.pantelicBought05);
+  if (hasWestHam05(state.historicalRoster)) return westHamLoans05;
+  return hasJanuary20(state.roster2020) ? januaryLoans20 : [];
+}
+
+export function upcomingLoanReturns(state: CareerState) {
+  const done = timedReturns(state) ?? 0;
+  return timedLoanList(state).slice(done).filter(l => l.parent === state.clubName || l.club === state.clubName);
+}
+
+// A loan can be recorded before its work permit arrives. The owner
+// cannot sell during that interval and neither team can field the player.
+// The initial ownership ledger has no calendar yet.
+function pendingPermit05(ledger: WorldRosterContext | undefined) {
+  return !ledger || !('calendar' in ledger) || loanDay05(ledger as CareerState) < aguilarClearance05;
+}
+
+// Both October registrations use 15 October on the existing handover
+// calendar. Do not use an injury or a league-match count as a clock.
+function bachiniPending(edition: Revision | undefined, career?: CareerState) {
+  return hasSiena05(edition) && (!career || (career.season === 1 && loanDay05(career) < bachini05.firstSquad));
+}
+
+function lamprechtPending(edition: Revision | undefined, career?: CareerState) {
+  return hasBundesliga05(edition) && (!career || (career.season === 1 && loanDay05(career) < lamprecht05.firstSquad));
+}
+
+function rajkovicPending(state: CareerState) {
+  return hasDarmstadt15(state.historicalRoster) && state.season === 1 && loanDay15(state) < rajkovic15.firstSquad;
+}
+
+function platteDue(state: CareerState) {
+  return hasDarmstadt15(state.historicalRoster) && state.season === 1 && state.februaryReturns15 === 0;
+}
+
+function benYedderPending(state: CareerState) {
+  return hasToulouse10(state.historicalRoster) && state.season === 1 && loanDay10(state) < benYedder10.firstSquad;
+}
+
+export function benYedderStatus(state: CareerState) {
+  if (state.clubName !== 'Toulouse' || !benYedderPending(state)) return;
+  if (state.squad.some(p => p.name === benYedder10.name)) return 'selected';
+  if (loanDay10(state) < benYedder10.callUp) return 'waiting';
+  if (!state.live && !state.sacked && !state.wilderness && !state.retired && !state.pendingSummary) return 'available';
+}
+
+export function callUpBenYedder10(state: CareerState): CareerState | null {
+  if (benYedderStatus(state) !== 'available' || state.squad.length >= SQUAD_LIMIT) return null;
+  const next = plainCopy(state);
+  registerOctoberPlayer(next, true);
+  return next.squad.length === state.squad.length + 1 ? next : null;
+}
+
+function octoberPlayer(club: string, edition?: Revision) {
+  if (club === rajkovic15.club && hasDarmstadt15(edition)) return rajkovic15;
+  if (club === 'Toulouse' && hasToulouse10(edition)) return benYedder10;
+  if (club === 'Siena' && hasSiena05(edition)) return bachini05;
+  if (club === 'Wolfsburg' && hasBundesliga05(edition)) return lamprecht05;
+}
+
+function reserveOctoberSpot(state: CareerState) {
+  const player = octoberPlayer(state.clubName, state.historicalRoster);
+  if (player === rajkovic15) return rajkovicPending(state);
+  if (player === benYedder10) return benYedderPending(state) && !state.squad.some(p => p.name === player.name);
+  return !!player && state.season === 1 && loanDay05(state) < player.firstSquad;
+}
+
+function registerOctoberPlayer(state: CareerState, early = false) {
+  const due = octoberPlayer(state.clubName, state.historicalRoster);
+  if (!due || state.season !== 1 || (!early && reserveOctoberSpot(state)) || state.squad.some(p => p.name === due.name)) return;
+  const row = projectedRoster(state.clubName, 0, due === rajkovic15 ? 'era2015' : due === benYedder10 ? 'era2010' : 'era2005', worldSeedOf(state), state.historicalRoster)
+    .find(p => p.n === due.name);
+  // A subsequent transfer, loan or release wins over the original file.
+  if (!row || state.releasedNames?.includes(row.n) || state.loanedOut?.some(l => l.player.name === row.n)) return;
+  const player = bakedToCMPlayer(row);
+  // An untouched projected row has no stored key. Derive the same key
+  // that a sale or release would write to the ownership ledger.
+  const key = worldRosterKey(state, state.clubName, player, row.since);
+  if (!key || worldRosterView(state)?.records.some(r => r.key === key)) return;
+  player.contractYears = 2;
+  player.wage = wageFor(player);
+  player.id = freeSquadId(state.squad, player.id);
+  state.squad = [...state.squad, player];
+  if (due === rajkovic15) {
+    assignFreeShirt(state, player, rajkovic15.shirt);
+    ensureRoles(state, [player]);
+  }
+  if (due === benYedder10) ensureRoles(state, [player]);
+  pushMessage(state, {
+    playerId: player.id, playerName: player.name, from: 'Assistant coach', kind: 'coachTip',
+    text: due === rajkovic15 ? 'Slobodan Rajković has signed. You can pick him at centre back.'
+      : due === benYedder10 ? 'Wissam Ben Yedder is ready to play up front.'
+      : due === lamprecht05 ? 'Christopher Lamprecht is registered. You can pick him at right back.'
+      : 'Jonathan Bachini is back. You can pick him on the left.',
+    options: [], resolved: 'Available for selection.',
+  });
+}
+
+function reservePermitSpot05(state: CareerState) {
+  return state.season === 1 && hasAscoli05(state.historicalRoster)
+    && state.clubName === aguilar05.club && pendingPermit05(state);
+}
+
+// Read the same clock and ownership record used by the lineup and loan return.
+// The projected registration date and the issue date of a permit can differ.
+export function historicalWorkPermit(state: CareerState) {
+  if (state.season !== 1 || !hasAscoli05(state.historicalRoster)
+    || (state.clubName !== aguilar05.club && state.clubName !== aguilar05.parent)) return;
+  const day = loanDay05(state);
+  const row = historicalLoanRecord(state, aguilar05);
+  const borrowing = state.clubName === aguilar05.club;
+  const due = day >= aguilar05.endDate;
+  if (!row || due || !upcomingLoanReturns(state).some(l => l.name === aguilar05.name)) return;
+  const pending = pendingPermit05(state);
+  if (borrowing && state.squad.some(p => p.worldRosterKey === row.key && p.onLoan) === pending) return;
+  if (!borrowing && !state.loanedOut?.some(l => l.club === aguilar05.club && l.player.worldRosterKey === row.key)) return;
+  return { player: aguilar05.name, borrower: aguilar05.club, parent: aguilar05.parent, day,
+    clearance: aguilarClearance05, end: aguilar05.endDate, pending, borrowing, held: reservePermitSpot05(state) };
+}
+
+function clearPermit05(state: CareerState) {
+  if (state.season !== 1 || !hasAscoli05(state.historicalRoster) || state.clubName !== aguilar05.club) return;
+  const day = loanDay05(state);
+  if (day < aguilarClearance05 || day >= aguilar05.endDate) return;
+  const record = historicalLoanRecord(state, aguilar05);
+  if (!record || state.squad.some(p => p.worldRosterKey === record.key)) return;
+  const player = borrowedPlayer(record.player, aguilar05);
+  player.id = freeSquadId(state.squad, player.id);
+  state.squad = [...state.squad, player];
+  pushMessage(state, {
+    playerId: player.id, playerName: player.name, from: 'Assistant coach', kind: 'coachTip',
+    text: 'Abel Aguilar has his permit. He can play until he goes back to Udinese on 4 Jan.',
+    options: [], resolved: 'Available for selection.',
+  });
+}
+
+function mainzSide(club: string) {
+  return club === polanski10.club || club === polanski10.parent;
+}
+
+export function canChangeMainzDeal(state: CareerState) {
+  return hasMainz10(state.historicalRoster) && state.season === 1 && mainzSide(state.clubName)
+    && !state.live && !state.sacked && !state.wilderness && !state.retired && !state.pendingSummary
+    && (state.mainzDeal === 'scheduled' || state.mainzDeal === 'declined') && loanDay10(state) < mainzDay
+    && !mainzSide(state.customClub?.replacedClub ?? '');
+}
+
+export function setMainzDeal(state: CareerState, scheduled: boolean): CareerState | null {
+  if (state.mainzDeal !== (scheduled ? 'declined' : 'scheduled') || !canChangeMainzDeal(state)) return null;
+  return { ...state, mainzDeal: scheduled ? 'scheduled' : 'declined' };
+}
+
+// Each appointment starts from the new club's own allowance. Carry the
+// settlement once, even if the capped news feed has since dropped its line.
+function mainzBalance(club: string, budget: number, deal?: CareerState['mainzDeal']) {
+  if (deal !== 'completed' || !mainzSide(club)) return budget;
+  return (toPence(budget) + (club === polanski10.club ? -1 : 1) * toPence(mainzFee)) / pencePerMillion;
+}
+
+function settleMainzDeal(state: CareerState) {
+  if (state.mainzDeal !== 'scheduled' || !hasMainz10(state.historicalRoster)
+    || state.season !== 1 || loanDay10(state) < mainzDay) return;
+  const { name, club: to, parent: from } = polanski10;
+  const record = historicalLoanRecord(state, polanski10);
+  const buyer = state.clubName === to;
+  const seller = state.clubName === from;
+  const canPay = buyer ? state.budget >= mainzFee
+    : incomingBidBudget(state, state.incomingBids ?? [])(eraClubDefFor(to, state.eraId, state), mainzFee);
+  if (!canPay) {
+    state.mainzDeal = 'unfunded';
+    return;
+  }
+  if (!record) throw new Error('Missing opening loan for ' + name);
+  const player = buyer ? state.squad.find(p => p.worldRosterKey === record.key) : record.player;
+  if (!player) throw new Error('Missing borrower registration for ' + name);
+  // Preserve the manager's player ID, match stats and injuries. The part
+  // season counts towards the new deal, which runs through June 2014.
+  const bought: CMPlayer = { ...player, contractYears: 4 };
+  delete bought.openingLoan;
+  delete bought.onLoan;
+  delete bought.loanFrom;
+  delete bought.loanOptionFee;
+  delete bought.loanBreakFee;
+  delete bought.loanOutSeason;
+  const moved = recordActualRosterTransfer(state, bought, from, to, 'permanent');
+  if (worldRosterOwner(moved, record.key) !== to) throw new Error('Failed to register ' + name);
+  Object.assign(state, moved);
+  state.mainzDeal = 'completed';
+  if (buyer) state.squad = state.squad.map(p => p.worldRosterKey === record.key ? bought : p);
+  if (seller) state.loanedOut = (state.loanedOut ?? []).filter(l => l.player.worldRosterKey !== record.key);
+  if (buyer || seller) {
+    const dir = buyer ? 'in' : 'out';
+    state.budget = mainzBalance(state.clubName, state.budget, state.mainzDeal);
+    state.seasonSignings = [...state.seasonSignings, { dir, name, fee: mainzFee }];
+    trackDealExtremes(state, dir, name, mainzFee);
+  }
+  state.transferLog = [...(state.transferLog ?? [])];
+  pushNews(state, { name, from, to, fee: mainzFee });
+}
+
+function validMainzDeal(state: CareerState) {
+  const stage = state.mainzDeal;
+  const isLoan = (p: CMPlayer) => p.name === polanski10.name && !!p.openingLoan;
+  const players = [...state.squad.filter(isLoan), ...(state.loanedOut ?? []).map(l => l.player).filter(isLoan)];
+  if (state.season !== 1 || !hasMainz10(state.historicalRoster)) return stage === undefined && !players.length;
+  if (!stage || !['scheduled', 'declined', 'completed', 'unfunded'].includes(stage)) return false;
+  if (stage !== 'declined' && (loanDay10(state) >= mainzDay) !== (stage !== 'scheduled')) return false;
+  if (stage === 'completed') {
+    const registration = worldRosterView(state)?.records.find(r => r.origin.club === polanski10.club
+      && r.origin.name === polanski10.name && r.origin.position === polanski10.position);
+    return !players.length && !!registration && !historicalLoanRecord(state, polanski10);
+  }
+  return players.every(p => p.loanOptionFee === undefined && p.loanBreakFee === undefined)
+    && validOpeningRegistrations(state, [polanski10]);
+}
+
+function validCesenaWindow(state: CareerState) {
+  if (!validMainzDeal(state)) return false;
+  if (benYedderPending(state)) {
+    const isBen = (p: CMPlayer) => p.name === benYedder10.name && !p.generated && !p.isYouth;
+    const selected = state.squad.filter(isBen);
+    if (state.loanedOut?.some(l => isBen(l.player)) || selected.length > 1
+      || (selected.length && (state.clubName !== 'Toulouse' || loanDay10(state) < benYedder10.callUp || selected[0].onLoan))) return false;
+  }
+  const first = hasCesena10(state.historicalRoster) && state.season === 1;
+  if (first !== (state.cesenaReturns10 !== undefined)) return false;
+  if (first && state.januaryReturns20 !== undefined) return false;
+  if (state.nagatomoBought10 !== undefined && (!first || state.nagatomoBought10 !== true)) return false;
+  const bari = first && hasBari10(state.historicalRoster);
+  if (bari) {
+    const stage = state.bariExchange;
+    if (!stage || !['scheduled', 'completed', 'declined', 'cancelled'].includes(stage)) return false;
+    const due = loanDay10(state) >= bariExchangeDay;
+    if (stage !== 'declined' && due !== (stage !== 'scheduled')) return false;
+    const misplaced = (p: CMPlayer) => p.openingLoan && p.name === bentivoglio10.name;
+    if (stage !== 'completed' && (state.squad.some(misplaced) || state.loanedOut?.some(l => misplaced(l.player)))) return false;
+  } else if (state.bariExchange !== undefined) return false;
+  if (state.loanHandover10 !== undefined && (!first || !isHandoverRecord(state.handover)
+    || (!(bari && state.loanHandover10 === bariExchangeDay)
+      && !(hasMainz10(state.historicalRoster) && state.loanHandover10 === mainzDay)
+      && !(hasToulouse10(state.historicalRoster)
+        && (state.loanHandover10 === benYedder10.callUp || state.loanHandover10 === benYedder10.firstSquad))
+      && !datedReturns10(state.historicalRoster).some(l => l.endDate === state.loanHandover10)))) return false;
+  const german = hasGerman10(state.historicalRoster);
+  if (german && state.season === 2 && !validOpeningRegistrations(state, germanSecondYear10)) return false;
+  if (!hasCesena10(state.historicalRoster)) return true;
+  if (first) {
+    if (!validOpeningRegistrations(state, summerReturns10(state.historicalRoster, state.bariExchange))) return false;
+    if (state.nagatomoBought10 && historicalLoanRecord(state, nagatomo10)) return false;
+  }
+  const invalid = (p: CMPlayer) => {
+    if (!p.openingLoan) return false;
+    if (promotedLoans10.some(l => l.name === p.name)) {
+      return !first || !hasFrance10(state.historicalRoster) || p.loanBreakFee !== undefined
+        || p.loanOptionFee !== undefined || p.openingLoan.reportedPurchaseOptionEuro !== undefined;
+    }
+    if (toulouseLoans10.some(l => l.name === p.name)) {
+      return !first || !hasToulouse10(state.historicalRoster) || p.loanBreakFee !== undefined
+        || p.loanOptionFee !== undefined || p.openingLoan.reportedPurchaseOptionEuro !== undefined;
+    }
+    const loan = germanLoans10.find(l => l.name === p.name);
+    if (loan) return !german || (!first && !(state.season === 2 && germanSecondYear10.includes(loan)))
+      || p.loanBreakFee !== undefined || p.loanOptionFee !== undefined;
+    if (p.name === bentivoglio10.name || bariLoans10.some(l => l.name === p.name)) {
+      return !bari || p.loanBreakFee !== undefined || p.loanOptionFee !== undefined;
+    }
+    if (bolognaLoans10.some(l => l.name === p.name)) {
+      return !first || !hasBologna10(state.historicalRoster)
+        || p.loanBreakFee !== undefined || p.loanOptionFee !== undefined;
+    }
+    if (p.name === matic10.name || italianLoans10.some(l => l.name === p.name)) {
+      return !first || !hasUdinese10(state.historicalRoster)
+        || p.loanBreakFee !== undefined || p.loanOptionFee !== undefined;
+    }
+    if (racingLoans10.some(l => l.name === p.name)) {
+      return !first || !hasSpain10(state.historicalRoster)
+        || p.loanBreakFee !== undefined || p.loanOptionFee !== undefined;
+    }
+    if (p.name === nosworthy10.name || wearsideLoans10.some(l => l.name === p.name)) {
+      return !first || !hasSunderland10(state.historicalRoster)
+        || p.loanBreakFee !== undefined || p.loanOptionFee !== undefined;
+    }
+    if (p.name === varney10.name) return !first || !hasBlackpool10(state.historicalRoster)
+      || p.loanBreakFee !== undefined || p.loanOptionFee !== undefined;
+    if (!cesenaLoans10.some(l => l.name === p.name)) return false;
+    return !first || p.loanBreakFee !== undefined || (p.name === nagatomo10.name
+      ? !!state.nagatomoBought10 || p.loanOptionFee !== nagatomoFee10
+      : p.loanOptionFee !== undefined);
+  };
+  return !state.squad.some(invalid) && !state.loanedOut?.some(l => invalid(l.player));
+}
+
+function registrationRoles15(revision: Revision, club: string, years: number, p: Parameters<typeof englishRoles15>[2]) {
+  return (revision === LAS_PALMAS_2015 ? lasPalmasRoles15(club, years, p) : undefined)
+    ?? (hasDarmstadt15(revision) ? darmstadtRoles15(club, years, p) : undefined)
+    ?? (hasEngland15(revision) ? englishRoles15(club, years, p) : undefined)
+    ?? (hasFrance15(revision) ? frenchRoles15(club, years, p) : undefined)
+    ?? additionalRoles15(club, years, p);
+}
+
+function validEnglishLoan15(state: CareerState) {
+  const opening = hasEngland15(state.historicalRoster) && state.season === 1;
+  if (opening !== (state.februaryReturns15 !== undefined)) return false;
+  if (state.loanHandover15 !== undefined && (!opening || !isHandoverRecord(state.handover)
+    || (state.loanHandover15 !== gnabry15.endDate
+      && !(hasDarmstadt15(state.historicalRoster) && state.loanHandover15 === rajkovic15.firstSquad)))) return false;
+  if (opening && state.januaryReturns20 !== undefined) return false;
+  if (state.eraId !== 'era2015') return true;
+  const active = opening && state.februaryReturns15 === 0;
+  if (active && !validOpeningRegistrations(state, [gnabry15])) return false;
+  const invalid = (p: CMPlayer) => p.name === gnabry15.name && p.openingLoan
+    && (!active || p.loanOptionFee !== undefined || p.loanBreakFee !== undefined
+      || p.openingLoan.reportedPurchaseOptionEuro !== undefined);
+  return !state.squad.some(invalid) && !state.loanedOut?.some(l => invalid(l.player));
+}
+
+function validFrenchLoans15(state: CareerState) {
+  if (state.eraId !== 'era2015') return true;
+  const opening = hasFrance15(state.historicalRoster) && state.season === 1;
+  if (opening && !validOpeningRegistrations(state, frenchLoans15)) return false;
+  const invalid = (p: CMPlayer) => p.openingLoan && frenchLoans15.some(loan => loan.name === p.name)
+    && (!opening || p.loanOptionFee !== undefined || p.loanBreakFee !== undefined
+      || p.openingLoan.reportedPurchaseOptionEuro !== undefined);
+  return !state.squad.some(invalid) && !state.loanedOut?.some(l => invalid(l.player));
+}
+
+function validFrenchLoans05(state: CareerState) {
+  if (state.eraId !== 'era2005') return true;
+  const opening = state.historicalRoster === FRANCE_2005 && state.season === 1;
+  if (opening && !validOpeningRegistrations(state, franceLoans05)) return false;
+  const invalid = (p: CMPlayer) => p.openingLoan && franceLoans05.some(loan => loan.name === p.name)
+    && (!opening || p.loanOptionFee !== undefined || p.loanBreakFee !== undefined);
+  return !state.squad.some(invalid) && !state.loanedOut?.some(l => invalid(l.player));
+}
+
+function validBundesligaWindow(state: CareerState) {
+  const first = hasBundesliga05(state.historicalRoster) && state.season === 1;
+  if (state.pantelicBought05 !== undefined && (!first || state.pantelicBought05 !== true)) return false;
+  if (state.eraId !== 'era2005') return true;
+  const purchased = state.pantelicBought05;
+  const day = first ? loanDay05(state) : '';
+  if (first) {
+    if (!validOpeningRegistrations(state, [neziri05])) return false;
+    if (purchased && historicalLoanRecord(state, pantelic05)) return false;
+  }
+  const late = first && day < lamprecht05.firstSquad;
+  const active = first && !purchased && day < pantelic05.endDate;
+  const invalid = (p: CMPlayer) => {
+    if (late && p.name === lamprecht05.name) return true;
+    if (!p.openingLoan) return false;
+    if (p.name === neziri05.name) return !first || p.loanOptionFee !== undefined;
+    if (p.name === pantelic05.name) return !active || p.loanOptionFee !== pantelic05.purchase;
+    return false;
+  };
+  return !state.squad.some(invalid) && !state.loanedOut?.some(l => invalid(l.player));
+}
+
+function validItalianLoans05(state: CareerState) {
+  if (state.eraId !== 'era2005') return true;
+  if (hasItaly05(state.historicalRoster) && state.season === 1) {
+    if (!validOpeningRegistrations(state, italySummerLoans05)) return false;
+  } else {
+    const stale = (p: CMPlayer) => p.openingLoan && italyLoans05.some(l => l.name === p.name);
+    if (state.squad.some(stale) || state.loanedOut?.some(l => stale(l.player))) return false;
+  }
+  const siena = hasSiena05(state.historicalRoster);
+  const active = siena ? sienaSummerLoans05.filter(l => state.season <= Number(l.endDate.slice(0, 4)) - 2005) : [];
+  if (!validOpeningRegistrations(state, active)) return false;
+  const outdatedSiena = (p: CMPlayer) => p.openingLoan && (
+    (p.name === nanni05.name && (!siena || state.season !== 1))
+    || sienaSummerLoans05.some(l => l.name === p.name && !active.includes(l)));
+  if (state.squad.some(outdatedSiena) || state.loanedOut?.some(l => outdatedSiena(l.player))) return false;
+  if (bachiniPending(state.historicalRoster, state) && (state.squad.some(p => p.name === bachini05.name)
+    || state.loanedOut?.some(l => l.player.name === bachini05.name))) return false;
+  if (hasMessina05(state.historicalRoster) && state.season === 1) {
+    if (!validOpeningRegistrations(state, messinaLoans05)) return false;
+  } else {
+    const outdated = (p: CMPlayer) => p.openingLoan && messinaLoans05.some(l => l.name === p.name);
+    if (state.squad.some(outdated) || state.loanedOut?.some(l => outdated(l.player))) return false;
+  }
+  if (hasEmpoli05(state.historicalRoster) && state.season === 1) {
+    if (!validOpeningRegistrations(state, empoliLoans05)) return false;
+  } else {
+    const outdated = (p: CMPlayer) => p.openingLoan && empoliLoans05.some(l => l.name === p.name);
+    if (state.squad.some(outdated) || state.loanedOut?.some(l => outdated(l.player))) return false;
+  }
+  if (hasAscoli05(state.historicalRoster) && state.season === 1) {
+    // The January loan is validated alongside the other dated returns.
+    return validOpeningRegistrations(state, ascoliSummerLoans05);
+  }
+  const stale = (p: CMPlayer) => p.openingLoan && (p.name === aguilar05.name || ascoliSummerLoans05.some(l => p.name === l.name));
+  return !state.squad.some(stale) && !state.loanedOut?.some(l => stale(l.player));
+}
+
+function nextReturnee(state: CareerState) {
+  return upcomingLoanReturns(state).find(l => l.parent === state.clubName);
+}
+
+export function januarySpotNotice(state: CareerState) {
+  if (state.clubName === platte15.club && platteDue(state)) return rajkovicPending(state)
+    ? 'Two spots held for Rajković in September and Platte in February.'
+    : 'Last spot held for Felix Platte until 1 Feb.';
+  if (state.clubName === 'Wolfsburg' && reserveOctoberSpot(state)) return 'One spot held for Christopher Lamprecht until 1 Oct.';
+  if (state.clubName === 'Toulouse' && reserveOctoberSpot(state)) return 'One spot held for Wissam Ben Yedder until 15 Oct.';
+  if (reserveOctoberSpot(state)) return 'One spot held for Jonathan Bachini until 15 Oct.';
+  if (reservePermitSpot05(state)) return 'One spot held for Abel Aguilar until his permit clears in October.';
+  const back = nextReturnee(state);
+  if ((hasWestHam05(state.historicalRoster) || hasCesena10(state.historicalRoster) || state.februaryReturns15 !== undefined) && state.squad.length > SQUAD_LIMIT) {
+    return 'You have ' + state.squad.length + ' players after a loan return. Get below 30 to sign someone.';
+  }
+  if (back && back.endDate === '2005-10-20') return state.squad.length >= SQUAD_LIMIT
+    ? 'Squad full. ' + back.name + ' is back in October. Make room before you sign anyone.'
+    : 'Last spot held for ' + back.name + ' in October.';
+  if (back === gnabry15) return 'Last spot held for Serge Gnabry until 1 Feb.';
+  if (back === nosworthy10) return 'Last spot held for ' + back.name + ' until 16 Apr.';
+  if (back?.endDate === '2011-05-31') return 'Last spot held for ' + back.name + ' until 31 May.';
+  if (back?.endDate.startsWith('2010-12')) return 'Last spot held for ' + back.name + ' in December.';
+  return back ? 'Last spot held for ' + back.name + ' in January.' : undefined;
+}
+
+export function squadPlacesUsed(state: CareerState) {
+  if (state.clubName === platte15.club && platteDue(state)) return state.squad.length + 1 + Number(rajkovicPending(state));
+  return state.squad.length + Number(state.squad.length < SQUAD_LIMIT && (!!nextReturnee(state) || reservePermitSpot05(state) || reserveOctoberSpot(state)));
+}
+
+function afterScheduledDepartures(state: CareerState) {
+  if (state.clubName === platte15.parent && platteDue(state)) return state.squad.length - 1;
+  return state.squad.length + Number(reservePermitSpot05(state) || reserveOctoberSpot(state)) - upcomingLoanReturns(state).filter(l => l.club === state.clubName).length;
+}
+
+function assignFreeShirt(state: CareerState, player: CMPlayer, number: number) {
+  if (state.squad.some(p => p !== player && p.shirtNumber === number)
+    || state.loanedOut?.some(l => l.player.shirtNumber === number)) delete player.shirtNumber;
+  else player.shirtNumber = number;
+}
+
+function sendPlatte(state: CareerState) {
+  if (state.clubName !== platte15.parent && state.clubName !== platte15.club) return;
+  const record = historicalLoanRecord(state, platte15);
+  if (!record) return;
+  if (state.clubName === platte15.parent) {
+    const player = state.squad.find(p => p.worldRosterKey === record.key);
+    if (!player) return;
+    state.departedLeagueLines = recordLeagueDeparture(state, player);
+    state.xiIds = state.xiIds.map(id => id === player.id ? null : id);
+    state.setPieces = setPiecesWithout(state.setPieces, player.id);
+    state.incomingBids = state.incomingBids.filter(b => b.playerId !== player.id);
+    state.squad = state.squad.filter(p => p.id !== player.id);
+    state.loanedOut = [...(state.loanedOut ?? []), {
+      player: { ...player, openingLoan: { endDate: platte15.endDate }, loanOutSeason: 1 },
+      club: platte15.club, fee: 0, season: 1,
+    }];
+  } else {
+    const player = borrowedPlayer(record.player, platte15);
+    player.id = freeSquadId(state.squad, player.id);
+    assignFreeShirt(state, player, platte15.shirt);
+    state.squad = [...state.squad, player];
+    ensureRoles(state, [player]);
+    pushMessage(state, {
+      playerId: player.id, playerName: player.name, from: 'Assistant coach', kind: 'coachTip',
+      text: 'Felix Platte has arrived from Schalke. He’s here on loan until 30 June 2017.',
+      options: [], resolved: 'Available for selection.',
+    });
+  }
+  pushNews(state, { name: platte15.name, from: platte15.parent, to: platte15.club, fee: 0, loan: true });
+}
+
+function validLasPalmas15(state: CareerState) {
+  if (state.eraId !== 'era2015') return true;
+  const active = state.historicalRoster === LAS_PALMAS_2015 && state.season === 1;
+  if (active && !validOpeningRegistrations(state, lasPalmasLoans15)) return false;
+  const invalid = (p: CMPlayer) => p.openingLoan && lasPalmasLoans15.some(l => l.name === p.name)
+    && (!active || p.loanOptionFee !== undefined || p.loanBreakFee !== undefined
+      || p.openingLoan.reportedPurchaseOptionEuro !== undefined);
+  return !state.squad.some(invalid) && !state.loanedOut?.some(l => invalid(l.player));
+}
+
+function validDarmstadt15(state: CareerState) {
+  if (state.eraId !== 'era2015') return true;
+  const current = hasDarmstadt15(state.historicalRoster);
+  const first = current && state.season === 1;
+  const borrowed = current && (state.season === 2 || (first && state.februaryReturns15 === 1));
+  if (first && !validOpeningRegistrations(state, [caldirola15])) return false;
+  if (borrowed && !validOpeningRegistrations(state, [platte15])) return false;
+  const players = [...state.squad, ...(state.loanedOut ?? []).map(l => l.player)];
+  if (first && rajkovicPending(state) && players.some(p => p.name === rajkovic15.name)) return false;
+  if (platteDue(state)) {
+    const source = historicalLoanRecord(state, platte15);
+    if (!source || state.squad.filter(p => p.worldRosterKey === source.key).length !== Number(state.clubName === platte15.parent)
+      || state.loanedOut?.some(l => l.player.worldRosterKey === source.key)) return false;
+  }
+  return !players.some(p => p.openingLoan && (p.name === caldirola15.name || p.name === platte15.name)
+    && (!(p.name === caldirola15.name ? first : borrowed)
+      || p.loanOptionFee !== undefined || p.loanBreakFee !== undefined
+      || p.openingLoan.reportedPurchaseOptionEuro !== undefined));
+}
+
+function settleScheduledLoans(state: CareerState) {
+  settleMainzDeal(state);
+  clearPermit05(state);
+  registerOctoberPlayer(state);
+  if (state.trevisoKeepers === 'scheduled') settleTrevisoExchange(state);
+  if (state.bariExchange === 'scheduled' && hasBari10(state.historicalRoster) && state.season === 1
+    && loanDay10(state) >= bariExchangeDay) {
+    settleLoanExchange(state, pulzetti10, bentivoglio10, 2010, 'bariExchange');
+  }
+  const loans = timedLoanList(state);
+  let returned = timedReturns(state) ?? 0;
+  if (returned >= loans.length) return;
+  const next = entryDatesOf(state)[state.week];
+  const today = hasEngland15(state.historicalRoster) ? loanDay15(state, next)
+    : hasCesena10(state.historicalRoster) ? loanDay10(state, next)
+    : hasWestHam05(state.historicalRoster) ? loanDay05(state, next) : next ? isoDate(next) : '2021-06-30';
+  if (platteDue(state) && today >= platte15.firstSquad) sendPlatte(state);
+  for (const loan of loans.slice(returned)) {
+    if (loan.endDate > today) break;
+    if (hasCesena10(state.historicalRoster)) state.cesenaReturns10 = ++returned;
+    else if (hasWestHam05(state.historicalRoster)) state.westHamReturns05 = ++returned;
+    else if (hasEngland15(state.historicalRoster)) state.februaryReturns15 = ++returned;
+    else state.januaryReturns20 = ++returned;
+    if (state.clubName !== loan.club && state.clubName !== loan.parent) continue;
+    const key = historicalLoanRecord(state, loan)?.key;
+    if (!key) continue;
+    if (state.clubName === loan.club) {
+      const p = state.squad.find(row => row.worldRosterKey === key);
+      if (!p) continue;
+      state.departedLeagueLines = recordLeagueDeparture(state, p);
+      state.squad = state.squad.filter(row => row.id !== p.id);
+      state.xiIds = state.xiIds.map(id => id === p.id ? null : id);
+      state.setPieces = setPiecesWithout(state.setPieces, p.id);
+      state.incomingBids = state.incomingBids.filter(b => b.playerId !== p.id);
+    } else {
+      const out = state.loanedOut?.find(l => l.player.worldRosterKey === key);
+      if (!out) continue;
+      const back = { ...endTrainingLoan(state, out.player, out.club), id: freeSquadId(state.squad, out.player.id) };
+      delete back.openingLoan;
+      state.loanedOut = state.loanedOut!.filter(l => l !== out);
+      state.squad = [...state.squad, back];
+    }
+    pushNews(state, { name: loan.name, from: loan.club, to: loan.parent, fee: 0, loan: true });
+  }
+}
+
+function historicalLoansFor(state: CareerState) {
+  return activeHistoricalLoans(squadRevision(state), state.season, timedReturns(state),
+    state.trevisoKeepers ?? state.bariExchange, state.nagatomoBought10 ?? state.pantelicBought05, state.mainzDeal);
+}
+
+function currentHistoricalLoan(state: CareerState, name: string) {
+  if (name === platte15.name && platteDue(state)) return platte15;
+  return historicalLoansFor(state).find(l => l.name === name);
 }
 
 function opening2026Roster(clubName: string, includeMoves: boolean, includeContracts: boolean, includeReserves: boolean): WorldRosterContext {
@@ -811,11 +1889,81 @@ function openingLoanPlayer(career?: CareerState, progress = career ? worldRating
   };
 }
 
-/** Apply ownership first, then the opening loan's playing registration. */
+/** Only the playing squads follow a manager's outgoing loan. Ownership,
+ * transfer listings and the summers on older saves keep their own rules. */
 export function worldRosterFor(
   career: CareerState, club: string, onYears = yearsOn(career), progress = worldRatingProgress(career), matchDate?: CalDate,
+  includeForecast = true,
 ): ProjectedPlayer[] {
-  const roster = ownedWorldRosterFor(career, club, onYears, progress, matchDate, true);
+  let roster = baseRegistrationRoster(career, club, onYears, progress, matchDate, includeForecast);
+  if (career.managerLoanSquads !== 1 || !career.loanedOut?.length || onYears !== yearsOn(career)) return roster;
+
+  for (const loan of career.loanedOut) {
+    const p = loan.player;
+    // The opening, reserve and extension schedules already place those
+    // players. A negotiated outgoing deal always has a recall price.
+    if (loan.season !== career.season || p.loanOutSeason !== loan.season || loan.recallFee === undefined
+      || p.openingLoan || p.openingReserve || p.onLoan || loan.club === career.clubName || isJuventusReserve(career, loan.club)
+      || (club !== career.clubName && club !== loan.club)) continue;
+    const owner = p.worldRosterKey && worldRosterOwner(career, p.worldRosterKey);
+    if (owner !== undefined && owner !== career.clubName) continue;
+    const since = p.worldRosterSince ?? 0;
+    const key = p.worldRosterKey ?? worldRosterKey(career, career.clubName, p, since);
+    const matches = (r: ProjectedPlayer) => key && r.worldRosterKey
+      ? r.worldRosterKey === key : r.n === p.name && r.a === p.age && r.p === p.position;
+    if (club === career.clubName) {
+      roster = roster.filter(r => !matches(r));
+    } else if (!roster.some(matches)) {
+      roster = [...roster, {
+        n: p.name, p: p.position, a: p.age, v: p.value ?? 0, r: p.rating,
+        anchor: p.lv ?? p.rating, since, ...(key ? { worldRosterKey: key } : {}),
+        ...(p.nation ? { nation: p.nation } : {}), ...(madeUp(p) ? { g: true } : {}),
+        ...(p.lv === undefined ? {} : { lv: p.lv }),
+        ...(p.potential === undefined ? {} : { potential: Math.max(p.rating, p.potential) }),
+      }];
+    }
+  }
+  return roster;
+}
+
+/** Apply ownership first, then the opening loan's playing registration. */
+function baseRegistrationRoster(
+  career: CareerState, club: string, onYears = yearsOn(career), progress = worldRatingProgress(career), matchDate?: CalDate,
+  includeForecast = true,
+): ProjectedPlayer[] {
+  let roster = ownedWorldRosterFor(career, club, onYears, progress, matchDate, true, includeForecast);
+  if (career.loanExtensions && onYears === yearsOn(career)) {
+    for (const { row } of extensionRegistrations(career, club)) {
+      roster = roster.filter(p => p.worldRosterKey !== row.key);
+      if (row.club === club) {
+        const player = ownedWorldRosterFor(career, row.parent, onYears, progress, matchDate, false, includeForecast)
+          .find(p => p.worldRosterKey === row.key);
+        if (player) roster.push(player);
+      }
+    }
+  }
+  if (club === rajkovic15.club && rajkovicPending(career)) roster = roster.filter(p => p.n !== rajkovic15.name);
+  if (club === 'Wolfsburg' && lamprechtPending(career.historicalRoster, career)) {
+    roster = roster.filter(p => p.n !== lamprecht05.name);
+  }
+  if (club === 'Toulouse' && benYedderPending(career) && benYedderStatus(career) !== 'selected') {
+    roster = roster.filter(p => p.n !== benYedder10.name);
+  }
+  if (club === 'Siena' && bachiniPending(career.historicalRoster, career)) {
+    roster = roster.filter(p => p.n !== bachini05.name);
+  }
+  for (const { loan, record } of historicalRegistrations(career, squadRevision(career), onYears, club)) {
+    roster = roster.filter(p => p.worldRosterKey !== record.key);
+    if (club === loan.club && (loan !== aguilar05 || !pendingPermit05(career))) {
+      const player = ownedWorldRosterFor(career, loan.parent, onYears, progress)
+        .find(p => p.worldRosterKey === record.key);
+      if (player) {
+        const away = career.clubName === loan.parent
+          ? career.loanedOut?.find(l => l.player.worldRosterKey === record.key)?.player : undefined;
+        roster.push(away ? { ...player, r: away.rating, v: away.value ?? player.v, potential: away.potential ?? player.potential } : player);
+      }
+    }
+  }
   const araujo = OPENING_2026_ARAUJO_LOAN;
   if (club === araujo.ownerClub || club === araujo.borrowerClub) {
     const registration = activeAraujoLoan(career, onYears);
@@ -833,26 +1981,30 @@ export function worldRosterFor(
   return player ? [...roster, player] : roster;
 }
 
-function ownedWorldRosterFor(career: CareerState, club: string, onYears: number, progress: number, matchDate?: CalDate, playing = false): ProjectedPlayer[] {
+function ownedWorldRosterFor(career: CareerState, club: string, onYears: number, progress: number, matchDate?: CalDate, playing = false, includeForecast = true): ProjectedPlayer[] {
   const era = career.eraId ?? 'now', seed = worldSeedOf(career);
   const preview = timedWorldRatings(career) && onYears === yearsOn(career) && club !== career.clubName;
   const model = modelAsianRoster(career, club, onYears);
-  const fallback = model && preview ? projectedRosterAtProgress(club, onYears, era, seed, progress, true, true)
+  const historic = additionalHistoricSquad(career, club, onYears);
+  const fallback = historic ?? (model && preview ? projectedRosterAtProgress(club, onYears, era, seed, progress, includeForecast, true)
     : model ?? withoutRetiredMessi(preview
-    ? projectedRosterAtProgress(club, onYears, era, seed, progress, true)
-    : projectedRoster(club, onYears, era, seed), club, career);
+    ? projectedRosterAtProgress(club, onYears, era, seed, progress, includeForecast, false, squadRevision(career))
+    : projectedRoster(club, onYears, era, seed, squadRevision(career)), club, career));
   const current = refreshWorldRoster(career);
   const held = worldRosterView(current);
   if (!held) return fallback;
-  const base = fallback.map(bakedToCMPlayer);
-  const roster = worldRosterClub(current, club, base);
   const year = worldYear(career);
   const showReserves = career.premierLeagueReserves === PL_OPENING_RESERVES_2026;
+  const incoming = showReserves && playing && onYears === yearsOn(career)
+    ? borrowedReserves(held, year, club) : undefined;
+  // Most AI fixtures have no ledger edits. Avoid creating and slugging
+  // two complete squads per side just to discover that nothing changed.
+  // Borrowed reserves can still be present without an ownership change.
+  if (!incoming && !worldRosterTouches(held, club, fallback)) return fallback;
   const listed = !showReserves || reserveListedForCareer(career, matchDate);
-  const borrowed = showReserves && listed && playing && onYears === yearsOn(career)
-    ? held.records.filter(row => row.status === 'owned' && row.owner !== club && row.year === year
-      && reserveLoanAt(row.player, year)?.club === club).map(row => row.player)
-    : [];
+  const borrowed = incoming && listed ? incoming : [];
+  const base = fallback.map(bakedToCMPlayer);
+  const roster = worldRosterClub(current, club, base);
   if (roster === base && !borrowed.length) return fallback;
   const originals = preview ? new Map(base.map((p, index) => [p, fallback[index]])) : null;
   const available = showReserves ? roster.filter(p => !p.openingReserve || listed && (!playing || !reserveLoanAt(p, year))) : roster;
@@ -881,11 +2033,16 @@ function ownedWorldRosterFor(career: CareerState, club: string, onYears: number,
   });
 }
 
-function rosterXIAvg(roster: readonly ProjectedPlayer[]): number | null {
+function rawRosterXIAvg(roster: readonly ProjectedPlayer[]): number | null {
   if (!roster.length) return null;
   const top = roster.map(p => p.r).sort((a, b) => b - a).slice(0, 11);
   while (top.length < 11) top.push(60);
-  return Math.round(top.reduce((sum, rating) => sum + rating, 0) / 11 * 10) / 10;
+  return top.reduce((sum, rating) => sum + rating, 0) / 11;
+}
+
+function rosterXIAvg(roster: readonly ProjectedPlayer[]): number | null {
+  const average = rawRosterXIAvg(roster);
+  return average === null ? null : Math.round(average * 10) / 10;
 }
 
 /* Release AZ fix, the lead's ruling of 2026-10-12: the manager's OWN club is never read off the world roster.
@@ -897,16 +2054,16 @@ function rosterXIAvg(roster: readonly ProjectedPlayer[]): number | null {
    projectedClubXIAvg is projectedXIAvg taken for the one club, so a seeded career never builds a second whole
    world for it. src/lib/clubManagerOwnClubLevel.test.ts holds it. */
 export function worldRosterXIAvg(career: CareerState, club: string): number | null {
-  const modeled = modelAsianRoster(career, club, yearsOn(career));
+  const modeled = additionalHistoricSquad(career, club, yearsOn(career)) ?? modelAsianRoster(career, club, yearsOn(career));
   if (modeled) return rosterXIAvg(club === career.clubName ? modeled : worldRosterFor(career, club));
-  if (!worldRosterView(career) && worldSeedOf(career) === undefined) return projectedXIAvg(club, yearsOn(career), career.eraId);
-  return club === career.clubName ? projectedClubXIAvg(club, yearsOn(career), career.eraId) : rosterXIAvg(worldRosterFor(career, club));
+  if (!worldRosterView(career) && worldSeedOf(career) === undefined) return projectedXIAvg(club, yearsOn(career), career.eraId, undefined, squadRevision(career));
+  return club === career.clubName ? projectedClubXIAvg(club, yearsOn(career), career.eraId, squadRevision(career)) : rosterXIAvg(worldRosterFor(career, club));
 }
 
 /* Release AZ fix (reviewer 1, MAJOR 1): buildMarket runs on every change of the save, and with a ledger this
    walked every club of the world each time. The list is kept per ledger object and world year, so a tap that
    changes no deal reads it back; it is shared like marketBase's, and buildMarket only ever filters it. */
-const WORLD_MARKET_MEMO = new WeakMap<object, { years: number; year: number; start: unknown; era: unknown; seed: number | undefined; club: string; asianLeague: string | undefined; progress: number; timed: boolean; openingLoan: boolean; araujoLoan: boolean; openingReserves: boolean; out: MarketPlayer[] }>();
+const WORLD_MARKET_MEMO = new WeakMap<object, { years: number; year: number; start: unknown; era: unknown; seed: number | undefined; club: string; asianLeague: string | undefined; progress: number; timed: boolean; openingLoan: boolean; araujoLoan: boolean; openingReserves: boolean; german: boolean; revision?: Revision; datedReturns?: number; beforeRajkovic: boolean; beforeLamprecht: boolean; beforeBachini: boolean; beforeBen: boolean; exchange?: CareerState['trevisoKeepers']; france?: string[]; england?: string[]; italianLega2018?: 1; out: MarketPlayer[] }>();
 
 /* Release AZ fix pass 4, the lead's ruling (the manager's own club is read from his squad, never the world
    roster), and since Round 1339 in every career, seeded or not: the market lists nobody at my own club. My club is
@@ -917,7 +2074,7 @@ const WORLD_MARKET_MEMO = new WeakMap<object, { years: number; year: number; sta
    the club's page (ClubDetailScreen). src/lib/clubManagerOwnClubLevel.test.ts, scripts/simFreeAgents.mjs section 17
    (FA_CONTROL=ownclub) and scripts/simCmOwnClubMarket.mjs (OWNCLUB_MARKET_CONTROL=legacy) hold it. */
 function worldMarket(career: CareerState): MarketPlayer[] {
-  const fallback = marketBase(yearsOn(career), career.eraId, worldSeedOf(career));
+  const fallback = marketBase(yearsOn(career), career.eraId, worldSeedOf(career), squadRevision(career));
   const current = refreshWorldRoster(career);
   const held = worldRosterView(current);
   const progress = worldRatingProgress(current);
@@ -930,20 +2087,51 @@ function worldMarket(career: CareerState): MarketPlayer[] {
     ? new Set(held?.records.filter(row => reserveLoanAt(row.player, worldYear(current))).map(row => row.key))
     : undefined;
   const modeledClubs = modelAsianClubs(current);
-  if (!held && !timed && !modeledClubs.length) {
-    return fallback.filter(p => p.club !== career.clubName && (!openingLoan || p.name !== LJUBICIC_LOAN.name));
+  // The regular historical market covers the original five top divisions.
+  // Add the other 18 clubs only once both German schedules are linked.
+  const german = current.historicalGermanPyramid === 1 && (current.season > 1 || current.historicalGermanOpening === 1) && !!current.startYear
+    && !!current.leagueOverrides?.['zweite' + current.startYear] && !!historicGermanData;
+  const england = current.historicalEnglishPyramid === 1 ? current.leagueOverrides?.['championship' + current.startYear] : undefined;
+  if (!held && !timed && !modeledClubs.length && !german && !england) {
+    return fallback.filter(p => p.club !== career.clubName && !isJuventusReserve(current, p.club)
+      && !currentHistoricalLoan(current, p.name) && (!openingLoan || p.name !== LJUBICIC_LOAN.name));
   }
   const raw = (held ? current.worldRoster : fallback) as object, years = yearsOn(current), year = worldYear(current), seed = worldSeedOf(current);
+  const france = current.historicalFrenchPyramid === 1 ? current.leagueOverrides?.['ligue2' + current.startYear] : undefined;
+  const beforeRajkovic = rajkovicPending(current);
+  const beforeLamprecht = lamprechtPending(current.historicalRoster, current);
+  const beforeBen = benYedderPending(current);
+  const beforeBachini = bachiniPending(current.historicalRoster, current);
   const hit = WORLD_MARKET_MEMO.get(raw);
-  if (hit && hit.years === years && hit.year === year && hit.start === current.startYear && hit.era === current.eraId && hit.seed === seed && hit.club === current.clubName && hit.asianLeague === current.asianSquadLeague && hit.progress === progress && hit.timed === timed && hit.openingLoan === openingLoan && hit.araujoLoan === !!araujoLoan && hit.openingReserves === openingReserves) return hit.out;
+  if (hit && hit.italianLega2018 === current.italianLega2018
+    && hit.beforeRajkovic === beforeRajkovic && hit.beforeLamprecht === beforeLamprecht && hit.beforeBachini === beforeBachini && hit.beforeBen === beforeBen && hit.years === years && hit.year === year && hit.start === current.startYear && hit.era === current.eraId && hit.seed === seed && hit.club === current.clubName && hit.asianLeague === current.asianSquadLeague && hit.progress === progress && hit.timed === timed && hit.openingLoan === openingLoan && hit.araujoLoan === !!araujoLoan && hit.openingReserves === openingReserves && hit.german === german && hit.revision === squadRevision(current) && hit.datedReturns === (timedReturns(current)) && hit.exchange === (current.trevisoKeepers ?? current.bariExchange) && hit.france === france && hit.england === england) return hit.out;
   const clubs = new Set([...fallback.map(p => p.club), ...modeledClubs]);
+  if (current.historicalItalianPyramid && current.leagueOverrides?.[italianB]) {
+    for (const id of [italianA, italianB]) for (const club of current.leagueOverrides[id]) clubs.add(club);
+  }
+  if (france) for (const club of [...france, ...current.leagueOverrides!['ligue1' + current.startYear],
+    ...(current.leagueOverrides!['national' + current.startYear] ?? [])]) clubs.add(club);
+  if (england) for (const club of englishChallengers(current.startYear!) ?? []) clubs.add(club);
+  if (current.historicalEfl === 1) {
+    for (const id of englishDivisions(current)?.ids ?? []) for (const club of current.leagueOverrides?.[id] ?? []) clubs.add(club);
+  }
+  if (german) for (const club of germanChallengers(current.startYear!) ?? []) clubs.add(club);
   for (const record of held?.records ?? []) if (record.owner) clubs.add(record.owner);
+  // A promotion to B adds a league opponent, never a second Juventus seller.
+  if (current.italianLega2018 === 1) clubs.delete(juventusReserve);
+  // Recompute once per market, including a recall or an exchange. All
+  // candidates share this date and the same historical registration list.
+  const loanNames = new Set(historicalLoansFor(current).map(loan => loan.name));
+  if (platteDue(current)) loanNames.add(platte15.name);
   const out: MarketPlayer[] = [];
   for (const club of clubs) {
     if (club === current.clubName) continue;
-    for (const p of worldRosterFor(current, club, years, progress)) {
+    // A manager's loanee is not for sale at the borrower. The market
+    // cache can also outlive a recall when no owner changed.
+    for (const p of baseRegistrationRoster(current, club, years, progress)) {
+      if (loanNames.has(p.n)) continue;
       if (openingLoan && p.n === LJUBICIC_LOAN.name || araujoLoan && p.worldRosterKey === araujoLoan.key) continue;
-      if (p.worldRosterKey && reserveLoans?.has(p.worldRosterKey)) continue;
+      if (p.worldRosterKey && (reserveLoans?.has(p.worldRosterKey) || activeExtension(current, p.worldRosterKey))) continue;
       if (club === 'Biel-Bienne' && p.worldRosterKey === VASIC_ORIGIN) continue;
       out.push({ name: p.n, club, position: p.p, age: p.a, rating: p.r,
         price: askingPrice(p.v, p.a), value: p.v, generated: p.g || undefined, ...listedNation(p, club, current.eraId),
@@ -964,8 +2152,8 @@ function worldMarket(career: CareerState): MarketPlayer[] {
     if (!had || (had.club !== baseClub.get(p.name) && p.club === baseClub.get(p.name))) chosen.set(p.name, p);
   }
   const once = chosen.size === out.length ? out : out.filter(p => chosen.get(p.name) === p);
-  WORLD_MARKET_MEMO.set(raw, { years, year, start: current.startYear, era: current.eraId, seed, club: current.clubName,
-    asianLeague: current.asianSquadLeague, progress, timed, openingLoan, araujoLoan: !!araujoLoan, openingReserves, out: once });
+  WORLD_MARKET_MEMO.set(raw, { italianLega2018: current.italianLega2018, beforeRajkovic, beforeLamprecht, beforeBachini, beforeBen, years, year, start: current.startYear, era: current.eraId, seed, club: current.clubName,
+    asianLeague: current.asianSquadLeague, progress, timed, openingLoan, araujoLoan: !!araujoLoan, openingReserves, german, revision: squadRevision(current), datedReturns: timedReturns(current), exchange: current.trevisoKeepers ?? current.bariExchange, france, england, out: once });
   return once;
 }
 
@@ -973,7 +2161,8 @@ function worldMarket(career: CareerState): MarketPlayer[] {
 function actualRosterTransferSource(state: CareerState, player: CMPlayer, from: string) {
   const held = worldRosterView(state);
   const carried = player.worldRosterKey && held?.records.find(record => record.key === player.worldRosterKey);
-  const projected = modelAsianRoster(state, from, yearsOn(state)) ?? projectedRoster(from, yearsOn(state), state.eraId ?? 'now', worldSeedOf(state));
+  const projected = additionalHistoricSquad(state, from, yearsOn(state)) ?? modelAsianRoster(state, from, yearsOn(state))
+    ?? projectedRoster(from, yearsOn(state), state.eraId ?? 'now', worldSeedOf(state), squadRevision(state));
   let sources = projected.filter(p => player.worldRosterKey ? p.worldRosterKey === player.worldRosterKey : p.n === player.name && p.a === player.age);
   /* Round 1600 fix: in a ledger from before the age read (nearAges), a man of mine from my own club's squad carries
      the key his old age gave, which today's projection no longer gives anyone, so selling him recorded nothing and
@@ -990,7 +2179,11 @@ function actualRosterTransferSource(state: CareerState, player: CMPlayer, from: 
   };
 }
 
-export function recordActualRosterTransfer(state: CareerState, player: CMPlayer, from: string, to: string | null, kind: 'permanent' | 'release' | 'retire', pack = true): CareerState {
+export function recordActualRosterTransfer(state: CareerState, player: CMPlayer, from: string, to: string | null, kind: 'permanent' | 'summerOption' | 'marketPurchase' | 'release' | 'retire', pack = true): CareerState {
+  if (isJuventusReserve(state, from) || isJuventusReserve(state, to)) return state;
+  const summerOption = kind === 'summerOption';
+  const marketPurchase = kind === 'marketPurchase';
+  if (kind === 'summerOption' || kind === 'marketPurchase') kind = 'permanent';
   if (kind === 'permanent') {
     const reserve = reserveRecord(state, player.worldRosterKey)?.player.openingReserve;
     if (reserve) {
@@ -998,11 +2191,24 @@ export function recordActualRosterTransfer(state: CareerState, player: CMPlayer,
       player = { ...player, openingReserve: { birthDate, kind: reserveKind, calledUp: true } };
     }
   }
-  if (kind === 'permanent' && state.openingContractTerms === OPENING_CONTRACT_EDITION) {
+  if (kind === 'permanent' && (summerOption || state.openingContractTerms === OPENING_CONTRACT_EDITION)) {
     player = { ...player };
-    if (to !== state.clubName) player.contractYears = player.age >= 31 ? 2 : 4;
+    if (summerOption) {
+      // The buyer signs him for the coming season. The ledger still has to
+      // age him once for the year he spent on loan before that deal begins.
+      player.contractYears = defaultSigningYears(player.age + 1) + 1;
+      delete player.releaseClause;
+      delete player.sellOnOwed;
+    } else if (to !== state.clubName) player.contractYears = defaultSigningYears(player.age);
     delete player.openingContract;
     delete player.openingLoan;
+  }
+  // A sale, swap or AI signing must keep the window on the new owner's
+  // registration. The manager may take that job after the news scrolls off.
+  if (kind === 'permanent' && !summerOption && to && state.premierLoanRules === 1) {
+    player = { ...player };
+    delete player.premierArrival;
+    Object.assign(player, premierArrival(state, to));
   }
   if (player.relegationTerms && player.relegationTerms.club !== to && from !== to) {
     player = { ...player };
@@ -1032,7 +2238,14 @@ export function recordActualRosterTransfer(state: CareerState, player: CMPlayer,
   }
   const source = actualRosterTransferSource(state, player, from);
   if (!source) return state;
-  const moved = recordWorldRosterTransfer(state, { player, from, to, kind, ...source }, pack);
+  let moved = recordWorldRosterTransfer(state, { player, from, to, kind, ...source, marketPurchase }, pack);
+  if (state.sellBacks && moved !== state) {
+    const rows = readSellBacks(state);
+    const closed = rows?.filter(r => !r.outcome && r.buyer === from && r.name === player.name
+      && (state.season === r.season || (state.season === r.season + 1 && state.transferWindow === 'summer'))
+      && worldRosterOwner(state, r.worldKey) === from && worldRosterOwner(moved, r.worldKey) !== from);
+    if (closed?.length) moved = { ...moved, sellBacks: state.sellBacks.map(r => closed.includes(r) ? { ...r, outcome: 'ended' } : r) };
+  }
   if (!state.buybackOptions || moved === state) return moved;
   const ended = readBuybackOptions(state)?.filter(row => !row.outcome && row.buyer === from && row.playerName === player.name
     && (row.availableSeason > state.season || row.availableSeason === state.season && state.transferWindow === 'summer')
@@ -1045,14 +2258,67 @@ export function recordActualRosterTransfer(state: CareerState, player: CMPlayer,
 /** Round 1344: one deal closed between two clubs that are not mine. `mp.club` is the seller. */
 export interface AiDeal { mp: MarketPlayer; to: string; fee: number }
 
-/** AI clubs pay at least the listed price when buying from a primary rival. */
+const TRANSFER_RIVALS = new Map(Object.entries(RIVALS).map(([club, rival]) => [clubKeyOf(club), clubKeyOf(rival)]));
+
+function primaryTransferRivals(first: string, second: string): boolean {
+  const a = clubKeyOf(first), b = clubKeyOf(second);
+  return TRANSFER_RIVALS.get(a) === b || TRANSFER_RIVALS.get(b) === a;
+}
+
+function prizedYoungPlayer(mp: MarketPlayer): boolean {
+  return mp.age <= 23 && mp.rating >= 88 && (mp.value ?? mp.price) >= 50;
+}
+
+function protectedTransferAsk(mp: MarketPlayer): number {
+  return Math.round(mp.price * 1.25 * 10) / 10;
+}
+
+/** Price sorting doesn't need to evaluate every club's transfer stance. */
+export function listedTransferAsk(mp: MarketPlayer): number {
+  return prizedYoungPlayer(mp) ? protectedTransferAsk(mp) : mp.price;
+}
+
+/** Both the managed club and AI clubs face the selling club's rivalry policy. */
 function aiTransferPriceAllowed(mp: MarketPlayer, buyer: ClubDef | undefined, fee: number): boolean {
-  return !!buyer && fee <= buyer.budget && (fee >= mp.price
-    || (RIVALS[mp.club] !== buyer.name && RIVALS[buyer.name] !== mp.club));
+  if (!buyer || fee > buyer.budget) return false;
+  const rival = primaryTransferRivals(mp.club, buyer.name);
+  if (prizedYoungPlayer(mp)) return !rival && fee >= protectedTransferAsk(mp);
+  return !rival || fee >= mp.price;
 }
 
 function aiBidderClub(career: CareerState, name: string): ClubDef | undefined {
   return actingClubsByLeague(career).flat().find(club => club.name === name);
+}
+
+function acceptableMove(state: CareerState, player: Pick<CMPlayer, 'rating' | 'position' | 'age'>, seller: string, buyer: ClubDef) {
+  return !usesMarketFit(state) || acceptsDestination(player, eraClubDefFor(seller, state.eraId, state).tier,
+    buyer, primaryTransferRivals(seller, buyer.name));
+}
+
+/** Scout before the deal, including the spending committed to open offers.
+ * A player's time at the club comes from a recorded move and current owner,
+ * never an age estimate. This is also used when a bidding war is restored. */
+export function aiRecruitmentReason(state: CareerState, player: MarketPlayer, buyer: ClubDef, fee: number,
+  opening: readonly AiDeal[] = []): RecruitmentReason | null {
+  if (isJuventusReserve(state, player.club) || isJuventusReserve(state, buyer.name)) return null;
+  if (buyer.name === player.club || buyer.name === state.clubName || !Number.isFinite(fee) || fee <= 0
+    || !aiTransferPriceAllowed(player, buyer, fee) || !acceptableMove(state, player, player.club, buyer)
+    || !incomingBidBudget(state, state.incomingBids ?? [])(buyer, fee) || !rivalHasForeignRoom(state, buyer.name, player)) return null;
+  if (player.worldRosterKey && recentPermanentMove(state.transferLog ?? [], state.season, player)
+    && worldRosterOwner(state, player.worldRosterKey) === player.club) return null;
+  // Opening deals can precede the seed. Count arrivals already agreed in
+  // this window even when the new squad has yet to be written to the ledger.
+  const squad = oppRosterFor(state, buyer.name);
+  const incoming = opening.filter(d => d.to === buyer.name);
+  if (!buyerRoom(state)(buyer.name, incoming.length)) return null;
+  const peers = squad.filter(p => p.p === player.position).map(p => p.r);
+  for (const deal of incoming) if (deal.mp.position === player.position) peers.push(deal.mp.rating);
+  return recruitmentReason(player, peers, squad.length + incoming.length);
+}
+
+function rivalMayBid(state: CareerState, player: MarketPlayer, buyer: ClubDef | undefined, fee: number): boolean {
+  return usesMarketFit(state) ? !!buyer && !!aiRecruitmentReason(state, player, buyer, fee)
+    : aiTransferPriceAllowed(player, buyer, fee);
 }
 
 /* Round 1344 (the player report of 2026-10-16: a man another club bought vanished from the market and turned up at
@@ -1086,9 +2352,25 @@ export function aiDealPlayer(state: CareerState, mp: MarketPlayer): CMPlayer | n
    unpacked (`seen` is the state the window read its market from, so every lookup of a window shares one refreshed
    read). The same state comes back when the deal is refused. */
 function recordAiDeal(state: CareerState, deal: AiDeal, seen: CareerState): CareerState {
-  if (!rivalHasForeignRoom(state, deal.to, deal.mp)) return state;
+  if (!rivalHasForeignRoom(state, deal.to, deal.mp) || !buyerRoom(state)(deal.to)) return state;
   const player = aiDealPlayer(seen, deal.mp);
-  return player ? recordActualRosterTransfer(state, player, deal.mp.club, deal.to, 'permanent', false) : state;
+  // Read the working squad, not the earlier market list. Two transfers in
+  // one window must not count the same backup as cover for both sales.
+  if (state.historicalTransferCover === 1 && player && !player.generated
+    && (player.position === 'GK' || player.position === 'CB')) {
+    const minimum = player.position === 'GK' ? 1 : 2;
+    const cover = worldRosterFor(state, deal.mp.club).filter(p => !p.g && p.p === player.position);
+    if (cover.length <= minimum) return state;
+  }
+  if (!player) return state;
+  if (player.sellOnOwed === undefined) return recordActualRosterTransfer(state, player, deal.mp.club, deal.to, 'permanent', false);
+  const receipt = sellOnReceipt({ ...state, clubName: deal.mp.club }, player, deal.to, deal.fee, 'sale');
+  if (receipt === null) return state;
+  const departing = { ...player };
+  delete departing.sellOnOwed;
+  const moved = recordActualRosterTransfer(state, departing, deal.mp.club, deal.to, 'permanent', false);
+  if (moved.worldRoster === state.worldRoster) return state;
+  return receipt ? { ...moved, sellOnReceipts: [...(state.sellOnReceipts ?? []), receipt] } : moved;
 }
 
 /** Round 1344: an unpacked ledger is packed once, at the end of the window that wrote it (the lead's ruling 4). */
@@ -1118,6 +2400,101 @@ export function recordAiDeals(state: CareerState, deals: readonly AiDeal[]): Car
 function rivalCloseRefused(career: CareerState, deal: AiDeal): boolean {
   return livingWorldOf(career) && recordAiDeal(career, deal, career) === career;
 }
+// Called only during rollover after the summer squad and league have been
+// established. Do not change the ownership of a player previously moved in
+// this save or release anyone from either side of the manager's job change.
+function releaseRivalSurplus(career: CareerState, previous: CareerState): CareerState {
+  if (previous.rivalReleases !== true || previous.matchRules || previous.customClub || previous.sandbox
+    || !livingWorldOf(career) || !worldRosterView(career)) return career;
+  const pool = career.freeAgents ?? [];
+  const limit = Math.min(MAX_RIVAL_RELEASES, MAX_WAITING_RELEASES - pool.filter(f => f.rivalExit).length);
+  if (limit <= 0) return career;
+  const domestic = new Set(career.leagueClubs);
+  // Some smaller leagues have only partial squads in the archive. Keep the
+  // same depth threshold everywhere and fill spare places from other leagues.
+  const clubs = new Set(worldLeagueDefs(career).filter(league => !isAsianSquadLeague(league.id))
+    .flatMap(league => league.clubs).filter(club => club !== previous.clubName && club !== career.clubName));
+  const protectedNames = new Set([
+    ...pool.map(f => f.name), ...previous.squad.map(p => p.name), ...previous.goneNames,
+    ...(previous.loanedOut ?? []).map(l => l.player.name), ...(career.academy?.prospects ?? []).map(p => p.name),
+    ...worldRosterView(career)!.records.map(record => record.origin.name),
+  ]);
+  const market = buildMarket(career);
+  const candidates = surplusPlayers(market, clubs, protectedNames, groupOf)
+    .sort((a, b) => Number(domestic.has(b.player.club)) - Number(domestic.has(a.player.club)));
+  const released: FreeAgent[] = [];
+  let next = career;
+  for (const { player: mp, ahead } of candidates) {
+    if (!clubs.has(mp.club)) continue;
+    const player = aiDealPlayer(next, mp);
+    if (!player || player.onLoan || player.openingLoan || player.openingReserve || player.openingContract
+      || player.wage !== undefined || (mp.worldRosterSince ?? 0) >= yearsOn(career)) continue;
+    const changed = recordActualRosterTransfer(next, player, mp.club, null, 'release');
+    if (changed === next) continue;
+    const row = freeAgentRecord(changed, { ...mp, reason: 'released', since: career.season });
+    if (!row || row.owner !== null || row.status !== 'released' || row.origin.club !== mp.club
+      || worldMarket(changed).some(other => other.name === mp.name)) continue;
+    released.push({
+      name: mp.name, age: mp.age, position: mp.position, rating: mp.rating, value: mp.value,
+      ...(mp.generated ? { generated: true } : {}), ...(mp.nation ? { nation: mp.nation } : {}),
+      reason: 'released', since: career.season, worldRosterKey: row.key,
+      rivalExit: { club: mp.club, ahead },
+    });
+    next = changed;
+    clubs.delete(mp.club);
+    if (released.length >= limit) break;
+  }
+  return released.length ? { ...next, freeAgents: [...released, ...pool] } : career;
+}
+
+function premierParentRule(state: CareerState) {
+  return state.managerLoanSquads === 1 && /^premier(?:2005|2010|2015|2020)?$/.test(careerLeagueOf(state).id);
+}
+
+/** A match restriction is neither an injury nor a suspension. Resolve the
+ * fixture from the current calendar so the player is available again at the
+ * next match, even if the same sides meet immediately in another competition.
+ * Keep the saved XI intact when finding cover. */
+export function parentLoanAbsences(state: CareerState): ReadonlySet<string> {
+  if (state.managerLoanSquads !== 1 || !state.squad.some(p => p.onLoan && p.loanFrom)
+    || !premierParentRule(state)) return NO_NAMES;
+  let opponent: string | undefined;
+  if (state.live) {
+    if (state.calendar[state.live.week]?.type === 'league') opponent = state.live.opponent;
+  } else {
+    for (let week = state.week; week < state.calendar.length; week++) {
+      const entry = state.calendar[week];
+      if (entry.type === 'window') {
+        if (januaryMatchWeeks(state)) break;
+        continue;
+      }
+      const fixture = fixtureFor(state, entry);
+      if (!fixture) continue;
+      if (fixture.competition === 'league') opponent = fixture.opponent;
+      break;
+    }
+  }
+  return opponent ? new Set(state.squad.filter(p => p.onLoan && p.loanFrom === opponent).map(p => p.id)) : NO_NAMES;
+}
+
+/** Premier League loans cannot play against their parent in the league.
+ * Apply this to the two clubs' fixture only. Other clubs must still face
+ * the borrower with his full squad. Cup and European ties have other rules. */
+function parentLeagueLoans(state: CareerState, opponent: string, competition: Competition) {
+  if (competition !== 'league' || !state.loanedOut?.length || !premierParentRule(state)) return [];
+  return state.loanedOut.filter(l => l.season === state.season && l.club === opponent);
+}
+
+function opponentExclusions(state: CareerState, fx: Pick<MyFixture, 'opponent' | 'competition'>) {
+  const names = mySquadNames(state);
+  for (const loan of parentLeagueLoans(state, fx.opponent, fx.competition)) names.add(loan.player.name);
+  return names;
+}
+
+function fixtureOpposition(state: CareerState, fx: Pick<MyFixture, 'opponent' | 'competition'>) {
+  return oppRosterFor(state, fx.opponent, opponentExclusions(state, fx));
+}
+
 /** A rival club's projected roster minus every man who is in my squad. */
 export function oppRosterFor(state: CareerState, club: string, mine: ReadonlySet<string> = mySquadNames(state)): ProjectedPlayer[] {
   return projectedRosterWithout(club, yearsOn(state), state.eraId ?? 'now', mine, state);
@@ -1266,6 +2643,8 @@ export function leagueBookOf(state: CareerState): LeagueBook | null {
 }
 
 interface DepartedLeagueLine extends BoardDeparted {
+  /** Use a snapshot only when the world roster cannot provide this season’s age. */
+  youthAge?: number;
   leagueId: string;
   academyGrad?: true;
   /** Null for a full book. Absent when no readable book was open. */
@@ -1283,6 +2662,17 @@ function departedLeagueLines(state: CareerState): DepartedLeagueLine[] {
   return Array.isArray(state.departedLeagueLines) ? state.departedLeagueLines : [];
 }
 
+// Club player IDs can repeat elsewhere. Require the same season, team of
+// origin, identifier, position and name before using a saved age. This also
+// covers old saves where a loan return already recorded the complete player.
+function rosterDepartureAge(c: CareerState, line: Pick<BoardMine, 'id' | 'name' | 'pos'>) {
+  const year = worldYear(c);
+  const same = worldRosterView(c)?.records.filter(r => r.year === year && r.origin.club === c.clubName
+    && r.player.id === line.id && r.player.name === line.name && r.player.position === line.pos
+    && r.origin.name === line.name && r.origin.position === line.pos && r.player.worldRosterKey === r.key);
+  return same?.length === 1 ? same[0].player.age : undefined;
+}
+
 export function recordLeagueDeparture(state: CareerState, player: CMPlayer): DepartedLeagueLine[] | undefined {
   const book = leagueBookOf(state);
   const line = leagueLineOf(player);
@@ -1292,6 +2682,9 @@ export function recordLeagueDeparture(state: CareerState, player: CMPlayer): Dep
   const leagueId = careerLeagueOf(state).id;
   const remaining = departedLeagueLines(state).filter(p => p.id !== player.id || p.club !== club || p.leagueId !== leagueId);
   return [...remaining, { ...line, club, leagueId, sheets, bookRound: book ? book.r0 ?? null : undefined,
+    ...(player.age < 21 && line.apps > 0 && state.boardObjectives?.some(o => o.id === 'youth')
+      && rosterDepartureAge(state, line) !== player.age
+      ? { youthAge: player.age } : {}),
     ...(player.academyGrad ? { academyGrad: true } : {}),
   }];
 }
@@ -1415,6 +2808,8 @@ const thinBacks = (outfield: readonly BookMan[]): BookMan[] => outfield.filter(p
 
 /** One side of a match between two other clubs: its goals dealt over its eleven, and its clean sheet. */
 function noteBookSide(state: CareerState, book: LeagueBook, key: string, club: string, goals: number, against: number, mine: ReadonlySet<string>): void {
+  // A scoreless loss has neither scorers nor a clean sheet to credit.
+  if (goals === 0 && against > 0) return;
   /* The roster is asked for once: a club with no named eleven needs it a second time below. */
   const roster = oppRosterFor(state, club, mine);
   const xi = pickOppSquad(roster)?.xi ?? null;
@@ -1502,12 +2897,12 @@ function noteBookMine(
     const there = oppAt(live, line.minute) ?? [];
     let man: OppXiLine | null = bookNamed(there, line.name) ?? bookNamed(theirs, line.name);
     if (!man) {
-      roster ??= oppRosterFor(state, opp);
+      roster ??= fixtureOpposition(state, fx);
       const p = bookNamed(roster, line.name);
       man = p ? { n: p.n, p: p.p, r: p.r, ...(p.g ? { g: true } : {}) } : null;
     }
     if (!creditGoal(book, opp, man) || !man || line.penalty || line.freeKick) return;
-    const assist = line.defensiveCornerChance ? null : line.phaseChance ? (line.assist ? bookNamed(theirs, line.assist) : null) : line.pressChance && line.assist ? bookNamed(theirs, line.assist) : dealAssist(`${key}|${i}`, man, there, rules);
+    const assist = line.markingChance || line.defensiveCornerChance || line.cornerChance ? null : line.phaseChance ? (line.assist ? bookNamed(theirs, line.assist) : null) : line.pressChance && line.assist ? bookNamed(theirs, line.assist) : dealAssist(`${key}|${i}`, man, there, rules);
     if (assist) creditAssist(book, opp, assist);
   });
   for (let i = lines.length; i < oppGoals; i++) creditGoal(book, opp, null);
@@ -1516,7 +2911,7 @@ function noteBookMine(
      are the ones its other clean sheets go to (noteBookSide), so they get this one as well: without it
      that keeper's row is one short every time he keeps one against me. */
   if (myGoals === 0 && !live.oppXi) {
-    roster ??= oppRosterFor(state, opp);
+    roster ??= fixtureOpposition(state, fx);
     const thin = thinBookEleven(state, opp, roster);
     if (thin) creditCleanSheet(book, opp, thin.keeper, thinBacks(thin.outfield));
   }
@@ -1574,9 +2969,45 @@ function currentLeagueGoldenBootReview(state: CareerState): SeasonSummary | null
 function regulationLeagueFinished(state: CareerState): boolean {
   const entrants = new Set(state.leagueClubs);
   const matches = 2 * (entrants.size - 1);
+  const short = frenchDraw(state);
   return matches > 0 && state.table.length === entrants.size && new Set(state.table.map(row => row.club)).size === entrants.size
-    && state.table.every(({ club, w, d, l }) => entrants.has(club) && [w, d, l].every(n => Number.isSafeInteger(n) && n >= 0) && w + d + l === matches)
+    && state.table.every(({ club, w, d, l }) => entrants.has(club) && [w, d, l].every(n => Number.isSafeInteger(n) && n >= 0) && w + d + l === (short?.games.get(club) ?? matches))
     && !state.calendar.slice(state.week).some(entry => entry.type === 'league');
+}
+
+// These editions have the Serie A drop line but no paired division. Use
+// the actual target on the card, never a predicted finish or a translated label.
+export function italianSurvivalTarget(c: CareerState): number | undefined {
+  if (!isHistoricEra(c.eraId) || !c.leagueClubs?.length) return;
+  const id = careerLeagueOf(c).id;
+  if (!/^seriea(2005|2010|2015|2020)$/.test(id)) return;
+  const rules = leagueRulesOf(id);
+  if (rules.secondTier || rules.drop < 1 || c.leagueClubs.length !== 20) return;
+  const safe = c.leagueClubs.length - rules.drop;
+  return c.boardObjectives?.some(o => o.id === 'league' && o.target === safe) ? safe : undefined;
+}
+
+// Called after the entire round is on the table, before resumeMatch
+// advances the calendar. Later cup games do not change the league finish.
+function completedSurvivalTarget(state: CareerState): boolean {
+  const goal = state.boardObjectives?.find(o => o.id === 'league');
+  if (!goal || !regulationLeagueFinished({ ...state, week: state.week + 1 })) return false;
+  const id = careerLeagueOf(state).id;
+  const size = state.leagueClubs.length;
+  const drop = frenchDrop(state, id) ?? relegationSpots(id);
+  if (drop <= 0 || goal.target !== size - drop || goal.target <= size / 2) return false;
+  // A place outside the automatic drop may still need a relegation tie.
+  let safe = goal.target;
+  if (state.historicalEfl) safe = Math.min(safe, size - (eflPlaces(id, state.season)?.drop ?? 0));
+  if (state.historicalGermanPyramid && id === 'bundesliga' + state.startYear) {
+    const rules = historicGermanRules(worldYear(state));
+    safe = Math.min(safe, size - rules.direct - Number(rules.playoff));
+  }
+  if ((id === 'bundesliga' && state.bundesligaPlayoffRules) || (id === 'ligue1' && state.frenchPlayoffRules)
+    || (state.historicalFrenchPlayoffs && ((frenchDivision(state, id) === 1 && worldYear(state) >= 2023)
+      || (frenchDivision(state, id) === 2 && worldYear(state) >= 2024)))) safe--;
+  const position = leaguePosition(state);
+  return position > 0 && position <= safe;
 }
 
 function recordedLeagueGoldenBoot(state: CareerState): LeagueGoldenBootDecision | undefined {
@@ -1699,7 +3130,13 @@ interface LeagueCoachBook {
   rows: Record<string, CoachSeasonRow>;
 }
 
+/** Ranked by final league position. Every eligible coach completed the same number of matches. */
+export type LeagueCoachStanding = [
+  name: string, club: string, position: number, wins: number, draws: number, points: number, goalDifference: number, mine?: 1,
+];
+
 export interface LeagueCoachAward {
+  standings?: LeagueCoachStanding[];
   name: string;
   club: string;
   league: string;
@@ -1792,7 +3229,7 @@ export type TransferStatus = 'listed' | 'loanListed' | 'blocked';
  * WHOLE country, so in England the Championship is in it and a second tier
  * side can knock a giant out, which is the entire point of a cup.
  */
-export interface CupTie {
+export interface CupTie extends SettleableTie {
   round: CupRound;
   slot: number;
   home: string;
@@ -1801,7 +3238,9 @@ export interface CupTie {
   awayGoals: number | null;
   winner: string | null;
   mine: boolean;
-  /** Level after 90, settled on penalties. */
+  /** Extra time was played before the score was settled. */
+  aet?: boolean;
+  /** Level at the end of play, settled on penalties. */
   pens?: boolean;
   /** A club from a lower division put a bigger one out. */
   upset?: boolean;
@@ -1833,6 +3272,7 @@ export interface LoanOut {
 }
 
 export interface CMPlayer {
+  trainingHistory?: TrainingHistory;
   appearanceFeeId?: string;
   worldRosterKey?: string;
   worldRosterSince?: number;
@@ -1910,6 +3350,7 @@ export interface CMPlayer {
       moment the season number moves on. Absent on every older save, which
       reads as never loaned out. */
   loanOutSeason?: number;
+  premierArrival?: { season: number; window: 'summer' | 'january' };
   /** Round 193: a release clause YOU granted at a renewal, in millions. It
       bought a cheaper wage, and the price is that any club can meet it:
       a met clause cannot be rejected, and blocking him cannot kill it.
@@ -1925,6 +3366,14 @@ export interface CMPlayer {
   cleanSheets?: number;
   /** Sum of match ratings; average = ratingSum / apps. */
   ratingSum?: number;
+  /** Last five rated appearances at this club, oldest first, in tenths. */
+  recentGrades?: number[];
+  /** Last summer in which the scouts revised this player's development outlook. */
+  potentialReview?: PotentialReview;
+  /** A player can agree to put off retirement for one summer in his career. */
+  veteranTalk?: VeteranTalk;
+  /** New empty-club signings agree to play through the opening summer. */
+  foundingDeal?: true;
   /** Round 164: the same stat line split by competition, credited at the
    *  same moments the season totals are, so the two can never disagree.
    *  Absent until the player's first match after this existed. */
@@ -1939,6 +3388,9 @@ export interface CMPlayer {
   trainingExposure?: TrainingExposure;
   /** Round 116: he came through your academy or your scouting network. */
   academyGrad?: boolean;
+  academyPath?: AcademyPath;
+  /** A fictional family link earned through this club's academy. */
+  retiredParent?: string;
   /**
    * Round 127: what you have told him he is. Undefined on a save made before
    * this existed, and handed out by ensureRoles.
@@ -1977,12 +3429,9 @@ export interface CMPlayer {
    * them, off the top.
    */
   sellOnOwed?: { club: string; pct: number };
-  /**
-   * Round 505: positions he has learned on top of his own, through
-   * retraining (at most two, oldest dropped). A real footballer starts with
-   * NONE: the data carries one verified position per man and this game does
-   * not add a second one it cannot source. Absent until he earns one.
-   */
+  /** Additional natural roles verified for the player's original roster. */
+  verifiedPositions?: Position[];
+  /** Positions learned through retraining, at most two. */
   secondaryPositions?: Position[];
   /** Round 505: the position he is learning right now, and how far along
    *  he is. One at a time. Absent when he is not learning one. */
@@ -2162,6 +3611,7 @@ export interface PlayerMessage {
  * the ones he does find.
  */
 export interface Scout {
+  targetRole?: Position;
   id: string;
   name: string;
   /** 1 to 5. How tight the band he reports is around the real ceiling. */
@@ -2180,6 +3630,10 @@ export interface Scout {
 
 /** A kid on the books but not in the squad, from the academy or from a scout. */
 export interface Prospect {
+  heldThrough?: number;
+  academyPath?: AcademyPath;
+  /** Fictional family story, kept on the report after the summer decision. */
+  retiredParent?: string;
   id: string;
   name: string;
   position: Position;
@@ -2202,6 +3656,9 @@ export type FacilityKind = 'recruitment' | 'coaching' | 'facilities';
 
 /** The club's youth setup. Everything here is upgradable and everything bites. */
 export interface Academy {
+  months?: ScoutMonth[];
+  intakeCuts?: { season: number; names: string[] };
+  familyTrial?: { club: string; season: number; parent: string; name: string; quality: number; judgement: number };
   mentoring?: AcademyMentoring;
   youthTeam?: import('@/lib/clubManagerYouthTeam').YouthTeam;
   /** 1 to 20. How good the club is at getting the best juniors in the door. */
@@ -2254,6 +3711,8 @@ export interface BoardObjective {
   label: string;
   /** League position / cup stage rank / goal count the objective needs. */
   target: number;
+  /** Initial strength behind a direct Championship job, frozen until summer. */
+  openingRank?: number;
   /** Rival club name, only on the rival objective. */
   rivalName?: string;
   /** Round 474: you told the board to their face this one was getting done.
@@ -2276,6 +3735,10 @@ export interface BoardObjective {
 export type ObjectiveStatus = 'onTrack' | 'behind' | 'done' | 'failed';
 
 export interface TableRow {
+  cupReply?: CupReply;
+  /** A voluntary scenario follows this club's row until the next season's table. */
+  funding?: import('./clubManagerFundingReceipt').FundingReceipt;
+  financialRuling?: import('./clubManagerHearing').FinancialRuling;
   club: string;
   w: number;
   d: number;
@@ -2333,6 +3796,7 @@ export interface MarketPlayer {
 }
 
 export interface TransferRecord {
+  exchange?: NonNullable<ReturnType<typeof exchangeQuote>>;
   dir: 'in' | 'out';
   name: string;
   fee: number;
@@ -2353,6 +3817,8 @@ export interface TransferRecord {
 export interface DealExtras {
   appearanceTrigger?: 5 | 15;
   guaranteedNextSummer?: true;
+  /** Portion of the guaranteed add-on due a year after the first payment. */
+  secondSummer?: number;
   /** Performance add-ons in £m: paid later if they come due, not now. */
   addOn?: number;
   /** Sell-on percentage promised to the seller, 0-30. */
@@ -2372,6 +3838,10 @@ export interface Negotiation {
   patience: number;
   myOffer: number | null;
   theirAsk: number;
+  /** A seller's minimum on a new protected or primary-rival approach. */
+  sellerMinimum?: number;
+  /** The player's wage expectation relative to the standard offer. */
+  wageStance?: number;
   status: 'open' | 'agreed' | 'collapsed' | 'hijacked';
   /** A rival club drives the price up mid-deal. */
   rivalBidder: string | null;
@@ -2398,6 +3868,7 @@ export interface Negotiation {
   agreedFee?: number;
   /** Round 506: the structure that fee came with, settled at the signing. */
   agreedExtras?: DealExtras;
+  agreedExchange?: { playerId: string; name: string } & NonNullable<ReturnType<typeof exchangeQuote>>;
   /** Round 506: the personal terms table, once the clubs are done. */
   terms?: TermsTalk;
 }
@@ -2439,6 +3910,9 @@ export interface IncomingBid {
 
 /** A line in the Latest Transfers feed. */
 export interface TransferNews {
+  sellBackId?: string;
+  exchangeValue?: number;
+  recruitment?: RecruitmentReason;
   name: string;
   from: string;
   to: string;
@@ -2460,7 +3934,9 @@ export function weighedTrophies(list: readonly Trophy[]): Trophy[] {
 }
 
 export interface ScorerLine {
+  cornerChance?: string;
   defensiveCornerChance?: string;
+  markingChance?: string;
   phaseChance?: string;
   pressChance?: string;
   name: string;
@@ -2471,6 +3947,7 @@ export interface ScorerLine {
   /** Round 505: from the spot, or a direct free kick. */
   penalty?: boolean;
   freeKick?: boolean;
+  longFreeKick?: boolean;
   /** Round 781: minutes into the added time of the period `minute` ends
    *  (45+3' is minute 45, plus 3). Absent on every line in regular time and
    *  on every line written before this round. */
@@ -2519,6 +3996,7 @@ export interface CardLine {
   plus?: number;
 }
 export interface SubLine {
+  warmedFrom?: Warmup;
   returnBreak?: 'half' | 'extra';
   off: string; on: string; minute: number;
   /** Round 504: the ids behind the names, so the pitch can be rebuilt at any minute. */
@@ -2548,7 +4026,9 @@ export interface PlayEvent {
   defensiveCornerChance?: string;
   /** Live only. The ordinary unrealized opportunity can return if its corner is still ahead of the clock. */
   defensiveCornerReserve?: PlayEvent;
+  markingMove?: MarkingMove;
   phaseMove?: PhaseMove;
+  markingChance?: string;
   phaseChance?: string;
   minute: number;
   side: 'me' | 'opp';
@@ -2570,8 +4050,9 @@ export interface PlayEvent {
   flank?: 'left' | 'right';
   /** Round 505, shots only: from the spot (a goal, or a save). */
   penalty?: boolean;
-  /** Round 505, goals only: a direct free kick. */
+  /** A direct free kick, including non-scoring long attempts. */
   freeKick?: boolean;
+  longFreeKick?: boolean;
   /** Round 781: into the board of `minute`, see ScorerLine. */
   plus?: number;
 }
@@ -2581,8 +4062,12 @@ export interface PlayEvent {
  *  `name` are the assigned taker's when he was on the pitch. */
 export interface MyGoalLine {
   defensiveCornerChance?: string;
+  markingChance?: string;
   phaseChance?: string;
+  markingAssistId?: string;
   phaseAssistId?: string;
+  underlapAssistId?: string;
+  flankAssistId?: string;
   pressChance?: string;
   cornerChance?: string;
   id: string;
@@ -2590,6 +4075,7 @@ export interface MyGoalLine {
   minute: number;
   penalty?: boolean;
   freeKick?: boolean;
+  longFreeKick?: boolean;
   /** Round 781: into the board of `minute`, see ScorerLine. */
   plus?: number;
   /** Round 1146: this goal was an own goal, and this is the man of THEIRS
@@ -2636,6 +4122,7 @@ export interface TimelineEvent {
   /** Round 714: a goal or a save from the spot, a goal from a direct free kick. */
   penalty?: boolean;
   freeKick?: boolean;
+  longFreeKick?: boolean;
   /** Round 1146, goals only: an own goal. `text` is the man who put it in,
    *  who plays for the side that conceded it (`side` is the side that got
    *  the goal, as on every goal row). */
@@ -2646,7 +4133,16 @@ export interface TimelineEvent {
   plus?: number;
 }
 
+export interface MatchFormSnapshot {
+  base: number;
+  matchOvr: number;
+  valuePercent: number;
+  sale: number | null;
+}
+
 export interface PlayerRatingLine {
+  /** The two sides of this result, before another fixture can change the squad. */
+  formReview?: { before: MatchFormSnapshot; after: MatchFormSnapshot; grades: number[]; expired?: number };
   name: string;
   pos: Position;
   /** Match rating out of 10, 1dp, the same number that feeds his season average. */
@@ -2785,7 +4281,7 @@ export interface MatchWeekReport {
    *  played, so the report can print "First leg 2-1 away, agg 3-2" without
    *  reading the bracket. Absent on reports written before this round. */
   tie?: {
-    leg: 1 | 2; aggMine: number; aggTheirs: number; byAwayGoals?: boolean; through?: boolean;
+    leg: 1 | 2; aggMine: number; aggTheirs: number; byAwayGoals?: boolean; byLeaguePosition?: boolean; through?: boolean; reinstatement?: true;
     leg1Mine?: number; leg1Theirs?: number; leg1Home?: boolean;
   };
   /** The shootout kick by kick, including the default order on new matches.
@@ -2823,9 +4319,15 @@ export interface H2HEntry {
 
 export interface CalendarEntry {
   type: Competition | 'window' | 'uclNight';
+  /** Final chance to trade. No fixture, training or wage charge. */
+  marketClose?: 'summer' | 'january';
+  /** A cup evening for other clubs, with no match or weekly charge for us. */
+  coppaDate?: number;
   /** League round index 0-37, or UCL group matchday index 0-5. 0 otherwise. */
   round: number;
   cupRound?: CupRound;
+  /** Return matches have their own date. Both scores use the first host's orientation. */
+  cupLeg?: 1 | 2;
   uclRound?: UclKoRound;
   /**
    * Round 507: which leg of a two legged Champions League tie this week is.
@@ -2843,6 +4345,8 @@ export interface CalendarEntry {
 }
 
 export interface UclGroupState {
+  /** Keep an inherited group's letter and fixture order when changing club midseason. */
+  inherited?: { letter: string; order: string[] };
   /** The 3 other clubs in my group. */
   opponents: string[];
   table: TableRow[];
@@ -2857,7 +4361,7 @@ export interface UclGroupState {
  * knockout bracket is seeded from these tables instead of a hat.
  */
 export interface UclAiGroup {
-  /** B, C, D... my own group is always Group A. */
+  /** B through H unless a midseason move puts me in another group. */
   letter: string;
   clubs: string[];
   table: TableRow[];
@@ -2870,6 +4374,10 @@ export interface UclAiGroup {
  * world outside my dugout is a real place with real standings.
  */
 export interface WorldLeague {
+  /** Keep the played schedule if its manager has moved to another division. */
+  fixtureClubs?: string[];
+  /** Recorded league totals for the other active German division. */
+  recordedBook?: LeagueBook;
   /** Rounds of this league already played. */
   round: number;
   table: TableRow[];
@@ -2947,6 +4455,7 @@ export interface SeasonRecord {
   ballonDor?: NonNullable<SeasonSummary['ballonDor']>;
   ballonDorShortlist?: BallonDorCandidate[];
   leagueCoachAward?: LeagueCoachAward;
+  worldCoachAward?: WorldCoachAward;
   clubSeasonAward?: ClubSeasonAward;
   /** Round 1335: the summer move the season earned, written only on a season the club really went up or
    *  down or stayed up against the odds (seasonFate). An older record, and every other season, has none. */
@@ -3023,6 +4532,9 @@ export const TICKET_TIERS = [
 
 export interface NationJob {
   nation: string;
+  /** Keep a saved campaign's original pool through settlement. Use the
+   * market's generated player countries for new appointments and summers. */
+  marketCountries?: 1;
   /** Season the job started, for the tile and the cabinet. */
   since: number;
   /** Tournaments taken charge of. */
@@ -3041,16 +4553,24 @@ export interface NationJob {
 
 type NationCampaign = Pick<IntlTournament, 'nation' | 'name' | 'year' | 'qualifying' | 'groupLabel' | 'groupTable'>
   & { result: string; matches: ManagerSummerMatch[]; lostJob: boolean; mentality?: Mentality;
-    xi?: { formation: string; players: { name: string; position: Position; rating: number }[]; adjustment: number };
+    xi?: { formation: string; players: { name: string; position: Position; rating: number; generated?: true }[]; adjustment: number };
     xiUnavailable?: true;
-    squad?: { name: string; position: Position; rating: number }[];
+    squad?: { name: string; position: Position; rating: number; generated?: true }[];
+    committed?: string[];
     squadUnavailable?: true };
 
-/** An open international post, offered at a season end. */
+/** An open international post. */
 export interface NationOffer {
   nation: string;
   blurb: string;
+  source?: 'application';
 }
+
+type NationApplication = { nation: string; season: number; status: 'offered' | 'accepted' };
+
+export const NATION_APPLICATION_MIN_SEASONS = 3;
+export const NATION_APPLICATION_MIN_STANDING = 55;
+const NATION_INVITATION_MIN_STANDING = 70;
 
 /* A manager's standing in the eyes of a federation: what he has won, how
    long he has been at it, and how big the club he is at right now is. The
@@ -3066,20 +4586,13 @@ export function nationStanding(career: CareerState): number {
   return Math.round((tierWorth + trophies + seasons + wins) * 10) / 10;
 }
 
-/**
- * Which country would have him, if any. A manager is offered his club's own
- * country: the federation that can watch him every week is the one that
- * calls, which keeps this honest without inventing a nationality for a
- * manager the game has never asked to name.
- */
-export function nationOfferFor(career: CareerState): NationOffer | null {
+function nationalJobsAvailable(career: CareerState): boolean {
   /* Round 514: he can turn the international job off before kickoff, and then
      the country never calls. On by default, so an older save is unchanged. */
-  if (!nationJobsOn(career)) return null;
-  if (career.nationJob) return null;
-  if (career.eraId && isHistoricEra(career.eraId)) return null;
-  const standing = nationStanding(career);
-  if (standing < 70) return null;
+  return nationJobsOn(career) && !career.nationJob && !isHistoricEra(career.eraId);
+}
+
+function nationJobFederation(career: CareerState): string | null {
   /* Round 303: a created manager has a homeland, and his own federation is
      the one that calls when the tournament engine can run its games. Before
      the manager had a name, the club's own country was the only honest
@@ -3094,7 +4607,51 @@ export function nationOfferFor(career: CareerState): NationOffer | null {
   const nation = (own && NATION_CONFED[own]) ? own : (nationDef?.name ?? null);
   /* And only a country the international engine actually knows how to run a
      tournament for: it carries the confederations and the slot counts. */
-  if (!nation || !NATION_CONFED[nation]) return null;
+  return nation && NATION_CONFED[nation] ? nation : null;
+}
+
+function canApplyForNationJob(career: CareerState): boolean {
+  return !career.live && !career.retired && !career.sacked && !career.wilderness && !career.pendingSummary;
+}
+
+function completedClubSeasons(career: CareerState): number {
+  return new Set(career.history.filter(row => Number.isSafeInteger(row.season)
+    && row.season >= 1 && row.season < career.season).map(row => row.season)).size;
+}
+
+export function nationApplicationFor(career: CareerState) {
+  if (!nationalJobsAvailable(career) || !canApplyForNationJob(career)) return null;
+  const nation = nationJobFederation(career);
+  if (!nation) return null;
+  const completedSeasons = completedClubSeasons(career);
+  const standing = nationStanding(career);
+  const submitted = career.nationApplication?.season === career.season;
+  return { nation, completedSeasons, standing, submitted,
+    eligible: !submitted && completedSeasons >= NATION_APPLICATION_MIN_SEASONS && standing >= NATION_APPLICATION_MIN_STANDING };
+}
+
+/** A qualifying application opens an offer without giving up the club job. */
+export function applyForNationJob(career: CareerState): CareerState | null {
+  const application = nationApplicationFor(career);
+  if (!application?.eligible || nationOfferFor(career)) return null;
+  return { ...career, nationApplication: { nation: application.nation, season: career.season, status: 'offered' } };
+}
+
+export function nationOfferFor(career: CareerState): NationOffer | null {
+  if (!nationalJobsAvailable(career)) return null;
+  const application = career.nationApplication;
+  const awaiting = application?.season === career.season && application.status === 'offered' && canApplyForNationJob(career);
+  const standing = nationStanding(career);
+  if (!awaiting && standing < NATION_INVITATION_MIN_STANDING) return null;
+  const nation = nationJobFederation(career);
+  if (!nation) return null;
+  if (awaiting && application.nation === nation && standing >= NATION_APPLICATION_MIN_STANDING
+    && completedClubSeasons(career) >= NATION_APPLICATION_MIN_SEASONS) return {
+    nation,
+    blurb: `${nation} accepted your application. You can coach their tournament campaigns alongside your job at ${career.clubName}.`,
+    source: 'application',
+  };
+  if (standing < NATION_INVITATION_MIN_STANDING) return null;
   return {
     nation,
     blurb: `${nation} want you to coach their tournament campaigns alongside your job at ${career.clubName}.`,
@@ -3107,7 +4664,8 @@ export function takeNationJob(career: CareerState): CareerState {
   if (!offer) return career;
   return {
     ...career,
-    nationJob: { nation: offer.nation, since: career.season, played: 0, lastResult: null, lastYear: null, won: 0 },
+    nationJob: { nation: offer.nation, marketCountries: 1, since: career.season, played: 0, lastResult: null, lastYear: null, won: 0 },
+    ...(offer.source === 'application' && { nationApplication: { nation: offer.nation, season: career.season, status: 'accepted' } }),
     aiHeadlines: [
       `\u{1F310} ${offer.nation} have their manager: you take the national team job alongside ${career.clubName}.`,
       ...career.aiHeadlines,
@@ -3205,7 +4763,8 @@ export function wildernessProfile(career: CareerState): ManagerProfile {
      would have sent down. */
   const wentDown = (h: SeasonRecord) => {
     if (h.leagueId && h.leagueSize) {
-      const drop = relegationSpots(h.leagueId);
+      const drop = frenchDrop({ historicalFrenchPyramid: career.historicalFrenchPyramid, historicalFrenchPlayoffs: career.historicalFrenchPlayoffs,
+        startYear: career.startYear, season: h.season }, h.leagueId) ?? relegationSpots(h.leagueId);
       return drop > 0 && h.position > h.leagueSize - drop;
     }
     return h.position >= 18 && relegationSpots((eraLeagueOf(h.club, career.eraId) ?? leagueOf(h.club)).id) > 0;
@@ -3243,7 +4802,7 @@ export function enterWilderness(career: CareerState): CareerState {
      whichever job you take here is the one you get. */
   const hunt = career.jobHunt ? jobHuntOf(career) : null;
   const agreed = hunt ? (hunt.summerMove?.club ?? waitingYes(hunt)) : null;
-  const offers = agreed ? [agreedJobOffer(career, agreed)] : [];
+  const offers = agreed && !isJuventusReserve(career, agreed) && !closedNationalJobs(career).includes(agreed) ? [agreedJobOffer(career, agreed)] : [];
   return {
     ...career,
     ...(hunt ? { jobHunt: dropOnSack(hunt) } : {}),
@@ -3254,11 +4813,14 @@ export function enterWilderness(career: CareerState): CareerState {
 /** The out of work screen's offer for a club that had already said yes. */
 function agreedJobOffer(career: CareerState, club: string): MarketJobOffer {
   const eraHist = !!career.eraId && isHistoricEra(career.eraId);
-  const def = eraHist ? eraClubDefFor(club, career.eraId) : clubDefFor(club);
-  const league = (eraHist && eraLeagueOf(club, career.eraId)) || leagueOf(club);
+  const def = eraHist ? eraClubDefFor(club, career.eraId, career) : clubDefFor(club);
+  const saved = career.historicalGermanPyramid === 1 || career.historicalItalianPyramid === 1 ? worldLeagueDefs(career).find(l => l.clubs.includes(club)) : undefined;
+  const league = saved ?? ((eraHist && eraLeagueOf(club, career.eraId)) || leagueOf(club));
+  const country = saved ? NATIONS.find(n => n.id === leagueRulesOf(saved.id).nationId)?.name
+    : allOfferClubs(careerScopedLeagueId(career)).find(c => c.name === club)?.country;
   return {
     club,
-    country: allOfferClubs(careerScopedLeagueId(career)).find(c => c.name === club)?.country ?? '',
+    country: country ?? '',
     tier: def.tier as ClubTier,
     league: league.name,
     brief: 'Start in the summer, the way you agreed.',
@@ -3275,9 +4837,16 @@ function agreedJobOffer(career: CareerState, club: string): MarketJobOffer {
 function eraOfferClubs(career: CareerState): OfferClub[] | null {
   const eraId = career.eraId;
   if (!eraId || !isHistoricEra(eraId)) return null;
-  return (ERA_LEAGUES[eraId] ?? []).flatMap(l => {
-    const country = NATIONS.find(n => n.id === leagueRulesOf(l.id).nationId)?.name ?? '';
-    return eraPlayableClubs(eraId, l.id).map(c => ({ name: c.name, country, tier: c.tier as ClubTier, league: l.name, budget: c.budget }));
+  // The picker reads the active slot. Another career may have added a
+  // division there that this manager cannot join. Keep the same ordering
+  // as the picker, but use this save's memberships for every division.
+  return worldLeagueDefs(career).flatMap(league => {
+    const country = NATIONS.find(n => n.id === leagueRulesOf(league.id).nationId)?.name ?? '';
+    return league.clubs.map(name => eraClubDefFor(name, eraId, career))
+      .sort((a, b) => a.expectation - b.expectation)
+      .filter(c => !outsideManagerJobs(career, c.name)
+        && !(career.customClub?.foundingItalianLeague && c.name === career.customClub.replacedClub))
+      .map(c => ({ name: c.name, country, tier: c.tier as ClubTier, league: league.name, budget: c.budget }));
   });
 }
 
@@ -3300,16 +4869,21 @@ export function wildernessWeek(career: CareerState, rng: () => number = Math.ran
      waits, and acceptWildernessJob will not take it. */
   const eraPool = eraOfferClubs(career);
   const pool = eraPool ?? allOfferClubs(careerScopedLeagueId(career)).filter(club => club.league !== K_LEAGUE_2026.label || careerHasKLeagueWorld(career));
-  let offers: MarketJobOffer[] = eraPool ? w.offers.filter(o => eraPool.some(c => c.name === o.club)) : [...w.offers];
+  const closed = closedNationalJobs(career);
+  let offers: MarketJobOffer[] = eraPool
+    ? w.offers.filter(o => !closed.includes(o.club) && eraPool.some(c => c.name === o.club)) : [...w.offers];
   const fresh: MarketJobOffer[] = realJobOffers(profile, rng, exclude, pool);
   /* One call a week at most: a flood of offers would make waiting free. */
   if (fresh.length && rng() < 0.55) {
-    offers = [...offers, fresh[0]].slice(-4);
+    // Draw vacancies in the original order so removing a relegated club
+    // doesn't reroll an unrelated offer in a resumed career.
+    const call = fresh.find(o => !closed.includes(o.club));
+    if (call) offers = [...offers, call].slice(-4);
   }
   if (!offers.length && weeksOut >= 8) {
     /* The floor. Somebody always needs a manager in the end. */
     const bottom = pool
-      .filter(c => c.tier >= 3 && !exclude.includes(c.name))
+      .filter(c => c.tier >= 3 && !exclude.includes(c.name) && !closed.includes(c.name))
       .sort((a, b) => b.tier - a.tier);
     const pick = bottom[Math.floor(rng() * Math.max(1, Math.min(20, bottom.length)))] ?? bottom[0];
     if (pick) {
@@ -3332,6 +4906,76 @@ export function wildernessWeek(career: CareerState, rng: () => number = Math.ran
   };
 }
 
+function dismissalScore(state: CareerState, id: string, round: number, home: string, away: string) {
+  const rng = keyedRng(`${worldCompSeed(state, 'ucl')}|dismissal|${id}|${round}|${home}|${away}`);
+  return simAiMatch(state, home, away, 1, rng);
+}
+
+// A call is for next season. Only project the fifth tier, leaving the
+// manager's last table, results and random stream alone. The actual
+// handover uses the same scores whether this was our league or a rival's.
+export function closedNationalJobs(career: CareerState): string[] {
+  if (career.italianSurvival && career.sacked && career.season >= 2) {
+    const moves = italianChanges(career) ?? italianChanges(finishAfterDismissal(career));
+    const closed = [...(moves?.survival?.out ?? []), ...(moves?.waiting ?? [])];
+    if (career.italianLega2018 === 1 && !closed.includes(juventusReserve)) closed.push(juventusReserve);
+    return closed;
+  }
+  if (!career.historicalEfl || career.season < 2 || !career.sacked || career.worldSeed === undefined) return [];
+  const clubs = career.leagueOverrides?.[conferenceId];
+  if (!clubs) return [];
+  const own = clubs.includes(career.clubName);
+  const current = own ? career.table : career.world?.[conferenceId]?.table;
+  if (!current) return [];
+  const table = current.map(t => ({ ...t }));
+  const results = { ...career.pairResults?.[conferenceId] };
+  const order = own ? career.leagueClubs : clubs;
+  const weeks = careerLeagueWeeks(career, conferenceId, order.length);
+  for (let round = 0; round < weeks; round++) {
+    for (const [home, away] of careerRoundPairs(career, round, order, conferenceId)) {
+      const key = home + '|' + away;
+      if (results[key]) continue;
+      const goals = dismissalScore(career, conferenceId, round, home, away);
+      results[key] = goals;
+      applyResult(table, home, away, ...goals);
+    }
+  }
+  const final = nationalRace({ clubs, season: career.season, table, results }, career.worldSeed);
+  return final?.rows.slice(-eflPlaces(conferenceId, career.season)!.drop).map(r => r.club) ?? [];
+}
+
+function pendingHistoricalCups(state: CareerState) {
+  return [state.cupBracket, state.englishAwayCup?.bracket, state.spanishAwayCup?.bracket, state.italianAwayCup?.bracket, state.otherDomesticCup?.bracket]
+    .some(bracket => Array.isArray(bracket) && bracket.some(tie => tie && !tie.winner));
+}
+
+// Results after a dismissal belong to the clubs. Finish unplayed rounds
+// without giving the former manager matches, awards or a place in a playoff.
+// Work on a copy so an incomplete ledger cannot damage a recoverable save.
+export function finishAfterDismissal(career: CareerState): CareerState {
+  const state = plainCopy(career);
+  state.sacked = true;
+  const league = careerLeagueOf(state);
+  if (state.editionDates) settleEditionThrough(state, Number.MAX_SAFE_INTEGER);
+  if (state.italianDates?.fixtures) settleDatedFixtures(state, 'seriea2010', 20110601);
+  if (state.italianDates?.spanishFixtures) settleDatedFixtures(state, 'laliga2010', 20110601);
+  for (const entry of state.calendar.slice(state.week)) {
+    if (entry.type !== 'league') continue;
+    for (const [home, away] of careerRoundPairs(state, entry.round)) {
+      if (state.pairResults?.[league.id]?.[home + '|' + away]) continue;
+      const [hg, ag] = dismissalScore(state, league.id, entry.round, home, away);
+      applyResult(state.table, home, away, hg, ag);
+      notePair(state, league.id, home, away, hg, ag);
+    }
+  }
+  syncWorld(state, careerLeagueWeeks(state, league.id, league.clubs.length));
+  if (state.historicalEnglishPyramid === 1 || state.italianCupLegs === 1 || laterCoppaLegs(state)) finishVacantCups(state);
+  if (state.historicalEnglishPyramid === 1) prepareChampionshipPlayoffs(state);
+  prepareBundesligaPlayoff(state);
+  prepareFrenchPlayoffs(state);
+  return state;
+}
+
 /**
  * Take one. The new job starts next season through the same rollover every
  * other move uses, which is why this returns whatever startNextSeason makes
@@ -3339,17 +4983,29 @@ export function wildernessWeek(career: CareerState, rng: () => number = Math.ran
  */
 export function acceptWildernessJob(career: CareerState, club: string): CareerState | null {
   const w = career.wilderness;
-  if (!w || !w.offers.some(o => o.club === club) || !clubAvailableInCareer(career, club)) return null;
+  if (!w || !w.offers.some(o => o.club === club) || !managerJobAvailable(career, club)) return null;
   /* Round 1304: an offer a save from before the fix still holds, from a club
      this past season does not have, is not a job. The rollover would refuse
      the move and put him back at the club that sacked him. */
-  if (career.eraId && isHistoricEra(career.eraId) && !eraLeagueOf(club, career.eraId)) return null;
+  if (career.eraId && isHistoricEra(career.eraId)
+    && !historicLeagues(career.eraId, career.leagueOverrides ?? null).some(l => l.clubs.includes(club))) return null;
+  // A dismissal abroad can leave Germany short of the 34 rounds needed
+  // to form both divisions. Complete those fixtures before changing jobs.
+  // A new Italian founder can be dismissed without a German world.
+  // Finish both Italian tables before validating the summer exchange.
+  if ((career.historicalGermanPyramid === 1 && !historicGermanChange(career))
+    || (career.historicalItalianPyramid === 1 && !italianChanges(career))
+    || ((career.historicalEnglishPyramid === 1 || career.historicalFrenchPyramid === 1 && worldYear(career) >= 2022)
+      && (!regulationLeagueFinished(career) || (career.historicalEnglishPyramid === 1 && pendingHistoricalCups(career))))) {
+    career = finishAfterDismissal(career);
+  }
   /* Round 783 review: and nothing booked before the sack can outrank it at
      the rollover, even on a path that skipped enterWilderness. */
   const hunt = career.jobHunt ? { jobHunt: dropOnSack(jobHuntOf(career)) } : {};
   const withoutManager = { ...career, ...hunt, sacked: false };
-  if (career.championshipPlayoffs && !promotionWinner(career.championshipPlayoffs)) {
-    withoutManager.championshipPlayoffs = plainCopy(career.championshipPlayoffs);
+  if (unfinishedEnglishPlayoff(career)) {
+    if (career.eflPlayoffs) withoutManager.eflPlayoffs = plainCopy(career.eflPlayoffs);
+    withoutManager.championshipPlayoffs = plainCopy(career.championshipPlayoffs!);
     for (let round = 0; round < PLAYOFF_STAGES.length; round++) advanceChampionshipPlayoffs(withoutManager, round);
   }
   if (career.bundesligaPlayoff && !career.bundesligaPlayoff.tie.winner) {
@@ -3357,11 +5013,17 @@ export function acceptWildernessJob(career: CareerState, club: string): CareerSt
     withoutManager.bundesligaPlayoff = { ...career.bundesligaPlayoff, tie };
     settleBundesligaPlayoff(withoutManager, tie);
   }
-  if (career.frenchPlayoffs && !career.frenchPlayoffs.barrage?.winner) {
+  if (career.frenchPlayoffs && (!career.frenchPlayoffs.barrage?.winner || (career.frenchPlayoffs.national && !career.frenchPlayoffs.national.winner))) {
     withoutManager.frenchPlayoffs = plainCopy(career.frenchPlayoffs);
     advanceFrenchPlayoffs(withoutManager, true);
   }
-  const next = startNextSeason(withoutManager, club);
+  if (career.spanishPlayoffs && !career.spanishPlayoffs.final?.winner) {
+    withoutManager.spanishPlayoffs = plainCopy(career.spanishPlayoffs);
+    for (const round of SPANISH_ROUNDS) advanceSpanishPlayoffs(withoutManager, round);
+  }
+  if (withoutManager.historicalGermanPyramid === 1 && !historicGermanChange(withoutManager)) return null;
+  const next = rollIntoSeason(withoutManager, club, true);
+  if (next.season !== career.season + 1 || next.clubName !== club) return null;
   return { ...next, sacked: false, wilderness: null };
 }
 
@@ -3602,6 +5264,8 @@ export interface SeasonSummary {
   topScorer: { name: string; goals: number } | null;
   topAssister: { name: string; assists: number } | null;
   qualifiedUcl: boolean;
+  qualifyingPath?: LeaguePath;
+  europaEntry?: true;
   /** Round 1593: my club's Europa League season in words, only in a season it played one. */
   uelRun?: string;
   /** Confirmed top scorers of the owned Champions League edition. */
@@ -3628,6 +5292,7 @@ export interface SeasonSummary {
   ballonDor?: { name: string; club: string } | null;
   ballonDorShortlist?: BallonDorCandidate[];
   leagueCoachAward?: LeagueCoachAward;
+  worldCoachAward?: WorldCoachAward;
   clubSeasonAward?: ClubSeasonAward;
   /** Round 1311: the same awards the season's record keeps, on a season the league book decided. */
   awards?: SeasonAwards;
@@ -3636,7 +5301,112 @@ export interface SeasonSummary {
 }
 
 export interface CareerState {
+  /** Preserve defensive cover when computer clubs trade in new historical worlds. */
+  historicalTransferCover?: 1;
+  /** Only new historical manager worlds advance the UEFA tiebreaks. */
+  europeanSeasonRules?: true;
+  europeanAccess?: 1 | 2;
+  europeanKnockoutRules?: 1;
+  europeanVisitorScorers?: 1;
+  historicalMatchdayCover?: 1;
+  historicalGermanTier?: 1;
+  historicalGermanPyramid?: 1;
+  /** Seed academy identifiers per club and season, independent of other saves opened on the page. */
+  historicalAcademyIds?: 1;
+  /** Capture scorer records only as a new historic world reaches the 2025 tournament. */
+  historicalWorldScoring?: 1;
+  /** Track seasons observed by this manager for the 36-club European squad list. */
+  historicalEuropeanLists?: 1;
+  /** Original La Liga rounds for the opening season. Older draws stay generated. */
+  historicalSpanishCalendar?: 1;
+  /** First-season La Liga is already being played while the manager works abroad. */
+  historicalSpanishWorld?: 1;
+  spanishAwayCup?: AwayCup;
+  /** First-season Serie A draw. The away cup only exists outside Italy. */
+  historicalItalianPyramid?: 1;
+  expandedItalianPlayoffs?: 1;
+  italianLeagueSizes?: 1;
+  italianCupSeasons?: 1;
+  italianCupReturns?: 1;
+  italianSurvival?: 1;
+  italianPrima2011?: 1;
+  italianPrima2012?: 1;
+  /** Start the three-group competition at the 2014 merger. */
+  italianLega2014?: 1;
+  /** New starts shrink to 54 teams in 2015 and return to 60 in 2016. */
+  italianLega2015?: 1;
+  italianLega2016?: 1;
+  /** Serie C registration, cup, national playoffs and survival from summer 2017. */
+  italianLega2017?: 1;
+  /** The 59-club season and the fifth promotion to Serie B. */
+  italianLega2018?: 1;
+  /** First summer without the reserve registration. No automatic readmission. */
+  italianReserveExit?: number;
+  italianReserveClubs?: string[];
+  italianThirdTier?: string[];
+  /** Outside the active draw. Never part of the Serie B resizing queue. */
+  italianLowerPool?: string[];
+  historicalItalianCalendar?: 1;
+  historicalItalianWorld?: 1;
+  /** Single-match deciders in new opening Coppa Italia draws only. */
+  italianCupClock?: 1;
+  /** Additional match dates belong to new Coppa Italia draws only. */
+  italianCupLegs?: 1;
+  /** Opening 2010/11 draw. Prior saves keep their own participants and results. */
+  italianCupField?: 1;
+  /** Opening Italian season only. Carries the first cup slot across changes of club. */
+  editionDates?: EditionDates;
+  italianDates?: { version: 1; opening: number; windows?: 1; split?: 1; knockout?: 1; linked?: 1; fixtures?: 1; spanishFixtures?: 1; foreignStart?: 1; closed?: 'summer' | 'january'; resume?: { step: number; date: number } };
+  italianAwayCup?: AwayCup;
+  /** Recalculate a Spanish mini-table after a partial split in new historical worlds. */
+  historicalSpanishTable?: 1;
+  /** New unedited worlds use the interrupted French season when they reach 2019/20. */
+  historicalFrenchCalendar?: 1;
+  /** Link the two French divisions starting in 2022/23. Absent on existing draws. */
+  historicalFrenchPyramid?: 1;
+  /** Add the 2024 playoffs and National only to new connected French worlds. */
+  historicalFrenchPlayoffs?: 1;
+  historicalEnglishPyramid?: 1;
+  /** Older worlds do not have kickoff records for previous appearances. */
+  competitionStarts?: 1;
+  /** Store playing time from the first fixture in new worlds. */
+  competitionMinutes?: 1;
+  /** Apply the 2026/27 FA Cup rules from that season in new worlds only. */
+  faCup2026?: 1;
+  /** New English worlds only. Keep the decider that each existing save started with. */
+  faCupClock?: 1;
+  roster2020?: Squads20;
+  /** Count of dated returns already processed, including at a previous job. */
+  januaryReturns20?: number;
+  februaryReturns15?: number;
+  loanHandover15?: string;
+  /** Dated returns for the opening season, including May in the Blackpool edition. */
+  cesenaReturns10?: number;
+  nagatomoBought10?: true;
+  loanHandover10?: string;
+  /** Completed first-season recalls, ordered by date, independent of the Italian exchange. */
+  westHamReturns05?: number;
+  /** First season only. Once purchased, the option cannot reappear on a job change. */
+  pantelicBought05?: true;
+  /** Most recent registration event reached before a first-season change of job. */
+  loanHandover05?: string;
+  /** Scheduled transfers follow the world, including changes of job. */
+  mainzDeal?: 'scheduled' | 'declined' | 'completed' | 'unfunded';
+  bariExchange?: 'scheduled' | 'declined' | 'cancelled' | 'completed';
+  trevisoKeepers?: 'scheduled' | 'declined' | 'cancelled' | 'completed';
+  historicalRoster?: Archive;
+  /** First edition with League One and League Two. Never infer extra tiers from the year. */
+  historicalEfl?: 1;
+  /** Local academy IDs, the 2020 calendar and dated German Supercups in new historical saves. */
+  historicalGermanSeasons?: 1;
+  /** The manager started inside the second tier, with both schedules live from round one. */
+  historicalGermanOpening?: 1;
+  europeanPlayoff?: LeaguePath;
+  offseasonFriendlies?: import('@/lib/clubManagerFriendlies').OffseasonFriendlies;
   buybackOptions?: BuybackOption[];
+  sellBacks?: SellBack[];
+  /** Settled payments only. The receiving club retains them across manager changes. */
+  sellOnReceipts?: SellOnReceipt[];
   uclRegistration?: UclRegistration;
   analystNotebook?: AnalystNotebook;
   appearanceFees?: AppearanceFee[];
@@ -3684,10 +5454,14 @@ export interface CareerState {
   instructions?: TeamInstructions;
   championshipPlayoffRules?: true;
   championshipPlayoffs?: ChampionshipPlayoffs;
+  eflPlayoffs?: EflPlayoffs;
+  eflSummer?: EflSummer;
   bundesligaPlayoffRules?: true;
   bundesligaPlayoff?: { season: number; tie: SettleableTie };
   frenchPlayoffRules?: true;
+  spanishPlayoffRules?: true;
   frenchPlayoffs?: FrenchPlayoffs;
+  spanishPlayoffs?: SpanishPlayoffs;
   /** Round 119: set only while a match is paused at halftime. */
   live?: LiveMatch | null;
   /** The 20 league clubs in scheduling order (shuffled each season). */
@@ -3703,6 +5477,8 @@ export interface CareerState {
    *  through early season fixtures, so listing a man and waiting for offers
    *  is now an actual strategy instead of a single-screen gamble. */
   windowWeeksLeft?: number;
+  /** A midseason move can shorten January in the new club's calendar. */
+  januaryWindow?: { season: number; matchWeeks: number };
   /** Round 1021: a late season's summer window length in my matches (the
    *  2020-21 start, see seasonPlanOf in clubManagerCalendar.ts), kept so the
    *  calendar can place the deadline after the window has shut. Absent on
@@ -3710,6 +5486,9 @@ export interface CareerState {
   summerWindow?: { season: number; matchWeeks: number };
   /** Round 619: men with no club, carried across weeks and seasons. */
   freeAgents?: FreeAgent[];
+  summerOffer?: SummerOffer;
+  /** Opt in to simulated departures from other clubs at summer rollover. */
+  rivalReleases?: true;
   /** Round 619: what ending a contract early still costs after he has gone. */
   severance?: SeveranceRow[];
   /** Round 619 review: every man this manager has released. None of them
@@ -3782,11 +5561,40 @@ export interface CareerState {
   negotiation?: Negotiation | null;
   /** Round 71: AI clubs bidding for my players this window. */
   incomingBids?: IncomingBid[];
+  deadlineHistory?: 1;
+  /** Keep existing small receipts when players leave or return from loan. */
+  exactSaleBalance?: 1;
+  /** Include active manager loans in their host's playing squad. */
+  managerLoanSquads?: 1;
+  premierLoanRules?: 1;
+  /** Keep previously issued offers on their original rules. */
+  buyerSquadLimit?: 1;
+  /** New careers post costs and check the combined price in pence. */
+  exactTransferCosts?: 1;
+  /** Stop the role bonus when playing time falls short. Existing careers keep their original morale rules. */
+  roleMorale?: 1;
+  /** New saves weigh a completed survival target before a final-day dismissal. */
+  survivalReview?: 1;
+  /** Use this era's club tier and expectations at full time. Earlier worlds keep their recorded rules. */
+  eraMatchBoard?: 1;
+  closedWindow?: ClosedWindow;
+  /** One contact for the next weekly market update. Absent in older careers. */
+  saleApproach?: SaleApproach;
+  /** Additional checks on future AI decisions. Absent in existing and daily careers. */
+  marketFit?: true;
+  marketFitNext?: number;
+  /** Only fresh careers check the player's choice on our own purchases.
+   * Earlier saves retain their original negotiations and option terms. */
+  playerDestinations?: 1;
+  /** Fresh careers protect carried-over names. Modern intakes also use the saved world and season for IDs. */
+  academyNameRules?: 1;
   /** Round 94: my players out on loan, returning at the end of the season. */
+  loanExtensions?: LoanExtension[];
   loanedOut?: LoanOut[];
   /** Round 95: live standings for every league that is not mine, by league id. */
   world?: Record<string, WorldLeague>;
   worldRoster?: WorldRosterState;
+  historicalIntake?: { edition: 1 | 2; active: boolean; joined: string[] };
   worldSeed?: number;
   /** Round 95: the full Champions League knockout bracket. */
   uclBracket?: UclTie[];
@@ -3857,11 +5665,19 @@ export interface CareerState {
   wilderness?: WildernessState | null;
   /** Round 202: the national team post, held alongside the club job. */
   nationJob?: NationJob | null;
+  nationApplication?: NationApplication;
   nationCampaign?: NationCampaign;
-  clubWorldCup2025?: NonNullable<ReturnType<typeof clubWorldCup2025TeamCampaign>>;
+  /** Only generated internationals who started a competitive match. */
+  nationalCommitments?: NationalCommitment[];
+  clubWorldCup2025?: SummerCup;
   intercontinentalCup2025?: IntercontinentalCupMatch[];
+  cupSeries?: CupSeries;
   /** Round 102: the domestic cup as a real sixteen club bracket. */
   cupBracket?: CupTie[];
+  /** Other linked country's competition, including the one we just left. */
+  otherDomesticCup?: AwayCup;
+  /** The last 16 and credited goals when the manager leaves England. */
+  englishAwayCup?: AwayCup;
   /** Round 1035: a cup field short of sixteen clubs (a one league nation:
    *  Scotland, Croatia, Denmark, the A-League's ten Australian clubs) plays
    *  only as many round of 16 ties as it needs; these clubs go straight to
@@ -3912,6 +5728,7 @@ export interface CareerState {
   playingTimeAgreements?: PlayingTimeAgreement[];
   /** Round 116: the youth setup, the scouts on the road and the kids on the books. */
   academy?: Academy;
+  academyVisits?: AcademyVisit[];
   /** Round 116: how the squad is being worked this week. */
   training?: TrainingPlan;
   shortTurnaroundRecovery?: ShortTurnaroundRecoveryState;
@@ -3947,6 +5764,12 @@ export interface CareerState {
     club: string; unspent: number; allocation: number; carried: number; adjustments: number; opening: number;
     /** The board's usual allocation before the top-up was reduced. Absent on earlier capped receipts. */
     usualAllocation?: number;
+    divisionSupport?: number;
+    squadRank?: number;
+    /** Included in adjustments. Older statements only stored the net change. */
+    loanOptionIncome?: number;
+    addOnsPaid?: number;
+    preseasonPrize?: number;
   };
   /**
    * Round 135: the microphone. How the papers are treating you, the question
@@ -4100,7 +5923,8 @@ export type SetPieceKey = 'captain' | 'cornersLeft' | 'cornersRight' | 'freeKick
 
 export interface CornerRoutine {
   flag: 'left' | 'right';
-  kind: 'far-post' | 'short';
+  kind: 'far-post' | 'near-post' | 'short';
+  keepBack?: 0 | 1 | 2;
   takerId: string;
   targetId: string;
 }
@@ -4121,6 +5945,7 @@ export interface CornerTraining {
  * loan never holds one.
  */
 export interface SetPieces {
+  kickOrders?: KickOrders;
   captain: string | null;
   cornersLeft: string | null;
   cornersRight: string | null;
@@ -4138,7 +5963,7 @@ export type NextFixtureInfo =
       home: boolean | null;
       oppStrength: number;
     }
-  | { kind: 'window' }
+  | { kind: 'window'; marketClose?: 'summer' | 'january' }
   | { kind: 'seasonOver' };
 
 /**
@@ -4147,6 +5972,9 @@ export type NextFixtureInfo =
  * halftime and picked back up.
  */
 export interface LiveMatch {
+  warmups?: Warmup[];
+  clockOrders?: { second?: ClockOrder; extra?: ClockOrder };
+  captainChanges?: { minute: number; plus?: number; playerId: string }[];
   premierLeagueScoring?: PremierLeagueScoring;
   premierLeagueAvailability?: PremierLeagueAvailability;
   matchInjuryDate?: CalDate;
@@ -4163,6 +5991,8 @@ export interface LiveMatch {
   defensiveCorner?: DefensiveCornerOrder;
   defensiveCornerUsed?: true;
   uclSquad?: string[];
+  /** Named reserves at kickoff, including those who have since played. */
+  faCupBench?: string[];
   returnToPlay?: string;
   analystWatch?: AnalystWatch;
   phaseOrder?: PhaseOrder;
@@ -4170,10 +6000,13 @@ export interface LiveMatch {
   returnPress?: ReturnPressOrder;
   returnPressUsed?: true;
   cornerRoutine?: CornerRoutine;
+  markingPlan?: MarkingPlan;
+  markingDraw?: number;
   flankPlan?: FlankPlan;
   flankDraw?: number;
   callPenalties?: true;
-  penaltyCalls?: { fixture: string; draw: number; picks: string[] };
+  // An already committed shootout must keep its original pool on reload.
+  penaltyCalls?: { fixture: string; draw: number; picks: string[]; equalNumbers?: true };
   halftimePlanCall?: HalftimePlanCall;
   benchOrderReport?: string;
   positionRules?: number;
@@ -4297,7 +6130,7 @@ export interface LiveMatch {
 }
 
 /** Round 1522: one change of shape during a match. */
-export interface LiveShapeChange { minute: number; plus?: number; formationIndex: number; order: string[]; duties: (Duty | null)[]; customShape?: unknown; }
+export interface LiveShapeChange { keeperCover?: true; minute: number; plus?: number; formationIndex: number; order: string[]; duties: (Duty | null)[]; customShape?: unknown; }
 
 /** Round 504: a stretch of a half and the full half lambdas that were in force over it. */
 export interface LamSegment { from: number; to: number; lamMine: number; lamOpp: number; }
@@ -4307,7 +6140,7 @@ export interface PlayResult {
   /** Round 466: 'reached' only ever comes back to a caller that passed
    *  untilWeek, when the week pointer got there without a match to play. */
   kind: 'window' | 'match' | 'seasonOver' | 'halftime' | 'reached';
-  blocked?: 'position-state-invalid' | 'phase-order-unavailable' | 'analyst-unavailable' | 'ucl-registration-cover' | 'defensive-corner-unavailable' | 'dismissal-plan-unavailable' | 'fitness-bench-unavailable' | 'late-equalizer-unavailable';
+  blocked?: 'cup-bench-unavailable' | 'position-state-invalid' | 'marking-unavailable' | 'phase-order-unavailable' | 'analyst-unavailable' | 'ucl-registration-cover' | 'defensive-corner-unavailable' | 'dismissal-plan-unavailable' | 'fitness-bench-unavailable' | 'late-equalizer-unavailable';
   report?: MatchWeekReport;
   live?: LiveMatch;
 }
@@ -4843,7 +6676,7 @@ export const LEAGUE_RULES: Record<string, LeagueRules> = {
   segunda: {
     nationId: 'spain', flag: 'Spain', cup: 'Copa del Rey', europe: null, drop: 4, ladder: 'promotion',
     playoff: { rankUpTo: 8, target: 6, label: 'Make the promotion playoffs' }, season: 'autumnSpring',
-    simplified: 'The promotion playoff (third to sixth) is not played: three go straight up and La Liga\'s bottom three come down in a straight swap. The real league has 22 clubs, and its two reserve sides, Real Sociedad B and Celta Fortuna, are left out because they do not play the Copa del Rey, so 20 of the real 22 clubs play.',
+    simplified: 'New current-era Spanish careers use a playoff for third to sixth. Older careers keep the top three exchange. The real league has 22 clubs, and its two reserve sides, Real Sociedad B and Celta Fortuna, are left out because they do not play the Copa del Rey, so 20 of the real 22 clubs play.',
   },
   /* Round 1052: the Russian Premier League 2026-27, the Brazil shape (a drop
      count with no second tier in the game, so the drop zone is what the board
@@ -4937,6 +6770,9 @@ export const LEAGUE_RULES: Record<string, LeagueRules> = {
        Auxerre, Saint-Etienne and Lorient on 49); no later step was found in
        two sources FOR THAT SEASON, so neither row claims one: no tiebreak
        field, which reads goal difference then goals scored. */
+  serieb2010: { nationId: 'italy', flag: 'Italy', cup: 'Coppa Italia', europe: null, drop: 0, tiebreak: 'h2h',
+    ladder: 'promotion', season: 'autumnSpring',
+    simplified: 'The top two go up. The promotion playoffs are simulated through 2012/13. From 2013/14, third goes up too. The league stays at 22 clubs with no further drops to the third tier.' },
   seriea2010: { nationId: 'italy', flag: 'Italy', cup: 'Coppa Italia', europe: { ucl: 4, uel: 6, uecl: 0 }, drop: 3, tiebreak: 'h2h', ladder: 'top', season: 'autumnSpring' },
   bundesliga2010: {
     nationId: 'germany', flag: 'Germany', cup: 'DFB-Pokal', europe: { ucl: 3, uel: 5, uecl: 0 }, drop: 2, ladder: 'top', season: 'autumnSpring',
@@ -5107,6 +6943,35 @@ const UNKNOWN_LEAGUE_RULES: LeagueRules = { nationId: '', flag: '', cup: null, e
 
 /** The rules row for a league id. */
 export function leagueRulesOf(leagueId: string): LeagueRules {
+  if (/^national(2005|2010|2015|2020)$/.test(leagueId)) return {
+    ...LEAGUE_RULES.ligue2, drop: 0, playoff: { rankUpTo: 5, target: 3, label: 'Reach the promotion playoff' },
+    simplified: 'Two go up. Third plays a two-leg tie against 16th in Ligue 2. The fourth tier is outside this save.',
+  };
+  if (/^ligue2(2005|2010|2015|2020)$/.test(leagueId)) return {
+    ...LEAGUE_RULES.ligue2, playoff: undefined, drop: 0,
+    simplified: 'The top two go up to Ligue 1. There’s no playoff in this save.',
+  };
+  if (leagueId === conferenceId) return {
+    ...LEAGUE_RULES.championship, drop: 3, tiebreak: 'gdGf', playoff: { rankUpTo: 9, target: 7, label: 'Make the promotion playoffs' },
+    simplified: 'The champions go up. Second to seventh play for the other spot.',
+  };
+  if (isLowerEfl(leagueId)) {
+    const one = leagueId === 'leagueOne2020';
+    return {
+      ...LEAGUE_RULES.championship, lateStart: LEAGUE_RULES.premier2020.lateStart,
+      clubCountry: { 'Newport County': 'Wales', Wrexham: 'Wales' },
+      drop: one ? 4 : 2, tiebreak: 'gdGf',
+      playoff: { rankUpTo: one ? 8 : 9, target: one ? 6 : 7, label: 'Make the promotion playoffs' },
+      simplified: one ? 'The top two go up. Third to sixth play for the last spot. Four go down.'
+        : 'The top three go up. Fourth to seventh play for the last spot. Two go down.',
+    };
+  }
+  if (/^championship(2005|2010|2015|2020)$/.test(leagueId)) return {
+    ...(leagueId === 'championship2020' && { lateStart: LEAGUE_RULES.premier2020.lateStart }),
+    ...LEAGUE_RULES.championship, drop: 0, tiebreak: 'gdGf',
+    simplified: 'The top two go up. The playoffs decide the last spot. There’s no drop to League One in this save.',
+  };
+  if (/^zweite(2005|2010|2015|2020)$/.test(leagueId)) return LEAGUE_RULES.bundesliga2;
   return Object.prototype.hasOwnProperty.call(LEAGUE_RULES, leagueId) ? LEAGUE_RULES[leagueId] : UNKNOWN_LEAGUE_RULES;
 }
 
@@ -5387,7 +7252,11 @@ export const PYRAMIDS: { top: string; second: string; count: number }[] = REAL_L
  * Round 832: read off each LEAGUE_RULES row's flag.
  */
 export const LEAGUE_NATIONS: Record<string, string> = Object.fromEntries(
-  Object.entries(LEAGUE_RULES).map(([id, rules]) => [id, rules.flag]),
+  [...Object.entries(LEAGUE_RULES).map(([id, rules]) => [id, rules.flag]),
+    ['leagueOne2020', 'England'], ['leagueTwo2020', 'England'], [conferenceId, 'England'], ...[2005, 2010, 2015, 2020].map(year => ['championship' + year, 'England']),
+    ...[2005, 2010, 2015, 2020].map(year => ['ligue2' + year, 'France']),
+    ...[2005, 2010, 2015, 2020].map(year => ['national' + year, 'France']),
+    ...[2005, 2010, 2015, 2020].map(year => ['zweite' + year, 'Germany'])],
 );
 
 /** Strength priors for league clubs the player pool cannot rate. */
@@ -5697,23 +7566,102 @@ export const ERA_LEAGUES: Record<string, LeagueDef[]> = {
   ].map(leagueFromRow),
 };
 
-/** The league a club plays in within a given era. Null when the era is not
- *  historic or the club is not in it, so callers fall back to leagueOf. */
+/** Never mutate the archive, including when a player previews another slot. */
+function historicLeagues(eraId: string, edit: Membership | null): LeagueDef[] {
+  const leagues = ERA_LEAGUES[eraId] ?? [];
+  if (!edit) return leagues;
+  const rows = leagues.map(league => edit[league.id] ? { ...league, clubs: edit[league.id] } : league);
+  if (eraId === 'era2010' && edit[italianB]) rows.push(leagueFromRow({ id: italianB, name: 'Serie B', clubs: edit[italianB] }));
+  const efl = 'championship' + eraId.slice(3);
+  if (edit[efl]) {
+    rows.push(leagueFromRow({ id: efl, name: 'Championship', clubs: edit[efl] }));
+    if (eraId === 'era2020') {
+      if (edit[conferenceId]) rows.push(leagueFromRow({ id: conferenceId, name: 'National League', clubs: edit[conferenceId] }));
+      for (const [id, name] of Object.entries(lowerEflNames)) {
+        if (edit[id]) rows.push(leagueFromRow({ id, name, clubs: edit[id] }));
+      }
+    }
+  }
+  const second = 'zweite' + eraId.slice(3);
+  if (edit[second]) rows.push(leagueFromRow({ id: second, name: '2. Bundesliga', clubs: edit[second] }));
+  const french = 'ligue2' + eraId.slice(3);
+  if (edit[french]) rows.push(leagueFromRow({ id: french, name: 'Ligue 2', clubs: edit[french] }));
+  const national = 'national' + eraId.slice(3);
+  if (edit[national]) rows.push(leagueFromRow({ id: national, name: 'National', clubs: edit[national] }));
+  return rows;
+}
+
+/** The opening lists are the recorded members. Each career owns its copies. */
+export function openingGermanField(eraId: string): Membership | undefined {
+  const year = Number(eraId.slice(3));
+  const clubs = germanChallengers(year);
+  const id = 'bundesliga' + year;
+  const top = ERA_LEAGUES[eraId]?.find(l => l.id === id)?.clubs;
+  if (!clubs || !top || new Set([...clubs, ...top]).size !== 36) return;
+  return { [id]: [...top], ['zweite' + year]: [...clubs] };
+}
+
+const lowerEflNames = { leagueOne2020: 'League One', leagueTwo2020: 'League Two' };
+function isLowerEfl(id: string): id is keyof typeof lowerEflNames {
+  return id === 'leagueOne2020' || id === 'leagueTwo2020';
+}
+
+export function openingEnglishField(eraId: string, efl?: 1): Membership | undefined {
+  const year = Number(eraId.slice(3));
+  const top = 'premier' + year;
+  const members = ERA_LEAGUES[eraId]?.find(l => l.id === top)?.clubs;
+  const opening = members && englishOpening(year, members);
+  if (!opening) return;
+  const field = { [top]: opening.top, ['championship' + year]: opening.second };
+  if (!efl) return field;
+  if (year !== 2020) return;
+  return { ...field, leagueOne2020: [...leagueOne2020], leagueTwo2020: [...leagueTwo2020] };
+}
+
+// Use one draw for the team cards and the first day in charge. Count strictly
+// stronger sides, so a tie never changes a target just because of list order.
+export function englishOpeningBoard(eraId: string, seed: number, id = 'championship' + eraId.slice(3)) {
+  const lower = isLowerEfl(id);
+  const clubs = lower || id === 'championship' + eraId.slice(3)
+    ? openingEnglishField(eraId, lower ? 1 : undefined)?.[id] ?? [] : [];
+  const league = leagueFromRow({ id, name: lower ? lowerEflNames[id] : 'Championship', clubs });
+  const teams = clubs.map(name => {
+    const squad = lower ? lowerEnglishSquad2020(seed, name, 0)! : englishDivisionSquad(eraId, seed, clubs, name, 0);
+    const average = rawRosterXIAvg(squad)!;
+    // Round independently. A mean of 67.45 displays as 67 even when
+    // the simulation records 67.5 for its finer strength comparison.
+    return { name, rating: Math.round(average * 10) / 10, displayRating: Math.round(average) };
+  }).sort((a, b) => b.rating - a.rating);
+  return new Map(teams.map(({ name, rating, displayRating }) => {
+    const rank = teams.findIndex(t => t.rating === rating) + 1;
+    const gap = teams[0].rating - rating;
+    const demand = leagueDemand(rank, 4, clubs.length, league, gap, eraId, name);
+    return [name, { rating, displayRating, rank, gap, ...demand }] as const;
+  }));
+}
+
+export function germanOpeningRating(eraId: string, club: string) {
+  const rows = historicGermanData?.germanSide(Number(eraId.slice(3)), 0, club, 0);
+  return rows ? rosterXIAvg(rows) : null;
+}
+
 export function eraLeagueOf(clubName: string, eraId: string | undefined): LeagueDef | null {
   if (!eraId || !ERA_LEAGUES[eraId]) return null;
-  return ERA_LEAGUES[eraId].find(l => l.clubs.includes(clubName)) ?? null;
+  return eraLeaguesFor(eraId).find(l => l.clubs.includes(clubName)) ?? null;
 }
 
 /** The league def for a save: its era league when historic, else the real one. */
-export function careerLeagueOf(career: Pick<CareerState, 'clubName' | 'eraId'> & { customClub?: CustomClubSpec }): LeagueDef {
+export function careerLeagueOf(career: Pick<CareerState, 'clubName' | 'eraId' | 'leagueOverrides'> & { customClub?: CustomClubSpec }): LeagueDef {
   /* Round 154: a custom club is in NO league def, so leagueOf would fall back
      to the Premier League whatever league the save actually plays in. The
      save carries the truth. */
   if (career.customClub && career.customClub.name === career.clubName) {
-    const lg = customLeagueDef(career.customClub, career.eraId);
+    const lg = customLeagueDef(career.customClub, career.eraId, career.leagueOverrides ?? null);
     if (lg) return lg;
   }
-  return withClubCup(eraLeagueOf(career.clubName, career.eraId) ?? leagueOf(career.clubName), career.clubName);
+  const historical = career.eraId && isHistoricEra(career.eraId)
+    ? historicLeagues(career.eraId, career.leagueOverrides ?? null).find(l => l.clubs.includes(career.clubName)) : null;
+  return withClubCup(historical ?? leagueOf(career.clubName), career.clubName);
 }
 
 /** Ordinary access is separate from known league membership. */
@@ -5722,7 +7670,13 @@ export function ordinaryClubAllowed(name: string, custom?: CustomClubSpec | null
 }
 
 type CareerWorldContext = Pick<CareerState, 'eraId'>
-  & Partial<Pick<CareerState, 'clubName' | 'customClub' | 'world' | 'leagueOverrides'>>;
+  & Partial<Pick<CareerState, 'clubName' | 'customClub' | 'world' | 'leagueOverrides' | 'italianLega2018'>>;
+
+// This registration is an AI opponent. Unmarked saves can have a custom
+// club with the same name, so its spelling alone cannot close a job or deal.
+function isJuventusReserve(career: Pick<CareerState, 'italianLega2018'>, club: string | null | undefined) {
+  return career.italianLega2018 === 1 && club === juventusReserve;
+}
 
 /** Existing saved worlds keep their membership scope through every job. */
 export function careerHasKLeagueWorld(career: CareerWorldContext): boolean {
@@ -5743,6 +7697,16 @@ export function careerScopedLeagueId(career: CareerWorldContext): string | undef
   const own = club && career.customClub?.name !== club ? scopedLeagueForClub(club) : undefined;
   const world = career.world;
   return own?.id ?? (world ? SCOPED_START_LEAGUES.find(league => Object.prototype.hasOwnProperty.call(world, league.id))?.id : undefined);
+}
+
+// A friendly opponent or a parent club can exist outside this era's leagues.
+// Recheck saved offers at acceptance, before a handover touches the old save.
+export function managerJobAvailable(career: CareerWorldContext, name: string): boolean {
+  if (isJuventusReserve(career, name)) return false;
+  if (!clubAvailableInCareer(career, name)) return false;
+  if (career.customClub?.foundingItalianLeague && name === career.customClub.replacedClub) return false;
+  if (!career.eraId || !isHistoricEra(career.eraId) || name === career.customClub?.name) return true;
+  return worldLeagueDefs(career).some(league => league.clubs.includes(name));
 }
 
 /** A legacy custom stays its own entity; new jobs stay in this save's world. */
@@ -5797,22 +7761,33 @@ function placeIn(leagueId: string, club: string | null): NationPlace | null {
 /** My club's place. Moved here from clubManagerBoardAsks.ts's clubCountry unchanged (Round 964: a real club in
     today's world takes it from the league it REALLY plays in, so one the world editor moved keeps its own country),
     so the board's country ask and the flags on a made up man read one rule. */
-export function careerPlace(career: Pick<CareerState, 'clubName' | 'eraId' | 'customClub'>): NationPlace | null {
+export function careerPlace(career: Pick<CareerState, 'clubName' | 'eraId' | 'customClub' | 'historicalEnglishPyramid'>): NationPlace | null {
   const historic = !!career.eraId && isHistoricEra(career.eraId);
   const custom = !!career.customClub && career.customClub.name === career.clubName;
-  const home = historic || custom ? undefined : REAL_LEAGUES.find(l => l.clubs.includes(career.clubName));
+  const original = historic ? ERA_LEAGUES[career.eraId!] ?? [] : REAL_LEAGUES;
+  const home = custom ? undefined : original.find(l => l.clubs.includes(career.clubName));
+  // The opening league owns the club's home country even after promotion.
+  if (!custom && !home && career.historicalEnglishPyramid === 1) {
+    const id = openingChampionship(career.clubName, career.eraId);
+    if (id) return placeIn(id, career.clubName);
+  }
   return placeIn((home ?? careerLeagueOf(career)).id, custom ? null : career.clubName);
 }
 
 /** Another club's place in its own world, off the static league lists (never the world editor's), its era's first.
     Kept per world and club, since a market of thousands asks it once a made up man. */
 const CLUB_PLACES = new Map<string, NationPlace | null>();
+function openingChampionship(club: string, eraId?: string) {
+  const year = Number(eraId?.slice(3));
+  return englishChallengers(year)?.includes(club) ? 'championship' + year : undefined;
+}
 function clubPlace(club: string, eraId: string | undefined): NationPlace | null {
   const world = isHistoricEra(eraId) ? eraId! : 'now', key = `${world}|${club}`;
   if (!CLUB_PLACES.has(key)) {
-    const lg = world === 'now' ? CLUB_MANAGER_START_LEAGUES.find(l => l.clubs.includes(club))
-      : ERA_LEAGUES[world]?.find(l => l.clubs.includes(club)) ?? REAL_LEAGUES.find(l => l.clubs.includes(club));
-    CLUB_PLACES.set(key, lg ? placeIn(lg.id, club) : null);
+    const id = world === 'now' ? CLUB_MANAGER_START_LEAGUES.find(l => l.clubs.includes(club))?.id
+      : ERA_LEAGUES[world]?.find(l => l.clubs.includes(club))?.id
+        ?? openingChampionship(club, world) ?? REAL_LEAGUES.find(l => l.clubs.includes(club))?.id;
+    CLUB_PLACES.set(key, id ? placeIn(id, club) : null);
   }
   return CLUB_PLACES.get(key)!;
 }
@@ -5853,6 +7828,19 @@ export function nationCountsAt(place: NationPlace, eraId: string | undefined): N
       clubs.set(key, (clubs.get(key) ?? 0) + 1);
     }
     table = new Map([...lists].map(([key, all]) => [key, capped(key, countNations(all, key.slice(key.indexOf('|') + 1)), clubs.get(key)!, all.length)]));
+    // The historical second division has no verified player list. Use that
+    // year's three promoted squads as a proxy, without changing real players,
+    // saved countries, local academy intakes or the match RNG.
+    const year = Number(world.slice(3));
+    const arrivals = englishArrivals[year];
+    if (arrivals) {
+      const squads = eraRostersRaw(eraId);
+      const sample = arrivals.flatMap(club => (squads[club] ?? []).map(p => nationalityOf(eraId, p.n)));
+      for (const home of ['England', 'Wales']) {
+        const key = 'championship' + year + '|' + home;
+        if (!table.get(key)?.known) table.set(key, countNations(sample, home));
+      }
+    }
     NATION_COUNTS.set(world, table);
   }
   return table.get(`${place.league}|${place.home}`) ?? null;
@@ -5876,9 +7864,16 @@ export function madeUpNationAt(name: string, place: NationPlace | null, eraId: s
   return DRAWN_NATIONS.get(key);
 }
 
-/** The country a market listing carries off a made up projected or ledger man at `club`; nothing for a real man. */
+/** Match the market before a generated player has a stored country. Transfers
+ * carry that first country in the ledger, even when the buyer is abroad. */
+export function generatedRosterNation(p: ProjectedPlayer, club: string, eraId: string | undefined): string | undefined {
+  return p.g ? p.nation ?? madeUpNationAt(p.n, clubPlace(club, eraId), eraId) : undefined;
+}
+
+/** Generated players and historical additions can carry a country outside the original name index. */
 function listedNation(p: ProjectedPlayer, club: string, eraId: string | undefined): Pick<MarketPlayer, 'nation'> {
-  const nation = p.g ? p.nation ?? madeUpNationAt(p.n, clubPlace(club, eraId), eraId) : undefined;
+  const nation = p.g ? generatedRosterNation(p, club, eraId)
+    : isHistoricEra(eraId) ? p.nation : undefined;
   return nation ? { nation } : {};
 }
 
@@ -5932,11 +7927,15 @@ const ERA_DEF_CACHE = new Map<string, Map<string, ClubDef>>();
  * the absolute thresholds of 2026 would file 2010 Barcelona as a mid tier
  * club, and no tier system that does that is describing football.
  */
-function eraClubDefMap(eraId: string): Map<string, ClubDef> {
-  const hit = ERA_DEF_CACHE.get(eraId);
+function eraClubDefMap(eraId: string, preview?: Membership): Map<string, ClubDef> {
+  const hit = !preview && ERA_DEF_CACHE.get(eraId);
   if (hit) return hit;
   const map = new Map<string, ClubDef>();
-  const leagues = ERA_LEAGUES[eraId] ?? [];
+  // A forecast must use the same ranking rules as a registered summer,
+  // including linked German and English worlds. Never cache a preview.
+  const field = preview ?? ACTIVE_LEAGUE_OVERRIDES;
+  const leagues = field?.['zweite' + eraId.slice(3)] || field?.['championship' + eraId.slice(3)]
+    ? ERA_LEAGUES[eraId] : historicLeagues(eraId, field);
   /* Round 166: tiers, budgets and expectations read the RAW bake on
      purpose. The rating uplift stretches the top of the scale, and running
      these gap thresholds over stretched numbers would file the era's mid
@@ -5963,18 +7962,58 @@ function eraClubDefMap(eraId: string): Map<string, ClubDef> {
       });
     });
   }
-  ERA_DEF_CACHE.set(eraId, map);
+  if (!preview) ERA_DEF_CACHE.set(eraId, map);
   return map;
+}
+
+function germanChallengerDef(clubName: string, year: number, promoted: boolean): ClubDef {
+  const squad = historicGermanData?.germanSide(year, 0, clubName, 0) ?? [];
+  const value = squad.reduce((n, p) => n + p.v, 0);
+  const strength = rosterXIAvg(squad) ?? 62;
+  return { name: clubName, tier: 4, color: CLUB_COLORS[clubName] ?? '#8899aa',
+    expectation: promoted ? 16 : clamp(Math.round(76 - strength), 1, 18),
+    budget: Math.min(18, Math.max(3, Math.round(value * 0.16))) };
 }
 
 /** ClubDef inside an era, falling back to the modern def for odd states.
  *  Round 154: a custom club outranks the era map here too, because a custom
  *  save inside a historic era still has to color and rank its own club. */
-export function eraClubDefFor(clubName: string, eraId: string | undefined, career?: CareerWorldContext): ClubDef {
-  if (ACTIVE_CUSTOM && ACTIVE_CUSTOM.def.name === clubName) return ACTIVE_CUSTOM.def;
+export function eraClubDefFor(clubName: string, eraId: string | undefined, career?: CareerWorldContext,
+  preview?: Membership): ClubDef {
+  if (!preview && ACTIVE_CUSTOM && ACTIVE_CUSTOM.def.name === clubName) return ACTIVE_CUSTOM.def;
   if (eraId && isHistoricEra(eraId)) {
-    const def = eraClubDefMap(eraId).get(clubName);
+    const def = eraClubDefMap(eraId, preview).get(clubName);
     if (def) return def;
+    const year = Number(eraId.slice(3));
+    const active = preview ?? (career ? career.leagueOverrides : ACTIVE_LEAGUE_OVERRIDES);
+    if (year === 2010 && active?.[italianB] && (active[italianB].includes(clubName) || active[italianA]?.includes(clubName))) {
+      const promoted = active[italianA]?.includes(clubName);
+      return { name: clubName, tier: 4, color: CLUB_COLORS[clubName] ?? '#43709b',
+        expectation: promoted ? 17 : 12, budget: promoted ? 10 : 4 };
+    }
+    if (year === 2020 && active?.[conferenceId]?.includes(clubName)) {
+      return { name: clubName, tier: 4, color: CLUB_COLORS[clubName] ?? '#43709b', expectation: 12, budget: 0.5 };
+    }
+    if (year === 2020 && (active?.leagueOne2020?.includes(clubName) || active?.leagueTwo2020?.includes(clubName))) {
+      return { name: clubName, tier: 4, color: CLUB_COLORS[clubName] ?? '#43709b',
+        expectation: 12, budget: active.leagueOne2020?.includes(clubName) ? 2 : 1 };
+    }
+    if (active?.['championship' + year] && (englishChallengers(year)?.includes(clubName) || (active.leagueOne2020 && active.championship2020.includes(clubName)))) {
+      const promoted = active['premier' + year].includes(clubName);
+      return { name: clubName, tier: 4, color: CLUB_COLORS[clubName] ?? '#43709b',
+        expectation: promoted ? 17 : 12, budget: promoted ? 12 : 4 };
+    }
+    if (active?.['national' + year]?.includes(clubName)) {
+      return { name: clubName, tier: 4, color: CLUB_COLORS[clubName] ?? '#43709b', expectation: 10, budget: 2 };
+    }
+    if (active?.['ligue2' + year] && (active['ligue1' + year]?.includes(clubName) || active['ligue2' + year].includes(clubName))) {
+      const promoted = active['ligue1' + year]?.includes(clubName);
+      return { name: clubName, tier: 4, color: CLUB_COLORS[clubName] ?? '#43709b',
+        expectation: promoted ? 16 : 12, budget: promoted ? 10 : 4 };
+    }
+    if (active?.['zweite' + year] && germanChallengers(year)?.includes(clubName)) {
+      return germanChallengerDef(clubName, year, !!active['bundesliga' + year]?.includes(clubName));
+    }
   }
   return clubDefFor(clubName, career);
 }
@@ -5984,14 +8023,14 @@ export function eraClubDefFor(clubName: string, eraId: string | undefined, caree
  *  as a prefix ('premier2010' starts with 'premier'), which a future
  *  'bundesliga2015' would have matched against 'bundesliga2' as well. */
 export function eraLeaguesFor(eraId: string, nation?: NationDef): LeagueDef[] {
-  const leagues = ERA_LEAGUES[eraId] ?? [];
+  const leagues = historicLeagues(eraId, ACTIVE_LEAGUE_OVERRIDES);
   if (!nation) return leagues;
   return leagues.filter(el => leagueRulesOf(el.id).nationId === nation.id);
 }
 
 /** Era clubs for a picker screen, strongest first, with era stature. */
 export function eraPlayableClubs(eraId: string, leagueId: string): ClubDef[] {
-  const lg = (ERA_LEAGUES[eraId] ?? []).find(l => l.id === leagueId);
+  const lg = eraLeaguesFor(eraId).find(l => l.id === leagueId);
   if (!lg) return [];
   return lg.clubs.map(c => eraClubDefFor(c, eraId)).sort((a, b) => a.expectation - b.expectation);
 }
@@ -6326,19 +8365,26 @@ function modelAsianRoster(career: CareerState, club: string, years: number): Pro
 // A single roster rule for these generated leagues, including incoming loans.
 const ASIAN_FOREIGN_LIMIT = 5;
 
+/** The player archive and the league use different spellings. Keep the
+ * original player record for display and match the league for eligibility. */
+export function registrationNation(eraId: string | undefined, player: { name: string; nation?: string }) {
+  const nation = shownNation(eraId, player);
+  return nation === 'Korea, South' || nation === 'Korea Republic' ? 'South Korea' : nation;
+}
+
 export function foreignRosterSlots(career: CareerState): { home: string; used: number; limit: number } | null {
   if (isHistoricEra(career.eraId)) return null;
   const leagueId = careerLeagueOf(career).id;
   const home = isAsianSquadLeague(leagueId) ? placeIn(leagueId, career.clubName)?.home : undefined;
   if (!home) return null;
-  const count = (p: { name: string; nation?: string }) => shownNation(career.eraId, p) !== home;
+  const count = (p: { name: string; nation?: string }) => registrationNation(career.eraId, p) !== home;
   const used = career.squad.filter(count).length + (career.loanedOut ?? []).filter(entry => count(entry.player)).length;
   return { home, used, limit: ASIAN_FOREIGN_LIMIT };
 }
 
 export function foreignRegistrationRefusal(career: CareerState, player: { name: string; nation?: string }): string | null {
   const slots = foreignRosterSlots(career);
-  if (!slots || slots.used < slots.limit || shownNation(career.eraId, player) === slots.home) return null;
+  if (!slots || slots.used < slots.limit || registrationNation(career.eraId, player) === slots.home) return null;
   return `Your ${slots.limit} foreign player slots are full. Make room or sign a player from ${slots.home}.`;
 }
 
@@ -6346,15 +8392,23 @@ function rivalHasForeignRoom(career: CareerState, club: string, player: { name: 
   replaced?: { name: string; nation?: string }): boolean {
   if (!usesGeneratedOpeningSquad(club) || !modelAsianClubs(career).includes(club)) return true;
   const home = clubPlace(club, career.eraId)?.home;
-  if (!home || shownNation(career.eraId, player) === home) return true;
-  const incoming = (career.loanedOut ?? []).filter(entry => entry.club === club && shownNation(career.eraId, entry.player) !== home);
-  const registered = worldRosterFor(career, club).filter(p => p.n !== replaced?.name
-    && shownNation(career.eraId, { name: p.n, nation: p.nation }) !== home);
+  if (!home || registrationNation(career.eraId, player) === home) return true;
+  const incoming = (career.loanedOut ?? []).filter(entry => entry.club === club && registrationNation(career.eraId, entry.player) !== home);
+  const registered = baseRegistrationRoster(career, club).filter(p => p.n !== replaced?.name
+    && registrationNation(career.eraId, { name: p.n, nation: p.nation }) !== home);
   return incoming.length + registered.length < ASIAN_FOREIGN_LIMIT;
 }
 
 /** Round 72: mark youth-padded clubs and clubs that use fully generated opening squads. */
-export function isPartialClub(clubName: string, eraId?: string): boolean {
+export function isPartialClub(clubName: string, eraId?: string, edition?: Revision): boolean {
+  if (eraId === 'era2015' && completedOpening15(clubName, edition)) return false;
+  if (eraId === 'era2010' && hasGerman10(edition) && german10[clubName]) return false;
+  if (eraId === 'era2010' && hasBari10(edition) && clubName === 'Bari') return false;
+  if (eraId === 'era2010' && hasBologna10(edition) && clubName === 'Bologna') return false;
+  if (eraId === 'era2010' && hasUdinese10(edition) && serieA10[clubName]) return false;
+  if (eraId === 'era2010' && hasSpain10(edition) && spain10[clubName]) return false;
+  if (eraId === 'era2010' && hasBlackpool10(edition) && clubName === 'Blackpool') return false;
+  if (eraId === 'era2010' && hasCesena10(edition) && clubName === 'Cesena') return false;
   // Round 146: each era carries its own thin list. 2010 Blackpool is thin in
   // the 2010 data; 2026 Blackpool does not exist at all.
   if (eraId && isHistoricEra(eraId)) {
@@ -6670,6 +8724,20 @@ export function sameManNearAge(
   return a.name === b.name && a.position === b.position && Math.abs(a.age - b.age) <= 1;
 }
 
+function saleBalance(career: CareerState, change: number): number {
+  if (career.exactSaleBalance !== 1) return Math.round((career.budget + change) * 10) / 10;
+  return (toPence(career.budget) + toPence(change)) / pencePerMillion;
+}
+
+export function afterTransferCost(career: Pick<CareerState, 'budget' | 'exactTransferCosts'>, fee: number): number {
+  if (career.exactTransferCosts !== 1) return Math.round((career.budget - fee) * 10) / 10;
+  return (toPence(career.budget) - toPence(fee)) / pencePerMillion;
+}
+
+export function signingShortfallPence(career: CareerState, fee: number, bonus: number): number {
+  return Math.max(0, toPence(fee) + toPence(bonus) - toPence(career.budget));
+}
+
 /**
  * Money in millions: money(180) -> '£180m', money(0.6) -> '£600k'.
  *
@@ -6804,14 +8872,14 @@ let youthSeq = 0;
  * `taken` is the set of names already on this team, and the chosen name is
  * added to it, so one set threaded through a squad build is all it takes.
  */
-function uniqueYouthName(taken: Set<string>, suffix = ''): string {
+function uniqueYouthName(taken: Set<string>, suffix = '', random = Math.random): string {
   const build = (f: string, l: string) => `${f} ${l}${suffix}`;
   for (let i = 0; i < 12; i += 1) {
-    const n = build(pick(YOUTH_FIRST), pick(YOUTH_LAST));
+    const n = build(YOUTH_FIRST[Math.floor(random() * YOUTH_FIRST.length)], YOUTH_LAST[Math.floor(random() * YOUTH_LAST.length)]);
     if (!taken.has(n)) { taken.add(n); return n; }
   }
-  const f0 = Math.floor(Math.random() * YOUTH_FIRST.length);
-  const l0 = Math.floor(Math.random() * YOUTH_LAST.length);
+  const f0 = Math.floor(random() * YOUTH_FIRST.length);
+  const l0 = Math.floor(random() * YOUTH_LAST.length);
   for (let a = 0; a < YOUTH_FIRST.length; a += 1) {
     for (let b = 0; b < YOUTH_LAST.length; b += 1) {
       const n = build(YOUTH_FIRST[(f0 + a) % YOUTH_FIRST.length], YOUTH_LAST[(l0 + b) % YOUTH_LAST.length]);
@@ -6830,11 +8898,11 @@ const YOUTH_PAD_SUFFIX = ' (Youth)';
 
 // Round 70: youth pads sit at 55-68 so they slot below a club's real players
 // on the new value curve instead of outranking half the squad.
-function makeYouth(position: Position, minRating = 55, maxRating = 68, taken: Set<string> = new Set()): CMPlayer {
-  youthSeq += 1;
+function makeYouth(position: Position, minRating = 55, maxRating = 68, taken: Set<string> = new Set(), slot?: string): CMPlayer {
+  if (!slot) youthSeq += 1;
   const name = uniqueYouthName(taken, YOUTH_PAD_SUFFIX);
   const kid: CMPlayer = {
-    id: `youth-${Date.now().toString(36)}-${youthSeq}-${ri(100, 999)}`,
+    id: `youth-${slot ?? `${Date.now().toString(36)}-${youthSeq}`}-${ri(100, 999)}`,
     name,
     position,
     rating: ri(minRating, maxRating),
@@ -6904,8 +8972,33 @@ export function bakedToCMPlayer(b: BakedPlayer | ProjectedPlayer): CMPlayer {
   };
 }
 
+// Player IDs feed match decisions. An unrelated slot or time of day must
+// not change which player is selected. Keep the old rule for existing saves.
+function linkedGermanClub(year: number | undefined, club: string): boolean {
+  if (!year) return false;
+  return !!germanChallengers(year)?.includes(club)
+    || !!ERA_LEAGUES['era' + year]?.find(l => l.id === 'bundesliga' + year)?.clubs.includes(club);
+}
+
+function currentAcademy(career: CareerState) {
+  return career.academyNameRules === 1 && career.eraId === DEFAULT_ERA_ID && !career.customClub;
+}
+
+function linkedAcademySeed(career: CareerState, club: string) {
+  // The same club and intake must get the same IDs regardless of which
+  // manager slot ran first. The club's marker goes away on a change of job.
+  if (career.customClub?.foundingAcademyIds === 1 && career.customClub.name === club) return career.worldSeed;
+  return currentAcademy(career) || career.historicalAcademyIds === 1 || career.historicalGermanOpening === 1
+    || (career.historicalGermanSeasons === 1 && linkedGermanClub(career.startYear, club))
+    ? career.worldSeed : undefined;
+}
+
+function academyClass(seed: number | undefined, club: string, years: number) {
+  return seed === undefined ? undefined : `de-${seed.toString(36)}-${slug(club)}-${years}`;
+}
+
 /** Tops a squad up with youth so it has positional coverage + at least 16 players. */
-function ensureSquadCoverage(squad: CMPlayer[]): CMPlayer[] {
+function ensureSquadCoverage(squad: CMPlayer[], academy?: string): CMPlayer[] {
   const out = [...squad];
   const need: Record<PosGroup, number> = { GK: 2, DEF: 5, MID: 5, ATT: 4 };
   const fill: Record<PosGroup, Position[]> = {
@@ -6919,17 +9012,18 @@ function ensureSquadCoverage(squad: CMPlayer[]): CMPlayer[] {
      path that produced them: sixteen academy names out of a bank of four
      hundred meant about one squad in five had a pair. */
   const takenNames = new Set(out.map(p => p.name));
+  const cover = (pos: Position) => makeYouth(pos, 55, 68, takenNames, academy && `${academy}-cover-${out.length}`);
   (['GK', 'DEF', 'MID', 'ATT'] as PosGroup[]).forEach(gr => {
     let count = out.filter(p => groupOf(p.position) === gr).length;
     let i = 0;
     while (count < need[gr]) {
-      out.push(makeYouth(fill[gr][i % fill[gr].length], 55, 68, takenNames));
+      out.push(cover(fill[gr][i % fill[gr].length]));
       count += 1;
       i += 1;
     }
   });
   while (out.length < 16) {
-    out.push(makeYouth(pick([...POS_DEF, ...POS_MID, ...POS_ATT]), 55, 68, takenNames));
+    out.push(cover(pick([...POS_DEF, ...POS_MID, ...POS_ATT])));
   }
   /* Round 567: every squad this engine assembles funnels through here, the
      baked roster, the old pool, the summer rollover and the emergency free
@@ -6972,6 +9066,20 @@ export interface CrestSpec {
 }
 
 export interface CustomClubSpec {
+  /** The Italian slot follows the club into either division. */
+  foundingItalianLeague?: 1;
+  /** Only a historical club founded from an empty market owns a dated edition. */
+  foundingRoster?: Revision;
+  /** On leaving this historical club, seed new academy players in the receiving club too. */
+  foundingAcademyCarry?: 1;
+  /** Use the save's academy class for new clubs built from an empty squad. */
+  foundingAcademyIds?: 1;
+  /** This club occupies one of the 44 slots in its original English season. */
+  foundingEnglishLeague?: 1;
+  /** Opening strength used by the board until next summer, including after a reload. */
+  boardOpeningXI?: number;
+  /** For market-built clubs, recruits judge stature at each window's opening. */
+  marketTier?: ClubDef['tier'];
   name: string;
   stadium: string;
   crest: CrestSpec;
@@ -6997,6 +9105,7 @@ export interface CustomClubSpec {
 }
 
 export interface CustomFounderEdit {
+  nation?: string;
   name?: string;
   age?: number;
   secondary?: Position;
@@ -7358,6 +9467,9 @@ function realClubNamesFolded(): Set<string> {
   for (const c of EURO_CLUBS) add(c);
   for (const c of CLUBS) add(c.name);
   for (const c of CLUB_NAME_ALIASES) set.add(c);
+  for (const era of Object.keys(ERA_LEAGUES)) {
+    for (const name of englishChallengers(Number(era.slice(3))) ?? []) add(name);
+  }
   REAL_CLUB_FOLDED = set;
   return set;
 }
@@ -7590,6 +9702,7 @@ export function buildCustomSquad(spec: CustomClubSpec, eraId?: string): CMPlayer
     /* Round 1600: the same man at the ceiling is the same age, so his price there reads the same age too. */
     const saleRatio = customFounderSaleRatio(founder.value as number, customFounderValue(ceilingRating, eraId, age));
     if (aboveCeiling && saleRatio < 1) founder.founderSaleRatio = saleRatio;
+    if (edit?.nation && managerHomelands().includes(edit.nation)) founder.nation = edit.nation;
     const secondary = edit?.secondary;
     if (secondary && slot.pos !== 'GK' && secondary !== 'GK' && secondary !== slot.pos && ALL_POSITIONS.includes(secondary)) {
       founder.secondaryPositions = [secondary];
@@ -7948,15 +10061,48 @@ export function customQualityCap(tier: CustomBudgetTier, eraId?: string): number
 }
 
 /** Best XI average of an actual squad, same math as bakedXIAvg. */
-function squadXIAvg(squad: CMPlayer[]): number {
+export function squadXIAvg(squad: CMPlayer[]): number {
   const rs = squad.map(p => p.rating).sort((a, b) => b - a).slice(0, 11);
   while (rs.length < 11) rs.push(60);
   return Math.round((rs.reduce((s, r) => s + r, 0) / 11) * 10) / 10;
 }
 
-function customUsesPyramid(spec: Pick<CustomClubSpec, 'leagueId'> | undefined, eraId?: string): boolean {
-  return !!spec && !(eraId && isHistoricEra(eraId))
+function customUsesPyramid(spec: Pick<CustomClubSpec, 'leagueId' | 'foundingEnglishLeague' | 'foundingItalianLeague'> | undefined, eraId?: string): boolean {
+  if (eraId && isHistoricEra(eraId)) return spec?.foundingEnglishLeague === 1 || spec?.foundingItalianLeague === 1;
+  return !!spec
     && PYRAMIDS.some(pair => pair.top === spec.leagueId || pair.second === spec.leagueId);
+}
+
+// A created club stops representing its league slot when the manager leaves.
+// Return its active registrations with the slot. A change of manager is not a
+// player transfer, so keep the original player keys, dates and signed terms.
+export function restoreCustomContracts(state: CareerState, departing: Pick<CareerState, 'clubName' | 'customClub'>): CareerState {
+  const club = departing.customClub;
+  if (!club || club.name !== departing.clubName || !club.replacedClub || club.replacedClub === club.name) return state;
+  const leagues = state.eraId && isHistoricEra(state.eraId) ? ERA_LEAGUES[state.eraId] : REAL_LEAGUES;
+  if (!leagues?.some(l => l.clubs.includes(club.replacedClub))) return state;
+  const held = worldRosterView(state);
+  if (!held) return state;
+  const contracts = held.records.some(r => r.status === 'owned' && r.owner === club.name);
+  const loans = state.managerLoanSquads === 1 && state.loanExtensions?.some(r => r.club === club.name || r.parent === club.name);
+  if (!contracts && !loans) return state;
+  const records = held.records.map(r => r.status === 'owned' && r.owner === club.name
+    ? { ...r, owner: club.replacedClub } : r);
+  return { ...state, worldRoster: compactWorldRoster({ ...held, records }),
+    ...(loans && { loanExtensions: state.loanExtensions!.map(row => ({
+      ...row, club: row.club === club.name ? club.replacedClub : row.club,
+      parent: row.parent === club.name ? club.replacedClub : row.parent,
+    })) }),
+  };
+}
+
+// The custom club is removed on departure. Preserve the world's ID rule
+// before creating any emergency cover for the next squad. Player records,
+// including existing youth IDs at both clubs, stay exactly as signed.
+export function carryFoundingAcademy(next: CareerState, departing: CareerState): CareerState {
+  const club = departing.customClub;
+  if (club?.foundingAcademyCarry !== 1 || club.name !== departing.clubName) return next;
+  return { ...next, historicalAcademyIds: 1 };
 }
 
 /** Leaving a created club restores its real slot in the next European field. */
@@ -7967,8 +10113,15 @@ export function customExitUclField(career: Pick<CareerState, 'customClub' | 'era
 }
 
 /** The league def a custom spec plays in, era leagues first. */
-function customLeagueDef(spec: Pick<CustomClubSpec, 'leagueId' | 'name' | 'replacedClub'>, eraId?: string): LeagueDef | null {
+function customLeagueDef(spec: Pick<CustomClubSpec, 'leagueId' | 'name' | 'replacedClub' | 'foundingEnglishLeague' | 'foundingItalianLeague'>,
+  eraId?: string, memberships = ACTIVE_LEAGUE_OVERRIDES): LeagueDef | null {
   if (eraId && ERA_LEAGUES[eraId]) {
+    if (spec.foundingItalianLeague && memberships?.[italianB]) {
+      return historicLeagues(eraId, memberships).find(l => l.clubs.includes(spec.name)) ?? null;
+    }
+    if (spec.foundingEnglishLeague === 1) {
+      return historicLeagues(eraId, memberships).find(l => l.clubs.includes(spec.name)) ?? null;
+    }
     const el = ERA_LEAGUES[eraId].find(l => l.id === spec.leagueId);
     if (el) return el;
   }
@@ -7976,6 +10129,10 @@ function customLeagueDef(spec: Pick<CustomClubSpec, 'leagueId' | 'name' | 'repla
   if (!real || !customUsesPyramid(spec, eraId)) return real ?? null;
   const league = effectiveLeague(real);
   return { ...league, clubs: league.clubs.map(name => name === spec.replacedClub ? spec.name : name) };
+}
+
+function customTier(gap: number): 1 | 2 | 3 | 4 {
+  return gap <= 4 ? 1 : gap <= 8 ? 2 : gap <= 13 ? 3 : 4;
 }
 
 /**
@@ -8003,7 +10160,7 @@ function buildCustomDef(spec: CustomClubSpec, eraId?: string, xiOverride?: numbe
     if (v > xi) above += 1;
   }
   const gap = topXI - xi;
-  const tier: 1 | 2 | 3 | 4 = gap <= 4 ? 1 : gap <= 8 ? 2 : gap <= 13 ? 3 : 4;
+  const tier = customTier(gap);
   return {
     def: {
       name: spec.name,
@@ -8053,6 +10210,7 @@ export function activeCustomClub(): CustomClubSpec | null {
 let ACTIVE_LEAGUE_OVERRIDES: Record<string, string[]> | null = null;
 
 export function registerLeagueOverrides(o: Record<string, string[]> | null): void {
+  if (ACTIVE_LEAGUE_OVERRIDES || o) ERA_DEF_CACHE.clear();
   ACTIVE_LEAGUE_OVERRIDES = o;
   /* Every cached view of "who plays where" goes stale the moment the
      membership moves: the def map ranks clubs inside their league, and the
@@ -8116,8 +10274,93 @@ export function customBoardPreview(spec: Omit<CustomClubSpec, 'replacedClub'>, e
   return { label: demand.label, replaced };
 }
 
+// StatsBomb: Barcelona v Málaga, 29 Aug 2015 (event 267422), Neymar at left wing.
+// ESPN: Barcelona v Bayern Munich, 6 May 2015 (game 419900), Neymar at left forward in a 4-3-3.
+// Keep the original position in the ownership key, including after a transfer.
+const NEYMAR_BARCELONA_ORIGIN = JSON.stringify(['era2015', 'Barcelona', 'Neymar', 'CAM', 1993, 0]);
+
+function withVerifiedBarcelonaPositions(player: CMPlayer, eraId: string | undefined, club: string, years: number): CMPlayer {
+  if (eraId !== 'era2015' || club !== 'Barcelona' || player.name !== 'Neymar' || player.position !== 'CAM'
+    || player.generated || player.isYouth || player.age !== 22 + years
+    || (player.worldRosterKey && player.worldRosterKey !== NEYMAR_BARCELONA_ORIGIN)) return player;
+  const verified = Array.isArray(player.verifiedPositions) ? player.verifiedPositions : [];
+  return verified.includes('LW') ? player : { ...player, verifiedPositions: [...verified, 'LW'] };
+}
+
+function roles10(edition: Revision, club: string, years: number, p: CMPlayer | MarketPlayer | FreeAgent) {
+  return (hasFrance10(edition) ? promotedRoles10(club, years, p) : undefined)
+    ?? (hasToulouse10(edition) ? toulouseRoles10(club, years, p) : undefined)
+    ?? (hasSochaux10(edition) ? sochauxRoles10(club, years, p) : undefined)
+    ?? (hasGerman10(edition) ? germanRoles10(club, years, p) : undefined)
+    ?? (hasBari10(edition) ? bariRoles10(club, years, p) : undefined)
+    ?? (hasBologna10(edition) ? bolognaRoles10(club, years, p) : undefined)
+    ?? (hasTransfers10(edition) ? transferRoles10(club, years, p) : undefined)
+    ?? (hasUdinese10(edition) ? italianRoles10(club, years, p) : undefined)
+    ?? (hasSpain10(edition) ? spanishRoles10(club, years, p) : undefined)
+    ?? (hasSunderland10(edition) ? sunderlandRoles10(club, years, p) : undefined)
+    ?? (hasBlackpool10(edition) ? poolRoles10(club, years, p) : undefined)
+    ?? (hasCesena10(edition) ? cesenaRoles10(club, years, p) : undefined)
+    ?? bresciaRoles10(club, years, p) ?? additionalRoles10(club, years, p);
+}
+
+function septemberRoles05(edition: SeptemberRolesEdition, club: string, years: number, player: CMPlayer | MarketPlayer | FreeAgent) {
+  if (edition === FRANCE_2005) {
+    const roles = franceRoles05(club, years, player);
+    if (roles) return roles;
+  }
+  if (hasBundesliga05(edition)) {
+    const roles = bundesligaRoles05(club, years, player);
+    if (roles) return roles;
+  }
+  if (hasItaly05(edition)) {
+    const roles = italyRoles05(club, years, player);
+    if (roles) return roles;
+  }
+  if (hasSiena05(edition)) {
+    const roles = sienaRoles05(club, years, player);
+    if (roles) return roles;
+  }
+  if (hasMessina05(edition)) {
+    const roles = messinaRoles05(club, years, player);
+    if (roles) return roles;
+  }
+  if (hasBayer05(edition)) {
+    const roles = bayerRoles05(club, years, player);
+    if (roles) return roles;
+  }
+  if (hasEmpoli05(edition)) {
+    const roles = empoliRoles05(club, years, player);
+    if (roles) return roles;
+  }
+  if (hasAscoli05(edition)) {
+    const roles = ascoliRoles05(club, years, player);
+    if (roles) return roles;
+  }
+  if (hasRacing05(edition)) {
+    const roles = racingRoles05(club, years, player);
+    if (roles) return roles;
+  }
+  if (hasGetafe05(edition)) {
+    const roles = getafeRoles05(club, years, player);
+    if (roles) return roles;
+  }
+  if (hasWestHam05(edition)) {
+    const roles = westHamRoles05(club, years, player);
+    if (roles) return roles;
+  }
+  if (hasKaiserslautern05(edition)) {
+    const roles = kaiserslauternRoles05(club, years, player);
+    if (roles) return roles;
+  }
+  if (edition === ALAVES_2005 || hasTreviso05(edition)) {
+    const roles = (hasTreviso05(edition) && trevisoRoles05(club, years, player)) || alavesRoles05(club, years, player);
+    if (roles) return roles;
+  }
+  return nancyRoles05(club, years, player) ?? additionalRoles05(club, years, player);
+}
+
 function buildSquad(clubName: string, yearsOnNow = 0, eraId: string = 'now', career?: CareerState,
-  opening?: { loan: boolean; verifiedContracts: boolean; roster?: WorldRosterContext },
+  opening?: { loan: boolean; verifiedContracts: boolean; roster?: WorldRosterContext; historicalSquad?: ProjectedPlayer[]; revision?: Revision; academySeed?: number },
 ): CMPlayer[] {
   // Round 70: baked real rosters first (with real market values); the old
   // static pool only backs up clubs outside the bake. Round 72: cap the
@@ -8127,15 +10370,45 @@ function buildSquad(clubName: string, yearsOnNow = 0, eraId: string = 'now', car
   // in the current era gets exactly the squad it always got. Round 146: the
   // era picks the bake, so a 2010 save is handed the real 2010 squad.
   const modelOnly = !isHistoricEra(eraId) && usesGeneratedOpeningSquad(clubName);
-  const baked = modelOnly ? asianSquadRoster(clubName, yearsOnNow, career ? worldSeedOf(career) : undefined)
-    : withoutRetiredMessi(projectedRoster(clubName, yearsOnNow, eraId, career ? worldSeedOf(career) : undefined), clubName, career);
+  const baked = opening?.historicalSquad ?? additionalHistoricSquad(career, clubName, yearsOnNow) ?? (modelOnly
+    ? asianSquadRoster(clubName, yearsOnNow, career ? worldSeedOf(career) : undefined)
+    : withoutRetiredMessi(projectedRoster(clubName, yearsOnNow, eraId, career ? worldSeedOf(career) : undefined, squadRevision(career) ?? opening?.revision), clubName, career));
+  // Preserve the complete recorded opening group in its own edition only.
+  const revision = squadRevision(career) ?? opening?.revision;
+  const cap = yearsOnNow !== 0 ? 26
+    : hasBari10(revision) && clubName === 'Bari' ? bari10.length
+    : hasBologna10(revision) && clubName === 'Bologna' ? bologna10.length
+    : hasUdinese10(revision) && serieA10[clubName] ? serieA10[clubName].length
+    : hasSpain10(revision) && spain10[clubName] ? spain10[clubName].length
+    : clubName === 'Sunderland' && hasSunderland10(revision) ? sunderland10.length
+    : clubName === 'Blackpool' && hasBlackpool10(revision) ? blackpool10.length
+    : clubName === 'Cesena' && hasCesena10(revision) ? cesena10.length
+    : clubName === 'Brescia' && hasBrescia10(revision) ? brescia10.length
+    : clubName === 'AC Ajaccio' && revision === FRANCE_2005 ? ajaccio05.length
+    : clubName === 'Le Mans' && revision === FRANCE_2005 ? leMans05.length
+    : clubName === 'Hertha BSC' && hasBundesliga05(revision) ? 29
+    : clubName === 'Livorno' && hasItaly05(revision) ? 27
+    : clubName === 'Siena' && hasSiena05(revision) ? 27
+    : clubName === 'Ascoli' && hasAscoli05(revision) ? 29
+    : clubName === 'Treviso' && hasTreviso05(revision) ? 28
+    : clubName === 'West Ham' && hasWestHam05(revision) ? 30
+    : clubName === 'Kaiserslautern' && hasKaiserslautern05(revision) ? 27 : 26;
   const real = baked.length
-    ? baked.slice(0, 26).map(bakedToCMPlayer)
+    ? baked.slice(0, cap).map(row => withVerifiedBarcelonaPositions(bakedToCMPlayer(row), eraId, clubName, yearsOnNow))
     : getPool().filter(p => p.club === clubName).map(toCMPlayer);
   const ledger = career ? refreshWorldRoster(career) : opening?.roster;
   const year = CM_BASE_YEAR + yearsOnNow;
   let owned = ledger ? worldRosterClub(ledger, clubName, real)
     .filter(p => !p.openingReserve || p.openingReserve.calledUp && !reserveLoanAt(p, year)) : real;
+  const october = octoberPlayer(clubName, revision);
+  if (october && !yearsOnNow) {
+    const waiting = !career || (october === rajkovic15 ? rajkovicPending(career) : october === benYedder10
+      ? benYedderPending(career) && benYedderStatus(career) !== 'selected'
+      : loanDay05(career) < october.firstSquad);
+    if (waiting) owned = owned.filter(p => p.name !== october.name);
+    else owned = owned.map(p => p.name === october.name && !p.worldRosterKey
+      ? { ...p, contractYears: 2, wage: wageFor(p) } : p);
+  }
   if (career?.premierLeagueReserves === PL_OPENING_RESERVES_2026 && ledger) {
     for (const record of worldRosterView(ledger)?.records ?? []) {
       if (owned.length >= 30) break;
@@ -8146,7 +10419,21 @@ function buildSquad(clubName: string, yearsOnNow = 0, eraId: string = 'now', car
         loanOptionFee: loan.optionFee, loanBreakFee: loan.breakFee, contractYears: 1 });
     }
   }
+  for (const player of owned) {
+    const edition = squadRevision(career) ?? opening?.revision;
+    const roles = hasSeptemberRoles05(edition) ? septemberRoles05(edition, clubName, yearsOnNow, player)
+      : edition === CADIZ_2005 ? additionalRoles05(clubName, yearsOnNow, player)
+      : hasBrescia10(edition) ? roles10(edition, clubName, yearsOnNow, player)
+      : edition === DEFENCES_2010 ? additionalRoles10(clubName, yearsOnNow, player)
+      : hasBackLines15(edition) ? registrationRoles15(edition, clubName, yearsOnNow, player)
+      : additionalRoles20(edition, clubName, yearsOnNow, player);
+    if (roles) player.verifiedPositions = [...new Set([...(player.verifiedPositions ?? []), ...roles])];
+  }
   const araujo = OPENING_2026_ARAUJO_LOAN;
+  for (const { loan, record } of historicalRegistrations(ledger, squadRevision(career) ?? opening?.revision, yearsOnNow, clubName)) {
+    owned = owned.filter(p => p.worldRosterKey !== record.key);
+    if (clubName === loan.club && (loan !== aguilar05 || !pendingPermit05(ledger))) owned.push(borrowedPlayer(record.player, loan));
+  }
   if (opening?.verifiedContracts && (clubName === araujo.ownerClub || clubName === araujo.borrowerClub)) {
     const registration = career ? activeAraujoLoan(career, yearsOnNow) : araujoOpeningOwnership(opening.roster);
     if (registration) {
@@ -8156,14 +10443,27 @@ function buildSquad(clubName: string, yearsOnNow = 0, eraId: string = 'now', car
       });
     }
   }
+  const seed = career ? linkedAcademySeed(career, clubName) : opening?.academySeed;
+  const academy = academyClass(seed, clubName, yearsOnNow);
   if (opening?.loan && clubName === LJUBICIC_LOAN.parent) {
-    return ensureSquadCoverage(owned.filter(p => p.name !== LJUBICIC_LOAN.name));
+    return ensureSquadCoverage(owned.filter(p => p.name !== LJUBICIC_LOAN.name), academy);
   }
   if (opening?.loan && clubName === LJUBICIC_LOAN.borrower) {
     const row = openingLoanPlayer(career);
     if (row) owned.push({ ...bakedToCMPlayer(row), onLoan: true, loanFrom: LJUBICIC_LOAN.parent, contractYears: 1 });
   }
-  return ensureSquadCoverage(owned);
+  const openingNumbers = hasDarmstadt15(revision) && clubName === 'Darmstadt' ? darmstadtRows15
+    : revision === LAS_PALMAS_2015 && clubName === 'Las Palmas' ? lasPalmasRows15 : undefined;
+  if (openingNumbers && !yearsOnNow) {
+    for (const p of owned) {
+      if (p.shirtNumber !== undefined) continue;
+      const number = clubName === 'Darmstadt' && p.name === rajkovic15.name ? rajkovic15.shirt
+        : openingNumbers.find(r => r[2] === p.name && r[5] === p.age)?.[1];
+      if (number && !owned.some(a => a.shirtNumber === number)) p.shirtNumber = number;
+    }
+  }
+  if (career?.loanExtensions) owned = extendedSquad(refreshWorldRoster(career), clubName, owned);
+  return ensureSquadCoverage(owned, academy);
 }
 
 /* ================================================================== */
@@ -8194,9 +10494,13 @@ export function isAvailable(p: CMPlayer): boolean {
 export type { FitGrade };
 export { FIT_PENALTY };
 
-/** Every position he can call his own: the one he plays plus any he has learned. */
+/** The player's primary, verified and learned positions. */
 export function heldPositions(p: CMPlayer): Position[] {
-  return [p.position, ...(p.secondaryPositions ?? [])];
+  const held = [p.position, ...(p.secondaryPositions ?? [])];
+  const verified = Array.isArray(p.verifiedPositions) ? p.verifiedPositions
+    : p.worldRosterKey === NEYMAR_BARCELONA_ORIGIN ? ['LW'] as const : [];
+  for (const position of verified) if (!held.includes(position)) held.push(position);
+  return held;
 }
 
 export function fitGrade(p: CMPlayer, slot: FormationSlot): FitGrade {
@@ -8241,7 +10545,7 @@ export function xiFitReport(career: CareerState): XiFitReport {
   ps.forEach((p, i) => {
     if (!p) return;
     n += 1;
-    sum += p.rating;
+    sum += matchOvr(p);
     pen += fitPenalty(p, formation.slots[i] ?? null);
   });
   if (!n) return { rating: 0, raw: 0, penalty: 0, grades };
@@ -8265,7 +10569,7 @@ export type Duty =
   | 'boxToBox' | 'playmaker'
   | 'creator' | 'shadowStriker'
   | 'winger' | 'insideForward'
-  | 'poacher' | 'targetMan' | 'falseNine';
+  | 'poacher' | 'targetMan' | 'falseNine' | 'primaryFinisher';
 
 export type DutyLine = 'keeper' | 'centreBack' | 'fullBack' | 'holdingMid' | 'centralMid' | 'attackingMid' | 'wide' | 'striker';
 
@@ -8275,9 +10579,9 @@ export const DUTIES_BY_LINE: Record<DutyLine, Duty[]> = {
   fullBack: ['attackingFullBack', 'holdingFullBack'],
   holdingMid: ['anchor', 'deepPlaymaker'],
   centralMid: ['boxToBox', 'playmaker'],
-  attackingMid: ['creator', 'shadowStriker'],
-  wide: ['winger', 'insideForward'],
-  striker: ['poacher', 'targetMan', 'falseNine'],
+  attackingMid: ['creator', 'shadowStriker', 'primaryFinisher'],
+  wide: ['winger', 'insideForward', 'primaryFinisher'],
+  striker: ['poacher', 'targetMan', 'falseNine', 'primaryFinisher'],
 };
 
 
@@ -8307,15 +10611,16 @@ export const DUTY_EFFECT: Record<Duty, { atk: number; def: number }> = {
   poacher: { atk: 0.02, def: 0.01 },
   targetMan: { atk: 0.015, def: 0 },
   falseNine: { atk: 0.02, def: -0.005 },
+  primaryFinisher: { atk: 0, def: 0.025 },
 };
 export const DUTY_BOOST_CAP = 0.12;
 
 /** Who gets on the end of things: multiplies the scorer weight of a man on that duty. */
 export const DUTY_SCORING: Partial<Record<Duty, number>> = {
-  poacher: 1.4, insideForward: 1.25, shadowStriker: 1.2, falseNine: 1.1, targetMan: 0.9,
+  primaryFinisher: 1.85, poacher: 1.4, insideForward: 1.25, shadowStriker: 1.2, falseNine: 1.1, targetMan: 0.9,
 };
 /** And who lays them on: multiplies the assist weight. */
-export const DUTY_ASSISTING: Partial<Record<Duty, number>> = { targetMan: 1.3 };
+export const DUTY_ASSISTING: Partial<Record<Duty, number>> = { targetMan: 1.3, primaryFinisher: 0.75 };
 
 export const dutyScoringMult = (d: Duty | null | undefined): number => (d ? DUTY_SCORING[d] ?? 1 : 1);
 export const dutyAssistMult = (d: Duty | null | undefined): number => (d ? DUTY_ASSISTING[d] ?? 1 : 1);
@@ -8473,6 +10778,53 @@ function compareFullbackFit(a: CMPlayer, b: CMPlayer, slot: FormationSlot): numb
 }
 
 let legacyFullbackSelection = false;
+let legacyKeeperSelection = false;
+let weeklyGroupReplay = false;
+
+/** Replay the opening groups recorded before recovery followed the fixture
+ * calendar and before match form affected selection. Only an explicit
+ * synchronous replay uses these rules. Loading an old game never opts in. */
+export function withWeeklyGroupRules<T>(play: () => T): T {
+  const previous = weeklyGroupReplay;
+  weeklyGroupReplay = true;
+  try {
+    return withLegacyKeeperSelection(play);
+  } finally {
+    weeklyGroupReplay = previous;
+  }
+}
+
+/** Between the fullback and keeper changes, only fullbacks reserved
+ * later assignments. Use those rules for one synchronous archived replay. */
+export function withLegacyKeeperSelection<T>(fn: () => T): T {
+  const previous = legacyKeeperSelection;
+  legacyKeeperSelection = true;
+  try {
+    return fn();
+  } finally {
+    legacyKeeperSelection = previous;
+  }
+}
+
+// When a keeper is unavailable, crossing the goalkeeper boundary must
+// never be decided by overall rating alone. Prefer defensive cover in an
+// emergency and keep the more valuable outfield players in their own roles.
+function keeperCoverTier(player: CMPlayer): number {
+  const positions = heldPositions(player);
+  if (positions.includes('GK')) return 0;
+  if (positions.includes('CB')) return 1;
+  if (positions.some(pos => ['LB', 'RB', 'LWB', 'RWB', 'CDM'].includes(pos))) return 2;
+  if (positions.includes('CM')) return 3;
+  return 4;
+}
+
+function compareCover(a: CMPlayer, b: CMPlayer, slot: FormationSlot): number {
+  if (legacyFullbackSelection || legacyKeeperSelection) return 0;
+  if (slot.allowed.includes('GK')) return keeperCoverTier(a) - keeperCoverTier(b);
+  const keeperDifference = Number(a.position === 'GK') - Number(b.position === 'GK');
+  if (keeperDifference || slot.label !== 'CB') return keeperDifference;
+  return keeperCoverTier(a) - keeperCoverTier(b);
+}
 
 /** Apply the old selection policy during one synchronous replay. */
 export function withLegacyFullbackSelection<T>(fn: () => T): T {
@@ -8489,7 +10841,7 @@ export function autoPickXI(squad: CMPlayer[], formation: Formation, fresh = fals
   const used = new Set<string>();
   const xi: (string | null)[] = [];
   const order = (a: CMPlayer, b: CMPlayer) =>
-    (fresh ? Number(b.fitness >= MATCH_READY_FITNESS) - Number(a.fitness >= MATCH_READY_FITNESS) : 0) || b.rating - a.rating;
+    (fresh ? Number(b.fitness >= MATCH_READY_FITNESS) - Number(a.fitness >= MATCH_READY_FITNESS) : 0) || matchOvr(b) - matchOvr(a);
   for (const slot of formation.slots) {
     /* Round 505: a position he has retrained into is his too. */
     const fits = squad
@@ -8500,7 +10852,7 @@ export function autoPickXI(squad: CMPlayer[], formation: Formation, fresh = fals
     if (!chosen) {
       const any = squad
         .filter(p => isAvailable(p) && !used.has(p.id))
-        .sort(order);
+        .sort((a, b) => compareCover(a, b, slot) || order(a, b));
       chosen = any[0] ?? null;
     }
     if (chosen) {
@@ -8511,6 +10863,68 @@ export function autoPickXI(squad: CMPlayer[], formation: Formation, fresh = fals
     }
   }
   return xi;
+}
+
+/** Reconsider early assignments on the two manual lineup buttons.
+ * Preserve a fitting XI and the simulation's emergency cover when there
+ * is no complete assignment in the players' own positions.
+ */
+export function pickTacticsXI(squad: CMPlayer[], formation: Formation, fresh = false): (string | null)[] {
+  const original = autoPickXI(squad, formation, fresh);
+  if (original.includes(null)) return original;
+  const fitted = fitStartingSlots(squad, formation, fresh, original);
+  return fitted.includes(null) ? original : fitted;
+}
+
+/** For an unfinished squad, leave gaps instead of putting a spare outfield player in goal. */
+export function fitStartingSlots(squad: CMPlayer[], formation: Formation, fresh = false,
+  original = autoPickXI(squad, formation, fresh)): (string | null)[] {
+  const { slots } = formation;
+  const choices = squad.filter(isAvailable).map(player => {
+    const held = heldPositions(player);
+    const fits = slots.flatMap((slot, i) => held.some(pos => slot.allowed.includes(pos)) ? [i] : []);
+    const previous = original.indexOf(player.id);
+    const priority = (i: number) => {
+      if (previous === i) return 0;
+      if (held.some(pos => pos === slots[i].label)) return 1;
+      return 2;
+    };
+    fits.sort((a, b) => priority(a) - priority(b));
+    return { player, fits, retained: fits.includes(previous) };
+  });
+  if (choices.filter(c => c.retained).length === slots.length) return original;
+
+  // Place ready players first for Fresh XI. Keep existing fits (including
+  // specialist fullbacks) before calling on reserves in match OVR order.
+  choices.sort((a, b) =>
+    (fresh ? Number(b.player.fitness >= MATCH_READY_FITNESS) - Number(a.player.fitness >= MATCH_READY_FITNESS) : 0)
+    || Number(b.retained) - Number(a.retained) || matchOvr(b.player) - matchOvr(a.player));
+
+  // Move an earlier pick only when the chain reaches a free slot.
+  type Candidate = typeof choices[number];
+  const picked: (Candidate | undefined)[] = Array(slots.length);
+  function place(candidate: Candidate, seen: Set<number>): boolean {
+    const free = candidate.fits.find(i => !picked[i]);
+    if (free !== undefined) {
+      picked[free] = candidate;
+      return true;
+    }
+    for (const i of candidate.fits) {
+      if (seen.has(i)) continue;
+      seen.add(i);
+      if (place(picked[i]!, seen)) {
+        picked[i] = candidate;
+        return true;
+      }
+    }
+    return false;
+  }
+  let count = 0;
+  for (const candidate of choices) {
+    if (!place(candidate, new Set())) continue;
+    if (++count === slots.length) return picked.map(c => c!.player.id);
+  }
+  return Array.from(picked, candidate => candidate?.player.id ?? null);
 }
 
 export function resolveXI(career: CareerState): (CMPlayer | null)[] {
@@ -8707,11 +11121,66 @@ export function tableSortContext(state: Pick<CareerState, 'pairResults'>, league
 
 /** My own league's table, in my league's order. */
 export function sortedLeagueTable(state: CareerState): TableRow[] {
-  return sortedTable(state.table, tableSortContext(state, careerLeagueOf(state).id));
+  const id = careerLeagueOf(state).id;
+  return sortedWorldTable(state, id, state.table);
 }
 
 /** A world league's table, in that league's order. */
-export function sortedWorldTable(state: Pick<CareerState, 'pairResults'>, leagueId: string, rows: TableRow[]): TableRow[] {
+export function sortedWorldTable(state: Pick<CareerState, 'italianSurvival' | 'expandedItalianPlayoffs' | 'pairResults' | 'historicalEnglishPyramid' | 'historicalEfl' | 'historicalGermanPyramid' | 'historicalSpanishTable' | 'historicalFrenchCalendar' | 'historicalFrenchPyramid' | 'historicalFrenchPlayoffs' | 'startYear' | 'worldSeed'> & Partial<Pick<CareerState, 'season' | 'week' | 'calendar' | 'eflSummer'>>,
+  leagueId: string, rows: TableRow[]): TableRow[] {
+  // At a dead heat use the same drawing of lots here and at rollover.
+  // Preserve the original row objects, including any financial ruling.
+  if (state.expandedItalianPlayoffs && italianLeague(leagueId) && (state.season ?? 0) >= (state.italianSurvival ? 2 : 4)
+    && state.worldSeed !== undefined && rows.every(r => r.w + r.l + r.d === 2 * (rows.length - 1))) {
+    const order = leagueId === italianA ? italianTopOrder : italianSerieBOrder;
+    const ranked = order({ clubs: rows.map(t => t.club), table: rows, season: state.season,
+      results: state.pairResults?.[leagueId] ?? {} }, state.worldSeed);
+    if (ranked) {
+      const original = new Map(rows.map(t => [t.club, t]));
+      return ranked.map(t => original.get(t.club)!);
+    }
+  }
+  if (state.historicalEnglishPyramid === 1 && state.startYear && englishLeague(leagueId)) {
+    const lower = leagueId === 'championship' + state.startYear;
+    const season = state.season ?? 1;
+    if (state.historicalEfl && leagueId === conferenceId && season >= 2) {
+      const table = nationalPoints(rows, season, championshipDay(state));
+      return conferenceOrder({ clubs: table.map(t => t.club), table,
+        results: state.pairResults?.[leagueId] ?? {}, season }, state.worldSeed ?? 0).rows;
+    }
+    const tier = leagueId === 'leagueOne2020' ? 3 : leagueId === 'leagueTwo2020' ? 4 : lower ? 2 : 1;
+    if (lower) rows = championshipPoints(rows, state.startYear, season, championshipDay(state), state.eflSummer);
+    else if (state.historicalEfl && state.startYear === 2020 && season >= 4)
+      rows = englishPoints(rows, tier, season, championshipDay(state), state.eflSummer);
+    if (state.worldSeed !== undefined && rows.every(r => r.w + r.d + r.l === 2 * (rows.length - 1))) {
+      const year = state.startYear + season - 1;
+      const cuts = tier !== 1 && state.historicalEfl ? eflBoundaries(tier, year) : undefined;
+      return englishOrder(rows, state.pairResults?.[leagueId] ?? {}, year, tier > 1, state.worldSeed, cuts).table;
+    }
+  }
+  if (state.historicalGermanPyramid === 1 && state.startYear &&
+    (leagueId === 'bundesliga' + state.startYear || leagueId === 'zweite' + state.startYear)) {
+    const year = state.startYear + (state.season ?? 1) - 1;
+    const top = leagueId.startsWith('bundesliga');
+    const playoff = historicGermanRules(year).playoff;
+    const finish = rows.length === 18 && rows.every(r => r.w + r.d + r.l === 34);
+    return germanTableOrder(rows, state.pairResults?.[leagueId] ?? {}, finish ? {
+      key: (top ? 'top|' : 'second|') + year + '|' + state.worldSeed,
+      boundaries: top ? (playoff ? [15, 16] : [15]) : playoff ? [2, 3] : [3],
+    } : undefined).table;
+  }
+  if (frenchDivision(state, leagueId) === 3) return nationalOrder(rows);
+  if (frenchDivision(state, leagueId) || frenchMeetingsSeason(state, leagueId)) {
+    const final = frenchMeetingStandings(rows, state.pairResults?.[leagueId] ?? {});
+    if (final) return final;
+  }
+  if (isShortFrenchSeason(state, leagueId)) {
+    const final = shortFrenchStandings(rows, state.pairResults?.[leagueId] ?? {});
+    if (final) return final;
+  }
+  if (state.historicalSpanishTable === 1 && state.startYear && leagueId === 'laliga' + state.startYear) {
+    return spanishTable(rows, state.pairResults?.[leagueId] ?? {});
+  }
   return sortedTable(rows, tableSortContext(state, leagueId));
 }
 
@@ -8765,7 +11234,17 @@ export function tiebreakFootnote(rule: TiebreakRule, rows: TableRow[], pairs?: R
  * world.
  */
 function notePair(state: CareerState, leagueId: string, home: string, away: string, hg: number, ag: number): void {
-  if (!LEAGUE_TIEBREAKS[leagueId]) return;
+  // Preserve all scored fixtures when the job changes, including divisions
+  // without a head-to-head rule (for example Serie A in 2005).
+  const archivedHome = state.historicalSpanishCalendar === 1 || state.historicalItalianCalendar === 1;
+  const restoredField = archivedHome && state.world?.[leagueId]?.fixtureClubs;
+  const homeField = (state.historicalSpanishWorld === 1 || state.historicalItalianWorld === 1)
+    && state.leagueClubs.includes(home) && state.leagueClubs.includes(away);
+  const italianField = (state.historicalItalianWorld === 1 || state.historicalItalianCalendar === 1) && leagueId === 'seriea' + state.startYear;
+  if (!italianField && !restoredField && !homeField && !LEAGUE_TIEBREAKS[leagueId] && !isShortFrenchSeason(state, leagueId) && !frenchMeetingsSeason(state, leagueId)
+    && !(state.historicalEnglishPyramid === 1 && englishLeague(leagueId))
+    && !frenchDivision(state, leagueId) && !(state.historicalGermanPyramid === 1
+    && (leagueId === 'bundesliga' + state.startYear || leagueId === 'zweite' + state.startYear))) return;
   /* Round 890: this used to call ensurePairLedger, which re-reads every pair
      already stored, once for every league result in the world. A season books
      about four and a half thousand of them, so the check alone was 60 percent
@@ -8846,7 +11325,7 @@ function askingPrice(value: number, age: number): number {
  * between a 60 and a 70, which is exactly how a real wage bill gets away
  * from a club.
  */
-export function wageFor(p: CMPlayer): number {
+export function wageFor(p: Pick<CMPlayer, 'value' | 'rating' | 'age' | 'isYouth' | 'academyGrad' | 'name'>): number {
   /* Round 640 review: a youth pad's wage is priced off the curve, exactly as
      it was before Round 632 gave him a stored value. That value is what he
      sells for, not what he earns, and reading it here made a pad who develops
@@ -8907,6 +11386,8 @@ export interface FreeAgent {
   /** Round 1597: let go by the summer trim (a squad over the limit), not by my own release, so releasedByYou does
       not bar him: after his season away he may sign for me again like any man whose deal ran out with me. */
   trimmed?: true;
+  /** A simulated mutual release. Never a claim about a published expiry. */
+  rivalExit?: { club: string; ahead: number };
 }
 
 export interface SeveranceRow {
@@ -9012,7 +11493,7 @@ export function youthPadValue(rating: number, age: number): number {
 
 /** Round 632: a man makeYouth made, still flagged as a pad or re-signed after
     his deal ran out (the suffix stays with him). Never an academy graduate. */
-function isPaddingKid(p: CMPlayer): boolean {
+function isPaddingKid(p: Pick<CMPlayer, 'isYouth' | 'academyGrad' | 'name'>): boolean {
   return !p.academyGrad && (p.isYouth === true || (p.name ?? '').endsWith(YOUTH_PAD_SUFFIX));
 }
 
@@ -9091,7 +11572,7 @@ export function topUpFreeAgents(state: CareerState): void {
     ...(state.releasedNames ?? []),
     ...(state.academy?.prospects ?? []).map(pr => pr.name),
     ...(state.loanedOut ?? []).map(l => l.player.name),
-    ...marketBase(yearsOn(state), state.eraId, worldSeedOf(state)).map(m => m.name),
+    ...marketBase(yearsOn(state), state.eraId, worldSeedOf(state), squadRevision(state)).map(m => m.name),
   ]);
   const out = [...pool];
   for (let k = 0; have < FREE_AGENT_POOL_TARGET && k < FREE_AGENT_POOL_TARGET * 3; k++) {
@@ -9142,7 +11623,7 @@ export function seedRealFreeAgents(state: CareerState): void {
   const taken = new Set<string>([
     ...state.squad.map(p => p.name),
     ...pool.map(f => f.name),
-    ...marketBase(yearsOn(state), state.eraId, worldSeedOf(state)).map(m => m.name),
+    ...marketBase(yearsOn(state), state.eraId, worldSeedOf(state), squadRevision(state)).map(m => m.name),
   ]);
   const real: FreeAgent[] = CM_REAL_FREE_AGENTS
     .filter(r => !taken.has(r.name))
@@ -9407,7 +11888,7 @@ export function severanceBill(career: CareerState): number {
  * above for why that is not optional.
  */
 export function wageBill(career: CareerState): number {
-  return career.squad.reduce((s, p) => s + (p.wage ?? wageFor(p)), 0) + severanceBill(career);
+  return career.squad.reduce((s, p) => s + (p.wage ?? wageFor(p)), 0) + severanceBill(career) + loanWageAdjustment(career);
 }
 
 /** A settlement is a negotiated discount on the remainder, not a gift. */
@@ -9550,10 +12031,60 @@ function freeAgentRecord(career: CareerState, fa: FreeAgent, playerId?: string):
     && (playerId === undefined || record.player.id === playerId));
   return matches.length === 1 ? matches[0] : null;
 }
-/** Is this man interested in signing for you? A strong free agent will refuse a weak club. */
+// The offer and completed signing must show the same positions, including
+// saved retraining and older releases without a position list.
+function releasedRoles(career: CareerState, fa: FreeAgent, record: ReturnType<typeof freeAgentRecord>) {
+  if (!record || record.owner !== null || record.status !== 'released' || fa.generated || madeUp(record.player)) return;
+  const origin = isLoanEdition(career.roster2020) ? record.origin : undefined;
+  const roles = historicalSigningRoles(career, record.origin.club, { ...fa, worldRosterKey: record.key }, origin);
+  if (roles?.length) return [...new Set([...(record.player.verifiedPositions ?? []), ...roles])];
+}
+
+export function freeAgentPositions(career: CareerState, fa: FreeAgent): Position[] {
+  const record = freeAgentRecord(career, fa);
+  if (!record || record.status !== 'released' || record.owner !== null) return [fa.position];
+  const roles = releasedRoles(career, fa, record);
+  return heldPositions(roles ? { ...record.player, verifiedPositions: roles } : record.player);
+}
+
+// Judge last season at this club, not the current table after one game or
+// the manager's honours at a previous club. A promotion changes the league.
+function lastFreeAgentSeason(career: CareerState) {
+  return career.history?.find(row => row.season === career.season - 1 && row.club === career.clubName
+    && (!row.leagueId || row.leagueId === careerLeagueOf(career).id));
+}
+
+export function defendingLeagueChampion(career: CareerState): boolean {
+  const last = lastFreeAgentSeason(career);
+  return last?.position === 1 && !!last.trophies?.includes(LEAGUE_TITLE_NAME);
+}
+
+// The simulated club strength follows a projected squad. After a season
+// at the club, also credit the team the manager has actually built.
+function freeAgentRecruitingLevel(career: CareerState): number {
+  const base = freeAgentClubLevel(career);
+  return lastFreeAgentSeason(career) ? Math.max(base, squadXIAvg(career.squad)) : base;
+}
+
 export function freeAgentInterest(career: CareerState, fa: FreeAgent): boolean {
-  const mine = freeAgentClubLevel(career);
-  /* Round 619: BELOW the club's level, not above it.
+  return willingFreeAgent(career, fa);
+}
+
+function willingFreeAgent(career: CareerState, fa: FreeAgent, known?: ReturnType<typeof freeAgentRecord>): boolean {
+  if (defendingLeagueChampion(career)) {
+    // An outsider is still cover. The champions can attract cover up to
+    // their eleventh player even when the projected club level is stale.
+    if (!fa.fromMyClub) return fa.rating <= eleventhBestRating(career.squad);
+    // A verified expiry from the title season is a paid return. The
+    // renewal wage and fee floors in freeAgentTerms still apply.
+    if (fa.reason === 'expired' && !fa.trimmed && !fa.rivalExit && fa.since === career.season) {
+      const record = known === undefined ? freeAgentRecord(career, fa) : known;
+      if (record?.status === 'released' && record.owner === null && record.player.contractYears === 0) return true;
+    }
+  }
+  const mine = freeAgentRecruitingLevel(career);
+  /* Standard offer (outside the title defence exceptions above).
+     Round 619: BELOW the club's level, not above it.
      The first rule was rating <= mine + 4, and mine is an XI average, so at
      every club measured (Everton 82.2, Brentford 85.5, Arsenal 88.5, Napoli
      82.6) one hundred percent of that club's own seniors cleared it, including
@@ -9576,6 +12107,16 @@ export function freeAgentInterest(career: CareerState, fa: FreeAgent): boolean {
      Applied to everyone it refused 21 of the 33 ex-players the level rule
      lets back in season three (27 clubs, contracts left to run out). */
   return fa.rating <= mine - 6 && (fa.fromMyClub === true || fa.rating <= eleventhBestRating(career.squad));
+}
+
+/** Explain a notInterested decision with the same two limits used above. */
+export function freeAgentRefusal(career: CareerState, fa: FreeAgent) {
+  const cover = eleventhBestRating(career.squad);
+  const level = Math.floor(freeAgentRecruitingLevel(career) - 6);
+  if (!fa.fromMyClub && (defendingLeagueChampion(career) || cover < level)) {
+    return { face: 'Above cover limit', title: `You can sign free agents from other clubs up to ${cover} OVR, the rating of your 11th-best player.` };
+  }
+  return { face: 'Wants a stronger club', title: `Too good to sign at your current level. Your limit is ${level} OVR.` };
 }
 
 /** Round 1033: the rating a man must beat to get into the best eleven,
@@ -9614,7 +12155,7 @@ export function eleventhBestRating(squad: CMPlayer[]): number {
  */
 export const FREE_AGENT_MIN_FEE = 0.5;
 
-export function freeAgentTerms(fa: FreeAgent, career?: CareerState): { wage: number; years: number; fee: number } {
+export function freeAgentTerms(fa: FreeAgent, career?: CareerState, selectedYears?: number): { wage: number; years: number; fee: number } {
   const leverage = fa.age <= 23 ? 1.15 : fa.age <= 29 ? 1.3 : 0.95;
   const returning = career && fa.reason === 'expired' && fa.fromMyClub ? freeAgentRecord(career, fa) : null;
   const renewal = returning?.status === 'released' && returning.owner === null ? renewalTerms(returning.player) : null;
@@ -9622,12 +12163,12 @@ export function freeAgentTerms(fa: FreeAgent, career?: CareerState): { wage: num
   /* Round 640 review: with his name, so a youth pad in the pool asks the wage
      he asked before Round 632 (wageFor prices a pad off the curve). */
   const wage = Math.max(fa.wage ?? Math.max(1, Math.round(wageFor({ name: fa.name, rating: fa.rating, age: fa.age, value: fa.value, isYouth: false } as CMPlayer) * leverage)), renewal?.wage ?? 0);
-  const years = fa.age >= 31 ? 2 : 3;
+  const years = selectedYears ?? (fa.age >= 31 ? 2 : 3);
   /* Round 1033: a real man with no club knows what he is worth, so he never
      signs on for less than his value. Without this he was a free asset: over
      ten clubs and two seeds, signing every real free agent and selling him on
      made 0.16m and 0.22m a sale (a man worth 1.5m came for 0.5m). */
-  const floor = fa.reason === 'unattached' && !fa.generated ? Math.max(FREE_AGENT_MIN_FEE, fa.value ?? 0) : FREE_AGENT_MIN_FEE;
+  const floor = (fa.reason === 'unattached' && !fa.generated) || fa.rivalExit ? Math.max(FREE_AGENT_MIN_FEE, fa.value ?? 0) : FREE_AGENT_MIN_FEE;
   const fee = Math.max(floor, Math.round(wage * years * 0.045 * 10) / 10, renewal?.fee ?? 0);
   return { wage, years, fee };
 }
@@ -9661,10 +12202,15 @@ export function releasedByYou(fa: FreeAgent): boolean {
 }
 
 /** Why a free agent signing would be refused. The card shows the same reason the engine uses. */
-export type FreeAgentBlock = 'notInPool' | 'inSquad' | 'releasedByYou' | 'justLeft' | 'notInterested' | 'squadFull' | 'foreignLimit' | 'overCap' | 'cantAfford';
+export type FreeAgentBlock = 'notInPool' | 'inSquad' | 'releasedByYou' | 'justLeft' | 'notInterested' | 'squadFull' | 'foreignLimit' | 'overCap' | 'cantAfford' | 'invalidTerm';
 
 /** Round 619 review: the one place that decides whether a free agent signs. Null means he does. */
-export function freeAgentBlock(career: CareerState, fa: FreeAgent): FreeAgentBlock | null {
+export function freeAgentBlock(career: CareerState, fa: FreeAgent, selectedYears?: number): FreeAgentBlock | null {
+  return signingBlockForAgent(career, fa, selectedYears);
+}
+
+function signingBlockForAgent(career: CareerState, fa: FreeAgent, selectedYears?: number, agreedKey?: string): FreeAgentBlock | null {
+  if (selectedYears !== undefined && !negotiableLengths(fa.age).includes(selectedYears)) return 'invalidTerm';
   if (!(career.freeAgents ?? []).some(x => x.name === fa.name)) return 'notInPool';
   if (career.squad.some(p => p.name === fa.name)) return 'inSquad';
   if (releasedByYou(fa) || releasedByYouNames(career).has(fa.name)) return 'releasedByYou';
@@ -9680,13 +12226,73 @@ export function freeAgentBlock(career: CareerState, fa: FreeAgent): FreeAgentBlo
   const expiredOpeningDeal = fa.reason === 'expired' && fa.fromMyClub === true && fa.since === 2 && !fa.generated
     && is2015Messi(career.eraId, fa.name) && career.clubName === 'Barcelona'
     && canonical?.origin.club === career.clubName && canonical.origin.since === 0;
-  if (!expiredOpeningDeal && !freeAgentInterest(career, fa)) return 'notInterested';
-  if (career.squad.length >= 30) return 'squadFull';
+  const agreedReturn = agreedKey !== undefined && canonical?.key === agreedKey && canonical.player.contractYears === 0;
+  if (!expiredOpeningDeal && !agreedReturn && !willingFreeAgent(career, fa, canonical)) return 'notInterested';
+  if (squadPlacesUsed(career) >= 30) return 'squadFull';
   const bill = wageBill(career);
-  const terms = freeAgentTerms(fa, career);
+  const terms = freeAgentTerms(fa, career, selectedYears);
   if (bill + terms.wage > wageCapOf(career, bill)) return 'overCap';
   if (terms.fee > career.budget) return 'cantAfford';
   return null;
+}
+
+// Refresh the actual pool record on commit. A stale quote cannot authorize a
+// different price, club, season or player. Next season's space and finances
+// can change, so those checks are deferred until the offer is answered.
+export function offerSummerStart(c: CareerState, quote: SummerOffer): CareerState | null {
+  if (!quote || quote.club !== c.clubName || quote.season !== c.season) return null;
+  const original = offerTarget(c, quote);
+  if (!original || !eligibleForSummer(c, original)) return null;
+  const f = poolRatingPreview(c, original, worldRatingProgress(c));
+  const block = freeAgentBlock(c, f, quote.years);
+  if (block && block !== 'squadFull' && block !== 'overCap' && block !== 'cantAfford') return null;
+  const terms = freeAgentTerms(f, c, quote.years);
+  if (terms.wage !== quote.wage || terms.fee !== quote.fee || terms.years !== quote.years) return null;
+  const next = { ...c, summerOffer: { club: c.clubName, season: c.season, name: f.name,
+    identity: offerIdentity(c.season, f), ...terms, ...(quote.extra !== undefined && { extra: quote.extra }) } };
+  return currentSummerOffer(next) ? next : null;
+}
+
+const summerRefusal: Record<FreeAgentBlock, string> = {
+  notInPool: 'He’s no longer available.', inSquad: 'He’s already here.',
+  releasedByYou: 'You let him go.', justLeft: 'He just left the club.',
+  notInterested: 'He turned down the move.', squadFull: 'There’s no squad spot.',
+  foreignLimit: 'There’s no foreign player spot.', overCap: 'His wages won’t fit.',
+  cantAfford: 'The bonus is over budget.', invalidTerm: 'He wants a different contract length.',
+};
+
+// A champion's own verified player agreed to discuss a paid return while
+// eligible. Resolve that before the year changes his release cohort. No
+// interest carries for outsiders, a different owner or a fresh approach.
+function summerReturnKey(career: CareerState, offer: SummerOffer) {
+  const f = offerTarget(career, offer);
+  if (!f?.worldRosterKey || !f.fromMyClub || f.reason !== 'expired' || f.trimmed || f.rivalExit
+    || f.since !== career.season || !defendingLeagueChampion(career)) return;
+  const record = freeAgentRecord(career, f);
+  if (record?.status === 'released' && record.owner === null && record.player.contractYears === 0) return record.key;
+}
+
+function answerSummerOffer(state: CareerState, offer: SummerOffer, agreedKey?: string): CareerState {
+  const next = { ...state };
+  delete next.summerOffer;
+  const close = (reason: string) => {
+    next.aiHeadlines = [`Summer offer for ${offer.name} fell through. ${reason}`, ...state.aiHeadlines].slice(0, 8);
+    return next;
+  };
+  if (state.clubName !== offer.club || state.season !== offer.season + 1) return close('You changed clubs.');
+  const target = offerTarget(next, offer);
+  if (!target) return close('He’s no longer available.');
+  const f = poolRatingPreview(next, target, worldRatingProgress(next));
+  const block = signingBlockForAgent(next, f, offer.years, agreedKey);
+  if (block) return close(summerRefusal[block]);
+  const terms = freeAgentTerms(f, next, offer.years);
+  const limits = offerLimits(offer);
+  if (terms.wage > limits.wage || terms.fee > limits.fee) return close('He wants more than you offered.');
+  const signed = registerFreeAgent(next, f, terms);
+  pushNews(signed, { name: f.name, from: 'a free transfer', to: signed.clubName, fee: 0 });
+  signed.aiHeadlines = [`${f.name} accepted your summer offer. ${terms.years} years at ${terms.wage}k a week, ${moneyIn(signed)(terms.fee)} to sign.`,
+    ...signed.aiHeadlines].slice(0, 8);
+  return signed;
 }
 
 /**
@@ -9699,13 +12305,20 @@ export function freeAgentBlock(career: CareerState, fa: FreeAgent): FreeAgentBlo
  * freeAgentBlock: the pool actually containing him, the re-sign rules, his
  * own interest, the squad size, the wage cap and the signing on fee.
  */
-export function signFreeAgent(career: CareerState, name: string): CareerState | null {
+export function signFreeAgent(career: CareerState, name: string, selectedYears?: number): CareerState | null {
   ensureFreeAgents(career);
   const pool = career.freeAgents ?? [];
   const original = pool.find(x => x.name === name);
   const fa = original && poolRatingPreview(career, original, worldRatingProgress(career));
-  if (!fa || freeAgentBlock(career, fa)) return null;
-  const { wage, years, fee } = freeAgentTerms(fa, career);
+  if (!fa || freeAgentBlock(career, fa, selectedYears)) return null;
+  return registerFreeAgent(career, fa, freeAgentTerms(fa, career, selectedYears));
+}
+
+// Both start dates pass the same registration, wage and bonus checks first.
+function registerFreeAgent(career: CareerState, fa: FreeAgent, terms: ReturnType<typeof freeAgentTerms>): CareerState {
+  const pool = career.freeAgents ?? [];
+  const { name } = fa;
+  const { wage, years, fee } = terms;
   const canonical = freeAgentRecord(career, fa);
   const restored = canonical?.status === 'released' && canonical.owner === null ? plainCopy(canonical.player) : null;
   if (restored) {
@@ -9737,15 +12350,18 @@ export function signFreeAgent(career: CareerState, name: string): CareerState | 
     name: fa.name, position: fa.position, rating: fa.rating, age: fa.age,
     fitness: 100, morale: 70, injuryWeeks: 0, suspendedMatches: 0,
     isYouth: false, seasonGoals: 0, seasonAssists: 0,
+    ...premierArrival(career),
     value: fa.value, generated: restored ? madeUp(restored) : fa.generated, ...(fa.nation ? { nation: fa.nation } : {}),
     contractYears: years,
     wage,
   };
+  const roles = releasedRoles(career, fa, canonical);
+  if (roles) player.verifiedPositions = roles;
   /* Round 640 review: a founder signed back still sells at his ratio. */
   if (fa.founderSaleRatio !== undefined) player.founderSaleRatio = fa.founderSaleRatio;
   const state: CareerState = {
     ...career,
-    budget: Math.round((career.budget - fee) * 10) / 10,
+    budget: afterTransferCost(career, fee),
     squad: [...career.squad, player],
     freeAgents: pool.filter(x => x.name !== fa.name),
     /* No transfer fee, and the signing on fee goes in bonus, the Round 507
@@ -9753,6 +12369,7 @@ export function signFreeAgent(career: CareerState, name: string): CareerState | 
        transfer fee. */
     seasonSignings: [...career.seasonSignings, { dir: 'in', name: fa.name, fee: 0, bonus: fee }],
   };
+  if (career.summerOffer?.name === name) delete state.summerOffer;
   /* Release AZ fix (reviewer 1, minor 6): the one ledger writer that does not pass recordActualRosterTransfer, so
      ruling Y1's guard did not stand in front of it. Inert before this line too (it needs a readable ledger, which a
      career with no seed never gets), now said where it is done. Round 1508: until its first summer here, when it is
@@ -9785,7 +12402,9 @@ export function boughtWageRoomOf(career: Pick<CareerState, 'purchasedWageRoom'>)
 }
 
 export function wageCapOf(career: CareerState, bill = wageBill(career)): number {
-  return (career.wageCap ?? wageCapFrom(bill)) + boughtWageRoomOf(career);
+  const support = fundingReceipt(career);
+  const extra = support?.approved && support.use === 'wages' ? support.amount : 0;
+  return (career.wageCap ?? wageCapFrom(bill)) + boughtWageRoomOf(career) + extra;
 }
 
 export function canBuyWageRoom(career: CareerState): boolean {
@@ -9890,6 +12509,139 @@ export function yearsOn(career: CareerState): number {
   return Math.max(0, worldYear(career) - base);
 }
 
+/** Historical careers opt into an additional class of academy graduates.
+ * The season and club come from the archive. Future results, development and
+ * transfers still belong to this save. No historical move is replayed. */
+export function supportsHistoricalIntake(career: CareerState): boolean {
+  const held = career.historicalIntake;
+  return isHistoricEra(career.eraId) && eraRostersLoaded(career.eraId)
+    && career.startYear === eraById(career.eraId).startYear && !career.customClub
+    && (!career.worldRoster || !!worldRosterView(career))
+    && (held === undefined || ((held?.edition === 1 || held?.edition === 2)
+      && Array.isArray(held.joined) && typeof held.active === 'boolean'));
+}
+
+function intakeName(name: string) {
+  const folded = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  if (folded === 'son heung-min') return 'heung-min son';
+  if (folded === 'cristian pulisic') return 'christian pulisic';
+  return folded;
+}
+
+function intakeAvailability(career: CareerState) {
+  const rosters = squadRevision(career) ? eraRosters(career.eraId, squadRevision(career)) : eraRostersRaw(career.eraId!);
+  const records = worldRosterView(career)?.records ?? [];
+  // Check the full opening world as well as moves made since. An earlier
+  // departure, a loan or retirement must never produce a second copy.
+  const blocked = new Set([
+    ...Object.values(rosters).flatMap(rows => rows.map(p => p.n)),
+    ...records.map(row => row.origin.name), ...career.squad.map(p => p.name),
+    ...(career.loanedOut ?? []).map(l => l.player.name), ...(career.freeAgents ?? []).map(p => p.name),
+    ...(career.retiredNames ?? []), ...(career.releasedNames ?? []), ...(career.goneNames ?? []),
+    ...(career.academy?.prospects ?? []).map(p => p.name),
+  ].map(intakeName));
+  return { rosters, records, blocked };
+}
+
+/** Search can explain an optional class before it arrives, or a missed year.
+ * Never present a second route to bring back a released or retired player. */
+export function historicalArrivalSearch(career: CareerState, matches: (name: string, club: string) => boolean) {
+  const start = career.startYear;
+  if (!start || !supportsHistoricalIntake(career)) return [];
+  const entries = historicalCalendar(career.historicalIntake?.edition)
+    .filter(([year, club, name]) => year >= start && matches(name, club));
+  if (!entries.length) return [];
+  const { rosters, blocked } = intakeAvailability(career);
+  return entries.flatMap(([season, club, name]) =>
+    !rosters[club] || blocked.has(intakeName(name)) || career.historicalIntake?.joined.includes(name)
+      ? [] : [{ season, club, name }]);
+}
+
+export function historicalClass(career: CareerState) {
+  if (!supportsHistoricalIntake(career)) return [];
+  const year = worldYear(career);
+  const entries = historicalCalendar(career.historicalIntake?.edition).filter(row => row[0] === year);
+  if (!entries.length) return [];
+  const { rosters, records, blocked } = intakeAvailability(career);
+  return entries.flatMap(([season, club, name, age, position, nation, rating, ceiling]) => {
+    const joined = career.historicalIntake?.joined.includes(name) === true;
+    if (!rosters[club] || (!joined && blocked.has(intakeName(name)))) return [];
+    const owned = club === career.clubName;
+    const record = records.find(row => row.origin.name === name);
+    const value = customFounderValue(rating, career.eraId, age);
+    const player: CMPlayer = {
+      ...bakedToCMPlayer({ n: name, a: age, p: position, r: rating, v: value }),
+      nation, potential: ceiling, contractYears: 3, worldRosterSince: season - career.startYear!,
+      apps: 0, ratingSum: 0, cleanSheets: 0, seasonYellows: 0, seasonReds: 0,
+    };
+    const wage = wageFor(player);
+    player.wage = wage;
+    const reason = owned && !joined ? (squadPlacesUsed(career) >= 30 ? 'Make room in your 30-player squad.'
+      : wageBill(career) + wage > wageCapOf(career) ? 'Free up space in your wage budget.'
+      : foreignRegistrationRefusal(career, player)) : null;
+    return [{ season, club, name, owned, player, wage, joined, reason, owner: record?.owner }];
+  });
+}
+
+function registerHistoricalPlayer(career: CareerState, entry: ReturnType<typeof historicalClass>[number]): CareerState | null {
+  const held = career.historicalIntake;
+  if (!held?.active || entry.reason || entry.joined || held.joined.includes(entry.name)) return null;
+  const player = { ...entry.player, id: freeSquadId([...career.squad, ...(career.loanedOut ?? []).map(l => l.player)], entry.player.id) };
+  const { club, name } = entry;
+  // Use the same owner snapshot as the reserve intake. The ledger key follows
+  // sales, loans, changes of job, releases and retirement.
+  const result = recordWorldRosterTransfer({ ...career, clubName: club, squad: [player] }, {
+    from: club, to: club, player, kind: 'snapshot', since: player.worldRosterSince,
+  });
+  const signed = result.squad[0];
+  if (!signed.worldRosterKey || worldRosterOwner(result, signed.worldRosterKey) !== club) return null;
+  return {
+    ...career, worldRoster: result.worldRoster,
+    historicalIntake: { ...held, joined: [...held.joined, name] },
+    squad: entry.owned ? [...career.squad, signed] : career.squad,
+  };
+}
+
+function welcomeHistoricalClass(career: CareerState): CareerState {
+  if (!career.historicalIntake?.active || !supportsHistoricalIntake(career)) return career;
+  const entries = historicalClass(career).filter(p => !p.joined);
+  if (!entries.length) return career;
+  let next = career;
+  const news: string[] = [];
+  for (const entry of entries) {
+    if (entry.owned) {
+      news.unshift(`${entry.name} is ready for a contract. Open Historical arrivals in Squad this season.`);
+    } else {
+      const signed = registerHistoricalPlayer(next, entry);
+      if (!signed) continue;
+      next = signed;
+      news.push(`${entry.club} promoted ${entry.name} to the first team.`);
+    }
+  }
+  return news.length ? { ...next, aiHeadlines: [news.join(' '), ...next.aiHeadlines].slice(0, 8) } : next;
+}
+
+function intakeDeskOpen(career: CareerState) {
+  return !career.live && !career.sacked && !career.retired && !career.pendingSummary && !career.wilderness
+    && supportsHistoricalIntake(career);
+}
+
+export function setHistoricalIntake(career: CareerState, active: boolean): CareerState | null {
+  const edition = career.historicalIntake?.edition ?? 2;
+  if (!intakeDeskOpen(career) || (career.historicalIntake?.active ?? false) === active
+    || (active && !historicalCalendar(edition).some(([year]) => year >= worldYear(career)))) return null;
+  const next: CareerState = { ...career, historicalIntake: { edition, active, joined: career.historicalIntake?.joined ?? [] } };
+  return active ? welcomeHistoricalClass(next) : next;
+}
+
+export function signHistoricalGraduate(career: CareerState, name: string): CareerState | null {
+  if (!intakeDeskOpen(career) || !career.historicalIntake?.active) return null;
+  const entry = historicalClass(career).find(row => row.name === name && row.owned);
+  if (!entry) return null;
+  const signed = registerHistoricalPlayer(career, entry);
+  return signed && { ...signed, aiHeadlines: [`${name} has signed a three-year deal at ${career.clubName}.`, ...signed.aiHeadlines].slice(0, 8) };
+}
+
 /** "2031-32", for anywhere a season number is shown. */
 export function worldSeasonLabel(career: CareerState): string {
   return seasonLabel(worldYear(career));
@@ -9911,8 +12663,36 @@ export function ensureContracts(state: CareerState): void {
   if (state.wageCap === undefined) state.wageCap = wageCapFrom(wageBill(state));
 }
 
+/** The minor limit follows the governing body’s Regulations on the Status and Transfer of Players, article 18(2) (FIFA.com). The modern
+ * Premier League allows longer deals, as recorded in the verified opening terms. */
+export function contractLengthOptions(career: CareerState, age: number, yearsRemaining = 0): number[] {
+  const longPremierDeal = age >= 18 && age <= 23 && !isHistoricEra(career.eraId)
+    && summerForecastLeague(career).id === 'premier';
+  const max = age < 18 ? 3 : longPremierDeal ? 8 : MAX_TERMS_YEARS;
+  return negotiableLengths(age, yearsRemaining).filter(years => years <= max);
+}
+
+/** Extended offers are a game option in existing careers. They cost more up front
+ * and never change the remaining term of a contract simply by opening a save. */
+export function negotiableLengths(age: number, yearsRemaining = 0): number[] {
+  if (!Number.isSafeInteger(age) || age <= 0 || !Number.isSafeInteger(yearsRemaining) || yearsRemaining < 0) return [];
+  const max = age < 18 ? 3 : 10;
+  const min = Math.max(MIN_TERMS_YEARS, yearsRemaining + 1);
+  return Array.from({ length: Math.max(0, max - min + 1) }, (_, index) => min + index);
+}
+
+function defaultSigningYears(age: number): number {
+  return age < 18 ? 3 : age >= 31 ? 2 : 4;
+}
+
+/** Removing an exit clause at full price must not truncate a running contract. */
+function defaultRenewalYears(p: CMPlayer): number {
+  const desired = p.age < 18 ? 3 : p.age >= 29 ? 2 : 4;
+  return p.releaseClause ? Math.min(p.age < 18 ? 3 : 10, Math.max(desired, p.contractYears ?? 0)) : desired;
+}
+
 /** What he wants to sign again: longer and dearer the better he is. */
-export function renewalTerms(p: CMPlayer): { years: number; wage: number; fee: number } {
+export function renewalTerms(p: CMPlayer, years = defaultRenewalYears(p)): { years: number; wage: number; fee: number } {
   const current = p.wage ?? wageFor(p);
   const market = wageFor(p);
   // A player in form and in his prime knows it. An over-30 takes what he can.
@@ -9928,7 +12708,6 @@ export function renewalTerms(p: CMPlayer): { years: number; wage: number; fee: n
      Liverpool in season four and no player aged thirty two or over could be
      kept by ANY club under ANY circumstances. Two years here means one year
      signed is one year played, which is what the screen has always implied. */
-  const years = p.age >= 32 ? 2 : p.age >= 29 ? 2 : 4;
   // Signing on fee, out of the transfer budget, in millions.
   const fee = Math.max(0.1, Math.round(wage * years * 0.045 * 10) / 10);
   return { years, wage, fee };
@@ -9947,8 +12726,8 @@ export function renewalTerms(p: CMPlayer): { years: number; wage: number; fee: n
    the only way to delete it is a full-price plain renewal. */
 
 /** The clause deal on the table: cheaper wage, and the exit door number. */
-export function renewalTermsWithClause(p: CMPlayer): { years: number; wage: number; fee: number; clause: number } {
-  const base = renewalTerms(p);
+export function renewalTermsWithClause(p: CMPlayer, years?: number): { years: number; wage: number; fee: number; clause: number } {
+  const base = renewalTerms(p, years);
   const wage = Math.max(1, Math.round(base.wage * 0.88));
   const fee = Math.max(0.1, Math.round(wage * base.years * 0.045 * 10) / 10);
   const clause = Math.max(0.5, Math.round(sellValue(p) * 1.5 * 10) / 10);
@@ -9982,6 +12761,12 @@ export function activeRelegationExit(career: CareerState, p: CMPlayer): number |
 }
 
 function confirmedRelegation(career: CareerState, top: string, memberships?: Record<string, string[]> | null): boolean {
+  if (career.historicalEnglishPyramid === 1 && top === 'premier' + career.startYear) return regulationLeagueFinished(career)
+    && !!historicEnglishChange(career)?.down.includes(career.clubName);
+  if (frenchDivision(career, top) === 2 && career.historicalFrenchPlayoffs === 1) return regulationLeagueFinished(career)
+    && !!frenchChange(career)?.out.includes(career.clubName);
+  if (frenchDivision(career, top) === 1) return regulationLeagueFinished(career)
+    && !!frenchChange(career)?.down.includes(career.clubName);
   const pair = PYRAMIDS.find(row => row.top === top);
   if (!pair || !regulationLeagueFinished(career)) return false;
   if (top === 'bundesliga' && career.bundesligaPlayoffRules
@@ -10008,14 +12793,30 @@ export function relegationRenewalLocked(career: CareerState, p: CMPlayer): boole
     && confirmedRelegation(career, summerForecastLeague(career).id);
 }
 
-export function relegationRenewalTerms(career: CareerState, playerId: string) {
+export function renewalBlock(career: CareerState, player: CMPlayer): string | null {
+  if (player.onLoan) return 'His parent club controls this contract.';
+  if (career.sacked || career.retired || career.wilderness || career.live) return 'Return to an active club between matches.';
+  if (relegationRenewalLocked(career, player)) return 'Relegation terms are locked through the summer deadline.';
+  if (career.incomingBids?.some(bid => bid.playerId === player.id && bid.clauseMet)) return 'A club has met the exit clause.';
+  return null;
+}
+
+export function renewalLengthOptions(career: CareerState, player: CMPlayer): number[] {
+  if (renewalBlock(career, player)) return [];
+  const remaining = player.openingContract?.status === 'undisclosed' ? 0 : player.contractYears ?? 0;
+  return negotiableLengths(player.age, remaining);
+}
+
+export function relegationRenewalTerms(career: CareerState, playerId: string, years?: number) {
   const p = dealHolder(career, playerId);
-  if (!p || p.onLoan || p.isYouth || career.sacked || career.retired || career.wilderness || career.live
+  if (!p || p.isYouth || renewalBlock(career, p)
+    || (years === undefined && (p.contractYears ?? 0) > MAX_TERMS_YEARS)
     || (career.loanedOut?.filter(loan => loan.player.id === playerId).length ?? 0) + career.squad.filter(man => man.id === playerId).length !== 1
-    || career.pendingSummary || regulationLeagueFinished(career) || activeRelegationExit(career, p) !== null
-    || career.incomingBids?.some(b => b.playerId === playerId && b.clauseMet)
-    || isHistoricEra(career.eraId) || !PYRAMIDS.some(pair => pair.top === summerForecastLeague(career).id)) return null;
-  const terms = renewalTerms(p);
+    || career.pendingSummary || regulationLeagueFinished(career)
+    || (isHistoricEra(career.eraId) ? !(career.historicalEnglishPyramid === 1 && careerLeagueOf(career).id === 'premier' + career.startYear) && !frenchDrop(career, careerLeagueOf(career).id)
+      : !PYRAMIDS.some(pair => pair.top === summerForecastLeague(career).id))) return null;
+  if (years !== undefined && !renewalLengthOptions(career, p).includes(years)) return null;
+  const terms = renewalTerms(p, years);
   const relegatedWage = Math.max(1, Math.round(terms.wage * 0.75));
   const value = sellValue(p);
   const exitFee = Math.round(value * 0.8 * 10) / 10;
@@ -10024,12 +12825,18 @@ export function relegationRenewalTerms(career: CareerState, playerId: string) {
 }
 
 function signRenewal(career: CareerState, p: CMPlayer, terms: ReturnType<typeof renewalTerms>, releaseClause?: number,
-  rider?: CMPlayer['relegationTerms']): CareerState | null {
-  if (p.onLoan || terms.fee > career.budget || relegationRenewalLocked(career, p)
-    || p.openingContract?.status === 'verified' && terms.years <= (p.contractYears ?? 0)) return null;
+  rider?: CMPlayer['relegationTerms'], selected = false): CareerState | null {
+  // An older shortcut with no selected length cannot reset an extended contract.
+  // Buying out a clause at full price can retain the same expiry.
+  const remaining = p.contractYears ?? 0;
+  const removingClause = !!p.releaseClause && releaseClause === undefined && !rider;
+  if (remaining > MAX_TERMS_YEARS && terms.years <= remaining
+    && !(removingClause && terms.years === remaining)) return null;
+  if (renewalBlock(career, p) || terms.fee > career.budget
+    || (p.openingContract?.status === 'verified' && terms.years <= (p.contractYears ?? 0))) return null;
   const state = {
     ...career,
-    budget: Math.round((career.budget - terms.fee) * 10) / 10,
+    budget: afterTransferCost(career, terms.fee),
     ...withDealRewritten(career, p.id, x => {
       const renewed = { ...x, contractYears: terms.years, wage: terms.wage, morale: clamp(x.morale + 9, 5, 99), releaseClause };
       delete renewed.openingContract;
@@ -10039,7 +12846,7 @@ function signRenewal(career: CareerState, p: CMPlayer, terms: ReturnType<typeof 
     }),
   };
   // Keep the signed contract with its registered club when the manager changes jobs.
-  if ((rider || p.relegationTerms || p.openingContract) && livingWorldOf(state)) {
+  if ((selected || rider || p.relegationTerms || p.openingContract || terms.years > MAX_TERMS_YEARS) && livingWorldOf(state)) {
     const player = dealHolder(state, p.id)!;
     const source = actualRosterTransferSource(state, player, state.clubName);
     if (source) return recordWorldRosterTransfer(state, { player, from: state.clubName, to: state.clubName, kind: 'snapshot', ...source });
@@ -10047,8 +12854,8 @@ function signRenewal(career: CareerState, p: CMPlayer, terms: ReturnType<typeof 
   return state;
 }
 
-export function renewContractWithRelegationTerms(career: CareerState, playerId: string): CareerState | null {
-  const terms = relegationRenewalTerms(career, playerId);
+export function renewContractWithRelegationTerms(career: CareerState, playerId: string, years?: number): CareerState | null {
+  const terms = relegationRenewalTerms(career, playerId, years);
   const p = dealHolder(career, playerId);
   if (!terms || !p) return null;
   return signRenewal(career, p, terms, undefined, { club: career.clubName, relegatedWage: terms.relegatedWage, exitFee: terms.exitFee });
@@ -10057,18 +12864,19 @@ export function renewContractWithRelegationTerms(career: CareerState, playerId: 
 /** Sign him again. Costs the fee up front and resets his deal. A plain
     renewal DELETES any release clause he carried: that is the counter-move
     once his value has grown past the number, and it costs full wage. */
-export function renewContract(career: CareerState, playerId: string): CareerState | null {
+export function renewContract(career: CareerState, playerId: string, years?: number): CareerState | null {
   const p = dealHolder(career, playerId);
-  return p ? signRenewal(career, p, renewalTerms(p)) : null;
+  if (!p || (years !== undefined && !renewalLengthOptions(career, p).includes(years))) return null;
+  return signRenewal(career, p, renewalTerms(p, years), undefined, undefined, years !== undefined);
 }
 
 /** Sign him again WITH the clause: the discounted wage, and the exit door
     written into the deal at 1.5x today's sell value. */
-export function renewContractWithClause(career: CareerState, playerId: string): CareerState | null {
+export function renewContractWithClause(career: CareerState, playerId: string, years?: number): CareerState | null {
   const p = dealHolder(career, playerId);
-  if (!p) return null;
-  const terms = renewalTermsWithClause(p);
-  return signRenewal(career, p, terms, terms.clause);
+  if (!p || (years !== undefined && !renewalLengthOptions(career, p).includes(years))) return null;
+  const terms = renewalTermsWithClause(p, years);
+  return signRenewal(career, p, terms, terms.clause, undefined, years !== undefined);
 }
 
 function contractExpiresThisSummer(p: CMPlayer): boolean {
@@ -10101,7 +12909,7 @@ export function expiringDeals(career: Pick<CareerState, 'squad' | 'loanedOut'>):
 
 /**
  * What we know he is, with a sensible answer for a player who has not been
- * given a rung yet (a signing who arrived this morning, a kid just promoted).
+ * given a rung yet (a new signing or a graduate in an older save).
  */
 export function roleOf(p: CMPlayer): SquadRole {
   if (p.role) return p.role;
@@ -10169,13 +12977,15 @@ export function promiseGap(p: CMPlayer): number {
   return share - ROLE_INFO[roleOf(p)].share;
 }
 
+const RESTLESS_LIMIT = -0.2;
+
 /** The gap in words, because a decimal means nothing to anybody. */
 export function promiseMood(p: CMPlayer): { text: string; tone: 'good' | 'ok' | 'bad' | 'none' } {
   if (playingShare(p) === null) return { text: 'Too early to say', tone: 'none' };
   const gap = promiseGap(p);
   if (gap >= 0.2) return { text: 'Delighted', tone: 'good' };
   if (gap >= -0.08) return { text: 'Happy enough', tone: 'good' };
-  if (gap >= -0.2) return { text: 'Getting restless', tone: 'ok' };
+  if (gap >= RESTLESS_LIMIT) return { text: 'Getting restless', tone: 'ok' };
   if (gap >= -0.4) return { text: 'Not happy', tone: 'bad' };
   return { text: 'Furious', tone: 'bad' };
 }
@@ -10247,8 +13057,8 @@ export function standingGap(career: CareerState, p: CMPlayer): number {
  * kicked. That is Round 105's lesson again: anchor on the squad you were
  * handed, not on a number that happens to be nearby.
  */
-export function ensureRoles(state: CareerState): void {
-  const missing = state.squad.filter(p => !p.role);
+export function ensureRoles(state: CareerState, players: CMPlayer[] = state.squad): void {
+  const missing = players.filter(p => !p.role);
   if (missing.length) {
     const formation = FORMATIONS[state.formationIndex] ?? FORMATIONS[0];
     const picked = state.xiIds.filter((id): id is string => !!id);
@@ -10281,7 +13091,7 @@ export function ensureRoles(state: CareerState): void {
       else p.role = 'backup';
     }
   }
-  for (const p of state.squad) {
+  for (const p of players) {
     if (!Array.isArray(p.lastTen)) p.lastTen = [];
   }
 }
@@ -10436,7 +13246,7 @@ export function revisePlayingTimeAgreement(career: CareerState, agreementId: str
  * half a week on top of the result, so two months on the bench genuinely
  * finishes him. A backup playing every week gains about two and a half.
  */
-function promiseMoraleDelta(p: CMPlayer, standing: number): number {
+function promiseMoraleDelta(p: CMPlayer, standing: number, rules: CareerState['roleMorale']): number {
   const gap = promiseGap(p);
   const minutes = gap === 0 ? 0 : clamp(gap >= 0 ? gap * 3.2 : gap * 5.6, -4.5, 2.5);
   /* Pride. A rung below what he has earned drags on him every week whatever
@@ -10444,9 +13254,12 @@ function promiseMoraleDelta(p: CMPlayer, standing: number): number {
      bonus so that under-promising can never be farmed. A rung ABOVE what he
      has earned is worth a little, because being told you are the main man is
      nice, but not as much as the extra football you now owe him costs. */
+  // Once he is unhappy about his playing time, a bigger title stops
+  // cheering him up. Keep the existing penalty for a role below his
+  // standing, even if he is getting every start.
   const pride = standing > 0
     ? clamp(-1.6 * (standing - 0.5), -4.5, 0)
-    : clamp(-0.3 * standing, 0, 0.6);
+    : rules === 1 && gap < RESTLESS_LIMIT ? 0 : clamp(-0.3 * standing, 0, 0.6);
   return minutes + pride;
 }
 
@@ -10606,6 +13419,7 @@ const TALK_STALE_DRAG = 0.35;
 /* ---------------- the press room ---------------- */
 
 export type PressQuestionKind =
+  | 'trophy' | 'cupExit' | 'cupTie' | 'turnaround'
   | 'slump' | 'roll' | 'dropped' | 'bid' | 'derby' | 'boardHeat' | 'request' | 'bigGame';
 
 /** One thing you can say back, and everything it costs and buys. */
@@ -10902,9 +13716,10 @@ function leagueCoachWinner(state: CareerState, table: TableRow[]): LeagueCoachAw
   const book = state.leagueCoachBook;
   const league = careerLeagueOf(state);
   const expectedMatches = 2 * (table.length - 1);
+  const short = frenchDraw(state);
   if (!book || book.season !== state.season || book.league !== league.id || state.week < state.calendar.length
-    || expectedMatches < 2 || !table.every(row => row.w + row.d + row.l === expectedMatches)) return undefined;
-  let winner: LeagueCoachAward | undefined;
+    || expectedMatches < 2 || !table.every(row => row.w + row.d + row.l === (short?.games.get(row.club) ?? expectedMatches))) return undefined;
+  const standings: LeagueCoachStanding[] = [];
   for (const [index, result] of table.entries()) {
     const tracked = book.rows[result.club];
     if (!tracked) continue;
@@ -10913,14 +13728,19 @@ function leagueCoachWinner(state: CareerState, table: TableRow[]): LeagueCoachAw
     const mine = result.club === state.clubName;
     const chair = state.managers?.[result.club];
     if (!mine && (!chair || chair.name !== name || chair.since !== appointment || chair.partial || isRealChair(chair))) continue;
-    if (winner) return winner;
-    winner = {
-      name: mine ? state.manager?.name ?? name : name, club: result.club, league: league.name,
-      position: index + 1, matches: expectedMatches, points: result.pts, goalDifference: gf - ga,
-      ...(mine ? { mine: true } : {}),
-    };
+    const row: LeagueCoachStanding = [
+      mine ? state.manager?.name ?? name : name, result.club, index + 1, won, drawn, result.pts, gf - ga,
+    ];
+    if (mine) row[7] = 1;
+    standings.push(row);
   }
-  return undefined;
+  // A lone tracked coach still has no opponent to beat.
+  if (standings.length < 2) return undefined;
+  const [name, club, position, , , points, goalDifference, mine] = standings[0];
+  return {
+    name, club, league: league.name, position, matches: short?.games.get(club) ?? expectedMatches, points, goalDifference, standings,
+    ...(mine ? { mine: true } : {}),
+  };
 }
 
 /**
@@ -11229,7 +14049,9 @@ function noteTone(state: CareerState, tone: TalkTone | null): void {
 
 /* ---------------- the questions ---------------- */
 
-let pressSeq = 0;
+// The original Hot Seat rules number questions across the run. Keep that
+// sequence isolated from ordinary careers and their independent save slots.
+let legacyPressSeq = 0;
 
 /** Nothing spicy on the desk this week. */
 const PRESS_SILENCE = 'Nothing on the desk. The press only come when there is something to ask about.';
@@ -11240,16 +14062,23 @@ const PRESS_SILENCE = 'Nothing on the desk. The press only come when there is so
  * a question that fires every single week whatever the state of the club is the
  * thing that turns this into a chore.
  */
-function buildPressQuestion(state: CareerState, fromWeek?: number): PressQuestion | null {
+function buildPressQuestion(state: CareerState, fromWeek?: number, story?: MatchPressStory): PressQuestion | null {
   /* Round 1331: asked at the whistle, the question is about the match AFTER the one just played
      (fromWeek), never the one that has just finished. Without it, the old read. */
   const fx = fromWeek === undefined ? nextFixture(state) : nextFixtureFrom(state, fromWeek);
   const opponent = fx.kind === 'match' ? fx.opponent : null;
   const senior = state.squad.filter(p => !p.onLoan && !p.isYouth);
   const mk = (q: Omit<PressQuestion, 'id'>): PressQuestion => {
-    pressSeq += 1;
-    return { ...q, id: `pq-${state.season}-${state.week}-${pressSeq}` };
+    // Replaying a saved fixture must not depend on questions from another slot.
+    // A breaking story can replace the existing question without a no-show.
+    const press = state.press;
+    const next = legacySeason(state) ? ++legacyPressSeq
+      : 1 + (press?.answered ?? 0) + (press?.ducked ?? 0) + Number(!!press?.pending);
+    return { ...q, id: `pq-${state.season}-${state.week}-${next}` };
   };
+
+  const reaction = story && matchPressQuestion(story);
+  if (reaction) return mk(reaction);
 
   /* 1. Somebody has put it in writing. Loudest story in the building. */
   const wantsOut = senior.filter(p => p.wantsOut).sort((a, b) => b.rating - a.rating)[0];
@@ -11402,7 +14231,7 @@ function buildPressQuestion(state: CareerState, fromWeek?: number): PressQuestio
   if (last5.length >= 4 && wins >= 4) {
     return mk({
       kind: 'roll',
-      text: `${wins} wins on the bounce. How far can this side go?`,
+      text: `${wins} wins in your last ${last5.length}. How far can this side go?`,
       options: [
         {
           label: 'We will take some stopping', squad: 1.5, subject: 0, board: 0.5, mood: 3.5, fire: 2.2,
@@ -11452,14 +14281,17 @@ function buildPressQuestion(state: CareerState, fromWeek?: number): PressQuestio
  * Roll a question onto the desk, if there is one worth asking and they have not
  * had you in front of a microphone too recently.
  */
-function maybeAskPress(state: CareerState, fromWeek?: number): void {
+function maybeAskPress(state: CareerState, fromWeek?: number, story?: MatchPressStory): void {
   const press = state.press;
   if (!press) return;
+  // A trophy or elimination takes the front page immediately. Retire an older
+  // question without charging the manager for leaving it unanswered.
+  const breaking = !!story?.trophy || story?.cup === 'out';
   /* A story has a shelf life. A question nobody ever answered stops being a
      question after a few weeks rather than sitting on the desk for twenty
      seasons, and it costs nothing to let it go, because a manager who never
      wants to do this is allowed to never do it. */
-  if (press.pending) {
+  if (press.pending && !breaking) {
     if (state.week - press.lastWeek > 4) {
       press.pending = null;
       press.ducked += 1;
@@ -11471,8 +14303,8 @@ function maybeAskPress(state: CareerState, fromWeek?: number): void {
     }
     return;
   }
-  if (state.week - press.lastWeek < PRESS_GAP) return;
-  const q = buildPressQuestion(state, fromWeek);
+  if (!breaking && state.week - press.lastWeek < PRESS_GAP) return;
+  const q = buildPressQuestion(state, fromWeek, story);
   if (!q) return;
   press.pending = q;
   press.lastWeek = state.week;
@@ -11545,13 +14377,50 @@ export function duckPress(career: CareerState): CareerState {
 /** The line for the press room tile on the hub. */
 export function pressHeadline(career: CareerState): string {
   const press = pressOf(career);
+  if (press.pending?.kind === 'trophy') return 'Trophy interview';
+  if (press.pending?.kind === 'cupExit') return 'Cup exit';
+  if (press.pending?.kind === 'cupTie') return 'Cup reaction';
+  if (press.pending?.kind === 'turnaround') return 'Second-half reaction';
   if (press.pending) return 'They want a word';
   return pressMoodLabel(press.mood);
 }
 
 export { PRESS_SILENCE };
 
-/** What we bank when selling: 90% of real value (youth products fetch less). */
+function recentGrades(p: CMPlayer): number[] {
+  const grades = p.recentGrades;
+  return Array.isArray(grades) && grades.length <= 5
+    && grades.every(n => Number.isInteger(n) && n >= 45 && n <= 100) ? grades : [];
+}
+
+// Standard development bottoms out at 40. A sandbox editor can pick any
+// whole number from 1 to 99. Do not promote a low edit just by reading it.
+function ratingFloor(rating: number): number {
+  return rating >= 1 && rating < 40 ? 1 : 40;
+}
+
+/** A run of games changes match sharpness and what buyers will pay today.
+ * Keep this separate from trained OVR, potential, wages and the saved value.
+ * An average of 6.6 is neutral. Give the first three to five games a sliding weight. */
+export function playerFormImpact(p: CMPlayer) {
+  const grades = weeklyGroupReplay ? [] : recentGrades(p);
+  const mean = grades.length ? grades.reduce((sum, grade) => sum + grade, 0) / grades.length : 66;
+  const trend = grades.length >= 3 ? (mean - 66) * grades.length / 5 : 0;
+  const shift = Math.sign(trend) * Math.min(2, Math.round(Math.abs(trend) / 6));
+  const matchOvr = clamp(p.rating + shift, ratingFloor(p.rating), 99);
+  return { grades, matchOvr, valuePercent: clamp(Math.round(trend * 2), -25, 30) };
+}
+
+function matchFormSnapshot(p: CMPlayer): MatchFormSnapshot {
+  const { matchOvr, valuePercent } = playerFormImpact(p);
+  return { base: p.rating, matchOvr, valuePercent, sale: p.onLoan ? null : sellValue(p) };
+}
+
+export function matchOvr(p: CMPlayer): number {
+  return p.recentGrades ? playerFormImpact(p).matchOvr : p.rating;
+}
+
+/** Sale estimate after current form and contract discounts. */
 export function sellValue(p: CMPlayer): number {
   // Round 105: a year left and everyone knows they can wait and get him for
   // nothing, so the fee collapses. This is the cost of letting a deal run.
@@ -11559,17 +14428,22 @@ export function sellValue(p: CMPlayer): number {
   // Round 127: and a man who has publicly asked to leave is a man every
   // sporting director in Europe knows you have to sell. They bid accordingly.
   const wantsOut = p.wantsOut ? 0.82 : 1;
+  const form = 1 + playerFormImpact(p).valuePercent / 100;
   if (p.value !== undefined) {
     /* Round 640: a founder of a club founded above what its money buys sells
        at his value times his sale ratio (founderSaleRatio). */
     const worth = p.founderSaleRatio !== undefined ? p.value * p.founderSaleRatio : p.value;
-    return Math.max(0.3, Math.round(worth * 0.9 * runDown * wantsOut * 10) / 10);
+    return Math.max(0.3, Math.round(worth * 0.9 * runDown * wantsOut * form * 10) / 10);
   }
   const youthF = p.isYouth ? 0.4 : 1;
-  return Math.max(1, Math.round(baseValue(p.rating, p.age) * 0.9 * youthF * runDown * wantsOut));
+  return Math.max(1, Math.round(baseValue(p.rating, p.age) * 0.9 * youthF * runDown * wantsOut * form));
 }
 
-const MARKET_BASE_CACHE = new Map<string, MarketPlayer[]>();
+// Cache the immutable base list for the actual roster projection. The
+// opening season has the same world for every seed. Once a projection is
+// evicted its list can be collected too. Club exclusions and transfers
+// are still applied separately on every read.
+const MARKET_BASE_CACHE = new WeakMap<ReturnType<typeof projectedWorldFor>, MarketPlayer[]>();
 
 /**
  * Round 70: the purchasable universe is every baked real player across all
@@ -11590,15 +14464,14 @@ const MARKET_BASE_CACHE = new Map<string, MarketPlayer[]>();
    2026 one, so Bellingham cannot be signed in 2010 and 2010 Messi cannot be
    signed today. The cache key carries the era for the same reason the world
    cache does. */
-function marketBase(yearsOnNow: number, eraId: string = 'now', worldSeed?: number): MarketPlayer[] {
+function marketBase(yearsOnNow: number, eraId: string = 'now', worldSeed?: number, revision?: Revision): MarketPlayer[] {
   const y = Math.max(0, Math.round(yearsOnNow));
-  /* Round 1600: today's world carries its tag, so the curve 1 view keeps its own market (cmWorldTag). */
-  const key = `${isHistoricEra(eraId) ? eraId : `${cmWorldTag()}now`}|${y}${worldSeed === undefined ? '' : `|${worldSeed}`}`;
-  const hit = MARKET_BASE_CACHE.get(key);
+  const world = projectedWorldFor(eraId, y, worldSeed, revision);
+  const hit = MARKET_BASE_CACHE.get(world);
   if (hit) return hit;
   const out: MarketPlayer[] = [];
   const seen = new Set<string>();
-  for (const [club, roster] of Object.entries(projectedWorldFor(eraId, y, worldSeed))) {
+  for (const [club, roster] of Object.entries(world)) {
     for (const b of roster) {
       if (seen.has(b.n)) continue;
       seen.add(b.n);
@@ -11619,7 +14492,7 @@ function marketBase(yearsOnNow: number, eraId: string = 'now', worldSeed?: numbe
     }
   }
   out.sort((a, b) => b.rating - a.rating || a.name.localeCompare(b.name));
-  MARKET_BASE_CACHE.set(key, out);
+  MARKET_BASE_CACHE.set(world, out);
   return out;
 }
 
@@ -11659,7 +14532,14 @@ export function buildMarket(career: CareerState): MarketPlayer[] {
    section 4 holds it. */
 export function marketForScreen(career: CareerState): MarketPlayer[] {
   const market = buildMarket(career);
+  // After changing jobs, purchases at the previous club can be in the
+  // ordinary market. Flag those cards too, without changing the AI pool.
   const gone = new Set(career.goneNames);
+  for (const t of career.transferLog ?? []) if (!t.loan && t.season === career.season) gone.add(t.name);
+  const ledger = worldRosterView(career);
+  if (ledger) for (const r of marketRegistrations(ledger).dated) {
+    if (r.acquiredSeason === career.season || r.player.signedTerms?.season === career.season) gone.add(r.player.name);
+  }
   if (!gone.size || !worldRosterView(career)) return market;
   const squadNames = new Set(career.squad.map(p => p.name));
   const retired = new Set(career.retiredNames ?? []);
@@ -11669,7 +14549,7 @@ export function marketForScreen(career: CareerState): MarketPlayer[] {
      memo handing the same objects back to three calls; and a man is marked joined by the one test the refusal reads
      (joinedHisClubThisSeason), so nothing is listed as joined that a door then sells. A gone name with no deal line
      to his club this season stays off the screen, as buildMarket has it. */
-  const at = (p: MarketPlayer) => `${p.name}|${p.club}`;
+  const at = (p: MarketPlayer) => p.worldRosterKey ?? `${p.name}|${p.club}`;
   const world = worldMarket(career);
   const joined = new Set(world.filter(p => gone.has(p.name)
     && !squadNames.has(p.name) && !retired.has(p.name) && !released.has(p.name) && !onLoanOut.some(mine => sameManNearAge(mine, p))
@@ -11679,17 +14559,22 @@ export function marketForScreen(career: CareerState): MarketPlayer[] {
   return world.filter(p => listed.has(at(p)) || joined.has(at(p))).map(p => joined.has(at(p)) ? { ...p, joinedThisSeason: true as const } : p);
 }
 
-/* Round 1344: whether a man joined the club the market lists him at this season: this season's deal line to that
-   club (a namesake on goneNames cannot trip it) and the ledger owning him there, so a career with no ledger never
-   meets it. The screen's listing (marketForScreen) and every door (joinedThisSeasonRefusal) read this one test. */
+/* The listing and every transfer door require a real registration at
+   this club plus evidence of a permanent signing this season. */
 function joinedHisClubThisSeason(career: CareerState, mp: MarketPlayer): boolean {
-  return !!mp.worldRosterKey && (career.transferLog ?? []).some(t => t.name === mp.name && t.to === mp.club && t.season === career.season && !t.loan)
-    && worldRosterOwner(career, mp.worldRosterKey) === mp.club;
+  if (!mp.worldRosterKey) return false;
+  const ledger = worldRosterView(career);
+  const record = ledger && marketRegistrations(ledger).byKey.get(mp.worldRosterKey);
+  if (!record || record.owner !== mp.club || record.player.name !== mp.name) return false;
+  // The payload year changes as the player ages. Only a dated acquisition,
+  // signed terms or a matching news item establishes the arrival season.
+  return record.acquiredSeason === career.season || record.player.signedTerms?.season === career.season || (career.transferLog ?? []).some(t =>
+    t.name === mp.name && t.to === mp.club && t.season === career.season && !t.loan);
 }
 
 /* Round 1344: a man another club bought this season is not for sale until the summer, by any door. After every older
    reason, so today's refusals keep their order. */
-function joinedThisSeasonRefusal(career: CareerState, mp: MarketPlayer): string | null {
+export function joinedThisSeasonRefusal(career: CareerState, mp: MarketPlayer): string | null {
   if (!joinedHisClubThisSeason(career, mp)) return null;
   return `${mp.name} only joined ${mp.club} this season. They will not sell him on until ${career.transferWindow === 'summer' ? 'next summer' : 'the summer'}.`;
 }
@@ -11703,12 +14588,11 @@ function pushNews(state: CareerState, news: Omit<TransferNews, 'season' | 'week'
 
 /** Round 71: track the priciest deal either way for the manager card. */
 function trackDealExtremes(state: CareerState, dir: 'in' | 'out', name: string, fee: number): void {
-  const cs = state.careerStats;
-  if (dir === 'in') {
-    if (!cs.mostExpensiveBuy || fee > cs.mostExpensiveBuy.fee) cs.mostExpensiveBuy = { name, fee };
-  } else if (!cs.mostExpensiveSale || fee > cs.mostExpensiveSale.fee) {
-    cs.mostExpensiveSale = { name, fee };
-  }
+  // A transaction starts with a shallow copy. Recording a new high must
+  // leave the previous save untouched, even if ownership checks fail.
+  const field = dir === 'in' ? 'mostExpensiveBuy' : 'mostExpensiveSale';
+  const prior = state.careerStats[field];
+  if (!prior || fee > prior.fee) state.careerStats = { ...state.careerStats, [field]: { name, fee } };
 }
 
 /**
@@ -11718,10 +14602,16 @@ function trackDealExtremes(state: CareerState, dir: 'in' | 'out', name: string, 
  * every path that existed before this round, so an instant buy, a met release
  * clause and a bare loan all still produce byte for byte the player they
  * always did: four years (two at 31 plus), the wage off wageFor, and no role,
- * which ensureRoles fills in later. Only a deal that came through the personal
+ * which ensureRoles fills in later for older careers. Only a deal from the personal
  * terms table carries what he was actually promised.
  */
 function openingLoanRefusal(career: CareerState, name: string): string | null {
+  if (name === rajkovic15.name && rajkovicPending(career)) return 'Rajković joins Darmstadt on 29 September.';
+  if (name === platte15.name && platteDue(career)) return 'Platte is heading to Darmstadt on loan on 1 February.';
+  if (name === benYedder10.name && benYedderPending(career)) return 'Ben Yedder joins the first team on 15 October.';
+  const loan = currentHistoricalLoan(career, name);
+  if (loan?.club === 'Toulouse' && name === 'Adrián Gunino') return 'Gunino is on loan at Toulouse and returns to Danubio on 30 June.';
+  if (loan) return `${name} is on loan at ${loan.club} from ${loan.parent} this season.`;
   if (name === LJUBICIC_LOAN.name && openingLoanActive(career)) {
     return `${name} is on loan at ${LJUBICIC_LOAN.borrower} this season.`;
   }
@@ -11737,12 +14627,96 @@ function openingLoanRefusal(career: CareerState, name: string): string | null {
  * nothing else, so the line a screen shows under a dead button is the engine's
  * own reason rather than a guess made beside it.
  */
-export function signingRefusal(career: CareerState, mp: MarketPlayer, fee: number): string | null {
-  const registration = openingLoanRefusal(career, mp.name) ?? openingDepartureRefusal(career, mp) ?? reserveTransferRefusal(career, mp);
+function destination(career: CareerState, mp: MarketPlayer) {
+  const buyer = eraClubDefFor(career.clubName, career.eraId, career);
+  // Comparing the founder with Serie B alone can give a 63-rated XI
+  // the same draw as a Champions League club. Use the saved top-flight
+  // benchmark for a step down, without revising any of the board's targets.
+  const second = career.italianSurvival === 1 && career.leagueOverrides?.[italianB]?.includes(career.clubName);
+  const xi = second ? squadXIAvg(career.squad) : undefined;
+  const top = second ? Math.max(...(career.leagueOverrides?.[italianA] ?? []).map(c => career.clubStrengths[c] ?? 0)) : 0;
+  const tier = xi === undefined ? career.customClub?.marketTier : Math.max(3, customTier(top - xi)) as ClubDef['tier'];
+  return {
+    secondXI: xi,
+    buyer: tier && tier !== buyer.tier ? { ...buyer, tier } : buyer,
+    sellingTier: eraClubDefFor(mp.club, career.eraId, career).tier,
+    rival: primaryTransferRivals(career.clubName, mp.club),
+  };
+}
+
+function playerRefusal(career: CareerState, mp: MarketPlayer, move?: ReturnType<typeof destination>): string | null {
+  if (career.playerDestinations !== 1 || !usesMarketFit(career)) return null;
+  const { buyer, sellingTier, rival, secondXI } = move ?? destination(career, mp);
+  // Allow veterans to look for minutes, but an elite player still has
+  // to be within the existing three-tier range of his new teammates.
+  if (!rival && secondXI !== undefined && mp.rating >= 79 && customTier(mp.rating - secondXI) === 4)
+    return `${mp.name} wants a stronger squad before moving to Serie B.`;
+  if (acceptsDestination(mp, sellingTier, buyer, rival)) return null;
+  return rival
+    ? `${mp.name} won't join ${career.clubName} from a rival.`
+    : `${mp.name} wants to stay at a bigger club and won't sign for ${career.clubName}.`;
+}
+
+function marketRegistrationRefusal(career: CareerState, mp: MarketPlayer): string | null {
+  const agreement = career.loanExtensions?.find(row => activeExtension(career, row.key) &&
+    (row.key === mp.worldRosterKey || (row.parent === mp.club || row.club === mp.club) &&
+      worldRosterView(career)?.records.some(r => r.key === row.key && r.player.name === mp.name && r.player.age === mp.age)));
+  if (agreement) return agreement.currentOnly ? 'He’s already out on loan.' : 'He’s already on an extended loan.';
+  return openingLoanRefusal(career, mp.name) ?? openingDepartureRefusal(career, mp) ?? reserveTransferRefusal(career, mp);
+}
+
+// The market checks many cards against the same immutable, verified view.
+type MarketRegistrations = {
+  byKey: Map<string, WorldRosterState['records'][number]>;
+  dated: WorldRosterState['records'];
+  shares: WorldRosterState['records'];
+};
+const marketIndex = new WeakMap<WorldRosterState, MarketRegistrations>();
+function marketRegistrations(ledger: WorldRosterState) {
+  let index = marketIndex.get(ledger);
+  if (!index) {
+    index = { byKey: new Map(), dated: [], shares: [] };
+    for (const row of ledger.records) {
+      if (row.status !== 'owned') continue;
+      index.byKey.set(row.key, row);
+      if (row.player.signedTerms || row.acquiredSeason !== undefined) index.dated.push(row);
+      if (row.player.sellOnOwed !== undefined) index.shares.push(row);
+    }
+    marketIndex.set(ledger, index);
+  }
+  return index;
+}
+
+/** The buyer can be the manager's new club. Only the old registration
+ * knows about the outgoing clause. Do not trust a price card for it. */
+function previousClubShare(career: CareerState, mp: MarketPlayer, fee: number, exchange?: CMPlayer) {
+  const ledger = worldRosterView(career);
+  if (!ledger) return undefined;
+  const records = marketRegistrations(ledger).shares;
+  if (!records.length) return undefined;
+  const prior = mp.worldRosterKey ? records.find(row => row.key === mp.worldRosterKey) : undefined;
+  if (!prior) {
+    // A missing or out-of-date identity must not bypass a known share.
+    if (records.some(row => row.owner === mp.club && row.player.name === mp.name && row.player.age === mp.age)
+      && !ledger.records.some(row => row.key === mp.worldRosterKey && row.owner === mp.club
+        && row.player.name === mp.name && row.player.age === mp.age)) return null;
+    return undefined;
+  }
+  if (prior.owner !== mp.club || prior.player.name !== mp.name
+    || prior.player.age !== mp.age || mp.club === career.clubName || !Number.isFinite(fee) || fee < 0) return null;
+  const credit = exchange ? exchangeQuote(exchange)?.value : 0;
+  if (credit === undefined) return null;
+  const gross = (toPence(fee) + toPence(credit)) / pencePerMillion;
+  const receipt = sellOnReceipt({ ...career, clubName: mp.club }, prior.player, career.clubName, gross, 'sale');
+  return receipt && credit ? { ...receipt, exchangeCredit: credit } : receipt;
+}
+
+export function signingRefusal(career: CareerState, mp: MarketPlayer, fee: number, loan = false): string | null {
+  const registration = marketRegistrationRefusal(career, mp);
   if (registration) return registration;
   if (career.transferWindow === null) return 'The transfer window is shut.';
   if (fee > career.budget) return `That costs ${money(fee, career)} and you have ${money(career.budget, career)}.`;
-  if (career.squad.length >= 30) return 'Your squad is full at 30. Somebody has to leave first.';
+  if (squadPlacesUsed(career) >= 30) return januarySpotNotice(career) ?? 'Your squad is full at 30. Somebody has to leave first.';
   if (career.squad.some(p => p.name === mp.name)) return `${mp.name} is already in your squad.`;
   /* Round 619 review: a man you released does not come back through a deal
      either, whatever screen the deal started on. */
@@ -11752,11 +14726,40 @@ export function signingRefusal(career: CareerState, mp: MarketPlayer, fee: numbe
      be pressed, and the summer return would make two of him. */
   const away = (career.loanedOut ?? []).find(l => sameManNearAge(l.player, mp));
   if (away) return `${mp.name} is already yours, out on loan at ${away.club}. Bring him back from the loan desk instead.`;
-  return joinedThisSeasonRefusal(career, mp) ?? foreignRegistrationRefusal(career, mp);
+  if (loan && alreadyLoaned(career, mp, mp.club)) return `${mp.name} has already been out on loan this season.`;
+  return foreignRegistrationRefusal(career, mp)
+    ?? (loan ? null : playerRefusal(career, mp))
+    ?? joinedThisSeasonRefusal(career, mp)
+    ?? (!loan && previousClubShare(career, mp, fee) === null ? 'Check the selling club’s registration and sell-on terms.' : null);
 }
 
 /** Round 634 review: the four ways a market card can be pressed. */
 export type MarketDoor = 'buy' | 'clause' | 'loan' | 'talk';
+
+/** A scout's estimate based on the game's club tiers and the target's rating. */
+export function transferApproach(career: CareerState, mp: MarketPlayer) {
+  const move = destination(career, mp);
+  const { rival } = move;
+  const protectedPlayer = prizedYoungPlayer(mp);
+  const step = move.buyer.tier - move.sellingTier;
+  const reluctant = step > 0 && mp.rating >= 79;
+  const preferred = step < 0;
+  const declined = playerRefusal(career, mp, move);
+  const refusal = declined ?? (rival && protectedPlayer ? `${mp.club} are keeping this young star. They refuse bids from primary rivals.` : null);
+  const askingFee = listedTransferAsk(mp);
+  return {
+    askingFee,
+    declined,
+    minimumFee: rival || protectedPlayer ? askingFee : undefined,
+    refusal,
+    sellerReason: refusal ?? (protectedPlayer ? 'The club wants a premium for a leading young player.'
+      : rival ? 'Primary rivals must meet the club’s listed fee.' : null),
+    attitude: declined ? 'Not interested' : reluctant ? 'Reluctant to move' : preferred ? 'Interested in moving' : 'Open to talks',
+    wageReason: declined ? null : reluctant ? 'The scout expects higher wages for a step down in club stature.'
+      : preferred ? 'The scout expects lower wage demands for a step up in club stature.' : null,
+    wageFactor: reluctant ? (step > 1 ? 1.22 : 1.15) : preferred ? 0.95 : 1,
+  };
+}
 
 /**
  * Round 634 review: why pressing this door on this card would do nothing, or
@@ -11765,10 +14768,13 @@ export type MarketDoor = 'buy' | 'clause' | 'loan' | 'talk';
  * scripts/simClubManagerSaveSize.mjs holds the four to agreement, so a press
  * that is refused always has a reason on screen instead of a dead button.
  */
-export function doorRefusal(career: CareerState, mp: MarketPlayer, door: MarketDoor): string | null {
-  const registration = openingLoanRefusal(career, mp.name) ?? openingDepartureRefusal(career, mp) ?? reserveTransferRefusal(career, mp);
+export function doorRefusal(career: CareerState, mp: MarketPlayer, door: MarketDoor, applyMarketStance = true): string | null {
+  const registration = marketRegistrationRefusal(career, mp);
   if (registration) return registration;
-  if (door === 'buy') return signingRefusal(career, mp, mp.price);
+  if (door === 'buy') {
+    const approach = transferApproach(career, mp);
+    return approach.refusal ?? signingRefusal(career, mp, approach.askingFee);
+  }
   if (door === 'clause') {
     const clause = releaseClauseOf(mp, career.season);
     if (clause === null) return `${mp.name} has no release clause.`;
@@ -11776,12 +14782,13 @@ export function doorRefusal(career: CareerState, mp: MarketPlayer, door: MarketD
   }
   if (door === 'loan') {
     if (!loanEligible(career, mp)) return `${mp.club} will not loan ${mp.name} out to you.`;
-    if (activeLoans(career) >= 2) return 'You already have two players in on loan, the most you can hold.';
-    return signingRefusal(career, mp, loanFeeOf(mp));
+    const limit = incomingLoanLimit(career, mp);
+    if (limit) return limit;
+    return signingRefusal(career, mp, loanFeeOf(mp), true);
   }
   if (career.transferWindow === null) return 'The transfer window is shut.';
   if (career.negotiation && career.negotiation.status === 'open') return 'You are already in talks for somebody. Finish that deal or walk away first.';
-  if (career.squad.length >= 30) return 'Your squad is full at 30. Somebody has to leave first.';
+  if (squadPlacesUsed(career) >= 30) return januarySpotNotice(career) ?? 'Your squad is full at 30. Somebody has to leave first.';
   if (career.squad.some(p => p.name === mp.name)) return `${mp.name} is already in your squad.`;
   if ((career.coldNames ?? []).includes(mp.name)) return `${mp.club} walked away from you this window. They will not talk about ${mp.name} again until it shuts.`;
   /* Round 634 review: refused at the door, with the real reason. Before this
@@ -11790,7 +14797,56 @@ export function doorRefusal(career: CareerState, mp: MarketPlayer, door: MarketD
   if (releasedByYouNames(career).has(mp.name)) return `You released ${mp.name}. He will not sign for you again.`;
   const away = (career.loanedOut ?? []).find(l => sameManNearAge(l.player, mp));
   if (away) return `${mp.name} is already yours, out on loan at ${away.club}. Bring him back from the loan desk instead.`;
-  return joinedThisSeasonRefusal(career, mp) ?? foreignRegistrationRefusal(career, mp);
+  // A temporary lock must not promise talks next summer when the seller
+  // would still refuse the approach, for example between primary rivals.
+  return foreignRegistrationRefusal(career, mp)
+    ?? (applyMarketStance ? transferApproach(career, mp).refusal : playerRefusal(career, mp))
+    ?? joinedThisSeasonRefusal(career, mp);
+}
+
+type SigningTerms = PersonalTerms & { releasePrice?: number };
+
+function signingRoles(career: CareerState, mp: MarketPlayer) {
+  // The market carries one position. Restore documented alternatives only
+  // for the original player, including after a second permanent move.
+  const origin = isLoanEdition(career.roster2020) && mp.worldRosterKey
+    ? worldRosterView(career)?.records.find(r => r.key === mp.worldRosterKey && r.owner === mp.club && r.status === 'owned')?.origin
+    : undefined;
+  return historicalSigningRoles(career, mp.club, mp, origin);
+}
+
+// A short release record can lose the extra positions. Use the original
+// registration key in both markets, never a guess based on the name.
+function historicalSigningRoles(
+  career: CareerState, club: string, mp: MarketPlayer | FreeAgent,
+  origin?: WorldRosterState['records'][number]['origin'],
+) {
+  return hasSeptemberRoles05(career.historicalRoster) ? septemberRoles05(career.historicalRoster, club, yearsOn(career), mp)
+    : career.historicalRoster === CADIZ_2005 ? additionalRoles05(club, yearsOn(career), mp)
+    : hasBrescia10(career.historicalRoster) ? roles10(career.historicalRoster, club, yearsOn(career), mp)
+    : career.historicalRoster === DEFENCES_2010 ? additionalRoles10(club, yearsOn(career), mp)
+    : hasBackLines15(career.historicalRoster) ? registrationRoles15(career.historicalRoster, club, yearsOn(career), mp)
+    : additionalRoles20(career.roster2020, club, yearsOn(career), mp)
+    ?? (origin && openingDeals20(career.roster2020).find(l => l.club === origin.club && l.name === origin.name
+    && l.position === origin.position && l.age + yearsOn(career) === mp.age && l.name === mp.name)?.other);
+}
+
+// The custom club picker and the completed transfer must agree on who
+// fits each opening slot. Keep the specialist position first.
+export function signingPositions(career: CareerState, mp: MarketPlayer): readonly Position[] {
+  const positions = new Set<Position>([mp.position, ...(signingRoles(career, mp) ?? [])]);
+  if (mp.worldRosterKey === NEYMAR_BARCELONA_ORIGIN) positions.add('LW');
+  return [...positions];
+}
+
+// A saved shortlist may come from a different historical edition. A player who
+// hasn't moved yet often has no world key, so match the whole registration.
+function currentHistoricalListing(career: CareerState, mp: MarketPlayer) {
+  const listings = buildMarket(career).filter(p => p.worldRosterKey === mp.worldRosterKey
+    && p.club === mp.club && p.name === mp.name && p.age === mp.age && p.position === mp.position);
+  if (listings.length !== 1) return;
+  const [row] = listings;
+  if (row.value === mp.value && row.rating === mp.rating && markedPriceOf(career, row) === mp.price) return row;
 }
 
 function completeSigning(
@@ -11798,10 +14854,46 @@ function completeSigning(
   mp: MarketPlayer,
   fee: number,
   loan = false,
-  terms?: PersonalTerms,
+  terms?: SigningTerms,
   loanTerms?: LoanTerms,
+  verifiedBuyback?: BuybackOption,
+  exchange?: CMPlayer,
 ): CareerState | null {
-  if (signingRefusal(career, mp, fee) !== null) return null;
+  const registering = exchange ? afterExchangeDeparture(career, exchange) : career;
+  if (signingRefusal(registering, mp, fee, loan) !== null) return null;
+  // A bookmarked card can predate the handover or a change of owner.
+  // Never debit a deal that cannot be tied to the current selling squad.
+  const italianSeller = career.historicalItalianPyramid === 1 && career.season > 1
+    && !!career.leagueOverrides?.[italianB] && !!additionalHistoricSquad(career, mp.club, yearsOn(career));
+  const germanSeller = career.historicalGermanPyramid === 1 && career.startYear && germanChallengers(career.startYear)?.includes(mp.club);
+  const frenchSeller = career.historicalFrenchPlayoffs === 1 && worldYear(career) >= 2022
+    && !!additionalHistoricSquad(career, mp.club, yearsOn(career));
+  // Look up the player independently of the seller on the card. Otherwise
+  // a different club on an old offer can bypass the historical squad checks.
+  // An old bookmark can name a club that never held this registration in
+  // the loaded edition. Check the saved market even for an unchanged seller.
+  const revision = squadRevision(career);
+  const strictListing = career.eraId === 'era2010' || career.eraId === 'era2015';
+  const revisedSeller = strictListing || revisedSellerFor(revision, mp.club)
+    || (career.eraId === 'era2005' && revisedSellerFor(latestSquads('era2005'), mp.club));
+  const lookup = revision || revisedSeller;
+  // offerTerms rebuilds a buyback from the current owner and validates
+  // the fixed fee. The player need not be listed on the open market.
+  const listing = strictListing ? (verifiedBuyback ? mp : currentHistoricalListing(career, mp))
+    : mp.worldRosterKey && (lookup || italianSeller || career.historicalGermanPyramid === 1 || career.historicalFrenchPlayoffs === 1)
+      ? buildMarket(career).find(p => p.worldRosterKey === mp.worldRosterKey)
+      : lookup ? buildMarket(career).find(p => !p.worldRosterKey && p.name === mp.name) : undefined;
+  if (listing && listing.club !== mp.club) return null;
+  const englishSeller = career.historicalEnglishPyramid === 1 && (englishChallengers(career.startYear!)?.includes(mp.club)
+    || career.historicalEfl === 1 && englishDivisions(career)?.ids.some(id => career.leagueOverrides?.[id]?.includes(mp.club)));
+  if (germanSeller || frenchSeller || englishSeller || revisedSeller) {
+    // The transfer screen quotes this career's difficulty-adjusted price.
+    // Recompute it from the current seller before accepting a saved card.
+    if (!listing || listing.name !== mp.name || listing.age !== mp.age
+      || listing.position !== mp.position || listing.value !== mp.value
+      || (!strictListing && markedPriceOf(career, listing) !== mp.price)) return null;
+    mp = listing;
+  }
   if (timedWorldRatings(career)) {
     const matching = worldRosterFor(career, mp.club).filter(p => mp.worldRosterKey ? mp.worldRosterKey === p.worldRosterKey
       : mp.name === p.n && mp.position === p.p && mp.age === p.a);
@@ -11811,10 +14903,15 @@ function completeSigning(
     }
   }
   const reserve = reserveRecord(career, mp.worldRosterKey)?.player.openingReserve;
-  const player: CMPlayer = {
+  const trainingHistory = trainingForSigning(career, mp);
+  const roles = signingRoles(career, mp);
+  const player = withVerifiedBarcelonaPositions({
+    ...(roles?.length ? { verifiedPositions: [...roles] } : {}),
+    ...(trainingHistory ? { trainingHistory } : {}),
     ...(reserve ? { openingReserve: { birthDate: reserve.birthDate, kind: reserve.kind, calledUp: true } } : {}),
     /* Round 567: unique inside THIS squad, see freeSquadId. Two real players
        whose names slug to one string are both signable and stay two men. */
+    ...(!loan && premierArrival(career)),
     id: freeSquadId(career.squad, `sign-${slug(mp.name)}-s${career.season}`),
     name: mp.name,
     position: mp.position,
@@ -11833,13 +14930,14 @@ function completeSigning(
     /* Round 1520: a made up man keeps his mark and his country whatever world he was bought in (before the round
        a career with no world seed bought him unmarked). */
     ...(mp.generated ? { generated: true, ...(mp.nation ? { nation: mp.nation } : {}) } : {}),
+    ...(!mp.generated && mp.nation && (career.historicalIntake && mp.worldRosterKey || revisedSeller) ? { nation: mp.nation } : {}),
     /* Round 1600: a man I buy keeps the level his row carried (critic correction 7: his ceiling reads it). */
     ...(mp.lv === undefined ? {} : { lv: mp.lv }),
     onLoan: loan || undefined,
     // Round 105: a signing arrives on a real deal.
-    contractYears: loan ? 1 : (terms ? terms.years : (mp.age >= 31 ? 2 : 4)),
+    contractYears: loan ? 1 : (terms?.years ?? defaultSigningYears(mp.age)),
     wage: 0,
-  };
+  }, career.eraId, mp.club, yearsOn(career));
   Object.assign(player, incomingRivalInjury(career, player, undefined, mp.club));
   player.wage = terms ? terms.wage : wageFor(player);
   if (terms && !loan) {
@@ -11848,6 +14946,7 @@ function completeSigning(
        back on it and the weekly morale swing all pick it up with no new
        machinery at all. */
     player.role = terms.role;
+    if (terms.releasePrice !== undefined) player.releaseClause = terms.releasePrice;
     player.signedTerms = { years: terms.years, wage: terms.wage, role: terms.role, season: career.season };
   }
   if (loan) {
@@ -11857,8 +14956,8 @@ function completeSigning(
   }
   const state: CareerState = {
     ...career,
-    budget: Math.round((career.budget - fee) * 10) / 10,
-    squad: [...career.squad, player],
+    budget: afterTransferCost(career, fee),
+    squad: [...registering.squad, player],
     goneNames: [...career.goneNames, mp.name],
     /* Round 619 review: a man who joins the squad leaves the free agent pool,
        however he got here. Only signFreeAgent used to take anyone out, so a
@@ -11868,16 +14967,28 @@ function completeSigning(
     careerStats: { ...career.careerStats },
     transferLog: [...(career.transferLog ?? [])],
   };
+  // Use the same lineup as an immediate reload. Only the new player is
+  // ours to modify. Earlier squads still acquire roles on load or kickoff.
+  if (state.playerDestinations === 1) ensureRoles(state, [player]);
   pushNews(state, { name: mp.name, from: mp.club, to: state.clubName, fee, loan: loan || undefined });
   if (!loan) trackDealExtremes(state, 'in', mp.name, fee);
-  return loan ? writeReserveLoan(state, player.worldRosterKey, {
+  if (loan) return writeReserveLoan(state, player.worldRosterKey, {
     club: state.clubName, year: worldYear(state), fee, optionFee: player.loanOptionFee, breakFee: player.loanBreakFee,
-  }) : recordActualRosterTransfer(state, player, mp.club, state.clubName, 'permanent');
+  });
+  const receipt = previousClubShare(career, mp, fee, exchange);
+  if (receipt === null) return null;
+  // Quick signings and release clauses have no negotiated contract record.
+  const purchaseKind = !terms && usesMarketFit(career) ? 'marketPurchase' : 'permanent';
+  const signed = recordActualRosterTransfer(state, player, mp.club, state.clubName, purchaseKind);
+  if ((germanSeller || receipt) && (!player.worldRosterKey || worldRosterOwner(signed, player.worldRosterKey) !== signed.clubName)) return null;
+  // The seller pays its prior club out of the fee already charged to the buyer.
+  return receipt ? { ...signed, sellOnReceipts: [...(signed.sellOnReceipts ?? []), receipt] } : signed;
 }
 
 /** Returns the new state, or null if the deal is not allowed. */
 export function buyPlayer(career: CareerState, mp: MarketPlayer): CareerState | null {
-  return completeSigning(career, mp, mp.price);
+  const approach = transferApproach(career, mp);
+  return approach.refusal ? null : completeSigning(career, mp, approach.askingFee);
 }
 
 /**
@@ -11885,26 +14996,63 @@ export function buyPlayer(career: CareerState, mp: MarketPlayer): CareerState | 
  * and season so the market stays stable across renders. Pay it and the deal
  * is instant, no negotiation, no bidding war.
  */
-export function releaseClauseOf(mp: MarketPlayer, season: number): number | null {
+export function buyoutPackage(mp: MarketPlayer, season: number) {
   const s = `${mp.name}:${season}`;
   let h = 0;
   for (let i = 0; i < s.length; i++) h = ((h * 31) + s.charCodeAt(i)) >>> 0;
   if (h % 100 >= 35) return null;
   const mult = 1.5 + ((h >>> 8) % 100) / 100;
   const base = mp.value ?? mp.price;
-  /* Round 1501: never under the card's own price. On Normal a clause is always above it (1.5 times the value
-     or more, against a price of at most 1.25 times), so this changes nothing there; on Hard and Legend the
-     card carries the marked price, and a clause must not become the cheaper door round the mark. */
-  return Math.max(1, Math.round(base * mult * 10) / 10, mp.price);
+  // Some young players have outgrown an older clause. Their signing bonus
+  // absorbs the gap to the ask. Preserve the difficulty-adjusted gross floor.
+  if (h % 100 < 5 && mp.age >= 18 && mp.age <= 25 && base >= 5) {
+    const fee = Math.round(base * 0.8 * 10) / 10;
+    const total = Math.max(mp.price, Math.round(base * 1.05 * 10) / 10);
+    const bonus = Math.round((total - fee) * 10) / 10;
+    return { fee, bonus, total };
+  }
+  const fee = Math.max(1, Math.round(base * mult * 10) / 10, mp.price);
+  return { fee, bonus: 0, total: fee };
+}
+
+/** Total cash needed to exercise the clause, including the player's bonus. */
+export function releaseClauseOf(mp: MarketPlayer, season: number): number | null {
+  return buyoutPackage(mp, season)?.total ?? null;
+}
+
+/** Keep seller proceeds separate from player compensation on the finance desk. */
+function chargeSigningBonus(signed: CareerState, name: string, bonus: number): void {
+  if (bonus <= 0) return;
+  signed.budget = afterTransferCost(signed, bonus);
+  const last = signed.seasonSignings[signed.seasonSignings.length - 1];
+  if (last?.dir === 'in' && last.name === name) {
+    signed.seasonSignings = [...signed.seasonSignings.slice(0, -1), { ...last, bonus }];
+  }
 }
 
 /** Pay the release clause: instant signing at the clause price. */
 export function payClause(career: CareerState, mp: MarketPlayer): CareerState | null {
-  const clause = releaseClauseOf(mp, career.season);
-  if (clause === null) return null;
-  const state = completeSigning(career, mp, clause);
-  if (state) state.negotiation = null;
+  const quote = buyoutPackage(mp, career.season);
+  if (!quote || quote.total > career.budget) return null;
+  const state = completeSigning(career, mp, quote.fee);
+  if (!state) return null;
+  state.negotiation = null;
+  chargeSigningBonus(state, mp.name, quote.bonus);
   return state;
+}
+
+export const MAX_LOAN_RATING = 84;
+
+// The one-loan rule survives a switch to the lender or to a third
+// club. A card drawn before the move may lack the registration key.
+function alreadyLoaned(career: CareerState, player: Pick<CMPlayer, 'name' | 'age' | 'position' | 'worldRosterKey'>, owner: string) {
+  return career.managerLoanSquads === 1 && career.loanExtensions?.some(row => {
+    if (!row.ended || (row.settlement !== 'return' && row.settlement !== 'recall')) return false;
+    if (player.worldRosterKey) return row.key === player.worldRosterKey;
+    if (row.parent !== owner) return false;
+    return worldRosterView(career)?.records.some(r => r.key === row.key && r.owner === owner &&
+      r.player.name === player.name && r.player.age === player.age && r.player.position === player.position);
+  });
 }
 
 /**
@@ -11912,9 +15060,85 @@ export function payClause(career: CareerState, mp: MarketPlayer): CareerState | 
  * you Yamal) and squad-level players will come on loan.
  */
 export function loanEligible(career: CareerState, mp: MarketPlayer): boolean {
-  if (mp.rating > 84) return false;
+  if (isJuventusReserve(career, mp.club)) return false;
+  if (mp.rating > MAX_LOAN_RATING) return false;
   const value = mp.value ?? mp.price;
   return (mp.age <= 23 && value <= 25) || mp.rating <= xiAverageRating(career) - 2;
+}
+
+function premierArrival(career: CareerState, club = career.clubName) {
+  if (career.premierLoanRules !== 1 || !career.transferWindow || !inEnglishDivision(career, club, 'premier')) return {};
+  // A founding team's initial draft precedes the playable window.
+  // Once the first XI is committed, normal signings use the league rule.
+  if (career.customClub?.foundingAcademyIds === 1 && career.customClub.name === club
+    && career.customClub.boardOpeningXI === undefined && career.season === 1 && career.week === 0) return {};
+  return { premierArrival: { season: career.season, window: career.transferWindow } };
+}
+
+function inEnglishDivision(career: CareerState, club: string, division: 'premier' | 'championship') {
+  if (career.customClub?.name === club) return career.customClub.leagueId === division;
+  return (career.leagueOverrides?.[division] ?? REAL_LEAGUES.find(l => l.id === division)?.clubs)?.includes(club) ?? false;
+}
+
+function premierHostLimit(career: CareerState, p: CMPlayer, club: string, bids = career.incomingBids ?? []) {
+  if (career.premierLoanRules !== 1 || !inEnglishDivision(career, club, 'premier')) return null;
+  const top = inEnglishDivision(career, career.clubName, 'premier');
+  if (!top && !inEnglishDivision(career, career.clubName, 'championship')) return null;
+  if (top && p.premierArrival?.season === career.season && p.premierArrival.window === career.transferWindow)
+    return 'He joined this window. Try a club outside the Premier League.';
+  const sent = career.loanedOut ?? [];
+  if (sent.some(l => l.club === club)) return `${club} already have a player on loan from you.`;
+  if (top && p.position === 'GK' && sent.some(l => l.player.position === 'GK' && inEnglishDivision(career, l.club, 'premier')))
+    return 'You already have a keeper on loan at a Premier League club.';
+  const domestic = (career.loanExtensions ?? []).filter(row => row.club === club &&
+    (inEnglishDivision(career, row.parent, 'premier') || inEnglishDivision(career, row.parent, 'championship')));
+  if (domestic.length >= 4) return `${club} have used all four domestic loans this season.`;
+  if (domestic.filter(row => !row.ended).length >= 2) return `${club} already have two domestic loans.`;
+  // A pending offer holds a place but never uses the season quota.
+  // The player named on the bid can still complete that exact move.
+  const pending = bids.filter(b => b.loan && b.playerId !== p.id && (b.status === 'open' || b.status === 'improved'));
+  if (pending.some(b => b.club === club)) return `${club} already have a loan offer in for one of your players.`;
+  if (top && p.position === 'GK' && pending.some(b => inEnglishDivision(career, b.club, 'premier')
+    && career.squad.some(player => player.id === b.playerId && player.position === 'GK')))
+    return 'You already have a Premier League loan offer for another keeper.';
+  return null;
+}
+
+// Premier League Handbook, section V, 2026/27. This counts temporary
+// transfers within the English pyramid, including its Welsh members.
+// Use saved membership because an English club can change division.
+export function premierLoanQuota(career: CareerState) {
+  if (career.premierLoanRules !== 1 || career.eraId !== 'now') return null;
+  if (!inEnglishDivision(career, career.clubName, 'premier')) return null;
+  const domestic = (club: string | undefined) => !!club &&
+    (inEnglishDivision(career, club, 'premier') || inEnglishDivision(career, club, 'championship'));
+  const active = career.squad.filter(p => p.onLoan && domestic(p.loanFrom)).map(p => p.loanFrom);
+  const closed = (career.loanExtensions ?? []).filter(row => row.club === career.clubName && row.ended && domestic(row.parent));
+  return { active, total: active.length + closed.length, domestic };
+}
+
+function incomingLoanLimit(career: CareerState, player: MarketPlayer) {
+  const seller = player.club;
+  const quota = premierLoanQuota(career);
+  if (!quota) return activeLoans(career) >= 2 ? 'You already have two players in on loan, the most you can hold.' : null;
+  const book = worldRosterView(career);
+  const record = player.worldRosterKey && book ? marketRegistrations(book).byKey.get(player.worldRosterKey) : undefined;
+  // From year two, a projected squad has identity keys even if its
+  // players have never moved. Only an actual transaction has a record.
+  if (record && (record.owner !== seller || record.player.name !== player.name))
+    return 'His registration has changed. Check the market again.';
+  if (!quota.domestic(seller)) return null;
+  if (inEnglishDivision(career, seller, 'premier')) {
+    const arrival = record?.player.premierArrival;
+    if (arrival?.season === career.season && arrival.window === career.transferWindow)
+      return `He just joined ${seller}. They can’t loan him here this window.`;
+    if (player.position === 'GK' && book && career.loanExtensions?.some(row => !row.ended && row.parent === seller
+      && inEnglishDivision(career, row.club, 'premier') && marketRegistrations(book).byKey.get(row.key)?.player.position === 'GK'))
+      return `${seller} already have a keeper on loan at a Premier League club.`;
+  }
+  if (quota.total >= 4) return 'You’ve used all four domestic loans for this season.';
+  if (quota.active.includes(seller)) return `You already have a player on loan from ${seller}. Try another club.`;
+  return quota.active.length >= 2 ? 'You have two domestic loans. Try a club outside England’s leagues.' : null;
 }
 
 export function activeLoans(career: CareerState): number {
@@ -11923,6 +15147,50 @@ export function activeLoans(career: CareerState): number {
 
 export function loanFeeOf(mp: MarketPlayer): number {
   return Math.max(0.3, Math.round((mp.value ?? mp.price) * 0.08 * 10) / 10);
+}
+
+/** Optional offers on a new market loan. Keep the original fee and wage
+ * for the default button, older careers and separately registered reserves.
+ * A selection is valid only for this player, club, week and price. */
+export function loanWageQuotes(career: CareerState, mp: MarketPlayer) {
+  if (career.managerLoanSquads !== 1 || !livingWorldOf(career) || !career.transferWindow ||
+      (career.customClub && !career.customClub.foundingAcademyIds) ||
+      reserveRecord(career, mp.worldRosterKey) || !loanEligible(career, mp)) return [];
+  const wage = wageFor({ ...mp, isYouth: false });
+  const existing = mp.worldRosterKey && worldRosterView(career)?.records.find(r => r.key === mp.worldRosterKey);
+  if (existing && (existing.owner !== mp.club || existing.status !== 'owned' ||
+      existing.player.wage !== undefined && existing.player.wage !== wage)) return [];
+  const weeks = tickingWeeksLeft(career.calendar, career.week);
+  if (weeks < 1 || !Number.isSafeInteger(wage) || wage < 2) return [];
+  const contributions = new Set([Math.round(wage / 4), Math.floor(wage / 2)]);
+  return [...contributions].map(parentWage => {
+    const fee = sharedLoanFee(loanFeeOf(mp), parentWage, weeks);
+    const quote = JSON.stringify([career.clubName, career.season, career.week, career.transferWindow,
+      mp.name, mp.club, mp.worldRosterKey, mp.position, mp.age, mp.rating, mp.value, mp.price,
+      weeks, wage, parentWage, fee]);
+    return { wage, parentWage, fee, quote };
+  });
+}
+
+/** Agree the end of a new market loan before signing it. The default
+ * option is unchanged. Committing in summer removes the option premium,
+ * but the buyer has to put the purchase money aside immediately. */
+export function loanPurchaseChoices(career: CareerState, mp: MarketPlayer) {
+  const offers = loanWageQuotes(career, mp);
+  if (!offers.length || career.live || career.sacked || career.retired || career.wilderness ||
+      career.pendingSummary || career.jobHunt?.summerMove || (career.windowWeeksLeft ?? 0) <= 0 ||
+      incomingLoanLimit(career, mp) || signingRefusal(career, mp, loanFeeOf(mp), true)) return null;
+  const approach = transferApproach(career, mp);
+  if (approach.declined) return null; // Already a plain loan.
+  const plain = JSON.stringify(['plain', offers[0].quote]);
+  const fee = Math.max(0.5, Math.round((mp.value ?? mp.price) * 10) / 10, approach.minimumFee ?? 0);
+  const january = career.transferWindow === 'summer' && januaryMatchWeeks(career) > 0 &&
+    career.calendar.slice(career.week).some(e => e.type === 'window' && !e.marketClose) && !approach.refusal &&
+    !mp.joinedThisSeason && Number.isFinite(fee) && fee <= loanTermsFor(mp, loanFeeOf(mp)).optionFee &&
+    previousClubShare(career, mp, fee) === undefined &&
+    !worldRosterView(career)?.records.some(r => r.key === mp.worldRosterKey && r.player.sellOnOwed)
+    ? { fee, quote: JSON.stringify(['january', offers[0].quote, fee]) } : undefined;
+  return { plain, january };
 }
 
 /**
@@ -11934,12 +15202,325 @@ export function loanFeeOf(mp: MarketPlayer): number {
  * onLoan was a bare boolean. Passing no terms is still allowed and still
  * produces exactly the loan the game shipped for five hundred rounds.
  */
-export function loanIn(career: CareerState, mp: MarketPlayer, withTerms = true): CareerState | null {
+export function loanIn(career: CareerState, mp: MarketPlayer, withTerms = true, wageQuote?: string, purchaseQuote?: string): CareerState | null {
+  const split = wageQuote === undefined ? undefined : loanWageQuotes(career, mp).find(q => q.quote === wageQuote);
+  let purchase: number | undefined;
+  if (wageQuote !== undefined || purchaseQuote !== undefined) {
+    if (!withTerms || !Number.isFinite(career.budget) || (wageQuote !== undefined && !split)) return null;
+    const current = marketForScreen(career).find(row => row.name === mp.name && row.club === mp.club &&
+      row.worldRosterKey === mp.worldRosterKey && row.position === mp.position && row.age === mp.age);
+    if (!current || (split && !loanWageQuotes(career, current).some(q => q.quote === wageQuote))) return null;
+    if (purchaseQuote !== undefined) {
+      const choices = loanPurchaseChoices(career, current);
+      if (!choices || ![choices.plain, choices.january?.quote].includes(purchaseQuote)) return null;
+      if (choices.january?.quote === purchaseQuote) {
+        purchase = choices.january.fee;
+        if (signingRefusal(career, current, purchase) ||
+            signingShortfallPence(career, split?.fee ?? loanFeeOf(current), purchase) > 0) return null;
+      }
+    }
+    mp = current;
+  }
   if (!loanEligible(career, mp)) return null;
-  if (activeLoans(career) >= 2) return null;
-  const fee = loanFeeOf(mp);
-  const terms = withTerms ? loanTermsFor(mp, fee) : undefined;
-  return completeSigning(career, mp, fee, true, undefined, terms);
+  if (incomingLoanLimit(career, mp)) return null;
+  // A saved card can predate a transfer. Don't let an old seller turn
+  // a domestic loan into an overseas one, or hide a second keeper.
+  if (premierLoanQuota(career)) {
+    const listing = worldMarket(career).find(row => row.name === mp.name);
+    if (!listing || listing.club !== mp.club || listing.worldRosterKey !== mp.worldRosterKey
+      || listing.position !== mp.position || listing.age !== mp.age || listing.value !== mp.value) return null;
+  }
+  const fee = split?.fee ?? loanFeeOf(mp);
+  const terms: LoanTerms | undefined = withTerms ? loanTermsFor(mp, fee) : undefined;
+  // A loan for regular minutes does not imply consent to a permanent move.
+  // Already agreed options stay exercisable on the terms in the save.
+  if (terms && (purchaseQuote !== undefined || playerRefusal(career, mp))) delete terms.optionFee;
+  const signed = completeSigning(career, mp, fee, true, undefined, terms);
+  if (!signed || (!split && !purchase)) return signed;
+  // A split needs both sides of the agreement immediately, even when
+  // neither manager has moved yet. Never edit the actual player's wage.
+  const player = signed.squad.at(-1);
+  if (!player || !player.wage || (split && player.wage !== split.wage)) return null;
+  const held = handOverManagerLoans(signed, player);
+  const row = held.loanExtensions?.at(-1);
+  if (held.loanExtensions === signed.loanExtensions || !row || row.wage !== player.wage ||
+      row.club !== career.clubName || row.parent !== mp.club || row.fee !== fee) return null;
+  const next: CareerState = { ...held,
+    squad: held.squad.map(p => p === player ? { ...p, worldRosterKey: row.key } : p),
+    ...(purchase && { budget: afterTransferCost(signed, purchase) }),
+    loanExtensions: held.loanExtensions!.map(r => r === row ? { ...r,
+      ...(split && { parentWage: split.parentWage }), wageStart: loanPayPoint(career),
+      ...(purchase && { januaryPurchase: { fee: purchase } }),
+    } : r),
+  };
+  return validExtensions(next) ? next : null;
+}
+
+function paidLoanFee(career: CareerState, player: CMPlayer): number | undefined {
+  if (career.managerLoanSquads !== 1) return undefined;
+  const active = activeExtension(career, player.worldRosterKey);
+  if (active?.currentOnly) return active.fee;
+  const signed = (career.seasonSignings ?? []).filter(t => t.dir === 'in' && t.name === player.name && t.loan);
+  return signed.length === 1 && Number.isFinite(signed[0].fee) && signed[0].fee >= 0 ? signed[0].fee : undefined;
+}
+
+/** Put the current season's negotiated loans into the world before a
+ * mid-season appointment. A transfer feed is capped and has no active
+ * status, so read the loan and the actual contract instead. */
+export function handOverManagerLoans(career: CareerState, closing?: CMPlayer): CareerState {
+  if (career.managerLoanSquads !== 1 || !livingWorldOf(career)) return career;
+  // Older created clubs have no real signing records. For an empty start
+  // the returning club inherits both sides of its slot's active loans.
+  const custom = career.customClub;
+  if (custom && (!custom.foundingAcademyIds || custom.name !== career.clubName || !custom.replacedClub)) return career;
+  const employer = closing ? career.clubName : custom?.replacedClub ?? career.clubName;
+  let held = career;
+  function keep(player: CMPlayer, parent: string, club: string, fee: number, breakFee: number, optionFee?: number) {
+    if ((closing && player !== closing) || parent === club || player.openingLoan || player.openingReserve
+      || !Number.isFinite(fee) || fee < 0 || !(breakFee > 0)) return;
+    const current = activeExtension(held, player.worldRosterKey);
+    if (current) {
+      if (player.onLoan && current.parent === parent && current.club === club) {
+        const book = worldRosterView(held);
+        const owner = book?.records.find(r => r.key === current.key && r.owner === parent && r.status === 'owned');
+        if (book && owner && owner.player.name === player.name && owner.player.age === player.age) {
+          const actual = loanHealth(owner.player, player);
+          if (actual !== owner.player) held = { ...held, worldRoster: compactWorldRoster({ ...book,
+            records: book.records.map(r => r === owner ? { ...r, player: actual } : r) }) };
+        }
+      }
+      return;
+    }
+    const row = player.onLoan ? extensionSource(held, player, parent) : undefined;
+    if (player.onLoan && !row) return;
+    const owner = row ? bakedToCMPlayer(row) : player;
+    const since = row ? row.since : player.worldRosterSince ?? 0;
+    const key = worldRosterKey(held, parent, owner, since);
+    if (!key || held.loanExtensions?.some(old => old.key === key)) return;
+    const existing = worldRosterView(held)?.records.find(r => r.key === key);
+    if (existing && (existing.owner !== parent || existing.status !== 'owned')) return;
+    const wage = player.wage ?? wageFor(player);
+    // Keep an undisclosed opening contract undisclosed. The loan's
+    // single season belongs only to the borrowing club.
+    const terms = career.openingContractTerms === OPENING_CONTRACT_EDITION && !madeUp(owner)
+      ? { openingContract: { status: 'undisclosed' as const } }
+      : { contractYears: defaultSigningYears(owner.age) };
+    const permanent = row ? loanHealth(existing?.player ?? { ...owner, ...terms, wage }, player) : owner;
+    const { worldRoster } = recordWorldRosterTransfer({ ...held, clubName: parent, squad: [] }, {
+      from: parent, to: parent, kind: 'snapshot', player: permanent, key, since,
+    });
+    if (worldRosterOwner({ ...held, worldRoster }, key) !== parent) return;
+    const agreement: LoanExtension = {
+      key, parent, club, season: held.season, fee, wage, breakFee,
+      ...(optionFee !== undefined && { optionFee }), currentOnly: true,
+    };
+    held = { ...held, worldRoster, loanExtensions: [...(held.loanExtensions ?? []), agreement] };
+  }
+  for (const loan of career.loanedOut ?? []) {
+    if (loan.season !== career.season || loan.recallFee === undefined || loan.player.loanOutSeason !== loan.season) continue;
+    keep(loan.player, employer, loan.club, loan.fee, loan.recallFee, loan.optionFee);
+  }
+  for (const p of career.squad) {
+    if (!p.onLoan || !p.loanFrom || !p.loanBreakFee) continue;
+    const fee = paidLoanFee(career, p);
+    if (fee === undefined) continue;
+    keep(p, p.loanFrom, employer, fee, p.loanBreakFee, p.loanOptionFee);
+  }
+  return held;
+}
+
+// Treatment follows the player. Never move the loan wage, appearances,
+// shirt number or single-year term onto the parent's contract.
+function loanHealth(owner: CMPlayer, player: CMPlayer): CMPlayer {
+  if (!owner.injuryWeeks && !player.injuryWeeks && !hasDatedInjury(owner) && !hasDatedInjury(player)) return owner;
+  const kept = { ...owner, injuryWeeks: player.injuryWeeks };
+  if (player.matchInjury) kept.matchInjury = { ...player.matchInjury };
+  else delete kept.matchInjury;
+  if (player.majorInjury) kept.majorInjury = { ...player.majorInjury };
+  else delete kept.majorInjury;
+  return kept;
+}
+
+/** The new job simulates games already played. Restore real absences at
+ * the final appointment date so that catch-up cannot serve them twice. */
+export function restoreLoanHealth(state: CareerState, departed: CareerState): void {
+  if (departed.managerLoanSquads !== 1 || !departed.loanExtensions?.length) return;
+  const records = extensionRegistrations(departed, state.clubName)
+    .filter(({ player }) => player.injuryWeeks > 0 || hasDatedInjury(player));
+  if (!records.length) return;
+  const day = entryDatesOf(state)[state.week - 1] ?? kickoffOf(state);
+  function restore(player: CMPlayer) {
+    const source = records.find(({ row }) => row.key === player.worldRosterKey)?.player;
+    return source ? recoverInjuryOn(loanHealth(player, source), day) : player;
+  }
+  state.squad = state.squad.map(restore);
+  if (state.loanedOut) state.loanedOut = state.loanedOut.map(loan => ({ ...loan, player: restore(loan.player) }));
+}
+
+// An option, release or recall can precede the first appointment. Capture
+// just this deal while the loan and the original fee are still available.
+function beforeLoanSettlement(career: CareerState, player: CMPlayer) {
+  const state = handOverManagerLoans(career, player);
+  const added = state.loanExtensions !== career.loanExtensions ? state.loanExtensions?.at(-1) : undefined;
+  return { state, key: added?.key ?? player.worldRosterKey };
+}
+
+function extensionSource(career: CareerState, p: CMPlayer, parent: string) {
+  const source = ownedWorldRosterFor(career, parent, yearsOn(career), worldRatingProgress(career))
+    .filter(b => b.n === p.name && b.a === p.age && (p.worldRosterKey ? b.worldRosterKey === p.worldRosterKey
+      : !b.worldRosterKey && b.p === p.position));
+  return source.length === 1 ? source[0] : undefined;
+}
+
+export interface ExtensionOffer {
+  fee: number;
+  reason?: string;
+  agreed?: LoanExtension;
+  quote?: string;
+}
+
+// A January review of a market loan. Dated opening agreements and reserve
+// assignments use separate registration rules. Leave their terms alone.
+export function loanExtensionOffer(career: CareerState, p: CMPlayer): ExtensionOffer | null {
+  if (isJuventusReserve(career, p.loanFrom)) return null;
+  if (!p.onLoan || !p.loanFrom || p.openingLoan || p.loanBreakFee === undefined || p.openingReserve ||
+    reserveRecord(career, p.worldRosterKey) || !livingWorldOf(career)) return null;
+  const agreed = activeExtension(career, p.worldRosterKey);
+  if (agreed?.januaryPurchase) return null;
+  if (agreed && !agreed.currentOnly) return { fee: agreed.fee, agreed };
+  const baseFee = Math.max(0.3, Math.round((p.value ?? sellValue(p)) * 0.8) / 10);
+  // Quote another full season at this calendar's length. The agreed
+  // fee and weekly terms then stay fixed through any schedule changes.
+  const fee = agreed?.parentWage ? sharedLoanFee(baseFee, agreed.parentWage, tickingWeeksIn(career.calendar)) : baseFee;
+  const decline = (reason: string) => ({ fee, reason });
+  if (career.live || career.sacked || career.retired || career.wilderness || career.pendingSummary || career.jobHunt?.summerMove ||
+      career.clubName === p.loanFrom) return decline('Your club can’t agree a new deal right now.');
+  if (career.transferWindow !== 'january' || (career.windowWeeksLeft ?? 0) <= 0) {
+    return decline(januaryMatchWeeks(career) && career.calendar.slice(career.week).some(e => e.type === 'window' && !e.marketClose)
+      ? 'Ask in January after five appearances.' : 'The January deadline has passed.');
+  }
+  if ((p.apps ?? 0) < 5) return decline(`${p.loanFrom} needs to see five appearances first. He’s on ${p.apps ?? 0}.`);
+  if (p.age > 30) return decline(`${p.loanFrom} only extends loans for players aged 30 or under.`);
+  if (!Number.isFinite(fee) || !Number.isFinite(career.budget) || fee > career.budget) {
+    return decline(`You need ${money(fee, career)} for another season.`);
+  }
+  const owner = p.worldRosterKey && worldRosterView(career)?.records.find(r => r.key === p.worldRosterKey);
+  if (owner && (owner.owner !== p.loanFrom || owner.status !== 'owned' || (owner.player.contractYears ?? 2) < 2 ||
+      owner.player.openingLoan || owner.player.openingReserve || (owner.player.openingContract?.status === 'verified'
+        && owner.player.openingContract.endSummerYear <= worldYear(career) + 1))) {
+    return decline(`${p.loanFrom} can’t offer another year on his current deal.`);
+  }
+  if (!extensionSource(career, p, p.loanFrom)) return decline('The parent club couldn’t confirm his registration.');
+  const quote = JSON.stringify([career.clubName, career.season, career.week, p.id, p.name, p.loanFrom,
+    p.worldRosterKey, p.wage, p.loanBreakFee, p.loanOptionFee, fee, ...(agreed?.parentWage ? [agreed.parentWage] : [])]);
+  return { fee, quote };
+}
+
+export function requestLoanExtension(career: CareerState, playerId: string, quote: string): CareerState | null {
+  const p = career.squad.find(player => player.id === playerId);
+  if (!p?.loanFrom || !p.wage || !p.loanBreakFee || !quote) return null;
+  const offer = loanExtensionOffer(career, p);
+  if (offer?.quote !== quote) return null;
+  const parent = p.loanFrom;
+  // A first market loan can be a projection with no ledger entry yet.
+  // Store the owner's record before moving the playing registration.
+  const row = extensionSource(career, p, parent);
+  if (!row) return null;
+  const projected = bakedToCMPlayer(row);
+  const key = worldRosterKey(career, parent, projected, row.since);
+  if (!key) return null;
+  const held = worldRosterView(career)?.records.find(r => r.key === key);
+  const player = held?.player ?? { ...projected, contractYears: defaultSigningYears(p.age), wage: p.wage };
+  const worldRoster = recordWorldRosterTransfer({ ...career, clubName: parent, squad: [] }, {
+    from: parent, to: parent, kind: 'snapshot', player, key, since: row.since,
+  }).worldRoster;
+  if (career.worldRoster === worldRoster) return null;
+  const { fee } = offer;
+  const initialFee = paidLoanFee(career, p);
+  const current = activeExtension(career, p.worldRosterKey);
+  const agreement: LoanExtension = { key, club: career.clubName, parent, fee, season: career.season,
+    ...(initialFee !== undefined && { initialFee }), ...(current?.parentWage && { parentWage: current.parentWage, wageStart: current.wageStart }),
+    wage: p.wage, breakFee: p.loanBreakFee, ...(p.loanOptionFee !== undefined && { optionFee: p.loanOptionFee }) };
+  const next: CareerState = {
+    ...career, worldRoster, budget: afterTransferCost(career, fee),
+    loanExtensions: [...(career.loanExtensions ?? []).filter(r => r.key !== key || !r.currentOnly), agreement],
+    squad: career.squad.map(man => man === p ? { ...man, worldRosterKey: key, worldRosterSince: row.since } : man),
+    seasonSignings: [...career.seasonSignings, { dir: 'in', name: p.name, fee, loan: true }],
+  };
+  return validExtensions(next) ? next : null;
+}
+
+export function hasCesenaOption(career: CareerState, p: CMPlayer): boolean {
+  return hasCesena10(career.historicalRoster) && career.season === 1 && !career.nagatomoBought10
+    && career.clubName === nagatomo10.club && p.name === nagatomo10.name
+    && !!p.onLoan && p.loanFrom === nagatomo10.parent && p.loanOptionFee === nagatomoFee10
+    && p.openingLoan?.endDate === nagatomo10.endDate && !!p.worldRosterKey
+    && historicalLoanRecord(career, nagatomo10)?.key === p.worldRosterKey && loanDay10(career) < nagatomo10.endDate;
+}
+
+// Hertha exercised the agreement in April 2006. This existing player can
+// stay on the same registration even when the ordinary window is closed.
+export function hasHerthaOption(career: CareerState, p: CMPlayer): boolean {
+  return hasBundesliga05(career.historicalRoster) && career.season === 1
+    && !career.pantelicBought05 && career.clubName === pantelic05.club
+    && p.name === pantelic05.name && !!p.onLoan && p.loanFrom === pantelic05.parent
+    && p.loanOptionFee === pantelic05.purchase && p.openingLoan?.endDate === pantelic05.endDate
+    && !!p.worldRosterKey && historicalLoanRecord(career, pantelic05)?.key === p.worldRosterKey
+    && loanDay05(career) < pantelic05.endDate;
+}
+
+/** The transfer belongs to the clubs. A manager can be at either club
+ * or neither when January arrives. Read the playing registration first
+ * and keep the wage, injury and squad identity on the permanent deal. */
+function lockLoanPurchases(state: CareerState) {
+  if (!state.loanExtensions?.some(r => !r.ended && r.januaryPurchase && !r.januaryPurchase.locked)) return;
+  state.loanExtensions = state.loanExtensions.map(row => !row.ended && row.januaryPurchase
+    ? { ...row, januaryPurchase: { ...row.januaryPurchase, locked: true } } : row);
+}
+
+function registerLoanPurchases(state: CareerState) {
+  if (!state.loanExtensions?.some(r => !r.ended && r.januaryPurchase)) return;
+  lockLoanPurchases(state);
+  for (const row of state.loanExtensions) {
+    if (row.ended || !row.januaryPurchase) continue;
+    const { key, club, parent, wage } = row;
+    const fee = row.januaryPurchase.fee;
+    const buyer = state.clubName === club, seller = state.clubName === parent;
+    const owner = worldRosterView(state)?.records.find(r => r.key === key && r.owner === parent && r.status === 'owned');
+    const source = buyer ? state.squad.find(p => p.worldRosterKey === key && p.onLoan && p.loanFrom === parent)
+      : seller ? state.loanedOut?.find(l => l.player.worldRosterKey === key && l.club === club)?.player
+      : owner?.player;
+    if (!source || !owner) continue;
+    const bought: CMPlayer = { ...source, worldRosterKey: key, wage, contractYears: defaultSigningYears(source.age) };
+    delete bought.openingContract;
+    delete bought.loanOutSeason;
+    delete bought.onLoan;
+    delete bought.loanFrom;
+    delete bought.loanBreakFee;
+    delete bought.loanOptionFee;
+    delete bought.premierArrival;
+    delete bought.signedTerms;
+    delete bought.releaseClause;
+    Object.assign(bought, premierArrival(state, club));
+    const moved = recordActualRosterTransfer(state, bought, parent, club, usesMarketFit(state) ? 'marketPurchase' : 'permanent');
+    if (worldRosterOwner(moved, key) !== club) continue;
+    const next = closeExtension(moved, key, 'purchase');
+    if (buyer) next.squad = state.squad.map(p => p === source ? bought : p);
+    if (seller) {
+      next.loanedOut = state.loanedOut!.filter(l => l.player !== source);
+      next.budget = saleBalance(state, fee);
+    }
+    if (buyer || seller) {
+      const dir = buyer ? 'in' : 'out';
+      next.seasonSignings = [...state.seasonSignings, { dir, name: source.name, fee }];
+      trackDealExtremes(next, dir, source.name, fee);
+    }
+    next.transferLog = [...(state.transferLog ?? [])];
+    pushNews(next, { name: source.name, from: parent, to: club, fee });
+    next.aiHeadlines = [`${club} sign ${source.name} from ${parent} for ${money(fee, state)} under the January loan deal.`,
+      ...(state.aiHeadlines ?? [])].slice(0, 8);
+    Object.assign(state, next);
+  }
 }
 
 /**
@@ -11950,32 +15531,51 @@ export function loanIn(career: CareerState, mp: MarketPlayer, withTerms = true):
  * decision he cannot see coming.
  */
 export function exerciseLoanOption(career: CareerState, playerId: string): CareerState | null {
-  if (career.transferWindow === null) return null;
   const p = career.squad.find(x => x.id === playerId);
+  if (isJuventusReserve(career, p?.loanFrom)) return null;
   if (!p || !p.onLoan) return null;
+  const hertha = hasHerthaOption(career, p);
+  const cesena = hasCesenaOption(career, p);
+  if (!hertha && !cesena && (career.transferWindow === null || p.openingLoan)) return null;
   const fee = p.loanOptionFee;
   if (fee === undefined) return null;
   if (fee > career.budget) return null;
   const from = p.loanFrom ?? 'his club';
+  const receipt = beforeLoanSettlement(career, p);
   const bought: CMPlayer = {
     ...p,
+    ...premierArrival(career),
+    ...(receipt.key && { worldRosterKey: receipt.key }),
     onLoan: undefined,
     loanFrom: undefined,
     loanOptionFee: undefined,
     loanBreakFee: undefined,
-    contractYears: p.age >= 31 ? 2 : 4,
+    contractYears: defaultSigningYears(p.age),
     wage: wageFor(p),
   };
+  if (hertha || cesena) {
+    delete bought.openingLoan;
+    // The first, incomplete year is consumed at rollover.
+    bought.contractYears = 4;
+  }
   const state: CareerState = {
-    ...career,
-    budget: Math.round((career.budget - fee) * 10) / 10,
+    ...receipt.state,
+    ...(cesena && { nagatomoBought10: true }),
+    ...(hertha && { pantelicBought05: true }),
+    budget: afterTransferCost(career, fee),
     squad: career.squad.map(x => (x.id === playerId ? bought : x)),
     seasonSignings: [...career.seasonSignings, { dir: 'in', name: p.name, fee }],
     transferLog: [...(career.transferLog ?? [])],
   };
   pushNews(state, { name: p.name, from, to: state.clubName, fee });
   trackDealExtremes(state, 'in', p.name, fee);
-  return from === 'his club' ? state : recordActualRosterTransfer(state, bought, from, state.clubName, 'permanent');
+  // Date the permanent registration when the option is exercised, even
+  // for a loan that began in a previous season.
+  const purchaseKind = usesMarketFit(career) ? 'marketPurchase' : 'permanent';
+  const moved = from === 'his club' ? state : recordActualRosterTransfer(state, bought, from, state.clubName, purchaseKind);
+  if ((hertha || cesena) && !worldRosterView(moved)?.records.some(r => r.key === bought.worldRosterKey && r.owner === state.clubName)) return null;
+  if (activeExtension(receipt.state, receipt.key) && (!receipt.key || worldRosterOwner(moved, receipt.key) !== career.clubName)) return null;
+  return closeExtension(moved, receipt.key, 'purchase');
 }
 
 /**
@@ -11989,11 +15589,15 @@ export function breakLoan(career: CareerState, playerId: string): CareerState | 
   if (!p || !p.onLoan) return null;
   const fee = p.loanBreakFee;
   if (fee === undefined) return null;
-  if (fee > career.budget) return null;
+  const purchase = activeExtension(career, p.worldRosterKey)?.januaryPurchase;
+  if (purchase && (purchase.locked || career.transferWindow !== 'summer')) return null;
+  const release = purchase ? saleBalance(career, purchase.fee) : career.budget;
+  if (fee > release) return null;
   const home = p.loanFrom ?? 'his club';
+  const receipt = beforeLoanSettlement(career, p);
   const state: CareerState = {
-    ...career,
-    budget: Math.round((career.budget - fee) * 10) / 10,
+    ...receipt.state,
+    budget: afterTransferCost({ ...career, budget: release }, fee),
     squad: career.squad.filter(x => x.id !== playerId),
     departedLeagueLines: recordLeagueDeparture(career, p),
     xiIds: career.xiIds.map(id => (id === playerId ? null : id)),
@@ -12001,14 +15605,12 @@ export function breakLoan(career: CareerState, playerId: string): CareerState | 
     transferLog: [...(career.transferLog ?? [])],
   };
   pushNews(state, { name: p.name, from: state.clubName, to: home, fee: 0, loan: true });
-  return writeReserveLoan(state, p.worldRosterKey);
+  return closeExtension(writeReserveLoan(state, p.worldRosterKey), receipt.key, 'return');
 }
 
 /* ================================================================== */
 /* Round 73: player messages, the dressing room slides into your DMs  */
 /* ================================================================== */
-
-let msgSeq = 0;
 
 /* ---------- Round 137: nobody real gets words put in his mouth ----------
  *
@@ -12119,10 +15721,19 @@ const PRAISE_TEXTS = [
 ];
 
 function pushMessage(state: CareerState, msg: Omit<PlayerMessage, 'id' | 'week'>): void {
-  msgSeq += 1;
   const inbox = state.inbox ?? [];
-  inbox.unshift({ ...msg, id: `msg-${state.season}-${state.week}-${msgSeq}`, week: state.week });
-  state.inbox = inbox.slice(0, 8);
+  // An application can go out on the same week as an earlier saved message.
+  // Continue that inbox's numbering even after a page reload or a slot switch.
+  const prefix = `msg-${state.season}-${state.week}-`;
+  let next = 1;
+  for (const { id } of inbox) {
+    if (typeof id !== 'string' || !id.startsWith(prefix)) continue;
+    const n = Number(id.slice(prefix.length));
+    if (Number.isSafeInteger(n + 1) && n >= next) next = n + 1;
+  }
+  if (!Number.isSafeInteger(next + 1)) next = 1;
+  while (inbox.some(m => m.id === prefix + next)) next++;
+  state.inbox = [{ ...msg, id: prefix + next, week: state.week }, ...inbox].slice(0, SAVE_CAPS.inbox);
 }
 
 /** Round 978: play every international window the save has reached and post
@@ -12491,6 +16102,14 @@ export function answerMessage(career: CareerState, messageId: string, optionIdx:
   if (!msg || msg.resolved) return career;
   const opt = msg.options[optionIdx];
   if (!opt) return career;
+  // A final-year reminder may still be in the inbox after a different deal was signed.
+  if (opt.effect === 'renewDeal' || opt.effect === 'letItRun') {
+    const player = career.squad.find(p => p.id === msg.playerId);
+    const reason = !player || !contractExpiresThisSummer(player)
+      ? 'That offer has expired. The current contract stays in place.'
+      : renewalBlock(career, player);
+    if (reason) return { ...career, inbox: inbox.map(m => m.id === messageId ? { ...m, resolved: reason } : m) };
+  }
 
   let squad = career.squad;
   let budget = career.budget;
@@ -12701,12 +16320,53 @@ const SELLER_COUNTER = [
 ];
 
 /** Open a negotiation for a market player. One live deal at a time. */
-export function startNegotiation(career: CareerState, mp: MarketPlayer): CareerState | null {
+/** The seller credits a player towards the price, without sending cash.
+ * An existing sell-on is still due on that credit when the deal closes. */
+export function exchangeQuote(player: CMPlayer) {
+  const value = Math.round(sellValue(player) * 0.85 * 10) / 10;
+  const owed = player.sellOnOwed;
+  if (!Number.isSafeInteger(Math.round(value * 10)) || value < 0 || (owed !== undefined && (
+    !owed || typeof owed.club !== 'string' || !owed.club.trim() ||
+    !Number.isFinite(owed.pct) || owed.pct < 0 || owed.pct > 100))) return null;
+  return { value, cut: saleProceeds(value, owed?.pct ?? 0).cut, club: owed?.club, pct: owed?.pct };
+}
+
+function afterExchangeDeparture(career: CareerState, player: CMPlayer) {
+  return { ...career, squad: career.squad.filter(p => p.id !== player.id) };
+}
+
+export function exchangeRefusal(career: CareerState, mp: MarketPlayer, player: CMPlayer): string | null {
+  const departure = squadDepartureRefusal(career, player);
+  if (departure) return departure;
+  const projected = afterExchangeDeparture(career, player);
+  const quote = exchangeQuote(player);
+  if (projected.squad.length !== career.squad.length - 1 || !quote
+    || player.name === mp.name || (player.worldRosterKey && player.worldRosterKey === mp.worldRosterKey)) {
+    return 'Check the players and sell-on terms before offering this swap.';
+  }
+  if (sellOnReceipt(career, player, mp.club, quote.value, 'swap') === null) {
+    return 'Check the sell-on agreement and past payments before offering this swap.';
+  }
+  if (squadPlacesUsed(projected) >= 30) return januarySpotNotice(projected) ?? 'Make room in your squad first.';
+  if (!rivalHasForeignRoom(career, mp.club, player, mp)) return `${mp.club} have no foreign player slot for ${player.name}.`;
+  return foreignRegistrationRefusal(projected, mp);
+}
+
+/** Normal talks still require a spare place. A swap must have a legal exit
+ * on both rosters, then pass every other market check for the arrival. */
+export function exchangeDoorRefusal(career: CareerState, mp: MarketPlayer): string | null {
+  const player = career.squad.find(p => !exchangeRefusal(career, mp, p));
+  if (!player) return januarySpotNotice(career) ?? 'No eligible swap would make room for him. Sell a player first.';
+  return doorRefusal(afterExchangeDeparture(career, player), mp, 'talk');
+}
+
+export function startNegotiation(career: CareerState, mp: MarketPlayer, applyMarketStance = true, swapOnly = false): CareerState | null {
   /* Round 634 review: the same checks as before (window, an open deal, a full
      squad, him already here, a club gone cold) plus a man you released or have
      out on loan, all in doorRefusal so the screen can say which. No draw
      happens before this line, so a seeded run is unchanged. */
-  if (doorRefusal(career, mp, 'talk') !== null) return null;
+  if (swapOnly ? exchangeDoorRefusal(career, mp) : doorRefusal(career, mp, 'talk', applyMarketStance)) return null;
+  if ((career.eraId === 'era2010' || career.eraId === 'era2015') && !currentHistoricalListing(career, mp)) return null;
   /* Round 513: the Negotiation tree talks the seller's premium down, floored
      at the 1.02 of value the shipped engine already guaranteed, so the ask
      never drops below what the man is worth. One draw from Math.random either
@@ -12716,7 +16376,8 @@ export function startNegotiation(career: CareerState, mp: MarketPlayer): CareerS
      floor of 1.02 of value, so the ask can never drop below what he is worth,
      and both are the identity at their defaults. */
   const premium = (0.02 + Math.random() * 0.13) * askPremiumScale(career);
-  const theirAsk = Math.round(mp.price * (1 + Math.max(0.02, premium - askEdge(career))) * 10) / 10;
+  const approach = applyMarketStance ? transferApproach(career, mp) : null;
+  const theirAsk = Math.round((approach?.askingFee ?? mp.price) * (1 + Math.max(0.02, premium - askEdge(career))) * 10) / 10;
   return {
     ...career,
     negotiation: {
@@ -12736,6 +16397,8 @@ export function startNegotiation(career: CareerState, mp: MarketPlayer): CareerS
       patience: Math.max(PATIENCE_FLOOR, OPENING_PATIENCE_MIN + ri(0, OPENING_PATIENCE_SPREAD) + patienceDelta(career)),
       myOffer: null,
       theirAsk,
+      ...(approach?.minimumFee === undefined ? {} : { sellerMinimum: approach.minimumFee }),
+      ...(approach && approach.wageFactor !== 1 ? { wageStance: approach.wageFactor } : {}),
       status: 'open',
       phase: 'fee',
       rivalBidder: null,
@@ -12758,9 +16421,9 @@ export function dealPackageValue(career: CareerState, ask: number, amount: numbe
   const addOn = clamp(Math.round((extras?.addOn ?? 0) * 10) / 10, 0, 40);
   const sellOnPct = clamp(Math.round(extras?.sellOnPct ?? 0), 0, 30);
   const swap = extras?.swapId ? career.squad.find(p => p.id === extras.swapId) : null;
-  const swapVal = swap && canLeaveSquad(career, swap) ? Math.round(sellValue(swap) * 0.85 * 10) / 10 : 0;
+  const swapVal = swap && canLeaveSquad(career, swap) ? exchangeQuote(swap)?.value ?? 0 : 0;
   const sellOnVal = Math.round(ask * (sellOnPct / 100) * 0.35 * 10) / 10;
-  const bonusValue = extras?.guaranteedNextSummer !== undefined ? guaranteedTerms(extras)?.sellerValue ?? 0
+  const bonusValue = extras?.guaranteedNextSummer !== undefined || extras?.secondSummer !== undefined ? guaranteedTerms(extras)?.sellerValue ?? 0
     : extras?.appearanceTrigger === undefined ? addOn * 0.6
     : appearanceFeeTerms(extras.addOn,extras.appearanceTrigger)?.sellerValue ?? 0;
   return Math.round((amount + bonusValue + sellOnVal + swapVal) * 10) / 10;
@@ -12768,12 +16431,22 @@ export function dealPackageValue(career: CareerState, ask: number, amount: numbe
 
 function guaranteedTerms(extras: DealExtras | undefined) {
   return extras?.guaranteedNextSummer === true && extras.appearanceTrigger === undefined
-    ? transferInstalmentTerms(extras.addOn) : null;
+    ? transferInstalmentPlan(extras.addOn, extras.secondSummer) : null;
 }
 
 function instalmentOfferAllowed(career: CareerState, seller: string, cash: number, extras?: DealExtras): boolean {
-  return extras?.guaranteedNextSummer === undefined || (!!guaranteedTerms(extras) && canBookTransferInstalment(career)
+  return (extras?.guaranteedNextSummer === undefined && extras?.secondSummer === undefined) || (!!guaranteedTerms(extras) && canBookTransferInstalment(career)
     && Number.isFinite(cash) && cash >= 0 && typeof seller === 'string' && !!seller.trim() && seller !== career.clubName);
+}
+
+export function transferOfferVerdict(neg: Pick<Negotiation, 'sellerMinimum' | 'theirAsk'>, packageValue: number) {
+  const verdict = offerVerdict(packageValue, neg.theirAsk);
+  return verdict === 'agreed' && packageValue < (neg.sellerMinimum ?? 0) ? 'counter' : verdict;
+}
+
+export function transferOfferCloseness(neg: Pick<Negotiation, 'sellerMinimum' | 'theirAsk'>, packageValue: number): number {
+  const closeness = dealCloseness(packageValue, neg.theirAsk);
+  return packageValue < (neg.sellerMinimum ?? 0) ? Math.min(closeness, 99) : closeness;
 }
 
 /**
@@ -12784,7 +16457,7 @@ function instalmentOfferAllowed(career: CareerState, seller: string, cash: numbe
  * Round 161: the offer can be a PACKAGE now, his ask: "true negations not
  * just 3 buttons that say haggle... add ons and u can swap players plus
  * money". Cash plus add-ons plus a sell-on plus a part-exchange player,
- * weighed by dealPackageValue. The cash is all the budget pays today; the
+ * weighed by dealPackageValue. Cash and prior sell-ons are due now; the
  * add-ons queue up and come due in later summers; the sell-on rides on the
  * signed player; the swapped man leaves with the deal.
  */
@@ -12799,6 +16472,7 @@ export function makeOffer(career: CareerState, amount: number, extras?: DealExtr
   if (neg.phase === 'terms') return null;
   if (!instalmentOfferAllowed(career, neg.player.club, amount, extras)) return null;
   if (career.transferWindow === null) return null;
+  if (!Number.isFinite(amount) || amount < 0) return null;
   amount = Math.round(amount * 10) / 10;
   if (amount > career.budget) {
     return {
@@ -12813,6 +16487,13 @@ export function makeOffer(career: CareerState, amount: number, extras?: DealExtr
       negotiation: { ...neg, note: 'That player cannot go in the deal right now.' },
     };
   }
+  const exchange = swap && exchangeQuote(swap);
+  const issue = swap ? exchangeRefusal(career, neg.player, swap)
+    : squadPlacesUsed(career) >= 30 ? 'Pick a player to swap or make room in your squad first.' : null;
+  if (issue) return { ...career, negotiation: { ...neg, note: issue } };
+  if (exchange?.cut && signingShortfallPence(career, amount, exchange.cut)) {
+    return { ...career, negotiation: { ...neg, note: `Keep ${money(exchange.cut, career)} for the sell-on payment to ${exchange.club}.` } };
+  }
   const packageValue = dealPackageValue(career, neg.theirAsk, amount, extras);
 
   const next: Negotiation = {
@@ -12823,7 +16504,7 @@ export function makeOffer(career: CareerState, amount: number, extras?: DealExtr
 
   // A restored bid can predate the price checks. Continue with the manager's offer if it cannot close.
   const bidder = next.rivalBidder ? aiBidderClub(career, next.rivalBidder) : undefined;
-  if (next.rivalBidder && next.rivalOffer !== null && !aiTransferPriceAllowed(next.player, bidder, next.rivalOffer)) {
+  if (next.rivalBidder && next.rivalOffer !== null && !rivalMayBid(career, next.player, bidder, next.rivalOffer)) {
     next.rivalBidder = null;
     next.rivalOffer = null;
   }
@@ -12851,8 +16532,8 @@ export function makeOffer(career: CareerState, amount: number, extras?: DealExtr
   /* Round 506: one verdict function, four answers, shared with the screen so
      the meter you watched while typing cannot disagree with what happens when
      you press send. The agree line at 0.97 is Round 161's and has not moved. */
-  const verdict = offerVerdict(packageValue, next.theirAsk);
-  next.lastCloseness = dealCloseness(packageValue, next.theirAsk);
+  const verdict = transferOfferVerdict(next, packageValue);
+  next.lastCloseness = transferOfferCloseness(next, packageValue);
 
   /* His "extreme lowballs can end talks entirely". Under 0.55 of the ask they
      do not counter, do not take another call, and he goes cold for the window.
@@ -12876,9 +16557,10 @@ export function makeOffer(career: CareerState, amount: number, extras?: DealExtr
   if (verdict === 'agreed') {
     next.phase = 'terms';
     next.agreedFee = amount;
+    if (swap && exchange) next.agreedExchange = { ...exchange, playerId: swap.id, name: swap.name };
     next.agreedExtras = extras && (extras.addOn || extras.sellOnPct || extras.swapId) ? { ...extras } : undefined;
     next.terms = {
-      want: askingTerms(next.player),
+      want: askingTerms(next.player, next.wageStance),
       offer: null,
       patience: 3,
       note: `${next.player.club} will do business at ${money(amount)}. Now he has to want to come.`,
@@ -12916,17 +16598,21 @@ export function makeOffer(career: CareerState, amount: number, extras?: DealExtr
      its own. See the note on ASK_CONVERGENCE for the arithmetic and section 3
      of simClubManagerDeals for the measurement. */
   next.theirAsk = Math.max(
-    Math.round(packageValue * 1.02 * 10) / 10,
+    next.sellerMinimum ?? 0,
+    Math.min(next.theirAsk, Math.round(packageValue * 1.02 * 10) / 10),
     Math.round((next.theirAsk - (next.theirAsk - packageValue) * ASK_CONVERGENCE) * 10) / 10,
   );
   next.note = pick(SELLER_COUNTER);
+  if (next.sellerMinimum !== undefined && packageValue < next.sellerMinimum) {
+    next.note = `${next.player.club} require a package worth at least ${money(next.sellerMinimum, career)}.`;
+  }
 
   // Rival bidder logic.
   if (next.rivalBidder && next.rivalOffer !== null) {
     // I beat their number: they either quit or raise.
     const exits = Math.random() < 0.5 || next.rivalOffer >= (next.player.value ?? next.player.price) * 1.6;
     const raise = exits ? null : Math.round(packageValue * (1.05 + Math.random() * 0.07) * 10) / 10;
-    if (raise === null || !aiTransferPriceAllowed(next.player, bidder, raise)) {
+    if (raise === null || !rivalMayBid(career, next.player, bidder, raise)) {
       next.note = `${next.rivalBidder} pulled out. It is your deal to finish.`;
       next.rivalBidder = null;
       next.rivalOffer = null;
@@ -12939,7 +16625,7 @@ export function makeOffer(career: CareerState, amount: number, extras?: DealExtr
       .filter(club => club.name !== career.clubName && club.name !== next.player.club);
     const buyer = pick(spenders);
     const fee = Math.round(packageValue * (1.06 + Math.random() * 0.1) * 10) / 10;
-    if (aiTransferPriceAllowed(next.player, buyer, fee)) {
+    if (rivalMayBid(career, next.player, buyer, fee)) {
       next.rivalBidder = buyer.name;
       next.rivalOffer = fee;
       next.note = `${buyer.name} just entered the race at ${money(fee)}. Bidding war.`;
@@ -12968,7 +16654,8 @@ export function offerTerms(career: CareerState, offer: PersonalTerms): CareerSta
   let neg = career.negotiation;
   if (!neg || neg.status !== 'open' || neg.phase !== 'terms' || !neg.terms) return null;
   if (career.transferWindow === null) return null;
-  const talk = neg.terms;
+  const quotedPlayer = neg.player;
+  const previousTalk = neg.terms;
   let buyback: BuybackOption | undefined;
   if (neg.buybackId !== undefined) {
     const id = neg.buybackId;
@@ -12977,26 +16664,57 @@ export function offerTerms(career: CareerState, offer: PersonalTerms): CareerSta
     if (!row || !option?.player || neg.player?.worldRosterKey !== row.worldKey || neg.player.name !== row.playerName
       || neg.player.club !== row.buyer || neg.agreedFee !== row.price || neg.agreedExtras !== undefined
       || neg.rivalBidder !== null || neg.rivalOffer !== null || ![offer.wage, offer.bonus, offer.years].every(Number.isFinite) || !ROLE_LADDER.includes(offer.role)) {
-      return { ...career, negotiation: { ...neg, terms: { ...talk, note: option?.refusal ?? 'These buyback terms could not be verified.' } } };
+      return { ...career, negotiation: { ...neg, terms: { ...previousTalk, note: option?.refusal ?? 'These buyback terms could not be verified.' } } };
     }
     buyback = row;
     neg = {...neg, player: option.player};
   }
+  const lengths = negotiableLengths(neg.player.age);
+  if (!lengths.length || ![offer.wage, offer.bonus, offer.years].every(Number.isFinite) || !ROLE_LADDER.includes(offer.role)) return null;
+  const talk = { ...previousTalk, want: eligibleAskingTerms(previousTalk.want, lengths[lengths.length - 1]) };
+  if (!lengths.includes(offer.years)) {
+    return { ...career, negotiation: { ...neg, terms: { ...talk,
+      note: `Choose a contract from ${lengths[0]} to ${lengths[lengths.length - 1]} years for this player.` } } };
+  }
   const clean: PersonalTerms = {
-    years: clamp(Math.round(offer.years), MIN_TERMS_YEARS, MAX_TERMS_YEARS),
+    years: offer.years,
+    ...(offer.grantReleaseClause === true ? { grantReleaseClause: true } : {}),
     wage: Math.max(1, Math.round(offer.wage)),
     bonus: Math.max(0, Math.round(offer.bonus * 10) / 10),
     role: offer.role,
   };
   const fee = neg.agreedFee ?? 0;
+  const bonusFloor = longDealBonusFloor(talk.want, clean.years);
+  if (clean.bonus < bonusFloor) {
+    return { ...career, negotiation: { ...neg, terms: { ...talk, offer: clean,
+      note: `For that length the agent wants at least ${money(bonusFloor, career)} up front.` } } };
+  }
+  const wageFloor = longDealWageFloor(talk.want, clean);
+  if (clean.wage < wageFloor) {
+    return { ...career, negotiation: { ...neg, terms: { ...talk, offer: clean,
+      note: `For that length the agent wants at least ${wageFloor}k a week.` } } };
+  }
   /* The signing bonus comes out of the same transfer budget as the fee, so
      the two are checked together rather than one at a time. */
-  if (fee + clean.bonus > career.budget) {
+  const promised = neg.agreedExtras?.swapId;
+  const outgoing = promised && career.squad.find(p => p.id === promised);
+  const quote = outgoing ? exchangeQuote(outgoing) : null;
+  const held = neg.agreedExchange;
+  if (held && (!outgoing || outgoing.id !== held.playerId || outgoing.name !== held.name
+    || !quote || quote.value !== held.value || quote.cut !== held.cut || quote.club !== held.club || quote.pct !== held.pct)) {
+    return { ...career, negotiation: { ...neg, terms: { ...talk, offer: clean,
+      note: 'The player or the sell-on terms have changed. Walk away and agree a new swap.' } } };
+  }
+  const cut = quote?.cut ?? 0;
+  if (![fee, clean.bonus, clean.wage].every(Number.isFinite) || fee < 0) return null;
+  if ((career.exactTransferCosts === 1 || cut > 0) ? signingShortfallPence(career, fee + cut, clean.bonus) > 0 : fee + clean.bonus > career.budget) {
     return {
       ...career,
       negotiation: {
         ...neg,
-        terms: { ...talk, offer: clean, note: `The fee and a ${money(clean.bonus)} bonus come to more than the budget.` },
+        terms: { ...talk, offer: clean, note: cut
+          ? `The fee, bonus and ${money(cut, career)} sell-on payment to ${quote?.club} go over budget.`
+          : `The fee and a ${money(clean.bonus)} bonus come to more than the budget.` },
       },
     };
   }
@@ -13004,7 +16722,9 @@ export function offerTerms(career: CareerState, offer: PersonalTerms): CareerSta
   const verdict = termsVerdict(talk.want, clean);
 
   if (verdict === 'agreed') {
-    const signed = settleAgreedDeal(career, neg, clean, buyback);
+    const terms: SigningTerms = clean.grantReleaseClause
+      ? { ...clean, releasePrice: signingReleasePrice(quotedPlayer) } : clean;
+    const signed = settleAgreedDeal(career, neg, terms, buyback);
     /* Round 507 fix: a refusal has to SAY something. This returned null, and
        the hook does `offerTerms(prev, terms) ?? prev`, so the button did
        nothing at all: no note, no patience spent, no explanation, on a screen
@@ -13016,13 +16736,14 @@ export function offerTerms(career: CareerState, offer: PersonalTerms): CareerSta
       const swapMan = swapId ? career.squad.find(p => p.id === swapId) : undefined;
       const why = !instalmentOfferAllowed(career, neg.player.club, fee, neg.agreedExtras)
         ? 'The guaranteed fee or its payment record could not be verified. The signing has not gone through.'
-        : career.squad.length >= 30
-        ? 'The squad is full at 30. Someone has to leave before he can sign.'
+        : !swapId && squadPlacesUsed(career) >= 30
+        ? januarySpotNotice(career) ?? 'The squad is full at 30. Someone has to leave before he can sign.'
         : (swapId && !swapMan)
           ? 'The player you put in the deal is no longer here, so the fee no longer stands.'
           : (swapMan && !squadCanSpare(career, swapMan))
             ? `${swapMan.name} cannot leave now, and the fee was agreed with him in the deal.`
-            : 'The deal cannot be completed as it stands.';
+            : (swapMan && exchangeRefusal({ ...career, negotiation: null }, neg.player, swapMan))
+              || 'The deal cannot be completed as it stands.';
       return { ...career, negotiation: { ...neg, terms: { ...talk, offer: clean, note: why } } };
     }
     return signed;
@@ -13072,7 +16793,7 @@ export function offerTerms(career: CareerState, offer: PersonalTerms): CareerSta
  * add-ons join the queue, and the signing bonus comes off the budget on top of
  * the fee. Not exported: the only way to reach it is through the terms table.
  */
-function settleAgreedDeal(career: CareerState, neg: Negotiation, terms: PersonalTerms, buyback?: BuybackOption): CareerState | null {
+function settleAgreedDeal(career: CareerState, neg: Negotiation, terms: SigningTerms, buyback?: BuybackOption): CareerState | null {
   const amount = neg.agreedFee ?? 0;
   const extras = neg.agreedExtras;
   if (!instalmentOfferAllowed(career, neg.player.club, amount, extras)) return null;
@@ -13093,40 +16814,43 @@ function settleAgreedDeal(career: CareerState, neg: Negotiation, terms: Personal
      floor, the last keeper, and a man who is somebody else's. Dropping this
      check is how the settlement briefly became able to send your only
      goalkeeper. */
-  if (swap && (!squadCanSpare(career, swap) || !rivalHasForeignRoom(career, neg.player.club, swap, neg.player))) return null;
-  const signed = completeSigning(career, neg.player, amount, false, terms);
+  const exchange = swap && exchangeQuote(swap);
+  if (swap && (!exchange || !squadCanSpare(career, swap)
+    || exchangeRefusal({ ...career, negotiation: null }, neg.player, swap))) return null;
+  const signed = completeSigning(career, neg.player, amount, false, terms, undefined, buyback, swap ?? undefined);
   if (!signed) return null;
   if (buyback) {
     if (worldRosterOwner(signed, buyback.worldKey) !== career.clubName) return null;
     signed.buybackOptions = signed.buybackOptions!.map(row => row.id === buyback.id ? {...row, outcome: 'exercised'} : row);
   }
-  if (terms.bonus > 0) {
-    signed.budget = Math.round((signed.budget - terms.bonus) * 10) / 10;
-    /* Round 507 fix: the signing on fee left the kitty and appeared in no line
-       of the club's books, because the finance desk reads seasonSignings and
-       that row only carried the transfer fee. On a real signing it is not small
-       (wage times years times 0.045), so the projection was understating the
-       season's spend by that much on every deal done at the terms table. It
-       rides on the row as its own field rather than being added to `fee`, since
-       `fee` is what the selling club got and the news feed prints it. */
-    const last = signed.seasonSignings[signed.seasonSignings.length - 1];
-    if (last && last.dir === 'in' && last.name === neg.player.name) {
-      signed.seasonSignings = [
-        ...signed.seasonSignings.slice(0, -1),
-        { ...last, bonus: terms.bonus },
-      ];
-    }
-  }
-  if (swap) {
+  chargeSigningBonus(signed, neg.player.name, terms.bonus);
+  if (swap && exchange) {
     signed.departedLeagueLines = recordLeagueDeparture(signed, swap);
-    signed.squad = signed.squad.filter(p => p.id !== swap.id);
+    signed.incomingBids = (signed.incomingBids ?? []).filter(b => b.playerId !== swap.id);
     signed.xiIds = signed.xiIds.map(id => (id === swap.id ? null : id));
     signed.setPieces = setPiecesWithout(signed.setPieces, swap.id);
     signed.goneNames = [...signed.goneNames, swap.name];
-    const swapVal = Math.round(sellValue(swap) * 0.85 * 10) / 10;
-    signed.seasonSignings = [...signed.seasonSignings, { dir: 'out', name: swap.name, fee: swapVal }];
-    pushNews(signed, { name: swap.name, from: career.clubName, to: neg.player.club, fee: swapVal });
-    Object.assign(signed, recordActualRosterTransfer(signed, swap, career.clubName, neg.player.club, 'permanent'));
+    const receipt = sellOnReceipt(career, swap, neg.player.club, exchange.value, 'swap');
+    if (receipt === null) return null;
+    if (receipt) {
+      signed.budget = afterTransferCost(signed, receipt.amount);
+      signed.sellOnReceipts = [...(signed.sellOnReceipts ?? []), receipt];
+    }
+    signed.seasonSignings = [...signed.seasonSignings, { dir: 'out', name: swap.name, fee: 0, exchange }];
+    pushNews(signed, { name: swap.name, from: career.clubName, to: neg.player.club, fee: 0, exchangeValue: exchange.value });
+    const departed = { ...swap };
+    delete departed.sellOnOwed;
+    const moved = recordActualRosterTransfer(signed, departed, career.clubName, neg.player.club, 'permanent');
+    if (livingWorldOf(career)) {
+      // A stale registration can make a ledger write a no-op. Both legs
+      // have to succeed together or the original save and balance stand.
+      const arrival = signed.squad.find(p => p.name === neg.player.name);
+      const left = worldRosterView(moved)?.records.find(r => r.player.id === swap.id
+        && r.player.name === swap.name && (!swap.worldRosterKey || r.key === swap.worldRosterKey));
+      if (moved === signed || left?.owner !== neg.player.club || !arrival?.worldRosterKey
+        || worldRosterOwner(moved, arrival.worldRosterKey) !== signed.clubName) return null;
+    }
+    Object.assign(signed, moved);
   }
   const sellOnPct = clamp(Math.round(extras?.sellOnPct ?? 0), 0, 30);
   if (sellOnPct > 0) {
@@ -13138,18 +16862,24 @@ function settleAgreedDeal(career: CareerState, neg: Negotiation, terms: Personal
     const arrival = signed.squad.find(p => !career.squad.some(old => old.id === p.id));
     if (!arrival) return null;
     if (contingent) addAppearanceFee(signed,arrival,neg.player.club,contingent.amount,contingent.threshold);
-    else if (instalment && !addTransferInstalment(signed, arrival, neg.player.club, instalment.amount)) return null;
+    else if (instalment && !addTransferInstalment(signed, arrival, neg.player.club, instalment.amount, extras?.secondSummer)) return null;
   } else if (addOn > 0) {
     signed.pendingAddOns = [...(signed.pendingAddOns ?? []), { name: neg.player.name, to: neg.player.club, amount: addOn }];
   }
-  const feeMoney = contingent || instalment || buyback ? moneyIn(signed) : money;
+  const feeMoney = contingent || instalment || buyback || swap ? moneyIn(signed) : money;
   const bits: string[] = [`${feeMoney(amount)} up front`];
   if (contingent) bits.push(`${feeMoney(contingent.amount)} after ${contingent.threshold} senior league appearances for ${signed.clubName}`);
+  else if (instalment?.second) bits.push(`${feeMoney(instalment.first)} due to ${neg.player.club} in season ${signed.season + 1} and ${feeMoney(instalment.second)} in season ${signed.season + 2}`);
   else if (instalment) bits.push(`${feeMoney(instalment.amount)} guaranteed to ${neg.player.club} at the start of season ${signed.season + 1}`);
   else if (addOn > 0) bits.push(`${money(addOn)} in add-ons`);
   if (sellOnPct > 0) bits.push(`a ${sellOnPct} percent sell-on`);
   if (swap) bits.push(`${swap.name} going the other way`);
+  if (exchange?.cut) bits.push(`${money(exchange.cut, career)} paid to ${exchange.club}`);
   bits.push(`${terms.years} years at ${terms.wage}k a week`);
+  if (terms.grantReleaseClause) {
+    const signedPlayer = signed.squad.find(p => p.name === neg.player.name);
+    if (signedPlayer?.releaseClause) bits.push(`release clause of ${money(signedPlayer.releaseClause, career)}`);
+  }
   signed.negotiation = {
     ...neg, status: 'agreed', phase: 'terms',
     note: `Done: ${bits.join(', ')}. Welcome to ${career.clubName}, ${neg.player.name}.`,
@@ -13163,7 +16893,7 @@ export function walkAway(career: CareerState): CareerState {
   if (!neg) return career;
   /* Round 1344 review: the rival takes him only when the ledger records it (the draw comes first, so no draw moves). */
   if (neg.status === 'open' && neg.rivalBidder && neg.rivalOffer !== null && Math.random() < 0.6
-    && aiTransferPriceAllowed(neg.player, aiBidderClub(career, neg.rivalBidder), neg.rivalOffer)
+    && rivalMayBid(career, neg.player, aiBidderClub(career, neg.rivalBidder), neg.rivalOffer)
     && !rivalCloseRefused(career, { mp: neg.player, to: neg.rivalBidder, fee: neg.rivalOffer })) {
     const state: CareerState = {
       ...career,
@@ -13182,9 +16912,117 @@ export function walkAway(career: CareerState): CareerState {
   return { ...career, negotiation: null };
 }
 
+/** The seller can add a return price at the personal terms table on a
+ * cash agreement. Rebuild the quote before spending any money. */
+export function sellBackQuote(career: CareerState) {
+  const neg = career.negotiation;
+  if (!neg || neg.status !== 'open' || neg.phase !== 'terms' || !neg.terms || neg.buybackId !== undefined
+    || neg.agreedExtras || neg.agreedExchange || neg.agreedFee === undefined || neg.agreedFee !== neg.myOffer
+    || transferOfferVerdict(neg, neg.agreedFee) !== 'agreed' || career.sacked || !career.transferWindow
+    || !livingWorldOf(career) || !usesMarketFit(career) || career.playerDestinations !== 1
+    || !readSellBacks(career) || (career.worldRoster !== undefined && !worldRosterView(career))) return null;
+  const seller = aiBidderClub(career, neg.player.club);
+  const prices = sellBackPrices(neg.agreedFee);
+  if (!seller || seller.name === career.clubName || seller.name === career.customClub?.replacedClub ||
+    !prices || prices.price > seller.budget || previousClubShare(career, neg.player, prices.fee) !== undefined) return null;
+  const { name, position, age, worldRosterKey } = neg.player;
+  const key = JSON.stringify([career.clubName, seller.name, name, position, age, worldRosterKey,
+    career.season, career.week, prices.baseFee]);
+  return { ...prices, key, seller: seller.name, season: career.season + 1,
+    willing: acceptableMove(career, neg.player, career.clubName, seller) };
+}
+
+export function offerTermsWithSellBack(career: CareerState, offer: PersonalTerms, key: string): CareerState | null {
+  const quote = sellBackQuote(career);
+  const neg = career.negotiation;
+  if (!quote || quote.key !== key || !neg || !Number.isFinite(offer.bonus) || offer.bonus < 0) return null;
+  const mp = neg.player;
+  const matches = buildMarket(career).filter(p => p.name === mp.name && p.club === mp.club &&
+    p.worldRosterKey === mp.worldRosterKey && p.position === mp.position && p.age === mp.age && p.value === mp.value);
+  if (matches.length !== 1 || markedPriceOf(career, matches[0]) !== mp.price) return null;
+  const bonus = Math.round(offer.bonus * 10) / 10;
+  if (signingShortfallPence(career, quote.fee, bonus) > 0) return null;
+  const next = offerTerms({ ...career, negotiation: { ...neg, agreedFee: quote.fee } }, offer);
+  if (!next?.negotiation) return null;
+  if (next.negotiation.status !== 'agreed') {
+    // A counter or refusal must not add the premium to the next attempt.
+    return { ...next, negotiation: { ...next.negotiation, agreedFee: quote.baseFee } };
+  }
+  const arrival = next.squad.find(p => !career.squad.some(old => old.id === p.id));
+  const line = next.transferLog?.at(-1);
+  if (!arrival?.worldRosterKey || arrival.name !== mp.name || !line || line.name !== mp.name ||
+    line.from !== mp.club || line.to !== career.clubName || line.fee !== quote.fee ||
+    worldRosterOwner(next, arrival.worldRosterKey) !== career.clubName) return null;
+  const entry: Omit<SellBack, 'id'> = {
+    version: 1, worldKey: arrival.worldRosterKey, name: mp.name, buyer: career.clubName, seller: mp.club,
+    season: career.season, baseFee: quote.baseFee, fee: quote.fee, price: quote.price, bonus,
+  };
+  const row = { ...entry, id: sellBackId(entry) };
+  next.sellBacks = [...(career.sellBacks ?? []), row];
+  if (!readSellBacks(next)) return null;
+  line.sellBackId = row.id;
+  next.negotiation.note += ` The fee includes a sell-back to ${row.seller} for ${money(row.price, career)} next summer.`;
+  return next;
+}
+
+type SellBackState = 'waiting' | 'available' | 'unavailable' | 'expired' | 'ended' | 'exercised';
+function sellBackStatus(career: CareerState, row: SellBack): { status: SellBackState; reason: string; player?: CMPlayer } {
+  if (row.outcome === 'exercised') return { status: 'exercised', reason: `Returned to ${row.seller}.` };
+  const closed = { status: 'ended', reason: `He left ${row.buyer}.` } as const;
+  if (row.outcome === 'ended') return closed;
+  const season = row.season + 1;
+  if (career.season > season || (career.season === season && career.transferWindow !== 'summer'))
+    return { status: 'expired', reason: `The summer window in season ${season} has closed.` };
+  const unavailable = (reason: string) => ({ status: 'unavailable' as const, reason });
+  const owner = worldRosterOwner(career, row.worldKey);
+  if (owner === undefined) return unavailable('We couldn’t check the registration.');
+  if (owner !== row.buyer) return closed;
+  if (career.season < season) return { status: 'waiting', reason: `Opens in the summer of season ${season}.` };
+  if (career.sacked || career.clubName !== row.buyer) return unavailable(`Only ${row.buyer} can use this deal.`);
+  const matches = career.squad.filter(p => p.worldRosterKey === row.worldKey);
+  const p = matches[0];
+  if (matches.length !== 1 || p.name !== row.name || p.sellOnOwed || !actualRosterTransferSource(career, p, career.clubName))
+    return unavailable(`Check that ${row.name} is back in your squad and registered.`);
+  const refusal = squadDepartureRefusal(career, p);
+  if (refusal) return unavailable(refusal);
+  if (career.incomingBids?.some(b => b.playerId === p.id && b.clauseMet))
+    return unavailable('Settle the release clause first.');
+  const seller = aiBidderClub(career, row.seller);
+  if (!seller || seller.name === career.customClub?.replacedClub) return unavailable('The old club is unavailable.');
+  if (!usesMarketFit(career) || career.playerDestinations !== 1 || !acceptableMove(career, p, row.buyer, seller))
+    return unavailable(`${p.name} won’t go back to ${row.seller}.`);
+  const roster = worldRosterFor(career, row.seller);
+  if (!roster.length || roster.length >= SQUAD_LIMIT || roster.some(man => man.n === p.name) || !rivalHasForeignRoom(career, row.seller, p))
+    return unavailable(`${row.seller} can’t register him right now.`);
+  // This sale closes any open offer for this player. Other bids still reserve cash.
+  const other = (career.incomingBids ?? []).filter(b => b.playerId !== p.id);
+  if (!Number.isFinite(career.budget) || !incomingBidBudget(career, other)(seller, row.price))
+    return unavailable(`${row.seller} don’t have enough left in their budget.`);
+  return { status: 'available', reason: 'He’s willing to return this summer.', player: p };
+}
+
+export function sellBackOptionsOf(career: CareerState) {
+  return (readSellBacks(career) ?? []).filter(row => row.buyer === career.clubName).reverse()
+    .map(row => ({ ...row, ...sellBackStatus(career, row) }));
+}
+
+export function exerciseSellBack(career: CareerState, id: string): CareerState | null {
+  const row = readSellBacks(career)?.find(r => r.id === id && r.buyer === career.clubName);
+  if (!row) return null;
+  const { player } = sellBackStatus(career, row);
+  if (!player) return null;
+  const next = settlePermanentSale(career, player, { playerId: player.id, playerName: player.name,
+    offer: row.price, club: row.seller, status: 'open' });
+  const receipt = next?.transferLog?.at(-1);
+  if (!next || !receipt || worldRosterOwner(next, row.worldKey) !== row.seller) return null;
+  receipt.sellBackId = id;
+  next.sellBacks = career.sellBacks!.map(r => r.id === id ? { ...r, outcome: 'exercised' } : r);
+  return next;
+}
+
 /* ---------- Round 71: AI clubs bid for MY players ---------- */
 
-function buybackSale(career: CareerState, playerId: string): BuybackOption | null {
+function buybackSale(career: CareerState, playerId: string, counter?: BuybackCounter): BuybackOption | null {
   const bid = career.incomingBids?.find(b => b.playerId === playerId);
   const p = career.squad.find(man => man.id === playerId);
   if (!bid || !p || !career.transferWindow || career.sacked || p.name !== bid.playerName || bid.loan || bid.clauseMet
@@ -13193,9 +17031,19 @@ function buybackSale(career: CareerState, playerId: string): BuybackOption | nul
   const rows = readBuybackOptions(career);
   const held = worldRosterView(career);
   if (!rows || (career.worldRoster !== undefined && !held)) return null;
-  const sheet = priceBuyback(bid.offer, p.sellOnOwed?.pct ?? 0, career.season);
+  if (counter !== undefined && (!counter || counter.kind !== 'buyback' || counter.buyer !== bid.club
+    || counter.originalBid !== bid.offer || counter.saleSeason !== career.season)) return null;
+  const sellOnPct = p.sellOnOwed?.pct ?? 0;
+  const sheet = counter
+    ? counterBuyback(bid.offer, sellOnPct, career.season, counter.price, counter.summers)
+    : priceBuyback(bid.offer, sellOnPct, career.season);
   const buyer = aiBidderClub(career, bid.club);
   if (!sheet || bid.club === career.clubName || !buyer || sheet.grossSaleFee > buyer.budget) return null;
+  // Replace this reservation with the agreed fee. All other offers and
+  // purchases still count against the buying club's transfer budget.
+  const otherBids = (career.incomingBids ?? []).filter(b => b !== bid);
+  if (otherBids.some(b => b.playerId === playerId)
+    || !incomingBidBudget(career, otherBids)(buyer, sheet.grossSaleFee)) return null;
   const source = actualRosterTransferSource(career, p, career.clubName);
   if (!source) return null;
   const key = worldRosterKey(career, career.clubName, {...p, position: source.originPosition ?? p.position}, source.since);
@@ -13205,13 +17053,16 @@ function buybackSale(career: CareerState, playerId: string): BuybackOption | nul
   const owner = worldRosterOwner(career, key);
   if (owner !== undefined && owner !== career.clubName) return null;
   const id = buybackId(career.clubName, bid.club, key, sheet.availableSeason);
-  if (rows.some(row => row.id === id)) return null;
-  return { version: 1, id, worldKey: key, playerName: p.name, club: career.clubName, buyer: bid.club,
-    originalBid: bid.offer, ...(madeUp(p) ? {generated: true} : {}), ...sheet };
+  if (rows.some(row => buybackId(row.club, row.buyer, row.worldKey, row.availableSeason) === id)) return null;
+  const right = { worldKey: key, playerName: p.name, club: career.clubName, buyer: bid.club,
+    originalBid: bid.offer, ...(madeUp(p) ? {generated: true as const} : {}), ...sheet };
+  if (!counter) return {version: 1, id, ...right};
+  return {version: 2, id: negotiatedBuybackId(id, career.season, bid.offer, sheet.price, sellOnPct),
+    saleSeason: career.season, sellOnPct, ...right};
 }
 
-export function buybackSaleTerms(career: CareerState, playerId: string): BuybackSaleTerms | null {
-  const row = buybackSale(career, playerId);
+export function buybackSaleTerms(career: CareerState, playerId: string, counter?: BuybackCounter): BuybackSaleTerms | null {
+  const row = buybackSale(career, playerId, counter);
   if (!row) return null;
   const {grossSaleFee, netSaleFee, price, availableSeason} = row;
   return {grossSaleFee, netSaleFee, price, availableSeason};
@@ -13240,7 +17091,7 @@ function availableBuyback(career: CareerState, row: BuybackOption, forSettlement
     price: askingPrice(p.v, p.a), worldRosterKey: row.worldKey, worldRosterSince: p.since, potential: p.potential,
     lv: p.lv, ...(p.g ? {generated: true} : {}), ...listedNation(p, row.buyer, current.eraId) };
   const talks = forSettlement ? {...career, negotiation: null} : career;
-  const refusal = doorRefusal(talks, player, 'talk') ?? signingRefusal(career, player, row.price);
+  const refusal = doorRefusal(talks, player, 'talk', false) ?? signingRefusal(career, player, row.price);
   return refusal ? {status: 'unavailable', refusal} : {status: 'available', refusal: null, player};
 }
 
@@ -13263,12 +17114,12 @@ export function startBuybackNegotiation(career: CareerState, id: string): Career
 }
 
 /** Accept an incoming bid: the player leaves at the bid price. */
-export function acceptBid(career: CareerState, playerId: string, choice?: 'buyback'): CareerState | null {
+export function acceptBid(career: CareerState, playerId: string, choice?: BuybackChoice): CareerState | null {
   const bids = career.incomingBids ?? [];
   const bid = bids.find(b => b.playerId === playerId);
   if (!bid) return null;
   if (choice !== undefined) {
-    const option = choice === 'buyback' ? buybackSale(career, playerId) : null;
+    const option = buybackSale(career, playerId, choice === 'buyback' ? undefined : choice);
     if (!option) return null;
     const discounted = bids.map(b => b === bid ? {...b, offer: option.grossSaleFee} : b);
     const sold = acceptBid({...career, incomingBids: discounted}, playerId);
@@ -13286,13 +17137,22 @@ export function acceptBid(career: CareerState, playerId: string, choice?: 'buyba
     if (!loaned) return null;
     return { ...loaned, incomingBids: bids.filter(b => b.playerId !== playerId) };
   }
+  return settlePermanentSale(career, p, bid);
+}
+
+function settlePermanentSale(career: CareerState, p: CMPlayer, bid: IncomingBid): CareerState | null {
+  const playerId = p.id;
+  const bids = career.incomingBids ?? [];
   /* Round 161: the sell-on his old club took when you signed him comes off
      the top of the fee, exactly as promised at that table. */
+  const receipt = sellOnReceipt(career, p, bid.club, bid.offer, 'sale');
+  if (receipt === null) return null;
   const {cut, netFee} = saleProceeds(bid.offer, p.sellOnOwed?.pct ?? 0);
   const departureLines = recordLeagueDeparture(career, p);
   const state: CareerState = {
     ...career,
-    budget: Math.round((career.budget + netFee) * 10) / 10,
+    budget: saleBalance(career, netFee),
+    ...(receipt ? { sellOnReceipts: [...(career.sellOnReceipts ?? []), receipt] } : {}),
     squad: career.squad.filter(x => x.id !== playerId),
     ...(departureLines === undefined ? {} : { departedLeagueLines: departureLines }),
     xiIds: career.xiIds.map(id => (id === playerId ? null : id)),
@@ -13318,14 +17178,57 @@ export function acceptBid(career: CareerState, playerId: string, choice?: 'buyba
     ].slice(0, 8);
   }
   trackDealExtremes(state, 'out', p.name, netFee);
-  return recordActualRosterTransfer(state, p, career.clubName, bid.club, 'permanent');
+  // A settled obligation cannot follow the player into a second transfer.
+  const sold = { ...p };
+  delete sold.sellOnOwed;
+  // The new owner bought him this season, even if his previous contract
+  // and the news of the move no longer tell us when. Sell-backs settle here too.
+  const saleKind = usesMarketFit(career) ? 'marketPurchase' : 'permanent';
+  const moved = recordActualRosterTransfer(state, sold, career.clubName, bid.club, saleKind);
+  // A real sell-on requires a completed change of registration. Old careers
+  // without world ownership still settle through the original squad rules.
+  if (receipt && livingWorldOf(career) && moved === state) return null;
+  if (career.buyerSquadLimit === 1 && livingWorldOf(career) && moved.worldRoster === state.worldRoster) return null;
+  return moved;
+}
+
+function canRegisterSellOnSale(career: CareerState, player: CMPlayer) {
+  if (!livingWorldOf(career)) return true;
+  const owner = player.worldRosterKey ? worldRosterOwner(career, player.worldRosterKey) : undefined;
+  return (owner === undefined || owner === career.clubName) && !!actualRosterTransferSource(career, player, career.clubName);
+}
+
+export function buyerSquadFull(career: CareerState, bid: IncomingBid): boolean {
+  return career.buyerSquadLimit === 1 && !buyerRoom(career, [])(bid.club);
 }
 
 export function incomingBidRegistrationRefusal(career: CareerState, bid: IncomingBid, player: CMPlayer): string | null {
+  if (isJuventusReserve(career, bid.club)) return 'Juventus U23 can’t sign players independently.';
+  if (bid.loan) {
+    const limit = premierHostLimit(career, player, bid.club);
+    if (limit) return limit;
+  }
   if (bid.relegationExit && (!bid.clauseMet || bid.loan || !Number.isFinite(bid.offer) || bid.offer <= 0 || player.name !== bid.playerName
     || activeRelegationExit(career, player) !== bid.offer
     || !buyerPool(career).some(club => club.name === bid.club && club.budget >= bid.offer))) {
     return 'This offer does not meet the current relegation exit terms.';
+  }
+  if (!bid.loan && career.buyerSquadLimit === 1) {
+    if (bid.playerName !== player.name || !Number.isFinite(bid.offer) || bid.offer <= 0
+      || !buyerPool(career).some(c => c.name === bid.club) || !canRegisterSellOnSale(career, player)) {
+      return 'Check the player, buyer and fee before accepting this offer.';
+    }
+  }
+  if (bid.loan && career.buyerSquadLimit === 1 && (bid.playerName !== player.name ||
+    !Number.isFinite(bid.offer) || bid.offer < 0 || !buyerPool(career).some(c => c.name === bid.club))) {
+    return 'Check the player, host and loan fee before accepting this offer.';
+  }
+  // Pending offers compete for the last place. Only a completed deal fills it.
+  if (buyerSquadFull(career, bid)) return `${bid.club} have a full squad. They need to make room before signing him.`;
+  if (!bid.loan && player.sellOnOwed !== undefined) {
+    const receipt = sellOnReceipt(career, player, bid.club, bid.offer, 'sale');
+    if (receipt === null) return 'Check the sell-on agreement and past payments before accepting this bid.';
+    if (receipt && !canRegisterSellOnSale(career, player)) return 'Check this player’s registration before accepting the bid.';
   }
   return rivalHasForeignRoom(career, bid.club, player) ? null : `${bid.club} have no foreign player slots left.`;
 }
@@ -13342,15 +17245,19 @@ export function rejectBid(career: CareerState, playerId: string): CareerState {
   /* Round 193: a met release clause cannot be rejected. The UI never shows
      the button; this is the engine keeping the promise anyway. */
   if (bid.clauseMet) return career;
+  // A club that no longer has a place can't raise its offer. Clearing it
+  // isn't the manager blocking a move, so leave the player's morale alone.
+  if (buyerSquadFull(career, bid)) return { ...career, incomingBids: bids.filter(b => b !== bid) };
   const target = career.squad.find(p => p.id === playerId);
   if (bid.status === 'open' && Math.random() < 0.5) {
     const higher = Math.round(bid.offer * 1.15 * 10) / 10;
     const exit = !bid.loan && target ? activeRelegationExit(career, target) : null;
     const meetsExit = exit !== null && higher >= exit;
     const offer = meetsExit ? exit : higher;
-    const listedSale = !bid.loan && (bid.listedSale || (bid.fromListing && target?.transferStatus === 'listed'));
-    const clubs = meetsExit ? buyerPool(career) : listedSale ? actingClubsByLeague(career).flat() : null;
-    const canPay = (name: string) => !clubs || clubs.some(club => club.name === name && club.budget >= offer);
+    const clubs = meetsExit ? buyerPool(career) : actingClubsByLeague(career).flat();
+    const canAfford = incomingBidBudget(career, bids.filter(row => row !== bid));
+    const room = buyerRoom(career, bids.filter(row => row !== bid));
+    const canPay = (name: string) => room(name) && clubs.some(club => club.name === name && canAfford(club, offer));
     if (canPay(bid.club)) {
       const improved: IncomingBid = { ...bid, offer, status: 'improved' };
       if (meetsExit) { improved.clauseMet = true; improved.relegationExit = true; }
@@ -13383,14 +17290,103 @@ export function rejectBid(career: CareerState, playerId: string): CareerState {
  */
 function actingClubsByLeague(state: CareerState): ClubDef[][] {
   const eraId = state.eraId;
-  if (eraId && isHistoricEra(eraId)) return (ERA_LEAGUES[eraId] ?? []).map(l => eraPlayableClubs(eraId, l.id));
-  return worldLeagueDefs(state).map(l => playableClubs(l.id));
+  let clubs: ClubDef[][];
+  if (state.historicalGermanPyramid === 1 && state.leagueOverrides) {
+    clubs = worldLeagueDefs(state).map(l => l.clubs.map(name => eraClubDefFor(name, eraId, state))
+      .sort((a, b) => a.expectation - b.expectation));
+  } else if (eraId && isHistoricEra(eraId)) {
+    clubs = (ERA_LEAGUES[eraId] ?? []).map(l => eraPlayableClubs(eraId, l.id));
+  } else {
+    clubs = worldLeagueDefs(state).map(l => playableClubs(l.id));
+  }
+  return state.italianLega2018 === 1 ? clubs.map(group => group.filter(c => !isJuventusReserve(state, c.name))) : clubs;
 }
 
 /** The top eight buyers in each league of this save's world. */
 export function buyerPool(state: CareerState): ClubDef[] {
   return actingClubsByLeague(state).flatMap(clubs => clubs.slice(0, 8))
-    .filter(club => club.name !== state.clubName);
+    .filter(club => club.name !== state.clubName && club.name !== state.customClub?.replacedClub);
+}
+
+/** A manager can approach smaller clubs too. Keep unsolicited bids on their
+ * original shortlist so opening this panel cannot affect the simulation. */
+export function loanHostClubs(state: CareerState): ClubDef[] {
+  return actingClubsByLeague(state).flat()
+    .filter(club => club.name !== state.clubName && club.name !== state.customClub?.replacedClub);
+}
+
+export function loanHostRefusal(career: CareerState, host: ClubDef, player: CMPlayer, fee: number): string | null {
+  if (isJuventusReserve(career, host.name)) return 'Juventus U23 can’t take players on loan independently.';
+  const limit = premierHostLimit(career, player, host.name);
+  if (limit) return limit;
+  if (career.buyerSquadLimit === 1 && !buyerRoom(career)(host.name)) {
+    return buyerRoom(career, [])(host.name)
+      ? `${host.name} have their remaining squad places on hold for other offers.`
+      : `${host.name} have a full squad. They need to make room before taking him on loan.`;
+  }
+  if (!rivalHasForeignRoom(career, host.name, player)) return `${host.name} has no foreign player slots left.`;
+  if (!incomingBidBudget(career, career.incomingBids ?? [])(host, fee)) return `${host.name} can't cover the loan fee.`;
+  if (usesMarketFit(career)) {
+    if (player.rating > MAX_LOAN_RATING) return `${player.name} won't go out on loan. Try someone rated ${MAX_LOAN_RATING} or lower.`;
+    // Rival clubs have projected players, not a stored weekly payroll.
+    // Estimate their normal headroom before charging active loans against it.
+    const away = (career.loanedOut ?? []).filter(l => l.club === host.name);
+    const onLoan = new Set(away.map(l => l.player.worldRosterKey).filter(Boolean));
+    const bill = oppRosterFor(career, host.name)
+      .filter(p => !p.matchdayCover && (!p.worldRosterKey || !onLoan.has(p.worldRosterKey))
+        && !(career.managerLoanSquads === 1 && away.some(l => !l.player.worldRosterKey
+          && p.n === l.player.name && p.a === l.player.age && p.p === l.player.position)))
+      .reduce((sum, p) => sum + wageFor({ name: p.n, age: p.a, rating: p.r, value: p.v, isYouth: false }), 0);
+    const used = away.reduce((sum, l) => sum + (l.player.wage ?? wageFor(l.player)), 0);
+    if ((player.wage ?? wageFor(player)) + used > wageCapFrom(bill) - bill) {
+      return `${host.name} doesn't have enough estimated wage room for ${player.name}.`;
+    }
+  }
+  return null;
+}
+
+/** A club can have a historical squad larger than today's signing limit.
+ * Keep every registration. The club has to make space before adding one.
+ * Count a loan with its host only once when it is already in the roster.
+ * Cache only within a single quoting pass: the next deal can change it. */
+function buyerRoom(career: CareerState, bids: readonly IncomingBid[] = career.incomingBids ?? []) {
+  const remaining = new Map<string, number>();
+  return (club: string, agreed = 0) => {
+    if (isJuventusReserve(career, club)) return false;
+    if (career.buyerSquadLimit !== 1) return true;
+    if (!remaining.has(club)) {
+      const roster = baseRegistrationRoster(career, club);
+      const visitors = (career.loanedOut ?? []).filter(loan => loan.club === club
+        && !roster.some(p => loan.player.worldRosterKey ? p.worldRosterKey === loan.player.worldRosterKey
+          : p.n === loan.player.name && p.a === loan.player.age));
+      remaining.set(club, SQUAD_LIMIT - roster.length - visitors.length);
+    }
+    // Both parties in a bidding war need an available registration.
+    const held = bids.filter(b => b.club === club || b.rival === club).length;
+    return remaining.get(club)! > held + agreed;
+  };
+}
+
+/** Reserve fees on existing offers and purchases already recorded this season.
+ * A counter replaces its own reservation. Keep amounts in tenths of a million. */
+function incomingBidBudget(career: CareerState, bids: IncomingBid[]) {
+  const rights = career.sellBacks ? readSellBacks(career) : null;
+  const spent = new Map<string, number>();
+  for (const transfer of career.transferLog ?? []) {
+    if (transfer.season !== career.season || !Number.isFinite(transfer.fee) || transfer.fee <= 0) continue;
+    if (transfer.sellBackId && rights && paidBySellBack(rights, transfer)) continue;
+    if (loanPaymentRecorded(career, transfer)) continue;
+    // The opening agreement survives the news cap. Count it just once.
+    if (career.mainzDeal === 'completed' && transfer.name === polanski10.name
+      && transfer.from === polanski10.parent && transfer.to === polanski10.club && transfer.fee === mainzFee) continue;
+    spent.set(transfer.to, (spent.get(transfer.to) ?? 0) + Math.round(transfer.fee * 10));
+  }
+  return (club: ClubDef, fee: number) => {
+    const reserved = bids.reduce((sum, bid) => bid.club === club.name || bid.rival === club.name
+      ? sum + Math.round(bid.offer * 10) : sum, 0);
+    return Math.round(fee * 10) + reserved + (spent.get(club.name) ?? 0) <= sellBackBalance(career, club.name,
+      extensionBalance(career, club.name, mainzBalance(club.name, club.budget, career.mainzDeal)), rights) * 10;
+  };
 }
 
 /**
@@ -13426,7 +17422,122 @@ export function setTransferStatus(
   const bids = status === 'blocked'
     ? (career.incomingBids ?? []).filter(b => b.playerId !== playerId || b.clauseMet)
     : (career.incomingBids ?? []);
-  return { ...career, squad, incomingBids: bids };
+  const contact = readSaleApproach(career);
+  return { ...career, squad, incomingBids: bids,
+    ...(contact?.result === 'pending' && contact.playerId === playerId && status !== 'listed'
+      ? { saleApproach: { ...contact, result: 'cancelled' as const } } : {}) };
+}
+
+function saleContactFee(career: CareerState, player: CMPlayer, price: AskingPrice) {
+  const worth = sellValue(player);
+  const fee = askingFee(worth, price);
+  const ceiling = Math.min(activeRelegationExit(career, player) ?? Infinity,
+    player.releaseClause && player.releaseClause > 0 ? player.releaseClause : Infinity);
+  return { worth, fee, ceiling, ...saleProceeds(fee, player.sellOnOwed?.pct ?? 0) };
+}
+
+// At the market minimum two or even all three rounded prices can coincide.
+// The same actual offer must carry the same chance of a reply.
+function quotedBand({ fee, worth }: { fee: number; worth: number }): AskingPrice {
+  return fee === worth ? 'value' : fee < worth ? 'quick' : 'premium';
+}
+
+function saleContactRefusal(career: CareerState, player: CMPlayer): string | null {
+  if (player.transferStatus !== 'listed') return 'Transfer list this player first.';
+  if (career.incomingBids?.some(bid => bid.playerId === player.id)) return 'Review the existing offer first.';
+  if (career.transferWindow === null) return 'Approach a club when the next transfer window opens.';
+  if (!Number.isSafeInteger(career.windowWeeksLeft) || (career.windowWeeksLeft ?? 0) < 2) {
+    return 'There is no further weekly bid round before the deadline. Try again next window.';
+  }
+  const contact = readSaleApproach(career);
+  if (contact && contact.left === career.windowWeeksLeft) return 'You have used this week’s approach.';
+  return squadDepartureRefusal(career, player);
+}
+
+function saleContactFit(career: CareerState, player: CMPlayer, buyer: string, price: AskingPrice, mine: Set<string>) {
+  const peers = oppRosterFor(career, buyer, mine).filter(row => row.p === player.position);
+  return buyerInterest(player, peers.map(row => row.r), price);
+}
+
+/** A quote reserves neither the player nor a buyer's money. Only an actual
+ * bid can do that. Recheck both sides again on the next transfer week. */
+export function findSaleBuyers(career: CareerState, playerId: string, price: AskingPrice) {
+  const player = career.squad.find(p => p.id === playerId);
+  if (!player || !Object.prototype.hasOwnProperty.call(askingPrices, price)) return null;
+  const terms = saleContactFee(career, player, price);
+  const refusal = saleContactRefusal(career, player)
+    ?? (terms.fee >= terms.ceiling ? 'This price reaches a contract clause. Choose a lower price to keep control of the sale.' : null);
+  const canAfford = incomingBidBudget(career, career.incomingBids ?? []);
+  const mine = mySquadNames(career);
+  const room = buyerRoom(career);
+  let overBudget = 0, noSlot = 0, unsuitable = 0;
+  const buyers = refusal ? [] : buyerPool(career).flatMap(club => {
+    if (!canAfford(club, terms.fee)) { overBudget++; return []; }
+    if (!room(club.name) || !rivalHasForeignRoom(career, club.name, player)) { noSlot++; return []; }
+    if (!acceptableMove(career, player, career.clubName, club)) { unsuitable++; return []; }
+    return [{ club: club.name, ...saleContactFit(career, player, club.name, quotedBand(terms), mine) }];
+  }).sort((a, b) => b.chance - a.chance || a.club.localeCompare(b.club));
+  return { ...terms, refusal, buyers, overBudget, noSlot, unsuitable };
+}
+
+/** Check each fee at the same club. Preview the same buyback option the
+ * manager could take on an open bid, without writing a bid into the save. */
+export function compareSaleTerms(career: CareerState, playerId: string, buyer: string) {
+  const player = career.squad.find(p => p.id === playerId);
+  const club = buyerPool(career).find(item => item.name === buyer);
+  if (!player || !club || saleContactRefusal(career, player)
+    || !buyerRoom(career)(buyer)
+    || !acceptableMove(career, player, career.clubName, club) || !rivalHasForeignRoom(career, buyer, player)) return [];
+  const budget = incomingBidBudget(career, career.incomingBids ?? []);
+  const mine = mySquadNames(career);
+  return (Object.keys(askingPrices) as AskingPrice[]).map(price => {
+    const terms = saleContactFee(career, player, price);
+    const refusal = terms.fee >= terms.ceiling ? 'Reaches a contract clause' : !budget(club, terms.fee) ? 'Over budget' : null;
+    const chance = refusal ? null : saleContactFit(career, player, buyer, quotedBand(terms), mine).chance;
+    const bid: IncomingBid = { playerId, playerName: player.name, club: buyer, offer: terms.fee,
+      status: 'open', fromListing: true, listedSale: true };
+    const option = refusal ? null : buybackSaleTerms({ ...career, incomingBids: [...(career.incomingBids ?? []), bid] }, playerId);
+    return { price, ...terms, chance, refusal, option };
+  });
+}
+
+export function approachSaleBuyer(career: CareerState, playerId: string, buyer: string, price: AskingPrice, quoted: number): CareerState | null {
+  const player = career.squad.find(p => p.id === playerId);
+  if (!player || !career.transferWindow || !career.windowWeeksLeft || saleContactRefusal(career, player)
+    || !Object.prototype.hasOwnProperty.call(askingPrices, price)) return null;
+  const terms = saleContactFee(career, player, price);
+  if (terms.fee !== quoted || quoted >= terms.ceiling) return null;
+  const club = buyerPool(career).find(item => item.name === buyer);
+  if (!club || !incomingBidBudget(career, career.incomingBids ?? [])(club, quoted)
+    || !acceptableMove(career, player, career.clubName, club)
+    || !buyerRoom(career)(buyer) || !rivalHasForeignRoom(career, buyer, player)) return null;
+  const next: CareerState = { ...career, saleApproach: {
+    season: career.season, window: career.transferWindow, left: career.windowWeeksLeft, seller: career.clubName,
+    playerId, playerName: player.name, buyer, price, worth: terms.worth, fee: quoted, result: 'pending',
+  } };
+  return readSaleApproach(next) ? next : null;
+}
+
+function answerSaleApproach(state: CareerState) {
+  if (!state.saleApproach) return;
+  const row = readSaleApproach(state);
+  if (!row) { delete state.saleApproach; return; }
+  if (row.result !== 'pending' || row.left !== (state.windowWeeksLeft ?? 0) + 1) return;
+  const player = state.squad.find(p => p.id === row.playerId && p.name === row.playerName);
+  const club = buyerPool(state).find(item => item.name === row.buyer);
+  const bid = state.incomingBids?.find(item => item.playerId === row.playerId);
+  const answer = (result: SaleApproach['result']) => { state.saleApproach = { ...row, result }; };
+  if (bid) return answer('other');
+  if (!club || !player || player.transferStatus !== 'listed' || squadDepartureRefusal(state, player)
+    || !acceptableMove(state, player, state.clubName, club)
+    || !buyerRoom(state)(club.name)
+    || !rivalHasForeignRoom(state, club.name, player) || !incomingBidBudget(state, state.incomingBids ?? [])(club, row.fee)
+    || row.fee >= saleContactFee(state, player, row.price).ceiling) return answer('unavailable');
+  const fit = saleContactFit(state, player, row.buyer, quotedBand(row), mySquadNames(state));
+  if (!buyerWillBid(row, fit.chance, worldSeedOf(state))) return answer('declined');
+  state.incomingBids = [...(state.incomingBids ?? []), { playerId: player.id, playerName: player.name, club: club.name,
+    offer: row.fee, status: 'open', fromListing: true, listedSale: true }];
+  answer('bid');
 }
 
 /** What a rival pays to borrow him for the season. */
@@ -13444,7 +17555,11 @@ export function canLeaveSquad(career: CareerState, p: CMPlayer): boolean {
 }
 
 export function squadDepartureRefusal(career: CareerState, p: CMPlayer, settlingRelegationExit = false): string | null {
+  if (p.name === platte15.name && platteDue(career)) return 'Platte leaves for Darmstadt on loan on 1 February.';
+  if (p.name === benYedder10.name && benYedderPending(career)) return 'Ben Yedder can move once he joins the first team on 15 October.';
   if (career.squad.length <= 14) return 'Your squad is at the minimum of 14. Nobody else can leave.';
+  if (afterScheduledDepartures(career) <= 14) return career.westHamReturns05 === undefined && career.cesenaReturns10 === undefined && career.februaryReturns15 === undefined
+    ? 'You need 14 players after the January loans end.' : 'You need 14 players after the loans end.';
   if (p.onLoan) return `${p.name} is on loan to you, so he is not yours to send anywhere.`;
   if (p.position === 'GK' && career.squad.filter(x => x.position === 'GK').length <= 1) return `${p.name} is your only keeper.`;
   if (!settlingRelegationExit && activeRelegationExit(career, p) !== null
@@ -13486,7 +17601,7 @@ export function squadDepartureRefusal(career: CareerState, p: CMPlayer, settling
  * terms table is open, and the settlement sent the last keeper too.
  */
 function squadCanSpare(career: CareerState, p: CMPlayer): boolean {
-  if (career.squad.length <= 14) return false;
+  if (afterScheduledDepartures(career) <= 14) return false;
   if (p.onLoan) return false;
   if (p.position === 'GK' && career.squad.filter(x => x.position === 'GK').length <= 1) return false;
   return true;
@@ -13507,7 +17622,7 @@ export function loanOutRefusal(career: CareerState, playerId: string): string | 
   const p = career.squad.find(x => x.id === playerId);
   if (!p) return 'He is not in your squad any more.';
   if (career.transferWindow === null) return 'Loans out need an open transfer window.';
-  if (p.loanOutSeason === career.season) return `${p.name} has already been out on loan once this season. One loan out a season.`;
+  if (p.loanOutSeason === career.season || alreadyLoaned(career, p, career.clubName)) return `${p.name} has already been out on loan once this season. One loan out a season.`;
   return squadDepartureRefusal(career, p);
 }
 
@@ -13527,11 +17642,18 @@ export function loanOutPlayer(
      recall is still a real choice (the man in front of him gets hurt in
      November); what it cannot be is the start of a second paid trip. Checked
      before the pick below, so the refused path draws nothing. */
-  if (p.loanOutSeason === career.season) return null;
-  const pool = buyerPool(career).map(club => club.name).filter(name => rivalHasForeignRoom(career, name, p));
-  if (!(toClub && toClub !== career.clubName) && !pool.length) return null;
-  const club = toClub && toClub !== career.clubName ? toClub : pick(pool);
-  if (!rivalHasForeignRoom(career, club, p)) return null;
+  if (p.loanOutSeason === career.season || alreadyLoaned(career, p, career.clubName)) return null;
+  // Only a live bid can use its reservation. A direct loan needs a free place.
+  const settling = agreedFee !== undefined && career.incomingBids?.some(b =>
+    b.loan && b.playerId === playerId && b.club === toClub && b.offer === agreedFee);
+  const room = buyerRoom(career, settling ? [] : career.incomingBids);
+  const eligible = (name: string) => room(name) && rivalHasForeignRoom(career, name, p) && !premierHostLimit(career, p, name);
+  let club = toClub;
+  if (!club || club === career.clubName) {
+    const pool = buyerPool(career).map(c => c.name).filter(eligible);
+    if (!pool.length) return null;
+    club = pick(pool);
+  } else if (!eligible(club)) return null;
   /* Round 508: honour the number that was actually agreed. acceptBid used to
      recompute this from loanOutFee and throw bid.offer away, which was harmless
      only because generateBids happened to set the two to the same figure. The
@@ -13543,7 +17665,7 @@ export function loanOutPlayer(
     : loanOutFee(p, kind);
   const state: CareerState = {
     ...career,
-    budget: Math.round((career.budget + fee) * 10) / 10,
+    budget: saleBalance(career, fee),
     squad: career.squad.filter(x => x.id !== playerId),
     departedLeagueLines: recordLeagueDeparture(career, p),
     xiIds: career.xiIds.map(id => (id === playerId ? null : id)),
@@ -13558,7 +17680,7 @@ export function loanOutPlayer(
     loanedOut: [
       ...(career.loanedOut ?? []),
       {
-        player: { ...p, transferStatus: undefined, retraining: undefined, loanOutSeason: career.season },
+        player: { ...startTrainingLoan(career, p, club), transferStatus: undefined, retraining: undefined, loanOutSeason: career.season },
         club,
         fee,
         season: career.season,
@@ -13580,18 +17702,32 @@ export function loanOutPlayer(
   return settled.returnToPlay ? departReturn(settled,playerId,career.clubName) : settled;
 }
 
+/** Quote an option for the next opening day, under the selling club even if the manager moves. */
+export function summerLoanSale(career: CareerState, player: CMPlayer, buyer: string, fee: number) {
+  if (isJuventusReserve(career, buyer)) return null;
+  if (player.sellOnOwed === undefined) return { net: fee, receipt: undefined };
+  if (!sellOnHistory(career)) return null;
+  const receipt = sellOnReceipt({ ...career, season: career.season + 1, week: 0 }, player, buyer, fee, 'option');
+  if (receipt === null) return null;
+  if (!receipt) return { net: fee, receipt: undefined };
+  if (!canRegisterSellOnSale(career, player)) return null;
+  const net = (toPence(fee) - toPence(receipt.amount)) / pencePerMillion;
+  return net < 0 ? null : { net, receipt };
+}
+
 /**
  * Round 94: bring the loans home. A season of real football is the single
  * best thing that can happen to a young player, and the game should say so.
  */
-function returnLoanedPlayers(career: CareerState): {
-  home: CMPlayer[];
-  bought: { name: string; club: string; fee: number; player: CMPlayer }[];
-} {
+function returnLoanedPlayers(career: CareerState) {
   const out: CMPlayer[] = [];
-  const bought: { name: string; club: string; fee: number; player: CMPlayer }[] = [];
+  const bought: { name: string; club: string; fee: number; net: number; receipt?: SellOnReceipt }[] = [];
+  let roster = career;
   for (const l of career.loanedOut ?? []) {
     const p = l.player;
+    const extended = activeExtension(career, p.worldRosterKey);
+    if (extended && !extended.currentOnly && extended.season === career.season) continue;
+    if (p.openingLoan && activeHistoricalLoans(squadRevision(career), career.season + 1).some(d => d.name === p.name)) continue;
     const bump =
       p.age <= 21 ? ri(2, 4) :
       p.age <= 24 ? ri(1, 3) :
@@ -13602,7 +17738,7 @@ function returnLoanedPlayers(career: CareerState): {
     }
     const grown: CMPlayer = {
       ...p,
-      rating: career.inSeasonRatings ? p.rating : clamp(p.rating + bump, 40, 95),
+      rating: career.inSeasonRatings ? p.rating : clamp(p.rating + bump, ratingFloor(p.rating), 95),
       value,
       morale: 76,
       transferStatus: undefined,
@@ -13612,29 +17748,37 @@ function returnLoanedPlayers(career: CareerState): {
          from here because it names a season that is over. */
       loanOutSeason: undefined,
     };
-    /* Round 508: they only take the option up if the season was worth taking it
-       up for. A boy who grew is one they want to keep; one who did not simply
-       comes home. A loan filed before Round 508 has no option and always comes
-       home, which is the behaviour those saves already had. */
-    /* Tuned rather than guessed. The first shape (bump >= 2 or rating >= 78, at
-       a 45 percent roll) had the borrowing club keeping 23 of 40 loaned players
-       in simTransfers, so more than half of every youngster you developed was
-       lost to a clause the manager never explicitly agreed to. A loan out is
-       first and foremost a development tool in this game, and losing the boy
-       has to be the exception that makes the option interesting rather than the
-       default outcome that makes loaning out a bad idea. */
+    if (l.season === career.season && seniorCoachingPoint(career, grown, l.club)) {
+      grown.rating++;
+      if (grown.value !== undefined) grown.value = Math.max(0.2, Math.round(grown.value * 12) / 10);
+    }
+    // Pre-508 loans have no option. At 45% with +2 growth or 78 OVR,
+    // simTransfers lost 23 of 40 loans. Keep the lower exercise rate.
     if (l.optionFee !== undefined && ((career.inSeasonRatings ? l.ratingGains ?? 0 : bump) >= 3 || grown.rating >= 80) && Math.random() < 0.25) {
-      bought.push({ name: p.name, club: l.club, fee: l.optionFee, player: grown });
-      continue;
+      const sale = summerLoanSale(career, grown, l.club, l.optionFee);
+      // Keep the loan return intact if an earlier share cannot settle safely.
+      const receipt = sale?.receipt;
+      if (sale && (!receipt || !roster.sellOnReceipts?.some(row => row.id === receipt.id))) {
+        const moved = recordActualRosterTransfer(roster, grown, career.clubName, l.club, 'summerOption');
+        if (!receipt || !livingWorldOf(roster) || moved.worldRoster !== roster.worldRoster) {
+          roster = receipt
+            ? { ...moved, sellOnReceipts: [...(roster.sellOnReceipts ?? []), receipt] }
+            : moved;
+          bought.push({ name: p.name, club: l.club, fee: l.optionFee, ...sale });
+          continue;
+        }
+      }
     }
     delete grown.openingLoan;
     if (grown.openingReserve?.loan) {
       grown.openingReserve = { ...grown.openingReserve };
       delete grown.openingReserve.loan;
     }
+    const returning = endTrainingLoan(career, p, l.club);
+    if (returning !== p) grown.trainingHistory = returning.trainingHistory;
     out.push(grown);
   }
-  return { home: out, bought };
+  return { home: out, bought, roster };
 }
 
 /**
@@ -13652,10 +17796,14 @@ export function recallLoanedPlayer(career: CareerState, playerId: string): Caree
   const entry = list.find(l => l.player.id === playerId);
   if (!entry) return null;
   if (entry.recallFee === undefined) return null;
+  const purchase = activeExtension(career, entry.player.worldRosterKey)?.januaryPurchase;
+  if (purchase && (purchase.locked || career.transferWindow !== 'summer')) return null;
   if (entry.recallFee > career.budget) return null;
-  if (career.squad.length >= 30) return null;
+  if (squadPlacesUsed(career) >= 30) return null;
+  const receipt = beforeLoanSettlement(career, entry.player);
   const back: CMPlayer = {
-    ...entry.player,
+    ...endTrainingLoan(career, entry.player, entry.club),
+    ...(receipt.key && { worldRosterKey: receipt.key }),
     ...(entry.player.openingReserve ? { openingReserve: {
       birthDate: entry.player.openingReserve.birthDate, kind: entry.player.openingReserve.kind, calledUp: true,
     } } : {}),
@@ -13667,8 +17815,8 @@ export function recallLoanedPlayer(career: CareerState, playerId: string): Caree
     onLoan: undefined,
   };
   const state: CareerState = {
-    ...career,
-    budget: Math.round((career.budget - entry.recallFee) * 10) / 10,
+    ...receipt.state,
+    budget: saleBalance(career, -entry.recallFee),
     squad: [...career.squad, back],
     departedLeagueLines: career.departedLeagueLines && departedLeagueLines(career).filter(p => p.id !== playerId || p.club !== career.clubName),
     loanedOut: list.filter(l => l.player.id !== playerId),
@@ -13676,7 +17824,7 @@ export function recallLoanedPlayer(career: CareerState, playerId: string): Caree
   };
   updateInjuryClock(state);
   pushNews(state, { name: back.name, from: entry.club, to: state.clubName, fee: 0, loan: true });
-  return writeReserveLoan(state, back.worldRosterKey, undefined, back);
+  return closeExtension(writeReserveLoan(state, back.worldRosterKey, undefined, back), back.worldRosterKey, 'recall');
 }
 
 /**
@@ -13705,7 +17853,21 @@ export function generateIncomingBids(state: CareerState, topUp = false): void {
     : [];
   const bids: IncomingBid[] = [...surviving];
   const buyerClubs = buyerPool(state);
-  const buyersFor = (p: CMPlayer) => buyerClubs.filter(club => rivalHasForeignRoom(state, club.name, p));
+  const room = buyerRoom(state, bids);
+  const buyersFor = (p: CMPlayer, kind: 'sale' | 'clause' | 'loan' = 'sale') => buyerClubs.filter(club =>
+    room(club.name) && rivalHasForeignRoom(state, club.name, p)
+    && (kind !== 'loan' || !premierHostLimit(state, p, club.name, bids))
+    && (kind !== 'sale' || acceptableMove(state, p, state.clubName, club)));
+  const canAfford = incomingBidBudget(state, bids);
+  const saleFee = (player: CMPlayer, fee: number) => Math.min(fee, activeRelegationExit(state, player) ?? fee);
+  // Keep the original club when it can afford the deal and reuse its draw
+  // otherwise. An over-budget approach must not add more random draws.
+  const chooseBuyer = (pool: ClubDef[], roll: number, fee: number) => {
+    const original = pool[Math.floor(roll * pool.length)];
+    if (original && canAfford(original, fee)) return original;
+    const eligible = pool.filter(club => canAfford(club, fee));
+    return eligible[Math.floor(roll * eligible.length)];
+  };
   const taken = new Set<string>(surviving.map(b => b.playerId));
   const available = state.squad.filter(p => !p.onLoan && p.transferStatus !== 'blocked');
 
@@ -13725,7 +17887,7 @@ export function generateIncomingBids(state: CareerState, topUp = false): void {
     const ratio = sellValue(p) / clause;
     const shot = Math.min(0.75, Math.max(0.03, 0.9 * (ratio - 0.6)));
     if (Math.random() > (topUp ? shot / 3 : shot)) continue;
-    const buyers = buyersFor(p).filter(c => relegationExit === null || c.budget >= clause);
+    const buyers = buyersFor(p, 'clause').filter(c => canAfford(c, clause));
     if (!buyers.length) continue;
     bids.push({
       playerId: p.id,
@@ -13749,12 +17911,15 @@ export function generateIncomingBids(state: CareerState, topUp = false): void {
     const buyers = buyersFor(p);
     if (!buyers.length) continue;
     const base = sellValue(p);
-    const club = pick(buyers).name;
+    const roll = Math.random();
+    const offer = saleFee(p, Math.max(0.3, Math.round(base * (0.9 + Math.random() * 0.3) * 10) / 10));
+    const club = chooseBuyer(buyers, roll, offer);
+    if (!club) continue;
     bids.push({
       playerId: p.id,
       playerName: p.name,
-      club,
-      offer: Math.max(0.3, Math.round(base * (0.9 + Math.random() * 0.3) * 10) / 10),
+      club: club.name,
+      offer,
       status: 'open',
       fromListing: true,
     });
@@ -13777,13 +17942,13 @@ export function generateIncomingBids(state: CareerState, topUp = false): void {
     const contestRoll = Math.random() < 0.3;
     const rivalRoll = contestRoll ? Math.random() : 0;
     const spread = Math.random() * 0.3;
-    const offerAt = (multiplier: number) => Math.max(0.3, Math.round(base * (multiplier + spread) * 10) / 10);
+    const offerAt = (multiplier: number) => saleFee(p, Math.max(0.3, Math.round(base * (multiplier + spread) * 10) / 10));
     const premiumOffer = offerAt(1.05);
     const buyers = buyersFor(p);
-    const premiumBuyers = contestRoll ? buyers.filter(club => club.budget >= premiumOffer) : [];
+    const premiumBuyers = contestRoll ? buyers.filter(club => canAfford(club, premiumOffer)) : [];
     const contested = premiumBuyers.length >= 2;
     const offer = contested ? premiumOffer : offerAt(0.85);
-    const pool = contested ? premiumBuyers : buyers.filter(club => club.budget >= offer);
+    const pool = contested ? premiumBuyers : buyers.filter(club => canAfford(club, offer));
     if (!pool.length) continue;
     const club = pool[Math.floor(buyerRoll * pool.length)].name;
     const rivals = contested ? pool.filter(candidate => candidate.name !== club) : [];
@@ -13805,13 +17970,16 @@ export function generateIncomingBids(state: CareerState, topUp = false): void {
   for (const p of available.filter(x => x.transferStatus === 'loanListed')) {
     if (taken.has(p.id)) continue;
     if (Math.random() > (topUp ? 0.2 : 0.6)) continue;
-    const buyers = buyersFor(p);
+    const buyers = buyersFor(p, 'loan');
     if (!buyers.length) continue;
+    const offer = loanOutFee(p);
+    const club = chooseBuyer(buyers, Math.random(), offer);
+    if (!club) continue;
     bids.push({
       playerId: p.id,
       playerName: p.name,
-      club: pick(buyers).name,
-      offer: loanOutFee(p),
+      club: club.name,
+      offer,
       status: 'open',
       loan: true,
       fromListing: true,
@@ -13831,11 +17999,15 @@ export function generateIncomingBids(state: CareerState, topUp = false): void {
     const buyers = buyersFor(p);
     if (!buyers.length) continue;
     const base = sellValue(p);
+    const roll = Math.random();
+    const offer = saleFee(p, Math.round(base * (1.15 + Math.random() * 0.35) * 10) / 10);
+    const club = chooseBuyer(buyers, roll, offer);
+    if (!club) continue;
     bids.push({
       playerId: p.id,
       playerName: p.name,
-      club: pick(buyers).name,
-      offer: Math.round(base * (1.15 + Math.random() * 0.35) * 10) / 10,
+      club: club.name,
+      offer,
       status: 'open',
     });
   }
@@ -13847,6 +18019,8 @@ export function generateIncomingBids(state: CareerState, topUp = false): void {
     if (!buyerClubs.some(club => club.name === b.club && club.budget >= exit)) return [];
     return [{ ...b, offer: exit, clauseMet: true, relegationExit: true }];
   });
+  if (topUp) answerSaleApproach(state);
+  else if (state.saleApproach) delete state.saleApproach;
 }
 
 /* Round 141: sellPlayer is GONE, on the owner's review: "U shouldnt be able
@@ -13882,7 +18056,7 @@ export function generateWeeklyNews(state: CareerState): void {
   const myIdx = table.findIndex(r => r.club === state.clubName);
   const myRow = myIdx >= 0 ? table[myIdx] : null;
   const played = myRow ? myRow.w + myRow.d + myRow.l : 0;
-  const rounds = state.leagueClubs.length > 1 ? 2 * (state.leagueClubs.length - 1) : 38;
+  const rounds = scheduledMatches(state);
   const league = careerLeagueOf(state);
   if (played < 3) return;
 
@@ -13920,7 +18094,7 @@ export function generateWeeklyNews(state: CareerState): void {
   }
 
   // The other end of the table, once the season has shape.
-  const drop = relegationSpots(league.id);
+  const drop = frenchDrop(state, league.id) ?? relegationSpots(league.id);
   if (drop > 0 && stage > 0.4 && played % 3 === 1) {
     const bottom = table[table.length - 1];
     const safeRow = table[table.length - 1 - drop];
@@ -13949,7 +18123,7 @@ export function generateWeeklyNews(state: CareerState): void {
    the candidate's three draws, so no draw moves. A career with no seed records nothing here and hands its deals back,
    so startCareer can record a fresh career's opening window once its seed is drawn. scripts/simCmWorldMoves.mjs.
    Round 1508: a career with no seed records here too from its first summer on this engine (adoptLivingWorld). */
-function generateHeadlines(state: CareerState, preserveOpeningContracts = false): AiDeal[] {
+function generateHeadlines(state: CareerState, preserveOpeningContracts = false, afterDraft = false): AiDeal[] {
   const openingKeys = preserveOpeningContracts
     ? new Set(worldRosterView(state)?.records.filter(row => row.player.openingContract?.status === 'verified').map(row => row.key))
     : undefined;
@@ -13976,29 +18150,49 @@ function generateHeadlines(state: CareerState, preserveOpeningContracts = false)
     : null;
   const allClubs = actingClubsByLeague(state).flat().filter(c => c.name !== droppedClub);
   for (const mp of candidates) {
-    const fee = Math.max(1, Math.round(mp.price * (0.9 + Math.random() * 0.25)));
+    const offerFactor = 0.9 + Math.random() * 0.25;
+    const ordinaryFee = Math.max(1, Math.round(mp.price * offerFactor));
     // Who could actually afford him. One player can eat a club's entire
     // transfer budget for the season if he is the marquee signing, but not
     // more than that, which is what keeps Brentford out of the Osimhen race.
-    const affordable = allClubs.filter(c => c.name !== state.clubName && c.name !== mp.club && c.budget >= fee
+    const affordable = allClubs.filter(c => c.name !== state.clubName && c.name !== mp.club && c.budget >= ordinaryFee
       && rivalHasForeignRoom(working ?? state, c.name, mp));
     // Weight toward my own league so the feed still feels local, but only
     // among the clubs that could really do the deal.
     const local = affordable.filter(c => myLeagueNames.includes(c.name));
     const pool = (local.length && Math.random() < 0.5) ? local : affordable;
     if (pool.length === 0) continue;   // nobody in the world can afford him
-    const picked = pick(pool);
-    if (!aiTransferPriceAllowed(mp, picked, fee)) continue;
+    let picked = pick(pool);
+    const fee = prizedYoungPlayer(mp) ? Math.round(protectedTransferAsk(mp) * offerFactor) : ordinaryFee;
     if (mp.worldRosterKey && openingKeys?.has(mp.worldRosterKey)) continue;
+    let recruitment: RecruitmentReason | undefined;
+    if (usesMarketFit(state)) {
+      // Keep the original draw and local bias. Check a shortlist of up to
+      // six clubs without drawing again or inventing a buyer for every man.
+      const first = pool.indexOf(picked);
+      const current = working && working !== state ? { ...working, transferLog: state.transferLog } : state;
+      for (let i = 0; i < Math.min(pool.length, 6); i++) {
+        const buyer = pool[(first + i) % pool.length];
+        const reason = aiRecruitmentReason(current, mp, buyer, fee, unrecorded);
+        if (!reason) continue;
+        picked = buyer;
+        recruitment = reason;
+        break;
+      }
+      if (!recruitment) continue;
+    } else if (!aiTransferPriceAllowed(mp, picked, fee)) continue;
     const buyer = picked.name;
     if (working && seen) { const moved = recordAiDeal(working, { mp, to: buyer, fee }, seen); if (moved === working) continue; working = moved; }
     else unrecorded.push({ mp, to: buyer, fee });
     heads.push(`${buyer} sign ${mp.name} from ${mp.club} for ${money(fee)}.`);
     state.goneNames.push(mp.name);
     // Round 71: every AI deal lands in the Latest Transfers feed too.
-    pushNews(state, { name: mp.name, from: mp.club, to: buyer, fee });
+    pushNews(state, { name: mp.name, from: mp.club, to: buyer, fee, ...(recruitment ? { recruitment } : {}) });
   }
-  if (working && working !== seen) state.worldRoster = packedLedger(working).worldRoster;
+  if (working && working !== seen) {
+    state.worldRoster = packedLedger(working).worldRoster;
+    if (working.sellOnReceipts !== state.sellOnReceipts) state.sellOnReceipts = working.sellOnReceipts;
+  }
   /* Round 141: the window's own record deal gets a line, read off the same
      transferLog the Latest Transfers card shows, so the two never disagree. */
   const seasonDeals = (state.transferLog ?? []).filter(t => t.season === state.season && !t.loan);
@@ -14010,8 +18204,16 @@ function generateHeadlines(state: CareerState, preserveOpeningContracts = false)
   }
   state.aiHeadlines = heads;
   // Round 71: a fresh window also means AI clubs come sniffing at my squad.
-  generateIncomingBids(state);
+  // A club that just finished buying its first squad had no players for
+  // rivals to approach at the start of the window. Keep its inbox clear.
+  if (!afterDraft) generateIncomingBids(state);
   return unrecorded;
+}
+
+/** Settle rival deals once the manager confirms the squad. Use the copied
+ * career from finish(), so cancellation and refunds leave the market alone. */
+export function openFoundingTransfers(state: CareerState) {
+  return recordAiDeals(state, generateHeadlines(state, false, true));
 }
 
 /* ================================================================== */
@@ -14024,7 +18226,7 @@ function generateHeadlines(state: CareerState, preserveOpeningContracts = false)
  * average of the value-derived ratings), so the data drives the sim. The
  * old priors only back up anything outside the bake.
  */
-function genClubStrengths(myLeague: LeagueDef, yearsOnNow = 0, eraId: string = 'now', career?: CareerState, myClub?: string, kLeagueActive = true, scopedLeagueId?: string): Record<string, number> {
+function genClubStrengths(myLeague: LeagueDef, yearsOnNow = 0, eraId: string = 'now', career?: CareerState, myClub?: string, kLeagueActive = true, scopedLeagueId?: string, germanSeed?: number, revision = squadRevision(career)): Record<string, number> {
   const out: Record<string, number> = {};
   // Round 132: from the PROJECTED roster for this world year, not from the
   // frozen 2026 bake. Before this, every AI club in the game was recomputed
@@ -14036,11 +18238,13 @@ function genClubStrengths(myLeague: LeagueDef, yearsOnNow = 0, eraId: string = '
      mid season (joinClubNow) still carries the club I just left, which is another club from now on. */
   const seededWorld = !!career && (worldRosterView(career) || worldSeedOf(career) !== undefined);
   const baseFor = (name: string): number =>
-    (usesGeneratedOpeningSquad(name) && !isHistoricEra(eraId) && isAsianSquadLeague(myLeague.id)
+    (germanSeed !== undefined ? rosterXIAvg(historicGermanData?.germanSide(Number(eraId.slice(3)), germanSeed, name, 0) ?? [])
+      : name === myClub && (career?.historicalGermanPyramid === 1 || career?.historicalItalianPyramid === 1) ? rosterXIAvg(additionalHistoricSquad(career, name, yearsOnNow) ?? []) : null)
+    ?? (usesGeneratedOpeningSquad(name) && !isHistoricEra(eraId) && isAsianSquadLeague(myLeague.id)
       ? rosterXIAvg(career && name !== myClub && modelAsianRoster(career, name, yearsOnNow)
         ? worldRosterFor(career, name, yearsOnNow, 0) : asianSquadRoster(name, yearsOnNow))
-      : !seededWorld ? projectedXIAvg(name, yearsOnNow, eraId)
-      : name === myClub ? projectedClubXIAvg(name, yearsOnNow, eraId)
+      : !seededWorld ? projectedXIAvg(name, yearsOnNow, eraId, undefined, revision)
+      : name === myClub ? projectedClubXIAvg(name, yearsOnNow, eraId, revision)
         : rosterXIAvg(worldRosterFor(career!, name, yearsOnNow, 0)))
       ?? STRENGTH_PRIORS[name] ?? (usesGeneratedOpeningSquad(name) ? 66 : Math.max(clubPreviewRating(name), 66));
   for (const name of myLeague.clubs) {
@@ -14050,7 +18254,7 @@ function genClubStrengths(myLeague: LeagueDef, yearsOnNow = 0, eraId: string = '
   // the flavor pool stay out of it, so no 2010 table ever contains a club
   // that did not exist there.
   if (isHistoricEra(eraId)) {
-    for (const league of ERA_LEAGUES[eraId] ?? []) {
+    for (const league of career?.historicalGermanPyramid === 1 || career?.historicalItalianPyramid === 1 || germanSeed !== undefined ? eraLeaguesFor(eraId) : ERA_LEAGUES[eraId] ?? []) {
       for (const name of league.clubs) {
         if (out[name] !== undefined) continue;
         out[name] = clamp(baseFor(name) + ri(-2, 2), 52, 95);
@@ -14080,6 +18284,12 @@ function openingClubStrength(state: CareerState, club: string): number {
   /* Round 342: a historic save meeting a verified foreign participant reads
      the finish derived era prior, never a 2026 preview rating. */
   const eraPrior = state.eraId && isHistoricEra(state.eraId) ? eraEuroPrior(state.eraId, club) : null;
+  // An unscouted visitor uses the era's group-stage baseline. Do not
+  // import a current preview or use how far the club went in a later season.
+  if (state.europeanSeasonRules && state.eraId && !eraPrior && europeanGuest(state, club)
+      && europeanRuleYear(state) >= europeanFieldYear(state) && isHistoricEra(state.eraId)) {
+    return state.clubStrengths[club] ?? Math.round((eraTopXI(state.eraId) - ERA_FINISH_GAP.group_stage) * 10) / 10;
+  }
   return state.clubStrengths[club] ?? eraPrior ?? STRENGTH_PRIORS[club] ?? Math.max(clubPreviewRating(club), 64);
 }
 
@@ -14102,8 +18312,10 @@ function strengthOf(state: CareerState, club: string): number {
   }
   let delta = cached.deltas.get(club);
   if (delta === undefined) {
-    const opening = rosterXIAvg(worldRosterFor(state, club, year, 0));
-    const current = rosterXIAvg(worldRosterFor(state, club, year, progress));
+    // Only read the ratings. The market still needs a full forecast on
+    // every player, but a fixture needs no new object for unchanged OVR.
+    const opening = rosterXIAvg(worldRosterFor(state, club, year, 0, undefined, false));
+    const current = rosterXIAvg(worldRosterFor(state, club, year, progress, undefined, false));
     delta = opening === null || current === null ? 0 : current - opening;
     cached.deltas.set(club, delta);
   }
@@ -14163,15 +18375,174 @@ export function roundPairs(clubs: string[], round: number, balanced: boolean): [
   return pairs;
 }
 
+export function careerLeagueWeeks(state: CareerState, id: string, size: number) {
+  return isShortFrenchSeason(state, id) ? frenchWeeks : leagueRounds(size);
+}
+
+function frenchDraw(state: CareerState) {
+  return state.historicalFrenchCalendar === 1 && isShortFrenchSeason(state, careerLeagueOf(state).id)
+    ? shortFrenchDraw(state.leagueClubs) : null;
+}
+
+function scheduledMatches(state: CareerState) {
+  return frenchDraw(state)?.games.get(state.clubName) ?? (state.leagueClubs.length > 1 ? 2 * (state.leagueClubs.length - 1) : 38);
+}
+
+// Keep the winter window and every cup slot. Week 21 holds the three
+// makeups and the last nine league rounds were never played.
+export function applyFrenchCalendar(state: CareerState) {
+  if (frenchDraw(state)) state.calendar = state.calendar.filter(entry => entry.type !== 'league' || entry.round < frenchWeeks);
+}
+
 /** One schedule for the fixture card, played match and neutral league rounds. */
 export function careerRoundPairs(state: CareerState, round: number, clubs = state.leagueClubs, leagueId = careerLeagueOf(state).id): [string, string][] {
-  return realLeagueFixturePairs(state, leagueId, clubs, round)
-    ?? roundPairs(clubs, round, !!state.balancedFixtures);
+  if (isShortFrenchSeason(state, leagueId)) {
+    const draw = shortFrenchDraw(clubs);
+    return draw?.weeks[round]?.map(({ home, away }): [string, string] => [home, away]) ?? [];
+  }
+  for (const nation of openingNations) {
+    const { flag, background, prefix } = openingFields[nation];
+    if ((state[flag] === 1 || state[background] === 1) && leagueId === prefix + state.startYear) {
+      const scheduled = openingLeagues[nation].pairs(state, leagueId, clubs, round);
+      if (scheduled) return scheduled;
+    }
+  }
+  const savedOrder = state.historicalGermanPyramid === 1 || state.historicalItalianPyramid === 1 || state.historicalSpanishCalendar === 1 || state.historicalItalianCalendar === 1
+    ? state.world?.[leagueId]?.fixtureClubs : undefined;
+  const order = Array.isArray(savedOrder) && sameLeagueMembers(savedOrder, clubs) ? savedOrder : clubs;
+  return realLeagueFixturePairs(state, leagueId, order, round)
+    ?? roundPairs(order, round, !!state.balancedFixtures);
+}
+
+// The receiving coach inherits every result already shown. Require the
+// actual home and away fixtures and reconcile the scores to the table.
+// Never accept just an equal count of matches from a different schedule.
+export function checkPlayedLeagueScores(career: CareerState, id: string, clubs: string[], round: number, table: TableRow[], scores: PairLedger[string], allowFinished = false) {
+  const members = career.leagueOverrides?.[id];
+  if (!members || !Array.isArray(table) || !Array.isArray(clubs) || !sameLeagueMembers(clubs, members)
+    || !sameLeagueMembers(table.map(t => t?.club), members)
+    || !Number.isSafeInteger(round) || round < 0 || (allowFinished ? round > leagueRounds(clubs.length) : round >= leagueRounds(clubs.length))) return false;
+  const dated = datedLeague(career, id);
+  const local = id.startsWith('laliga') ? career.historicalSpanishCalendar : career.historicalItalianCalendar;
+  // Losing a job doesn't advance the calendar. Only the reviewed season
+  // includes results after the last date shown on the manager's save.
+  const date = dated ? (career.pendingSummary ? Number.MAX_SAFE_INTEGER : appointmentDate(career) ?? 0) : 0;
+  const exact = dated ? datedFixtures(id).filter(g => g.date <= date) : undefined;
+  const mine = local && career.customClub;
+  const slot = (name: string) => mine && name === mine.replacedClub ? mine.name : name;
+  if (dated && round !== (local
+    ? gamesThrough(id, mine ? mine.replacedClub : career.clubName, date) : otherRounds(id, date))) return false;
+  if (Object.keys(scores).length !== (exact?.length ?? round * Math.floor(clubs.length / 2))) return false;
+  const totals = new Map(clubs.map(c => [c, { w: 0, d: 0, l: 0, gf: 0, ga: 0 }]));
+  const played = exact ? exact.map(g => [slot(g.home), slot(g.away)]) :
+    Array.from({ length: round }, (_, n) => careerRoundPairs(career, n, clubs, id)).flat();
+  for (const [home, away] of played) {
+    const score = scores[home + '|' + away];
+    if (!Array.isArray(score) || score.length !== 2 || !score.every(g => Number.isSafeInteger(g) && g >= 0)
+      || score[0] + score[1] > 90) return false;
+    const [hg, ag] = score;
+    const h = totals.get(home), a = totals.get(away);
+    if (!h || !a) return false;
+    h.gf += hg; h.ga += ag; a.gf += ag; a.ga += hg;
+    if (hg > ag) { h.w++; a.l++; }
+    else if (hg < ag) { a.w++; h.l++; }
+    else { h.d++; a.d++; }
+  }
+  return table.every(t => {
+    const stats = totals.get(t.club)!;
+    return t.w === stats.w && t.d === stats.d && t.l === stats.l && t.gf === stats.gf && t.ga === stats.ga
+      && t.pts === 3 * stats.w + stats.d - (t.financialRuling?.deduction ?? 0);
+  });
+}
+
+// A 46-match season can run past both possible Coppa final dates.
+// Older careers deliberately finish that tie during the season review.
+function foreignDateLimit(s: CareerState) {
+  return s.italianDates?.foreignStart ? 20110601 : 20110528;
+}
+
+function validEditionSave(s: CareerState) {
+  const plan = s.editionDates;
+  if (!plan || plan.version !== 1 || ![2005, 2015, 2020].includes(plan.year)
+    || s.startYear !== plan.year || s.eraId !== 'era' + plan.year || s.season !== 1
+    || s.italianDates || s.italianCupLegs !== 1 || (editionHome(s) && !validEditionOrder(s))) return false;
+  const { year, resume } = plan;
+  if (resume === undefined) {
+    if (s.week !== 0) return false;
+  } else {
+    if (!resume || resume.step !== s.week || !Number.isInteger(resume.date)
+      || resume.date < year * 10000 + 801 || resume.date > (year + 1) * 10000 + 731) return false;
+    if (editionHome(s)) {
+      const last = linkedDate(s, s.week - 1);
+      const next = linkedDate(s, s.week);
+      if ((last && last > resume.date) || (next && next <= resume.date)) return false;
+    } else if (!s.handover) {
+      const last = entryDatesOf(s)[s.week - 1];
+      if (!last || dateKey(last) !== resume.date) return false;
+    }
+  }
+  const date = s.pendingSummary ? Number.MAX_SAFE_INTEGER : resume?.date ?? 0;
+  return editionLeagues(year).every(id => validFixtureLeague(s, id))
+    && editionCupFits(year, true, date, s.historicalSpanishCalendar ? s.cupBracket : s.spanishAwayCup?.bracket)
+    && editionCupFits(year, false, date, s.historicalItalianCalendar ? s.cupBracket : s.italianAwayCup?.bracket);
+}
+
+// The date and score book are independent evidence. Check the exact
+// fixture set, the table and recorded goals, including unfinished weekends.
+function validFixtureSave(s: CareerState) {
+  if (s.editionDates !== undefined) return validEditionSave(s);
+  if (!s.italianDates?.fixtures) return true;
+  if (s.startYear !== 2010 || s.season !== 1 || s.eraId !== 'era2010') return false;
+  const resume = s.italianDates.resume;
+  if (!s.historicalItalianCalendar && !s.historicalSpanishCalendar) {
+    if (!resume) {
+      // A move before the opening game has no completed date to carry.
+      if (!s.italianDates.foreignStart || s.week !== 0) return false;
+    } else {
+      if (resume.step !== s.week) return false;
+      if (s.italianDates.foreignStart && !s.handover) {
+        // At the original club, its calendar independently fixes the date.
+        const last = entryDatesOf(s)[s.week - 1];
+        if (!last || resume.date !== Math.min(foreignDateLimit(s), dateKey(last))) return false;
+      }
+    }
+  }
+  if (resume) {
+    const last = linkedDate(s, resume.step - 1);
+    const next = linkedDate(s, resume.step);
+    if (resume.step > s.week || (last && resume.date < last) || (next && resume.date >= next)) return false;
+  }
+  return validFixtureLeague(s, 'seriea2010') && (!s.italianDates.spanishFixtures || validFixtureLeague(s, 'laliga2010'));
+}
+
+function validFixtureLeague(s: CareerState, id: FixtureLeague) {
+  const home = id.startsWith('laliga') ? s.historicalSpanishCalendar : s.historicalItalianCalendar;
+  const background = id.startsWith('laliga') ? s.historicalSpanishWorld : s.historicalItalianWorld;
+  const away = s.world?.[id];
+  if (home ? !!away : !away || background !== 1) return false;
+  const clubs = home ? s.leagueClubs : away?.fixtureClubs;
+  const table = home ? s.table : away?.table;
+  const rounds = home ? (s.pendingSummary ? 38 : myRoundsPlayed(s, s.week)) : away?.round;
+  if (!clubs || !table || rounds === undefined) return false;
+  const check = { ...s, leagueOverrides: { ...s.leagueOverrides, [id]: clubs } };
+  if (!checkPlayedLeagueScores(check, id, clubs, rounds, table, s.pairResults?.[id] ?? {}, true)) return false;
+  if (home) return true;
+  const book = readBook(away?.recordedBook, id + '|' + bookSalt(clubs));
+  return book ? bookFits(book, table) : !away?.recordedBook && !Object.keys(s.pairResults?.[id] ?? {}).length;
 }
 
 export function careerFixtureCoverage(state: CareerState) {
   const league = careerLeagueOf(state);
-  return realLeagueFixtureCoverage(state, league.id, state.leagueClubs, league.name);
+  const short = frenchDraw(state);
+  if (short) return {
+    key: 'france-2019',
+    label: `The 2019/20 season stopped early. Your club has ${short.games.get(state.clubName)} league games. ${short.replacements
+      ? 'Clubs in your save fill the fixture slots of teams missing from the original schedule.'
+      : 'The opponents and venues follow the original schedule.'} Dates and scores are simulated. Final positions use points per game.`,
+    sources: [{ label: 'RSSSF', url: 'https://www.rsssf.org/tablesf/fran2020.html' }],
+  };
+  return openingLeagues.spain.coverage(state) ?? openingLeagues.italy.coverage(state)
+    ?? realLeagueFixtureCoverage(state, league.id, state.leagueClubs, league.name);
 }
 
 /**
@@ -14273,7 +18644,7 @@ export function ensureUclCalendar(state: CareerState): void {
      right after the first for the same reason the original insert is where it
      is: this is a repair for a save already in flight, not a fresh season, so
      it is placed as late as the week allows rather than spread out. */
-  const legs = uclLegsFor(state.eraId, 'R16');
+  const legs = seasonUclLegs(state, 'R16');
   if (legs === 2) {
     state.calendar.splice(idx, 0,
       { type: 'uclKo', round: 0, uclRound: 'R16', uclLeg: 1 },
@@ -14313,7 +18684,7 @@ export function ensureUclLegs(state: CareerState): void {
   if (!Array.isArray(state.calendar)) return;
   const rounds: UclKoRound[] = ['R16', 'QF', 'SF', 'F'];
   for (const round of rounds) {
-    if (uclLegsFor(state.eraId, round) !== 2) continue;
+    if (seasonUclLegs(state, round) !== 2) continue;
     const weeks = state.calendar
       .map((e, i) => ({ e, i }))
       .filter(({ e }) => e.type === 'uclKo' && e.uclRound === round);
@@ -14344,7 +18715,9 @@ export function leagueRounds(size: number): number {
  *  modern def's name. One list, era aware, used everywhere. */
 export function worldLeagueDefs(state: CareerWorldContext): LeagueDef[] {
   const historic = !!state.eraId && isHistoricEra(state.eraId);
-  if (historic) return ERA_LEAGUES[state.eraId!] ?? [];
+  // initWorld has just the era and the active registration. Saved careers
+  // carry their own memberships, even when inspected next to another slot.
+  if (historic) return historicLeagues(state.eraId!, state.clubName ? state.leagueOverrides ?? null : ACTIVE_LEAGUE_OVERRIDES);
   const leagues = startLeaguesFor(careerScopedLeagueId(state)).map(effectiveLeague);
   return state.clubName && !careerHasKLeagueWorld(state)
     ? leagues.filter(league => league.id !== K_LEAGUE_2026.id) : leagues;
@@ -14379,9 +18752,9 @@ function myRoundsPlayed(state: CareerState, upto: number): number {
   return n;
 }
 
-function worldRatingProgress(state: CareerState, week = state.week): number {
+export function worldRatingProgress(state: CareerState, week = state.week): number {
   if (!timedWorldRatings(state) || !Number.isFinite(week)) return 0;
-  const total = leagueRounds(state.leagueClubs.length);
+  const total = frenchDraw(state) ? frenchWeeks : leagueRounds(state.leagueClubs.length);
   const floor = Number.isFinite(state.worldRatingFloor) ? clamp(state.worldRatingFloor!, 0, 1) : 0;
   return total > 0 ? Math.max(floor, clamp(myRoundsPlayed(state, week) / total, 0, 1)) : floor;
 }
@@ -14402,7 +18775,8 @@ export function worldRatingHandover(next: CareerState, previous?: CareerState): 
     worldRatingFloor: progress,
     squad: next.squad.map(p => {
       const projected = known.get(p.worldRosterKey ?? `${p.name}|${p.position}|${p.age}`);
-      if (!projected || (p.onLoan && (p.worldRosterKey !== LJUBICIC_LOAN.key || !openingLoanActive(next)))) return p;
+      if (!projected || (p.onLoan && !currentHistoricalLoan(next, p.name)
+        && (p.worldRosterKey !== LJUBICIC_LOAN.key || !openingLoanActive(next)))) return p;
       const potential = projected.potential ?? p.potential;
       return { ...p, rating: projected.r, value: projected.v, ...(potential === undefined ? {} : { potential: Math.max(projected.r, potential) }) };
     }),
@@ -14421,7 +18795,11 @@ export function snapshotRatingDeparture(career: CareerState): CareerState {
   let saved = snapshotWorldRosterClub(career, career.clubName, players);
   const held = worldRosterView(saved);
   const known = new Set(held?.records.map(r => r.key) ?? []);
-  const raw = projectedRosterAtProgress(career.clubName, yearsOn(career), career.eraId ?? 'now', worldSeedOf(career), stamp[1]);
+  // Compare against the same historical squad that supplied the player keys.
+  // A division added to an era can be missing from its original top-flight data.
+  const years = yearsOn(career);
+  const raw = additionalHistoricSquad(career, career.clubName, years)
+    ?? projectedRosterAtProgress(career.clubName, years, career.eraId ?? 'now', worldSeedOf(career), stamp[1], false, false, squadRevision(career));
   for (const player of players) {
     if (player.onLoan || player.worldRosterKey && known.has(player.worldRosterKey)) continue;
     const source = raw.filter(row => player.worldRosterKey !== undefined ? player.worldRosterKey === row.worldRosterKey
@@ -14432,6 +18810,29 @@ export function snapshotRatingDeparture(career: CareerState): CareerState {
       since: source[0]?.since, originPosition: source[0]?.p }, false);
   }
   return saved === career ? saved : packedLedger(saved);
+}
+
+// Poisson scoring consumes a variable number of draws. Replacing a generated
+// matchday must not shift the manager's next match, injury or cup tie
+// in another country. Reuse the draws for this round only. The original draw
+// determines the stream boundary, never the scores or the recorded opponents.
+function generatedRoundDraws(state: CareerState, clubs: string[], round: number, random: () => number) {
+  for (const [home, away] of roundPairs(clubs, round, !!state.balancedFixtures)) {
+    simAiMatch(state, home, away, 1, random);
+  }
+}
+
+function openingRoundRandom(state: CareerState, clubs: string[], round: number, pool: 'liga' | 'seriea') {
+  const draws: number[] = [];
+  const collect = () => {
+    const draw = Math.random();
+    draws.push(draw);
+    return draw;
+  };
+  generatedRoundDraws(state, clubs, round, collect);
+  let at = 0;
+  const extra = keyedRng([pool, worldSeedOf(state), state.startYear, round].join('|'));
+  return () => at < draws.length ? draws[at++] : extra();
 }
 
 /**
@@ -14447,9 +18848,11 @@ export function snapshotRatingDeparture(career: CareerState): CareerState {
  * would show tables that make no sense, so we simulate it up to where I am.
  * Mutates state.
  */
-function syncWorld(state: CareerState, myPlayed: number): void {
+function syncWorld(state: CareerState, myPlayed: number, dated?: { id: string; rounds: number }): void {
   if (!state.world) state.world = initWorld(state.clubName, state.eraId, careerLeagueOf(state).id, careerHasKLeagueWorld(state), careerScopedLeagueId(state), worldYearOf(state));
-  const myTotal = leagueRounds(careerLeagueOf(state).clubs.length);
+  const mine = careerLeagueOf(state);
+  const myTotal = careerLeagueWeeks(state, mine.id, mine.clubs.length);
+  const awayLeagues = foreignDivisions(state)?.ids;
   const frac = myTotal > 0 ? Math.min(1, myPlayed / myTotal) : 0;
   // Round 310: fixtures come off the effective membership, or a relegated
   // world league would keep playing the club that left it. Round 312: the
@@ -14459,17 +18862,59 @@ function syncWorld(state: CareerState, myPlayed: number): void {
     const w = state.world[lg.id];
     if (!w) continue;
     const scoring = premierLeagueScoringOf(state, lg.id);
-    const total = leagueRounds(lg.clubs.length);
-    const target = Math.min(total, Math.round(total * frac));
+    const total = careerLeagueWeeks(state, lg.id, lg.clubs.length);
+    // A third country still inherits the partially played weekend. Never
+    // re-simulate its already recorded games in the proportional loop.
+    if (datedLeague(state, lg.id)) {
+      if (!dated && state.editionDates && !editionHome(state) && myTotal > 0) {
+        // A new kickoff date in Spain or Italy must not change the next
+        // roll at the manager's club. Advance only the original stream
+        // here. The dated fixtures use their own keys and record scores.
+        const prior = Math.round(total * (myRoundsPlayed(state, state.week) / myTotal));
+        const target = Math.round(total * frac);
+        for (let round = prior; round < target; round++) generatedRoundDraws(state, lg.clubs, round, Math.random);
+      }
+      continue;
+    }
+    if (dated ? lg.id !== dated.id : lg.id === linkedLeague(state) && !state.pendingSummary && !state.sacked) continue;
+    const target = dated?.rounds ?? Math.min(total, Math.round(total * frac));
     let guard = 0;
     const rivalDates = lg.id === 'premier' && rivalAvailabilityOf(state) ? premierLeagueRoundDates(worldYearOf(state)) : undefined;
+    const linked = state.historicalGermanPyramid === 1 && state.leagueOverrides?.['zweite' + state.startYear]
+      && (state.leagueOverrides['zweite' + state.startYear].includes(state.clubName)
+        || state.leagueOverrides['bundesliga' + state.startYear]?.includes(state.clubName))
+      && (lg.id === 'bundesliga' + state.startYear || lg.id === 'zweite' + state.startYear);
+    const order = w.fixtureClubs ?? lg.clubs;
+    const linkedFrance = state.historicalFrenchPlayoffs === 1 && frenchDivision(state, mine.id) && frenchDivision(state, lg.id);
+    const linkedEngland = state.historicalEnglishPyramid === 1 && englishLeague(lg.id);
+    const linkedSpain = state.historicalSpanishWorld === 1 && lg.id === 'laliga' + state.startYear;
+    const linkedItaly = state.historicalItalianWorld === 1 && lg.id === 'seriea' + state.startYear;
+    const pyramidItaly = state.historicalItalianPyramid === 1 && state.season > 1 && italianLeague(lg.id);
+    if (pyramidItaly && !w.fixtureClubs) w.fixtureClubs = [...order];
+    const stamp = (linked || linkedFrance || linkedEngland || linkedSpain || linkedItaly || pyramidItaly || awayLeagues?.includes(lg.id)) && w.round < target && Array.isArray(order) && sameLeagueMembers(order, lg.clubs)
+      ? lg.id + '|' + bookSalt(order) : undefined;
+    // Start with the first fixture only. Never attribute past goals to an
+    // individual from a scoreline in a pre-existing career.
+    if (stamp && !w.round && !w.recordedBook) w.recordedBook = openBook(stamp);
+    const book = stamp ? readBook(w.recordedBook, stamp) : null;
+    const recorded = book && bookFits(book, w.table) ? book : undefined;
+    const managed = recorded ? mySquadNames(state) : undefined;
     while (w.round < target && guard < 200) {
       guard += 1;
       const date = rivalDates?.[w.round];
       const rivalDate = date ? forwardRivalDate(state, w.round, date) : undefined;
+      // A weekend offer may preview a match before the whole round is due.
+      // Its scores must survive a reload and cost the active manager no rolls.
+      const archivedRandom = dated ? keyedRng(['linked', worldSeedOf(state), state.startYear, lg.id, w.round].join('|'))
+        : linkedSpain || linkedItaly ? openingRoundRandom(state, lg.clubs, w.round, linkedSpain ? 'liga' : 'seriea') : undefined;
       for (const [h, a] of careerRoundPairs(state, w.round, lg.clubs, lg.id)) {
-        const { hg, ag } = settleBackgroundLeagueMatch(state, lg.id, w.round, h, a, scoring, rivalDate);
+        const { hg, ag } = settleBackgroundLeagueMatch(state, lg.id, w.round, h, a, scoring, rivalDate, archivedRandom);
         applyResult(w.table, h, a, hg, ag);
+        if (recorded && managed) {
+          const key = bookMatchKey(state, recorded, w.round, h, a, hg, ag);
+          noteBookSide(state, recorded, key + '|h', h, hg, ag, managed);
+          noteBookSide(state, recorded, key + '|a', a, ag, hg, managed);
+        }
         notePair(state, lg.id, h, a, hg, ag);
         noteForm(state, h, a, hg, ag);
       }
@@ -14677,6 +19122,16 @@ function eraEuroName(eraId: string, club: string): string {
   return ERA_EURO_OLD_NAMES[eraId]?.[club] ?? club;
 }
 
+/** Opening group-stage entry follows a club through a league edit. Never
+ *  re-decide a draw in an existing career. Null means no full list. */
+export function historicalUclPlace(eraId: string, club: string): boolean | null {
+  const field = ERA_UCL_FIELDS[eraId];
+  if (!isHistoricEra(eraId) || !Array.isArray(field) || field.length !== G8_SHAPE.clubs) return null;
+  const clubs = new Set(field.map(row => eraEuroName(eraId, row.name)));
+  if (clubs.size !== field.length || clubs.has('')) return null;
+  return clubs.has(eraEuroName(eraId, club));
+}
+
 const ERA_TOP_XI_CACHE = new Map<string, number>();
 function eraTopXI(eraId: string): number {
   const hit = ERA_TOP_XI_CACHE.get(eraId);
@@ -14856,7 +19311,7 @@ export function eraUclHasR16(eraId: string | undefined): boolean {
  */
 
 /** The last season, by its starting year, whose ties used away goals. */
-export const UCL_AWAY_GOALS_LAST_YEAR = 2020;
+export const UCL_AWAY_GOALS_LAST_YEAR = UEFA_AWAY_GOALS_LAST_SEASON;
 /** Two legged knockout ties predate every era this game offers. */
 export const UCL_TWO_LEG_FIRST_YEAR = 1955;
 
@@ -14879,6 +19334,47 @@ export function uclAwayGoalsApply(eraId: string | undefined): boolean {
   return uclSeasonYear(eraId) <= UCL_AWAY_GOALS_LAST_YEAR;
 }
 
+export function lisbonNight(state: CareerState, round: UclKoRound | undefined): boolean {
+  return state.europeanSeasonRules === true
+    && isLisbonRound(state.europeanKnockoutRules, europeanRuleYear(state), round);
+}
+
+export function seasonUclLegs(state: CareerState, round: UclKoRound): 1 | 2 {
+  return lisbonNight(state, round) ? 1 : uclLegsFor(state.eraId, round);
+}
+
+// Used only to create a fresh year or appointment. The season's final three
+// rounds were held after league play. The last sixteen retain both legs.
+export function lisbonCalendar(calendar: CalendarEntry[]): CalendarEntry[] {
+  const retained = calendar.filter(e => e.type !== 'uclKo' || e.uclRound === 'R16');
+  const end = (['QF', 'SF', 'F'] as const).map(uclRound => ({ type: 'uclKo' as const, round: 0, uclRound }));
+  return [...retained, ...end];
+}
+
+function europeanFieldYear(state: EuropeanSeason): number {
+  // Keep the recorded opening field in a 2020 start. New draws begin only after a completed season.
+  if (state.europeanAccess === 2) return state.startYear === 2020 ? 2021 : 2018;
+  return state.europeanAccess === 1 ? 2021 : HISTORICAL_ACCESS_YEAR;
+}
+
+function europeanGuest(state: CareerState, club: string) {
+  return visitorAssociation(club, state.europeanAccess) ?? (state.europeanAccess ? qualifyingAssociation(club, state.europeanAccess) : undefined);
+}
+
+type EuropeanSeason = Pick<CareerState, 'eraId' | 'startYear' | 'europeanSeasonRules' | 'europeanAccess'> & Partial<Pick<CareerState, 'season'>>;
+
+/** Unmarked saves keep their original rules, including an open second leg. */
+function europeanRuleYear(state: EuropeanSeason): number {
+  const base = uclSeasonYear(state.eraId);
+  if (state.europeanSeasonRules !== true || !Number.isSafeInteger(state.season) || (state.season ?? 0) < 1) return base;
+  return (Number.isSafeInteger(state.startYear) ? state.startYear! : base) + state.season! - 1;
+}
+
+export function europeanAwayGoalsApply(state: EuropeanSeason): boolean {
+  return state.europeanSeasonRules === true
+    ? europeanRuleYear(state) <= UCL_AWAY_GOALS_LAST_YEAR : uclAwayGoalsApply(state.eraId);
+}
+
 /**
  * Who goes through, reading the tie the way the competition reads it: the one
  * rule in src/lib/uclTieRule.ts, which Soccer Career settles its ties with too
@@ -14898,14 +19394,13 @@ export { uclTieOutcome };
  * final, any one legged tie, and the second leg of a two legged one, when it
  * is level as the ninety minutes run out (a second leg on the aggregate, after
  * away goals in the eras that had them). Never a first leg, a league or a
- * group match. And not, for now, a domestic cup: the real rule differs by cup,
- * by round and by season (the Coppa Italia has played its one off rounds up
+ * group match. Domestic cups now opt in by draw, round and season through
+ * faCupExtraTime and coppaExtraTime. The Coppa Italia has played one off rounds up
  * to the quarter finals straight to penalties since 2024-25, and extra time
  * only in the semi finals and the final: football-italia.net 2024-05-28,
  * which onefootball.com carries under Football Italia's name, and
- * calcioefinanza.it the same day), and seventeen cups across four eras are
- * not two source verified yet, so a cup keeps the pre 670 rule its bracket
- * already states. docs/design/round-670-extra-time-contract.md has the URLs.
+ * calcioefinanza.it the same day). Unversioned draws keep their original rule.
+ * docs/design/round-670-extra-time-contract.md has the URLs.
  *
  * THE RULE, two source verified 2026-09-28. Two fifteen minute periods, then
  * penalties if still level. Before 2021-22 the away goals rule ran on through
@@ -14946,17 +19441,99 @@ export const ET_MINUTES = 30;
  */
 export const ET_DEFLATOR = 0.965;
 
-/** Round 670: does this week's match, if level when the ninety minutes are
- *  up, play extra time? Only a Champions League match that settles its tie. */
+// FA Challenge Cup 2026/27 rules 87 and 127. Carry the last known rules
+// forward in the simulation. Keep existing saves on their original clock.
+function modernFaCup(state: CareerState, nation?: AwayCup['nation']): boolean {
+  if (state.faCup2026 !== 1 || legacySeason(state) || worldYear(state) < 2026) return false;
+  if (nation) return nation === 'england';
+  const id = careerLeagueOf(state).id;
+  return id === 'premier' || id === 'championship' || englishLeague(id);
+}
+
+export function modernFaCupMatch(state: CareerState, live = state.live): boolean {
+  if (state.faCup2026 !== 1) return false;
+  const entry = state.calendar[live?.week ?? state.week];
+  return entry?.type === 'cup' && !!entry.cupRound && modernFaCup(state);
+}
+
+export const FA_CUP_BENCH_LIMIT = 9;
+
+function cupSheet(state: CareerState, starters: string[], requested: string[] = []) {
+  const playing = new Set(starters);
+  const available = state.squad.filter(p => !playing.has(p.id) && isAvailable(p))
+    .sort((a, b) => (b.rating + b.fitness / 4) - (a.rating + a.fitness / 4) || a.id.localeCompare(b.id));
+  const named = new Set<string>();
+  const add = (player?: CMPlayer) => {
+    if (player && named.size < FA_CUP_BENCH_LIMIT) named.add(player.id);
+  };
+  // Reserve the players promised in prepared changes, then cover each line
+  // before taking the strongest remaining outfield players.
+  for (const id of requested) add(available.find(p => p.id === id));
+  const active = state.returnToPlay?.active;
+  if (active) {
+    add(available.find(p => p.id === active.playerId));
+    const cue = returnToPlayDesk(state).active?.cue;
+    if (cue) add(available.find(p => p.id === cue.inId));
+  }
+  for (const line of ['GK', 'DEF', 'MID', 'ATT'] as const) {
+    const pool = available.filter(p => groupOf(p.position) === line);
+    for (const p of pool.slice(0, line === 'GK' ? 1 : 2)) add(p);
+  }
+  for (const p of available) if (p.position !== 'GK') add(p);
+  for (const p of available) add(p);
+  return { starters, available, suggested: [...named] };
+}
+
+/** Preview the fit reserves for the next actual fixture, including dated recoveries. */
+export function faCupTeamSheet(career: CareerState) {
+  if (career.live || !modernFaCup(career)) return null;
+  const fx = nextFixture(career);
+  if (fx.kind !== 'match' || fx.competition !== 'cup') return null;
+  const state = withUpcomingMatchAvailability(career);
+  return cupSheet(state, effectiveXIWithSlots(state).map(row => row.p.id));
+}
+
+function validCupBench(ids: string[], available: CMPlayer[]) {
+  return Array.isArray(ids) && ids.length <= FA_CUP_BENCH_LIMIT && new Set(ids).size === ids.length
+    && ids.every(id => typeof id === 'string' && available.some(p => p.id === id));
+}
+
+/** Do not recalculate or expand a locked team sheet on reload. Older matches
+ * never recorded one and retain access to the bench they started with. */
+function validSavedCupBench(state: CareerState) {
+  const live = state.live;
+  if (!live || live.faCupBench === undefined) return true;
+  const ids = live.faCupBench;
+  return modernFaCupMatch(state, live)
+    && validCupBench(ids, state.squad.filter(p => !live.startXi.includes(p.id)))
+    && (live.subs ?? []).every(s => !!s.onId && ids.includes(s.onId))
+    && live.onPitch.every(id => live.startXi.includes(id) || ids.includes(id));
+}
+
+// The English draw starts in the fifth round. No replays from there
+// in these editions. See the season and round sources in SOCCER-ACCEPTANCE.
+function faCupExtraTime(state: CareerState, nation?: AwayCup['nation']): boolean {
+  if (modernFaCup(state, nation)) return true;
+  if (state.faCupClock !== 1 || state.historicalEnglishPyramid !== 1) return false;
+  const year = worldYear(state);
+  return year >= 2018 && year <= 2025 && (nation ? nation === 'england' : englishLeague(careerLeagueOf(state).id));
+}
+
+/** Whether the tie needs extra time if it is still level after 90. */
 function playsExtraTime(state: CareerState, entry: CalendarEntry): boolean {
+  if (entry.type === 'cup') return !!entry.cupRound && (entry.cupLeg === 2 && coppaLegExtraTime(state) || faCupExtraTime(state)
+    || coppaExtraTime(state, entry.cupRound, CUP_LABELS[entry.cupRound]));
   /* Round 1510: a one match cup's night plays it when its row's decider is extra time ('et'), never on 'pens'. */
   if (entry.type === 'oneOff') return oneOffPlaysExtraTime(state, entry);
   /* Round 1593: a Europa League night that settles a tie (a second leg, the final). */
   if (entry.type === 'uclNight' || entry.type === 'uel') return !!myEuropeanNight(state, entry)?.settles;
-  if (entry.type === 'promotion') return state.frenchPlayoffs ? entry.round === 2 : entry.round !== 1;
+  if (entry.type === 'promotion') {
+    if (state.spanishPlayoffs) return spanishLeg(entry.round) === 2;
+    return frenchRun(state.frenchPlayoffs, state.clubName) ? entry.round === 2 : entry.round !== 1;
+  }
   if (entry.type !== 'uclKo' || !entry.uclRound) return false;
   /* A legacy week carries no uclLeg and is the whole tie (Round 507). */
-  const twoLegs = uclLegsFor(state.eraId, entry.uclRound) === 2 && !!entry.uclLeg;
+  const twoLegs = seasonUclLegs(state, entry.uclRound) === 2 && !!entry.uclLeg;
   return !(twoLegs && entry.uclLeg === 1);
 }
 
@@ -15000,7 +19577,8 @@ export function secondLegContext(career: CareerState, week: number, mine: number
     leg1Home: first.home,
     aggMine: first.mine + mine,
     aggTheirs: first.theirs + theirs,
-    awayGoalsRule: entry.type === 'promotion' ? false : uclAwayGoalsApply(career.eraId),
+    awayGoalsRule: entry.type === 'cup' ? coppaAwayGoals(career)
+      : entry.type === 'promotion' ? germanPromotionUsesAwayGoals(career) : europeanAwayGoalsApply(career),
   };
 }
 
@@ -15016,7 +19594,7 @@ function mySecondLegOutcome(
     homeGoals: iAmHome ? myGoals : oppGoals,
     awayGoals: iAmHome ? oppGoals : myGoals,
   };
-  return { iAmHome, out: uclTieOutcome({ leg1, leg2 }, uclAwayGoalsApply(state.eraId)) };
+  return { iAmHome, out: uclTieOutcome({ leg1, leg2 }, europeanAwayGoalsApply(state)) };
 }
 
 /**
@@ -15037,7 +19615,7 @@ function mySecondLegOutcome(
  */
 function uclR16IsTwoLegged(state: CareerState): boolean {
   const weeks = (state.calendar ?? []).filter(e => e.type === 'uclKo' && e.uclRound === 'R16');
-  if (weeks.length === 0) return uclLegsFor(state.eraId, 'R16') === 2;
+  if (weeks.length === 0) return seasonUclLegs(state, 'R16') === 2;
   return weeks.some(e => e.uclLeg !== undefined);
 }
 
@@ -15049,31 +19627,25 @@ export function uclFirstKoRound(state: Pick<CareerState, 'eraId'>): UclKoRound {
 /* ---------- Round 478: the group table's own order ---------- */
 
 /**
- * Which of the competition's three orders this save's groups read. A save
- * that does not play eight groups into a round of 16 is standing in for the
- * league phase, which has no head to head step at all. A save that does
- * reads the games between the level clubs first, and the two group stage
- * worlds this engine starts careers in do that differently: 2005-06 and
- * 2010-11 read points, goal difference and then away goals between them,
- * while 2015-16 reads goals scored inside that block and reapplies it to a
- * subset still level. Each is verified against its own season, so the line
- * below is drawn where the verification is rather than at whatever season
- * the rule really changed in, and src/lib/clubManagerUclGroups.ts says so
- * and carries the sources.
- */
-export function uclGroupRule(state: Pick<CareerState, 'eraId'>): UclGroupRule {
+/** New historical starts follow the rule for the season being played.
+ * Older saves keep the original starting edition, even after a rollover.
+ * See clubManagerUclGroups.ts for the regulation changes. */
+export function uclGroupRule(state: EuropeanSeason): UclGroupRule {
   if (!eraUclHasR16(state.eraId)) return 'leaguePhase';
+  if (state.europeanSeasonRules === true) return historicalUclGroupOrder(europeanRuleYear(state));
   return eraById(state.eraId!).startYear >= 2015 ? 'h2hFull' : 'h2hAway';
 }
 
-type UclGroupSortState = Pick<CareerState, 'eraId' | 'pairResults'>;
+type UclGroupSortState = EuropeanSeason & Pick<CareerState, 'pairResults'>;
 
 /** One group table, in that competition's order. EVERY read of a group's
  *  standing goes through this, my own group and the seven the engine plays
  *  beside it, so the table on screen and the field the round of 16 is seeded
  *  from can never be two different orders. */
 export function sortedUclGroup(state: UclGroupSortState, rows: TableRow[]): TableRow[] {
-  return sortedUclGroupTable(rows, uclGroupRule(state), state.pairResults?.[UCL_GROUP_LEDGER]);
+  // A spectator and an entrant must also agree on clubs still level after all sporting criteria.
+  const sameDraw = state.europeanSeasonRules && isHistoricEra(state.eraId) && europeanRuleYear(state) >= europeanFieldYear(state);
+  return sortedUclGroupTable(rows, uclGroupRule(state), state.pairResults?.[UCL_GROUP_LEDGER], sameDraw ? byText : undefined);
 }
 
 /** The line under a group table saying how level points were split. */
@@ -15102,6 +19674,9 @@ function uclClubCountry(state: CareerState, club: string): string | null {
     : REAL_LEAGUES.map(effectiveLeague).find(l => l.clubs.includes(club)) ?? null;
   if (lg) return LEAGUE_NATIONS[lg.id] ?? null;
   if (club === state.clubName) return LEAGUE_NATIONS[careerLeagueOf(state).id] ?? null;
+  if (state.europeanSeasonRules && isHistoricEra(state.eraId) && europeanRuleYear(state) >= europeanFieldYear(state)) {
+    return europeanGuest(state, club) ?? null;
+  }
   return null;
 }
 
@@ -15112,9 +19687,10 @@ interface UclR16Field { winners: string[]; runnersUp: string[]; groupOf: Map<str
  *  field draws fewer groups, and pads nothing). */
 function uclRoundOf16Field(state: CareerState): UclR16Field | null {
   const groups: { letter: string; table: TableRow[] }[] = [];
-  if (state.uclGroup) groups.push({ letter: 'A', table: state.uclGroup.table });
+  if (state.uclGroup) groups.push({ letter: state.uclGroup.inherited?.letter ?? 'A', table: state.uclGroup.table });
   for (const g of state.uclWorld ?? []) groups.push({ letter: g.letter, table: g.table });
   if (groups.length < 8) return null;
+  if (state.uclGroup?.inherited) groups.sort((a, b) => a.letter.localeCompare(b.letter));
   const winners: string[] = [];
   const runnersUp: string[] = [];
   const groupOf = new Map<string, string>();
@@ -15271,7 +19847,7 @@ function advanceUclBracket(state: CareerState, round: UclKoRound, managed?: Mana
   for (const t of bracket) {
     if (t.round !== round || t.winner) continue;
     if (t.mine) continue;                     // my tie is settled by my match
-    const legs = uclLegsFor(state.eraId, t.round);
+    const legs = seasonUclLegs(state, t.round);
     /* Round 1347 E2: the tie is settled by settleTie (src/lib/worldCompetition.ts),
        the one writing the watched Champions League settles its ties with too.
        Round 507: two legs, the second at the other ground, read by the
@@ -15283,8 +19859,16 @@ function advanceUclBracket(state: CareerState, round: UclKoRound, managed?: Mana
        The draws come in today's order (leg one, leg two, extra time, the coin)
        and the fields are written in today's order, so a saved bracket is the
        same bytes it always was (scripts/recordWorldTieGolden1347.mjs --check). */
-    settleTie(t, { legs, awayGoals: uclAwayGoalsApply(state.eraId), deciderScale: ET_DEFLATOR, etScale: ET_DEFLATOR * ET_MINUTES / 90 },
-      (home, away, scale) => simAiMatch(state, home, away, scale), () => Math.random());
+    if (legs === 2 && t.leg1 && state.uclGroup?.inherited) {
+      settleRecordedTie(t, { legs, awayGoals: europeanAwayGoalsApply(state), deciderScale: ET_DEFLATOR, etScale: ET_DEFLATOR * ET_MINUTES / 90 },
+        { h: t.leg1.homeGoals, a: t.leg1.awayGoals }, undefined,
+        (home, away, scale) => simAiMatch(state, home, away, scale), () => Math.random());
+      continue;
+    }
+    settleTie(t, { legs, awayGoals: europeanAwayGoalsApply(state), deciderScale: ET_DEFLATOR, etScale: ET_DEFLATOR * ET_MINUTES / 90 },
+      (home, away, scale) => lisbonNight(state, round)
+        ? simScore(strengthOf(state, home), strengthOf(state, away), 0, 0, scale)
+        : simAiMatch(state, home, away, scale), () => Math.random());
   }
   recordChampionsLeagueKnockoutScorers(state, round, managed);
   const next: UclKoRound | null = round === 'R16' ? 'QF' : round === 'QF' ? 'SF' : round === 'SF' ? 'F' : null;
@@ -15354,7 +19938,7 @@ function recordMyUclTie(
     return;
   }
   tie.leg2 = tonight;
-  const out = uclTieOutcome(tie, uclAwayGoalsApply(state.eraId));
+  const out = uclTieOutcome(tie, europeanAwayGoalsApply(state));
   tie.homeGoals = out.homeAgg;
   tie.awayGoals = out.awayAgg;
   tie.byAwayGoals = out.byAwayGoals || undefined;
@@ -15735,8 +20319,13 @@ export function initUclWorld(state: CareerState): UclAiGroup[] | undefined {
  * outside them, a stand in the screen names. No honest field, no competition.
  */
 
-/** The watched competition's format for this save (its whole life). */
-export function worldUclFormatOf(state: Pick<CareerState, 'eraId'>): WorldCompFormat {
+/** Read an actual new draw first. A saved group stage can never turn into
+ * a league phase midway through the season, even if the year has changed. */
+export function worldUclFormatOf(
+  state: Pick<CareerState, 'eraId'> & Partial<Pick<CareerState, 'season' | 'worldComps' | 'europeanSeasonRules'>>,
+): WorldCompFormat {
+  const draw = state.worldComps?.ucl;
+  if (state.europeanSeasonRules && draw?.f === 'l36' && draw.s === state.season) return 'l36';
   return uclSeasonYear(state.eraId) <= UCL_R16_LAST_YEAR ? 'g8' : 'l36';
 }
 
@@ -15793,6 +20382,9 @@ export function worldCompField(
   play = false,
 ): string[] | null {
   if (comp === 'uel') return worldUelField(state, tables, cup ?? null, play);
+  if (state.europeanSeasonRules && isHistoricEra(state.eraId) && europeanRuleYear(state) >= europeanFieldYear(state)) {
+    return hasHistoricalGroupField(state) && !state.uclField!.includes(state.clubName) ? [...state.uclField!] : null;
+  }
   if (worldUclFormatOf(state) === 'g8') return worldUclEraField(state)?.field ?? null;
   const field = tables
     ? uclFieldFromTables(tables, holder, UCL_LEAGUE.clubs, worldUclExcluded(state), uelHolder)
@@ -15899,7 +20491,87 @@ function worldUelField(state: CareerState, tables: { league: Pick<LeagueDef, 'id
  * stripped of worldComps anyway; this skips opening them, which cost a daily start a median of 55 ms a date on a
  * runner (simWorldEuro section 6). Opening draws nothing, so no deal moves either way.
  */
-export interface StartCareerOptions { premierLeagueReserves?: typeof PL_OPENING_RESERVES_2026; openingContractTerms?: typeof OPENING_CONTRACT_EDITION; noWorldComps?: boolean; kLeagueActive?: boolean; championshipPlayoffs?: true; bundesligaPlayoff?: true; frenchPlayoffs?: true; inSeasonRatings?: true; worldRatingTiming?: true; opening2026Loans?: true; opening2026Transfers?: true; premierLeagueScoring?: PremierLeagueScoring; premierLeagueAvailability?: PremierLeagueAvailability; premierLeagueRivalAvailability?: PremierLeagueRivalAvailability }
+export interface StartCareerOptions {
+  /** In-memory custom club setup. Only the completed squad can enter a save slot. */
+  emptyCustomSquad?: true;
+  foundingAcademyIds?: 1;
+  foundingAcademyCarry?: 1;
+  foundingEnglishLeague?: 1;
+  foundingWindowTier?: 1;
+  /** Optional draw already shown in the Championship job picker. */
+  openingEnglishSeed?: number;
+  historicalAcademyIds?: 1;
+  historicalWorldScoring?: 1;
+  historicalEuropeanLists?: 1;
+  historicalSpanishCalendar?: 1;
+  historicalItalianPyramid?: 1;
+  expandedItalianPlayoffs?: 1;
+  italianLeagueSizes?: 1;
+  italianCupSeasons?: 1;
+  italianCupReturns?: 1;
+  italianSurvival?: 1;
+  italianPrima2011?: 1;
+  italianPrima2012?: 1;
+  italianLega2014?: 1;
+  italianLega2015?: 1;
+  italianLega2016?: 1;
+  italianLega2017?: 1;
+  italianLega2018?: 1;
+  historicalItalianCalendar?: 1;
+  italianCupClock?: 1;
+  italianCupLegs?: 1;
+  italianCupField?: 1;
+  italianDates?: 1;
+  italianWindows?: 1;
+  italianCupDates?: 1;
+  italianFinalDates?: 1;
+  linkedLeagueDates?: 1;
+  spanishStartDates?: 1;
+  italianFixtureDates?: 1;
+  spanishFixtureDates?: 1;
+  foreignFixtureDates?: 1;
+  editionFixtureDates?: 1;
+  directFixtureDates?: 1;
+  historicalSpanishTable?: 1;
+  historicalFrenchCalendar?: 1;
+  historicalEnglishPyramid?: 1;
+  competitionStarts?: 1;
+  competitionMinutes?: 1;
+  faCup2026?: 1;
+  faCupClock?: 1;
+  roster2020?: Squads20;
+  historicalRoster?: Archive;
+  latestRosters?: true;
+  /** Replay a particular roster with its original opening transfer rules. */
+  historicalTransferCover?: 1;
+  historicalEfl?: 1;
+  historicalFrenchPyramid?: 1;
+  historicalFrenchPlayoffs?: 1;
+  europeanSeasonRules?: true;
+  europeanAccess?: 1 | 2;
+  europeanKnockoutRules?: 1;
+  europeanVisitorScorers?: 1;
+  historicalMatchdayCover?: 1;
+  historicalGermanTier?: 1;
+  historicalGermanPyramid?: 1;
+  historicalGermanSeasons?: 1;
+  /** New historical careers use recorded entrants. Omitted for legacy replay. */
+  historicUclField?: true;
+  playerDestinations?: 1;
+  deadlineHistory?: 1;
+  managerLoanSquads?: 1;
+  premierLoanRules?: 1;
+  /** New manager worlds reserve a squad place for each transfer or loan offer. */
+  buyerSquadLimit?: 1;
+  exactSaleBalance?: 1;
+  /** New careers post costs and check the combined price in pence. */
+  exactTransferCosts?: 1;
+  roleMorale?: 1;
+  survivalReview?: 1;
+  /** Use this era's club tier and expectations at full time. Earlier worlds keep their recorded rules. */
+  eraMatchBoard?: 1;
+  academyNameRules?: 1;
+  marketFit?: true; premierLeagueReserves?: typeof PL_OPENING_RESERVES_2026; openingContractTerms?: typeof OPENING_CONTRACT_EDITION; noWorldComps?: boolean; kLeagueActive?: boolean; championshipPlayoffs?: true; bundesligaPlayoff?: true; frenchPlayoffs?: true; spanishPlayoffs?: true; inSeasonRatings?: true; worldRatingTiming?: true; opening2026Loans?: true; opening2026Transfers?: true; premierLeagueScoring?: PremierLeagueScoring; premierLeagueAvailability?: PremierLeagueAvailability; premierLeagueRivalAvailability?: PremierLeagueRivalAvailability }
 /** The options both dailies start a career with. */
 export const DAILY_START: StartCareerOptions = { noWorldComps: true };
 /* The states a start was asked to open nothing on, read by openWorldUclOnStart (a set of objects, never saved). */
@@ -15998,7 +20670,9 @@ export function openWorldComp(
   let slice: WorldCompSlice | null = null;
   if (f === 'g8') {
     const entrants = field.map(club => ({ club, str: str.get(club) as number, assoc: uclClubCountry(state, club) }));
-    const drawn = drawG8(entrants, seed, top, g8DrawRules(uclSeasonYear(state.eraId)));
+    const drawn = comp === 'ucl' && hasHistoricalGroupField(state) && field.every((c, i) => c === state.uclField![i])
+      ? { clubs: [...field], clashes: 0 }
+      : drawG8(entrants, seed, top, g8DrawRules(uclSeasonYear(state.eraId)));
     if (drawn) {
       slice = { v: 1, s: state.season, f, seed, clubs: drawn.clubs, str: drawn.clubs.map(c => str.get(c) as number),
         ...(drawn.clashes ? { clashes: drawn.clashes } : {}), ...(top ? { holder: top } : {}) };
@@ -16045,6 +20719,352 @@ function openManagedUcl(state: CareerState, field: string[] | null, holder?: str
   return true;
 }
 
+/** The club order is part of the draw. A new job may inherit this season
+ * from a participating or a watching club. Never seed from a different era. */
+export function hasHistoricalGroupField(state: CareerState): boolean {
+  return state.europeanSeasonRules === true && state.uclField?.length === G8_SHAPE.clubs
+    && isHistoricEra(state.eraId) && europeanRuleYear(state) >= europeanFieldYear(state);
+}
+
+function managedHistoricalGroups(state: CareerState, clubs: string[]): boolean {
+  const index = clubs.indexOf(state.clubName);
+  if (clubs.length !== G8_SHAPE.clubs || index < 0 || new Set(clubs).size !== G8_SHAPE.clubs) return false;
+  const start = index - index % G8_SHAPE.groupSize;
+  const opponents = clubs.slice(start, start + G8_SHAPE.groupSize).filter(c => c !== state.clubName);
+  const other = [...clubs.slice(0, start), ...clubs.slice(start + G8_SHAPE.groupSize)];
+  state.uclGroup = { opponents, table: [state.clubName, ...opponents].map(emptyRow), matchday: 0 };
+  state.uclWorld = GROUP_LETTERS.map((letter, i) => {
+    const teams = other.slice(i * G8_SHAPE.groupSize, (i + 1) * G8_SHAPE.groupSize);
+    return { letter, clubs: teams, table: teams.map(emptyRow), matchday: 0 };
+  });
+  return true;
+}
+
+interface GroupHistory {
+  clubs: string[];
+  done: number;
+  scores: Record<string, [number, number]>;
+  scorers?: CupScorerLedger;
+  nights: number;
+  bracket?: UclTie[];
+}
+
+/** A watched bracket exposes ties by match night. The managed calendar stores both legs
+ * from the first host's point of view, with one scorer entry per completed round. */
+function roundHistory(career: CareerState, nights: number): UclTie[] | undefined {
+  if (career.uclGroup) return career.uclBracket && JSON.parse(JSON.stringify(career.uclBracket));
+  const watched = evalWorldUcl(career, nights);
+  if (!watched || watched.f !== 'g8') return;
+  return watched.ties.flatMap((tie): UclTie[] => {
+    if (tie.round === 'PO') return [];
+    const { round, slot, home, away, leg1, leg2, agg } = tie;
+    return [{
+      round, slot, home, away, mine: false, homeGoals: agg?.[0] ?? null, awayGoals: agg?.[1] ?? null,
+      winner: tie.winner ?? null,
+      ...(leg1 ? { legs: 2 as const, leg1: { homeGoals: leg1[0], awayGoals: leg1[1] } } : {}),
+      ...(leg2 ? { leg2: { homeGoals: leg2[0], awayGoals: leg2[1] } } : {}),
+      ...(tie.aet ? { aet: true } : {}), ...(tie.pens ? { pens: true } : {}),
+      ...(tie.byAwayGoals ? { byAwayGoals: true } : {}),
+    }];
+  });
+}
+
+/** The participant calendar normally waits for the return leg to settle the other ties.
+ * A move between legs needs the as-yet unseen first legs too. Never replay a recorded leg.
+ * Use a separate stream so the appointment cannot reroll any result or consume a career draw. */
+function completeFirstLegs(career: CareerState, bracket: UclTie[], round: UclKoRound, ledger?: ChampionsLeagueScorerLedger): CupScorerLedger | undefined {
+  const ties = bracket.filter(t => t.round === round);
+  const credits: CupScorerCredit[] = [];
+  const missing: SettledCupMatch[] = [];
+  const seed = worldCompSeed(career, 'ucl');
+  let valid = !!ledger;
+  for (const tie of ties) {
+    const { home, away } = tie;
+    if (!tie.leg1) {
+      const [homeGoals, awayGoals] = simScore(worldUclStrength(career, home), worldUclStrength(career, away),
+        0.2, -0.08, 1, keyedRng(`${seed}|${round}|${home}|${away}`));
+      tie.legs = 2;
+      tie.leg1 = { homeGoals, awayGoals };
+    }
+    if (ledger?.creditedFirst === round) continue;
+    const match = { home, away, hg: tie.leg1.homeGoals, ag: tie.leg1.awayGoals };
+    if (tie.mine) {
+      const saved = savedChampionsLeagueFirstLeg(ledger?.firstLeg, round, match);
+      if (!saved) valid = false;
+      else credits.push(...saved);
+    } else missing.push(match);
+  }
+  if (!ledger || !valid) return;
+  if (ledger.creditedFirst === round) return ledger;
+  const other = missing.length ? cupFixtureScorerCredits(career, missing, championsLeagueScorerKey(career, round + '|L1'), undefined, 'knockout') : [];
+  return other ? recordCupScorerRound(ledger, ledger.nights, [...credits, ...other]) : undefined;
+}
+
+function completedKnockoutRounds(ties: UclTie[]): number {
+  return UCL_ORDER.filter(round => ties.some(t => t.round === round && t.winner)).length;
+}
+
+/** Take the schedule actually played. Never infer missing goals from a table. */
+export function groupHistoryAtMove(career: CareerState, destination?: string): GroupHistory | null {
+  if (career.customClub || worldUclFormatOf(career) !== 'g8') return null;
+  // The original era draws predate earned entry. A watcher has all 32
+  // clubs on the competition itself and no separate uclField.
+  let field = hasHistoricalGroupField(career) ? career.uclField : undefined;
+  if (!field) {
+    const second = career.leagueOverrides?.['zweite' + career.startYear];
+    const first = career.leagueOverrides?.['bundesliga' + career.startYear];
+    if (!career.europeanSeasonRules || !isHistoricEra(career.eraId)
+      || career.historicalGermanPyramid !== 1 || !first || !second
+      || europeanRuleYear(career) >= europeanFieldYear(career)) return null;
+    const domestic = [...first, ...second];
+    if (!domestic.includes(career.clubName) || (destination && !domestic.includes(destination))) return null;
+    const watched = career.worldComps?.ucl;
+    if (!career.uclGroup && destination && !watched?.clubs.includes(destination)) return null;
+    field = career.uclGroup
+      ? career.uclGroup.inherited && career.uclField ? career.uclField : eraEuroPool(career.eraId!)
+      : worldUclEraField(career)?.field;
+    if (field?.length !== G8_SHAPE.clubs) return null;
+  }
+  const own = career.uclGroup;
+  const watched = career.worldComps?.ucl;
+  const nights = own ? own.matchday + career.calendar.slice(0, career.week).filter(e => e.type === 'uclKo').length
+    : worldUclNightsDone(career);
+  // The last European night has a separate completed-award handover.
+  if (!Number.isInteger(nights) || nights < 0 || nights >= nightsOf('g8', r =>
+    seasonUclLegs(career, r === 'PO' ? 'R16' : r)).length) return null;
+  const done = Math.min(nights, G8_SHAPE.games);
+  const scores: GroupHistory['scores'] = {};
+  let clubs: string[];
+  if (own) {
+    const groups = [{ letter: own.inherited?.letter ?? 'A', clubs: own.inherited?.order ?? [career.clubName, ...own.opponents] },
+      ...(career.uclWorld ?? [])].sort((a, b) => a.letter.localeCompare(b.letter));
+    if (groups.length !== G8_SHAPE.groups || groups.some(g => g.clubs.length !== G8_SHAPE.groupSize)
+      || career.uclWorld?.some(g => g.matchday !== done)) return null;
+    clubs = groups.flatMap(g => g.clubs);
+    for (let md = 0; md < done; md++) {
+      const games = championsLeagueGroupScores(career, md);
+      if (!games) return null;
+      for (const { home, away, hg, ag } of games) scores[`${home}|${away}`] = [hg, ag];
+    }
+  } else {
+    if (!watched || watched.f !== 'g8' || watched.s !== career.season || watched.me) return null;
+    clubs = [...watched.clubs];
+    const result = evalWorldUcl(career, done);
+    if (!result || result.nightsDone !== done) return null;
+    for (const night of result.nights.slice(0, done)) {
+      for (const { home, away, hg, ag } of night.fixtures) {
+        if (hg === undefined || ag === undefined || !Number.isSafeInteger(hg) || !Number.isSafeInteger(ag)
+          || hg < 0 || ag < 0) return null;
+        scores[`${home}|${away}`] = [hg, ag];
+      }
+    }
+  }
+  if (clubs.length !== G8_SHAPE.clubs || new Set(clubs).size !== clubs.length
+    || clubs.some(c => !field.includes(c)) || Object.keys(scores).length !== done * clubs.length / 2) return null;
+  let ledger: ChampionsLeagueScorerLedger | undefined = own ? career.uclScorers : watched?.scorers;
+  if (!isCupScorerLedger(ledger)) ledger = undefined;
+  const bracket = done === G8_SHAPE.games ? roundHistory(career, nights) : undefined;
+  if (done === G8_SHAPE.games && !bracket?.length) return null;
+  let goals = Object.values(scores).reduce((sum, [hg, ag]) => sum + hg + ag, 0);
+  if (bracket) {
+    const playedRounds = completedKnockoutRounds(bracket);
+    if (own) {
+      if (ledger?.nights !== done + playedRounds) ledger = undefined;
+      const previous = career.calendar.slice(0, career.week).filter(e => e.type === 'uclKo').at(-1);
+      if (previous?.uclLeg === 1 && previous.uclRound && seasonUclLegs(career, previous.uclRound) === 2) {
+        ledger = completeFirstLegs(career, bracket, previous.uclRound, ledger);
+      }
+      if (ledger) ledger = { ...ledger, nights };
+    }
+    for (const t of bracket) {
+      if (!clubs.includes(t.home) || !clubs.includes(t.away)) return null;
+      if (t.winner) goals += (t.homeGoals ?? 0) + (t.awayGoals ?? 0);
+      else if (t.leg1) goals += t.leg1.homeGoals + t.leg1.awayGoals;
+    }
+  }
+  const valid = ledger && ledger.nights === nights
+    && ledger.players.reduce((sum, row) => sum + row[3], ledger.ownGoals + ledger.unresolved) === goals;
+  return { clubs, scores, done, nights, bracket, ...(valid ? { scorers: JSON.parse(JSON.stringify(ledger)) } : {}) };
+}
+
+/** Put a new manager into the old draw. Build all eight tables from the exact same scores used by head-to-head. */
+export function restoreGroupHistory(state: CareerState, history: GroupHistory): void {
+  const { clubs, done, scores } = history;
+  state.uclField = [...clubs];
+  if (!managedHistoricalGroups(state, clubs)) return;
+  const group = state.uclGroup!;
+  const start = Math.floor(clubs.indexOf(state.clubName) / G8_SHAPE.groupSize) * G8_SHAPE.groupSize;
+  const order = clubs.slice(start, start + G8_SHAPE.groupSize);
+  const letters = ['A', ...GROUP_LETTERS];
+  const [letter] = letters.splice(start / G8_SHAPE.groupSize, 1);
+  group.inherited = { letter, order };
+  // Calendar cards list the first three opponents in fixture order.
+  group.opponents = [0, 1, 2].map(md => groupFixtures(order, md)
+    .find(pair => pair.includes(state.clubName))!.find(c => c !== state.clubName)!);
+  state.uclWorld!.forEach((other, i) => { other.letter = letters[i]; });
+  state.pairResults = { ...state.pairResults, [UCL_GROUP_LEDGER]: scores };
+  for (const g of [group, ...state.uclWorld!]) {
+    const teams = 'clubs' in g ? g.clubs : order;
+    for (let md = 0; md < done; md++) {
+      for (const [home, away] of groupFixtures(teams, md)) {
+        applyResult(g.table, home, away, ...scores[`${home}|${away}`]);
+      }
+    }
+    g.matchday = done;
+  }
+  state.uclScorers = history.scorers;
+  if (!history.bracket) return;
+  const ties = history.bracket.map(t => ({ ...t, mine: t.home === state.clubName || t.away === state.clubName }));
+  state.uclBracket = ties;
+  state.uclDraw = {};
+  state.uclExit = 'group';
+  state.uclKoRound = 'out';
+  for (const tie of ties.filter(t => t.mine)) {
+    state.uclDraw[tie.round] = tie.home === state.clubName ? tie.away : tie.home;
+    if (!tie.winner) {
+      state.uclKoRound = tie.round;
+      state.uclExit = null;
+    } else if (tie.winner !== state.clubName) state.uclExit = tie.round;
+  }
+  if (history.scorers) {
+    const waiting = ties.find(t => t.leg1 && !t.winner)?.round;
+    state.uclScorers = { ...history.scorers, nights: done + completedKnockoutRounds(ties),
+      ...(waiting ? { creditedFirst: waiting } : {}) };
+  }
+}
+
+type AccessTables = NonNullable<ReturnType<typeof finishedLeagueTables>>;
+interface HistoricAccess {
+  path: LeaguePath;
+  europa?: string;
+  automatic: string[];
+  winners: string[];
+}
+
+// Read the old tables once, before summer transfers, league edits or a change of job.
+// A historical Europa berth is a draw input only. No trophy is written into the save.
+function historicAccess(career: CareerState, tables: AccessTables | null, holder: string | null, uel: string | null): HistoricAccess | null {
+  const year = europeanRuleYear(career) + 1;
+  if (!career.europeanSeasonRules || !hasLeaguePath(year, career.europeanAccess) || !tables) return null;
+  const france = tables.find(t => LEAGUE_NATIONS[t.league.id] === 'France');
+  const third = france?.clubs[2];
+  if (!third) return null;
+  const europa = uel ?? historicalEuropaWinner(year);
+  const automatic: string[] = [];
+  const countries = new Map<string, number>();
+  const take = (club?: string | null) => {
+    if (!club || automatic.includes(club)) return;
+    const nation = uclClubCountry(career, club) ?? qualifyingAssociation(club, career.europeanAccess);
+    if (!nation || (nation === 'Russia' && year >= 2022)) return;
+    const n = countries.get(nation) ?? 0;
+    if (n >= 5) return;
+    countries.set(nation, n + 1);
+    automatic.push(club);
+  };
+  take(holder);
+  take(europa);
+  const places = tables.flatMap(t => t.clubs.slice(0, t === france ? 2 : 4));
+  places.forEach(take);
+  const extended = career.europeanAccess === 2;
+  // The Europa League berth moves to France when its holder already
+  // qualifies through the league. Use this save's table, including after a move.
+  if (extended && europa && places.includes(europa)) take(third);
+  const direct = automatic.includes(third);
+  const initial = openLeaguePath(year, third, String(worldCompSeed(career, 'ucl')),
+    direct && !extended ? third : holder, direct && extended);
+  const stored = career.pendingSummary?.qualifyingPath;
+  const path = validLeaguePath(stored, initial) ? stored : initial;
+  return { automatic, europa, path, winners: leaguePathView(path, true).winners };
+}
+
+function reviewAccess(state: CareerState): HistoricAccess | null {
+  if (!hasLeaguePath(europeanRuleYear(state) + 1, state.europeanAccess)) return null;
+  return historicAccess(state, finishedLeagueTables(state, l => !!l.euro), uclHolderOf(state), uelHolderOf(state));
+}
+
+export function playManagerQualifier(state: CareerState, index: number, call: PathCall): CareerState | null {
+  const summary = state.pendingSummary;
+  if (!summary?.qualifyingPath || summary.club !== state.clubName || summary.season !== state.season
+    || state.sacked || state.retired || state.wilderness || state.live) return null;
+  const access = reviewAccess(state);
+  if (!access || access.path !== summary.qualifyingPath || access.path.club !== state.clubName
+    || access.automatic.includes(state.clubName)) return null;
+  const path = callLeaguePath(access.path, index, call);
+  if (!path) return null;
+  return { ...state, pendingSummary: { ...summary, qualifyingPath: path, qualifiedUcl: leaguePathView(path).through } };
+}
+
+/** Only a finished season can supply the new historical competition.
+ * Never fill an unearned place with the manager's club, even after a move.
+ * Use the recorded visitors through 2023. Later seasons use the era pool.
+ */
+function openHistoricEuropeanSeason(
+  state: CareerState, tables: AccessTables, holder: string | null, access: HistoricAccess | null,
+): boolean {
+  const id = state.eraId;
+  const year = europeanRuleYear(state);
+  if (!id || !isHistoricEra(id) || !state.europeanSeasonRules || year < europeanFieldYear(state)) return false;
+  const visitors = historicalGroupVisitors(year, state.europeanAccess);
+  if (year <= UCL_R16_LAST_YEAR && !visitors) return false;
+  const domestic = tables.flatMap(t => t.clubs);
+  const names = new Map(domestic.map(c => [eraEuroName(id, c), c]));
+  const local = (c: string) => names.get(eraEuroName(id, c)) ?? c;
+  const country = (c: string) => uclClubCountry(state, c);
+  const top = holder && (year <= 2021 || country(local(holder)) !== 'Russia') ? local(holder) : null;
+  const replaced = worldUclExcluded(state).slice(1).flatMap(c => [c, eraEuroName(id, c)]);
+  const direct = access ? [...access.automatic, ...access.winners].map(local)
+    : uclDirectQualifiersFromTables(tables, top, replaced).filter(c => country(c) !== 'Russia');
+  const plays = direct.includes(state.clubName);
+  // The two simulated winners replace the two historical playoff winners.
+  // An eliminated club cannot come back to fill a vacancy.
+  const blocked = access ? [...leaguePathVisitors(year), access.path.club].map(local).filter(c => !direct.includes(c)) : [];
+  const period = (visitors ?? eraEuroPool(id)).map(local);
+  if (access) {
+    // A Champions Path runner-up is a standby only if two direct places overlap.
+    const standby: Record<number, string> = { 2018: 'RB Salzburg', 2019: 'Rosenborg', 2020: 'Slavia Prague',
+      2021: 'Brøndby', 2022: 'Trabzonspor', 2023: 'AEK Athens' };
+    period.push(standby[year]);
+  }
+  const field = historicEuropeanField({
+    direct, domestic, country, period, season: year,
+    additional: uclFieldFromTables(tables, top, domestic.length, replaced),
+    excluded: [...blocked, ...replaced, ...(plays ? [] : [state.clubName, eraEuroName(id, state.clubName)])],
+  }, visitors ? 'g8' : 'l36');
+  if (!field) return false;
+  const seed = worldCompSeed(state, 'ucl');
+  const strength = new Map(field.map(c => [c, worldUclStrength(state, c)]));
+  if (visitors) {
+    const entrants = field.map(club => ({ club, str: strength.get(club)!, assoc: country(club) }));
+    const drawn = drawG8(entrants, seed, top ?? undefined, { assocApart: true, bans: year <= 2021 ? [['Russia', 'Ukraine']] : [] });
+    if (!drawn || drawn.clashes) return false;
+    if (plays) {
+      if (!managedHistoricalGroups(state, drawn.clubs)) return false;
+      setWorldComp(state, 'ucl', null);
+    } else {
+      state.uclGroup = null;
+      delete state.uclWorld;
+      setWorldComp(state, 'ucl', {
+        v: 1, s: state.season, f: 'g8', seed, clubs: drawn.clubs, str: drawn.clubs.map(c => strength.get(c)!),
+        ...(top ? { holder: top } : {}), scorers: newCupScorerLedger(),
+      });
+    }
+    state.uclField = [...drawn.clubs];
+    return true;
+  }
+  const slate = historicLeagueDraw({ field, holder: top, seed, strengthOf: c => strength.get(c)!, assocOf: country });
+  if (!slate) return false;
+  // Commit only a complete and legal fixture list. Until then the group's draw is intact.
+  setWorldComp(state, 'ucl', {
+    v: 1, s: state.season, f: 'l36', seed, clubs: slate.clubs, str: slate.clubs.map(c => strength.get(c)!),
+    fx: slate.fx, breaks: slate.breaks, overCap: slate.overCap, ...(slate.fallback ? { fallback: true as const } : {}),
+    ...(top ? { holder: top } : {}), ...(plays ? { me: state.clubName } : {}), scorers: newCupScorerLedger(),
+  });
+  state.uclGroup = null;
+  delete state.uclWorld;
+  state.uclField = field;
+  return true;
+}
+
 function openWorldUclOnStart(state: CareerState, world: SeasonWorld | undefined): void {
   if (world || NO_WORLD_COMPS.has(state)) return;
   if (state.uclGroup && worldUclFormatOf(state) === 'l36') {
@@ -16079,12 +21099,16 @@ function openWorldUclOnStart(state: CareerState, world: SeasonWorld | undefined)
 function worldCompBind(state: CareerState, comp: WorldCompKey, f: WorldCompFormat): WorldCompBind {
   const tie = (round: WorldKoRound): TieRules => ({
     /* Round 1509: the Europa League's legs are its own ledger row (U-legs); the Champions League's the participant's. */
-    legs: comp === 'uel' ? UEL_LEGS[round] : uclLegsFor(state.eraId, round === 'PO' ? 'R16' : round),
-    awayGoals: uclAwayGoalsApply(state.eraId),
+    legs: comp === 'uel' ? UEL_LEGS[round] : seasonUclLegs(state, round === 'PO' ? 'R16' : round),
+    awayGoals: europeanAwayGoalsApply(state),
     deciderScale: ET_DEFLATOR,
     etScale: ET_DEFLATOR * ET_MINUTES / 90,
   });
   const bind: WorldCompBind = { sim: (strH, strA, scale, rand) => simScore(strH, strA, 0.2, -0.08, scale, rand), tie };
+  if (comp === 'ucl' && lisbonNight(state, 'QF')) {
+    bind.knockout = (round, h, a, scale, rand) => round === 'R16'
+      ? bind.sim(h, a, scale, rand) : simScore(h, a, 0, 0, scale, rand);
+  }
   if (f === 'g8') {
     bind.groupRule = uclGroupRule(state);
     bind.drawR16 = field => drawUclRoundOf16(field, c => uclClubCountry(state, c), tie('R16').legs === 2);
@@ -16248,7 +21272,10 @@ export function carryWorldComp(career: CareerState, joined: CareerState, comp: W
     /* Round 1593 (the critic's correction 3b): a slice my old club PLAYED is carried even when the new club is one of
        its entrants: the new club is then an entrant like any other, played from the streams, and my old club's nights
        still to come are drawn the same way, so the season still crowns a winner. */
-    if (slice && slice.s === career.season && slice.s === joined.season && (!!slice.me || !names.some(c => slice.clubs.includes(c)))) {
+    // A historical draw after the format change has no fixed list to reopen.
+    // Preserve its results just as we do for a departing participant.
+    const carryEraDraw = comp === 'ucl' && career.europeanSeasonRules && slice?.f === 'l36';
+    if (slice && slice.s === career.season && slice.s === joined.season && (carryEraDraw || !!slice.me || !names.some(c => slice.clubs.includes(c)))) {
       const seen = Math.max(slice.seen ?? 0, worldCompNightsDone(career, comp));
       setWorldComp(joined, comp, { ...slice, ...(seen > 0 ? { seen } : {}) });
       /* `earned` is the route of the club the slice was opened for. The rule kept out only that club, so a club
@@ -16264,7 +21291,24 @@ export function carryWorldComp(career: CareerState, joined: CareerState, comp: W
     setWorldComp(joined, comp, null);
   }
 }
-export function carryWorldUcl(career: CareerState, joined: CareerState): void { carryWorldComp(career, joined, 'ucl'); }
+export function carryWorldUcl(career: CareerState, joined: CareerState, history?: GroupHistory | null): void {
+  carryWorldComp(career, joined, 'ucl');
+  const watched = joined.worldComps?.ucl;
+  if (joined.historicalEuropeanLists === 1 && watched?.f === 'l36' && watched.s === joined.season
+    && watched.clubs.includes(joined.clubName) && !joined.calendar.some(e => e.type === 'uclNight')) {
+    takeOverEuropeanNights(career, joined, watched);
+  }
+  if (history && career.uclGroup && !joined.uclGroup && watched?.f === 'g8') {
+    // Preserve only results already played. Later fixtures use the competition's normal seed.
+    // In a fixed opening edition openWorldComp shuffles the entrants.
+    // Bind the watched results to their original groups and strengths.
+    const clubs = history.clubs;
+    const str = clubs.map(c => watched.str[watched.clubs.indexOf(c)] ?? worldUclStrength(joined, c));
+    setWorldComp(joined, 'ucl', { ...watched, clubs, str, seen: history.nights, groupScores: history.scores,
+      ...(history.bracket ? { carriedTies: history.bracket.filter(t => t.leg1 || t.winner) } : {}),
+      ...(history.scorers ? { scorers: history.scorers } : {}) });
+  }
+}
 
 /**
  * The load repair (step E6, narrowly: the critic's answer 4 and correction
@@ -16328,6 +21372,33 @@ export function uclParticipant(state: Pick<CareerState, 'clubName' | 'season' | 
   return !!slice && slice.me === state.clubName && slice.s === state.season && state.calendar.some(e => e.type === 'uclNight');
 }
 
+/** Start at the next unplayed night of this draw. A former club's scores
+ * cannot be stored under the incoming club, even if they met head to head. */
+function takeOverEuropeanNights(career: CareerState, joined: CareerState, held: WorldCompSlice): void {
+  const seen = held.seen ?? 0;
+  const played = evalWorldUcl(career, seen);
+  if (!played || played.done || played.nightsDone !== seen || !held.fx) return;
+  const beforeMove = { ...held.beforeMove };
+  for (const [key, result] of Object.entries(held.mine ?? {})) {
+    const n = Number(key);
+    if (!Number.isSafeInteger(n) || n < 0 || n >= seen || beforeMove[n] || !held.me) return;
+    const match = played.nights[n].fixtures.find(f => f.home === held.me || f.away === held.me);
+    if (!match || match.hg !== result.h || match.ag !== result.a) return;
+    beforeMove[n] = { home: match.home, away: match.away, result };
+  }
+  const opened = { ...held, me: joined.clubName };
+  delete opened.mine;
+  if (Object.keys(beforeMove).length) opened.beforeMove = beforeMove;
+  // Build the calendar on a copy. Keep every domestic fixture and the
+  // manager's exact position, even when the two leagues have different lengths.
+  const plan = { ...joined, calendar: joined.calendar.slice(), worldComps: { ...joined.worldComps, ucl: opened } };
+  insertWorldNights(plan, 'ucl', seen);
+  if (plan.calendar.length !== joined.calendar.length + played.nights.length) return;
+  setWorldComp(joined, 'ucl', opened);
+  joined.calendar = plan.calendar;
+  joined.week += seen;
+}
+
 /** The first eight scheduled Champions League nights are league play, followed by the knockout rounds. */
 export function uclNightCompetition(entry: CalendarEntry): 'uclGroup' | 'uclKo' {
   return (entry.night?.n ?? 0) < UCL_LEAGUE.games ? 'uclGroup' : 'uclKo';
@@ -16343,7 +21414,7 @@ export function uelParticipant(state: Pick<CareerState, 'clubName' | 'season' | 
  *  follows (worldCompNights, before any entry exists), on a Thursday: a free Saturday gap, the day after one of the
  *  Champions League weeks every calendar carries (my club is never in that competition too), or the tail. The
  *  new Premier League calendar leaves at least three days around each playable European night. */
-function insertWorldNights(state: CareerState, comp: WorldCompKey = 'uel'): void {
+function insertWorldNights(state: CareerState, comp: WorldCompKey = 'uel', inherited?: number): void {
   const places = worldCompNights(state, comp);
   if (!places) return;
   const redate = oneOffRedate(state);
@@ -16357,6 +21428,11 @@ function insertWorldNights(state: CareerState, comp: WorldCompKey = 'uel'): void
     const kinds: (import('@/lib/worldNights').ThursdayKind | null)[] = [];
     slots = placeNights(state.calendar, entryDatesOf(state), wants, redate, skip, kinds)
       .map((at, n) => (at ?? state.calendar.length) - (comp === 'ucl' && kinds[n] === 'cl' ? 1 : 0));
+  }
+  if (inherited !== undefined) {
+    const adjusted = inheritedUclSlots(slots, inherited, state.week, state.calendar, entryDatesOf(state));
+    if (!adjusted) return;
+    slots = adjusted;
   }
   const order = slots.map((at, n) => ({ at, n })).sort((a, b) => b.at - a.at || b.n - a.n);
   for (const { at, n } of order) state.calendar.splice(at, 0, { type, round: 0, night: { k: comp, n } });
@@ -16409,7 +21485,11 @@ interface ChampionsLeagueScorerLeg {
   credits: CupScorerCredit[];
 }
 
-type ChampionsLeagueScorerLedger = CupScorerLedger & { firstLeg?: ChampionsLeagueScorerLeg };
+type ChampionsLeagueScorerLedger = CupScorerLedger & {
+  firstLeg?: ChampionsLeagueScorerLeg;
+  /** All first legs were already credited before a mid-round appointment. */
+  creditedFirst?: UclKoRound;
+};
 type SettledCupMatch = { home: string; away: string; hg: number; ag: number };
 const CUP_LINE_POSITION = { GK: 'GK', DEF: 'CB', MID: 'CM', ATT: 'ST' } as const;
 
@@ -16432,7 +21512,7 @@ function openChampionsLeagueScorers(state: CareerState): void {
   const knockout = UCL_ORDER.slice(eraUclHasR16(state.eraId) ? 0 : 1);
   const shape = [
     ...Array.from({ length: G8_SHAPE.games }, (_, i) => `G${i}`),
-    ...knockout.flatMap(round => uclLegsFor(state.eraId, round) === 2 ? [`${round}1`, `${round}2`] : [`${round}1`]),
+    ...knockout.flatMap(round => seasonUclLegs(state, round) === 2 ? [`${round}1`, `${round}2`] : [`${round}1`]),
   ];
   if (fixtures.length === shape.length && fixtures.every((entry, i) =>
     (entry.type === 'uclGroup' ? `G${entry.round}` : `${entry.uclRound}${entry.uclLeg ?? 1}`) === shape[i])) {
@@ -16448,7 +21528,7 @@ function championsLeagueGroupScores(state: CareerState, md: number): SettledCupM
     || !Array.isArray(world) || !world.length || world.some(g =>
       !Number.isInteger(g?.matchday) || g.matchday <= md || !Array.isArray(g.clubs) || g.clubs.length !== 4)) return null;
   const pairs = [
-    ...groupFixtures([state.clubName, ...group.opponents], md),
+    ...groupFixtures(group.inherited?.order ?? [state.clubName, ...group.opponents], md),
     ...world.flatMap(g => groupFixtures(g.clubs, md)),
   ];
   if (new Set(pairs.flat()).size !== pairs.length * 2) return null;
@@ -16469,7 +21549,7 @@ function recordChampionsLeagueGroupScorers(state: CareerState, md: number, manag
   const ledger = state.uclScorers;
   if (ledger?.nights !== md || ledger.firstLeg || !isCupScorerLedger(ledger)) return;
   const matches = championsLeagueGroupScores(state, md);
-  const credits = matches && cupFixtureScorerCredits(state, matches, championsLeagueScorerKey(state, `G${md}`), managed);
+  const credits = matches && cupFixtureScorerCredits(state, matches, championsLeagueScorerKey(state, `G${md}`), managed, md);
   if (credits) state.uclScorers = recordCupScorerRound(ledger, md, credits);
 }
 
@@ -16482,7 +21562,7 @@ function championsLeagueKnockoutScores(state: CareerState, round: UclKoRound): {
   if (!ties?.length || !ties.every(settledCupTie)) return null;
   const first: SettledCupMatch[] = [];
   const decisive: SettledCupMatch[] = [];
-  const legs = uclLegsFor(state.eraId, round);
+  const legs = seasonUclLegs(state, round);
   for (const tie of ties) {
     const { home, away, homeGoals, awayGoals, leg1, leg2 } = tie;
     if (legs === 2) {
@@ -16506,7 +21586,7 @@ function stageChampionsLeagueFirstLeg(state: CareerState, round: UclKoRound, man
   if (!tie?.leg1 || tie.winner) return;
   const { home, away, leg1: { homeGoals, awayGoals } } = tie;
   const credits = cupFixtureScorerCredits(state, [{ home, away, hg: homeGoals, ag: awayGoals }],
-    championsLeagueScorerKey(state, `${round}|L1`), managed);
+    championsLeagueScorerKey(state, `${round}|L1`), managed, 'knockout');
   if (credits) state.uclScorers = { ...ledger, firstLeg: { round, home, away, homeGoals, awayGoals, credits } };
 }
 
@@ -16530,11 +21610,16 @@ function recordChampionsLeagueKnockoutScorers(state: CareerState, round: UclKoRo
   if (index < 0 || ledger?.nights !== n || !isCupScorerLedger(ledger)) return;
   const scores = championsLeagueKnockoutScores(state, round);
   if (!scores) return;
+  if (ledger.creditedFirst === round) {
+    const decisive = cupFixtureScorerCredits(state, scores.decisive, championsLeagueScorerKey(state, round + '|last'), managed, 'knockout');
+    if (decisive) state.uclScorers = recordCupScorerRound(ledger, n, decisive);
+    return;
+  }
   const playedFirst = managed ? scores.first.find(match => match.home === state.clubName || match.away === state.clubName) : undefined;
   const playerCredits = playedFirst ? savedChampionsLeagueFirstLeg(ledger.firstLeg, round, playedFirst) : [];
   if (!playerCredits || (!playedFirst && ledger.firstLeg)) return;
-  const first = cupFixtureScorerCredits(state, scores.first.filter(match => match !== playedFirst), championsLeagueScorerKey(state, `${round}|L1`));
-  const decisive = cupFixtureScorerCredits(state, scores.decisive, championsLeagueScorerKey(state, `${round}|last`), managed);
+  const first = cupFixtureScorerCredits(state, scores.first.filter(match => match !== playedFirst), championsLeagueScorerKey(state, `${round}|L1`), undefined, 'knockout');
+  const decisive = cupFixtureScorerCredits(state, scores.decisive, championsLeagueScorerKey(state, `${round}|last`), managed, 'knockout');
   if (first && decisive) state.uclScorers = recordCupScorerRound(ledger, n, [...playerCredits, ...first, ...decisive]);
 }
 
@@ -16583,6 +21668,12 @@ export function championsLeagueScorerRace(state: CareerState): CupScorerRace {
   const ledger = state.uclScorers;
   const credited = isCupScorerLedger(ledger)
     ? ledger.players.reduce((sum, row) => sum + row[3], ledger.ownGoals + ledger.unresolved) : null;
+  if (!done && ledger?.creditedFirst && ledger.nights === rounds) {
+    const partial = state.uclBracket?.filter(t => t.round === ledger.creditedFirst);
+    if (partial?.length && partial.every(t => t.leg1 && !t.winner)) {
+      scored += partial.reduce((sum, t) => sum + t.leg1!.homeGoals + t.leg1!.awayGoals, 0);
+    }
+  }
   if (!done && ledger?.firstLeg && ledger.nights === rounds && credited === scored && played === G8_SHAPE.games) {
     const round = championsLeagueKnockoutOrder(state)[rounds - G8_SHAPE.games];
     const tie = state.uclBracket?.find(t => t.round === round && t.mine);
@@ -16649,6 +21740,40 @@ function historicCupScorerPool(state: CareerState, club: string, excludes: Reado
     .map(({ name, line }) => ({ n: name, p: CUP_LINE_POSITION[line], r: strength }));
 }
 
+type VisitorStage = number | 'knockout';
+
+function usesVisitorSheets(state: CareerState): boolean {
+  return state.europeanVisitorScorers === 1 && state.europeanSeasonRules === true
+    && isHistoricEra(state.eraId) && europeanRuleYear(state) === 2019 && eraRostersLoaded(state.eraId);
+}
+
+// Share the arrival checks for origin rosters, contracts, loans, academy and departures.
+// Fold punctuation too, e.g. Steven Nzonzi and Steven N'Zonzi must match.
+function visitorBlocks(state: CareerState, excludes: ReadonlySet<string>): Set<string> {
+  const { blocked, records } = intakeAvailability(state);
+  for (const name of excludes) blocked.add(name);
+  for (const row of records) blocked.add(row.player.name);
+  for (const name of state.historicalIntake?.joined ?? []) blocked.add(name);
+  return new Set(Array.from(blocked, visitorName));
+}
+
+function visitorName(name: string): string {
+  return slug(name).replace(/-/g, '');
+}
+
+/** A scoring pool for a simulated fixture. Never register, sell or rate these players. */
+function visitorPool(state: CareerState, club: string, stage: VisitorStage, blocked: Set<string>): BookMan[] {
+  const strength = strengthOf(state, club);
+  return visitorScorers2019(club, stage)
+    .filter(player => !blocked.has(visitorName(player.name)))
+    .map(({ id, name, line }) => ({ n: name, p: CUP_LINE_POSITION[line], r: strength, key: `ucl:2019:${id}` }));
+}
+
+function historicalCredit(club: string, player: BookMan): CupScorerCredit {
+  return player.key ? { id: player.key, name: player.n, club }
+    : verifiedCupScorerCredit('era2005', club, player.n);
+}
+
 function verifiedCupScorerCredit(era: string, club: string, name: string): CupScorerCredit {
   return { id: JSON.stringify([era, club, name]), name, club };
 }
@@ -16666,8 +21791,9 @@ function modernOpeningCupScorers(state: CareerState, club: string, roster: reado
 /** Read the managed report's scorers and assign the background fixtures' fixed scores on separate keys. */
 function cupFixtureScorerCredits(
   state: CareerState, fixtures: readonly { home: string; away: string; hg?: number | null; ag?: number | null }[],
-  roundKey: string, managed?: ManagedCupScorers,
+  roundKey: string, managed?: ManagedCupScorers, visit?: VisitorStage, summer?: ReadonlyMap<string, BookMan[]>,
 ): CupScorerCredit[] | null {
+  let blocked: Set<string> | undefined;
   const credits: CupScorerCredit[] = [];
   const excludes = mySquadNames(state);
   const rules = bookRules();
@@ -16684,7 +21810,7 @@ function cupFixtureScorerCredits(
         }
         continue;
       }
-      const own = club === state.clubName ? state.squad : undefined;
+      const own = club === state.clubName ? (summer ? state.squad.filter(p => !p.injuryWeeks) : state.squad) : undefined;
       const roster = own ? own.map((p): ProjectedPlayer => ({
         n: p.name, p: p.position, a: p.age, r: p.rating, v: p.value ?? 0, anchor: p.rating,
         since: p.worldRosterSince ?? 0,
@@ -16696,15 +21822,19 @@ function cupFixtureScorerCredits(
         const player = own?.find(item => item.name === p.n && item.position === p.p) ?? bakedToCMPlayer(p);
         return cupScorerCredit(state, club, player, own ? undefined : p);
       };
-      const verified = !own && !roster.length ? historicCupScorerPool(state, club, excludes) : undefined;
+      const empty = !own && !roster.length;
+      const visitors = !empty ? undefined : summer?.get(club) ?? (visit !== undefined && usesVisitorSheets(state) && EUROPEAN_STARTERS_2019.has(club)
+        ? visitorPool(state, club, visit, blocked ??= visitorBlocks(state, excludes)) : undefined);
+      const verified = visitors ?? (empty ? historicCupScorerPool(state, club, excludes) : undefined);
       const opening = !own && (!controlledMatch || club === 'Thun') ? modernOpeningCupScorers(state, club, roster, excludes) : undefined;
       if (controlledMatch) {
         for (let i = 0; i < score; i++) {
           const line = controlledMatch.theirs[i];
           if (!line) { credits.push(null); continue; }
           if (line.og) { credits.push('own-goal'); continue; }
-          if (verified?.some(p => p.n === line.name && p.p !== 'GK')) {
-            credits.push(verifiedCupScorerCredit('era2005', club, line.name));
+          const namedVisitor = verified?.find(p => p.n === line.name && p.p !== 'GK');
+          if (namedVisitor) {
+            credits.push(historicalCredit(club, namedVisitor));
             continue;
           }
           if (opening?.some(p => p.name === line.name)) {
@@ -16722,7 +21852,10 @@ function cupFixtureScorerCredits(
       // Verified roles fill the background scorer book for the opening snapshot.
       // The existing club strength weights each place, with set pieces shared by role.
       let candidates: BookMan[];
-      if (verified) {
+      if (visitors) {
+        // Only the eligible outfielders can receive a simulated goal. An empty pool stays unresolved.
+        candidates = visitors;
+      } else if (verified) {
         const starters = partialEleven(verified, strengthOf(state, club), groupOf)?.outfield ?? [];
         const startingNames = new Set(starters.map(player => player.n));
         // Verified substitutes can score too. Keep the starting order for the keyed draw.
@@ -16750,7 +21883,7 @@ function cupFixtureScorerCredits(
         else if (scorer.e) {
           const name = shirtNames.get(scorer.n);
           credits.push(name ? verifiedCupScorerCredit(DEFAULT_ERA_ID, club, name) : null);
-        } else if (verified) credits.push(verifiedCupScorerCredit('era2005', club, scorer.n));
+        } else if (verified) credits.push(historicalCredit(club, scorer));
         else credits.push(byName(scorer.n, scorer.p));
       }
     }
@@ -16765,7 +21898,8 @@ function recordContinentalScorers(state: CareerState, comp: WorldCompKey, n: num
   if (ledger?.nights !== n || !isCupScorerLedger(ledger)) return false;
   const fixtures = evalWorldComp(state, comp, n + 1)?.nights[n]?.fixtures;
   if (!fixtures?.length) return false;
-  const credits = cupFixtureScorerCredits(state, fixtures, comp === 'ucl' ? 'cm-champions-scorers|' + slice.seed + '|' + n : `cm-europa-scorers|${slice.seed}|${n}`, managed);
+  const credits = cupFixtureScorerCredits(state, fixtures, comp === 'ucl' ? 'cm-champions-scorers|' + slice.seed + '|' + n : `cm-europa-scorers|${slice.seed}|${n}`,
+    managed, comp !== 'ucl' ? undefined : n < G8_SHAPE.games ? n : 'knockout');
   if (!credits) return false;
   const next = { ...slice, scorers: recordCupScorerRound(ledger, n, credits) };
   // Scorer credits leave every result intact, so the score evaluation is still current.
@@ -16871,36 +22005,48 @@ function uelSecondLegOutcome(state: CareerState, entry: CalendarEntry, myGoals: 
     ? { homeGoals: iAmHome ? first.mine : first.theirs, awayGoals: iAmHome ? first.theirs : first.mine }
     : { homeGoals: 0, awayGoals: 0 };
   const leg2 = { homeGoals: iAmHome ? myGoals : oppGoals, awayGoals: iAmHome ? oppGoals : myGoals };
-  return { iAmHome, out: uclTieOutcome({ leg1, leg2 }, uclAwayGoalsApply(state.eraId)) };
+  return { iAmHome, out: uclTieOutcome({ leg1, leg2 }, europeanAwayGoalsApply(state)) };
 }
 
 function promotionTieForEntry(state: CareerState, entry: CalendarEntry): SettleableTie | undefined {
-  if (state.frenchPlayoffs) {
-    const tie = frenchPlayoffTie(state.frenchPlayoffs, entry.round);
+  if (state.spanishPlayoffs) return spanishTies(state.spanishPlayoffs, entry.round)
+    .find(tie => tie.home === state.clubName || tie.away === state.clubName);
+  const french = frenchRun(state.frenchPlayoffs, state.clubName);
+  if (french === 'national') return entry.round === 1 || entry.round === 2 ? state.frenchPlayoffs!.national : undefined;
+  if (french === 'top') {
+    const tie = frenchPlayoffTie(state.frenchPlayoffs!, entry.round);
     return tie && (tie.home === state.clubName || tie.away === state.clubName) ? tie : undefined;
   }
   const german = state.bundesligaPlayoff?.tie;
   if (german && (entry.round === 1 || entry.round === 2)
     && (german.home === state.clubName || german.away === state.clubName)) return german;
-  return promotionTieAt(state.championshipPlayoffs, entry.round, state.clubName);
+  return promotionTieAt(englishBracket(state), entry.round, state.clubName);
 }
 
 export function promotionEntryLabel(state: CareerState, round: number): string {
-  if (state.frenchPlayoffs) return frenchPlayoffLabel(round);
+  if (state.spanishPlayoffs) return SPANISH_LABELS[round - SPANISH_ROUNDS[0]];
+  const french = frenchRun(state.frenchPlayoffs, state.clubName);
+  if (french === 'national') return 'Ligue 2 barrage · ' + (round === 1 ? 'first leg' : 'second leg');
+  if (french === 'top' || (state.frenchPlayoffs && !state.historicalFrenchPlayoffs)) return frenchPlayoffLabel(round);
+  if (state.historicalEfl && englishBracket(state)?.seeds.includes(state.clubName))
+    return round === 2 && englishBracket(state)?.national ? 'National League playoff semi-final'
+      : PLAYOFF_LABELS[round].replace('Championship', careerLeagueOf(state).name);
+  if (state.historicalEnglishPyramid && state.leagueOverrides?.['championship' + state.startYear]?.includes(state.clubName)) return PLAYOFF_LABELS[round];
   return state.bundesligaPlayoff && (round === 1 || round === 2)
     ? `Bundesliga playoff · ${round === 1 ? 'first leg' : 'second leg'}`
     : PLAYOFF_LABELS[round];
 }
 
 export function promotionAppointmentHeld(state: CareerState): boolean {
-  return !!(state.championshipPlayoffs || state.bundesligaPlayoff || state.frenchPlayoffs);
+  return !!(state.championshipPlayoffs || state.bundesligaPlayoff || state.frenchPlayoffs || state.spanishPlayoffs);
 }
 
 /** Round 1593: my second leg tonight read with tonight's goals, in either European competition. */
 function firstLegForEntry(state: CareerState, entry: CalendarEntry): { mine: number; theirs: number; home: boolean } | null {
   if (entry.type === 'uclNight' || entry.type === 'uel') return uelFirstLegMine(state, entry);
-  if (entry.type !== 'promotion') return firstLegMine(state, entry.uclRound!);
-  const tie = promotionTieForEntry(state, entry);
+  if (entry.type !== 'promotion' && entry.type !== 'cup') return firstLegMine(state, entry.uclRound!);
+  const tie = entry.type === 'cup' ? state.cupBracket?.find(t => t.mine && t.round === entry.cupRound)
+    : promotionTieForEntry(state, entry);
   if (!tie?.leg1) return null;
   return tie.home === state.clubName
     ? { mine: tie.leg1.homeGoals, theirs: tie.leg1.awayGoals, home: true }
@@ -16909,11 +22055,13 @@ function firstLegForEntry(state: CareerState, entry: CalendarEntry): { mine: num
 
 function secondLegOutcomeTonight(state: CareerState, entry: CalendarEntry, myGoals: number, oppGoals: number): { iAmHome: boolean; out: ReturnType<typeof uclTieOutcome> } {
   if (entry.type === 'uclNight' || entry.type === 'uel') return uelSecondLegOutcome(state, entry, myGoals, oppGoals);
-  if (entry.type === 'promotion') {
-    const tie = promotionTieForEntry(state, entry)!;
+  if (entry.type === 'promotion' || entry.type === 'cup') {
+    const tie = entry.type === 'cup' ? state.cupBracket!.find(t => t.mine && t.round === entry.cupRound)!
+      : promotionTieForEntry(state, entry)!;
     const iAmHome = tie.home === state.clubName;
     const leg2 = { homeGoals: iAmHome ? myGoals : oppGoals, awayGoals: iAmHome ? oppGoals : myGoals };
-    return { iAmHome, out: uclTieOutcome({ leg1: tie.leg1, leg2 }, false) };
+    const awayGoals = entry.type === 'cup' ? coppaAwayGoals(state) : germanPromotionUsesAwayGoals(state);
+    return { iAmHome, out: uclTieOutcome({ leg1: tie.leg1, leg2 }, awayGoals) };
   }
   return mySecondLegOutcome(state, entry.uclRound!, myGoals, oppGoals);
 }
@@ -16931,13 +22079,43 @@ function oneOffNightRow(state: CareerState, night: NightRef | undefined): { slic
   return row ? { slice, row } : null;
 }
 
+// The generic Champions League opener occupies 30 September in the late
+// 2020 calendar. Use the next free Wednesday for it in both German leagues.
+// Keeping the same round order for spectators makes the cup date consistent.
+function reserveGermanFinal(state: CareerState, season = state.season): void {
+  if (state.historicalGermanSeasons !== 1 || !seasonPlanOf({ ...state, season })?.septemberSupercup) return;
+  const i = state.calendar.findIndex(e => e.type === 'uclGroup');
+  if (i >= 0 && state.calendar[i + 1]?.type === 'league' && state.calendar[i + 2]?.type === 'league') {
+    const [group] = state.calendar.splice(i, 1);
+    state.calendar.splice(i + 1, 0, group);
+  }
+}
+
 /** Round 1514: the season a save's season `s` starts in (worldYear's rule), the year an edition is keyed by. */
 function oneOffEditionYear(state: Pick<CareerState, 'startYear'>, s: number): number {
   return (typeof state.startYear === 'number' ? state.startYear : CM_BASE_YEAR) + Math.max(0, s - 1);
 }
+type GermanCupClock = Pick<CareerState, 'startYear' | 'historicalGermanSeasons'>;
+
+// The same two-entrant rule applies throughout the official competition
+// since 2010. The actual ground, not the order of names on the teamsheet,
+// determines the venue role. In 2020 Bayern hosted despite being listed second.
+function germanSupercupIn(state: GermanCupClock, year: number): OneOffRow | null {
+  if (state.historicalGermanSeasons !== 1 || year < 2010) return null;
+  const format = oneOffRowFor('germany', 2026);
+  if (!format) return null;
+  if (year >= 2026) return oneOffRowAt(format.id, year);
+  const record = germanOpeningEdition(year);
+  if (!record) return null;
+  const midweek = year === 2020 || year === 2021;
+  return { ...format, year, venue: record.venue, on: parseIsoDate(record.date), place: midweek ? 'dated' : 'open' };
+}
+
 /** Round 1514: the row a slice plays, with its edition's venue and date where the ledger dates that edition. */
-export function oneOffSliceRow(state: Pick<CareerState, 'startYear'>, slice: OneOffSlice): OneOffRow | null {
-  return oneOffRowAt(slice.row, oneOffEditionYear(state, slice.s));
+export function oneOffSliceRow(state: GermanCupClock, slice: OneOffSlice): OneOffRow | null {
+  const year = oneOffEditionYear(state, slice.s);
+  if (slice.row === 'ger-2026' && state.historicalGermanSeasons === 1) return germanSupercupIn(state, year);
+  return oneOffRowAt(slice.row, year);
 }
 
 /** The words a super cup night wears on the calendar and the match screens: the cup's name for one match, with
@@ -16988,7 +22166,7 @@ function oneOffMyFixture(state: CareerState, entry: CalendarEntry): OneOffFixtur
  * swing). The other semi final and a final I am not in come from the slice's own keyed streams. Returns the
  * trophy's name when one was won, else null.
  */
-function completeOneOffNight(state: CareerState, night: NightRef, mine: number, theirs: number, et: boolean, shootoutWon: boolean | null, events: string[]): string | null {
+function completeOneOffNight(state: CareerState, night: NightRef, mine: number, theirs: number, et: boolean, shootoutWon: boolean | null, events: string[], shootout?: ShootoutDetail): string | null {
   const got = oneOffNightRow(state, night);
   if (!got) return null;
   const n = night.n;
@@ -16996,9 +22174,14 @@ function completeOneOffNight(state: CareerState, night: NightRef, mine: number, 
   const fx = myOneOffFixture(n > 0 ? evalOneOff(state, n, k) : null, got.slice, got.row, state.clubName, n);
   if (!fx || got.slice.mine?.[fx.n]) return null;
   const iAmHome = fx.home === state.clubName;
-  const res: NightResult = { h: iAmHome ? mine : theirs, a: iAmHome ? theirs : mine };
+  const res: OneOffScore = { h: iAmHome ? mine : theirs, a: iAmHome ? theirs : mine };
   if (et) res.et = 1;
   if (shootoutWon !== null) res.pens = shootoutWon === iAmHome ? 'h' : 'a';
+  if (state.historicalGermanSeasons === 1 && k === 'dsc' && got.row.nation === 'germany'
+    && res.pens && shootout?.kicks.length) {
+    const first = (shootout.kicks[0].side === 'me') === iAmHome ? 'h' : 'a';
+    res.kicks = first + shootout.kicks.map(kick => kick.result === 'scored' ? 'g' : kick.result === 'saved' ? 's' : 'm').join('');
+  }
   setOneOffSlice(state, { ...got.slice, mine: { ...(got.slice.mine ?? {}), [fx.n]: res } }, k);
   const won = shootoutWon !== null ? shootoutWon : mine > theirs;
   const opp = iAmHome ? fx.away : fx.home;
@@ -17034,7 +22217,8 @@ function oneOffNationOf(state: Pick<CareerState, 'clubName' | 'eraId' | 'customC
 
 /** The super cup row this save's country plays in its format year (uclSeasonYear: an era save keeps its era's for
  *  life, today's world the 2026 row every season), or null: a country with no row plays and follows none. */
-export function oneOffRowOf(state: Pick<CareerState, 'clubName' | 'eraId' | 'customClub' | 'season' | 'startYear'>): OneOffRow | null {
+export function oneOffRowOf(state: Pick<CareerState, 'clubName' | 'eraId' | 'customClub' | 'season'> & GermanCupClock): OneOffRow | null {
+  if (state.historicalGermanSeasons === 1 && oneOffNationOf(state) === 'germany') return germanSupercupIn(state, oneOffEditionYear(state, state.season));
   return oneOffRowIn(state, oneOffRowFor(oneOffNationOf(state), uclSeasonYear(state.eraId)));
 }
 
@@ -17143,7 +22327,22 @@ function insertOneOffNights(state: CareerState, slots: number[], k: OneOffKey = 
  *  1516: and season one's UEFA Super Cup the same way, after the domestic one (today's world only). */
 function openOneOffsOnStart(state: CareerState, world: SeasonWorld | undefined): void {
   if (world || NO_WORLD_COMPS.has(state)) return;
-  openOneOff(state, { tables: null, seasonOne: true });
+  if (state.historicalGermanSeasons === 1 && oneOffNationOf(state) === 'germany') {
+    const record = germanOpeningEdition(oneOffEditionYear(state, state.season));
+    const row = oneOffRowOf(state);
+    if (record?.beforeAppointment && row) {
+      // The real final preceded the job. Keep it out of both the simulated
+      // world and the manager's record, regardless of which club they chose.
+      setOneOffSlice(state, { v: 1, s: state.season, row: row.id, skip: 'seasonOne' });
+    } else if (record) {
+      // In 2020 the final followed league kickoff. Both managers are already
+      // in their jobs, so they can play it like an earned place at rollover.
+      const tables = { table: [record.champion, record.runnerUp], cupWinner: record.cup, cupRunnerUp: null };
+      openOneOff(state, { tables, seasonOne: false });
+    }
+  } else {
+    openOneOff(state, { tables: null, seasonOne: true });
+  }
   openOneOff(state, { tables: null, seasonOne: true }, 'usc');
 }
 
@@ -17153,7 +22352,10 @@ function oneOffRedate(state: CareerState): (types: { type: string }[]) => CalDat
   const year = worldYearOf(state);
   const plan = seasonPlanOf(state);
   const premierLeague = usesPremierLeagueCalendar(state);
-  return types => dateOfEntries(year, types, plan, premierLeague);
+  return types => {
+    const dates = dateOfEntries(year, types, plan, premierLeague);
+    return year === 2019 ? restartDates(state, types, dates) : dates;
+  };
 }
 
 /**
@@ -17249,6 +22451,7 @@ function advanceUclWorld(state: CareerState): void {
   const group = state.uclGroup;
   if (!group) return;
   if (!state.uclWorld) state.uclWorld = initUclWorld(state);
+  let checked = false;
   for (const g of state.uclWorld ?? []) {
     while (g.matchday < Math.min(6, group.matchday)) {
       for (const [h, a] of groupFixtures(g.clubs, g.matchday)) {
@@ -17256,7 +22459,12 @@ function advanceUclWorld(state: CareerState): void {
         applyResult(g.table, h, a, hg, ag);
         // Round 478: and into the ledger, because this group's own order
         // reads the games between its level clubs.
-        noteUclPair(state, h, a, hg, ag);
+        // Validate the entire domestic and European ledger once per batch.
+        if (!checked) {
+          ensurePairLedger(state);
+          checked = true;
+        }
+        noteUclGroupResult(state.pairResults!, h, a, hg, ag);
         noteForm(state, h, a, hg, ag);
       }
       g.matchday += 1;
@@ -17307,12 +22515,27 @@ function cupCountryClubs(state: CareerState): ClubDef[] {
   const dropped = state.customClub && state.clubName === state.customClub.name
     ? state.customClub.replacedClub
     : null;
-  // Round 146: a historic era's cup draws from its own league only. We have
-  // no 2010 second division bake, and a made up one would be exactly the
-  // invention the data rule forbids, so the era cup is a top flight affair.
+  // The historical DFB-Pokal can draw both divisions once they share
+  // the same season. Never mix a separate archive with a played field.
   if (state.eraId && isHistoricEra(state.eraId)) {
     const lg = careerLeagueOf(state);
-    return lg.clubs.filter(c => c !== dropped && c !== state.clubName)
+    if (laterCoppaLegs(state)) {
+      return [italianA, italianB].flatMap(id => state.leagueOverrides![id])
+        .filter(c => c !== state.clubName && c !== dropped && (!state.italianLega2018 || c !== juventusReserve))
+        .map(c => eraClubDefFor(c, state.eraId, state));
+    }
+    if (state.historicalEnglishPyramid === 1 && englishLeague(lg.id)) {
+      return worldLeagueDefs(state).filter(l => englishLeague(l.id))
+        .flatMap(l => l.clubs.filter(c => c !== state.clubName).map(c => eraClubDefFor(c, state.eraId, state)));
+    }
+    if (state.historicalGermanPyramid === 1 && state.leagueOverrides?.['zweite' + state.startYear]
+      && (lg.id === 'bundesliga' + state.startYear || lg.id === 'zweite' + state.startYear)) {
+      return worldLeagueDefs(state)
+        .filter(l => l.cupName === lg.cupName && leagueRulesOf(l.id).nationId === 'germany')
+        .flatMap(l => l.clubs.filter(c => c !== state.clubName && clubEntersCup(l.id, c))
+          .map(c => eraClubDefFor(c, state.eraId, state)));
+    }
+    return lg.clubs.filter(c => c !== dropped && c !== state.clubName && (!state.italianLega2018 || c !== juventusReserve))
       .map(c => eraClubDefFor(c, state.eraId));
   }
   const myLeague = careerLeagueOf(state);
@@ -17342,6 +22565,16 @@ function cupCountryClubs(state: CareerState): ClubDef[] {
    top flight club knocking the manager out as a giant killing. Round 154: my
    own club reads careerLeagueOf, since a custom club is in no league def. */
 function cupDivisionOf(state: CareerState, clubName: string): 1 | 2 {
+  if (laterCoppaLegs(state)) return state.leagueOverrides![italianB].includes(clubName) ? 2 : 1;
+  if (state.historicalEnglishPyramid === 1) {
+    if (state.historicalEfl && Object.keys(lowerEflNames).some(id => state.leagueOverrides?.[id]?.includes(clubName))) return 2;
+    if (state.leagueOverrides?.['championship' + state.startYear]?.includes(clubName)) return 2;
+    if (state.leagueOverrides?.['premier' + state.startYear]?.includes(clubName)) return 1;
+  }
+  if (state.historicalGermanPyramid === 1 && state.leagueOverrides?.['zweite' + state.startYear]) {
+    if (state.leagueOverrides['zweite' + state.startYear].includes(clubName)) return 2;
+    if (state.leagueOverrides['bundesliga' + state.startYear]?.includes(clubName)) return 1;
+  }
   const lg = clubName === state.clubName
     ? careerLeagueOf(state)
     : (eraLeagueOf(clubName, state.eraId) ?? leagueOf(clubName));
@@ -17404,8 +22637,14 @@ function buildCupBracket(state: CareerState): CupTie[] {
  *  Ligue 2 here and changed a 2020-21 Coupe de France). */
 function isCupUpset(state: CareerState, winner: string, loser: string): boolean {
   const historic = !!state.eraId && isHistoricEra(state.eraId);
-  const w = historic && eraLeagueOf(winner, state.eraId) ? eraClubDefFor(winner, state.eraId) : clubByName(winner);
-  const l = historic && eraLeagueOf(loser, state.eraId) ? eraClubDefFor(loser, state.eraId) : clubByName(loser);
+  // A different career can own the global picker. Read the two saved
+  // divisions here even if the winning club has no modern definition.
+  const field = laterCoppaLegs(state) || state.historicalEnglishPyramid === 1
+    || (state.historicalGermanPyramid === 1 && state.leagueOverrides?.['zweite' + state.startYear]);
+  const def = (name: string) => historic && (field || eraLeagueOf(name, state.eraId))
+    ? eraClubDefFor(name, state.eraId, field ? state : undefined) : clubByName(name);
+  const w = def(winner);
+  const l = def(loser);
   if (!w || !l) return false;
   const dw = cupDivisionOf(state, winner);
   const dl = cupDivisionOf(state, loser);
@@ -17413,18 +22652,413 @@ function isCupUpset(state: CareerState, winner: string, loser: string): boolean 
   return w.tier - l.tier >= 2;
 }
 
-/** Play out everyone else's ties in a round, then seed the next one. */
+function awayCupSeed(state: CareerState) {
+  return `cm-other-cup|${state.eraId}|${state.season}|${worldSeedOf(state) ?? state.startYear}`;
+}
+
+function playAwayRound(state: CareerState, cup: AwayCup, round: CupRound) {
+  const random = keyedRng(awayCupSeed(state) + '|' + cup.nation + '|' + round);
+  const view = { ...state, cupBracket: cup.bracket, domesticCupScorers: cup.scorers, cupByes: undefined,
+    italianDates: cup.nation === 'italy' ? state.italianDates : undefined };
+  settleDomesticRound(view, round, undefined, random, cup.nation);
+  if (view.domesticCupScorers) cup.scorers = view.domesticCupScorers;
+}
+
+// An older save may never have simulated the other country's cup. In that
+// case only, reconstruct its draw and results without inventing past scorers.
+// Offer previews must never write to a save or take rolls from the season.
+export function otherCupAtWeek(state: CareerState, past: number): AwayCup | undefined {
+  if (state.otherDomesticCup !== undefined) {
+    const cup = state.otherDomesticCup;
+    return cup?.season === state.season && cup.nation === foreignDivisions(state)?.nation ? cup : undefined;
+  }
+  const cup = drawAwayCup(state, awayCupSeed(state));
+  if (!cup) return;
+  if (past) delete cup.scorers;
+  for (const round of CUP_ORDER.slice(0, past)) playAwayRound(state, cup, round);
+  return cup;
+}
+
+// A job offer can come before the finals, even after the last league
+// fixture. Complete only existing competitions on the private rollover
+// copy. A former employer's remaining ties have no manager decisions.
+function finishVacantCups(state: CareerState) {
+  const linked = [state.englishAwayCup, state.spanishAwayCup, state.italianAwayCup, state.otherDomesticCup];
+  for (const stage of CUP_ORDER) {
+    if (state.cupBracket?.some(tie => tie.round === stage && !tie.winner)) {
+      for (const tie of state.cupBracket) {
+        if (tie.round === stage && !tie.winner) tie.mine = false;
+      }
+      const seed = awayCupSeed(state) + '|dismissal|' + careerLeagueOf(state).id + '|' + stage;
+      settleDomesticRound(state, stage, undefined, keyedRng(seed));
+    }
+    for (const cup of linked) {
+      if (cup?.season !== state.season || !Array.isArray(cup.bracket) || cup.bracket.some(t => !t || t.mine)) continue;
+      if (cup.bracket.some(t => t.round === stage && !t.winner)) playAwayRound(state, cup, stage);
+    }
+  }
+}
+
 function advanceCupBracket(state: CareerState, round: CupRound, managed?: ManagedCupScorers): void {
+  const day = openingDay(state, state.calendar[state.week]);
+  settleDomesticRound(state, round, managed, undefined, undefined, day);
+  if (!state.italianDates || !state.historicalItalianCalendar) advanceLinkedCups(state, round);
+}
+
+function advanceLinkedCups(state: CareerState, round: CupRound): void {
+  const fa = state.englishAwayCup;
+  const advance = (away: AwayCup) => {
+    // Different league calendars can put a cup tie on either side of a
+    // handover. Play any missing stages once, in their original order.
+    for (const stage of CUP_ORDER.slice(0, CUP_ORDER.indexOf(round) + 1)) {
+      if (away.bracket.some(t => t.round === stage && !t.winner)) playAwayRound(state, away, stage);
+    }
+  };
+  if (state.historicalEnglishPyramid === 1 && fa?.nation === 'england' && fa.season === state.season
+    && !englishLeague(careerLeagueOf(state).id)) advance(fa);
+  for (const nation of openingNations) {
+    const { background, awayCup } = openingFields[nation];
+    const cup = state[awayCup];
+    if (state.editionDates) continue;
+    if (nation === 'italy' && state.italianDates) continue;
+    if (nation === 'spain' && (linkedLeague(state) === 'laliga2010' || state.italianDates?.spanishFixtures)) continue;
+    if (state[background] === 1 && cup?.nation === nation && cup.season === state.season) advance(cup);
+  }
+  if (state.historicalFrenchPlayoffs !== 1) return;
+  const cup = otherCupAtWeek(state, CUP_ORDER.indexOf(round));
+  if (!cup || !Array.isArray(cup.bracket) || cup.bracket.some(t => !t || t.mine)) return;
+  playAwayRound(state, cup, round);
+  state.otherDomesticCup = cup;
+}
+
+// A drawn first leg stays open. Each night has its own scorer credits,
+// including when we inherit a finished first leg from the world simulation.
+function creditCupNight(state: CareerState, round: CupRound, ties: CupTie[], leg: 1 | 2 | undefined, managed?: ManagedCupScorers) {
+  const ledger = state.domesticCupScorers;
+  const split = state.italianDates?.split && (state.historicalItalianCalendar || state.italianAwayCup?.bracket === state.cupBracket);
+  const extra = !split ? 0 : round === 'R16' ? coppaDays.indexOf(coppaDay(ties[0]?.slot)) : coppaDays.length - 1;
+  const n = split && state.italianDates?.knockout && round !== 'R16'
+    ? coppaDays.length + (round === 'F' ? laterEvenings.length
+      : laterEvenings.findIndex(e => e.day === knockoutDay(round, ties[0]?.slot, leg)))
+    : CUP_ORDER.indexOf(round) + extra + cupLegsPlayed(state.cupBracket!) - (leg === 1 ? 1 : 0);
+  if (ledger?.nights !== n || !isCupScorerLedger(ledger) || !ties.length) return;
+  if (leg === 1 ? !ties.every(t => t.leg1) : !ties.every(settledCupTie)) return;
+  const fixtures = ties.map(t => {
+    const score = leg === 1 ? t.leg1! : leg === 2 ? t.leg2! : t;
+    return { home: t.home, away: t.away, hg: score.homeGoals, ag: score.awayGoals };
+  });
+  const key = `cm-domestic-scorers|${state.eraId ?? 'now'}|${worldSeedOf(state) ?? state.clubName}|${state.season}|${round}`;
+  const credits = cupFixtureScorerCredits(state, fixtures, leg ? key + '|' + leg : key, managed);
+  if (credits) state.domesticCupScorers = recordCupScorerRound(ledger, n, credits);
+}
+
+function openingCupLeg(state: CareerState, round: CupRound, managed?: ManagedCupScorers, random?: () => number, day?: number) {
+  const split = round === 'SF' && state.italianDates?.knockout &&
+    (state.historicalItalianCalendar || state.italianAwayCup?.bracket === state.cupBracket);
+  if (split && !day) {
+    for (const date of laterEvenings) if (date.leg === 1) openingCupLeg(state, round, managed, random, date.day);
+    return;
+  }
+  const ties = state.cupBracket!.filter(t => t.round === round && (!split ||
+    (knockoutDay(round, t.slot, 1) === day && (!t.leg1 || (t.mine && managed))))).sort((a, b) => a.slot - b.slot);
+  if (!ties.length) return;
+  for (const t of ties) {
+    if (t.mine || t.leg1 || t.winner) continue;
+    if (split || laterCoppaLegs(state)) random = keyedRng(awayCupSeed(state) + '|italy|SF|1|' + t.slot);
+    const [homeGoals, awayGoals] = simAiMatch(state, t.home, t.away, 1, random);
+    t.legs = 2;
+    t.leg1 = { homeGoals, awayGoals };
+  }
+  creditCupNight(state, round, ties, 1, managed);
+}
+
+// A club can play on Saturday even though the last match of its round
+// is on Monday. The job screen and the handover use the same seeded round.
+// Never write a preview to the manager's career.
+export function hiringRound(state: CareerState, id: string, rounds: number) {
+  const copy = plainCopy(state);
+  syncWorld(copy, 0, { id, rounds });
+  return copy;
+}
+
+// In the 2010/11 archive, a league weekend can close with scores still
+// outstanding. The fixture ledger, not the number of full rounds, records
+// which games have already paid out points and individual credits.
+export function settleDatedFixtures(state: CareerState, id: FixtureLeague, date: number, prior?: PairLedger[string], report?: OtherResult[]) {
+  if (!datedLeague(state, id)) return;
+  const home = id.startsWith('laliga') ? state.historicalSpanishCalendar : state.historicalItalianCalendar;
+  const field = home ? undefined : state.world?.[id];
+  if (!home && !field) return;
+  const replace = (club: string) => home && state.customClub?.replacedClub === club ? state.clubName : club;
+  const stamp = field?.fixtureClubs && id + '|' + bookSalt(field.fixtureClubs);
+  if (field && stamp && !field.recordedBook && !field.round) field.recordedBook = openBook(stamp);
+  const book = field && stamp ? readBook(field.recordedBook, stamp) : undefined;
+  const managed = book ? mySquadNames(state) : undefined;
+  for (const game of datedFixtures(id)) {
+    if (game.date > date) break;
+    const h = replace(game.home), a = replace(game.away);
+    const key = h + '|' + a;
+    if (state.pairResults?.[id]?.[key] || (home && (h === state.clubName || a === state.clubName))) continue;
+    // A takeover replays only real scores. A missing result must fail the
+    // final ledger check instead of drawing another result.
+    if (home && prior && !prior[key]) continue;
+    const random = keyedRng([id.startsWith('laliga') ? 'laliga' : 'seriea', worldSeedOf(state), game.date, game.home, game.away].join('|'));
+    const [hg, ag] = (home && prior?.[key]) || simAiMatch(state, h, a, 1, random);
+    if (field) {
+      applyResult(field.table, h, a, hg, ag);
+      if (book && managed) {
+        const match = bookMatchKey(state, book, game.round, h, a, hg, ag);
+        noteBookSide(state, book, match + '|h', h, hg, ag, managed);
+        noteBookSide(state, book, match + '|a', a, ag, hg, managed);
+      }
+    } else {
+      applyLeagueResult(state, h, a, hg, ag);
+      creditRaceGoals(state, h, hg);
+      creditRaceGoals(state, a, ag);
+      noteBookResult(state, id, game.round, h, a, hg, ag, []);
+      report?.push({ home: h, away: a, hg, ag });
+    }
+    notePair(state, id, h, a, hg, ag);
+    noteForm(state, h, a, hg, ag);
+  }
+  if (field) field.round = otherRounds(id, date);
+}
+
+function settleEditionThrough(state: CareerState, date: number, prior?: PairLedger[string]) {
+  if (!state.editionDates) return;
+  const { year } = state.editionDates;
+  for (const id of editionLeagues(year)) {
+    const spain = id.startsWith('laliga');
+    const managed = spain ? state.historicalSpanishCalendar : state.historicalItalianCalendar;
+    if (!managed && !(spain ? state.historicalSpanishWorld : state.historicalItalianWorld)) continue;
+    settleDatedFixtures(state, id, date, prior);
+    const cup = spain ? state.spanishAwayCup : state.italianAwayCup;
+    if (managed || !cup) continue;
+    for (const night of editionCalendar(year, spain).nights) {
+      if (night.date > date) break;
+      const { round, leg } = night;
+      if (!cup.bracket.some(t => t.round === round && !t.winner && (leg !== 1 || !t.leg1))) continue;
+      if (leg === 1) {
+        const view = { ...state, cupBracket: cup.bracket, domesticCupScorers: cup.scorers, cupByes: undefined };
+        openingCupLeg(view, round, undefined, keyedRng(awayCupSeed(state) + '|italy|' + round + '|1'));
+        cup.scorers = view.domesticCupScorers;
+      } else playAwayRound(state, cup, round);
+    }
+  }
+  // The managed club can play its final match before other fixtures in
+  // the same round. Draw the playoffs only once the whole table is final.
+  if (editionHome(state) && !state.sacked && !state.championshipPlayoffs
+    && regulationLeagueFinished({ ...state, week: state.week + 1 })) {
+    prepareChampionshipPlayoffs(state);
+    prepareBundesligaPlayoff(state);
+    prepareFrenchPlayoffs(state);
+    prepareSpanishPlayoffs(state);
+  }
+}
+
+// Follow the two leagues at the close of an entry, including idle cup
+// dates and transfer deadlines. A halftime save still belongs to yesterday.
+function settleLinkedDate(state: CareerState, week: number, prior?: PairLedger[string]) {
+  if (state.editionDates) {
+    const day = entryDatesOf(state)[week];
+    if (!day) return;
+    const date = Math.max(state.editionDates.resume?.date ?? 0, dateKey(day));
+    state.editionDates.resume = { step: week + 1, date };
+    settleEditionThrough(state, date, prior);
+    return;
+  }
+  const id = linkedLeague(state);
+  if (!id) {
+    if (state.italianDates?.fixtures && state.historicalItalianWorld) {
+      // Other countries have their own simulated matchdays. A job change
+      // can put the next one before our last known Italian result.
+      const day = entryDatesOf(state)[week];
+      if (!day) return;
+      const previous = state.italianDates.resume?.date ?? (state.italianDates.foreignStart ? 0 : 20100828);
+      const date = Math.max(previous, Math.min(foreignDateLimit(state), dateKey(day)));
+      state.italianDates.resume = { step: week + 1, date };
+      settleDatedFixtures(state, 'seriea2010', date);
+      settleItalianCupThrough(state, date);
+      if (state.italianDates.spanishFixtures) {
+        settleDatedFixtures(state, 'laliga2010', date);
+        settleSpanishCupThrough(state, date);
+      }
+    }
+    return;
+  }
+  const date = linkedDate(state, week);
+  if (!date) return;
+  // League play already settled the home competition before the board
+  // review. Idle dates and cup ties still need the other clubs' results.
+  if (state.italianDates?.fixtures) {
+    if (state.calendar[week].type !== 'league') {
+      const local = id === 'laliga2010' ? 'seriea2010' : 'laliga2010';
+      settleDatedFixtures(state, local, date, prior);
+    } else if (state.historicalItalianCalendar) {
+      const evening = openingDay(state, state.calendar[week]);
+      if (evening) settleDomesticRound(state, 'R16', undefined, undefined, undefined, evening);
+    }
+  }
+  if (datedLeague(state, id)) settleDatedFixtures(state, id, date);
+  else {
+    const rounds = otherRounds(id, date);
+    if (state.world?.[id] && state.world[id].round < rounds) syncWorld(state, 0, { id, rounds });
+  }
+  if (id === 'laliga2010') settleSpanishCupThrough(state, date);
+  else settleItalianCupThrough(state, date);
+}
+
+function settleSpanishCupThrough(state: CareerState, date: number) {
+  const cup = state.spanishAwayCup;
+  if (!cup) return;
+  for (const round of CUP_ORDER) {
+    if (date >= stamp(spanishCupDays[round]) && cup.bracket.some(t => t.round === round && !t.winner))
+      playAwayRound(state, cup, round);
+  }
+}
+
+function settleItalianCupThrough(state: CareerState, date: number) {
+  const cup = state.italianAwayCup;
+  if (!cup) return;
+  const view = { ...state, cupBracket: cup.bracket, domesticCupScorers: cup.scorers, cupByes: undefined };
+  for (const day of coppaDays) {
+    if (stamp(day) > date) break;
+    if (cup.bracket.some(t => t.round === 'R16' && !t.winner && coppaDay(t.slot) === day))
+      settleDomesticRound(view, 'R16', undefined, undefined, 'italy', day);
+  }
+  for (const { day, round, leg } of laterEvenings) {
+    if (stamp(day) > date) break;
+    if (!cup.bracket.some(t => t.round === round && knockoutDay(round, t.slot, leg) === day && !(leg === 1 ? t.leg1 : t.winner))) continue;
+    if (leg === 1) openingCupLeg(view, 'SF', undefined, undefined, day);
+    else settleDomesticRound(view, round, undefined, undefined, 'italy', day);
+  }
+  cup.scorers = view.domesticCupScorers;
+  // The first foreign calendar entry after Saturday 28 May is Wednesday
+  // 1 June. By then even a shared Champions League finalist has played.
+  if (state.italianDates?.foreignStart && date >= 20110601 && cup.bracket.some(t => t.round === 'F' && !t.winner))
+    playAwayRound(state, cup, 'F');
+}
+
+// The other country's first leg is due before the last league match
+// preceding the decider. It never uses a roll from the managed club.
+function backgroundCoppaLeg(state: CareerState, week: number) {
+  if (state.editionDates) return;
+  const cup = state.italianAwayCup;
+  if (state.italianDates) {
+    if (spanishDates(state) || (state.italianDates.fixtures && state.historicalItalianWorld)) return;
+    const entry = state.calendar[week];
+    if (entry?.type !== 'league') return;
+    // A new Italian clock can't delay Spain, France, Germany or England.
+    // Their original 38-game calendar advances after these league rounds.
+    if (state.historicalItalianCalendar) {
+      const stage = [7, 15, 27, 34].indexOf(entry.round + 1);
+      if (stage >= 0) advanceLinkedCups(state, CUP_ORDER[stage]);
+      return;
+    }
+    if (!cup) return;
+    const played = state.world?.seriea2010?.round ?? 0;
+    if (state.italianDates.split) {
+      const due = dueAfterRound(played);
+      let count = 0;
+      for (const day of coppaDays) {
+        const ties = cup.bracket.filter(t => t.round === 'R16' && coppaDay(t.slot) === day);
+        count += ties.length;
+        if (count > due) break;
+        if (ties.every(t => t.winner)) continue;
+        const view = { ...state, cupBracket: cup.bracket, domesticCupScorers: cup.scorers, cupByes: undefined };
+        settleDomesticRound(view, 'R16', undefined, undefined, 'italy', day);
+        cup.scorers = view.domesticCupScorers;
+      }
+    }
+    const stages = state.italianDates.knockout ? [21, 22, 37, 38]
+      : [state.italianDates.split ? 21 : firstTieAfter(state.italianDates.opening), 21, 36, 38];
+    for (const [i, after] of stages.entries()) {
+      if (played < after) break;
+      const round = CUP_ORDER[i];
+      if (cup.bracket.some(t => t.round === round && !t.winner)) playAwayRound(state, cup, round);
+    }
+    if (played >= (state.italianDates.knockout ? 34 : 33) && cup.bracket.some(t => t.round === 'SF' && !t.leg1 && !t.winner)) {
+      const view = { ...state, cupBracket: cup.bracket, domesticCupScorers: cup.scorers };
+      openingCupLeg(view, 'SF', undefined, keyedRng(awayCupSeed(state) + '|italy|SF|1'));
+      cup.scorers = view.domesticCupScorers;
+    }
+    return;
+  }
+  if (state.italianCupLegs !== 1 || !cup || state.calendar[week]?.type !== 'league') return;
+  let games = 0;
+  for (let i = week + 1; i < state.calendar.length; i++) {
+    const e = state.calendar[i];
+    if (e.type === 'league' && ++games > 1) return;
+    if (e.type !== 'cup' || !e.cupRound) continue;
+    const round = e.cupRound;
+    if (games === 1 && twoCoppaLegs(state, round, cup.nation)
+      && cup.bracket.some(t => t.round === round && !t.leg1 && !t.winner)) {
+      const view = { ...state, cupBracket: cup.bracket, domesticCupScorers: cup.scorers };
+      openingCupLeg(view, round, undefined, keyedRng(awayCupSeed(state) + '|italy|' + round + '|1'));
+      cup.scorers = view.domesticCupScorers;
+    }
+    return;
+  }
+}
+
+/** Play out everyone else's ties in a round, then seed the next one. */
+function settleDomesticRound(state: CareerState, round: CupRound, managed?: ManagedCupScorers, random?: () => number, nation?: AwayCup['nation'], day?: number): void {
   const bracket = state.cupBracket;
   if (!bracket) return;
+  const split = (round === 'R16' ? state.italianDates?.split : round !== 'F' && state.italianDates?.knockout)
+    && (nation ? nation === 'italy' : state.historicalItalianCalendar);
+  if (split && day === undefined) {
+    // An end-of-season vacancy still settles and credits every outstanding evening.
+    const days = round === 'R16' ? coppaDays : laterEvenings.filter(e => e.round === round && e.leg !== 1).map(e => e.day);
+    for (const date of days) {
+      if (bracket.some(t => t.round === round && knockoutDay(round, t.slot, 2) === date && !t.winner))
+        settleDomesticRound(state, round, managed, random, nation, date);
+    }
+    return;
+  }
+  // The manager's match was written just before this call. A handover
+  // replays old weeks, so exclude every other result already on the books.
+  const fresh = split ? bracket.filter(t => t.round === round && (!day || knockoutDay(round, t.slot, 2) === day)
+    && (!t.winner || (managed && t.mine))) : undefined;
+  const paired = twoCoppaLegs(state, round, nation);
+  // Dismissal and a late switch of leagues can leave both dates unplayed.
+  if (paired && bracket.some(t => t.round === round && !t.leg1 && !t.winner)) {
+    openingCupLeg(state, round, undefined, nation ? keyedRng(awayCupSeed(state) + '|italy|' + round + '|1') : random);
+  }
+  const fa = faCupExtraTime(state, nation);
+  const extra = fa || coppaExtraTime(state, round, CUP_LABELS[round], nation);
+  const neutral = (fa && round === 'SF') || ((extra || (!nation && laterCoppaLegs(state))) && round === 'F');
   for (const t of bracket) {
     if (t.round !== round || t.winner || t.mine) continue;
-    const [hg, ag] = simAiMatch(state, t.home, t.away);
+    // A saved match can resume with a different global random stream.
+    // Keep each unfinished parallel cup tie on its own draw.
+    if (fresh || (!nation && laterCoppaLegs(state))) {
+      if (fresh && !fresh.includes(t)) continue;
+      random = keyedRng(awayCupSeed(state) + '|italy|' + round + '|' + t.slot);
+    }
+    if (paired) {
+      const first = t.leg1!;
+      const extraTime = coppaLegExtraTime(state);
+      settleRecordedTie(t, { legs: 2, awayGoals: coppaAwayGoals(state), extraTime,
+        deciderScale: extraTime ? ET_DEFLATOR : 1, etScale: ET_DEFLATOR * ET_MINUTES / 90 },
+        { h: first.homeGoals, a: first.awayGoals }, undefined, (a, b, scale) => simAiMatch(state, a, b, scale, random), random ?? Math.random);
+      // Keep the in-memory bracket identical to the JSON carried to a new club.
+      if (!t.byAwayGoals) delete t.byAwayGoals;
+      if (isCupUpset(state, t.winner!, t.winner === t.home ? t.away : t.home)) t.upset = true;
+      continue;
+    }
+    let [hg, ag] = simAiMatch(state, t.home, t.away, extra ? ET_DEFLATOR : 1, random, neutral);
+    if (extra && hg === ag) {
+      const [home, away] = simAiMatch(state, t.home, t.away, ET_DEFLATOR * ET_MINUTES / 90, random, neutral);
+      hg += home;
+      ag += away;
+      t.aet = true;
+    }
     t.homeGoals = hg;
     t.awayGoals = ag;
     if (hg === ag) {
       t.pens = true;
-      t.winner = Math.random() < 0.5 ? t.home : t.away;
+      t.winner = (random ?? Math.random)() < 0.5 ? t.home : t.away;
     } else {
       t.winner = hg > ag ? t.home : t.away;
     }
@@ -17432,15 +23066,14 @@ function advanceCupBracket(state: CareerState, round: CupRound, managed?: Manage
     if (isCupUpset(state, t.winner, loser)) t.upset = true;
   }
   const thisRound = bracket.filter(t => t.round === round).sort((a, b) => a.slot - b.slot);
-  const n = CUP_ORDER.indexOf(round);
-  const ledger = state.domesticCupScorers;
-  if (ledger?.nights === n && isCupScorerLedger(ledger) && thisRound.length && thisRound.every(settledCupTie)) {
-    const fixtures = thisRound.map(({ home, away, homeGoals: hg, awayGoals: ag }) => ({ home, away, hg, ag }));
-    const key = `cm-domestic-scorers|${state.eraId ?? 'now'}|${worldSeedOf(state) ?? state.clubName}|${state.season}|${round}`;
-    const credits = cupFixtureScorerCredits(state, fixtures, key, managed);
-    if (credits) state.domesticCupScorers = recordCupScorerRound(ledger, n, credits);
-  }
   const next: CupRound | null = round === 'R16' ? 'QF' : round === 'QF' ? 'SF' : round === 'SF' ? 'F' : null;
+  if (fresh) {
+    if (fresh.length) creditCupNight(state, round, fresh, paired ? 2 : undefined, managed);
+    if (!nation && next && state.cupRound === next) {
+      const opponent = waitingOpponent(thisRound, state.clubName, round);
+      if (opponent) state.cupDraw[next] = opponent;
+    }
+  } else creditCupNight(state, round, thisRound, paired ? 2 : undefined, managed);
   if (!next) return;
   if (bracket.some(t => t.round === next)) return;
   if (thisRound.some(t => !t.winner)) return;   // my tie is settled by my match
@@ -17477,16 +23110,37 @@ function settledCupTie(tie: CupTie): tie is CupTie & { homeGoals: number; awayGo
 export function domesticCupScorerRace(state: CareerState): CupScorerRace {
   let rounds = 0;
   let scored = 0;
+  const extra = state.italianDates?.split && state.historicalItalianCalendar ? extraCoppaNights(state.cupBracket ?? [], state.italianDates.knockout) : 0;
   for (const round of CUP_ORDER) {
     const ties = state.cupBracket?.filter(tie => tie.round === round);
-    if (!ties?.length || !ties.every(settledCupTie)) break;
+    if (!ties?.length) break;
+    if (state.italianDates?.knockout && state.historicalItalianCalendar && (round === 'QF' || round === 'SF')) {
+      scored += ties.reduce((sum, t) => sum + cupGoals(t), 0);
+      if (ties.some(t => t.leg1)) rounds++;
+      if (ties.some(t => !settledCupTie(t))) break;
+      rounds++;
+      continue;
+    }
+    if (round === 'R16' && state.italianDates?.split && state.historicalItalianCalendar && ties.some(t => !settledCupTie(t))) {
+      const played = ties.filter(settledCupTie);
+      scored += played.reduce((sum, tie) => sum + cupGoals(tie), 0);
+      break;
+    }
+    if (ties.every(t => t.leg1)) {
+      rounds++;
+      scored += ties.reduce((sum, tie) => sum + tie.leg1!.homeGoals + tie.leg1!.awayGoals, 0);
+      if (!ties.every(settledCupTie)) break;
+      scored += ties.reduce((sum, tie) => sum + tie.leg2!.homeGoals + tie.leg2!.awayGoals, 0);
+    } else {
+      if (!ties.every(settledCupTie)) break;
+      scored += ties.reduce((sum, tie) => sum + cupGoals(tie), 0);
+    }
     rounds++;
-    scored += ties.reduce((sum, tie) => sum + tie.homeGoals + tie.awayGoals, 0);
   }
   const ledger = state.domesticCupScorers;
   const credited = isCupScorerLedger(ledger)
     ? ledger.players.reduce((sum, row) => sum + row[3], ledger.ownGoals + ledger.unresolved) : null;
-  return cupScorerRace(credited === scored ? ledger : undefined, rounds, rounds === CUP_ORDER.length);
+  return cupScorerRace(credited === scored ? ledger : undefined, rounds + extra, rounds === CUP_ORDER.length + cupLegsPlayed(state.cupBracket ?? []));
 }
 
 export function completedDomesticScorerAward(state: CareerState): SeasonSummary['domesticScorerAward'] {
@@ -17509,12 +23163,13 @@ function myCupOpponent(state: CareerState, round: CupRound): string | null {
 }
 
 /** Write MY result into the cup bracket. */
-function recordMyCupTie(state: CareerState, round: CupRound, opponent: string, myGoals: number, oppGoals: number, iWon: boolean): void {
+function recordMyCupTie(state: CareerState, round: CupRound, opponent: string, myGoals: number, oppGoals: number, iWon: boolean, etPlayed: boolean): void {
   const tie = state.cupBracket?.find(t => t.round === round && t.mine);
   if (!tie) return;
   const iAmHome = tie.home === state.clubName;
   tie.homeGoals = iAmHome ? myGoals : oppGoals;
   tie.awayGoals = iAmHome ? oppGoals : myGoals;
+  if (etPlayed) tie.aet = true;
   if (myGoals === oppGoals) tie.pens = true;
   tie.winner = iWon ? state.clubName : opponent;
   const loser = iWon ? opponent : state.clubName;
@@ -17554,7 +23209,8 @@ export function entryInvolvesMe(state: CareerState, entry: CalendarEntry): boole
   switch (entry.type) {
     case 'league': return true;
     case 'window': return true;
-    case 'cup': return state.cupRound === entry.cupRound;
+    case 'cup': return state.cupRound === entry.cupRound
+      && !(entry.cupLeg === 1 && state.cupBracket?.some(t => t.mine && t.round === entry.cupRound && t.leg1));
     case 'uclGroup': return state.uclGroup !== null && state.uclKoRound === null;
     case 'uclKo': return state.uclKoRound === entry.uclRound;
     /* Round 1510: a super cup night with a fixture of mine still to play (a semi final lost has no final). */
@@ -17860,12 +23516,12 @@ function titleBandSize(league: LeagueDef, eraId?: string): number {
 /* Round 145: every positional parenthetical is gone from these labels. His
    words: "stop with this top 20 or top 2 nonsense." The board names the
    prize. The table screen already shows where you are against it. */
-function leagueDemand(rank: number, tier: number, size: number, league: LeagueDef, titleGap: number, eraId?: string, clubName?: string): { target: number; label: string } {
+function leagueDemand(rank: number, tier: number, size: number, league: LeagueDef, titleGap: number, eraId?: string, clubName?: string, seasonDrop?: number): { target: number; label: string } {
   const half = Math.floor(size / 2);
   /* Round 832: the ladder, the playoff rung, the drop and the places all come
      off the league's LEAGUE_RULES row; no league id is named below. */
   const rules = leagueRulesOf(league.id);
-  const drop = rules.drop;
+  const drop = seasonDrop ?? rules.drop;
 
   if (rules.boardTopHalf) return { target: half, label: 'Finish in the top half' };
 
@@ -17875,12 +23531,18 @@ function leagueDemand(rank: number, tier: number, size: number, league: LeagueDe
   if (rules.ladder === 'promotion') {
     // The single biggest club in the division is not aiming for second.
     if (rank <= 1) return { target: 1, label: `Win ${toLeague(league.name)}` };
+    if (league.id === 'leagueTwo2020' && rank <= 3) return { target: 3, label: 'Win automatic promotion' };
     if (rank <= 2 || (rank <= 4 && tier <= 2)) {
       // A club this big in this division exists to leave it immediately.
       return { target: 2, label: `Win automatic promotion` };
     }
     if (rules.playoff && rank <= rules.playoff.rankUpTo) return { target: rules.playoff.target, label: rules.playoff.label };
     if (rank <= Math.round(size * 0.65)) return { target: half, label: `Finish in the top half` };
+    if (league.id.startsWith('ligue2') && seasonDrop && rank <= 7) return { target: 5, label: 'Reach the promotion playoffs' };
+    if (drop === 0 && (league.id.startsWith('ligue2') || league.id.startsWith('national') || (englishLeague(league.id) && league.id.startsWith('championship')))) {
+      const target = Math.ceil(size * 0.7);
+      return { target, label: 'Finish in the top ' + target };
+    }
     return { target: size - drop, label: `Stay up. Avoid relegation` };
   }
 
@@ -17943,7 +23605,8 @@ function leagueDemand(rank: number, tier: number, size: number, league: LeagueDe
   return { target: size - drop, label: `Stay up. Avoid relegation` };
 }
 
-export function buildBoardObjectives(clubName: string, hasUcl: boolean, leagueSize: number, eraId?: string, leagueClubs?: string[]): BoardObjective[] {
+export function buildBoardObjectives(clubName: string, hasUcl: boolean, leagueSize: number, eraId?: string, leagueClubs?: string[],
+  squad?: { rank: number; gap: number }, rounds = 2 * (leagueSize - 1), seasonDrop?: number): BoardObjective[] {
   /* Round 146: a historic save's board reads the era's own world: the era
      league (so a 2010 club is never promised the Conference League, which
      did not exist), the era club defs (2010 stature, 2010 budgets) and the
@@ -17959,7 +23622,8 @@ export function buildBoardObjectives(clubName: string, hasUcl: boolean, leagueSi
     || (historic && eraLeagueOf(clubName, eraId))
     || leagueOf(clubName), clubName);
   const objs: BoardObjective[] = [];
-  const demand = leagueDemand(club.expectation, club.tier, leagueSize, league, titleGapFor(clubName, league, eraId), eraId, clubName);
+  const demand = leagueDemand(squad?.rank ?? club.expectation, club.tier, leagueSize, league,
+    squad?.gap ?? titleGapFor(clubName, league, eraId), eraId, clubName, seasonDrop);
   objs.push({ id: 'league', target: demand.target, label: demand.label });
   const cupTarget = club.tier === 1 ? 4 : club.tier === 2 ? 3 : club.tier === 3 ? 2 : 1;
   /* Round 832: a league with no domestic cup gets no cup objective. */
@@ -17989,7 +23653,6 @@ export function buildBoardObjectives(clubName: string, hasUcl: boolean, leagueSi
   if (rival) {
     objs.push({ id: 'rival', target: 0, rivalName: rival, label: `Finish above ${rival}` });
   }
-  const rounds = 2 * (leagueSize - 1);
   /* Round 88: boards no longer all want the same thing. Every club gets a
      performance mandate picked deterministically from its name (so your club
      always asks the same thing, but the league as a whole feels varied), and
@@ -18160,7 +23823,7 @@ export function objectiveStatuses(career: CareerState): { objective: BoardObject
   const myIdx = table.findIndex(r => r.club === career.clubName);
   const myPos = myIdx >= 0 ? myIdx + 1 : 1;
   const myRow = myIdx >= 0 ? table[myIdx] : null;
-  const roundsTotal = career.leagueClubs.length > 1 ? 2 * (career.leagueClubs.length - 1) : 38;
+  const roundsTotal = scheduledMatches(career);
   const played = myRow ? myRow.w + myRow.d + myRow.l : 0;
   const seasonDone = career.week >= career.calendar.length;
   return objs.map(objective => {
@@ -18214,7 +23877,17 @@ export function objectiveStatuses(career: CareerState): { objective: BoardObject
         status = pace <= objective.target * 0.98 ? 'onTrack' : 'behind';
       }
     } else if (objective.id === 'youth') {
-      const blooded = career.squad.filter(p => p.age <= 21 && (p.apps ?? 0) > 0).length;
+      // Season apps include cup ties. The board asks for a league game,
+      // and a later release, sale or loan cannot undo an appearance.
+      const league = careerLeagueOf(career).id;
+      const ids = new Set(career.squad.filter(p => p.age > 0 && p.age < 21 && (p.comp?.league?.apps ?? 0) > 0)
+        .map(p => p.id));
+      for (const row of departedLeagueLines(career)) {
+        if (row.club !== career.clubName || row.leagueId !== league || !(row.apps > 0)) continue;
+        const age = row.youthAge ?? rosterDepartureAge(career, row);
+        if (age !== undefined && Number.isInteger(age) && age > 0 && age < 21) ids.add(row.id);
+      }
+      const blooded = ids.size;
       if (blooded >= objective.target) {
         status = 'done';
       } else if (seasonDone) {
@@ -18225,6 +23898,7 @@ export function objectiveStatuses(career: CareerState): { objective: BoardObject
         const late = played > roundsTotal * 0.6;
         status = late ? 'behind' : 'onTrack';
       }
+      return { objective, status, why: `${blooded}/${objective.target} players under 21 have played in the league. Cup games don’t count.` };
     } else if (objective.id === 'points') {
       // Round 140: a floor, graded on pace exactly like the goals quota.
       const pts = myRow ? myRow.pts : 0;
@@ -18266,7 +23940,7 @@ export function objectiveStatuses(career: CareerState): { objective: BoardObject
          0.045, roughly 15m on a 60m target, so a board objective could be
          reported as met while the kitty said otherwise. */
       const net = (career.seasonSignings ?? []).reduce(
-        (s, x) => s + (x.dir === 'out' ? x.fee : -(x.fee + (x.bonus ?? 0))), 0) - seasonAppearanceFeeSpend(career) - seasonTransferInstalmentSpend(career);
+        (s, x) => s + (x.dir === 'out' ? x.fee : -(x.fee + (x.bonus ?? 0))), 0) - seasonExchangeSpend(career) - seasonAppearanceFeeSpend(career) - seasonTransferInstalmentSpend(career);
       if (seasonDone) {
         status = net >= 0 ? 'done' : 'failed';
       } else {
@@ -18405,9 +24079,22 @@ function simHalf(sA: number, sB: number, boostA: number, boostB: number): [numbe
   return [poisson(lA), poisson(lB)];
 }
 
-/** Quick AI-vs-AI league result (small home edge). */
-function simAiMatch(state: CareerState, home: string, away: string, scale = 1): [number, number] {
-  return simScore(strengthOf(state, home), strengthOf(state, away), 0.2, -0.08, scale);
+/** A home exhibition uses the current XI and the normal goal model without settling a calendar fixture. */
+export function preseasonFriendlyScore(career: CareerState, opponent: string, mentality: Mentality, rng: () => number): [number, number] {
+  const { atk, def } = MENT_MOD[mentality];
+  return simScore(xiAverageRating(career), oppStrengthVsMe(career, opponent), 0.2 + atk, -0.08 + def, 1, rng);
+}
+
+/** Two neutral games share the preseason format. Only the managed tie gets tactics and the difficulty adjustment. */
+export function preseasonNeutralScore(career: CareerState, left: string, right: string, mentality: Mentality, rng: () => number): [number, number] {
+  if (left !== career.clubName) return simScore(strengthOf(career, left), strengthOf(career, right), 0, 0, 1, rng);
+  const { atk, def } = MENT_MOD[mentality];
+  return simScore(xiAverageRating(career), oppStrengthVsMe(career, right), atk, def, 1, rng);
+}
+
+/** Home edge for league and home ties. No venue benefit on neutral grounds. */
+function simAiMatch(state: CareerState, home: string, away: string, scale = 1, random?: () => number, neutral = false): [number, number] {
+  return simScore(strengthOf(state, home), strengthOf(state, away), neutral ? 0 : 0.2, neutral ? 0 : -0.08, scale, random);
 }
 
 function simAiLeagueMatch(state: CareerState, home: string, away: string, scoring?: PremierLeagueScoring, homeDelta = 0, awayDelta = 0): [number, number] {
@@ -18420,9 +24107,13 @@ function simAiLeagueMatch(state: CareerState, home: string, away: string, scorin
   return [poisson(homeRate), poisson(awayRate)];
 }
 
-function advanceChampionshipPlayoffs(state: CareerState, round: number): void {
-  const playoff = state.championshipPlayoffs;
-  if (!playoff) return;
+function unfinishedEnglishPlayoff(state: CareerState) {
+  const field = englishBracket(state);
+  return !!field && !promotionWinner(field);
+}
+
+function advanceChampionshipPlayoffs(state: CareerState, round: number, playoff = englishBracket(state)): void {
+  if (!playoff || (playoff.national && round === 1)) return;
   for (const tie of playoff.ties) {
     if (tie.stage !== PLAYOFF_STAGES[round] || tie.winner || (round === 1 && tie.leg1)) continue;
     const seed = `${worldCompSeed(state, 'ucl')}|championship-playoffs|${tie.stage}|${tie.home}|${tie.away}`;
@@ -18434,7 +24125,7 @@ function advanceChampionshipPlayoffs(state: CareerState, round: number): void {
       tie.leg1 = { homeGoals, awayGoals };
     } else {
       const rng = keyedRng(seed + '|decide');
-      settleTie(tie, { legs: round === 2 ? 2 : 1, awayGoals: false, deciderScale: ET_DEFLATOR, etScale: ET_DEFLATOR * ET_MINUTES / 90 },
+      settleTie(tie, { legs: round === 2 && !playoff.national ? 2 : 1, awayGoals: false, deciderScale: ET_DEFLATOR, etScale: ET_DEFLATOR * ET_MINUTES / 90 },
         (home, away, scale) => round === 2 && home === tie.home && tie.leg1
           ? [tie.leg1.homeGoals, tie.leg1.awayGoals] : sim(home, away, scale, rng), rng);
     }
@@ -18442,8 +24133,101 @@ function advanceChampionshipPlayoffs(state: CareerState, round: number): void {
   drawNextPlayoffRound(playoff, round);
 }
 
+function advanceSpanishPlayoffs(state: CareerState, round: number): void {
+  const field = state.spanishPlayoffs;
+  if (!field) return;
+  for (const tie of spanishTies(field, round)) {
+    const seed = `${worldCompSeed(state, 'ucl')}|segunda|${round}|${tie.home}|${tie.away}`;
+    simulateSpanishLeg(tie, spanishLeg(round), (host, visitors, period) => {
+      const scale = period === 'first' ? 1 : period === 'extra' ? ET_DEFLATOR * ET_MINUTES / 90 : ET_DEFLATOR;
+      return simScore(strengthOf(state, host), strengthOf(state, visitors), 0.2, -0.08, scale, keyedRng(seed + '|' + period));
+    });
+  }
+  if (round === 7) drawSpanishFinal(field);
+}
+
+function prepareSpanishPlayoffs(state: CareerState): void {
+  if (!state.spanishPlayoffRules || state.spanishPlayoffs) return;
+  const own = careerLeagueOf(state).id === 'segunda';
+  const clubs = own ? state.leagueClubs : effectiveLeague(REAL_LEAGUES.find(item => item.id === 'segunda')!).clubs;
+  const rows = own ? sortedLeagueTable(state) : sortedWorldTable(state, 'segunda', state.world?.segunda?.table ?? []);
+  if (rows.length !== clubs.length || new Set(rows.map(row => row.club)).size !== clubs.length
+    || rows.some(row => !clubs.includes(row.club) || row.w + row.d + row.l !== leagueRounds(clubs.length))) return;
+  const seeds = rows.slice(2, 6).map(row => row.club);
+  state.spanishPlayoffs = openSpanishPlayoffs(state.season, seeds);
+  const qualified = own && !state.sacked && seeds.includes(state.clubName);
+  for (const round of SPANISH_ROUNDS) {
+    if (qualified) state.calendar.push({ type: 'promotion', round });
+    else advanceSpanishPlayoffs(state, round);
+  }
+}
+
+function englishLeague(id: string) {
+  return id === conferenceId || isLowerEfl(id) || /^(premier|championship)(2005|2010|2015|2020)$/.test(id);
+}
+
+export function historicEnglishRace(state: CareerState) {
+  if (state.historicalEnglishPyramid !== 1 || !state.startYear || !state.leagueOverrides) return null;
+  if (state.historicalEfl) return eflRace(state)?.upper ?? null;
+  const own = careerLeagueOf(state).id;
+  const read = (id: string) => ({
+    clubs: state.leagueOverrides![id] ?? [],
+    table: id === own ? state.table : state.world?.[id]?.table ?? [],
+    results: state.pairResults?.[id] ?? {},
+    season: state.season,
+  });
+  return englishRace(state.startYear, read('premier' + state.startYear), read('championship' + state.startYear), state.worldSeed);
+}
+
+type EnglishChange = NonNullable<ReturnType<typeof englishExchange>> & { fields?: Membership };
+
+export function historicEnglishChange(state: CareerState): EnglishChange | null {
+  if (state.historicalEfl) return eflChange(state);
+  const race = historicEnglishRace(state);
+  return race && state.championshipPlayoffs ? englishExchange(race, state.championshipPlayoffs) : null;
+}
+
+function scheduleChampionshipPlayoffs(state: CareerState, field: ChampionshipPlayoffs, own: boolean) {
+  if (!state.historicalEfl) state.championshipPlayoffs = field;
+  const seed = own && !state.sacked ? field.seeds.indexOf(state.clubName) : -1;
+  const rounds = promotionRounds(field, seed);
+  if (seed < 0) {
+    for (const round of rounds) advanceChampionshipPlayoffs(state, round, field);
+  } else {
+    if (field.seeds.length > 4 && !rounds.includes(0)) advanceChampionshipPlayoffs(state, 0, field);
+    for (const round of rounds) state.calendar.push({ type: 'promotion', round });
+  }
+}
+
 function prepareChampionshipPlayoffs(state: CareerState): void {
-  if (!state.championshipPlayoffRules || state.championshipPlayoffs) return;
+  if (state.championshipPlayoffs) return;
+  if (state.historicalEfl) {
+    const race = eflRace(state);
+    if (!race) return;
+    const lower = { one: race.one.playoff, two: race.two.playoff };
+    if (race.fifth) {
+      state.eflPlayoffs = { ...lower, conference: race.fifth.playoff };
+    } else {
+      const ratings = Object.fromEntries(nationalClubs2020.map(club =>
+        [club, rosterXIAvg(lowerEnglishSquad2020(state.worldSeed!, club, 0)!)!]));
+      const national = nationalSeason2020(state.worldSeed!, { ratings });
+      if (!national) return;
+      state.eflPlayoffs = { ...lower, national: national.record };
+    }
+    state.championshipPlayoffs = race.upper.playoff;
+    const own = careerLeagueOf(state).id;
+    scheduleChampionshipPlayoffs(state, race.upper.playoff, own === 'championship2020');
+    scheduleChampionshipPlayoffs(state, race.one.playoff, own === 'leagueOne2020');
+    scheduleChampionshipPlayoffs(state, race.two.playoff, own === 'leagueTwo2020');
+    if (race.fifth) scheduleChampionshipPlayoffs(state, race.fifth.playoff, own === conferenceId);
+    return;
+  }
+  if (state.historicalEnglishPyramid === 1) {
+    const race = historicEnglishRace(state);
+    if (race) scheduleChampionshipPlayoffs(state, race.playoff, careerLeagueOf(state).id === 'championship' + state.startYear);
+    return;
+  }
+  if (!state.championshipPlayoffRules) return;
   const league = careerLeagueOf(state).id;
   const world = state.world?.championship;
   const own = league === 'championship';
@@ -18454,21 +24238,74 @@ function prepareChampionshipPlayoffs(state: CareerState): void {
     || rows.some(row => !clubs.includes(row.club) || row.w + row.d + row.l !== rounds)) return;
 
   const seeds = rows.slice(2, 8).map(row => row.club);
-  state.championshipPlayoffs = openChampionshipPlayoffs(state.season, seeds);
-  const seed = own && !state.sacked ? seeds.indexOf(state.clubName) : -1;
-  if (seed < 0) {
-    for (let round = 0; round < PLAYOFF_STAGES.length; round++) advanceChampionshipPlayoffs(state, round);
-  } else {
-    const start = seed < 2 ? 1 : 0;
-    if (start) advanceChampionshipPlayoffs(state, 0);
-    for (let round = start; round < PLAYOFF_STAGES.length; round++) state.calendar.push({ type: 'promotion', round });
+  scheduleChampionshipPlayoffs(state, openChampionshipPlayoffs(state.season, seeds), own);
+}
+
+function additionalHistoricSquad(career: CareerState | undefined, club: string, years: number) {
+  if (career?.historicalItalianPyramid === 1 && career.worldSeed !== undefined) {
+    const italian = italianReturningSide(career.worldSeed, club, years, career.italianPrima2012 === 1,
+      career.italianLega2014 === 1, career.italianLega2015 === 1, career.italianLega2016 === 1, career.italianLega2017 === 1,
+      career.italianLega2018 === 1 && (club !== juventusReserve || !career.italianReserveExit));
+    if (italian) return italian;
   }
+  if (career?.historicalGermanPyramid !== 1 || career.worldSeed === undefined || !career.startYear) return;
+  if (career.historicalEnglishPyramid === 1 && career.eraId) {
+    const clubs = englishChallengers(career.startYear);
+    if (clubs?.includes(club)) return englishDivisionSquad(career.eraId, career.worldSeed, clubs, club, years);
+    if (career.historicalEfl === 1) return lowerEnglishSquad2020(career.worldSeed, club, years) ?? undefined;
+  }
+  if (career.historicalFrenchPyramid === 1 && career.eraId && career.startYear + years >= 2022) {
+    const original = ERA_LEAGUES[career.eraId]?.find(l => l.id === 'ligue1' + career.startYear);
+    const clubs = original && modeledFrenchClubs(original.clubs);
+    if (clubs?.includes(club)) return frenchDivisionSquad(career.eraId, career.worldSeed, clubs, club, years);
+    if (original && career.historicalFrenchPlayoffs === 1 && career.startYear + years >= 2024) {
+      const expansion = frenchExpansion(original.clubs);
+      if (expansion.includes(club)) return frenchDivisionSquad(career.eraId, career.worldSeed, expansion, club, years, true);
+    }
+  }
+  return historicGermanData?.germanSide(career.startYear, career.worldSeed, club, years);
+}
+
+export function historicGermanRace(career: CareerState) {
+  const { startYear, worldSeed, season } = career;
+  if (career.historicalGermanPyramid !== 1 || !startYear || career.eraId !== 'era' + startYear
+    || worldSeed === undefined || !Number.isSafeInteger(season) || season < 1
+    || (career.customClub && career.customClub.foundingEnglishLeague !== 1)) return null;
+  const read = (id: string): GermanField | undefined => {
+    const rows = careerLeagueOf(career).id === id ? career.table : career.world?.[id]?.table;
+    const clubs = career.leagueOverrides?.[id] ?? ERA_LEAGUES[career.eraId!]?.find(l => l.id === id)?.clubs;
+    const results = career.pairResults?.[id];
+    if (!rows || !clubs || !results || rows.length !== 18 || rows.some(r => r.w + r.d + r.l !== 34)) return;
+    return { clubs, table: rows, results, season };
+  };
+  const top = read('bundesliga' + startYear);
+  if (!top) return null;
+  const second = season === 1 && career.historicalGermanOpening !== 1
+    ? historicGermanData?.germanOpeningFinish(startYear, worldSeed) : read('zweite' + startYear);
+  return second ? germanRace(startYear + season - 1, worldSeed, top, second) : null;
+}
+
+function historicGermanChange(state: CareerState) {
+  const race = historicGermanRace(state);
+  const playoff = state.bundesligaPlayoff;
+  if (!race || (playoff && playoff.season !== state.season)) return null;
+  return germanExchange(race, playoff?.tie);
+}
+
+function germanTieUsesAwayGoals(state: CareerState) {
+  return state.historicalGermanPyramid === 1 && !!state.bundesligaPlayoff
+    && historicGermanRules(worldYear(state)).awayGoals;
+}
+
+function germanPromotionUsesAwayGoals(state: CareerState) {
+  const tie = state.bundesligaPlayoff?.tie;
+  return !!tie && (tie.home === state.clubName || tie.away === state.clubName) && germanTieUsesAwayGoals(state);
 }
 
 function settleBundesligaPlayoff(state: CareerState, tie: SettleableTie): void {
   const rng = keyedRng(`${worldCompSeed(state, 'ucl')}|bundesliga-playoff|${tie.home}|${tie.away}`);
   const first = tie.leg1 && { h: tie.leg1.homeGoals, a: tie.leg1.awayGoals };
-  settleRecordedTie(tie, { legs: 2, awayGoals: false, deciderScale: ET_DEFLATOR, etScale: ET_DEFLATOR * ET_MINUTES / 90 },
+  settleRecordedTie(tie, { legs: 2, awayGoals: germanTieUsesAwayGoals(state), deciderScale: ET_DEFLATOR, etScale: ET_DEFLATOR * ET_MINUTES / 90 },
     first, undefined, (home, away, scale) => simScore(strengthOf(state, home), strengthOf(state, away), 0.2, -0.08, scale, rng), rng);
 }
 
@@ -18482,9 +24319,11 @@ function completePromotionTable(state: CareerState, id: string): TableRow[] | nu
 }
 
 function prepareBundesligaPlayoff(state: CareerState): void {
-  if (!state.bundesligaPlayoffRules || state.bundesligaPlayoff) return;
-  const home = completePromotionTable(state, 'bundesliga')?.[15].club;
-  const away = completePromotionTable(state, 'bundesliga2')?.[2].club;
+  const historic = state.historicalGermanPyramid === 1;
+  if ((!state.bundesligaPlayoffRules && !historic) || state.bundesligaPlayoff) return;
+  const race = historic ? historicGermanRace(state) : null;
+  const home = historic ? race?.tie?.home : completePromotionTable(state, 'bundesliga')?.[15].club;
+  const away = historic ? race?.tie?.away : completePromotionTable(state, 'bundesliga2')?.[2].club;
   if (!home || !away) return;
   // In 2026/27 the Bundesliga finishes a day earlier, so its club hosts first.
   // Later simulated seasons keep that venue order.
@@ -18500,6 +24339,13 @@ function prepareBundesligaPlayoff(state: CareerState): void {
 function advanceFrenchPlayoffs(state: CareerState, aiOnly = false): void {
   const playoff = state.frenchPlayoffs;
   if (!playoff) return;
+  const national = playoff.national;
+  if (national && !national.winner && (aiOnly || ![national.home, national.away].includes(state.clubName))) {
+    const rng = keyedRng(`${worldCompSeed(state, 'ucl')}|national-playoff|${national.home}|${national.away}`);
+    const first = national.leg1 && { h: national.leg1.homeGoals, a: national.leg1.awayGoals };
+    settleRecordedTie(national, { legs: 2, awayGoals: false, deciderScale: ET_DEFLATOR, etScale: ET_DEFLATOR * ET_MINUTES / 90 },
+      first, undefined, (home, away, scale) => simScore(strengthOf(state, home), strengthOf(state, away), 0.2, -0.08, scale, rng), rng);
+  }
   for (const round of FRENCH_PLAYOFF_ROUNDS.slice(0, 3)) {
     if (round === 5) playoff.second ??= frenchTie(playoff.third, playoff.first.winner!);
     if (round === 1) playoff.barrage ??= frenchTie(playoff.second!.winner!, playoff.topFlight);
@@ -18516,7 +24362,20 @@ function advanceFrenchPlayoffs(state: CareerState, aiOnly = false): void {
 }
 
 function prepareFrenchPlayoffs(state: CareerState): void {
-  if (!state.frenchPlayoffRules || state.frenchPlayoffs) return;
+  if (state.frenchPlayoffs) return;
+  if (state.historicalFrenchPlayoffs === 1 && worldYear(state) >= 2023) {
+    const race = historicFrenchRace(state);
+    if (!race) return;
+    state.frenchPlayoffs = race.draw;
+    const run = !state.sacked && frenchRun(race.draw, state.clubName);
+    advanceFrenchPlayoffs(state, !run);
+    if (run) {
+      const start = run === 'national' || state.clubName === race.draw.topFlight ? 2 : state.clubName === race.draw.third ? 1 : 0;
+      for (const round of FRENCH_PLAYOFF_ROUNDS.slice(start)) state.calendar.push({ type: 'promotion', round });
+    }
+    return;
+  }
+  if (!state.frenchPlayoffRules) return;
   const top = completePromotionTable(state, 'ligue1');
   const second = completePromotionTable(state, 'ligue2');
   if (!top || !second) return;
@@ -18534,6 +24393,7 @@ function prepareFrenchPlayoffs(state: CareerState): void {
  * missing players auto-replaced by the best available fit for that slot.
  */
 export function effectiveXIWithSlots(state: CareerState): XiSlot[] {
+  const absent = parentLoanAbsences(state);
   const formation = FORMATIONS[state.formationIndex] ?? FORMATIONS[0];
   const used = new Set<string>();
   const out: XiSlot[] = [];
@@ -18546,20 +24406,29 @@ export function effectiveXIWithSlots(state: CareerState): XiSlot[] {
   formation.slots.forEach((slot, i) => {
     const id = state.xiIds[i];
     let p = id ? state.squad.find(x => x.id === id) : undefined;
-    if (!p || !isAvailable(p) || used.has(p.id)) {
+    if (!p || !isAvailable(p) || absent.has(p.id) || used.has(p.id)) {
       /* Use the match's fit-adjusted rating after preferring a fullback
          specialist. Keep later manual assignments when covering a fullback. */
       const fullback = !legacyFullbackSelection && (slot.label === 'RB' || slot.label === 'LB');
-      const assigned = fullback ? new Set(state.xiIds.slice(i + 1, formation.slots.length)) : null;
+      const protectCover = !legacyFullbackSelection && !legacyKeeperSelection;
+      const keeper = protectCover && slot.allowed.includes('GK');
+      const assigned = fullback || keeper || (protectCover && slot.label === 'CB') ? new Set(state.xiIds.slice(i + 1, formation.slots.length)) : null;
       const worth = (x: CMPlayer) => x.rating - fitPenalty(x, slot);
-      const open = state.squad.filter(x => isAvailable(x) && !used.has(x.id));
-      const free = assigned ? open.filter(x => !assigned.has(x.id)) : open;
-      // With no bench cover, keep the established short-XI slot order.
-      const hasFreeCover = free.length > 0;
-      const pool = hasFreeCover ? free : open;
-      const best = (candidates: CMPlayer[]) => candidates
-        .sort((a, b) => (fullback && hasFreeCover ? compareFullbackFit(a, b, slot) : 0) || worth(b) - worth(a) || b.rating - a.rating)[0];
-      p = best(pool.filter(x => !resting.has(x.id))) ?? best(pool);
+      const open = state.squad.filter(x => isAvailable(x) && !absent.has(x.id) && !used.has(x.id));
+      // Decide who can play before looking for a specialist. Otherwise
+      // an empty GK slot can pull the only keeper straight off his rest,
+      // even when the manager can cover it. A manual pick still wins above.
+      const best = (eligible: CMPlayer[]) => {
+        const free = assigned ? eligible.filter(x => !assigned.has(x.id)) : eligible;
+        const keepers = keeper ? eligible.filter(x => keeperCoverTier(x) === 0) : [];
+        const pool = keepers.length ? keepers : free.length ? free : eligible;
+        return pool.sort((a, b) => compareCover(a, b, slot) || (fullback && free.length ? compareFullbackFit(a, b, slot) : 0)
+          || worth(b) - worth(a) || b.rating - a.rating)[0];
+      };
+      // If a late withdrawal leaves exactly eleven, the keeper has
+      // to play. Keep him in goal rather than displacing a defender.
+      if (keeper && open.length <= formation.slots.length - i) p = best(open);
+      else p = best(open.filter(x => !resting.has(x.id))) ?? best(open);
     }
     if (p) {
       used.add(p.id);
@@ -18603,7 +24472,7 @@ export function liveDutyAt(state: CareerState, live: LiveMatch, slotIdx: number)
  * man whose id is gone from the squad is skipped, not shifted, so the men
  * after him keep their slots.
  */
-function livePairs(state: CareerState, live: LiveMatch, ids: string[] = live.onPitch,
+export function livePairs(state: CareerState, live: LiveMatch, ids: string[] = live.onPitch,
   /** Round 1522: the shape to read the ids in, for the eleven that kicked off a match reshaped since. */
   shape?: LiveMatch['kickoffShape']): XiSlot[] {
   if (shape) {
@@ -18656,7 +24525,7 @@ export const CONDITION_PER_FITNESS = 0.14;
 
 function myMatchStrength(state: CareerState, xi: XiSlot[]): number {
   if (!xi.length) return 40;
-  const avg = xi.reduce((s, x) => s + x.p.rating - fitPenalty(x.p, x.slot), 0) / xi.length;
+  const avg = xi.reduce((s, x) => s + matchOvr(x.p) - fitPenalty(x.p, x.slot), 0) / xi.length;
   const fit = xi.reduce((s, x) => s + x.p.fitness, 0) / xi.length;
   const mor = xi.reduce((s, x) => s + x.p.morale, 0) / xi.length;
   const condition = clamp((fit - 78) * CONDITION_PER_FITNESS + (mor - 68) * 0.06, -7, 4);
@@ -18673,8 +24542,23 @@ export function matchStrengthNow(state: CareerState): number {
 }
 
 /** Round 1229: the table itself lives in clubManagerGoalWeight.ts, one copy for my men, theirs and the league book. */
-function scorerWeight(p: CMPlayer): number {
-  return goalWeight(p.position, p.rating);
+function scorerWeight(p: CMPlayer, duty?: Duty | null): number {
+  return goalWeight(p.position, p.rating) * dutyScoringMult(duty);
+}
+
+/** Open-play shot selection for the chosen XI. Exclude keepers as the live shooter
+ * picker does. Previewing a duty never changes the saved eleven or consumes RNG. */
+export function outfieldChanceShares(career: CareerState, preview?: { slot: number; duty: Duty | null }) {
+  const formation = FORMATIONS[career.formationIndex] ?? FORMATIONS[0];
+  const state = preview ? setDuty(career, preview.slot, preview.duty) ?? career : career;
+  const rows = resolveXI(state).flatMap((player, slot) => {
+    if (!formation.slots[slot] || !player || player.position === 'GK') return [];
+    const duty = slotDuty(state, formation, slot);
+    return [{ slot, player, duty, weight: scorerWeight(player, duty) }];
+  });
+  const total = rows.reduce((sum, row) => sum + row.weight, 0);
+  return rows.map(row => ({ ...row, share: total ? row.weight / total : 0 }))
+    .sort((a, b) => b.share - a.share);
 }
 
 function weightedPick(xi: CMPlayer[], weight: (p: CMPlayer) => number): CMPlayer | null {
@@ -18774,7 +24658,7 @@ function pickMyScorerLines(
   const minutes = distinctMinutes(count, minLo, minHi, taken, board);
   const lines: MyGoalLine[] = [];
   for (let g = 0; g < count; g++) {
-    const scorer = weightedPick(xi, p => scorerWeight(p) * dutyScoringMult(dutyOf?.(p)));
+    const scorer = weightedPick(xi, p => scorerWeight(p, dutyOf?.(p)));
     if (!scorer) break;
     lines.push({ id: scorer.id, name: scorer.name, minute: minutes[g] });
   }
@@ -18830,6 +24714,13 @@ function creditMyScorers(
     }
     // A jump that wins the return is a solo finish.
     if (line.pressChance || line.defensiveCornerChance) assister = null;
+    // On the inside route the winger's pass sets up the fullback directly.
+    // Keep the ordinary draw above so later matches use the same stream.
+    const setupId = line.underlapAssistId ?? line.flankAssistId ?? line.markingAssistId;
+    if (setupId) {
+      const on = onPitchAt ? onPitchAt(line.minute) : xi;
+      assister = on.find(p => p.id === setupId && p.id !== line.id && p.position !== 'GK');
+    }
     if (line.phaseChance) assister = state.squad.find(p => p.id === line.phaseAssistId);
     if (assister && !own) {
       assistCounts.set(assister.id, (assistCounts.get(assister.id) ?? 0) + 1);
@@ -18971,18 +24862,30 @@ function bestFormationFor(xi: OppXiLine[]): number {
   return best;
 }
 
-/** The eleven in the formation's slot order: each slot takes the best unused man from its line. */
-function intoSlots(xi: OppXiLine[], formation: Formation): OppXiLine[] {
+/** Keep compatible pairings in thin historical squads. Order also drives
+ * scoring and subs, so earlier editions must retain the original order. */
+function intoSlots(xi: OppXiLine[], formation: Formation, edition?: Archive): OppXiLine[] {
+  const out = new Array<OppXiLine>(formation.slots.length);
+  if (edition === SEPT_2005 || isLoanEdition05(edition)) {
+    // Fill specialist roles before flexible ones. Without a right-back,
+    // Cagliari used its second centre-back there and sent a left-back inside.
+    const order = formation.slots.map((slot, index) => ({ slot, index }))
+      .sort((a, b) => a.slot.allowed.length - b.slot.allowed.length);
+    const placed: OppXiLine[] = [];
+    fittingOppXi(xi, { ...formation, slots: order.map(o => o.slot) }, p => p.key ?? p.n, placed);
+    placed.forEach((p, i) => { out[order[i].index] = p; });
+  } else if (edition) fittingOppXi(xi, formation, p => p.key ?? p.n, out);
   const used = new Set<number>();
-  const out: OppXiLine[] = [];
-  for (const slot of formation.slots) {
+  out.forEach(p => used.add(xi.indexOf(p)));
+  for (const [i, slot] of formation.slots.entries()) {
+    if (out[i]) continue;
     const line = pitchLineOf(slot);
     let idx = xi.findIndex((p, i) => !used.has(i) && lineOfPosition(p.p) === line);
     if (idx < 0) idx = xi.findIndex((p, i) => !used.has(i) && (line === 'keeper' ? p.p === 'GK' : p.p !== 'GK'));
     if (idx < 0) idx = xi.findIndex((_, i) => !used.has(i));
-    if (idx < 0) break;
+    if (idx < 0) return out.filter(Boolean);
     used.add(idx);
-    out.push(xi[idx]);
+    out[i] = xi[idx];
   }
   return out;
 }
@@ -18991,9 +24894,9 @@ function intoSlots(xi: OppXiLine[], formation: Formation): OppXiLine[] {
  * Try the higher-rated players first. A later player can take a compatible
  * slot by moving its occupant to another compatible slot.
  */
-function fittingOppXi(roster: ProjectedPlayer[], formation: Formation, identity = (p: ProjectedPlayer) => p.n): ProjectedPlayer[] | null {
-  const xi = new Array<ProjectedPlayer>(formation.slots.length);
-  const place = (player: ProjectedPlayer, visited: Set<number>): boolean => formation.slots.some((slot, index) => {
+function fittingOppXi<T extends Pick<OppXiLine, 'n' | 'p'>>(roster: T[], formation: Formation,
+  identity: (p: T) => string, xi = new Array<T>(formation.slots.length)): T[] | null {
+  const place = (player: T, visited: Set<number>): boolean => formation.slots.some((slot, index) => {
     if (visited.has(index) || !slot.allowed.includes(player.p)) return false;
     visited.add(index);
     if (xi[index] && !place(xi[index], visited)) return false;
@@ -19032,6 +24935,7 @@ interface OppSquad { xi: OppXiLine[]; bench: OppXiLine[]; formationIndex: number
 
 function pickOppSquad(roster: ProjectedPlayer[], match?: {
   style?: AiStyleId;
+  edition?: Archive;
   rival?: { preference: ReadonlyMap<string, number>; benchSize: number; emergencyKeeper?: string; emergencyOutfield: ReadonlySet<string> };
 }): OppSquad | null {
   const rival = match?.rival;
@@ -19084,7 +24988,7 @@ function pickOppSquad(roster: ProjectedPlayer[], match?: {
     take(xi, p => p.p !== 'GK', 11, 11);
     if (xi.length < (rival ? 7 : 11) || !xi.some(p => p.p === 'GK')) return null;
     formationIndex = bestFormationFor(xi);
-    xi = intoSlots(xi, FORMATIONS[formationIndex] ?? FORMATIONS[1]);
+    xi = intoSlots(xi, FORMATIONS[formationIndex] ?? FORMATIONS[1], match?.edition);
   }
   const bench: OppXiLine[] = [];
   const benchSize = rival?.benchSize ?? 7;
@@ -19156,12 +25060,15 @@ function forwardRivalDate(state: CareerState, round: number, date: CalDate): Cal
 
 function rivalTeamSheet(
   state: CareerState, ledger: RivalAvailability, fixture: RivalFixtureRound, club: string, premierLeague: boolean,
+  facingManager = false,
 ): RivalTeamSheet | null {
+  const unavailable = facingManager && premierLeague ? parentLeagueLoans(state, club, 'league') : [];
   const managedKeys = new Set(state.squad.map(p => p.worldRosterKey).filter(Boolean));
   const managedNamesWithoutKey = new Set(state.squad.filter(p => !p.worldRosterKey).map(p => p.name));
   const roster = worldRosterFor(state, club, undefined, undefined, fixture.date).flatMap(player => {
     const key = rivalRosterKey(state, club, player);
-    if (!key || managedKeys.has(key) || managedNamesWithoutKey.has(player.n)) return [];
+    if (!key || managedKeys.has(key) || managedNamesWithoutKey.has(player.n)
+      || unavailable.some(l => l.player.worldRosterKey ? l.player.worldRosterKey === key : l.player.name === player.n)) return [];
     return [{ ...player, worldRosterKey: key, key, rating: player.r, role: groupOf(player.p) }];
   });
   const ready = rivalSelectionPreferences(ledger, {
@@ -19204,7 +25111,7 @@ function rivalSheetForFixture(state: CareerState, entry: CalendarEntry, opponent
   const date = entryDatesOf(state)[week];
   if (!date) return null;
   const round = premier ? entry.round : Math.min(37, (last?.[1] ?? -1) + 1);
-  const sheet = rivalTeamSheet(state, ledger, { round, date }, opponent, premier) ?? {
+  const sheet = rivalTeamSheet(state, ledger, { round, date }, opponent, premier, true) ?? {
     xi: [], bench: [], formationIndex: 0, lineupDelta: -7,
   };
   return { sheet, ...(premier ? { leagueDate: date } : {}) };
@@ -19268,7 +25175,16 @@ function backgroundRivalTeam(club: string, opponent: string, sheet: RivalTeamShe
 
 function settleBackgroundLeagueMatch(
   state: CareerState, leagueId: string, round: number, home: string, away: string, scoring?: PremierLeagueScoring, date?: CalDate,
+  archivedRandom?: () => number,
 ): { hg: number; ag: number; rivals: RivalTeamReport[] } {
+  if (archivedRandom) {
+    const [hg, ag] = simAiMatch(state, home, away, 1, archivedRandom);
+    return { hg, ag, rivals: [] };
+  }
+  if (state.sacked && state.historicalEfl && leagueId === conferenceId) {
+    const [hg, ag] = dismissalScore(state, leagueId, round, home, away);
+    return { hg, ag, rivals: [] };
+  }
   const ledger = date && leagueId === 'premier' ? rivalAvailabilityOf(state) : null;
   if (!date || !ledger || ledger.clubs.some(row => row[1] >= round && (row[0] === home || row[0] === away))) {
     const [hg, ag] = simAiLeagueMatch(state, home, away, scoring);
@@ -19425,13 +25341,26 @@ function drawSegmentInjury(state: CareerState, onPitch: CMPlayer[], from: number
   return { name: victim.name, id: victim.id, minute: ri(from + 1, hi), weeks };
 }
 
+// Damp clusters, including a second injury in the same game. Use the
+// kickoff squad after dated recoveries, never the number of past injuries.
+function squadInjuryLoad(state: CareerState, live: LiveMatch) {
+  if (state.premierLeagueAvailability !== PREMIER_LEAGUE_AVAILABILITY_2026_V1
+    || state.worldRatingRunIn || state.eraId !== DEFAULT_ERA_ID || state.customClub
+    || careerLeagueOf(state).id !== 'premier') return { risk: 1, long: 1 };
+  const out = new Set(state.squad.filter(p => p.injuryWeeks > 0).map(p => p.id));
+  for (const line of [...(live.h1Injuries ?? []), ...(live.h2Injuries ?? [])]) if (line.id) out.add(line.id);
+  const opening = myRoundsPlayed(state, live.week) < 8;
+  const pressure = out.size >= 5 ? 0.04 : out.size === 4 ? 0.15 : out.size === 3 ? 0.45 : out.size === 2 ? 0.8 : 1;
+  return { risk: pressure * (opening ? 0.8 : 1), long: out.size >= 3 ? 0.1 : opening ? 0.3 : 1 };
+}
+
 /** Classify an existing injury without drawing from the match's random stream. */
-function classifyMatchInjury(state: CareerState, live: LiveMatch, injury: InjuryLine, half: number): void {
+function classifyMatchInjury(state: CareerState, live: LiveMatch, injury: InjuryLine, half: number, longWeight: number): void {
   if (live.premierLeagueAvailability === PREMIER_LEAGUE_AVAILABILITY_2026_V1) {
     const date = live.matchInjuryDate ?? entryDatesOf(state)[live.week];
     if (!date) return;
     const random = keyedRng(`cm-premier-time-loss|${worldSeedOf(state) ?? state.eraId}|${state.clubName}|${state.season}|${live.week}|${live.opponent}|${injury.id}|${half}`);
-    const modeled = modelMatchInjury(date, random, injuryDurationMultiplier(state));
+    const modeled = modelMatchInjury(date, random, injuryDurationMultiplier(state), longWeight);
     injury.matchInjury = modeled.matchInjury;
     injury.weeks = Math.ceil((modeled.matchInjury.days + 1) / 7);
     if (modeled.majorInjury) injury.majorInjury = modeled.majorInjury;
@@ -19479,7 +25408,10 @@ export function withUpcomingMatchAvailability(career: CareerState): CareerState 
   if (career.live || !career.squad.some(p => p.matchInjury)) return career;
   for (let week = career.week; week < career.calendar.length; week += 1) {
     const entry = career.calendar[week];
-    if (entry.type === 'window') break;
+    if (entry.type === 'window') {
+      if (!januaryMatchWeeks(career)) continue;
+      break;
+    }
     if (!fixtureFor(career, entry)) continue;
     const date = entryDatesOf(career)[week];
     if (!date) break;
@@ -19597,6 +25529,7 @@ export function ensureSetPieces(state: CareerState): SetPieces {
   if (!sp.cornersRight) sp.cornersRight = autoSetPiecePick(state, 'cornersRight', sp.cornersLeft);
   if (!sp.freeKicks) sp.freeKicks = autoSetPiecePick(state, 'freeKicks');
   if (!sp.penalties) sp.penalties = autoSetPiecePick(state, 'penalties');
+  cleanKickOrders(sp, state.squad);
   state.setPieces = sp;
   return sp;
 }
@@ -19615,6 +25548,7 @@ export function setSetPiece(career: CareerState, key: SetPieceKey, playerId: str
   const state: CareerState = JSON.parse(JSON.stringify(career));
   const sp = ensureSetPieces(state);
   sp[key] = playerId;
+  cleanKickOrders(sp, state.squad);
   return state;
 }
 
@@ -19631,14 +25565,8 @@ export function setPiecesWithout(sp: SetPieces | undefined, playerId: string): S
   if (!isValidSetPieces(sp)) return sp;
   const out: SetPieces = { ...sp };
   for (const k of SET_PIECE_KEYS) if (out[k] === playerId) out[k] = null;
+  cleanKickOrders(out, undefined, playerId);
   return out;
-}
-
-/** The assigned man for a job when he is among `on` (the men on my pitch at that minute), else null. */
-function assignedOnPitch(sp: SetPieces | null | undefined, key: SetPieceKey, on: CMPlayer[]): CMPlayer | null {
-  const id = sp?.[key] ?? null;
-  if (!id) return null;
-  return on.find(p => p.id === id) ?? null;
 }
 
 /** What the penalty taker's rating is worth in a shootout: 0.004 a point either side of 75, capped. Zero with nobody assigned. */
@@ -19771,7 +25699,8 @@ export function setShootoutOrder(career: CareerState, ids: readonly string[]): C
     if (!out.includes(id)) out.push(id);
     if (out.length >= SHOOTOUT_MAX_ORDER) break;
   }
-  const state: CareerState = JSON.parse(JSON.stringify(career));
+  // Only the new list changes. No roster or world data needs copying for a reorder.
+  const state: CareerState = { ...career };
   if (out.length) state.shootoutOrder = out; else delete state.shootoutOrder;
   return state;
 }
@@ -19807,7 +25736,7 @@ function settleShootout(
        stream sees it, so the winner and every global draw are unchanged. */
     const gk = finished.find(x => x.slot?.allowed.includes('GK'))?.p ?? finished.find(x => !x.slot && x.p.position === 'GK')?.p ?? null;
     const best = finished.map(x => x.p).filter(p => p !== gk && p.id !== taker?.id).sort((a, b) => b.rating - a.rating).map(p => p.id);
-    const sides = shootoutSides(state, taker ? [taker.id, ...best] : best, finished, theirs, oppS);
+    const sides = shootoutSides(state, taker ? [taker.id, ...best] : best, finished, theirs, oppS, live);
     const random = keyedRng(`cm-shootout|${roll}`);
     for (let attempt = 0; attempt < 128; attempt++) {
       const detail = runShootout({ ...sides, myFirst: random() < 0.5 }, random);
@@ -19819,7 +25748,7 @@ function settleShootout(
     // Keep the original winner when no complete matching record was sampled.
     return { won };
   }
-  const detail = runShootout({ ...shootoutSides(state, order, finished, theirs, oppS), myFirst: Math.random() < 0.5 });
+  const detail = runShootout({ ...shootoutSides(state, order, finished, theirs, oppS, live), myFirst: Math.random() < 0.5 });
   return { won: detail.mine > detail.theirs, detail };
 }
 
@@ -19847,6 +25776,23 @@ export function shootoutRosterSide(
   return side;
 }
 
+// Law 10. Both lists must be the same size before the first kick. Keep
+// the keeper and the earliest choices in order. Older calls have already
+// committed a draw and may even have used the player we'd leave out.
+function matchTakerNumbers<T>(order: T[], keeper: T | null, otherCount: number, live: CareerState['live']): T[] {
+  if (!otherCount || order.length <= otherCount || (live?.penaltyCalls && !live.penaltyCalls.equalNumbers)) return order;
+  if (keeper !== null && order.indexOf(keeper) >= otherCount) return [...order.slice(0, otherCount - 1), keeper];
+  return order.slice(0, otherCount);
+}
+
+// resumeMatch clears state.live before settling the fixture. Use the
+// finishing lineup passed to the report, including on a called shootout.
+function shootoutKeeperRating(state: CareerState, live: CareerState['live'], keeper?: CMPlayer | null): number | null {
+  if (!keeper) return null;
+  if (!live || emergencyKeeperId(live) !== keeper.id) return keeper.rating;
+  return keeper.rating - fitPenalty(keeper, liveFormationOf(state, live).slots.find(s => s.allowed.includes('GK')));
+}
+
 /**
  * The two sides of a kick by kick shootout, from the men out there at the
  * whistle. Pure, and exported so the harness can hold each side to its
@@ -19854,7 +25800,7 @@ export function shootoutRosterSide(
  */
 export function shootoutSides(
   state: CareerState, order: readonly string[], finished: readonly XiSlot[],
-  theirs: readonly { n: string; p: Position; r: number; g?: boolean }[], oppS: number,
+  theirs: readonly { n: string; p: Position; r: number; g?: boolean }[], oppS: number, live = state.live,
 ): { mine: ShootoutSide; theirs: ShootoutSide } {
   /* The man standing in goal at the whistle, read off the slot (an
      outfielder put in goal is the keeper, a keeper played up front is not);
@@ -19862,19 +25808,22 @@ export function shootoutSides(
      and with nobody in goal there is no keeper edge either way. */
   const myKeeper = finished.find(x => x.slot?.allowed.includes('GK'))?.p ?? finished.find(x => !x.slot && x.p.position === 'GK')?.p ?? null;
   const onIds = finished.map(x => x.p.id);
-  const myTakers = squadByIds(state, shootoutTakerOrder(order, onIds, myKeeper?.id ?? null))
+  const keeperId = myKeeper?.id ?? null;
+  const mine = shootoutTakerOrder(order, onIds, keeperId);
+  const myTakers = squadByIds(state, matchTakerNumbers(mine, keeperId, theirs.length || SHOOTOUT_MAX_ORDER, live))
     .map(p => ({ name: p.name, rating: p.rating }));
   /* Theirs best first, the keeper last, read against their keeper; a side
      with nobody to name kicks a generated eleven at the club's strength. */
   const oppKeeper = theirs.find(p => p.p === 'GK') ?? null;
   const oppTakers = [...theirs.filter(p => p !== oppKeeper)].sort((a, b) => b.r - a.r);
   if (oppKeeper) oppTakers.push(oppKeeper);
+  const opposition = oppTakers.length ? oppTakers : Array.from({ length: SHOOTOUT_MAX_ORDER },
+    (_, i) => ({ n: `Their taker ${i + 1}`, p: 'CM' as const, r: oppS, g: true }));
+  const eligible = matchTakerNumbers(opposition, oppKeeper, myTakers.length, live);
   return {
-    mine: { takers: myTakers, keeperRating: myKeeper?.rating ?? null },
+    mine: { takers: myTakers, keeperRating: shootoutKeeperRating(state, live, myKeeper) },
     theirs: {
-      takers: oppTakers.length
-        ? oppTakers.map(p => ({ name: p.n, rating: p.r, ...(p.g ? { gen: true } : {}) }))
-        : Array.from({ length: SHOOTOUT_MAX_ORDER }, (_, i) => ({ name: `Their taker ${i + 1}`, rating: oppS, gen: true })),
+      takers: eligible.map(p => ({ name: p.n, rating: p.r, ...(p.g ? { gen: true } : {}) })),
       keeperRating: oppKeeper?.r ?? (theirs.length ? null : oppS),
     },
   };
@@ -19892,7 +25841,12 @@ function markSetPieceGoals(sp: SetPieces | null | undefined, goals: MyGoalLine[]
     const key: SetPieceKey | null = roll < PENALTY_GOAL_SHARE ? 'penalties' : roll < PENALTY_GOAL_SHARE + FREE_KICK_GOAL_SHARE ? 'freeKicks' : null;
     if (!key) continue;
     if (key === 'penalties') g.penalty = true; else g.freeKick = true;
-    const taker = assignedOnPitch(sp, key, on);
+    // With a separate long order, use the outer quarter of the existing
+    // direct free-kick range. This does not introduce another goal roll.
+    const long = key === 'freeKicks' && sp?.kickOrders?.longFreeKicks?.length
+      && roll >= PENALTY_GOAL_SHARE + 0.75 * FREE_KICK_GOAL_SHARE;
+    const taker = assignedOnPitch(sp, long ? 'longFreeKicks' : key, on);
+    if (long) g.longFreeKick = true;
     if (taker) {
       g.id = taker.id;
       g.name = taker.name;
@@ -19918,7 +25872,7 @@ interface SegmentPlayIn {
   hi?: number;
   /** The segment's own lambdas, already scaled to its length. */
   lamMine: number; lamOpp: number;
-  myGoals: { name: string; minute: number; penalty?: boolean; freeKick?: boolean }[];
+  myGoals: { name: string; minute: number; penalty?: boolean; freeKick?: boolean; longFreeKick?: boolean }[];
   oppGoals: ScorerLine[];
   /** Round 505: my takers, so a corner or a penalty goes to the assigned man when he is out there. */
   setPieces?: SetPieces | null;
@@ -19973,6 +25927,7 @@ function drawSegmentPlay(inp: SegmentPlayIn): PlayEvent[] {
     const chances: PlayEvent[] = goals.map(g => ({
       minute: g.minute, side, kind: 'shot', who: g.name, on: true, goal: true,
       ...(g.penalty ? { penalty: true } : {}), ...(g.freeKick ? { freeKick: true } : {}),
+      ...(g.longFreeKick ? { longFreeKick: true } : {}),
     }));
     for (let i = 0; i < others; i++) {
       const minute = ri(lo, hi);
@@ -20012,7 +25967,7 @@ function drawSegmentPlay(inp: SegmentPlayIn): PlayEvent[] {
   };
   /* Round 505: the assigned man's name when he is on my pitch at that minute, else null and the weighted pick decides. */
   const assigned = (key: SetPieceKey, m: number): string | null => assignedOnPitch(inp.setPieces, key, inp.mineAt(m))?.name ?? null;
-  const myShotWeight = (p: CMPlayer): number => scorerWeight(p) * dutyScoringMult(inp.myDuty?.(p));
+  const myShotWeight = (p: CMPlayer): number => scorerWeight(p, inp.myDuty?.(p));
   forSide('me', inp.lamMine, inp.myGoals, inp.myCards, {
     shooter: m => myPick(m, myShotWeight, true),
     penTaker: m => assigned('penalties', m) ?? myPick(m, myShotWeight, true),
@@ -20128,6 +26083,59 @@ export function myOnPitchAt(live: LiveMatch, minute: number): string[] {
   return ids;
 }
 
+/** The match armband stays separate from the club appointment. A reshuffle
+ * changes slots, never membership. Only read departures already shown. */
+function captainPoolAt(career: CareerState, live: LiveMatch, minute: number, plus: number) {
+  const by = playedBy(minute, plus);
+  const gone = liveGoneIds(live, minute, plus);
+  const active = new Set(live.startXi);
+  for (const sub of live.subs ?? []) if (sub.onId && by(sub)) active.add(sub.onId);
+  return setPieceCandidates(career, 'captain').filter(player => active.has(player.id)
+    && !gone.has(player.id) && (!Array.isArray(live.uclSquad) || live.uclSquad.includes(player.id)));
+}
+
+function captainOrders(career: CareerState, live: LiveMatch, minute: number, plus: number) {
+  const orders: NonNullable<LiveMatch['captainChanges']> = [];
+  const reached = playedBy(minute, plus);
+  if (!Array.isArray(live.captainChanges)) return orders;
+  for (const order of live.captainChanges) {
+    if (!order || typeof order.playerId !== 'string' || !Number.isSafeInteger(order.minute)
+      || order.minute < 0 || order.minute > (live.et?.to ?? 90) || !Number.isSafeInteger(order.plus ?? 0)) continue;
+    const added = order.plus ?? 0;
+    const period = order.minute === 45 ? 'h1' : order.minute === 90 ? 'h2' : order.minute === live.et?.to ? 'et' : null;
+    if (added < 0 || added > (period ? live.added?.[period] ?? 0 : 0) || !reached(order)
+      || !playedBy(live.minute ?? 0, savedLiveMinutePlus(live) ?? 0)(order)) continue;
+    const last = orders.at(-1);
+    if ((last && playedBy(last.minute, last.plus ?? 0)(order))
+      || !captainPoolAt(career, live, order.minute, added).some(p => p.id === order.playerId)) continue;
+    orders.push(order);
+  }
+  return orders;
+}
+
+export function matchCaptainAt(career: CareerState, live: LiveMatch, minute: number, plus = 0) {
+  const pool = captainPoolAt(career, live, minute, plus);
+  const last = captainOrders(career, live, minute, plus).at(-1);
+  // A fresh arrival does not take the badge away from a standing deputy.
+  return pool.find(p => p.id === last?.playerId)
+    ?? pool.find(p => p.id === career.setPieces?.captain && live.startXi.includes(p.id))
+    ?? pool.find(p => live.startXi.includes(p.id))
+    ?? (live.subs ?? []).map(sub => pool.find(p => p.id === sub.onId)).find(Boolean);
+}
+
+/** Save commentary must use the keeper on the field at the time of the shot,
+ * including earlier changes on the same stoppage-time board. */
+export function matchKeeperAt(career: CareerState, live: LiveMatch, minute: number, plus = 0) {
+  const before = playedBy(minute, plus - 1);
+  const history = { ...live, formChanges: live.formChanges?.filter(before), subs: live.subs?.filter(before) };
+  const step = history.formChanges?.at(-1) ?? live.kickoffShape;
+  const f = FORMATIONS[step?.formationIndex ?? live.formationIndex ?? career.formationIndex];
+  const slot = f?.slots.findIndex(s => s.allowed.includes('GK')) ?? 0;
+  const id = myOnPitchAt(history, Infinity)[slot];
+  if (!id || liveGoneIds(live, minute, plus - 1).has(id)) return undefined;
+  return career.squad.find(p => p.id === id);
+}
+
 export { liveShapeAt, squadNumbers } from '@/lib/clubManagerLivePresentation';
 
 /** Round 1331: the minutes of the other dugout's changes under a stoppage limit: at most stopsLeft
@@ -20161,7 +26169,8 @@ function drawOppSubs(live: LiveMatch, from: number, to: number, oppGoalMinutes: 
   const made = (live.oppSubs ?? []).filter(s => s.minute <= from);
   const room = rule.subs - made.length;
   if (!live.oppXi || !live.oppBench || room <= 0) return made;
-  const stopsLeft = rule.stops === null ? null : rule.stops - new Set(made.map(s => s.minute)).size;
+  const stops = made.filter(s => rule.subs !== 6 || (s.minute !== 90 && s.minute !== 105));
+  const stopsLeft = rule.stops === null ? null : rule.stops - new Set(stops.map(s => s.minute)).size;
   /* Breaks are free, and the one break this draw reaches is the one before extra time (their changes are never
      drawn at half time, under any rule). Extra time drawn with changes left and no stoppage left puts them on at
      that break, at the minute extra time is drawn from, as mine go on (isBreakChange): their unused changes carry
@@ -20393,8 +26402,9 @@ function drawMySegment(
   const dismissed = dismissedOf(allCards, c => c.id);
   /* The injury first, after his last goal, so the cards below can be drawn
      off whoever is still standing at the booking's minute. */
-  const inj = drawSegmentInjury(state, xi.filter(p => !dismissed.has(p.id)), from, to, hi, knock, live.premierLeagueAvailability);
-  if (inj) classifyMatchInjury(state, live, inj, Math.trunc(from / 45));
+  const load = squadInjuryLoad(state, live);
+  const inj = drawSegmentInjury(state, xi.filter(p => !dismissed.has(p.id)), from, to, hi, knock * load.risk, live.premierLeagueAvailability);
+  if (inj) classifyMatchInjury(state, live, inj, Math.trunc(from / 45), load.long);
   const injuries = inj ? [inj] : [];
   fixExits([], injuries, goals, hi);
   const onPitchAt = (m: number): CMPlayer[] => xi.filter(p => !injuries.some(x => x.id === p.id && x.minute < m));
@@ -20461,16 +26471,18 @@ export function defensiveCornerPlayers(career: CareerState, minute = career.live
     return effectiveXI(selection).filter(p => p.position !== 'GK' && isAvailable(p));
   }
   const gone = liveGoneIds(live, minute, plus);
-  return squadByIds(career, live.onPitch).filter(p => p.position !== 'GK' && !gone.has(p.id));
+  const cover = emergencyKeeperId(live);
+  return squadByIds(career, live.onPitch).filter(p => p.position !== 'GK' && p.id !== cover && !gone.has(p.id));
 }
 
 export function dismissalPlanPlayers(career: CareerState, registered = career.uclRegistration ? matchFacts(career)?.uclSquad : undefined) {
   const squad = uclMatchSelection(withUpcomingMatchAvailability(career), registered);
   const xi = effectiveXIWithSlots(squad);
+  const absent = parentLoanAbsences(career);
   const starters = new Set(xi.map(x => x.p.id));
   return {
     outlets: xi.filter(x => x.slot && pitchLineOf(x.slot) === 'attack' && groupOf(x.p.position) === 'ATT').map(x => x.p),
-    defenders: squad.squad.filter(p => !starters.has(p.id) && groupOf(p.position) === 'DEF'
+    defenders: squad.squad.filter(p => !absent.has(p.id) && !starters.has(p.id) && groupOf(p.position) === 'DEF'
       && isAvailable(p) && p.fitness >= MATCH_READY_FITNESS),
   };
 }
@@ -20487,8 +26499,9 @@ export function fitnessBenchPlayers(career: CareerState, outId?: string, registe
   const eligible = xi.filter(({ p, slot }) => p.position !== 'GK' && !slot.allowed.includes('GK') && isFitnessBenchBaseline(p.fitness));
   const slot = eligible.find(({ p }) => p.id === outId)?.slot;
   const onPitch = new Set(xi.map(({ p }) => p.id));
+  const absent = parentLoanAbsences(career);
   const bench = slot ? selection.squad.filter(p => {
-    if (p.position === 'GK' || !isAvailable(p) || onPitch.has(p.id)) return false;
+    if (p.position === 'GK' || !isAvailable(p) || absent.has(p.id) || onPitch.has(p.id)) return false;
     const fit = gradeFit(heldPositions(p), slot.allowed);
     return fit === 'natural' || fit === 'family';
   }) : [];
@@ -20883,7 +26896,7 @@ function tagOwnGoals(state: CareerState, live: LiveMatch, fx: MyFixture, half: 1
   const keyOf = (g: { minute: number; plus?: number; name: string }, side: 'me' | 'opp'): string =>
     `${match}|${g.minute + (g.plus ?? 0)}|${side}|${g.name}`;
   /* Never a goal from the spot or a direct free kick, and never a goal already tagged. */
-  const eligible = (g: { og?: unknown; penalty?: boolean; freeKick?: boolean; cornerChance?: string; pressChance?: string; phaseChance?: string; defensiveCornerChance?: string }): boolean => !g.og && !g.penalty && !g.freeKick && !g.cornerChance && !g.pressChance && !g.phaseChance && !g.defensiveCornerChance;
+  const eligible = (g: { og?: unknown; penalty?: boolean; freeKick?: boolean; cornerChance?: string; pressChance?: string; phaseChance?: string; markingChance?: string; underlapAssistId?: string; flankAssistId?: string; defensiveCornerChance?: string }): boolean => !g.markingChance && !g.underlapAssistId && !g.flankAssistId && !g.og && !g.penalty && !g.freeKick && !g.cornerChance && !g.pressChance && !g.phaseChance && !g.defensiveCornerChance;
   for (const g of mine) {
     if (!eligible(g)) continue;
     const key = keyOf(g, 'me');
@@ -20931,7 +26944,7 @@ function tagOwnGoals(state: CareerState, live: LiveMatch, fx: MyFixture, half: 1
  */
 function drawSegment(
   state: CareerState, live: LiveMatch, fx: MyFixture, half: 1 | 2,
-  from: number, to: number, segM: number, segO: number,
+  from: number, to: number, segM: number, segO: number, recorded?: [number, number],
 ): void {
   /* Round 781: a stretch with no minutes in it (a change made inside the
      board is filed at the period's last minute) draws nothing and leaves the
@@ -20941,7 +26954,10 @@ function drawSegment(
   /* Round 505: the eleven with their slots, so each man's duty rides on his
      slot and a sub into it inherits the job. */
   const pairs = livePairs(state, live).filter(x => !off.has(x.p.id));
-  const xi = men(pairs);
+  // Use goalkeeper event weights only for the rest of the match. Strength
+  // still uses the original player and the keeper fit cost on that slot.
+  const cover = emergencyKeeperId(live);
+  const xi = men(pairs).map(p => p.id === cover ? { ...p, position: 'GK' as const } : p);
   const dutyOf = dutyLookup(pairs);
   const taken = goalMinutesOf(live);
   const maxYellows = half === 1 ? 1 : 2;
@@ -20959,8 +26975,14 @@ function drawSegment(
     segM *= share;
     segO *= share;
   }
-  const nMine = poisson(segM * goalLift);
-  const nOpp = poisson(segO * goalLift);
+  // Reserve a slice of open play for the actual marking duels, only with a named opposition.
+  const marking = live.markingPlan && tacticsImpl()?.usesMarking(live);
+  if (marking) {
+    segM *= 0.95;
+    segO *= 0.86;
+  }
+  const nMine = recorded?.[0] ?? poisson(segM * goalLift);
+  const nOpp = recorded?.[1] ?? poisson(segO * goalLift);
   const period = periodEnding(live, to);
   const roll = period ? ri(0, BOARD[period].roll) : 0;
   const hi = period ? to + boardOf(period, stoppagesIn(live, BOARD[period].from, to) + nMine + nOpp, roll) : to;
@@ -20987,8 +27009,8 @@ function drawSegment(
   let oppGoals: ScorerLine[];
   let oppCards: CardLine[] = [];
   if (!oppStart) {
-    oppGoals = generateOppScorers(fx.opponent, nOpp, 0, yearsOn(state), state.eraId, taken, [from + 1, hi], mySquadNames(state), board, state);
-    live.oppSubs = drawOppSubs(live, from, to, [], matchRuleOf(state));
+    oppGoals = generateOppScorers(fx.opponent, nOpp, 0, yearsOn(state), state.eraId, taken, [from + 1, hi], opponentExclusions(state, fx), board, state);
+    live.oppSubs = drawOppSubs(live, from, to, [], matchRuleOf(state, live));
   } else {
     /* Their goals' MINUTES first (the other dugout reads the score as it
        stands), then their bookings off whoever is on their pitch at each
@@ -21001,7 +27023,7 @@ function drawSegment(
     oppCards = drawSegmentOppCards(m => oppAt(live, m) ?? [], from, to, maxYellows, bookedMapOf(prior, c => c.name), dismissedOf(prior, c => c.name), hi);
     if (half === 1) live.h1OppCards = [...(live.h1OppCards ?? []), ...oppCards];
     else live.h2OppCards = [...(live.h2OppCards ?? []), ...oppCards];
-    live.oppSubs = drawOppSubs(live, from, to, oppGoalMinutes, matchRuleOf(state));
+    live.oppSubs = drawOppSubs(live, from, to, oppGoalMinutes, matchRuleOf(state, live));
     oppGoals = oppGoalMinutes.map(minute => {
       const there = oppAt(live, minute) ?? oppStart;
       const on = there.filter(p => p.p !== 'GK');
@@ -21081,10 +27103,12 @@ function drawSegment(
   }
   if (live.cornerRoutine && isCornerRoutine(live.cornerRoutine)) {
     const routine = live.cornerRoutine;
-    const takenBy = state.setPieces?.[routine.flag === 'left' ? 'cornersLeft' : 'cornersRight'];
+    const takenBy = assignedOnPitch(state.setPieces, routine.flag === 'left' ? 'cornersLeft' : 'cornersRight', mineAt(from + 1))?.id ?? null;
     const built = resolveCornerDeliveries(routine, takenBy, play, [...(live.h1Play ?? []), ...(live.h2Play ?? [])], mineAt,
-      worldYear(state) + '/' + state.clubName + '/' + live.week + '/' + live.opponent + '/' + half, reviewKinds.includes('goal'));
+      worldYear(state) + '/' + state.clubName + '/' + live.week + '/' + live.opponent + '/' + half, reviewKinds.includes('goal'), m => oppAt(live, m) ?? []);
     play.push(...built.plays);
+    oppGoals.push(...built.counters);
+    if (half === 1) live.h1Opp!.push(...built.counters); else live.h2Opp!.push(...built.counters);
     me.goals.push(...built.goals);
     if (half === 1) live.h1My!.push(...built.goals); else live.h2My!.push(...built.goals);
   }
@@ -21119,6 +27143,19 @@ function drawSegment(
       else { live.h2My!.push(...built.mine); live.h2Opp!.push(...built.theirs); }
     }
   }
+  if (marking) {
+    const positioned = positionFlankPairs(pairs, live.formationIndex ?? state.formationIndex, live.mentality,
+      live.onPitch, live.positionRules === 1 ? live.customShape : undefined);
+    const built = tacticsImpl()?.marking({ live, from, to, pairs: positioned, play, mineAt, theirsAt: m => oppAt(live, m),
+      oppStrength: oppStrengthVsMe(state, fx.opponent), reviewGoals: reviewKinds.includes('goal'), reviewKey });
+    if (built) {
+      play.push(...built.play);
+      me.goals.push(...built.mine);
+      oppGoals.push(...built.theirs);
+      if (half === 1) { live.h1My!.push(...built.mine); live.h1Opp!.push(...built.theirs); }
+      else { live.h2My!.push(...built.mine); live.h2Opp!.push(...built.theirs); }
+    }
+  }
   if (isDefensiveCorner(live.defensiveCorner)) {
     const stops = [...me.cards, ...me.injuries, ...oppCards, ...(live.subs ?? []), ...(live.oppSubs ?? [])].map(s => s.minute);
     const key = [worldYear(state), state.clubName, live.week, live.opponent, live.et ? 'et' : half, 'defensive-corner'].join('/');
@@ -21129,6 +27166,7 @@ function drawSegment(
     if (half === 1) { live.h1My!.push(...made.mine); live.h1Opp!.push(...made.theirs); }
     else { live.h2My!.push(...made.mine); live.h2Opp!.push(...made.theirs); }
   }
+  markLongAttempts(state.setPieces, play, mineAt);
   if (half === 1) live.h1Play = [...(live.h1Play ?? []), ...play];
   else live.h2Play = [...(live.h2Play ?? []), ...play];
   /* Round 781: everything drawn past the period's last minute is in its
@@ -21153,12 +27191,15 @@ function drawSegment(
      re-label and no draw, so everything above read the stream it always read. */
   tagOwnGoals(state, live, fx, half, me.goals, oppGoals);
   const ucl = fx.competition === 'uclGroup' || fx.competition === 'uclKo';
-  const historicCup = state.eraId === 'era2005' && ucl;
+  const visitors = ucl && usesVisitorSheets(state) && EUROPEAN_STARTERS_2019.has(fx.opponent);
+  const historicCup = ucl && (state.eraId === 'era2005' || visitors);
   const thunCup = state.eraId === DEFAULT_ERA_ID && fx.opponent === 'Thun' && (ucl || fx.competition === 'uel' || fx.competition === 'cup');
   if (!oppStart && oppGoals.length && (historicCup || thunCup)) {
     const excludes = mySquadNames(state);
     const roster = oppRosterFor(state, fx.opponent, excludes);
-    const historic = historicCup && !roster.length ? historicCupScorerPool(state, fx.opponent, excludes) : undefined;
+    const stage = fx.competition === 'uclKo' ? 'knockout' : state.uclGroup?.matchday ?? state.worldComps?.ucl?.scorers?.nights ?? -1;
+    const historic = visitors && !roster.length ? visitorPool(state, fx.opponent, stage, visitorBlocks(state, excludes))
+      : historicCup && !roster.length ? historicCupScorerPool(state, fx.opponent, excludes) : undefined;
     const opening = thunCup ? modernOpeningCupScorers(state, fx.opponent, roster, excludes) : undefined;
     if (!historic && !opening?.length) return;
     const strength = strengthOf(state, fx.opponent);
@@ -21189,7 +27230,7 @@ function drawSegment(
  * and a fast forward ask for it while coaching. The same function draws
  * each half, with any legal changes determining the eleven it reads.
  */
-function drawSecondHalf(state: CareerState, entry: CalendarEntry, live: LiveMatch): void {
+function drawSecondHalf(state: CareerState, entry: CalendarEntry, live: LiveMatch, recorded?: [number, number]): void {
   const call = halftimePlanCall(state, live);
   if (call) {
     live.mentality = call.mentality;
@@ -21211,7 +27252,7 @@ function drawSecondHalf(state: CareerState, entry: CalendarEntry, live: LiveMatc
   live.h2Injuries = [];
   live.h2Play = [];
   live.oppSubs = [];
-  drawSegment(state, live, fx, 2, 45, 90, lamMine, lamOpp);
+  drawSegment(state, live, fx, 2, 45, 90, lamMine, lamOpp, recorded);
   live.possH2 = possessionOf(lamMine, lamOpp, live.possNoise?.[1], possShiftOf(live, 2));
   live.h2Drawn = true;
   delete live.minutePlus;
@@ -21238,17 +27279,19 @@ function extraTimeDue(state: CareerState, entry: CalendarEntry, live: LiveMatch)
 
 /** Round 670: tonight is the second leg of a two legged tie, so the tie is read on the aggregate. */
 function secondLegTonight(state: CareerState, entry: CalendarEntry): boolean {
+  if (entry.type === 'cup') return entry.cupLeg === 2;
   if (entry.type === 'uclNight' || entry.type === 'uel') return uelLegTonight(state, entry) === 2;
-  if (entry.type === 'promotion') return entry.round === 2;
-  return !!entry.uclRound && entry.uclLeg === 2 && uclLegsFor(state.eraId, entry.uclRound) === 2;
+  if (entry.type === 'promotion') return state.spanishPlayoffs ? spanishLeg(entry.round) === 2 : entry.round === 2 && !englishBracket(state)?.national;
+  return !!entry.uclRound && entry.uclLeg === 2 && seasonUclLegs(state, entry.uclRound) === 2;
 }
 
 /** Shares the rules used at settlement, including first legs and continental league phases. */
 function shootoutFormat(state: CareerState, entry: CalendarEntry, fx: MyFixture): 'first' | 'aggregate' | 'single' | null {
   if (secondLegTonight(state, entry)) return 'aggregate';
-  if ((fx.competition === 'uclKo' && entry.uclRound && entry.uclLeg === 1 && uclLegsFor(state.eraId, entry.uclRound) === 2)
+  if (entry.type === 'cup' && entry.cupLeg === 1) return 'first';
+  if ((fx.competition === 'uclKo' && entry.uclRound && entry.uclLeg === 1 && seasonUclLegs(state, entry.uclRound) === 2)
     || ((fx.competition === 'uel' || entry.type === 'uclNight') && uelLegTonight(state, entry) === 1)
-    || (entry.type === 'promotion' && entry.round === 1)) return 'first';
+    || (entry.type === 'promotion' && (state.spanishPlayoffs ? spanishLeg(entry.round) === 1 : entry.round === 1))) return 'first';
   if (fx.competition === 'cup' || fx.competition === 'uclKo' || fx.competition === 'oneOff' || fx.competition === 'promotion'
     || (fx.competition === 'uel' && playsExtraTime(state, entry))) return 'single';
   return null;
@@ -21256,7 +27299,7 @@ function shootoutFormat(state: CareerState, entry: CalendarEntry, fx: MyFixture)
 
 export function livePenaltyEligible(career: CareerState): boolean {
   const live = career.live, entry = live && career.calendar[live.week], fx = entry && fixtureFor(career, entry);
-  if (!fx || !entry) return false;
+  if (!fx || !entry || (entry.type === 'promotion' && career.spanishPlayoffs)) return false;
   const format = shootoutFormat(career, entry, fx);
   return format === 'single' || format === 'aggregate';
 }
@@ -21264,7 +27307,8 @@ export function livePenaltyEligible(career: CareerState): boolean {
 function livePenaltyTie(career: CareerState, live: LiveMatch): string | null {
   if (career.week !== live.week || !live.h2Drawn || !livePositionsValid(live)) return null;
   const entry = career.calendar[live.week], fx = entry && fixtureFor(career, entry);
-  if (!fx || fx.opponent !== live.opponent || extraTimeDue(career, entry, live)) return null;
+  if (!fx || fx.opponent !== live.opponent || extraTimeDue(career, entry, live)
+    || (entry.type === 'promotion' && career.spanishPlayoffs)) return null;
   const format = shootoutFormat(career, entry, fx);
   const myGoals = live.myGoals + (live.h2My ?? []).length, oppGoals = live.oppGoals + (live.h2Opp ?? []).length;
   const due = format === 'aggregate' ? secondLegOutcomeTonight(career, entry, myGoals, oppGoals).out.winner === null
@@ -21277,7 +27321,7 @@ export function startLivePenaltyCalls(career: CareerState): CareerState | null {
   if (!live?.callPenalties || live.penaltyCalls || fitnessBenchTrigger(career) || lateEqualizerTrigger(career)) return null;
   const fixture = livePenaltyTie(career, live);
   if (!fixture) return null;
-  const penaltyCalls = { fixture, draw: Math.floor(Math.random() * 0x100000000), picks: [] };
+  const penaltyCalls = { fixture, draw: Math.floor(Math.random() * 0x100000000), picks: [], equalNumbers: true as const };
   const next = { ...career, live: { ...live, minute: live.et?.to ?? 90, penaltyCalls } };
   return livePenaltyProgress(next, next.live) ? next : null;
 }
@@ -21298,7 +27342,15 @@ export function livePenaltyProgress(career: CareerState, live = career.live) {
     ...(designated ? [designated.id] : []),
     ...players.filter(p => p.id !== keeper?.id).sort((a, b) => b.rating - a.rating).map(p => p.id),
   ];
-  const order = shootoutTakerOrder(coach, players.map(p => p.id), keeper?.id ?? null);
+  const strength = oppStrengthVsMe(career, live.opponent);
+  const onPitch = oppAt(live, live.et?.to ?? 90);
+  const opponents = onPitch?.length ? onPitch : shootoutRosterSide(oppRosterFor(career, live.opponent), strength);
+  const { theirs } = shootoutSides(career, coach, finished, opponents, strength, live);
+  const all = shootoutTakerOrder(coach, players.map(p => p.id), keeper?.id ?? null);
+  const order = matchTakerNumbers(all, keeper?.id ?? null, theirs.takers.length, live);
+  const reduced = run.equalNumbers && all.length !== (opponents.length || SHOOTOUT_MAX_ORDER)
+    ? { count: order.length, omitted: players.filter(p => !order.includes(p.id)).map(p => p.name) }
+    : null;
   const byId = new Map(players.map(p => [p.id, p]));
   let available = [...order];
   const takers: ShootoutSide['takers'] = [];
@@ -21313,18 +27365,14 @@ export function livePenaltyProgress(career: CareerState, live = career.live) {
     const p = byId.get(id)!;
     takers.push({ name: p.name, rating: p.rating, ...(p.generated ? { gen: true } : {}) });
   }
-  const strength = oppStrengthVsMe(career, live.opponent);
-  const onPitch = oppAt(live, live.et?.to ?? 90);
-  const opponents = onPitch?.length ? onPitch : shootoutRosterSide(oppRosterFor(career, live.opponent), strength);
-  const { theirs } = shootoutSides(career, [], finished, opponents, strength);
   const random = keyedRng('cm-live-penalties/' + run.draw);
-  const full = runShootout({ mine: { takers, keeperRating: keeper?.rating ?? null }, theirs, myFirst: random() < 0.5 }, random);
+  const full = runShootout({ mine: { takers, keeperRating: shootoutKeeperRating(career, live, keeper) }, theirs, myFirst: random() < 0.5 }, random);
   if (run.picks.length > full.kicks.filter(k => k.side === 'me').length) return null;
   let called = 0;
   const next = full.kicks.findIndex(k => k.side === 'me' && called++ === run.picks.length);
   const kicks = next < 0 ? full.kicks : full.kicks.slice(0, next);
   const last = kicks.at(-1);
-  return { full, kicks, done: next < 0, keeperRating: theirs.keeperRating, options: options.map(id => byId.get(id)!),
+  return { full, kicks, reduced, done: next < 0, keeperRating: theirs.keeperRating, options: options.map(id => byId.get(id)!),
     mine: next < 0 ? full.mine : last?.mine ?? 0, theirs: next < 0 ? full.theirs : last?.theirs ?? 0 };
 }
 
@@ -21385,7 +27433,8 @@ function levelAt90Words(state: CareerState, entry: CalendarEntry, live: LiveMatc
   const { iAmHome, out } = secondLegOutcomeTonight(state, entry, mine, opp);
   const aggMine = iAmHome ? out.homeAgg : out.awayAgg;
   const aggTheirs = iAmHome ? out.awayAgg : out.homeAgg;
-  return `Level ${aggMine}-${aggTheirs} on aggregate${uclAwayGoalsApply(state.eraId) ? ' and on away goals' : ''}`;
+  const awayGoals = entry.type === 'cup' ? coppaAwayGoals(state) : europeanAwayGoalsApply(state);
+  return `Level ${aggMine}-${aggTheirs} on aggregate${awayGoals ? ' and on away goals' : ''}`;
 }
 
 /** Round 670 polish: the viewer's extra time banner line, read off the save it is handed. */
@@ -21463,7 +27512,7 @@ function ensureFirstHalf(state: CareerState, entry: CalendarEntry, live: LiveMat
     for (const l of live.h1My) taken.add(l.minute);
   }
   if (!live.h1Opp || live.h1Opp.length !== live.oppGoals) {
-    live.h1Opp = generateOppScorers(fx.opponent, live.oppGoals, live.oppGoals, yearsOn(state), state.eraId, taken, undefined, mySquadNames(state), undefined, state);
+    live.h1Opp = generateOppScorers(fx.opponent, live.oppGoals, live.oppGoals, yearsOn(state), state.eraId, taken, undefined, opponentExclusions(state, fx), undefined, state);
     markOppSetPieceGoals(live.h1Opp);
   }
   if (!live.h1Play) {
@@ -21489,6 +27538,7 @@ function ensureFirstHalf(state: CareerState, entry: CalendarEntry, live: LiveMat
       setPieces: state.setPieces ?? null,
       myDuty: dutyOf,
     });
+    markLongAttempts(state.setPieces, live.h1Play, m => started.filter(p => (exits.get(p.id) ?? Infinity) > m));
     live.possH1 = possessionOf(live.lamMine, live.lamOpp, undefined, possShiftOf(live, 1));
   }
 }
@@ -21543,7 +27593,7 @@ function recutSecondHalf(state: CareerState, entry: CalendarEntry, live: LiveMat
   const xi = livePairs(state, live).filter(x => !off.has(x.p.id));
   const scoreMine = live.myGoals + live.h2My.length;
   const scoreOpp = live.oppGoals + live.h2Opp.length;
-  const { lamMine, lamOpp } = secondHalfLambdas(state, fx, live, xi, scoreMine, scoreOpp);
+  const { lamMine, lamOpp } = closingRates(live, { minute }, secondHalfLambdas(state, fx, live, xi, scoreMine, scoreOpp));
   const share = (end - minute) / 45;
   live.h2Segs = recutSegments(live.h2Segs, { from: 45, to: 90, lamMine: live.lam2Mine ?? lamMine, lamOpp: live.lam2Opp ?? lamOpp }, minute, end, lamMine, lamOpp);
   ({ lamMine: live.lam2Mine, lamOpp: live.lam2Opp } = effectiveLambdas(live.h2Segs));
@@ -21597,7 +27647,8 @@ function recutBoard(state: CareerState, entry: CalendarEntry, live: LiveMatch, p
   const xi = livePairs(state, live).filter(x => !off.has(x.p.id));
   const first = period === 'h1' ? firstHalfLambdas(state, fx, xi, live.mentality, liveInstructions(live), livePositionSnapshot(live), live.oppStyle, live.premierLeagueScoring, live.rivalLineupDelta) : null;
   const { lamMine, lamOpp } = first
-    ?? secondHalfLambdas(state, fx, live, xi, live.myGoals + (live.h2My ?? []).length, live.oppGoals + (live.h2Opp ?? []).length);
+    ?? closingRates(live, { minute: to, plus: p },
+      secondHalfLambdas(state, fx, live, xi, live.myGoals + (live.h2My ?? []).length, live.oppGoals + (live.h2Opp ?? []).length));
   /* A minute of the board counts `weight` times an ordinary one (see BOARD). */
   const w = BOARD[period].weight;
   const share = ((board - p) / 45) * (len * w / (len + w * board));
@@ -21634,6 +27685,7 @@ export interface LiveFeedEvent {
   flank?: 'left' | 'right';
   penalty?: boolean;
   freeKick?: boolean;
+  longFreeKick?: boolean;
   /** Round 1146, goals only: an own goal. `text` is the man who put it in,
    *  who plays for the OTHER side; `side` is the side that got the goal. */
   og?: boolean;
@@ -21722,12 +27774,13 @@ function weekRecoveryOf(state: CareerState, intensity = (state.training ?? DEFAU
 /** Unplayed extra nights skip their whole tick, so carry their days to the next tick that actually runs. */
 function nextFitnessEntry(state: CareerState, week: number): number {
   let next = week + 1;
-  while (next < state.calendar.length && (state.calendar[next].night || state.calendar[next].type === 'promotion')
-    && !entryInvolvesMe(state, state.calendar[next])) next++;
+  while (next < state.calendar.length && (state.calendar[next].coppaDate || state.calendar[next].marketClose ||
+    ((state.calendar[next].night || state.calendar[next].type === 'promotion') && !entryInvolvesMe(state, state.calendar[next])))) next++;
   return next;
 }
 
 function fitnessDaysAfter(state: CareerState, week: number): number {
+  if (weeklyGroupReplay) return 7;
   const dates = entryDatesOf(state);
   const next = nextFitnessEntry(state, week);
   return dates[week] && dates[next] ? Math.max(0, daysBetween(dates[week], dates[next])) : 7;
@@ -21747,6 +27800,7 @@ function recoveryGapAfter(state: CareerState, fromWeek: number, preview = false,
   if (!current || !start) return null;
   for (let nextWeek = fromWeek + 1; nextWeek < state.calendar.length; nextWeek++) {
     const entry = state.calendar[nextWeek];
+    if (entry.marketClose || entry.coppaDate) continue;
     if (entry.type === 'window') return null;
     const fixture = fixtureFor(state, entry);
     if (fixture) {
@@ -21820,11 +27874,11 @@ function fitnessAfterCost(fitness: number, cost: number, recoveryMod: number, fl
 
 type FitnessBenchRelief = { playerId: string; share: number; receipt: FitnessBenchReceipt };
 
-function fitnessAfterWeek(fitness: number, played: boolean, recoveryMod: number, flat: number, days: number, relief?: FitnessBenchRelief): number {
+function fitnessAfterWeek(fitness: number, played: boolean, recoveryMod: number, flat: number, days: number, relief?: FitnessBenchRelief, ready = false): number {
   const cost = played ? MATCH_FITNESS_COST + ri(0, MATCH_FITNESS_SPREAD) : 0;
   const charged = relief && played ? Math.round(cost * relief.share) : cost;
   if (relief && played) relief.receipt.chargeSaving = cost - charged;
-  return fitnessAfterCost(fitness, charged, recoveryMod, flat, days);
+  return fitnessAfterCost(fitness, ready && played ? Math.max(0, charged - WARMUP_SAVING) : charged, recoveryMod, flat, days);
 }
 
 /** Club fitness through the next known fixture, before external effects such as international duty. */
@@ -21892,7 +27946,10 @@ const CORNER_FITNESS_COST = 3;
 export function isCornerRoutine(value: unknown): value is CornerRoutine {
   if (!value || typeof value !== 'object') return false;
   const r = value as Partial<CornerRoutine>;
-  return Object.keys(r).length === 4 && (r.flag === 'left' || r.flag === 'right') && (r.kind === 'far-post' || r.kind === 'short')
+  const hasCover = Object.prototype.hasOwnProperty.call(r, 'keepBack');
+  return Object.keys(r).length === (hasCover ? 5 : 4)
+    && (!hasCover || r.keepBack === 0 || r.keepBack === 1 || r.keepBack === 2)
+    && (r.flag === 'left' || r.flag === 'right') && (r.kind === 'far-post' || r.kind === 'near-post' || r.kind === 'short')
     && typeof r.takerId === 'string' && r.takerId.length > 0 && typeof r.targetId === 'string' && r.targetId.length > 0 && r.takerId !== r.targetId;
 }
 
@@ -21914,9 +27971,8 @@ function ownsCornerTraining(career: CareerState, t: CornerTraining) {
 
 function cornerPlayers(career: CareerState, flag: CornerRoutine['flag'], xi: CMPlayer[]) {
   const eligible = xi.filter(p => p.position !== 'GK' && isAvailable(p));
-  const assigned = career.setPieces?.[flag === 'left' ? 'cornersLeft' : 'cornersRight'];
-  const taker = eligible.find(p => p.id === assigned) ?? null;
-  return { taker, targets: eligible.filter(p => p.id !== assigned) };
+  const taker = assignedOnPitch(career.setPieces, flag === 'left' ? 'cornersLeft' : 'cornersRight', eligible);
+  return { taker, targets: eligible.filter(p => p.id !== taker?.id) };
 }
 
 function cornerPairReady(career: CareerState, order: CornerRoutine, xi: CMPlayer[]) {
@@ -21954,17 +28010,18 @@ export function cancelCornerRoutine(career: CareerState): CareerState | null {
  * facilities, no books (a night is no wage week), no severance count. Without the recovery a club with a night
  * between two Saturdays would carry the night's cost into the weekend (Round 95's fatigue collapse).
  */
-function nightSquadTick(state: CareerState, playedIds: Set<string>, relief?: FitnessBenchRelief, shortTurnaround = false): void {
+function nightSquadTick(state: CareerState, playedIds: Set<string>, relief?: FitnessBenchRelief, shortTurnaround = false, warmed?: Set<string>): void {
   const { recoveryMod, flat } = weekRecoveryOf(state, shortTurnaround ? 'light' : undefined);
   const days = fitnessDaysAfter(state, state.week);
   recoverOutgoingLoans(state, days);
   state.squad = state.squad.map(p => ({ ...p, fitness: fitnessAfterWeek(p.fitness, playedIds.has(p.id), recoveryMod, flat, days,
-    p.id === relief?.playerId ? relief : undefined) }));
+    p.id === relief?.playerId ? relief : undefined, warmed?.has(p.id)) }));
 }
 
 function tickWeek(
-  state: CareerState, playedIds: Set<string> | null, settledWeek = state.week, relief?: FitnessBenchRelief, shortTurnaround = false,
+  state: CareerState, playedIds: Set<string> | null, settledWeek = state.week, relief?: FitnessBenchRelief, shortTurnaround = false, warmed?: Set<string>,
 ): void {
+  backgroundCoppaLeg(state, settledWeek);
   const corner = state.cornerTraining && readCornerTraining(state.cornerTraining);
   const rehearsing = corner && ownsCornerTraining(state, corner) && corner.readyWeek === undefined
     && settledWeek >= corner.bookedWeek && cornerPairReady(state, corner.order, state.squad);
@@ -22008,7 +28065,7 @@ function tickWeek(
     const intensity = hasOrder ? individualIntensity : teamIntensity;
     if (state.returnToPlay?.active?.playerId === p.id) noteReturnTraining(state,p,settledWeek,intensity);
     const fitness = fitnessAfterWeek(p.fitness, played, hasOrder ? individual.recoveryMod : recoveryMod, hasOrder ? individual.flat : flat, days,
-      p.id === relief?.playerId ? relief : undefined);
+      p.id === relief?.playerId ? relief : undefined, warmed?.has(p.id));
     let injuryWeeks = hasDatedInjury(p) ? p.injuryWeeks : Math.max(0, p.injuryWeeks - 1);
     if (intensity === 'double' && injuryWeeks === 0) {
       const random = teamIntensity === 'double' ? Math.random
@@ -22085,7 +28142,7 @@ function tickWeek(
   /* Round 471: an approach on the staff desk runs down, or a rival comes in
      for one of yours. Hashed, so it adds no draw to the week's stream. */
   tickStaff(state);
-  tickScouting(state);
+  tickScouting(state, settledWeek);
 }
 
 /** Round 157: roll a simulated result into both clubs' last-5 form. Called
@@ -22145,7 +28202,8 @@ export function fixtureFor(state: CareerState, entry: CalendarEntry): MyFixture 
     const home = mine[0] === state.clubName;
     return {
       competition: 'league',
-      compLabel: `${careerLeagueOf(state).name} · Round ${entry.round + 1}`,
+      compLabel: `${careerLeagueOf(state).name} · Round ${frenchDraw(state)?.weeks[entry.round]
+        ?.find(item => item.home === state.clubName || item.away === state.clubName)?.sourceRound ?? entry.round + 1}`,
       opponent: home ? mine[1] : mine[0],
       home,
     };
@@ -22153,18 +28211,34 @@ export function fixtureFor(state: CareerState, entry: CalendarEntry): MyFixture 
   if (entry.type === 'cup' && entry.cupRound) {
     const opponent = state.cupDraw[entry.cupRound];
     if (!opponent) return null;
+    const league = careerLeagueOf(state);
+    const fa = faCupExtraTime(state);
+    const german = state.historicalGermanPyramid === 1 && state.leagueOverrides?.['zweite' + state.startYear]
+      && (league.id === 'bundesliga' + state.startYear || league.id === 'zweite' + state.startYear);
+    const coppa = coppaExtraTime(state, entry.cupRound, CUP_LABELS[entry.cupRound]);
+    const tie = fa || german || coppa || laterCoppaYear(state) !== undefined || entry.cupLeg ? state.cupBracket?.find(t => t.mine && t.round === entry.cupRound) : undefined;
+    // The FA assigns both semi-finals and the final. Earlier rounds are at
+    // the first named club's ground, including after a change of jobs.
+    const neutral = !entry.cupLeg && (entry.cupRound === 'F' || (fa && entry.cupRound === 'SF'));
+    // A match already kicked off under older rules keeps its saved ground.
+    const live = (fa || tie) && state.live && state.calendar[state.live.week]?.cupRound === entry.cupRound
+      && state.calendar[state.live.week]?.cupLeg === entry.cupLeg
+      && state.live.opponent === opponent ? state.live : undefined;
     return {
       competition: 'cup',
-      compLabel: `${careerLeagueOf(state).cupName} · ${CUP_LABELS[entry.cupRound]}`,
+      compLabel: `${league.cupName} · ${CUP_LABELS[entry.cupRound]}${cupLegLabel(entry.cupLeg)}`,
       opponent,
-      home: cupVenue(entry.cupRound),
+      home: live ? live.home : neutral ? null : tie ? (entry.cupLeg === 2 ? tie.away : tie.home) === state.clubName : cupVenue(entry.cupRound),
+      ...(playsExtraTime(state, entry) ? { extraTime: true } : {}),
     };
   }
   if (entry.type === 'uclGroup' && state.uclGroup) {
     const idx = entry.round % 3;
-    const opponent = state.uclGroup.opponents[idx];
+    const order = state.uclGroup.inherited?.order;
+    const pair = order && groupFixtures(order, entry.round).find(sides => sides.includes(state.clubName));
+    const opponent = pair ? pair.find(c => c !== state.clubName) : state.uclGroup.opponents[idx];
     if (!opponent) return null;
-    const home = entry.round < 3 ? idx !== 1 : idx === 1;
+    const home = pair ? pair[0] === state.clubName : entry.round < 3 ? idx !== 1 : idx === 1;
     return {
       competition: 'uclGroup',
       compLabel: `Champions League · Group MD${entry.round + 1}`,
@@ -22184,18 +28258,19 @@ export function fixtureFor(state: CareerState, entry: CalendarEntry): MyFixture 
     /* Round 507: a legacy week carries no uclLeg and IS the whole tie, so it
        must not be read as leg one of two. Every reader of uclLeg keys off the
        field being present, not off what the era's format would say. */
-    const twoLegs = uclLegsFor(state.eraId, entry.uclRound) === 2 && !!entry.uclLeg;
+    const twoLegs = seasonUclLegs(state, entry.uclRound) === 2 && !!entry.uclLeg;
     const tie = (twoLegs || entry.uclRound === 'R16')
       ? state.uclBracket?.find(t => t.round === entry.uclRound && t.mine)
       : undefined;
     const leg = entry.uclLeg ?? 1;
-    const atHome = tie
+    const lisbon = lisbonNight(state, entry.uclRound);
+    const atHome = lisbon ? null : tie
       ? (leg === 2 ? tie.away === state.clubName : tie.home === state.clubName)
       : uclKoVenue(entry.uclRound);
     const legLabel = twoLegs && entry.uclLeg ? ` · ${leg === 1 ? 'first leg' : 'second leg'}` : '';
     return {
       competition: 'uclKo',
-      compLabel: `Champions League · ${UCL_LABELS[entry.uclRound]}${legLabel}`,
+      compLabel: `Champions League · ${UCL_LABELS[entry.uclRound]}${lisbon ? ' · Lisbon' : legLabel}`,
       opponent,
       home: atHome,
       ...(playsExtraTime(state, entry) ? { extraTime: true } : {}),
@@ -22208,7 +28283,7 @@ export function fixtureFor(state: CareerState, entry: CalendarEntry): MyFixture 
     return {
       competition: 'promotion', compLabel: promotionEntryLabel(state, entry.round),
       opponent: mineHome ? tie.away : tie.home,
-      home: entry.round === 3 ? null : entry.round === 2 ? !mineHome : mineHome,
+      home: entry.round === 3 ? null : secondLegTonight(state, entry) ? !mineHome : mineHome,
       ...(playsExtraTime(state, entry) ? { extraTime: true } : {}),
     };
   }
@@ -22338,6 +28413,7 @@ function buildMatchDetail(args: {
   /* Round 714: a goal row says when it came from the spot or a free kick, off its own scorer line. */
   const setPiece = (sc: ScorerLine): Partial<TimelineEvent> => ({
     ...(sc.penalty ? { penalty: true } : {}), ...(sc.freeKick ? { freeKick: true } : {}),
+    ...(sc.longFreeKick ? { longFreeKick: true } : {}),
     /* Round 1146: an own goal row says so, off its own scorer line. */
     ...(sc.og ? { og: true } : {}), ...plusOf(sc),
   });
@@ -22354,7 +28430,8 @@ function buildMatchDetail(args: {
     if (e.kind === 'shot') {
       if (e.penalty) timeline.push({ minute: e.minute, side: e.side, kind: 'penalty', text: e.who, ...plusOf(e) });
       if (e.goal) continue;
-      timeline.push({ minute: e.minute, side: e.side, kind: e.on ? 'save' : 'shot', text: e.who, ...(e.penalty ? { penalty: true } : {}), ...plusOf(e) });
+      timeline.push({ minute: e.minute, side: e.side, kind: e.on ? 'save' : 'shot', text: e.who, ...(e.penalty ? { penalty: true } : {}),
+        ...(e.longFreeKick ? { freeKick: true, longFreeKick: true } : {}), ...plusOf(e) });
     } else if (e.kind === 'var' && e.review) {
       timeline.push({ minute: e.minute, side: e.side, kind: 'var', text: e.who, review: e.review, ...plusOf(e) });
     } else if (e.kind === 'corner') {
@@ -22614,13 +28691,60 @@ export function haulLine(name: string, count: number): string | null {
   return count === 3 ? `⚽ ${name} bagged a hat-trick!` : `⚽ ${name} scored ${HAUL_WORDS[count] ?? count}!`;
 }
 
+/** Settle the club's own offers once, including on a deadline crossed during a handover. */
+export function settleTransferDeadline(state: CareerState) {
+  if (!state.transferWindow) return;
+  state.windowWeeksLeft = 0;
+  /* Round 193: an unanswered met clause executes itself on deadline
+     day, because ignoring the phone was the one way left to dodge a
+     door you signed. acceptBid does the whole job (fee, sell-on cut,
+     XI cleanup, the news) so this path can never drift from a manual
+     accept. The one thing that still stops it is the squad floor
+     (canLeaveSquad), and that collapse makes the news instead. */
+  for (const b of [...(state.incomingBids ?? [])].filter(x => x.clauseMet)) {
+    const sold = acceptBid(state, b.playerId);
+    if (sold) {
+      Object.assign(state, sold);
+      state.aiHeadlines = [
+        `\u{1F4A5} Deadline day: ${b.club} trigger the ${money(b.offer)} release clause in ${b.playerName}'s contract. The deal was done the moment they paid it.`,
+        ...state.aiHeadlines,
+      ].slice(0, 8);
+    } else {
+      const p = (b.relegationExit || state.buyerSquadLimit === 1) && state.squad.find(man => man.id === b.playerId);
+      const refusal = p && (squadDepartureRefusal(state, p, true) ?? incomingBidRegistrationRefusal(state, b, p));
+      state.aiHeadlines = [
+        b.relegationExit ? `${b.playerName}'s relegation exit to ${b.club} fell through on deadline day. ${refusal || 'The offer could not be settled.'}`
+          : refusal ? `${b.playerName}'s move to ${b.club} fell through. ${refusal}`
+          : `\u{23F0} ${b.club} met ${b.playerName}'s release clause, but the move collapsed on deadline day: the squad could not legally spare him.`,
+        ...state.aiHeadlines,
+      ].slice(0, 8);
+    }
+  }
+  if (state.transferWindow === 'summer') lockLoanPurchases(state);
+  closeWindow(state);
+  state.transferWindow = null;
+  delete state.saleApproach;
+  if (state.academy?.familyTrial) delete state.academy.familyTrial;
+  state.negotiation = null;
+  state.incomingBids = [];
+  state.coldNames = [];
+  state.aiHeadlines = [
+    `\u{23F0} Deadline day is done. The window is shut until ${state.calendar.slice(state.week).some(e => e.type === 'window' && !e.marketClose) ? 'January' : 'the summer'}.`,
+    ...state.aiHeadlines,
+  ].slice(0, 8);
+}
+
 /**
  * Plays my match for this entry, mutating state (tables, squad, cups, board)
  * and returning the report. state must already be a private copy.
  */
-function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch): MatchWeekReport {
+function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch, previousResults?: PairLedger[string]): MatchWeekReport {
   const fx = fixtureFor(state, entry)!;
-  const club = clubDefFor(state.clubName);
+  // Use the same definition as the season opening. For example, the modern
+  // Norwich expectation was ninth even when the 2015 board asked for survival.
+  const club = openingBoardClub(state) ?? (state.eraMatchBoard === 1
+    ? eraClubDefFor(state.clubName, state.eraId, state)
+    : clubDefFor(state.clubName));
   /* Round 507: what tonight is, in a two legged tie. A FIRST leg is not a
      knockout match in the sense the shootout code means: a draw is a perfectly
      good first leg result and nobody goes out. Only the second leg settles
@@ -22629,7 +28753,7 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
     ? {
         round: entry.uclRound,
         leg: entry.uclLeg ?? 1,
-        twoLegs: uclLegsFor(state.eraId, entry.uclRound) === 2 && !!entry.uclLeg,
+        twoLegs: seasonUclLegs(state, entry.uclRound) === 2 && !!entry.uclLeg,
       }
     : null;
   const penaltyFormat = shootoutFormat(state, entry, fx);
@@ -22737,7 +28861,12 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
       ...(out.byAwayGoals ? { byAwayGoals: true } : {}),
       ...(first ? { leg1Mine: first.mine, leg1Theirs: first.theirs, leg1Home: first.home } : {}),
     };
-    if (out.winner === null) {
+    if (out.winner === null && entry.type === 'promotion' && state.spanishPlayoffs) {
+      // The higher finisher hosts leg two. iAmHome refers to the FIRST leg.
+      advanced = !iAmHome;
+      decidedBy = 'aet';
+      tieLine.byLeaguePosition = true;
+    } else if (out.winner === null) {
       decidedBy = 'pens';
       /* Round 782: one draw as before, or kick by kick with an order set. */
       const so = settleShootout(state, live, fx, finished, mine, oppS, lastMinute);
@@ -22819,8 +28948,10 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
         name: l.name, minute: l.minute, assist: assistNames[i] ?? undefined,
         ...(l.pressChance ? { pressChance: l.pressChance } : {}),
         ...(l.defensiveCornerChance ? { defensiveCornerChance: l.defensiveCornerChance } : {}),
+        ...(l.markingChance ? { markingChance: l.markingChance } : {}),
         ...(l.phaseChance ? { phaseChance: l.phaseChance } : {}),
-        ...(l.penalty ? { penalty: true } : {}), ...(l.freeKick ? { freeKick: true } : {}), ...plusOf(l),
+        ...(l.penalty ? { penalty: true } : {}), ...(l.freeKick ? { freeKick: true } : {}),
+        ...(l.longFreeKick ? { longFreeKick: true } : {}), ...plusOf(l),
       }));
   const oppScorers: ScorerLine[] = [...(live.h1Opp ?? []), ...(live.h2Opp ?? [])];
   const tally = new Map<string, number>();
@@ -22830,7 +28961,18 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
     if (line) events.push(line);
   });
   /* Round 670: extra time gets a line of its own, before the shootout's. */
-  if (decidedBy === 'aet') events.push(advanced ? '⏱️ Settled in extra time, and you are through.' : '⏱️ Settled in extra time, and you are out.');
+  // Keep the result on the pitch, then apply the EFL's decision to the final.
+  const decision = entry.type === 'promotion' && entry.round === 2 && state.championshipPlayoffs?.southamptonDecision
+    ? state.championshipPlayoffs : undefined;
+  const semi = decision && promotionTieAt(decision, 2, state.clubName);
+  const tieWinner = advanced ? state.clubName : fx.opponent;
+  const reinstated = decision && semi && promotionQualifier(decision, semi, tieWinner) !== tieWinner;
+  if (reinstated) {
+    events.push(middlesbroughDecision);
+  } else if (tieLine?.byLeaguePosition) {
+    events.push(advanced ? 'Level after extra time. Your higher league finish takes you through.'
+      : 'Level after extra time. Your opponent advances on their higher league finish.');
+  } else if (decidedBy === 'aet') events.push(advanced ? '⏱️ Settled in extra time, and you are through.' : '⏱️ Settled in extra time, and you are out.');
   else if (etPlayed) {
     /* Round 670 polish: a second leg is level on the aggregate, not on the night. */
     events.push(tieLine ? `⏱️ Still level ${tieLine.aggMine}-${tieLine.aggTheirs} on aggregate after extra time.` : '⏱️ Still level after extra time.');
@@ -22873,8 +29015,10 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
           rivalTeams.push(team);
         }
         /* My own form entry is written once, below, for every competition. */
-      } else {
-        const { hg, ag, rivals } = settleBackgroundLeagueMatch(state, myLeagueId, entry.round, h, a, scoring, live.rivalSelectionDate);
+      } else if (!datedLeague(state, myLeagueId)) {
+        const score = previousResults?.[h + '|' + a];
+        const { hg, ag, rivals } = score ? { hg: score[0], ag: score[1], rivals: [] }
+          : settleBackgroundLeagueMatch(state, myLeagueId, entry.round, h, a, scoring, live.rivalSelectionDate);
         applyLeagueResult(state, h, a, hg, ag);
         notePair(state, myLeagueId, h, a, hg, ag);
         noteForm(state, h, a, hg, ag);
@@ -22887,8 +29031,11 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
         otherResults.push({ home: h, away: a, hg, ag });
       }
     }
+    if (datedLeague(state, myLeagueId)) {
+      settleDatedFixtures(state, myLeagueId, linkedDate(state, live.week)!, previousResults, otherResults);
+    }
     const pos = leaguePosition(state);
-    confDelta += clamp((club.expectation - pos) * 0.25, -2, 2);
+    confDelta += clamp((seasonExpectation(state, club) - pos) * 0.25, -2, 2);
   }
 
   if (fx.competition === 'uclGroup' && state.uclGroup) {
@@ -22913,7 +29060,9 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
        in a FINAL table, which is exactly the ordering this round exists to
        stop. */
     const rest = group.opponents.filter((_, i) => i !== idx);
-    const others = rest.length === 2 && entry.round >= 3 ? [rest[1], rest[0]] : rest;
+    const inheritedPair = group.inherited && groupFixtures(group.inherited.order, entry.round)
+      .find(sides => !sides.includes(state.clubName));
+    const others = inheritedPair ?? (rest.length === 2 && entry.round >= 3 ? [rest[1], rest[0]] : rest);
     if (others.length === 2) {
       const [hg, ag] = simAiMatch(state, others[0], others[1]);
       applyResult(group.table, others[0], others[1], hg, ag);
@@ -22952,9 +29101,31 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
     const cupR = entry.cupRound ?? 'R16';
     // Round 102: my result goes into the bracket and the rest of the round
     // is played out, so the cup is a tournament you can actually follow.
-    recordMyCupTie(state, cupR, fx.opponent, myGoals, oppGoals, advanced);
-    advanceCupBracket(state, cupR, { live, played: xi, mine: myLines, theirs: oppScorers });
-    if (advanced) {
+    const credits = { live, played: xi, mine: myLines, theirs: oppScorers };
+    if (entry.cupLeg) {
+      const tie = state.cupBracket!.find(t => t.mine && t.round === cupR)!;
+      const firstHost = tie.home === state.clubName;
+      const score = { homeGoals: firstHost ? myGoals : oppGoals, awayGoals: firstHost ? oppGoals : myGoals };
+      if (entry.cupLeg === 1) {
+        tie.legs = 2;
+        tie.leg1 = score;
+        openingCupLeg(state, cupR, credits, undefined, openingDay(state, entry));
+      } else {
+        tie.leg2 = score;
+        const out = uclTieOutcome(tie, coppaAwayGoals(state));
+        tie.homeGoals = out.homeAgg;
+        tie.awayGoals = out.awayAgg;
+        tie.winner = advanced ? state.clubName : fx.opponent;
+        if (out.byAwayGoals) tie.byAwayGoals = true;
+        if (etPlayed) tie.aet = true;
+        if (decidedBy === 'pens') tie.pens = true;
+        if (isCupUpset(state, tie.winner, advanced ? fx.opponent : state.clubName)) tie.upset = true;
+      }
+    } else recordMyCupTie(state, cupR, fx.opponent, myGoals, oppGoals, advanced, etPlayed);
+    if (entry.cupLeg !== 1) advanceCupBracket(state, cupR, credits);
+    if (entry.cupLeg === 1) {
+      events.push(`First leg done. The return is at ${state.cupBracket!.find(t => t.mine && t.round === cupR)!.away}.`);
+    } else if (advanced) {
       const i = CUP_ORDER.indexOf(entry.cupRound!);
       if (entry.cupRound === 'F') {
         state.cupRound = 'won';
@@ -22966,8 +29137,14 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
       } else {
         const next = CUP_ORDER[i + 1];
         state.cupRound = next;
-        state.cupDraw[next] = myCupOpponent(state, next) ?? drawCupOpponent(state);
-        events.push(`🎟️ Into the cup ${CUP_LABELS[next].toLowerCase()}, drawn against ${state.cupDraw[next]}.`);
+        const opponent = myCupOpponent(state, next) ?? ((next === 'QF' || state.italianDates?.knockout) && state.italianDates?.split && state.historicalItalianCalendar
+          ? waitingOpponent(state.cupBracket!, state.clubName, cupR) : drawCupOpponent(state));
+        if (opponent) {
+          state.cupDraw[next] = opponent;
+          events.push(`🎟️ Into the cup ${CUP_LABELS[next].toLowerCase()}, drawn against ${opponent}.`);
+        } else {
+          events.push(`🎟️ Into the ${CUP_LABELS[next].toLowerCase()}! Your opponent still has to play.`);
+        }
         confDelta += 2;
       }
     } else {
@@ -23024,17 +29201,31 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
 
   if (fx.competition === 'promotion') {
     const tie = promotionTieForEntry(state, entry)!;
-    recordPromotionResult(tie, entry.round, state.clubName, myGoals, oppGoals, advanced, etPlayed, decidedBy === 'pens');
-    if (state.frenchPlayoffs) {
+    const leg = state.spanishPlayoffs ? spanishLeg(entry.round) : englishBracket(state)?.national ? 0 : entry.round;
+    recordPromotionResult(tie, leg, state.clubName, myGoals, oppGoals, advanced, etPlayed, decidedBy === 'pens');
+    if (leg === 2 && germanPromotionUsesAwayGoals(state) && uclTieOutcome(tie, true).byAwayGoals) tie.byAwayGoals = true;
+    if (state.spanishPlayoffs) {
+      advanceSpanishPlayoffs(state, entry.round);
+      if (leg === 2 && !advanced) {
+        for (const round of SPANISH_ROUNDS) if (round > entry.round) advanceSpanishPlayoffs(state, round);
+        state.calendar = state.calendar.filter((week, i) => i <= state.week || week.type !== 'promotion');
+        events.push('Your playoff run ends here. The club stays in the Segunda División.');
+      } else if (entry.round === 9) {
+        events.push('You won the playoff final. Your club goes up to La Liga.');
+      } else if (entry.round === 7) {
+        events.push('You are through to the two-legged final for a place in La Liga.');
+      }
+    } else if (frenchRun(state.frenchPlayoffs, state.clubName)) {
       advanceFrenchPlayoffs(state);
       if (!advanced && (entry.round === 4 || entry.round === 5)) {
         state.calendar = state.calendar.filter((week, index) => index <= state.week || week.type !== 'promotion');
       }
       if (entry.round === 2) {
-        const division = advanced ? 'Ligue 1' : 'Ligue 2';
+        const lower = frenchRun(state.frenchPlayoffs, state.clubName) === 'national';
+        const division = lower ? (advanced ? 'Ligue 2' : 'National') : advanced ? 'Ligue 1' : 'Ligue 2';
         events.push(`You ${advanced ? 'won' : 'lost'} the barrage and will play in ${division} next season.`);
       }
-    } else if (state.bundesligaPlayoff) {
+    } else if (state.bundesligaPlayoff && state.bundesligaPlayoff.tie === tie) {
       if (entry.round === 2) {
         const isTop = tie.home === state.clubName;
         events.push(isTop
@@ -23043,11 +29234,18 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
       }
     } else {
       advanceChampionshipPlayoffs(state, entry.round);
+      if (reinstated) {
+        advanced = state.clubName === 'Middlesbrough';
+        if (tieLine) tieLine = { ...tieLine, through: advanced, reinstatement: true };
+      }
       if (!advanced && entry.round !== 1) {
         for (let round = entry.round + 1; round < PLAYOFF_STAGES.length; round++) advanceChampionshipPlayoffs(state, round);
         state.calendar = state.calendar.filter((week, index) => index <= state.week || week.type !== 'promotion');
       }
-      if (entry.round === 3 && advanced) events.push('🏆 You won the Championship playoff final and earned promotion.');
+      if (entry.round === 3 && advanced) {
+        const competition = state.historicalEfl ? careerLeagueOf(state).name : 'Championship';
+        events.push('🏆 You won the ' + competition + ' playoff final and earned promotion.');
+      }
     }
   }
 
@@ -23055,7 +29253,7 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
      come from the slice's own keyed streams), and a won final goes in the cabinet as a minor trophy: no
      confidence bonus, nothing weighed. */
   if (fx.competition === 'oneOff' && entry.night) {
-    const won = completeOneOffNight(state, entry.night, myGoals, oppGoals, etPlayed, shootoutWon, events);
+    const won = completeOneOffNight(state, entry.night, myGoals, oppGoals, etPlayed, shootoutWon, events, shootoutKicks);
     if (won) trophyWon = won;
   }
   /* Round 1593: a Europa League night writes my result into its slice; every other match of the night comes from
@@ -23075,6 +29273,8 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
      moment, so the stats centre's splits can never disagree with the season
      totals. */
   const statBucket = compBucketOf(fx.competition);
+  const startedIds = new Set(live.startXi);
+  const playedMinutes = state.competitionMinutes === 1 ? minutesOnPitch(live, modernFaCupMatch(state, live)) : undefined;
   const bumpComp = (p: CMPlayer, f: (line: CompStatLine) => void): void => {
     const comp = p.comp ?? (p.comp = {});
     const line = comp[statBucket] ?? (comp[statBucket] = { apps: 0, goals: 0, assists: 0, yellows: 0, reds: 0, ratingSum: 0 });
@@ -23084,6 +29284,7 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
      for the report, so the ratings screen and the season stats can never
      disagree about the same afternoon. */
   const ratingLines: PlayerRatingLine[] = [];
+  const formBefore = new Map<string, { line: PlayerRatingLine; before: MatchFormSnapshot; expired?: number }>();
   state.squad = state.squad.map(p => {
     if (!xiIdSet.has(p.id)) return p;
     const g = goalCounts.get(p.id) ?? 0;
@@ -23101,16 +29302,24 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
       goals: g,
       assists: a,
     });
+    if (state.inSeasonRatings) {
+      const recent = recentGrades(p);
+      formBefore.set(p.id, { line: ratingLines[ratingLines.length - 1], before: matchFormSnapshot(p),
+        ...(recent.length === 5 ? { expired: recent[0] } : {}) });
+    }
     const prior = p.comp?.[statBucket] ?? { apps: 0, goals: 0, assists: 0, yellows: 0, reds: 0, ratingSum: 0 };
     return {
       ...p,
       apps: (p.apps ?? 0) + 1,
+      ...(state.inSeasonRatings ? { recentGrades: [...recentGrades(p).slice(-4), Math.round(matchRating * 10)] } : {}),
       ratingSum: Math.round(((p.ratingSum ?? 0) + matchRating) * 10) / 10,
       cleanSheets: (p.cleanSheets ?? 0) + (cleanSheet && defensive ? 1 : 0),
       comp: {
         ...(p.comp ?? {}),
         [statBucket]: {
           ...prior,
+          ...(playedMinutes ? { minutes: nextMinutes(prior, playedMinutes.get(p.id)) } : {}),
+          ...(state.competitionStarts === 1 ? { starts: nextStarts(prior, startedIds.has(p.id)) } : {}),
           apps: prior.apps + 1,
           goals: prior.goals + g,
           assists: prior.assists + a,
@@ -23183,7 +29392,12 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
      men who played one point less, bounded at zero so a loss can never
      turn into a gain, and he himself takes one point for every match he
      plays with it on. Nobody else's number moves. */
-  const captainId = state.setPieces?.captain ?? null;
+  // Keep untouched saves on the original morale calculation. A handover
+  // transfers the single captain bonus, even after several appointments.
+  const finisher = captainOrders(state, live, Infinity, 0).length
+    ? matchCaptainAt(state, live, Infinity) : undefined;
+  if (finisher) events.push(`${finisher.name} finished the match with the armband.`);
+  const captainId = finisher?.id ?? state.setPieces?.captain ?? null;
   const captainPlayed = !!captainId && xiIdSet.has(captainId);
   const shiftFor = (p: CMPlayer): number => {
     let shift = moraleShift;
@@ -23200,12 +29414,40 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
   /* Round 1146: a start is a game and a man who came on gets the share of the
      match he played (windowEntry). A man on the pitch with no line saying when
      he came on is a match from before the list existed, changed at the break. */
-  const startedIds = new Set(live.startXi);
   const cameOnAt = new Map<string, number>();
-  for (const sb of live.subs ?? []) if (sb.onId && !cameOnAt.has(sb.onId)) cameOnAt.set(sb.onId, sb.minute);
-  const windowOf = (id: string): number => (xiIdSet.has(id)
-    ? windowEntry(startedIds.has(id), cameOnAt.get(id) ?? 46, lastMinute)
-    : 0);
+  const cameOffAt = new Map<string, number>();
+  for (const sb of live.subs ?? []) {
+    // An interval change gets only the minutes after the restart. Keep
+    // stoppages during 90+ and changes under older rules on their old clock.
+    const at = !sb.stop && live.et && (sb.minute === 90 || sb.minute === 105)
+      && modernFaCupMatch(state, live) ? sb.minute + 1 : sb.minute;
+    if (sb.onId && !cameOnAt.has(sb.onId)) cameOnAt.set(sb.onId, at);
+    if (sb.offId && !cameOffAt.has(sb.offId)) cameOffAt.set(sb.offId, at);
+  }
+  // A red or injury ends a cameo even if no replacement comes on.
+  // Count the incident minute itself. The replacement, when there is
+  // one, still owns the minute of the restart. Ignore unlinked legacy
+  // events instead of guessing an identity from a display name.
+  const forcedExit = ({ id, minute }: Pick<InjuryLine, 'id' | 'minute'>) => {
+    if (!id) return;
+    const on = cameOnAt.get(id);
+    if (on === undefined || !Number.isSafeInteger(minute) || minute < on || minute > lastMinute) return;
+    cameOffAt.set(id, Math.min(cameOffAt.get(id) ?? lastMinute + 1, minute + 1));
+  };
+  for (const card of cardLines) if (card.kind === 'red') forcedExit(card);
+  for (const injury of live.h1Injuries ?? []) forcedExit(injury);
+  for (const injury of live.h2Injuries ?? []) forcedExit(injury);
+  const windowOf = (id: string): number => {
+    // When a sub is subbed off, the next player owns the restart minute.
+    // Keep a same-minute cameo distinct from a missed match. Starts still count in full.
+    const on = cameOnAt.get(id), off = cameOffAt.get(id);
+    if (on !== undefined && off !== undefined && off >= on && !startedIds.has(id) && xiIdSet.has(id)) {
+      return substituteShare(on, off, lastMinute);
+    }
+    return xiIdSet.has(id)
+      ? windowEntry(startedIds.has(id), cameOnAt.get(id) ?? 46, lastMinute)
+      : 0;
+  };
   state.squad = state.squad.map(p => {
     const lastTen = fitAtKickoff.has(p.id)
       ? [...(p.lastTen ?? []), windowOf(p.id)].slice(-PROMISE_WINDOW)
@@ -23217,7 +29459,7 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
          It only ever softens a NEGATIVE swing, so a manager cannot use it to
          farm morale by over promising, and it is zero at zero points. */
       morale: clamp(p.morale + shiftFor(p) + (() => {
-        const d = promiseMoraleDelta(withWindow, standingOf(p));
+        const d = promiseMoraleDelta(withWindow, standingOf(p), state.roleMorale);
         return d < 0 ? d * (1 - promiseCushion(state)) : d;
       })(), 5, 99),
     };
@@ -23453,8 +29695,21 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
   /* Round 1501: the level. A win counts for less and a defeat for more, after patience and the press,
      so a giant's board still feels a defeat most. The identity on Normal (boardSwing returns its input). */
   confDelta = boardSwing(state, confDelta);
+  // An agreed reply has the same stakes at every difficulty.
+  confDelta += settleCupReply(state, fixtureResult, events);
   confDelta = Math.round(confDelta * 10) / 10;
-  state.boardConfidence = clamp(state.boardConfidence + confDelta, 0, 100);
+  // Keep a single point of confidence for achieving the agreed survival
+  // target. Overspending and a broken press promise remain separate risks.
+  const earnedSurvival = state.survivalReview === 1 && entry.type === 'league' && fx.competition === 'league'
+    && state.boardConfidence + confDelta <= 0 && state.boardConfidence > 0 && boardMaySack(state)
+    && bill <= cap && !state.press?.promised && completedSurvivalTarget(state);
+  if (earnedSurvival) {
+    const retained = Math.min(1, state.boardConfidence);
+    confDelta = Math.round((retained - state.boardConfidence) * 10) / 10;
+    state.boardConfidence = retained;
+  } else {
+    state.boardConfidence = clamp(state.boardConfidence + confDelta, 0, 100);
+  }
   /* Round 1342: No sacking holds the board on its last point in front of the
      check below, which is left exactly as it was, so zero stays the sack and
      the warning under 22 still reads. Draws nothing. */
@@ -23467,6 +29722,8 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
   if (state.boardConfidence <= 0) {
     state.sacked = true;
     events.push('📉 The board has seen enough. You are relieved of your duties.');
+  } else if (earnedSurvival) {
+    events.push("You kept the club up. The board is sticking with you, but it's close.");
   } else if (state.boardConfidence < 22) {
     events.push('📉 The board is running out of patience. Results, now.');
   }
@@ -23560,8 +29817,18 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
     }
   }
   const shortTurnaroundRecovery = openShortTurnaroundRecovery(state, live.week, fx.opponent);
-  if (entry.night) nightSquadTick(state, new Set(xi.map(p => p.id)), fitnessBenchRelief, !!shortTurnaroundRecovery);
-  else tickWeek(state, new Set(xi.map(p => p.id)), state.week, fitnessBenchRelief, !!shortTurnaroundRecovery);
+  const warmed = new Set<string>();
+  for (const sub of live.subs ?? []) {
+    if (!sub.onId || warmed.has(sub.onId) || !readySub(live, sub)) continue;
+    warmed.add(sub.onId);
+    events.push(`${minuteLabel(sub)} ${sub.on} warmed up and saved ${WARMUP_SAVING} fitness points.`);
+  }
+  for (const extra of [false, true]) {
+    const order = clockOrderAt(live, { minute: Infinity }, extra);
+    if (order) events.push(`${minuteLabel(order)} ${CLOCK_PLANS[order.plan].label}. ${CLOCK_PLANS[order.plan].hint}`);
+  }
+  if (entry.night || entry.cupLeg === 1) nightSquadTick(state, new Set(xi.map(p => p.id)), fitnessBenchRelief, !!shortTurnaroundRecovery, warmed);
+  else tickWeek(state, new Set(xi.map(p => p.id)), state.week, fitnessBenchRelief, !!shortTurnaroundRecovery, warmed);
   if (entry.type === 'league') {
     playYouthFixture(state, entry.round, fx.opponent);
     const mentoringResult = recordMentoringMatch(state, entry.round, fx.opponent, live);
@@ -23606,42 +29873,16 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
      the table instead of being wiped every Saturday. When the weeks run out
      the deadline hits: deals die, bids die, grudges are forgotten.
      Round 1510: a night (a super cup) never counts a window week; the calendar's myMatchWeeks skips it too. */
-  if (state.transferWindow !== null && !entry.night) {
-    const left = (state.windowWeeksLeft ?? 1) - 1;
+  if (state.transferWindow && editionHome(state) && entry.cupLeg === 1) {
+    // A first leg uses a calendar date even though it isn't a payroll week.
+    // Keep its deadline in step with the same tie played by the other clubs.
+    state.windowWeeksLeft = italianMarketRemaining(state, state.week + 1);
+  }
+  if (state.transferWindow !== null && !entry.night && entry.cupLeg !== 1) {
+    const left = datedWindows(state) ? italianMarketRemaining(state, state.week + 1) : (state.windowWeeksLeft ?? 1) - 1;
     state.windowWeeksLeft = Math.max(0, left);
     if (left <= 0) {
-      /* Round 193: an unanswered met clause executes itself on deadline
-         day, because ignoring the phone was the one way left to dodge a
-         door you signed. acceptBid does the whole job (fee, sell-on cut,
-         XI cleanup, the news) so this path can never drift from a manual
-         accept. The one thing that still stops it is the squad floor
-         (canLeaveSquad), and that collapse makes the news instead. */
-      for (const b of [...(state.incomingBids ?? [])].filter(x => x.clauseMet)) {
-        const sold = acceptBid(state, b.playerId);
-        if (sold) {
-          Object.assign(state, sold);
-          state.aiHeadlines = [
-            `\u{1F4A5} Deadline day: ${b.club} trigger the ${money(b.offer)} release clause in ${b.playerName}'s contract. The deal was done the moment they paid it.`,
-            ...state.aiHeadlines,
-          ].slice(0, 8);
-        } else {
-          const p = b.relegationExit && state.squad.find(man => man.id === b.playerId);
-          const refusal = p && (squadDepartureRefusal(state, p, true) ?? incomingBidRegistrationRefusal(state, b, p));
-          state.aiHeadlines = [
-            b.relegationExit ? `${b.playerName}'s relegation exit to ${b.club} fell through on deadline day. ${refusal || 'The offer could not be settled.'}`
-              : `\u{23F0} ${b.club} met ${b.playerName}'s release clause, but the move collapsed on deadline day: the squad could not legally spare him.`,
-            ...state.aiHeadlines,
-          ].slice(0, 8);
-        }
-      }
-      state.transferWindow = null;
-      state.negotiation = null;
-      state.incomingBids = [];
-      state.coldNames = [];
-      state.aiHeadlines = [
-        `\u{23F0} Deadline day is done. The window is shut until ${state.calendar.slice(state.week).some(e => e.type === 'window') ? 'January' : 'the summer'}.`,
-        ...state.aiHeadlines,
-      ].slice(0, 8);
+      settleTransferDeadline(state);
     } else {
       // The market keeps moving mid-window: new offers can arrive weekly.
       generateIncomingBids(state, true);
@@ -23652,7 +29893,21 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
   // Round 135: and the room fills up again, once there is something to ask.
   /* Round 1331: about the next match, not the one just played (state.week is still this match's week
      here); a Hot Seat day on the base rules keeps the old read. */
-  maybeAskPress(state, state.matchRules === 'base' ? undefined : live.week + 1);
+  if (state.matchRules === 'base') {
+    maybeAskPress(state);
+  } else {
+    const leagueTitle = entry.type === 'league' && entry.round === (frenchDraw(state) ? frenchWeeks : leagueRounds(state.leagueClubs.length)) - 1
+      && sortedLeagueTable(state)[0]?.club === state.clubName;
+    const cup = fx.competition === 'cup' || fx.competition === 'uclKo' || fx.competition === 'uel'
+      || fx.competition === 'oneOff';
+    maybeAskPress(state, live.week + 1, {
+      competition: fx.compLabel, opponent: fx.opponent, score: fixtureResult.score,
+      trophy: leagueTitle ? careerLeagueOf(state).name : trophyWon ?? undefined, leagueTitle,
+      cup: !cup || !penaltyFormat ? undefined : penaltyFormat === 'first' ? 'first' : advanced ? 'through' : 'out',
+      penalties: decidedBy === 'pens',
+      comeback: h1My < h1Opp && myGoals > oppGoals ? 'won' : h1My > h1Opp && myGoals < oppGoals ? 'lost' : undefined,
+    });
+  }
   // Round 168: and sometimes, when you are flying, the phone rings.
   const approachLine = maybeApproach(state);
   if (approachLine) events.push(approachLine);
@@ -23679,7 +29934,8 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
       return out;
     })();
   // Round 169: the crowd and the venue, like his match app models carry.
-  const crowd = matchAttendance(state, fx);
+  const crowd = fx.competition === 'uclKo' && lisbonNight(state, entry.uclRound)
+    ? { attendance: 0, venue: 'neutral' as const, capacity: null } : matchAttendance(state, fx);
   /* Round 171: a home gate pays the kitty: crowd times the average spend
      per fan, straight into the transfer budget. This is the finance layer
      his CM-8 asked for, and it makes the ticket policy a real decision. */
@@ -23697,6 +29953,17 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
     // Round 467: an away day goes in the books as travel. Nothing leaves the kitty.
     noteAwayTrip(state, fx.competition);
   }
+  // A league review can also move base OVR. Capture both effects at the
+  // end of the match and join on player ID, including for namesakes.
+  if (formBefore.size) {
+    for (const p of state.squad) {
+      const entry = formBefore.get(p.id);
+      if (!entry) continue;
+      const { line, before, expired } = entry;
+      line.formReview = { before, after: matchFormSnapshot(p), grades: [...recentGrades(p)],
+        ...(expired !== undefined ? { expired } : {}) };
+    }
+  }
   const detail = buildMatchDetail({
     halftimePlanCall: live.halftimePlanCall,
     myGoals, oppGoals, lamMine, lamOpp,
@@ -23708,7 +29975,7 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
     attendance: crowd.attendance, capacity: crowd.capacity, venue: crowd.venue,
     // Round 178: same era-aware source their scorers came from. Round 742:
     // minus the men in my squad, like every other read of their roster.
-    oppRoster: oppRosterFor(state, fx.opponent),
+    oppRoster: fixtureOpposition(state, fx),
     // Round 504: the committed play, both halves, and the other dugout.
     play: [...(live.h1Play ?? []), ...(live.h2Play ?? [])].map(e => {
       if (e.defensiveCornerReserve === undefined) return e;
@@ -23839,9 +30106,9 @@ export const DEFAULT_TRAINING: TrainingPlan = { intensity: 'normal', focus: 'bal
 
 /** How long you can send a scout for, and what that does to his fee. */
 export const SCOUT_TRIPS = [
-  { weeks: 10, label: 'Short trip (10 weeks)' },
-  { weeks: 20, label: 'Half a season (20 weeks)' },
-  { weeks: 32, label: 'The full year (32 weeks)' },
+  { weeks: 10, label: '10 reports' },
+  { weeks: 20, label: '20 reports' },
+  { weeks: 32, label: '32 reports' },
 ];
 
 /** Nobody can have more than this many scouts on the road at once. */
@@ -23961,11 +30228,10 @@ export function upgradeAcademy(career: CareerState, kind: FacilityKind): CareerS
   const a = next.academy!;
   const level = a[kind];
   if (level >= 20) return null;
-  const cost = academyUpgradeCost(level);
-  if (cost > next.budget) return null;
+  const paid = payAcademyExpense(next, academyUpgradeCost(level));
+  if (!paid) return null;
   a[kind] = level + 1;
-  next.budget = Math.round((next.budget - cost) * 10) / 10;
-  return next;
+  return paid;
 }
 
 /** Cost of a trip: the scout's fee scaled by how long you send him for. */
@@ -23979,7 +30245,10 @@ export function hireScout(
   candidateId: string,
   regionId: string,
   weeks: number,
+  targetRole?: Position,
 ): CareerState | null {
+  if (targetRole !== undefined && !ALL_POSITIONS.includes(targetRole)) return null;
+  if (career.live || career.sacked || career.wilderness || career.retired || career.pendingSummary) return null;
   const next: CareerState = JSON.parse(JSON.stringify(career));
   ensureAcademy(next);
   const a = next.academy!;
@@ -23991,12 +30260,13 @@ export function hireScout(
   const trip = SCOUT_TRIPS.find(t => t.weeks === weeks);
   if (!trip) return null;
   const cand = a.candidates[idx];
-  const cost = tripCost(cand, weeks);
-  if (cost > next.budget) return null;
-  next.budget = Math.round((next.budget - cost) * 10) / 10;
+  const paid = payAcademyExpense(next, tripCost(cand, weeks));
+  if (!paid) return null;
+  delete cand.targetRole;
   a.candidates.splice(idx, 1);
   a.scouts.push({
     ...cand,
+    ...(targetRole ? { targetRole } : {}),
     regionId: region.id,
     regionName: region.name,
     regionFlag: region.flag,
@@ -24004,7 +30274,7 @@ export function hireScout(
     found: 0,
   });
   while (a.candidates.length < 3) a.candidates.push(makeScoutCandidate());
-  return next;
+  return paid;
 }
 
 /** Bring one home early. No refund, obviously. */
@@ -24012,24 +30282,31 @@ export function recallScout(career: CareerState, scoutId: string): CareerState {
   const next: CareerState = JSON.parse(JSON.stringify(career));
   ensureAcademy(next);
   const a = next.academy!;
+  const report = a.months?.find(m => m.scoutId === scoutId);
+  if (report && a.scouts.some(s => s.id === scoutId)) report.status = 'recalled';
   a.scouts = a.scouts.filter(s => s.id !== scoutId);
   return next;
 }
 
-function prospectPosition(): Position {
-  const roll = Math.random();
+function prospectPosition(draw: () => number): Position {
+  const pickRole = (roles: Position[]) => roles[Math.floor(draw() * roles.length)];
+  const roll = draw();
   if (roll < 0.09) return 'GK';
-  if (roll < 0.4) return pick(POS_DEF);
-  if (roll < 0.74) return pick(POS_MID);
-  return pick(POS_ATT);
+  if (roll < 0.4) return pickRole(POS_DEF);
+  if (roll < 0.74) return pickRole(POS_MID);
+  return pickRole(POS_ATT);
 }
 
 /** The band a report puts around a ceiling. Bad judgement, wide band. */
-function reportBand(potential: number, judgement: number): { lowGuess: number; highGuess: number } {
+function youthRoll(draw: () => number, low: number, high: number) {
+  return low + Math.floor(draw() * (high - low + 1));
+}
+
+function reportBand(potential: number, judgement: number, draw: () => number): { lowGuess: number; highGuess: number } {
   const spread = Math.max(1, 12 - judgement * 2);
   return {
-    lowGuess: clamp(potential - ri(0, spread), 40, 99),
-    highGuess: clamp(potential + ri(0, spread), 40, 99),
+    lowGuess: clamp(potential - youthRoll(draw, 0, spread), 40, 99),
+    highGuess: clamp(potential + youthRoll(draw, 0, spread), 40, 99),
   };
 }
 
@@ -24037,6 +30314,7 @@ function reportBand(potential: number, judgement: number): { lowGuess: number; h
 function squadAndBookNames(state: CareerState): Set<string> {
   const out = new Set<string>(state.squad.map(p => p.name));
   for (const pr of state.academy?.prospects ?? []) out.add(pr.name);
+  if (state.academy?.familyTrial?.season === state.season) out.add(state.academy.familyTrial.name);
   return out;
 }
 
@@ -24048,15 +30326,17 @@ function makeProspect(
   fee: number,
   season: number,
   taken: Set<string> = new Set(),
+  slot?: string,
+  draw = Math.random,
 ): Prospect {
-  const age = ri(15, 18);
-  const rating = clamp(potential - ri(8, 22), 40, 76);
-  const band = reportBand(potential, judgement);
+  const age = youthRoll(draw, 15, 18);
+  const rating = clamp(potential - youthRoll(draw, 8, 22), 40, 76);
+  const band = reportBand(potential, judgement, draw);
   return {
-    id: `pr-${Date.now().toString(36)}-${ri(1000, 9999)}-${ri(100, 999)}`,
+    id: `pr-${slot ?? Date.now().toString(36)}-${youthRoll(draw, 1000, 9999)}-${youthRoll(draw, 100, 999)}`,
     /* Round 206: never a name already on the books or in the squad. */
-    name: uniqueYouthName(taken),
-    position: prospectPosition(),
+    name: uniqueYouthName(taken, '', draw),
+    position: prospectPosition(draw),
     age,
     rating,
     potential,
@@ -24070,27 +30350,31 @@ function makeProspect(
 }
 
 /** Drops the worst reported kid when the books are full. */
-function addProspect(a: Academy, p: Prospect): void {
+function addProspect(a: Academy, p: Prospect): Prospect | undefined {
   a.prospects.push(p);
+  let dropped: Prospect | undefined;
   while (a.prospects.length > MAX_PROSPECTS) {
-    let worst = 0;
-    for (let i = 1; i < a.prospects.length; i++) {
-      if (a.prospects[i].highGuess < a.prospects[worst].highGuess) worst = i;
-    }
-    a.prospects.splice(worst, 1);
+    dropped = nextOut(a) ?? p;
+    a.prospects.splice(a.prospects.indexOf(dropped), 1);
   }
+  return dropped;
 }
 
 /**
  * One week on the road for every scout. Called from tickWeek, so it runs once
  * per calendar entry whatever kind of entry it was.
  */
-function tickScouting(state: CareerState): void {
+function tickScouting(state: CareerState, settledWeek: number): void {
   const a = state.academy;
-  if (!a || !a.scouts.length) return;
+  if (!a) return;
+  tickAcademyTrial(a);
+  if (!a.scouts.length) return;
+  const date = entryDatesOf(state)[settledWeek];
   const home: string[] = [];
   for (const s of a.scouts) {
     s.weeksLeft -= 1;
+    let lead: Prospect | undefined, displaced: Prospect | undefined;
+    let missed = false;
     const region = regionById(s.regionId);
     if (Math.random() < 0.02 + s.network * 0.018) {
       // Better networks reach further into a country, and the country itself
@@ -24108,9 +30392,14 @@ function tickScouting(state: CareerState): void {
       const fee = Math.max(0.2, Math.round((potential - 52) * 0.14 * 10) / 10);
       /* Round 206: a scout cannot come home with a boy who has the name of
          somebody already on the books or already in the first team. */
-      addProspect(a, makeProspect(potential, region.name, region.flag, s.judgement, fee, state.season, squadAndBookNames(state)));
-      s.found += 1;
+      const kid = makeProspect(potential, region.name, region.flag, s.judgement, fee, state.season, squadAndBookNames(state));
+      if (!date || scoutLead(s, kid, date, state.clubName)) {
+        lead = kid;
+        displaced = addProspect(a, kid);
+        s.found += 1;
+      } else missed = true;
     }
+    if (date) logScouting(a, s, date, lead, displaced, missed);
     if (s.weeksLeft <= 0) home.push(`${s.name} is back from ${region.name} with ${s.found} name${s.found === 1 ? '' : 's'} for you.`);
   }
   if (home.length) {
@@ -24132,51 +30421,145 @@ function intakePreview(a: Academy): string {
  * Intake day. Runs once a season at the rollover, and what turns up is decided
  * entirely by what you spent on the academy.
  */
-function runYouthIntake(state: CareerState): string[] {
-  const a = state.academy;
+function runYouthIntake(state: CareerState, away?: { academy: Academy; seed: string; names: Set<string> }): string[] {
+  const draw = away ? keyedRng(away.seed) : Math.random;
+  const a = away?.academy ?? state.academy;
   if (!a) return [];
   if (a.lastIntakeSeason === state.season) return [];
   a.lastIntakeSeason = state.season;
+  startIntake(a, state.season);
+  const cuts: string[] = [];
+  delete a.intakeCuts;
   /* Round 513: the Youth tree's continuous half. The report edge below lands
      on a 1 to 5 integer and cannot carry five points, so this is what makes
      every point pay. Zero points is the figure Round 116 shipped. */
-  const q = (a.recruitment * 1.3 + a.facilities * 0.9 + a.coaching * 0.8) / 3 + youthIntakeEdge(state);
+  const q = (a.recruitment * 1.3 + a.facilities * 0.9 + a.coaching * 0.8) / 3 + (away ? 0 : youthIntakeEdge(state));
   let count = 1;
   if (a.recruitment >= 8) count += 1;
   if (a.recruitment >= 14) count += 1;
-  if (Math.random() < a.recruitment / 26) count += 1;
+  if (draw() < a.recruitment / 26) count += 1;
   /* Round 513: the Youth tree sharpens the intake report, on the same 1 to 5
      scale the academy already uses and inside its own clamp, so zero points is
      the report Round 315 shipped. */
-  const judgement = clamp(Math.round(a.coaching / 4) + youthReportEdge(state), 1, 5);
+  const judgement = clamp(Math.round(a.coaching / 4) + (away ? 0 : youthReportEdge(state)), 1, 5);
   const flag = '\u{1F3E0}';
   let best = 0;
   for (let i = 0; i < count; i++) {
-    let potential = clamp(50 + Math.round(q * 1.55) + ri(0, 10), 52, 92);
-    if (Math.random() < 0.07) potential = clamp(potential + ri(3, 9), 52, 95);
+    let potential = clamp(50 + Math.round(q * 1.55) + youthRoll(draw, 0, 10), 52, 92);
+    if (draw() < 0.07) potential = clamp(potential + youthRoll(draw, 3, 9), 52, 95);
     best = Math.max(best, potential);
-    addProspect(a, makeProspect(potential, 'Academy', flag, judgement, 0, state.season, squadAndBookNames(state)));
+    const intake = away ? away.seed : currentAcademy(state) || state.historicalAcademyIds === 1 || state.historicalGermanSeasons === 1
+      ? academyClass(linkedAcademySeed(state, state.clubName), state.clubName, state.season) : undefined;
+    const dropped = addProspect(a, makeProspect(potential, 'Academy', flag, judgement, 0, state.season,
+      away?.names ?? squadAndBookNames(state), intake && `${intake}-prospect-${i}`, draw));
+    if (dropped) cuts.push(dropped.name);
   }
+  if (cuts.length) a.intakeCuts = { season: state.season, names: cuts };
+  finishIntake(a, state.season);
   a.preview = intakePreview(a);
   return [
     `\u{1F393} Intake day: ${count} kid${count === 1 ? '' : 's'} came up from the ${state.clubName} academy. ${a.preview}`,
   ];
 }
 
+/** A separate draw keeps an optional story from changing the summer intake or match results.
+ * Only departures from our own squad count. The parent's rating is never inherited. */
+export function summerFamilyTrial(career: CareerState): Academy['familyTrial'] {
+  const a = career.academy;
+  if (!a || career.season < 2 || career.transferWindow !== 'summer') return;
+  const parent = career.retiredLastSummer?.find(p => p.age >= 35
+    && keyedRng(`academy-family|${worldSeedOf(career) ?? career.startYear}|${career.clubName}|${career.season}|${p.name}`)() < 0.35);
+  if (!parent) return;
+  // Use only the youth name bank checked against real players. A family link is
+  // displayed separately, so it never needs to invent a relative's real name.
+  const taken = squadAndBookNames(career);
+  for (const name of career.retiredNames ?? []) taken.add(name);
+  for (const f of career.freeAgents ?? []) taken.add(f.name);
+  for (const loan of career.loanedOut ?? []) taken.add(loan.player.name);
+  const random = keyedRng(`family-name|${career.clubName}|${career.season}|${parent.name}`);
+  const first = Math.floor(random() * YOUTH_FIRST.length);
+  const surname = YOUTH_LAST.indexOf(parent.name.split(' ').at(-1)!);
+  const last = surname >= 0 ? surname : Math.floor(random() * YOUTH_LAST.length);
+  for (let i = 0; i < YOUTH_FIRST.length; i++) {
+    const name = `${YOUTH_FIRST[(first + i) % YOUTH_FIRST.length]} ${YOUTH_LAST[last]}`;
+    if (taken.has(name)) continue;
+    return {
+      club: career.clubName, season: career.season, parent: parent.name, name,
+      quality: clamp(Math.round((a.recruitment * 1.3 + a.facilities * 0.9 + a.coaching * 0.8) / 3 + youthIntakeEdge(career)), 1, 20),
+      judgement: clamp(Math.round(a.coaching / 4) + youthReportEdge(career), 1, 5),
+    };
+  }
+}
+
+/** Read the same report after reload. Improvements after intake affect next summer only. */
+export function academyFamilyOffer(career: CareerState) {
+  const a = career.academy, trial = a?.familyTrial;
+  if (!a || !trial || trial.club !== career.clubName || trial.season !== career.season || career.transferWindow !== 'summer'
+    || career.live || career.sacked || career.wilderness || career.retired || career.pendingSummary
+    || !career.retiredLastSummer?.some(p => p.name === trial.parent && p.age >= 35)
+    || !Number.isInteger(trial.quality) || trial.quality < 1 || trial.quality > 20
+    || !Number.isInteger(trial.judgement) || trial.judgement < 1 || trial.judgement > 5
+    || typeof trial.name !== 'string' || trial.name.split(' ').length !== 2
+    || !YOUTH_FIRST.includes(trial.name.split(' ')[0]) || !YOUTH_LAST.includes(trial.name.split(' ')[1])) return null;
+  const random = keyedRng(`family-report|${worldSeedOf(career) ?? career.startYear}|${trial.club}|${trial.season}|${trial.parent}`);
+  const age = 15 + Math.floor(random() * 3);
+  const potential = clamp(50 + Math.round(trial.quality * 1.55) + Math.floor(random() * 11), 52, 84);
+  const rating = clamp(potential - 14 - Math.floor(random() * 11), 40, 63);
+  const positions = ['GK' as const, ...POS_DEF, ...POS_MID, ...POS_ATT];
+  const spread = 12 - trial.judgement * 2;
+  const kid: Prospect = {
+    id: `pr-family-${trial.season}-${Math.floor(random() * 1e9)}`, name: trial.name, retiredParent: trial.parent,
+    season: trial.season, position: positions[Math.floor(random() * positions.length)], age, rating, potential,
+    lowGuess: potential - Math.floor(random() * (spread + 1)), highGuess: potential + Math.floor(random() * (spread + 1)),
+    source: 'Academy', flag: '🏠', fee: 0,
+  };
+  if (a.prospects.some(p => p.name === kid.name || p.id === kid.id) || career.squad.some(p => p.name === kid.name)
+    || career.loanedOut?.some(l => l.player.name === kid.name) || career.freeAgents?.some(p => p.name === kid.name)) return null;
+  const cost = Math.max(0.3, customFounderValue(rating, career.eraId, age));
+  const blocked = a.prospects.length >= MAX_PROSPECTS ? 'Make room in the academy first.'
+    : !Number.isFinite(career.budget) || career.budget < cost ? 'You need more transfer funds.' : null;
+  return { kid, cost, blocked };
+}
+
+export function answerFamilyTrial(career: CareerState, id: string, accept: boolean): CareerState | null {
+  const offer = academyFamilyOffer(career);
+  if (!offer || id !== offer.kid.id || typeof accept !== 'boolean' || (accept && offer.blocked)) return null;
+  const academy = { ...career.academy! };
+  delete academy.familyTrial;
+  if (!accept) return { ...career, academy };
+  academy.prospects = [...academy.prospects, offer.kid];
+  return { ...career, academy, budget: Math.round((career.budget - offer.cost) * 10) / 10 };
+}
+
+/** Quote the first-team deal and any additional signing fee for a longer commitment. */
+export function academyContract(career: CareerState, prospect: Prospect, years?: number) {
+  const lengths = negotiableLengths(prospect.age);
+  const standard = Math.min(6, lengths[lengths.length - 1]);
+  const length = years ?? standard;
+  const extra = Math.max(0, length - standard);
+  const value = customFounderValue(prospect.rating, career.eraId, prospect.age);
+  const wage = wageFor({ value, rating: prospect.rating, age: prospect.age, name: prospect.name, isYouth: false, academyGrad: true });
+  const premium = Math.max(0.1, Math.round(wage * 0.045 * 10) / 10);
+  const fee = extra > 0 ? Math.round((prospect.fee + extra * premium) * 10) / 10 : prospect.fee;
+  return { lengths, standard, years: length, value, wage, fee };
+}
+
 /** Sign a kid into the senior squad. Refuses on money or a full squad. */
-export function promoteProspect(career: CareerState, prospectId: string): CareerState | null {
+export function promoteProspect(career: CareerState, prospectId: string, years?: number): CareerState | null {
   const next: CareerState = JSON.parse(JSON.stringify(career));
   ensureAcademy(next);
   const a = next.academy!;
   const idx = a.prospects.findIndex(p => p.id === prospectId);
   if (idx < 0) return null;
   const pr = a.prospects[idx];
-  if (next.squad.length >= 30) return null;
-  if (pr.fee > next.budget) return null;
+  const contract = academyContract(next, pr, years);
+  if (squadPlacesUsed(next) >= 30) return null;
+  if (!contract.lengths.includes(contract.years) || contract.fee > next.budget) return null;
   const nation = prospectNation(next, pr);
   if (foreignRegistrationRefusal(next, { name: pr.name, nation })) return null;
+  const paid = payAcademySigning(next, contract.fee);
+  if (!paid) return null;
   a.prospects.splice(idx, 1);
-  next.budget = Math.round((next.budget - pr.fee) * 10) / 10;
   const player: CMPlayer = {
     id: freeSquadId(next.squad, `ac-${pr.id}`),
     name: pr.name,
@@ -24189,7 +30572,9 @@ export function promoteProspect(career: CareerState, prospectId: string): Career
     suspendedMatches: 0,
     isYouth: false,
     academyGrad: true,
-    value: customFounderValue(pr.rating, next.eraId, pr.age),
+    ...(pr.retiredParent ? { retiredParent: pr.retiredParent } : {}),
+    academyPath: { ...pathFor(pr, next.clubName), promoted: { season: next.season, rating: pr.rating } },
+    value: contract.value,
     potential: pr.potential,
     seasonGoals: 0,
     seasonAssists: 0,
@@ -24198,19 +30583,22 @@ export function promoteProspect(career: CareerState, prospectId: string): Career
     seasonReds: 0,
     cleanSheets: 0,
     ratingSum: 0,
-    contractYears: 4,
+    contractYears: contract.years,
   };
   /* Round 1520: a boy a scout found abroad keeps that trip's country; a boy of the home intake is from the club's
      own country (madeUpNationAt's local rule). */
   if (nation) player.nation = nation;
-  player.wage = wageFor(player);
-  next.squad = [...next.squad, player];
-  next.academyGraduates = (next.academyGraduates ?? 0) + 1;
-  next.aiHeadlines = [
-    `\u{1F393} ${pr.name} has signed his first professional deal at ${next.clubName}.`,
-    ...next.aiHeadlines,
+  player.wage = contract.wage;
+  paid.squad = [...paid.squad, player];
+  // Assign the role against this squad at signing, before a lineup edit
+  // or a reload can change the playing time the graduate expects.
+  ensureRoles(paid, [player]);
+  paid.academyGraduates = (paid.academyGraduates ?? 0) + 1;
+  paid.aiHeadlines = [
+    `\u{1F393} ${pr.name} has signed his first professional deal at ${paid.clubName}.`,
+    ...paid.aiHeadlines,
   ].slice(0, 8);
-  return next;
+  return paid;
 }
 
 function prospectNation(career: CareerState, prospect: Prospect): string | undefined {
@@ -24346,7 +30734,7 @@ export function recordedTraining(p: CMPlayer, career: CareerState): { weeks: num
 
 /** Bank a fraction of the age curve after each league match, with the training when it was earned. */
 function applyLeagueRatingChanges(state: CareerState, events: string[]): LeagueRatingChange[] {
-  const rounds = leagueRounds(state.leagueClubs.length);
+  const rounds = frenchDraw(state)?.games.get(state.clubName) ?? leagueRounds(state.leagueClubs.length);
   if (rounds < 1) return [];
   const changes: LeagueRatingChange[] = [];
   const develop = (p: CMPlayer, onLoan: boolean): CMPlayer => {
@@ -24364,7 +30752,7 @@ function applyLeagueRatingChanges(state: CareerState, events: string[]): LeagueR
     const rng = keyedRng(`cm-rating|${worldSeedOf(state) ?? state.eraId}|${state.season}|${p.id}`);
     const [lo, hi] = ageDriftBand(p.age + 1);
     let drift = lo + Math.floor(rng() * (hi - lo + 1));
-    if (drift < 0) drift = Math.round(drift * declineScale(p.position));
+    if (drift < 0) drift = Math.round(drift * declineScale(p.position, p.rating, worldSeedOf(state) === undefined ? 'legacy' : 'seeded'));
     if (onLoan && p.age <= 28) drift += p.age <= 21 ? 3 : p.age <= 24 ? 2 : 0.5;
     if (drift === 0) return p;
     const initialCredit = rng() * Math.sign(drift);
@@ -24444,6 +30832,7 @@ export interface SeasonWorld {
   championshipPlayoffRules?: true;
   bundesligaPlayoffRules?: true;
   frenchPlayoffRules?: true;
+  spanishPlayoffRules?: true;
   keepLeagueOverrides: boolean;
   worldSeed?: number;
   rosterCareer?: CareerState;
@@ -24484,9 +30873,42 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
      leagueClubs, so the world simply is the world with your club in it. */
   const era = eraById(eraId);
   const historic = isHistoricEra(era.id);
+  const europeanAccess = world ? world.rosterCareer?.europeanAccess : opts?.europeanAccess;
   /* A fresh start ranks its custom club inside its own memberships. */
-  const worldEdit = edit && !custom && !historic && !world ? edit : null;
-  if (!world?.keepLeagueOverrides) registerLeagueOverrides(worldEdit);
+  const worldEdit = edit && !custom && !world
+    ? historic ? checkedMembership(edit, ERA_LEAGUES[era.id] ?? []) : edit : null;
+  // A manager can switch slots before accepting. Resolve the incoming club,
+  // schedule and inherited scores in the same German field as the offer.
+  const germanHandover = world?.keepLeagueOverrides && historic && (world.rosterCareer?.historicalGermanPyramid === 1
+    || world.rosterCareer?.historicalItalianPyramid === 1)
+    && world.rosterCareer.eraId === era.id ? world.rosterCareer : undefined;
+  const directGerman = historic && !world && !custom && !edit && !opts?.noWorldComps
+    && opts?.historicalGermanTier === 1 && opts.historicalGermanPyramid === 1
+    && germanChallengers(era.startYear)?.includes(clubName) ? openingGermanField(era.id) : undefined;
+  // This new starting job needs its seed before assembling the squad. All
+  // existing starts still derive their seed after the opening window.
+  const germanSeed = directGerman ? Math.floor(Math.random() * 0x100000000) : undefined;
+  const german = germanSeed === undefined ? undefined : historicGermanData?.germanSide(era.startYear, germanSeed, clubName, 0);
+  if (directGerman && !german) throw new Error('Load the historical squads before starting a second-division job.');
+  // Only new, unedited English appointments can start the linked divisions.
+  // A takeover must use its own existing seed, squads and results.
+  const available = historic && !world && !custom && !edit && !opts?.noWorldComps && opts?.historicalEnglishPyramid === 1
+    && opts.historicalGermanTier === 1 && opts.historicalGermanPyramid === 1 ? openingEnglishField(era.id, era.startYear === 2020 ? opts.historicalEfl : undefined) : undefined;
+  const division = Object.keys(lowerEflNames).find(id => available?.[id]?.includes(clubName));
+  const lower = available?.[division ?? 'championship' + era.startYear];
+  const directEnglish = lower?.includes(clubName);
+  let englishField = directEnglish || available?.['premier' + era.startYear].includes(clubName) ? available : undefined;
+  const draw = opts?.openingEnglishSeed;
+  const englishSeed = !directEnglish ? undefined : draw !== undefined && Number.isInteger(draw) && draw >= 0 && draw < 0x100000000
+    ? draw : Math.floor(Math.random() * 0x100000000);
+  const englishSquad = englishSeed !== undefined && lower
+    ? division ? lowerEnglishSquad2020(englishSeed, clubName, 0)! : englishDivisionSquad(era.id, englishSeed, lower, clubName, 0)
+    : undefined;
+  const openingRank = englishSeed === undefined ? undefined : englishOpeningBoard(era.id, englishSeed, division).get(clubName);
+  if (englishField) registerLeagueOverrides(englishField);
+  else if (directGerman) registerLeagueOverrides(directGerman);
+  else if (germanHandover) registerLeagueOverrides(germanHandover.leagueOverrides ?? null);
+  else if (!world?.keepLeagueOverrides) registerLeagueOverrides(worldEdit);
   if (custom) {
     const ranked = historic ? eraPlayableClubs(era.id, custom.leagueId) : playableClubs(custom.leagueId);
     const spec: CustomClubSpec = {
@@ -24496,6 +30918,28 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
       crest: { ...custom.crest, initials: sanitizeCrestInitials(custom.crest.initials) },
       replacedClub: ranked.length ? ranked[ranked.length - 1].name : custom.replacedClub,
     };
+    delete spec.foundingEnglishLeague;
+    delete spec.foundingItalianLeague;
+    // Only a new historical market can opt in. Existing saves keep the
+    // intake rules they had when the manager set up the original club.
+    delete spec.foundingAcademyCarry;
+    if (historic && !world && !edit && !opts?.noWorldComps && opts?.emptyCustomSquad
+      && opts.foundingAcademyCarry === 1 && opts.historicalAcademyIds === 1
+      && spec.foundingAcademyIds === 1) spec.foundingAcademyCarry = 1;
+    delete spec.boardOpeningXI;
+    delete spec.marketTier;
+    // Rank the original top flight before replacing its last club. The saved
+    // tables, cups and head-to-head results must use the same participating name.
+    if (historic && !world && !edit && !opts?.noWorldComps && opts?.emptyCustomSquad
+      && opts.foundingEnglishLeague === 1 && opts.historicalEnglishPyramid === 1
+      && spec.foundingAcademyIds === 1 && spec.leagueId === 'premier' + era.startYear) {
+      const opening = openingEnglishField(era.id);
+      if (!opening || !opening[spec.leagueId].includes(spec.replacedClub)) throw new Error('Missing opening club');
+      spec.foundingEnglishLeague = 1;
+      englishField = opening;
+      opening[spec.leagueId] = opening[spec.leagueId].map(c => c === spec.replacedClub ? spec.name : c);
+      registerLeagueOverrides(opening);
+    }
     registerCustomClub(spec, era.id);
     custom = spec;
   } else {
@@ -24518,12 +30962,33 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
       : leagueOf(club.name).id === 'premier' && opts?.premierLeagueReserves === PL_OPENING_RESERVES_2026)
     ? PL_OPENING_RESERVES_2026 : undefined;
   const openingMoves = opts?.opening2026Transfers === true && !opts.noWorldComps;
-  const openingRoster = !world && (openingMoves || openingContractTerms || premierLeagueReserves)
+  const modernRoster = !world && (openingMoves || openingContractTerms || premierLeagueReserves)
     && era.id === 'now' && era.startYear === 2026 && cmWorldReadsAge()
     ? opening2026Roster(club.name, openingMoves, openingContractTerms !== undefined, premierLeagueReserves !== undefined) : undefined;
-  const squad = custom ? buildCustomSquad(custom, era.id)
+  // The top division derives its world seed from the completed opening squad.
+  // Use the edition for the first cover IDs only. The class also includes the club.
+  // Only new starts opt into the latest edition. Job offers retain their own world.
+  const snapshot = world ? squadRevision(world.rosterCareer) : opts?.latestRosters ? latestSquads(era.id) : opts?.historicalRoster ?? opts?.roster2020;
+  // A generated custom squad uses the original world. A club buying its
+  // entire squad needs the same September registrations as its sellers.
+  const founding = custom && opts?.emptyCustomSquad && !world && historic;
+  const revision = (!custom || founding) && !worldEdit && !opts?.noWorldComps ? revisionFor(era.id, snapshot) : undefined;
+  const openingRoster = !world && hasHistoricalLoans(revision) ? openingLoanRoster(club.name, revision) : modernRoster;
+  const historicalLoanList = outgoingHistoricalLoans(world?.rosterCareer ?? openingRoster, revision, startYearsOn, club.name);
+  const academyIds = historic && !custom && !worldEdit && !opts?.noWorldComps
+    && (world ? world.rosterCareer?.historicalAcademyIds : opts?.historicalAcademyIds) === 1;
+  // Any new modern squad can need cover, even without a reserve list.
+  // These IDs seed injuries during the season. Use the same academy rule
+  // as summer intake, leaving legacy starts and saved players untouched.
+  const openingClass = !world && !custom && era.id === DEFAULT_ERA_ID && opts?.academyNameRules === 1 ? era.startYear
+    : historic && !world && !custom && !worldEdit && !opts?.noWorldComps
+    && (academyIds || (opts?.historicalGermanSeasons === 1 && opts.historicalGermanPyramid === 1
+      && opts.historicalGermanTier === 1 && linkedGermanClub(era.startYear, club.name)))
+      ? era.startYear : undefined;
+  const squad = custom ? (opts?.emptyCustomSquad ? [] : buildCustomSquad(custom, era.id))
     : buildSquad(club.name, startYearsOn, era.id, world?.rosterCareer, {
       loan: openingLoan, roster: openingRoster, verifiedContracts: openingContractTerms !== undefined,
+      historicalSquad: englishSquad ?? german, revision, academySeed: englishSeed ?? germanSeed ?? openingClass,
     });
   const awayOnLoan = openingLoan && !custom && club.name === LJUBICIC_LOAN.parent
     ? openingLoanPlayer(world?.rosterCareer) : undefined;
@@ -24566,12 +31031,14 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
      club is judged by its REAL league too, not the one it was moved into.
      Arsenal moved into the Championship stay in the Champions League, the
      same as a computer run Arsenal would. With no edit this is `league`. */
-  const qualLeague = worldEdit ? (REAL_LEAGUES.find(l => l.clubs.includes(club.name)) ?? league) : league;
-  const qualifiedSeasonOne = world
+  const qualLeague = worldEdit && !historic ? (REAL_LEAGUES.find(l => l.clubs.includes(club.name)) ?? league) : league;
+  const openingPlace = historic && opts?.historicUclField && !custom && !world && !opts.noWorldComps
+    ? historicalUclPlace(era.id, club.name) : null;
+  const qualifiedSeasonOne = openingPlace ?? (world
     ? (seasonOneField ? seasonOneField.includes(club.name) : club.tier <= 2 && league.euro)
     : seasonOneField && seasonOneTableOf(qualLeague.id)
       ? uclDirectQualifiersFromTables(seasonOneTables(), CM_FINAL_TABLES_2025_26.holders).includes(club.name)
-      : club.tier <= 2 && qualLeague.euro;
+      : club.tier <= 2 && qualLeague.euro);
   const state: CareerState = {
     saveVersion: SAVE_VERSION,
     clubName: club.name,
@@ -24595,13 +31062,110 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
     ...(!historic && (world?.rosterCareer?.asianSquadLeague || isAsianSquadLeague(league.id))
       ? { asianSquadLeague: world?.rosterCareer?.asianSquadLeague ?? league.id } : {}),
     ...(opts?.inSeasonRatings ? { inSeasonRatings: true } : {}),
+    ...(historic && !custom && !worldEdit && !opts?.noWorldComps
+      && (world ? world.rosterCareer?.europeanSeasonRules : opts?.europeanSeasonRules) === true
+      && (world ? world.rosterCareer?.historicalEuropeanLists : opts?.historicalEuropeanLists) === 1
+      ? { historicalEuropeanLists: 1 as const } : {}),
+    ...(hasMainz10(revision) && startYearsOn === 0
+      ? { mainzDeal: world?.rosterCareer?.mainzDeal ?? (mainzSide(custom?.replacedClub ?? '') ? 'declined' as const : 'scheduled' as const) } : {}),
+    ...(hasBari10(revision) && startYearsOn === 0
+      ? { bariExchange: world?.rosterCareer?.bariExchange ?? 'scheduled' as const } : {}),
+    ...(hasTreviso05(revision) && startYearsOn === 0
+      ? { trevisoKeepers: world?.rosterCareer?.trevisoKeepers ?? 'scheduled' as const } : {}),
+    ...(hasWestHam05(revision) && startYearsOn === 0 ? {
+      westHamReturns05: world?.rosterCareer?.westHamReturns05 ?? 0,
+      ...(world?.rosterCareer?.pantelicBought05 && { pantelicBought05: true }),
+      ...(world?.rosterCareer ? { loanHandover05: latestLoanEvent05(world.rosterCareer) } : {}),
+    } : {}),
+    ...(hasCesena10(revision) && startYearsOn === 0 ? {
+      cesenaReturns10: world?.rosterCareer?.cesenaReturns10 ?? 0,
+      ...(world?.rosterCareer?.nagatomoBought10 && { nagatomoBought10: true }),
+      ...(world?.rosterCareer ? { loanHandover10: latestReturn10(world.rosterCareer) } : {}),
+    } : {}),
+    ...(hasEngland15(revision) && startYearsOn === 0 ? {
+      februaryReturns15: world?.rosterCareer?.februaryReturns15 ?? 0,
+      ...(world?.rosterCareer?.februaryReturns15 === 1 ? { loanHandover15: gnabry15.endDate }
+        : hasDarmstadt15(revision) && world?.rosterCareer && !rajkovicPending(world.rosterCareer)
+          ? { loanHandover15: rajkovic15.firstSquad } : {}),
+    } : {}),
+    ...(hasJanuary20(revision) && startYearsOn === 0 ? { januaryReturns20: world?.rosterCareer?.januaryReturns20 ?? 0 } : {}),
+    ...(isSquads20(revision) ? { roster2020: revision }
+      : revision ? { historicalRoster: revision } : {}),
+    ...(academyIds ? { historicalAcademyIds: 1 as const } : {}),
+    ...(historic && !custom && !worldEdit && !opts?.noWorldComps
+      && (world ? world.rosterCareer?.historicalWorldScoring : opts?.historicalWorldScoring) === 1
+      ? { historicalWorldScoring: 1 as const } : {}),
+    ...(historic && !custom && !worldEdit && !opts?.noWorldComps
+      && (world ? world.rosterCareer?.historicalSpanishTable : opts?.historicalSpanishTable) === 1
+      ? { historicalSpanishTable: 1 as const } : {}),
+    ...(historic && !custom && !worldEdit && !opts?.noWorldComps
+      && (world ? world.rosterCareer?.historicalFrenchCalendar : opts?.historicalFrenchCalendar) === 1
+      ? { historicalFrenchCalendar: 1 as const } : {}),
+    ...((isLoanEdition05(revision) || hasBackLines10(revision) || hasBackLines15(revision) || revision === DEFENCES_2020)
+      && (world ? world.rosterCareer?.historicalTransferCover === 1 : opts?.latestRosters || opts?.historicalTransferCover === 1)
+      ? { historicalTransferCover: 1 as const } : {}),
+    ...(historic && !custom && !opts?.noWorldComps && (world ? world.rosterCareer?.historicalMatchdayCover : opts?.historicalMatchdayCover) === 1
+      ? { historicalMatchdayCover: 1 as const } : {}),
+    ...(historic && !custom && !worldEdit && !opts?.noWorldComps
+      && (world ? world.rosterCareer?.historicalGermanTier : opts?.historicalGermanTier) === 1
+      ? { historicalGermanTier: 1 as const } : {}),
+    ...(historic && !custom && !worldEdit && !opts?.noWorldComps
+      && (world ? world.rosterCareer?.historicalGermanPyramid : opts?.historicalGermanPyramid) === 1
+      && (world ? world.rosterCareer?.historicalGermanTier : opts?.historicalGermanTier) === 1
+      ? { historicalGermanPyramid: 1 as const,
+        ...((world ? world.rosterCareer?.historicalFrenchPyramid : opts?.historicalFrenchPyramid) === 1
+          && (world ? world.rosterCareer?.historicalFrenchCalendar : opts?.historicalFrenchCalendar) === 1
+          ? { historicalFrenchPyramid: 1 as const,
+            ...((world ? world.rosterCareer?.historicalFrenchPlayoffs : opts?.historicalFrenchPlayoffs) === 1
+              ? { historicalFrenchPlayoffs: 1 as const } : {}) } : {}),
+        ...((world ? world.rosterCareer?.historicalGermanSeasons : opts?.historicalGermanSeasons) === 1
+          ? { historicalGermanSeasons: 1 as const } : {}) } : {}),
+    ...(historic && !opts?.noWorldComps && (world ? world.rosterCareer?.europeanSeasonRules : opts?.europeanSeasonRules)
+      ? { europeanSeasonRules: true as const,
+        ...(!custom && era.startYear < 2020 && (world ? world.rosterCareer?.europeanVisitorScorers : opts?.europeanVisitorScorers) === 1
+          ? { europeanVisitorScorers: 1 as const } : {}),
+        ...(!custom && (world ? world.rosterCareer?.europeanKnockoutRules : opts?.europeanKnockoutRules) === 1
+          ? { europeanKnockoutRules: 1 as const } : {}),
+        ...(!custom && (europeanAccess === 1 || europeanAccess === 2) ? { europeanAccess } : {}),
+      } : {}),
+    ...(!opts?.noWorldComps && (world ? world.rosterCareer?.deadlineHistory : opts?.deadlineHistory) === 1
+      ? { deadlineHistory: 1 as const } : {}),
+    ...(!historic && !opts?.noWorldComps && (world ? world.rosterCareer?.managerLoanSquads : opts?.managerLoanSquads) === 1
+      && (world ? world.rosterCareer?.premierLoanRules : opts?.premierLoanRules) === 1
+      ? { premierLoanRules: 1 as const } : {}),
+    ...(!opts?.noWorldComps && (world ? world.rosterCareer?.managerLoanSquads : opts?.managerLoanSquads) === 1
+      ? { managerLoanSquads: 1 as const } : {}),
+    ...(!opts?.noWorldComps && (world ? world.rosterCareer?.buyerSquadLimit : opts?.buyerSquadLimit) === 1
+      ? { buyerSquadLimit: 1 as const } : {}),
+    ...(!opts?.noWorldComps && (world ? world.rosterCareer?.exactSaleBalance : opts?.exactSaleBalance) === 1
+      ? { exactSaleBalance: 1 as const } : {}),
+    ...(historic && !opts?.noWorldComps && (world ? world.rosterCareer?.eraMatchBoard : opts?.eraMatchBoard) === 1
+      ? { eraMatchBoard: 1 as const } : {}),
+    ...(!opts?.noWorldComps && (world ? world.rosterCareer?.competitionMinutes : opts?.competitionMinutes) === 1
+      ? { competitionMinutes: 1 as const } : {}),
+    ...(!opts?.noWorldComps && (world ? world.rosterCareer?.competitionStarts : opts?.competitionStarts) === 1
+      ? { competitionStarts: 1 as const } : {}),
+    ...(!opts?.noWorldComps && (world ? world.rosterCareer?.faCup2026 : opts?.faCup2026) === 1
+      ? { faCup2026: 1 as const } : {}),
+    ...(!opts?.noWorldComps && (world ? world.rosterCareer?.roleMorale : opts?.roleMorale) === 1
+      ? { roleMorale: 1 as const } : {}),
+    ...(!opts?.noWorldComps && (world ? world.rosterCareer?.survivalReview : opts?.survivalReview) === 1
+      ? { survivalReview: 1 as const } : {}),
+    ...(!opts?.noWorldComps && (world ? world.rosterCareer?.exactTransferCosts : opts?.exactTransferCosts) === 1
+      ? { exactTransferCosts: 1 as const } : {}),
+    ...(!opts?.noWorldComps && (world ? world.rosterCareer?.playerDestinations : opts?.playerDestinations) === 1
+      ? { playerDestinations: 1 as const } : {}),
+    ...(!opts?.noWorldComps && (world ? world.rosterCareer?.academyNameRules : opts?.academyNameRules) === 1
+      ? { academyNameRules: 1 as const } : {}),
+    ...(!opts?.noWorldComps && (world ? world.rosterCareer?.marketFit === true : opts?.marketFit === true) ? { marketFit: true } : {}),
     ...(opts?.worldRatingTiming && opts.inSeasonRatings && !opts.noWorldComps ? { worldRatingSeason: world?.rosterCareer?.season ?? 1 } : {}),
     week: 0,
     startYear: era.startYear,
     eraId: era.id,
     retiredNames: [],
     retiredLastSummer: [],
-    budget: club.budget,
+    budget: mainzBalance(club.name, club.budget,
+      startYearsOn === 0 && hasMainz10(revision) ? world?.rosterCareer?.mainzDeal : undefined),
     boardConfidence: BOARD_FRESH,
     sacked: false,
     squad,
@@ -24613,7 +31177,7 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
     table: openingLeagueTable(leagueClubs, league.id, CM_BASE_YEAR + startYearsOn),
     form: [],
     calendar: buildCalendar(league.clubs.length, eraUclHasR16(era.id), uclLegsFor(era.id, 'QF') === 2, league.cupName !== null),
-    clubStrengths: genClubStrengths(custom ? { ...league, clubs: leagueClubs } : league, startYearsOn, era.id, world?.rosterCareer, club.name, kLeagueActive, scopedLeagueId),
+    clubStrengths: genClubStrengths(custom ? { ...league, clubs: leagueClubs } : league, startYearsOn, era.id, world?.rosterCareer, club.name, kLeagueActive, scopedLeagueId, germanSeed, revision),
     transferWindow: 'summer',
     windowWeeksLeft: 4,
     aiHeadlines: [],
@@ -24645,7 +31209,7 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
     incomingBids: [],
     coldNames: [],
     // There is no opening budget movement for a loan agreed before the manager arrived.
-    loanedOut: [...(awayOnLoan ? [{
+    loanedOut: [...historicalLoanList, ...(awayOnLoan ? [{
       player: { ...bakedToCMPlayer(awayOnLoan), ...inheritedLoan, rating: awayOnLoan.r, value: awayOnLoan.v,
         contractYears: inheritedLoan?.contractYears ?? LJUBICIC_LOAN.contractUntil - era.startYear, loanOutSeason: 1 },
       club: LJUBICIC_LOAN.borrower, fee: 0, season: 1,
@@ -24653,7 +31217,10 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
       player: { ...plainCopy(araujoAway.player), openingLoan: araujoLoanDetails(), loanOutSeason: 1 },
       club: araujo.borrowerClub, fee: 0, season: 1,
     }] : []), ...(world?.rosterCareer && premierLeagueReserves ? reserveLoansFrom(world.rosterCareer, club.name) : [])],
-    transferLog: [],
+    // A new employer in the same world inherits purchases before its first
+    // simulated window. Otherwise budgets and recent signings reset on a move.
+    transferLog: world?.rosterCareer?.marketFit === true
+      ? (world.rosterCareer.transferLog ?? []).slice(-SAVE_CAPS.transferLog) : [],
     resultLog: [],
     inbox: [],
     promisedStarts: [],
@@ -24676,15 +31243,48 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
       && (league.id === 'ligue1' || league.id === 'ligue2')) {
     state.frenchPlayoffRules = true;
   }
+  if (world ? world.spanishPlayoffRules
+    : opts?.spanishPlayoffs && !opts.noWorldComps && !historic && era.startYear >= 2026
+      && (league.id === 'laliga' || league.id === 'segunda')) {
+    state.spanishPlayoffRules = true;
+  }
   if (world?.rosterCareer && (worldRosterView(world.rosterCareer) || worldSeedOf(world.rosterCareer) !== undefined)) {
     state.season = world.rosterCareer.season;
     state.startYear = world.rosterCareer.startYear;
+    if (world.rosterCareer.loanExtensions) {
+      state.loanExtensions = plainCopy(world.rosterCareer.loanExtensions);
+      state.budget = extensionBalance(state, club.name, state.budget);
+      state.loanedOut!.push(...extendedLoansOut(world.rosterCareer, club.name));
+    }
+    if (world.rosterCareer.sellBacks !== undefined) {
+      state.sellBacks = plainCopy(world.rosterCareer.sellBacks);
+      state.budget = sellBackBalance(state, club.name, state.budget);
+    }
+    if (world.rosterCareer.historicalIntake) state.historicalIntake = plainCopy(world.rosterCareer.historicalIntake);
     if (world.rosterCareer.worldRoster !== undefined) state.worldRoster = plainCopy(world.rosterCareer.worldRoster);
     if (world.rosterCareer.worldSeed !== undefined) state.worldSeed = world.rosterCareer.worldSeed;
   }
   /* Round 964: the edited world rides on the save the way a promoted one
      does, so the first summer resolves on it and a reload registers it. */
-  if (worldEdit) state.leagueOverrides = worldEdit;
+  if (directGerman) {
+    state.leagueOverrides = directGerman;
+    state.worldSeed = germanSeed;
+    state.historicalGermanOpening = 1;
+  } else if (worldEdit) state.leagueOverrides = worldEdit;
+  else if (germanHandover?.leagueOverrides) state.leagueOverrides = plainCopy(germanHandover.leagueOverrides);
+  if (germanHandover?.historicalGermanOpening === 1) state.historicalGermanOpening = 1;
+  if (englishField) state.leagueOverrides = englishField;
+  if (custom?.foundingEnglishLeague === 1) {
+    // The linked world uses the same summer and job handover as an English appointment.
+    state.historicalGermanTier = 1;
+    state.historicalGermanPyramid = 1;
+  }
+  if (englishField?.leagueOne2020 || germanHandover?.historicalEfl === 1) state.historicalEfl = 1;
+  // The promoted clubs and the results that earned them their places travel together.
+  if (germanHandover?.historicalEfl && germanHandover.eflSummer) state.eflSummer = plainCopy(germanHandover.eflSummer);
+  if (englishSeed !== undefined) state.worldSeed = englishSeed;
+  if (englishField || germanHandover?.historicalEnglishPyramid === 1) state.historicalEnglishPyramid = 1;
+  if ((englishField && opts?.faCupClock === 1) || germanHandover?.faCupClock === 1) state.faCupClock = 1;
   /* Round 1225: the league's real list, when there is one and it is here (the
      page fetches it before a new career starts; see clubManagerFixtures.ts). */
   if (!world && !worldEdit && !custom) {
@@ -24692,7 +31292,8 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
     if (realList) state.realLeagueFixtures = realList;
   }
   if (custom) {
-    state.customClub = custom;
+    state.customClub = founding && revision ? { ...custom, foundingRoster: revision } : custom;
+    if (opts?.emptyCustomSquad) state.sandbox = true;
     /* Round 640: its founders were priced by the market rule above, so a load
        must never reprice them. */
     state.customValues = CUSTOM_VALUES_VERSION;
@@ -24705,6 +31306,15 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
     if (identity) {
       state.formationIndex = clamp(identity.formationIndex, 0, FORMATIONS.length - 1);
       state.mentality = identity.mentality;
+    }
+  }
+  if (historic && !worldEdit && !opts?.noWorldComps) {
+    for (const nation of openingNations) {
+      const { flag, background, prefix } = openingFields[nation];
+      const enabled = world ? world.rosterCareer?.[flag] ?? world.rosterCareer?.[background] : opts?.[flag];
+      if (enabled !== 1 || league.id !== prefix + state.startYear) continue;
+      state[flag] = 1;
+      if (!openingLeagues[nation].coverage(state)) delete state[flag];
     }
   }
   if (manager && validateManagerName(manager.name) === null) {
@@ -24742,13 +31352,22 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
   if (custom) state.wageCap = Math.max(state.wageCap, realCapForBudget(club.budget) + (state.founderWageRoom ?? 0));
   /* Round 1520: every made up man on day one gets his country, before the board's asks count them. */
   ensureMadeUpNations(state);
-  state.boardObjectives = buildBoardObjectives(club.name, state.uclGroup !== null, league.clubs.length, era.id, custom ? leagueClubs : undefined);
+  const inheritedGames = world?.rosterCareer && isShortFrenchSeason(world.rosterCareer, league.id)
+    ? shortFrenchDraw(leagueClubs)?.games.get(club.name) : undefined;
+  state.boardObjectives = buildBoardObjectives(club.name, state.uclGroup !== null, league.clubs.length, era.id,
+    custom ? leagueClubs : undefined, openingRank, inheritedGames, frenchDrop(state, league.id));
+  if (openingRank) {
+    const objective = state.boardObjectives.find(o => o.id === 'league');
+    if (objective) objective.openingRank = openingRank.rank;
+  }
   /* Round 474: and the two specific asks, read off the squad you have just
      been handed and the market this world really has. */
   state.boardObjectives = [...state.boardObjectives, ...buildBoardAsks(state)];
   state.boardAsksVersion = BOARD_ASKS_VERSION;
+  reserveGermanFinal(state, world?.rosterCareer?.season);
   // Round 163: the rest of the Champions League draw exists from day one.
   state.uclWorld = initUclWorld(state);
+  if (world && state.uclGroup && hasHistoricalGroupField(state)) managedHistoricalGroups(state, state.uclField!);
   // Round 165: the golden boot race starts at zero with the season.
   state.scorerRace = initScorerRace(state);
   openLeagueBook(state);
@@ -24772,7 +31391,10 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
   }
   /* A fresh career without opening ownership records defers its window deals until it has a seed.
      An existing ledger can settle them now. Year zero uses the same identity keys either way. */
-  const unrecorded = generateHeadlines(state, !world && openingContractTerms === OPENING_CONTRACT_EDITION);
+  // An empty custom club is still choosing from the opening registrations.
+  // A rival must not sign a player before the first search or during a refund.
+  const unrecorded = custom && opts?.emptyCustomSquad && !world
+    ? [] : generateHeadlines(state, !world && openingContractTerms === OPENING_CONTRACT_EDITION);
   /* Round 1021 review: a late season can meet its first international window
      before a ball is kicked (2020-21's September window opened five days
      before the Premier League did). Its note goes out with the save, so it
@@ -24787,15 +31409,142 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
       state.squad.map(p => [p.name, p.position, p.age, p.rating, p.potential]),
       [state.academy?.recruitment, state.academy?.coaching, state.academy?.facilities,
         state.academy?.prospects.map(p => [p.name, p.position, p.age, p.rating, p.potential])]]);
-    state.worldSeed = Math.floor(keyedRng(`manager-world|${entropy}`)() * 0x100000000);
+    // A direct second-division start already drew its opening squad.
+    if (!directGerman && englishSeed === undefined) state.worldSeed = Math.floor(keyedRng(`manager-world|${entropy}`)() * 0x100000000);
   } else if (world.worldSeed !== undefined && state.worldSeed === undefined) {
     state.worldSeed = world.worldSeed;
+  }
+  // Only an opening draw may opt in. Midseason moves restore the actual
+  // field after the new manager's run-in, never a new draw for an old save.
+  if (historic && !world && !worldEdit && !opts?.noWorldComps) {
+    for (const nation of openingNations) {
+      const { flag, background, awayCup } = openingFields[nation];
+      if (opts?.[flag] !== 1) continue;
+      const field = openingLeagues[nation].field(state);
+      if (!field) continue;
+      const id = field.ids[0], row = state.world?.[id];
+      if (league.id === id || !row || !sameLeagueMembers(row.table.map(t => t.club), field.members[id])) continue;
+      const cup = drawAwayCup(state, awayCupSeed(state), field);
+      if (!cup) continue;
+      state[background] = 1;
+      state[awayCup] = cup;
+      row.fixtureClubs = field.members[id];
+    }
+  }
+  if (coppaClockSeason(state) && (world ? world.rosterCareer?.italianCupClock : opts?.italianCupClock) === 1) {
+    state.italianCupClock = 1;
+  }
+  if (coppaLegSeason(state) && (world ? world.rosterCareer?.italianCupLegs : opts?.italianCupLegs) === 1) {
+    state.italianCupLegs = 1;
+    if (state.historicalItalianCalendar === 1) state.calendar = coppaCalendar(state);
+    // Preserve the random stream used by the opening window, academy and
+    // other leagues. Replace only an unplayed draw, never an inherited one.
+    if (!world && state.startYear === 2010 && opts?.italianCupField === 1) {
+      state.italianCupField = 1;
+      const field = openingCoppaField(state);
+      if (state.historicalItalianCalendar === 1) {
+        state.cupBracket = field;
+        const opponent = myCupOpponent(state, 'R16');
+        state.cupDraw = opponent ? { R16: opponent } : {};
+        if (!opponent) {
+          state.cupRound = 'out';
+          state.boardObjectives = state.boardObjectives.filter(o => o.id !== 'cup');
+        }
+      } else if (state.italianAwayCup) {
+        state.italianAwayCup.bracket = field;
+      }
+    }
+  }
+  if (englishField && lower) {
+    const sides = state.historicalEfl ? [...englishField.championship2020, ...englishField.leagueOne2020, ...englishField.leagueTwo2020] : lower;
+    for (const club of sides) {
+      state.clubStrengths[club] = rosterXIAvg(additionalHistoricSquad(state, club, 0) ?? []) ?? 65;
+    }
   }
   /* Round 1502: a club not in the Champions League watches it, opened after the seed it is keyed on. */
   openWorldUclOnStart(state, world);
   /* Round 1510: the country's super cup, season one's edition, followed, opened after the seed it is keyed on. */
   openOneOffsOnStart(state, world);
   if (state.worldComps?.ucl?.me === state.clubName) insertWorldNights(state, 'ucl');
+  if (!world && opts?.editionFixtureDates === 1 && state.italianCupLegs === 1
+    && (state.startYear === 2005 || state.startYear === 2015 || state.startYear === 2020)) {
+    if (state.historicalItalianWorld && state.historicalSpanishWorld) {
+      state.editionDates = { version: 1, year: state.startYear };
+    } else if (opts.directFixtureDates === 1 && ((state.historicalSpanishCalendar && state.historicalItalianWorld)
+      || (state.historicalItalianCalendar && state.historicalSpanishWorld))) {
+      orderEdition(state, state.startYear);
+    }
+  }
+  if (!world && opts?.italianDates === 1 && state.italianCupField) {
+    if (state.historicalItalianCalendar) {
+      orderItalianDates(state, undefined, 0, 0, opts.italianWindows, opts.italianCupDates, opts.italianFinalDates, opts.linkedLeagueDates, opts.italianFixtureDates);
+    } else if (opts.spanishStartDates === 1 && opts.linkedLeagueDates === 1 && opts.italianWindows === 1
+      && opts.italianCupDates === 1 && opts.italianFinalDates === 1 && state.historicalSpanishCalendar && state.historicalItalianWorld) {
+      orderSpanishDates(state, undefined, opts.italianFixtureDates);
+    } else if (opts.foreignFixtureDates && opts.italianFixtureDates && opts.spanishFixtureDates
+      && opts.linkedLeagueDates && opts.italianWindows && opts.italianCupDates && opts.italianFinalDates
+      && state.historicalItalianWorld && state.historicalSpanishWorld) {
+      // Both competitions are in the background. Keep the home league's
+      // calendar, payroll and transfer windows. Only new saves opt in.
+      state.italianDates = { version: 1, opening: 0, windows: 1, split: 1, knockout: 1,
+        linked: 1, fixtures: 1, foreignStart: 1 };
+    }
+    // Existing saves can contain full Spanish weekends, including Monday
+    // scores. Never reinterpret those results under the daily clock.
+    if (opts.spanishFixtureDates && state.italianDates?.fixtures && (state.historicalSpanishCalendar || state.historicalSpanishWorld))
+      state.italianDates.spanishFixtures = 1;
+  }
+  // Only direct 2010 starts using the current roster opt in. Preserve
+  // the original field of unmarked saves, including on a change of jobs.
+  if (!world && !edit && opts?.historicalItalianPyramid === 1 && state.historicalItalianCalendar
+    && state.italianDates?.fixtures && state.historicalRoster === FRANCE_2010
+    && italianOpeningField(state.leagueClubs, state.customClub)) {
+    state.historicalItalianPyramid = 1;
+    if (opts.expandedItalianPlayoffs === 1) state.expandedItalianPlayoffs = 1;
+    if (state.expandedItalianPlayoffs && opts.italianLeagueSizes === 1) state.italianLeagueSizes = 1;
+    if (state.italianLeagueSizes && opts.italianCupSeasons === 1) state.italianCupSeasons = 1;
+    if (state.italianCupSeasons && opts.italianCupReturns === 1) {
+      state.italianCupReturns = 1;
+      if (opts.italianSurvival === 1 && !prima2011.some(c => c.toLowerCase() === state.clubName.toLowerCase()))
+        state.italianSurvival = 1;
+      if (state.italianSurvival && opts.italianPrima2011 === 1) state.italianPrima2011 = 1;
+      if (state.italianPrima2011 && opts.italianPrima2012 === 1
+        && !primaArrivals.some(c => c.toLowerCase() === state.clubName.toLowerCase())) state.italianPrima2012 = 1;
+      if (state.italianPrima2012 && opts.italianLega2014 === 1
+        && !legaArrivals.some(c => c.toLowerCase() === state.clubName.toLowerCase())) state.italianLega2014 = 1;
+      if (state.italianLega2014 && opts.italianLega2015 === 1
+        && !lega2015Arrivals.some(c => c.toLowerCase() === state.clubName.toLowerCase())) state.italianLega2015 = 1;
+      if (state.italianLega2015 && opts.italianLega2016 === 1
+        && !lega2016Names.some(c => c.toLowerCase() === state.clubName.toLowerCase())) state.italianLega2016 = 1;
+      if (state.italianLega2016 && opts.italianLega2017 === 1
+        && !lega2017Names.some(c => c.toLowerCase() === state.clubName.toLowerCase())) state.italianLega2017 = 1;
+      if (state.italianLega2017 && opts.italianLega2018 === 1
+        && !lega2018Names.some(c => c.toLowerCase() === state.clubName.toLowerCase())) state.italianLega2018 = 1;
+      // A created Italian club also needs the August Lisbon slots clear of
+      // the domestic restart. Other custom starts keep their own calendar.
+      if (state.europeanSeasonRules && opts.europeanKnockoutRules === 1) state.europeanKnockoutRules = 1;
+    }
+    if (state.customClub) state.customClub.foundingItalianLeague = 1;
+  } else if (world?.rosterCareer?.historicalItalianPyramid) {
+    state.historicalItalianPyramid = 1;
+    if (world.rosterCareer.expandedItalianPlayoffs === 1) state.expandedItalianPlayoffs = 1;
+    if (world.rosterCareer.italianLeagueSizes === 1) state.italianLeagueSizes = 1;
+    if (world.rosterCareer.italianCupSeasons === 1) state.italianCupSeasons = 1;
+    if (world.rosterCareer.italianCupReturns === 1) state.italianCupReturns = 1;
+    if (world.rosterCareer.italianSurvival === 1) state.italianSurvival = 1;
+    if (world.rosterCareer.italianPrima2011 === 1) state.italianPrima2011 = 1;
+    if (world.rosterCareer.italianPrima2012 === 1) state.italianPrima2012 = 1;
+    if (world.rosterCareer.italianLega2014 === 1) state.italianLega2014 = 1;
+    if (world.rosterCareer.italianLega2015 === 1) state.italianLega2015 = 1;
+    if (world.rosterCareer.italianLega2016 === 1) state.italianLega2016 = 1;
+    if (world.rosterCareer.italianLega2017 === 1) state.italianLega2017 = 1;
+    if (world.rosterCareer.italianLega2018 === 1) state.italianLega2018 = 1;
+    if (world.rosterCareer.italianReserveExit !== undefined) state.italianReserveExit = world.rosterCareer.italianReserveExit;
+    if (world.rosterCareer.italianLowerPool) state.italianLowerPool = [...world.rosterCareer.italianLowerPool];
+    if (world.rosterCareer.italianThirdTier) state.italianThirdTier = [...world.rosterCareer.italianThirdTier];
+    if (world.rosterCareer.italianReserveClubs) state.italianReserveClubs = [...world.rosterCareer.italianReserveClubs];
+    if (world.rosterCareer.leagueOverrides) state.leagueOverrides = plainCopy(world.rosterCareer.leagueOverrides);
+  }
   /* Round 1600 fix: a new seeded career on today's world as it reads now (never the dailies' curve 1 view) starts a stamped ledger, so its identity stays exact (nearAges). */
   if (!world && state.worldRoster === undefined && state.worldSeed !== undefined && (state.eraId ?? 'now') === 'now' && cmWorldReadsAge()) state.worldRoster = { version: 1, eraId: 'now', records: [], curve: CM_AGE_CURVE };
   if (awayOnLoan && worldRosterOwner(state, LJUBICIC_LOAN.key) === undefined) {
@@ -24812,7 +31561,23 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
  * ties after elimination), opens the January window, or plays my next match.
  * Never mutates the input state.
  */
-export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boolean; untilWeek?: number; noCoach?: boolean; varReviews?: CmVarAsk; noBook?: boolean; benchOrder?: BenchOrder; flankPlan?: FlankPlan; phaseOrder?: PhaseOrder; analystMode?: AnalystMode; defensiveCorner?: DefensiveCornerOrder; dismissalPlan?: DismissalPlan; fitnessBenchPlan?: FitnessBenchPlan; lateEqualizerPlan?: LateEqualizerPlan }): PlayResult {
+export function playNextEntry(career: CareerState, opts?: { faCupBench?: string[]; skipHalftime?: boolean; untilWeek?: number; previousResults?: PairLedger[string]; noCoach?: boolean; varReviews?: CmVarAsk; noBook?: boolean; benchOrder?: BenchOrder; flankPlan?: FlankPlan; phaseOrder?: PhaseOrder; analystMode?: AnalystMode; defensiveCorner?: DefensiveCornerOrder; dismissalPlan?: DismissalPlan; fitnessBenchPlan?: FitnessBenchPlan; lateEqualizerPlan?: LateEqualizerPlan; markingPlan?: MarkingPlan }): PlayResult {
+  if (opts?.markingPlan !== undefined && (career.live || opts.untilWeek !== undefined || career.sacked || career.wilderness || career.retired
+    || nextFixture(career).kind !== 'match' || !tacticsImpl()?.markingReady(
+      uclMatchSelection(withUpcomingMatchAvailability(career), career.uclRegistration ? matchFacts(career)?.uclSquad : undefined), opts.markingPlan))) {
+    return { state: career, kind: 'reached', blocked: 'marking-unavailable' };
+  }
+  const requests = [opts?.benchOrder?.inId, opts?.fitnessBenchPlan?.inId,
+    opts?.dismissalPlan?.mode === 'rebuild' ? opts.dismissalPlan.defenderId : undefined]
+    .filter((id): id is string => id !== undefined);
+  const named = opts?.faCupBench;
+  if (named !== undefined) {
+    const sheet = faCupTeamSheet(career);
+    if (!sheet || opts?.untilWeek !== undefined || !validCupBench(named, sheet.available)
+      || !requests.every(id => named.includes(id))) {
+      return { state: career, kind: 'reached', blocked: 'cup-bench-unavailable' };
+    }
+  }
   const equalizer = opts?.lateEqualizerPlan;
   if (equalizer !== undefined && (!isLateEqualizerPlan(equalizer) || career.live || opts?.untilWeek !== undefined
     || career.sacked || career.wilderness || career.retired || nextFixture(career).kind !== 'match')) {
@@ -24849,7 +31614,7 @@ export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boole
      so a coach who changes results would hand today's players a different job
      from the one the morning's players got, and turn a finished run into an
      unfinished one. */
-  const coached = (s: CareerState): CareerState => (opts?.noCoach ? s : coachQuickMatch(s, opts?.benchOrder));
+  const coached = (s: CareerState): CareerState => (opts?.noCoach ? s : coachOnCopy(s, opts?.benchOrder, true));
   // Round 95: a save made before the world existed repairs itself here, and
   // a save made after this is a no-op because it is already in step.
   if (!state.world) syncWorld(state, myRoundsPlayed(state, state.week));
@@ -24896,7 +31661,7 @@ export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boole
      daily games' (Manager Hot Seat passes it beside noCoach, for the same reason: a daily is a seed
      replayed through this function and never carries a book). */
   if (!opts?.noBook) ensureLeagueBook(state);
-  const expected = (opts?.flankPlan || opts?.phaseOrder || opts?.analystMode || defensive || dismissal || fitnessBench || equalizer) && !state.live && opts?.untilWeek === undefined ? nextFixture(state) : null;
+  const expected = (opts?.markingPlan || opts?.flankPlan || opts?.phaseOrder || opts?.analystMode || defensive || dismissal || fitnessBench || equalizer) && !state.live && opts?.untilWeek === undefined ? nextFixture(state) : null;
   const flankOrder = expected?.kind === 'match' && opts?.flankPlan ? { fixture: expected, plan: opts.flankPlan } : undefined;
   while (state.week < state.calendar.length) {
     /* Round 466: a sim to a day stops at the first entry the day does not
@@ -24917,17 +31682,46 @@ export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boole
        quick sim is. */
     if (state.live && state.live.week === state.week) {
       if (!opts?.skipHalftime) return { state, kind: 'halftime', live: state.live };
-      return resumeMatch(coached(state));
+      return resumeMatch(coached(state), false, opts?.previousResults);
     }
     const entry = state.calendar[state.week];
+    if (entry.coppaDate && state.italianDates?.split && state.historicalItalianCalendar) {
+      const evening = laterEvening(entry.coppaDate);
+      if (evening?.leg === 1) openingCupLeg(state, 'SF', undefined, undefined, evening.day);
+      else settleDomesticRound(state, evening?.round ?? 'R16', undefined, undefined, undefined, entry.coppaDate);
+      settleLinkedDate(state, state.week, opts?.previousResults);
+      state.week += 1;
+      // Reaching the next fixture can cross a dated loan return even
+      // though the other clubs' games do not consume a payroll week.
+      settleScheduledLoans(state);
+      updateInjuryClock(state);
+      continue;
+    }
     if (entry.type === 'window') {
+      settleLinkedDate(state, state.week, opts?.previousResults);
+      if (entry.marketClose && datedWindows(state)) {
+        const open = state.transferWindow === entry.marketClose;
+        state.week += 1;
+        if (open) settleTransferDeadline(state);
+        runIntlBreaks(state);
+        updateInjuryClock(state);
+        if (open) return { state, kind: 'window' };
+        continue;
+      }
       state.week += 1;
       advanceContinentalScorers(state);
       tickWeek(state, null, state.week - 1);
       advanceIntercontinentalCup(state, state.week - 1);
+      settleScheduledLoans(state);
+      // Keep the loan and competition ticks even if a job change already spent January.
+      state.windowWeeksLeft = januaryMatchWeeks(state);
+      if (!state.windowWeeksLeft) continue;
       state.transferWindow = 'january';
-      // Round 141: January runs three match weeks before the deadline.
-      state.windowWeeksLeft = 3;
+      registerLoanPurchases(state);
+      if (state.customClub?.marketTier !== undefined) {
+        const { def } = buildCustomDef(state.customClub, state.eraId, squadXIAvg(state.squad));
+        state.customClub = { ...state.customClub, marketTier: def.tier };
+      }
       generateHeadlines(state);
       // Round 135: a January window is exactly when somebody gets asked whether
       // his best player is going anywhere.
@@ -24946,7 +31740,11 @@ export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boole
         const rivalDate = myLeagueId === 'premier' && rivalAvailabilityOf(state) ? entryDatesOf(state)[state.week] : undefined;
         for (const [h, a] of pairs) {
           if (h === state.clubName || a === state.clubName) continue;
-          const { hg, ag, rivals } = settleBackgroundLeagueMatch(state, myLeagueId, entry.round, h, a, scoring, rivalDate);
+          // A National bye still has eight fixtures elsewhere in the league.
+          // An incoming manager has already seen their results.
+          const past = opts?.previousResults?.[h + '|' + a];
+          const { hg, ag, rivals } = past ? { hg: past[0], ag: past[1], rivals: [] }
+            : settleBackgroundLeagueMatch(state, myLeagueId, entry.round, h, a, scoring, rivalDate);
           applyLeagueResult(state, h, a, hg, ag);
           notePair(state, myLeagueId, h, a, hg, ag);
           noteForm(state, h, a, hg, ag);
@@ -24957,10 +31755,11 @@ export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boole
           noteBookResult(state, myLeagueId, entry.round, h, a, hg, ag, rivals);
         }
         syncWorld(state, myRoundsPlayed(state, state.week + 1));
-        if (entry.round === leagueRounds(state.leagueClubs.length) - 1) {
+        if (!editionHome(state) && entry.round === (frenchDraw(state) ? frenchWeeks : leagueRounds(state.leagueClubs.length)) - 1) {
           prepareChampionshipPlayoffs(state);
           prepareBundesligaPlayoff(state);
           prepareFrenchPlayoffs(state);
+          prepareSpanishPlayoffs(state);
         }
       }
       // Round 95: the Champions League runs whether or not I am still in it.
@@ -24980,19 +31779,30 @@ export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boole
            seeded, and no European champion was crowned until the next season
            rebuilt the calendar. The adversarial review caught it and three
            verifiers reproduced it independently. */
-        const legs = uclLegsFor(state.eraId, entry.uclRound);
+        const legs = seasonUclLegs(state, entry.uclRound);
         if (!entry.uclLeg || entry.uclLeg >= legs) advanceUclBracket(state, entry.uclRound);
       }
       // Round 102: and so does the cup.
       if (entry.type === 'cup' && entry.cupRound && state.cupBracket) {
-        advanceCupBracket(state, entry.cupRound);
+        if (entry.cupLeg === 1) openingCupLeg(state, entry.cupRound, undefined, undefined, openingDay(state, entry));
+        else advanceCupBracket(state, entry.cupRound);
       }
-      if (entry.type === 'promotion') advanceChampionshipPlayoffs(state, entry.round);
+      if (entry.type === 'promotion') {
+        if (state.spanishPlayoffs) advanceSpanishPlayoffs(state, entry.round);
+        else advanceChampionshipPlayoffs(state, entry.round);
+      }
+      settleLinkedDate(state, state.week, opts?.previousResults);
       state.week += 1;
+      // Even an idle cup night advances the date for a pending bid.
+      if (datedWindows(state) && state.transferWindow) {
+        state.windowWeeksLeft = italianMarketRemaining(state, state.week);
+        answerSaleApproach(state);
+      }
       advanceContinentalScorers(state, entry.type === 'uclNight' ? 'ucl' : entry.type === 'uel' ? 'uel' : undefined);
       /* Round 1510 (ruling 2a): a night I do not play (a semi final lost, a stub) moves the week on and ticks nothing. */
-      if (!entry.night && entry.type !== 'promotion') tickWeek(state, null, state.week - 1);
+      if (!entry.night && entry.cupLeg !== 1 && entry.type !== 'promotion') tickWeek(state, null, state.week - 1);
       advanceIntercontinentalCup(state, state.week - 1);
+      settleScheduledLoans(state);
       continue;
     }
     // Round 95: the rest of the football world plays its round too.
@@ -25019,6 +31829,7 @@ export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boole
       state.domesticCupScorers = newCupScorerLedger();
     }
     if (!opts?.noBook && entry.type === 'uclGroup' && entry.round === 0) openChampionsLeagueScorers(state);
+    const marking = expected?.kind === 'match' && opts?.markingPlan ? { fixture: expected, plan: opts.markingPlan } : undefined;
     const phase = expected?.kind === 'match' && opts?.phaseOrder ? { fixture: expected, order: opts.phaseOrder } : undefined;
     const analyst = expected?.kind === 'match' && opts?.analystMode ? { fixture:expected, mode:opts.analystMode } : undefined;
     if (defensive) {
@@ -25048,7 +31859,44 @@ export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boole
         return { state: career, kind: 'reached', blocked: 'late-equalizer-unavailable' };
       }
     }
-    const live = kickOff(state, entry, opts?.varReviews, !opts?.noBook, flankOrder, phase, analyst, defensive);
+    // During a linked handover only the score was recorded for background
+    // fixtures. Generate the match detail within that score, without a coach
+    // redrawing the remainder of a half. This data never enters a live save.
+    let replay: { first: [number, number]; second: [number, number]; results: PairLedger[string] } | undefined;
+    if (opts?.previousResults && opts.skipHalftime && opts.untilWeek !== undefined
+      // Custom starts may have an archived draw without a linked German league.
+      && (state.historicalGermanPyramid === 1 || state.historicalItalianPyramid === 1
+        || state.historicalSpanishCalendar === 1 || state.historicalItalianCalendar === 1) && entry.type === 'league') {
+      const fx = fixtureFor(state, entry)!;
+      const [h, a] = fx.home ? [state.clubName, fx.opponent] : [fx.opponent, state.clubName];
+      const score = opts.previousResults[h + '|' + a];
+      if (!score) return { state, kind: 'reached' };
+      const mine = score[fx.home ? 0 : 1], theirs = score[fx.home ? 1 : 0];
+      // Each goal needs a distinct minute. Keep both halves within 45.
+      const count = mine + theirs;
+      const half = Math.round(count / 2);
+      const first = ri(Math.max(0, half - theirs), Math.min(half, mine));
+      const other = half - first;
+      replay = { first: [first, other], second: [mine - first, theirs - other], results: opts.previousResults };
+    }
+    const live = kickOff(state, entry, replay
+      ? { careerMatch: true, recorded: replay.first }
+      : { varReviews: opts?.varReviews, careerMatch: !opts?.noBook, flankOrder, marking, phase, analyst, defensive });
+    if (modernFaCupMatch(state, live)) {
+      const sheet = cupSheet(state, live.startXi, requests);
+      if (named !== undefined && !validCupBench(named, sheet.available)) {
+        return { state: career, kind: 'reached', blocked: 'cup-bench-unavailable' };
+      }
+      live.faCupBench = named ? [...named] : sheet.suggested;
+    }
+    if (replay) {
+      drawSecondHalf(state, entry, live, replay.second);
+      // This match never leaves the private copy made by playNextEntry.
+      // Detach the generated teams from their source rows, keeping the
+      // normal validation for a missing or invalid live sheet.
+      state.live = JSON.parse(JSON.stringify(live));
+      return resumeOnCopy(state, false, replay.results, true);
+    }
     if (equalizer) live.lateEqualizerPlan = { ...equalizer, decision: opts?.skipHalftime ? 'auto' : equalizer.decision };
     if (dismissal) live.dismissalPlan = { ...dismissal, decision: opts?.skipHalftime ? 'auto' : dismissal.decision };
     if (fitnessBench) {
@@ -25060,7 +31908,7 @@ export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boole
       return { state, kind: 'halftime', live };
     }
     state.live = live;
-    return resumeMatch(coached(state));
+    return resumeMatch(coached(state), false, opts?.previousResults);
   }
   updateInjuryClock(state);
   return { state, kind: 'seasonOver' };
@@ -25075,10 +31923,18 @@ export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boole
  * point where the manager gets to manage: a real half, a real score, and a
  * dressing room where changing something changes what happens next.
  */
-function kickOff(state: CareerState, entry: CalendarEntry, varReviews: CmVarAsk = false, careerMatch = false,
-  flankOrder?: { fixture: Extract<NextFixtureInfo, {kind: 'match'}>; plan: FlankPlan },
-  phase?: { fixture: Extract<NextFixtureInfo, {kind: 'match'}>; order: PhaseOrder },
-  analyst?: { fixture: Extract<NextFixtureInfo,{kind:'match'}>; mode:AnalystMode }, defensive?: DefensiveCornerOrder): LiveMatch {
+function kickOff(state: CareerState, entry: CalendarEntry, {
+  varReviews = false, careerMatch = false, flankOrder, marking, phase, analyst, defensive, recorded,
+}: {
+  varReviews?: CmVarAsk;
+  careerMatch?: boolean;
+  marking?: { fixture: Extract<NextFixtureInfo, {kind: 'match'}>; plan: MarkingPlan };
+  flankOrder?: { fixture: Extract<NextFixtureInfo, {kind: 'match'}>; plan: FlankPlan };
+  phase?: { fixture: Extract<NextFixtureInfo, {kind: 'match'}>; order: PhaseOrder };
+  analyst?: { fixture: Extract<NextFixtureInfo, {kind: 'match'}>; mode: AnalystMode };
+  defensive?: DefensiveCornerOrder;
+  recorded?: [number, number];
+} = {}): LiveMatch {
   /* Round 1303: the kinds of review the caller asked for (the game asks with the ledger's list, CM_VAR_KINDS). */
   const varKinds = cmVarKindsAsked(varReviews);
   const modernStage = entry.type === 'uclNight' && varKinds.length ? myEuropeanNight(state, entry)?.night.stage : undefined;
@@ -25113,7 +31969,8 @@ function kickOff(state: CareerState, entry: CalendarEntry, varReviews: CmVarAsk 
      come from the roster the way they always did. Round 742: the roster is
      read minus the men in my squad, so a man I signed off them is not on
      their teamsheet against me. */
-  const squad = rival?.sheet ?? pickOppSquad(oppRosterFor(state, fx.opponent), careerMatch ? { style: oppStyle } : undefined);
+  const squad = rival?.sheet ?? pickOppSquad(fixtureOpposition(state, fx), careerMatch
+    ? { style: oppStyle, edition: state.historicalRoster } : undefined);
   const live: LiveMatch = {
     ...(scoring ? { premierLeagueScoring: scoring } : {}),
     ...(matchInjuryDate ? { premierLeagueAvailability: PREMIER_LEAGUE_AVAILABILITY_2026_V1, matchInjuryDate } : {}),
@@ -25187,10 +32044,13 @@ function kickOff(state: CareerState, entry: CalendarEntry, varReviews: CmVarAsk 
   if (phase && phase.fixture.opponent === fx.opponent && phase.fixture.compLabel === fx.compLabel && phase.fixture.home === fx.home) {
     tacticsImpl()?.setPhase(state, live, phase.order, { minute: 0 });
   }
+  if (marking && marking.fixture.opponent === fx.opponent && marking.fixture.compLabel === fx.compLabel && marking.fixture.home === fx.home) {
+    tacticsImpl()?.setMarking(state, live, marking.plan, 0, 0);
+  }
   if (flankOrder && target?.opponent === fx.opponent && target.compLabel === fx.compLabel && target.home === fx.home) {
     tacticsImpl()?.change(state, live, { kind: 'flank', plan: flankOrder.plan }, 0, 0);
   }
-  drawSegment(state, live, fx, 1, 0, 45, lamMine, lamOpp);
+  drawSegment(state, live, fx, 1, 0, 45, lamMine, lamOpp, recorded);
   live.myGoals = (live.h1My ?? []).length;
   live.oppGoals = (live.h1Opp ?? []).length;
   live.possH1 = possessionOf(lamMine, lamOpp, live.possNoise?.[0], possShiftOf(live, 1));
@@ -25239,6 +32099,50 @@ export function liveGoneIds(
   for (const c of [...(live.h1Cards ?? []), ...(live.h2Cards ?? [])]) if (c.kind === 'red' && c.id && by(c)) gone.add(c.id);
   for (const inj of [...(live.h1Injuries ?? []), ...(live.h2Injuries ?? [])]) if (inj.id && by(inj)) gone.add(inj.id);
   return gone;
+}
+
+/** Only the clock already shown counts. A dismissed player stays in the
+ * order as a vacant slot, including after the keeper changes shirts. */
+export function emergencyKeeperOptions(career: CareerState, minute: number, plus = 0) {
+  const live = career.live;
+  if (!live || live.penaltyCalls || !Number.isInteger(minute) || minute < 1 ||
+      !Number.isInteger(plus) || plus < 0 || minute > (live.et?.to ?? (live.h2Drawn ? 90 : 46))) return null;
+  const formationIndex = live.formationIndex ?? career.formationIndex;
+  const formation = FORMATIONS[formationIndex];
+  if (!formation || !livePositionsValid(live) || !Array.isArray(live.onPitch) || live.onPitch.length !== 11 ||
+      new Set(live.onPitch).size !== 11 || dismissalTrigger(career, minute, plus)) return null;
+  const period = liveBoardPeriod(live, minute);
+  if (plus && (!period || plus > (live.added?.[period] ?? 0))) return null;
+  if ((period === 'h2' || period === 'et') && plus >= (live.added?.[period] ?? 0)
+    && (period === 'et' || !isExtraTimeDue(career))) return null;
+  const slot = formation.slots.findIndex(s => s.allowed.includes('GK'));
+  const keeperId = live.onPitch[slot];
+  const reached = playedBy(minute, plus);
+  const red = [...(live.h1Cards ?? []), ...(live.h2Cards ?? [])]
+    .some(c => c.kind === 'red' && c.id === keeperId && reached(c));
+  if (!red && ![...(live.h1Injuries ?? []), ...(live.h2Injuries ?? [])]
+    .some(injury => injury.id === keeperId && reached(injury))) return null;
+  if (!keeperId || career.squad.filter(p => p.id === keeperId).length !== 1) return null;
+  const gone = liveGoneIds(live, minute, plus);
+  const choices = live.onPitch.flatMap((id, index) => {
+    if (!id || gone.has(id) || (live.uclSquad && !live.uclSquad.includes(id))) return [];
+    const match = career.squad.filter(p => p.id === id);
+    if (match.length !== 1 || !isAvailable(match[0])) return [];
+    const player = match[0];
+    const penalty = fitPenalty(player, formation.slots[slot]);
+    return [{ player, index, from: formation.slots[index].label, penalty, rating: player.rating - penalty }];
+  });
+  return { keeperId, red, slot, formationIndex, choices };
+}
+
+/** The order and the usual shape history own the change. No invented sub,
+ * extra stoppage or permanent position change on the squad record. */
+export function emergencyKeeperId(live: LiveMatch): string | undefined {
+  if (!Array.isArray(live.formChanges) || !live.formChanges.some(step => step?.keeperCover === true)) return undefined;
+  const slot = FORMATIONS[live.formationIndex ?? -1]?.slots.findIndex(s => s.allowed.includes('GK'));
+  if (slot === undefined || slot < 0) return undefined;
+  const id = live.onPitch?.[slot];
+  return live.formChanges.some(step => step?.keeperCover === true && step.order?.[slot] === id) ? id : undefined;
 }
 
 function liveBoardPeriod(live: LiveMatch, minute: number) {
@@ -25315,19 +32219,26 @@ export function benchFor(career: CareerState, outId?: string, slotIdx?: number):
   const slot = idx !== undefined ? formation.slots[idx] ?? null : null;
   const on = new Set(lineup.filter((id): id is string => !!id));
   const gone = live ? liveGoneIds(live, live.et ? live.et.to : 90) : new Set<string>();
+  const absent = parentLoanAbsences(career);
+  const ready = (p: CMPlayer) => isAvailable(p) && !absent.has(p.id);
+  const bench = career.squad.filter(p => !on.has(p.id) && !gone.has(p.id) && (!live || ready(p))
+    && (!live?.faCupBench || live.faCupBench.includes(p.id))
+    && (!Array.isArray(live?.uclSquad) || live.uclSquad.includes(p.id)));
+  // Defensive cover is an emergency choice. When a fit keeper can come
+  // on, rank the rest of the bench by the usual fitness and rating rules.
+  const emergency = slot?.allowed.includes('GK')
+    && !bench.some(p => ready(p) && keeperCoverTier(p) === 0);
   const tierOf = (p: CMPlayer): number => {
     if (!slot) return 2;
+    if (emergency) return keeperCoverTier(p);
     const g = fitGrade(p, slot);
     return g === 'natural' ? 0 : g === 'family' ? 1 : 2;
   };
-  return career.squad
-    .filter(p => !on.has(p.id) && !gone.has(p.id) && (!live || isAvailable(p))
-      && (!Array.isArray(live?.uclSquad) || live.uclSquad.includes(p.id)))
-    .sort((a, b) =>
-      (isAvailable(a) ? 0 : 1) - (isAvailable(b) ? 0 : 1)
-      || tierOf(a) - tierOf(b)
-      || b.fitness - a.fitness
-      || b.rating - a.rating);
+  return bench.sort((a, b) =>
+    (ready(a) ? 0 : 1) - (ready(b) ? 0 : 1)
+    || tierOf(a) - tierOf(b)
+    || b.fitness - a.fitness
+    || b.rating - a.rating);
 }
 
 /** The bench for the halftime screen: benchFor with no slot, so one tier, freshest then best. */
@@ -25354,9 +32265,12 @@ export const MAX_SUBS = MAX_HALFTIME_SUBS;
 
 /** Round 1331: the substitution rule this career's matches play: its league's row for the season the
  *  world stands in (src/lib/clubManagerSubsRule.ts, two sourced in scripts/data/cmSubsRuleSources.json),
- *  or three with no limit on a Hot Seat day played on the base rules. Cups and continental ties follow
- *  the career league's row, a stated simplification. */
-export function matchRuleOf(career: CareerState): SubsRule {
+ *  or three with no limit on a Hot Seat day played on the base rules. The 2026 FA Cup has
+ *  its own rules. Other cups and continental ties follow the career league's row. */
+export function matchRuleOf(career: CareerState, live = career.live): SubsRule {
+  if (modernFaCupMatch(career, live)) return live?.et
+    ? { subs: 6, stops: 4, partial: false }
+    : { subs: 5, stops: 3, partial: false };
   if (career.matchRules === 'base') return { subs: MAX_SUBS, stops: null, partial: false };
   return subsRuleFor(subsLeagueBase(careerLeagueOf(career).id), worldYear(career));
 }
@@ -25370,12 +32284,12 @@ export function legacySeason(c: Pick<CareerState, 'matchRules'>): boolean {
 
 /** Round 1331: is a change at this minute made at a break, which uses no stoppage? Half time is any
  *  change before the second half is drawn (the dressing room records it at 46); the break before extra
- *  time is the minute extra time is drawn from, before a ball of it is played. Extra time's own half
- *  time is not a moment the engine has (its thirty minutes are one stretch), so a change at 105 counts
- *  as a stoppage. */
-export function isBreakChange(live: LiveMatch, minute: number, plus?: number): boolean {
+ *  time is the minute extra time is drawn from, before a ball of it is played. The modern FA
+ *  Cup also stops for a free change at the interval in extra time. */
+export function isBreakChange(live: LiveMatch, minute: number, plus?: number, career?: CareerState): boolean {
   if (!live.h2Drawn && minute >= 46) return true;
-  return !!live.et && minute === live.et.from && !(plus && plus > 0);
+  return !!live.et && !(plus && plus > 0) && (minute === live.et.from
+    || (minute === 105 && !!career && modernFaCupMatch(career, live)));
 }
 
 const stopKey = (minute: number, plus?: number): string => `${minute}|${plus && plus > 0 ? plus : 0}`;
@@ -25387,7 +32301,7 @@ export function stopsUsed(live: LiveMatch): number {
 }
 
 /** Round 1331: does a change at this clock reading join a stoppage already used? */
-function sharesStop(live: LiveMatch, minute: number, plus?: number): boolean {
+export function sharesStop(live: LiveMatch, minute: number, plus?: number): boolean {
   const key = stopKey(minute, plus);
   return (live.subs ?? []).some(s => s.stop && stopKey(s.minute, s.plus) === key);
 }
@@ -25408,22 +32322,28 @@ export function stopsLeftOf(career: CareerState): number | null {
  *  and whether a change made now would be taken (a change at a break, or at a stoppage already used,
  *  needs no stoppage of its own). */
 export function changeRoom(career: CareerState, live: LiveMatch, minute: number, plus?: number): { subs: number; subsLeft: number; stopsLeft: number | null; open: boolean } {
-  const rule = matchRuleOf(career);
+  const rule = matchRuleOf(career, live);
   const subsLeft = Math.max(0, rule.subs - live.subsUsed);
   const stopsLeft = rule.stops === null ? null : Math.max(0, rule.stops - stopsUsed(live));
   const m = Math.floor(minute);
   const p = plus && plus > 0 ? Math.floor(plus) : 0;
-  const open = subsLeft > 0 && (stopsLeft === null || stopsLeft > 0 || isBreakChange(live, m, p) || sharesStop(live, m, p));
+  const open = subsLeft > 0 && (stopsLeft === null || stopsLeft > 0 || isBreakChange(live, m, p, career) || sharesStop(live, m, p));
   return { subs: rule.subs, subsLeft, stopsLeft, open };
 }
 
 export type LiveChange =
   | { kind: 'defensiveCorner'; order: DefensiveCornerOrder | null }
   | { kind: 'analystWatch'; mode: AnalystMode | null }
+  | { kind: 'keeperCover'; keeperId: string; playerId: string }
+  | { kind: 'marking'; plan: MarkingPlan | null }
   | { kind: 'phaseOrder'; order: PhaseOrder | null }
   | { kind: 'returnPress'; target: string | null }
   | { kind: 'flank'; plan: FlankPlan | null }
   | { kind: 'sub'; outId: string; inId: string }
+  | { kind: 'warmup'; playerId: string; start: boolean }
+  | { kind: 'manageClock'; plan: ClockPlan }
+  | { kind: 'captain'; playerId: string }
+  | { kind: 'doubleSub'; first: { outId: string; inId: string }; second: { outId: string; inId: string } }
   | { kind: 'shape'; mentality: Mentality }
   /* Round 1522: the four instructions, a new formation (the men on the pitch carried across by carryShape's
      rule), or one slot's duty, for tonight only: the tactics tab keeps your standing plan. */
@@ -25458,14 +32378,15 @@ export function setInstructions(career: CareerState, instructions: TeamInstructi
  * change in play, the man is not on the pitch or the one coming on is not fit.
  */
 function applyLiveSub(state: CareerState, live: LiveMatch, m: number, p: number, change: Extract<LiveChange, {kind:'sub'}>): boolean {
-  const rule = matchRuleOf(state), period = liveBoardPeriod(live,m);
-  const inPlay = rule.stops !== null && !isBreakChange(live,m,p);
+  const rule = matchRuleOf(state, live), period = liveBoardPeriod(live,m);
+  const inPlay = rule.stops !== null && !isBreakChange(live, m, p, state);
   if (live.subsUsed >= rule.subs) return false;
   if (inPlay && !sharesStop(live, m, p) && stopsUsed(live) >= rule.stops!) return false;
   const idx = live.onPitch.indexOf(change.outId);
   if (idx < 0) return false;
   if (live.onPitch.includes(change.inId)) return false;
   if (Array.isArray(live.uclSquad) && !live.uclSquad.includes(change.inId)) return false;
+  if (live.faCupBench && !live.faCupBench.includes(change.inId)) return false;
   /* A man who has been sent off cannot be replaced; that is the rule. Only
      a red the clock has reached counts: the half is committed ahead of
      the clock, and a red drawn for later is redrawn with the rest.
@@ -25477,14 +32398,24 @@ function applyLiveSub(state: CareerState, live: LiveMatch, m: number, p: number,
      limped off. */
   if (liveGoneIds(live, m, period ? p : undefined).has(change.inId)) return false;
   const coming = state.squad.find(p => p.id === change.inId);
-  if (!coming || !isAvailable(coming)) return false;
+  if (!coming || !isAvailable(coming) || parentLoanAbsences(state).has(coming.id)) return false;
   const going = state.squad.find(p => p.id === change.outId);
+  let warmedFrom: Warmup | undefined;
+  if (live.warmups) {
+    const at = { minute: m, plus: p };
+    const waiting = activeWarmups(live, at, benchFor(state));
+    const session = waiting.find(row => row.playerId === change.inId);
+    if (session && warmupRemaining(live, session, at) === 0) warmedFrom = session;
+    live.warmups = waiting.filter(row => row.playerId !== change.inId);
+    if (!live.warmups.length) delete live.warmups;
+  }
   live.onPitch[idx] = change.inId;
   live.subsUsed += 1;
   live.subs = [...(live.subs ?? []), {
     off: going?.name ?? change.outId, on: coming.name, minute: m, offId: change.outId, onId: change.inId,
+    ...(warmedFrom ? { warmedFrom } : {}),
     ...(live.returnToPlay && (change.outId === state.returnToPlay?.active?.playerId || change.inId === state.returnToPlay?.active?.playerId)
-      && isBreakChange(live,m,p) ? {returnBreak:live.h2Drawn ? 'extra' as const : 'half' as const} : {}),
+      && isBreakChange(live, m, p, state) ? {returnBreak:live.h2Drawn ? 'extra' as const : 'half' as const} : {}),
     ...plusOf({ plus: p }), ...(inPlay ? { stop: true as const } : {}),
   }];
   return true;
@@ -25498,9 +32429,18 @@ export function changeLive(
    *  off the change (recutBoard). Ignored outside a board. */
   plus?: number,
 ): CareerState | null {
+  return changeOnCopy(career, minute, change, plus, 'career');
+}
+
+function changeOnCopy(
+  career: CareerState, minute: number, change: LiveChange, plus: number | undefined, copy: 'career' | 'match',
+): CareerState | null {
   if (!livePositionsValid(career.live)) return null;
   if (dismissalTrigger(career,minute,plus ?? 0)) return null;
-  const state: CareerState = JSON.parse(JSON.stringify(career));
+  if (!career.live) return null;
+  const state: CareerState = copy === 'match' && change.kind === 'sub'
+    ? { ...career, live: JSON.parse(JSON.stringify(career.live)) }
+    : JSON.parse(JSON.stringify(career));
   const live = state.live;
   if (!live) return null;
   /* Round 670: the bench stays open through extra time. */
@@ -25508,7 +32448,7 @@ export function changeLive(
   // Never earlier than the last thing that happened; a clock only runs forward.
   const m = Math.floor(Math.max(minute, live.minute ?? 0));
   const crossing = fitnessBenchTrigger(career, m);
-  const equalizer = lateEqualizerTrigger(career, change.kind === 'sub' ? m - 1 : m);
+  const equalizer = lateEqualizerTrigger(career, change.kind === 'sub' || change.kind === 'doubleSub' ? m - 1 : m);
   if ((crossing && crossing.minute < m) || equalizer) return null;
   /* Round 781: which board the clock stands in, if any, and how far into it.
      Only a change made at the period's last minute has one, and never past
@@ -25519,6 +32459,37 @@ export function changeLive(
   /* Round 1331: the match's own rule. Under five in three, a change in play that opens a new stoppage
      needs one left; a change at a break, or at a stoppage already used, does not. */
   // Recording is observational. Changing the watch must never redraw a committed half or disturb its random stream.
+  if (change.kind === 'warmup' || change.kind === 'manageClock') {
+    if (live.penaltyCalls || minute !== m || (plus ?? 0) !== p || (!live.h2Drawn && m > 45) || (live.et && m <= 90)) return null;
+    const at = { minute: m, ...plusOf({ plus: p }) };
+    if (change.kind === 'warmup') {
+      const bench = benchFor(state);
+      if (typeof change.start !== 'boolean' || !bench.some(row => row.id === change.playerId)) return null;
+      const waiting = activeWarmups(live, at, bench);
+      if (waiting.some(row => row.playerId === change.playerId) === change.start) return null;
+      if (change.start && (waiting.length >= WARMUP_LIMIT || !changeRoom(state, live, m, p).open)) return null;
+      live.warmups = change.start ? [...waiting, { ...at, playerId: change.playerId }]
+        : waiting.filter(row => row.playerId !== change.playerId);
+      if (!live.warmups.length) delete live.warmups;
+      writeLiveMinute(live, m, offset);
+      return state;
+    }
+    if ((change.plan !== 'protect' && change.plan !== 'hurry') || !canOrderClock(live, at)) return null;
+    const key = live.et ? 'extra' : 'second';
+    live.clockOrders = { ...live.clockOrders, [key]: { ...at, plan: change.plan } };
+    writeLiveMinute(live, m, offset);
+    redrawLiveAfterChange(state, live, m, p, period);
+    return state;
+  }
+  if (change.kind === 'captain') {
+    if (live.penaltyCalls || (!live.h2Drawn && m > 45) || m !== minute || (plus ?? 0) !== p
+      || !captainPoolAt(state, live, m, p).some(player => player.id === change.playerId)
+      || matchCaptainAt(state, live, m, p)?.id === change.playerId) return null;
+    const history = captainOrders(state, live, m, p).filter(step => step.minute < m || (step.plus ?? 0) < p);
+    live.captainChanges = [...history, { minute: m, ...plusOf({ plus: p }), playerId: change.playerId }];
+    writeLiveMinute(live, m, offset);
+    return state;
+  }
   if (change.kind === 'analystWatch') {
     if (!tacticsImpl()?.setAnalyst(state,live,change.mode,{minute:m,...plusOf({plus:p})})) return null;
     writeLiveMinute(live, m, offset);
@@ -25541,8 +32512,37 @@ export function changeLive(
     if (!replanDefensiveCorners(state,live,m,p)) return null;
     writeLiveMinute(live, m, offset);
     return state;
+  } else if (change.kind === 'doubleSub') {
+    // Both players must be on now. Work on the same copy and redraw once, only after both swaps pass.
+    const { first, second } = change;
+    if (live.penaltyCalls || minute !== m || (plus ?? 0) !== p || !first || !second) return null;
+    const ids = new Set([first.outId, second.outId, first.inId, second.inId]);
+    if (ids.size !== 4 || ![...ids].every(id => id && state.squad.some(player => player.id === id))) return null;
+    for (const pair of [first, second]) {
+      if (!applyLiveSub(state, live, m, p, { kind: 'sub', outId: pair.outId, inId: pair.inId })) return null;
+    }
   } else if (change.kind === 'sub') {
     if (!applyLiveSub(state,live,m,p,change)) return null;
+  } else if (change.kind === 'keeperCover') {
+    if (minute !== m || (plus ?? 0) !== p) return null;
+    const options = emergencyKeeperOptions(state, m, p);
+    const selected = options?.choices.find(c => c.player.id === change.playerId);
+    if (!options || !selected || change.keeperId !== options.keeperId) return null;
+    const { slot, formationIndex } = options;
+    const custom = live.positionRules === 1
+      ? readCustomShape(live.customShape, formationIndex, FORMATIONS[formationIndex].slots) : null;
+    const duties = FORMATIONS[formationIndex].slots.map((_, i) => liveDutyAt(state, live, i));
+    if (!live.kickoffShape && !live.formChanges?.length) live.kickoffShape = { formationIndex, duties: [...duties] };
+    live.onPitch[slot] = selected.player.id;
+    live.onPitch[selected.index] = options.keeperId;
+    live.formationIndex = formationIndex;
+    live.duties = duties;
+    live.formChanges = [...(live.formChanges ?? []), {
+      minute: m, ...plusOf({ plus: p }), formationIndex, order: [...live.onPitch], duties: [...duties], keeperCover: true,
+      ...(custom ? { customShape: copyCustomShape(custom) } : {}),
+    }];
+  } else if (change.kind === 'marking') {
+    if (!tacticsImpl()?.setMarking(state, live, change.plan, m, p)) return null;
   } else if (change.kind === 'phaseOrder') {
     if (!tacticsImpl()?.setPhase(state, live, change.order, { minute: m, ...plusOf({ plus: p }) })) return null;
   } else if (change.kind === 'returnPress') {
@@ -25576,7 +32576,7 @@ export function changeLive(
     }
   }
   if (!livePositionsValid(live)) return null;
-  if (live.phaseOrder && ['sub','shape','formation'].includes(change.kind)) {
+  if (live.phaseOrder && ['sub','doubleSub','shape','formation','keeperCover'].includes(change.kind)) {
     tacticsImpl()?.recordPhase(state, live, { minute: m, ...plusOf({ plus: p }) });
   }
   writeLiveMinute(live, m, offset);
@@ -25818,10 +32818,23 @@ export interface BenchOrder {
 
 /** Quick sim coaching uses the real clock and changes, without settling the match. */
 export function coachQuickMatch(career: CareerState, order?: BenchOrder): CareerState {
+  return coachOnCopy(career, order, false);
+}
+
+function coachOnCopy(career: CareerState, order: BenchOrder | undefined, privateCareer: boolean): CareerState {
   if (!career.live || !livePositionsValid(career.live)) return career;
-  let held = !order && career.live.returnToPlay ? returnCoachCue(uclMatchSelection(career, career.live.uclSquad)) : null;
+  const returnSquad = career.live.faCupBench ? [...career.live.startXi, ...career.live.faCupBench] : career.live.uclSquad;
+  let held = !order && career.live.returnToPlay ? returnCoachCue(uclMatchSelection(career, returnSquad)) : null;
   if (held) order = {outId:held.outId,inId:held.inId,window:held.window,when:'any'};
-  let state: CareerState = JSON.parse(JSON.stringify(career));
+  // Each substitution can still fail, so give it an independent match.
+  const changeLive = (from: CareerState, at: number, sub: Extract<LiveChange, { kind: 'sub' }>, plus?: number) =>
+    changeOnCopy(from, at, sub, plus, 'match');
+  // playNextEntry already owns its copy of the season. Isolate the live
+  // instructions as well, since those may come from the caller's options.
+  // Direct calls still receive a fully independent career.
+  let state: CareerState = privateCareer
+    ? { ...career, live: JSON.parse(JSON.stringify(career.live)) }
+    : JSON.parse(JSON.stringify(career));
   if (isFitnessBenchPlan(state.live!.fitnessBenchPlan)) state.live!.fitnessBenchPlan!.decision = 'auto';
   if (isLateEqualizerPlan(state.live!.lateEqualizerPlan)) state.live!.lateEqualizerPlan!.decision = 'auto';
   const entry = state.calendar[state.live!.week];
@@ -25862,7 +32875,7 @@ export function coachQuickMatch(career: CareerState, order?: BenchOrder): Career
     return awaitsPreparedChange(state, minute, plus, fitnessThrough);
   };
   const injuriesThrough = (to: number) => {
-    while (state.live!.subsUsed < rule.subs) {
+    while (state.live!.subsUsed < matchRuleOf(state).subs) {
       const live = state.live!;
       const injury = [...(live.h1Injuries ?? []), ...(live.h2Injuries ?? [])]
         .map(line => ({ ...line, id: line.id ?? state.squad.find(p => p.name === line.name)?.id }))
@@ -25895,7 +32908,7 @@ export function coachQuickMatch(career: CareerState, order?: BenchOrder): Career
        man: he never spends his last fit bench player on legs. */
     if (live.subsUsed >= rule.subs - 1 || (live.minute ?? 0) > at || benchFor(state).length < 2) return false;
     /* Round 1331: and under a stoppage limit one stoppage stays back too. */
-    if (rule.stops !== null && (stopsLeftOf(state) ?? 0) - (isBreakChange(live, at) || sharesStop(live, at) ? 0 : 1) < 1) return false;
+    if (rule.stops !== null && (stopsLeftOf(state) ?? 0) - (isBreakChange(live, at, undefined, state) || sharesStop(live, at) ? 0 : 1) < 1) return false;
     const gone = liveGoneIds(live, at);
     const cameOn = new Set((live.subs ?? []).map(s => s.onId));
     const booked = new Set([...(live.h1Cards ?? []), ...(live.h2Cards ?? [])].filter(c => c.kind === 'yellow' && c.minute <= at).map(c => c.id));
@@ -25977,7 +32990,11 @@ export function coachQuickMatch(career: CareerState, order?: BenchOrder): Career
 }
 
 /** Play the second half and finish the match. */
-export function resumeMatch(career: CareerState, finishPenalties = false): PlayResult {
+export function resumeMatch(career: CareerState, finishPenalties = false, previousResults?: PairLedger[string]): PlayResult {
+  return resumeOnCopy(career, finishPenalties, previousResults, false);
+}
+
+function resumeOnCopy(career: CareerState, finishPenalties: boolean, previousResults: PairLedger[string] | undefined, privateReplay: boolean): PlayResult {
   if (career.live?.penaltyCalls && !finishPenalties) return { state: career, kind: 'halftime', live: career.live };
   if (career.live && !livePositionsValid(career.live)) return { state: career, kind: 'halftime', live: career.live, blocked: 'position-state-invalid' };
   if (career.live && ((isDismissalPlan(career.live.dismissalPlan) && career.live.dismissalReceipt === undefined)
@@ -25993,21 +33010,25 @@ export function resumeMatch(career: CareerState, finishPenalties = false): PlayR
       if (awaitsDismissal(career,career.live!.et!.to)) return {state:career,kind:'halftime',live:career.live!};
     }
   }
-  const state: CareerState = JSON.parse(JSON.stringify(career));
+  const state: CareerState = privateReplay ? career : JSON.parse(JSON.stringify(career));
   const live = state.live;
   if (!live) return playNextEntry(state);
   const entry = state.calendar[live.week];
   state.live = null;
-  const report = playMyMatch(state, entry, live);
+  const report = playMyMatch(state, entry, live, previousResults);
+  settleLinkedDate(state, live.week, previousResults);
   state.week = live.week + 1;
   advanceContinentalScorers(state);
-  if (entry.type === 'league' && entry.round === leagueRounds(state.leagueClubs.length) - 1) {
+  if (!editionHome(state) && entry.type === 'league' && entry.round === (frenchDraw(state) ? frenchWeeks : leagueRounds(state.leagueClubs.length)) - 1) {
     prepareChampionshipPlayoffs(state);
     prepareBundesligaPlayoff(state);
     prepareFrenchPlayoffs(state);
+    prepareSpanishPlayoffs(state);
     if (state.calendar.some(week => week.type === 'promotion')) {
-      const competition = state.frenchPlayoffs ? 'French promotion playoffs'
-        : state.bundesligaPlayoff ? 'Bundesliga playoff' : 'Championship playoffs';
+      const competition = state.spanishPlayoffs ? 'Segunda promotion playoffs'
+        : frenchRun(state.frenchPlayoffs, state.clubName) ? 'French promotion playoffs'
+        : state.historicalEfl && englishBracket(state)?.seeds.includes(state.clubName) ? careerLeagueOf(state).name + ' playoffs'
+        : state.bundesligaPlayoff && !state.championshipPlayoffs?.seeds.includes(state.clubName) ? 'Bundesliga playoff' : 'Championship playoffs';
       report.events.push(`You qualified for the ${competition}. The fixtures are on your calendar.`);
     }
   }
@@ -26015,6 +33036,7 @@ export function resumeMatch(career: CareerState, finishPenalties = false): PlayR
   /* Round 978: same hook as the quick sim's, see playNextEntry. */
   runIntlBreaks(state);
   advanceIntercontinentalCup(state, live.week);
+  settleScheduledLoans(state);
   return { state, kind: 'match', report };
 }
 
@@ -26028,7 +33050,10 @@ export function nextFixture(career: CareerState): NextFixtureInfo {
 export function nextFixtureFrom(career: CareerState, fromWeek: number): NextFixtureInfo {
   for (let w = fromWeek; w < career.calendar.length; w++) {
     const entry = career.calendar[w];
-    if (entry.type === 'window') return { kind: 'window' };
+    if (entry.type === 'window') {
+      if (!januaryMatchWeeks(career)) continue;
+      return entry.marketClose ? { kind: 'window', marketClose: entry.marketClose } : { kind: 'window' };
+    }
     const fx = fixtureFor(career, entry);
     if (fx) {
       return {
@@ -26084,7 +33109,10 @@ export interface MatchFacts {
 export function matchFacts(career: CareerState): MatchFacts | null {
   for (let w = career.week; w < career.calendar.length; w++) {
     const entry = career.calendar[w];
-    if (entry.type === 'window') return null;
+    if (entry.type === 'window') {
+      if (!januaryMatchWeeks(career)) continue;
+      return null;
+    }
     if (!entryInvolvesMe(career, entry)) continue;
     const fx = fixtureFor(career, entry);
     if (!fx) continue;
@@ -26125,7 +33153,7 @@ export function matchFacts(career: CareerState): MatchFacts | null {
       }
     }
     const total = mass[0] + mass[1] + mass[2];
-    let win = Math.round((mass[0] / total) * 100);
+    const win = Math.round((mass[0] / total) * 100);
     let draw = Math.round((mass[1] / total) * 100);
     let loss = 100 - win - draw;
     if (loss < 0) { draw += loss; loss = 0; }
@@ -26160,7 +33188,7 @@ export function matchFacts(career: CareerState): MatchFacts | null {
       .sort((a, b) => (b.seasonGoals - a.seasonGoals) || (b.rating - a.rating))
       .slice(0, 2)
       .map(p => p.name);
-    const oppDanger = (rival ? [...rival.xi].sort((a, b) => b.r - a.r) : oppRosterFor(career, fx.opponent))
+    const oppDanger = (rival ? [...rival.xi].sort((a, b) => b.r - a.r) : fixtureOpposition(career, fx))
       .filter(p => groupOf(p.p) === 'ATT' || groupOf(p.p) === 'MID')
       .slice(0, 2)
       .map(p => p.n);
@@ -26242,7 +33270,7 @@ export function ensureHandover(state: CareerState): SeasonHandover | null {
 /** The manager's match points exclude a club's opening deduction. */
 export function seasonScoreLeaguePoints(career: CareerState, row?: TableRow): number {
   if (!row) return 0;
-  return careerLeagueOf(career).id === CSL_LEAGUE_2026.id ? 3 * row.w + row.d : row.pts;
+  return row.financialRuling || careerLeagueOf(career).id === CSL_LEAGUE_2026.id ? 3 * row.w + row.d : row.pts;
 }
 
 /**
@@ -26270,7 +33298,7 @@ export function seasonLedgerInputOf(career: CareerState): SeasonLedgerInput {
     /* The engine's own fixture count, the objectiveStatuses expression. Never
        career.calendar.length, which carries cup weeks, European group weeks,
        the transfer window and the MLS bye. */
-    leagueRounds: career.leagueClubs.length > 1 ? 2 * (career.leagueClubs.length - 1) : 38,
+    leagueRounds: scheduledMatches(career),
     wonLeague: career.trophies.some(t => t.season === career.season && t.name === LEAGUE_TITLE_NAME),
     cupRank: cupProgressRank(career).rank,
     euroRank: uclProgressRank(career).rank,
@@ -26364,16 +33392,24 @@ export function boardVerdictLine(state: CareerState, line: string): string {
 /* ---------- Round 168: mid-season approaches ---------- */
 
 /** The suitor pool: bigger clubs than mine, era aware, custom-safe. */
+// Before the contraction, the bottom four leave the playable leagues.
+// Only make those new second-tier jobs available after the summer change.
+function outsideManagerJobs(state: CareerState, club: string) {
+  if (isJuventusReserve(state, club)) return true;
+  return state.historicalFrenchPyramid === 1 && worldYear(state) === 2022
+    && state.leagueOverrides?.['ligue2' + state.startYear]?.includes(club);
+}
+
 function approachSuitors(state: CareerState): ClubDef[] {
   const eraHist = !!state.eraId && isHistoricEra(state.eraId);
   const club = eraHist ? eraClubDefFor(state.clubName, state.eraId) : clubDefFor(state.clubName);
   const everyClub = eraHist
-    ? (ERA_LEAGUES[state.eraId!] ?? []).flatMap(l => l.clubs.map(c => eraClubDefFor(c, state.eraId)))
+    ? (state.historicalGermanPyramid === 1 || state.historicalItalianPyramid === 1 ? worldLeagueDefs(state) : ERA_LEAGUES[state.eraId!] ?? []).flatMap(l => l.clubs.map(c => eraClubDefFor(c, state.eraId)))
     : worldLeagueDefs(state).flatMap(l => playableClubs(l.id));
   const droppedClub = state.customClub && state.clubName === state.customClub.name
     ? state.customClub.replacedClub
     : null;
-  return everyClub.filter(c => c.tier < club.tier && c.name !== state.clubName && c.name !== droppedClub);
+  return everyClub.filter(c => c.tier < club.tier && c.name !== state.clubName && c.name !== droppedClub && !outsideManagerJobs(state, c.name));
 }
 
 /**
@@ -26401,7 +33437,7 @@ function maybeApproach(state: CareerState): string | null {
   const eraHist = !!state.eraId && isHistoricEra(state.eraId);
   const club = eraHist ? eraClubDefFor(state.clubName, state.eraId) : clubDefFor(state.clubName);
   const pos = leaguePosition(state);
-  const overshoot = club.expectation - pos;
+  const overshoot = seasonExpectation(state, club) - pos;
   const hotForm = state.form.slice(-5).filter(r => r === 'W').length >= 4;
   if (overshoot < 3 && !hotForm) return null;
   if (Math.random() > 0.06) return null;
@@ -26409,7 +33445,7 @@ function maybeApproach(state: CareerState): string | null {
   const suitor = pick(shuffle(approachSuitors(state)).filter(c => legacySeason(state) || offerStepOk(club.tier, c.tier, false)).slice(0, 6));
   if (!suitor) return null;
   const sLeague = (eraHist && eraLeagueOf(suitor.name, state.eraId)) || leagueOf(suitor.name);
-  const ask = leagueDemand(suitor.expectation, suitor.tier, sLeague.clubs.length, sLeague, titleGapFor(suitor.name, sLeague, state.eraId), state.eraId, suitor.name);
+  const ask = leagueDemand(suitor.expectation, suitor.tier, sLeague.clubs.length, sLeague, titleGapFor(suitor.name, sLeague, state.eraId), state.eraId, suitor.name, frenchDrop(state, sLeague.id));
   state.approach = {
     club: suitor.name,
     leagueName: sLeague.name,
@@ -26431,7 +33467,7 @@ export function respondApproach(career: CareerState, commit: boolean): CareerSta
   const state: CareerState = { ...career };
   const app = state.approach;
   if (!app) return career;
-  if (commit && !clubAvailableInCareer(career, app.club)) return career;
+  if (commit && !managerJobAvailable(career, app.club)) return career;
   /* Round 783 review: never promised to two clubs. With an application out
      or a move booked, a handshake is refused and the approach stays live
      (the card offers only the turn down). */
@@ -26486,14 +33522,20 @@ function sortedRows(rows: TableRow[]): TableRow[] {
  */
 export function clubSeasonStanding(state: CareerState, club: string): { pos: number; clubs: number; expectation: number } | null {
   const eraHist = !!state.eraId && isHistoricEra(state.eraId);
-  const def = eraHist ? eraClubDefFor(club, state.eraId) : clubDefFor(club);
+  const def = eraHist ? eraClubDefFor(club, state.eraId, state) : clubDefFor(club);
   let rows: TableRow[] | null = null;
   if (state.table.some(r => r.club === club)) {
     rows = sortedLeagueTable(state);
   } else {
-    const league = (eraHist && eraLeagueOf(club, state.eraId)) || (clubByName(club) ? leagueOf(club) : null);
+    const league = state.historicalGermanPyramid === 1
+      ? worldLeagueDefs(state).find(l => l.clubs.includes(club))
+      : (eraHist && eraLeagueOf(club, state.eraId)) || (clubByName(club) ? leagueOf(club) : null);
     const w = league ? state.world?.[league.id] : undefined;
-    if (w && w.table.some(r => r.club === club)) rows = sortedRows(w.table);
+    if (w && league && w.table.some(r => r.club === club)) {
+      const german = state.historicalGermanPyramid === 1 && (league.id === 'bundesliga' + state.startYear || league.id === 'zweite' + state.startYear);
+      rows = german || frenchDivision(state, league.id) || isShortFrenchSeason(state, league.id) || frenchMeetingsSeason(state, league.id)
+        ? sortedWorldTable(state, league.id, w.table) : sortedRows(w.table);
+    }
   }
   if (!rows) return null;
   const played = rows.reduce((n, r) => n + r.w + r.d + r.l, 0);
@@ -26512,14 +33554,14 @@ export function applyTargets(state: CareerState): ApplyTarget[] {
   const droppedClub = state.customClub && state.clubName === state.customClub.name
     ? state.customClub.replacedClub
     : null;
-  const leagues: LeagueDef[] = eraHist ? (ERA_LEAGUES[state.eraId!] ?? []) : worldLeagueDefs(state);
+  const leagues = worldLeagueDefs(state);
   const out: ApplyTarget[] = [];
   for (const league of leagues) {
     const defs = eraHist
-      ? league.clubs.map(c => eraClubDefFor(c, state.eraId))
+      ? league.clubs.map(c => eraClubDefFor(c, state.eraId, state))
       : playableClubs(league.id);
     for (const c of defs) {
-      if (c.name === state.clubName || c.name === droppedClub) continue;
+      if (c.name === state.clubName || c.name === droppedClub || outsideManagerJobs(state, c.name)) continue;
       const standing = clubSeasonStanding(state, c.name);
       out.push({
         club: c.name, league: league.name, leagueId: league.id, tier: c.tier, budget: c.budget,
@@ -26533,8 +33575,8 @@ export function applyTargets(state: CareerState): ApplyTarget[] {
 /** What the club you wrote to will weigh, read off this save. */
 export function applicationInputFor(state: CareerState, club: string): ApplicationInput {
   const eraHist = !!state.eraId && isHistoricEra(state.eraId);
-  const mine = eraHist ? eraClubDefFor(state.clubName, state.eraId) : clubDefFor(state.clubName);
-  const theirs = eraHist ? eraClubDefFor(club, state.eraId) : clubDefFor(club);
+  const mine = eraHist ? eraClubDefFor(state.clubName, state.eraId, state) : clubDefFor(state.clubName);
+  const theirs = eraHist ? eraClubDefFor(club, state.eraId, state) : clubDefFor(club);
   const played = state.table.reduce((n, r) => n + r.w + r.d + r.l, 0);
   const overshoot = played > 0 ? mine.expectation - leaguePosition(state) : 0;
   const formWins = state.form.slice(-5).filter(r => r === 'W').length;
@@ -26563,6 +33605,30 @@ export function applicationOdds(state: CareerState, club: string): number {
   return acceptanceOdds(applicationInputFor(state, club));
 }
 
+// Only offer a meeting before the next league match. A reply never
+// changes the cup grade, and older saves do not receive a default answer.
+export function cupBoardMeeting(c: CareerState, grades = objectiveStatuses(c)) {
+  if (c.sacked || c.wilderness || c.retired || c.live || c.pendingSummary || c.boardConfidence <= 0
+    || !Number.isFinite(c.boardConfidence) || c.cupRound !== 'out'
+    || !Number.isSafeInteger(c.week) || c.week < 1 || c.week >= c.calendar.length) return;
+  const miss = grades.find(g => g.objective.id === 'cup' && g.status === 'failed');
+  if (!miss) return;
+  const row = c.table.find(t => t.club === c.clubName);
+  if (!row || row.cupReply !== undefined) return;
+  const loss = cupLoss(c);
+  if (!loss || c.resultLog?.some(g => g.competition === 'league' && g.week > loss.game.week)
+    || myLeagueMatchesLeft(c) < 3) return;
+  return { ...loss, label: miss.objective.label, played: row.w + row.d + row.l };
+}
+
+export function replyToCupExit(c: CareerState, target: CupTarget): CareerState | null {
+  const meeting = cupBoardMeeting(c);
+  if (!meeting || !cupPlans.some(p => p.target === target)) return null;
+  const cupReply: CupReply = { club: c.clubName, season: c.season, week: c.week,
+    exitWeek: meeting.game.week, opponent: meeting.opponent, target, played: meeting.played, results: [] };
+  return { ...c, table: c.table.map(t => t.club === c.clubName ? { ...t, cupReply } : t) };
+}
+
 /**
  * Round 783 review: my league games still to play, counting the one paused
  * at the interval. Every one of them is one of my match days, so it is the
@@ -26580,6 +33646,7 @@ export function myLeagueMatchesLeft(state: CareerState): number {
 
 /** Why an application to `club` cannot go out today, every rule included. */
 export function jobApplyRefusal(state: CareerState, club: string) {
+  if (isJuventusReserve(state, club)) return 'Juventus U23 don’t have a separate manager job.';
   return applyRefusal(state, club, myLeagueMatchesLeft(state));
 }
 
@@ -26589,7 +33656,7 @@ export function jobApplyRefusal(state: CareerState, club: string) {
  * note so the status is readable from the day it went out.
  */
 export function applyForJob(career: CareerState, club: string): CareerState | null {
-  if (!clubAvailableInCareer(career, club)) return null;
+  if (!managerJobAvailable(career, club)) return null;
   const left = myLeagueMatchesLeft(career);
   if (applyRefusal(career, club, left)) return null;
   const target = applyTargets(career).find(t => t.club === club);
@@ -26621,6 +33688,10 @@ export function applyForJob(career: CareerState, club: string): CareerState | nu
 function tickJobApplication(state: CareerState): string | null {
   const open = state.jobHunt?.open;
   if (!open || open.status !== 'pending' || state.sacked) return null;
+  if (isJuventusReserve(state, open.club)) {
+    state.jobHunt = { ...state.jobHunt!, open: null };
+    return null;
+  }
   const hunt = jobHuntOf(state);
   const ticked = countDown(hunt);
   state.jobHunt = ticked.hunt;
@@ -26688,7 +33759,7 @@ export function interimManagerName(from: string, season: number, week: number): 
 export function joinClubInSummer(career: CareerState): CareerState | null {
   const hunt = jobHuntOf(career);
   const open = hunt.open;
-  if (!open || open.status !== 'accepted' || !clubAvailableInCareer(career, open.club)) return null;
+  if (!open || open.status !== 'accepted' || !managerJobAvailable(career, open.club)) return null;
   const booked = bookSummerMove(hunt, hiredBlurb(career, open.club, open.league));
   if (!booked) return null;
   const state: CareerState = {
@@ -26722,15 +33793,14 @@ function playedModernUclFinal(state: CareerState, cup: WorldCompResult | null): 
   return !!state.worldComps?.ucl?.mine?.[finalNight];
 }
 
-function rankClubsOfSeason(state: CareerState, limit = 5): ClubSeasonAward | undefined {
+function rankClubsOfSeason(state: CareerState, limit = 5, coachTables?: CoachLeague[]): ClubSeasonAward | undefined {
   if (!state.calendar.length || state.week < state.calendar.length) return undefined;
   const era = state.eraId ?? DEFAULT_ERA_ID;
   const historic = isHistoricEra(era);
   // Read this save's memberships even when another career or the rollover registered a new world.
   const baseLeagues = historic ? ERA_LEAGUES[era] ?? []
     : startLeaguesFor(careerScopedLeagueId(state)).filter(league => league.id !== K_LEAGUE_2026.id || careerHasKLeagueWorld(state));
-  const definitions = historic ? baseLeagues
-    : baseLeagues.map(league => ({ ...league, clubs: state.leagueOverrides?.[league.id] ?? league.clubs }));
+  const definitions = baseLeagues.map(league => ({ ...league, clubs: state.leagueOverrides?.[league.id] ?? league.clubs }));
   const ownLeague = definitions.find(league => state.customClub?.name === state.clubName
     ? league.id === state.customClub.leagueId : league.clubs.includes(state.clubName));
   const known = new Set([
@@ -26753,16 +33823,18 @@ function rankClubsOfSeason(state: CareerState, limit = 5): ClubSeasonAward | und
     if (leagueRulesOf(league.id).ladder !== 'top' || rows.length < 2 || rows.length !== clubs.length) return;
     const entered = new Set(clubs);
     const rounds = leagueRounds(rows.length);
+    const short = isShortFrenchSeason(state, league.id) ? shortFrenchDraw(clubs) : null;
     if (new Set(rows.map(row => row.club)).size !== rows.length
-      || !rows.every(row => entered.has(row.club) && validClub(row.club) && row.w + row.d + row.l === rounds)) return;
+      || !rows.every(row => entered.has(row.club) && validClub(row.club) && row.w + row.d + row.l === (short?.games.get(row.club) ?? rounds))) return;
     leagues += 1;
+    coachTables?.push({ id: league.id, name: league.name, rows });
     add(rows[0].club, { kind: 'league-winner', league: league.name, points: 4 });
   };
   if (ownLeague) leagueWinner(ownLeague, sortedWorldTable(state, ownLeague.id, state.table), state.leagueClubs);
   for (const league of definitions) {
     if (league.id === ownLeague?.id) continue;
     const world = state.world?.[league.id];
-    if (!world || world.round !== leagueRounds(league.clubs.length)) continue;
+    if (!world || world.round !== careerLeagueWeeks(state, league.id, league.clubs.length)) continue;
     leagueWinner(league, sortedWorldTable(state, league.id, world.table), league.clubs);
   }
 
@@ -26774,7 +33846,10 @@ function rankClubsOfSeason(state: CareerState, limit = 5): ClubSeasonAward | und
     && validClub(tie.home) && validClub(tie.away) && eraEuroName(era, tie.home) !== eraEuroName(era, tie.away));
   const final = settled?.find(tie => tie.round === 'F');
   if (final?.winner) {
-    const kind = playedFinal || playedModernUclFinal(state, watched) ? 'played-ucl' : 'watched-ucl';
+    // The old bracket records every final, even if our club went out.
+    const playedByUs = playedFinal ? playedFinal.mine && [playedFinal.home, playedFinal.away].includes(state.clubName)
+      : playedModernUclFinal(state, watched);
+    const kind = playedByUs ? 'played-ucl' : 'watched-ucl';
     const winner = eraEuroName(era, final.winner);
     const runner = eraEuroName(era, final.home === final.winner ? final.away : final.home);
     add(winner, { kind, stage: 'winner', points: 8 });
@@ -26816,23 +33891,67 @@ function rankBallonDor(state: CareerState, boards: LeagueBoards | null, clubs?: 
  * reload mid-review resumes cleanly. Does not mutate the input.
  */
 export function finishSeason(career: CareerState): { state: CareerState; summary: SeasonSummary } {
-  if ((career.championshipPlayoffRules || career.bundesligaPlayoffRules || career.frenchPlayoffRules) && (career.week < career.calendar.length
-    || (career.championshipPlayoffs && !promotionWinner(career.championshipPlayoffs))
+  if ((career.championshipPlayoffRules || career.bundesligaPlayoffRules || career.historicalGermanPyramid === 1
+    || career.frenchPlayoffRules || career.spanishPlayoffRules) && (career.week < career.calendar.length
+    || unfinishedEnglishPlayoff(career)
     || (career.bundesligaPlayoff && !career.bundesligaPlayoff.tie.winner)
-    || (career.frenchPlayoffs && !career.frenchPlayoffs.barrage?.winner))) {
+    || (career.frenchPlayoffs && (!career.frenchPlayoffs.barrage?.winner || (career.frenchPlayoffs.national && !career.frenchPlayoffs.national.winner)))
+    || (career.spanishPlayoffs && !career.spanishPlayoffs.final?.winner))) {
     throw new Error('The season has fixtures still to play.');
   }
   const state: CareerState = JSON.parse(JSON.stringify(career));
+  // The last Spanish entry can be the European final on 28 May. The
+  // Coppa final follows it. Record that result only on the review copy.
+  if (state.editionDates && state.week === state.calendar.length) settleEditionThrough(state, Number.MAX_SAFE_INTEGER);
+  if (state.italianDates?.fixtures && state.historicalItalianWorld && !spanishDates(state) && state.week === state.calendar.length) {
+    settleDatedFixtures(state, 'seriea2010', 20110528);
+    settleItalianCupThrough(state, 20110528);
+    if (state.italianDates.spanishFixtures) {
+      settleDatedFixtures(state, 'laliga2010', 20110528);
+      settleSpanishCupThrough(state, 20110528);
+    }
+  }
+  if ((spanishDates(state) || state.italianDates?.fixtures) && state.week === state.calendar.length && state.italianAwayCup?.bracket.some(t => t.round === 'F' && !t.winner))
+    playAwayRound(state, state.italianAwayCup, 'F');
   if (state.playingTimeAgreements) state.playingTimeAgreements = closePlayingTimeAgreements(state, state.sacked ? 'dismissed' : 'season-ended');
   advanceIntercontinentalCup(state);
+  if (state.cupSeries && state.cupSeries.plan !== 'off') {
+    const strength = (name: string) => state.clubStrengths[name] ?? 89 - clubDefFor(name, state).tier * 5;
+    closeGlobalCups(state, uclHolderOf(state), uclFinalTables(state) ?? [],
+      String(worldSeedOf(state) ?? state.startYear ?? CM_BASE_YEAR), strength,
+      name => clamp(Math.round((90 - (name === state.clubName ? matchStrengthNow(state) : strength(name))) * 2) / 10, 1, 4));
+  }
   // The fixed historical field plays after the last club fixture. Keep this cup out of board and reward calculations.
   if (!state.clubWorldCup2025 && worldYear(state) === 2024 && state.week >= state.calendar.length && !state.sacked
     && state.customClub?.name !== state.clubName) {
     const aliases = new Map(Object.keys(state.clubStrengths).map(name => [clubKeyOf(name), name]));
-    const cup = clubWorldCup2025TeamCampaign(state.clubName, String(worldSeedOf(state) ?? state.clubName),
-      name => eraClubDefFor(aliases.get(clubKeyOf(name)) ?? name, state.eraId, state).tier);
+    const seed = String(worldSeedOf(state) ?? state.clubName);
+    const tiers = new Map<string, number>();
+    const nameOf = (name: string) => aliases.get(clubKeyOf(name)) ?? name;
+    let scorers: WorldCupScorers | undefined;
+    const cup = clubWorldCup2025TeamCampaign(state.clubName, seed, name => {
+      const tier = eraClubDefFor(nameOf(name), state.eraId, state).tier;
+      tiers.set(name, tier);
+      return tier;
+    }, state.historicalWorldScoring === 1 ? tournament => {
+      // The 2025 list only covers visitors without a roster in the saved
+      // world. A missing player at a simulated club stays missing.
+      const visitors = new Map<string, BookMan[]>();
+      const blocked = visitorBlocks(state, mySquadNames(state));
+      for (const [team, list] of SUMMER_OUTFIELD) {
+        const club = nameOf(team);
+        if (club === state.clubName || eraLeagueOf(club, state.eraId!) || worldRosterFor(state, club, yearsOn(state)).length) continue;
+        const rating = strengthOf(state, club);
+        visitors.set(club, list.filter(([, , name]) => !blocked.has(visitorName(name)))
+          .map(([shirt, line, name]) => ({ n: name, p: CUP_LINE_POSITION[line], r: rating, key: 'cwc:2025:' + team + ':' + shirt })));
+      }
+      scorers = worldGoalBook(seed, tiers, tournament, (match, i) => {
+        const home = nameOf(match.home), away = nameOf(match.away);
+        return cupFixtureScorerCredits(state, [{ home, away, ...finishScore(match) }], 'summer|2025|' + seed + '|' + i, undefined, undefined, visitors);
+      });
+    } : undefined);
     if (cup) {
-      state.clubWorldCup2025 = cup;
+      state.clubWorldCup2025 = scorers ? { ...cup, scorers } : cup;
       if (cup.result === 'Winner' && !state.trophies.some(trophy => trophy.name === 'Club World Cup' && trophy.season === state.season)) {
         state.trophies.push({ name: 'Club World Cup', emoji: '🌐', season: state.season, minor: true });
       }
@@ -26853,14 +33972,18 @@ export function finishSeason(career: CareerState): { state: CareerState; summary
   /* Round 1510: what the grade and the offers weigh, a minor cup left out; the summary and the history below keep
      every trophy of the season (seasonTrophies). */
   const weighed = weighedTrophies(state.trophies.filter(t => t.season === state.season)).map(t => t.name);
-  const overshoot = club.expectation - position;
+  const expectation = seasonExpectation(state, club);
+  const overshoot = expectation - position;
   /* Round 1335: the grade knows the summer move the season earned (going up is at least a B, going down at
      most a C, a B with a trophy) and names why; the old rules (legacySeason) keep the ladder below. */
   const legacy = legacySeason(state);
   const fated = legacy ? null : fateRead(state);
   const fate = fated?.fate ?? null;
-  const graded = legacy ? null : seasonGrade({ position, expectation: club.expectation, trophies: weighed.length,
-    europeWon: weighed.includes('Champions League'), fate });
+  const safetyLine = !legacy && !fate && state.survivalReview === 1 ? italianSurvivalTarget(state) : undefined;
+  const missedSurvival = safetyLine !== undefined && position > safetyLine && state.week >= state.calendar.length
+    && regulationLeagueFinished(state);
+  const graded = legacy ? null : seasonGrade({ position, expectation, trophies: weighed.length,
+    europeWon: weighed.includes('Champions League'), fate, missedSurvival });
 
   let verdictGrade: 'A' | 'B' | 'C' | 'D' | 'F';
   if (graded) {
@@ -26879,7 +34002,10 @@ export function finishSeason(career: CareerState): { state: CareerState; summary
   /* One pick on every path, so the season's draws are what they were. A title or two trophies read the A
      lines, an ordinary season its grade's, and only the kinds with their own lines read the module's. */
   const ownLines = graded && graded.kind in VERDICT_LINES ? VERDICT_LINES[graded.kind as keyof typeof VERDICT_LINES] : null;
-  const verdict = boardVerdictLine(state, ownLines ? fillLeague(pick([...ownLines]), fated?.league ?? '') : pick(VERDICTS[verdictGrade]));
+  const verdict = boardVerdictLine(state, missedSurvival ? pick([
+    `You finished #${position}. The board wanted a top ${safetyLine} finish.`,
+    `The board set the safety line at #${safetyLine}. You finished #${position}.`,
+  ]) : ownLines ? fillLeague(pick([...ownLines]), fated?.league ?? '') : pick(VERDICTS[verdictGrade]));
 
   const byGoals = [...state.squad].sort((a, b) => b.seasonGoals - a.seasonGoals);
   const byAssists = [...state.squad].sort((a, b) => b.seasonAssists - a.seasonAssists);
@@ -26897,13 +34023,15 @@ export function finishSeason(career: CareerState): { state: CareerState; summary
     hit: s.status === 'done',
   }));
 
-  const offers: JobOffer[] = [];
+  let offers: JobOffer[] = [];
   /* Round 168: the summer pre-agreement leads the offers, honored even in a
      flat season, because you shook hands on it. The one out is a genuine
      collapse: finish six or more places below expectation and they watched
      it happen and walk away, publicly. */
+  if (isJuventusReserve(state, state.pendingMove?.club)) state.pendingMove = null;
+  if (isJuventusReserve(state, state.jobHunt?.summerMove?.club)) state.jobHunt = { ...state.jobHunt!, summerMove: null };
   if (state.pendingMove) {
-    if (position - club.expectation >= 6) {
+    if (position - expectation >= 6) {
       state.aiHeadlines = [
         `📰 ${state.pendingMove.club} have walked away from their pre-agreement with you after the collapse. Their statement is one sentence long.`,
         ...state.aiHeadlines,
@@ -26926,7 +34054,7 @@ export function finishSeason(career: CareerState): { state: CareerState; summary
     tickJobApplication(state);
   }
   const yesClub = state.jobHunt ? waitingYes(jobHuntOf(state)) : null;
-  if (yesClub && !offers.some(o => o.club === yesClub)) {
+  if (yesClub && !isJuventusReserve(state, yesClub) && !offers.some(o => o.club === yesClub)) {
     offers.unshift({
       club: yesClub,
       blurb: `✅ They said yes to your application · ${hiredBlurb(state, yesClub, state.jobHunt?.open?.league ?? '')}`,
@@ -26942,7 +34070,7 @@ export function finishSeason(career: CareerState): { state: CareerState; summary
     // leagues, because a 2010 manager cannot be poached by a 2026 club.
     const eraHist = !!state.eraId && isHistoricEra(state.eraId);
     const everyClub = eraHist
-      ? (ERA_LEAGUES[state.eraId!] ?? []).flatMap(l => l.clubs.map(c => eraClubDefFor(c, state.eraId)))
+      ? (state.historicalGermanPyramid === 1 || state.historicalItalianPyramid === 1 ? worldLeagueDefs(state) : ERA_LEAGUES[state.eraId!] ?? []).flatMap(l => l.clubs.map(c => eraClubDefFor(c, state.eraId)))
       : worldLeagueDefs(state).flatMap(l => playableClubs(l.id));
     /* Round 154: the displaced club of a custom save does not exist, so it
        cannot come offering you a job either. */
@@ -26966,7 +34094,7 @@ export function finishSeason(career: CareerState): { state: CareerState; summary
        two shuffles, so the season's draws are what they were and the first callers keep their order. The
        handshake and an application's yes above are never filtered; the old rules keep every caller. */
     const big = (position === 1 && !PYRAMIDS.some(p => p.second === careerLeagueOf(state).id)) || weighed.includes('Champions League');
-    const suitors = [...vacancySuitors, ...classic].filter(c => legacy || offerStepOk(club.tier, c.tier, big));
+    const suitors = [...vacancySuitors, ...classic].filter(c => !outsideManagerJobs(state, c.name) && (legacy || offerStepOk(club.tier, c.tier, big)));
     for (const s of suitors.slice(0, ri(1, 2))) {
       const myLeague = careerLeagueOf(state);
       const abroad = !myLeague.clubs.includes(s.name);
@@ -26974,7 +34102,7 @@ export function finishSeason(career: CareerState): { state: CareerState; summary
          no board on earth talks like that. The offer now carries the same
          named demand the club would actually hand you on day one. */
       const sLeague = (eraHist && eraLeagueOf(s.name, state.eraId)) || leagueOf(s.name);
-      const ask = leagueDemand(s.expectation, s.tier, sLeague.clubs.length, sLeague, titleGapFor(s.name, sLeague, state.eraId), state.eraId, s.name);
+      const ask = leagueDemand(s.expectation, s.tier, sLeague.clubs.length, sLeague, titleGapFor(s.name, sLeague, state.eraId), state.eraId, s.name, frenchDrop(state, sLeague.id));
       const out = (state.pendingVacancies ?? []).find(v => v.club === s.name);
       /* Round 1606: a real man's exit is never narrated; the line names the change, not the man. */
       const outReal = !!out && (realManagerNames().has(out.name) || (state.managers?.[out.club]?.name === out.name && isRealChair(state.managers?.[out.club])));
@@ -26995,20 +34123,50 @@ export function finishSeason(career: CareerState): { state: CareerState; summary
   const exactBoot = leagueAward?.status === 'confirmed' && leagueAward.exact ? leagueAward.winner : undefined;
   const legacyBoot = reviewedLeague?.awards?.boot;
   const boot = leagueAward ? exactBoot : legacyBoot;
+  if (state.historicalEfl && state.season >= 2) {
+    const out = nationalExits(state);
+    offers = offers.filter(o => !out.includes(o.club));
+    if (state.jobHunt?.summerMove && out.includes(state.jobHunt.summerMove.club))
+      state.jobHunt = { ...state.jobHunt, summerMove: null };
+    if (out.includes(state.clubName) && !state.jobHunt?.summerMove && !offers.length) {
+      // Two incoming clubs offer a way to stay in management after the drop.
+      const current = new Set([...eflIds, conferenceId].flatMap(id => state.leagueOverrides?.[id] ?? []));
+      const arrivals = eflChange(state)?.fields[conferenceId].filter(c => !current.has(c)) ?? [];
+      offers = arrivals.slice(0, 2).map(name => ({
+        club: name, blurb: 'Just promoted to the National League. Help us stay up.',
+      }));
+    }
+  }
+  if (state.italianSurvival || state.italianLeagueSizes && state.season === 8) {
+    const moves = italianChanges(state);
+    const out = moves?.survival?.out ?? [];
+    offers = offers.filter(o => !moves?.waiting?.includes(o.club) && !out.includes(o.club));
+    if (state.jobHunt?.summerMove && out.includes(state.jobHunt.summerMove.club))
+      state.jobHunt = { ...state.jobHunt, summerMove: null };
+    if (moves && out.includes(state.clubName) && !state.jobHunt?.summerMove && !offers.length) {
+      offers = moves.second.filter(club => managerJobAvailable(state, club)).slice(-2).map(club => ({
+        club, blurb: 'Help us stay in Serie B next year.',
+      }));
+    }
+  }
   const goldenBoot = !leagueAward && previousSummary ? previousSummary.goldenBoot ?? null
     : boot ? { name: boot[0], club: boot[1], goals: boot[2] } : null;
   const potyTop = playerOfSeasonRace(state, 1, bookBoards)[0] ?? null;
   const playerOfSeason = potyTop && potyTop.goals > 0
     ? { name: potyTop.name, club: potyTop.club }
     : null;
-  const clubResults = rankClubsOfSeason(state, Infinity);
-  const clubSeasonAward = clubResults?.runnersUp ? { ...clubResults, runnersUp: clubResults.runnersUp.slice(0, 4) } : clubResults;
+  const coachTables: CoachLeague[] = [];
   const priorAward = previousSummary ?? reviewedLeague;
+  const clubResults = priorAward ? undefined : rankClubsOfSeason(state, Infinity, coachTables);
+  const clubSeasonAward = priorAward ? priorAward.clubSeasonAward
+    : clubResults?.runnersUp ? { ...clubResults, runnersUp: clubResults.runnersUp.slice(0, 4) } : clubResults;
   const shortlist = priorAward ? priorAward.ballonDorShortlist ?? []
     : state.week >= state.calendar.length ? rankBallonDor(state, bookBoards, clubResults) : [];
   const best = shortlist[0];
   const ballonDor = priorAward ? priorAward.ballonDor ?? null : best ? { name: best.name, club: best.club } : null;
-  const leagueCoachAward = leagueCoachWinner(state, table);
+  const worldCoachAward = priorAward ? priorAward.worldCoachAward
+    : worldCoachBallot(worldYear(state) + 1, coachTables, clubResults, state);
+  const leagueCoachAward = priorAward ? priorAward.leagueCoachAward : leagueCoachWinner(state, table);
   /* Round 1311: the top scorer, most assists and most clean sheets of the league, from the book. Only on
      a season the book decides; any other season writes nothing new, so its summary and its record are
      exactly what they were before the book was read. */
@@ -27026,6 +34184,7 @@ export function finishSeason(career: CareerState): { state: CareerState; summary
   const uelScorerClub = reviewed?.uelScorerAward?.length ? reviewed.uelScorerClub ?? reviewed.club : uel?.club;
   const domesticScorerAward = completedDomesticScorerAward(state);
 
+  const access = reviewAccess(state);
   const summary: SeasonSummary = {
     season: state.season,
     club: state.clubName,
@@ -27044,7 +34203,11 @@ export function finishSeason(career: CareerState): { state: CareerState; summary
     topAssister,
     /* Round 543: the league's own slot count, not a hardcoded four. */
     /* Round 1593: or the Europa League won (row Q4: its winner plays the next Champions League). */
-    qualifiedUcl: position <= uclPlacesIn(careerLeagueOf(state)) || wonUelThisSeason(state)
+    ...(access?.path.club === state.clubName && !access.automatic.includes(state.clubName) ? { qualifyingPath: access.path } : {}),
+    ...(access?.europa === state.clubName ? { europaEntry: true as const } : {}),
+    qualifiedUcl: access ? access.automatic.includes(state.clubName) || (access.path.club === state.clubName && leaguePathView(access.path).through)
+      : position <= uclPlacesIn(careerLeagueOf(state)) || wonUelThisSeason(state)
+      || (state.europeanSeasonRules && state.uclKoRound === 'won')
       || (uclParticipant(state) && worldUclWinner(state) === state.clubName),
     /* Round 1593: the Europa League season in words, a key only a season that played one carries. */
     ...(uelRunWords(state) ? { uelRun: uelRunWords(state) as string } : {}),
@@ -27066,6 +34229,7 @@ export function finishSeason(career: CareerState): { state: CareerState; summary
     ballonDor,
     ...(shortlist.length ? { ballonDorShortlist: shortlist } : {}),
     ...(leagueCoachAward ? { leagueCoachAward } : {}),
+    ...(worldCoachAward ? { worldCoachAward } : {}),
     ...(clubSeasonAward ? { clubSeasonAward } : {}),
     ...(awards ? { awards } : {}),
     ...(fate ? { fate } : {}),
@@ -27073,9 +34237,19 @@ export function finishSeason(career: CareerState): { state: CareerState; summary
 
   state.history = [
     ...state.history.filter(h => h.season !== state.season).map(row => {
-      if (row.season > state.season - TEAMS_KEPT || !(row.ballonDorShortlist || row.clubSeasonAward?.runnersUp || row.awards?.gloveShortlist)) return row;
+      if (row.season > state.season - TEAMS_KEPT || !(row.ballonDorShortlist || row.leagueCoachAward?.standings || row.worldCoachAward?.shortlist || row.clubSeasonAward?.runnersUp || row.awards?.gloveShortlist)) return row;
       const { ballonDorShortlist: discarded, ...record } = row;
       void discarded;
+      if (record.leagueCoachAward?.standings) {
+        const { standings, ...winner } = record.leagueCoachAward;
+        void standings;
+        record.leagueCoachAward = winner;
+      }
+      if (record.worldCoachAward?.shortlist) {
+        const { shortlist: oldList, ...award } = record.worldCoachAward;
+        void oldList;
+        record.worldCoachAward = award;
+      }
       if (record.clubSeasonAward?.runnersUp) {
         const { leagues, winner } = record.clubSeasonAward;
         record.clubSeasonAward = { leagues, winner };
@@ -27093,6 +34267,7 @@ export function finishSeason(career: CareerState): { state: CareerState; summary
       ...(ballonDor ? { ballonDor } : {}),
       ...(shortlist.length ? { ballonDorShortlist: shortlist } : {}),
       ...(leagueCoachAward ? { leagueCoachAward } : {}),
+      ...(worldCoachAward ? { worldCoachAward } : {}),
       ...(clubSeasonAward ? { clubSeasonAward } : {}),
       ...(uclScorerAward?.length ? { uclScorerAward } : {}),
       ...(uelScorerAward?.length ? { uelScorerAward } : {}),
@@ -27115,8 +34290,7 @@ export function finishSeason(career: CareerState): { state: CareerState; summary
  * bench improved exactly as fast as a kid playing every week and a future star
  * improved exactly as fast as a squad filler. The age curve is still the base,
  * but positive growth is now multiplied by developmentRate and hard capped at
- * the player's ceiling. Decline is untouched: no amount of coaching keeps a
- * thirty four year old from slowing down.
+ * the player's ceiling. Decline follows position and current ability.
  */
 function agePlayer(p: CMPlayer, career: CareerState, random?: () => number, preserveRating = false): CMPlayer {
   const age = p.age + 1;
@@ -27136,7 +34310,7 @@ function agePlayer(p: CMPlayer, career: CareerState, random?: () => number, pres
   const [lo, hi] = ageDriftBand(age);
   let drift = random ? lo + Math.floor(random() * (hi - lo + 1)) : ri(lo, hi);
   if (preserveRating) drift = 0;
-  if (drift < 0) drift = Math.round(drift * declineScale(p.position));
+  if (drift < 0) drift = Math.round(drift * declineScale(p.position, p.rating, worldSeedOf(career) === undefined ? 'legacy' : 'seeded'));
   const potential = p.potential ?? rollPotential(ceilingBase(p), p.age, random);
   if (drift > 0) {
     drift = Math.round(drift * recordedTraining(p, career).rate);
@@ -27150,7 +34324,7 @@ function agePlayer(p: CMPlayer, career: CareerState, random?: () => number, pres
     value = Math.max(0.2, Math.round(value * 10) / 10);
   }
   const ceiling = worldRosterView(career) || worldSeedOf(career) !== undefined ? Math.max(95, Math.min(99, p.rating)) : 95;
-  const rating = preserveRating ? p.rating : clamp(p.rating + drift, 40, ceiling);
+  const rating = preserveRating ? p.rating : clamp(p.rating + drift, ratingFloor(p.rating), ceiling);
   const out: CMPlayer = {
     ...p,
     age,
@@ -27230,6 +34404,7 @@ function fillSquadGaps(
   released: string[] = [],
   worldSeed?: number,
   career?: CareerState,
+  revision?: Revision,
 ): { squad: CMPlayer[]; signed: string[]; from: Map<string, string> } {
   const seniors = squad.filter(p => !p.isYouth && p.age >= 20).length;
   if (seniors >= SENIOR_FLOOR) return { squad, signed: [], from: new Map() };
@@ -27238,7 +34413,7 @@ function fillSquadGaps(
      recorded from that club below, so a man signed here and sold later is not left on his old club's list too.
      The band itself is MY club's level, so it reads the base's projection with no seed (the lead's ruling of
      2026-10-12, see worldRosterXIAvg): the same level genClubStrengths gives my club. */
-  const baseline = (worldSeed === undefined ? projectedXIAvg(clubName, yearsOnNow, eraId) : projectedClubXIAvg(clubName, yearsOnNow, eraId))
+  const baseline = (worldSeed === undefined ? projectedXIAvg(clubName, yearsOnNow, eraId, undefined, revision) : projectedClubXIAvg(clubName, yearsOnNow, eraId, revision))
     ?? STRENGTH_PRIORS[clubName] ?? 66;
   const taken = new Set(squad.map(p => p.name));
   const retired = new Set(retiredNames);
@@ -27268,7 +34443,7 @@ function fillSquadGaps(
   /* A made up journeyman is worth the floor and asks a wage off his squad, so
      the club pays him what he asks rather than what his value would price. */
   const askingWage = new Map(realPool.filter(f => f.wage !== undefined).map(f => [f.name, f.wage as number]));
-  const invented = marketBase(yearsOnNow, eraId, worldSeed)
+  const invented = marketBase(yearsOnNow, eraId, worldSeed, revision)
     .filter(p => !letGo.has(p.name) && !taken.has(p.name) && !retired.has(p.name) && band(p.rating)
       && !fromReal.some(f => f.name === p.name))
     .sort((a, b) => a.rating - b.rating);
@@ -27288,7 +34463,7 @@ function fillSquadGaps(
       .sort((a, b) => (counts[a] - needs[a]) - (counts[b] - needs[b]))[0];
     const slots = career ? foreignRosterSlots({ ...career, squad: out, loanedOut: [] }) : null;
     const remaining = pool.filter(p => !signed.includes(p.name)
-      && (!slots || slots.used < slots.limit || shownNation(eraId, p) === slots.home));
+      && (!slots || slots.used < slots.limit || registrationNation(eraId, p) === slots.home));
     const mp = remaining.find(p => groupOf(p.position) === thin) ?? remaining[0];
     if (!mp) break;
     signed.push(mp.name);
@@ -27315,6 +34490,13 @@ function fillSquadGaps(
       contractYears: mp.age >= 31 ? 2 : 3,
       wage: 0,
     };
+    // Summer cover bypasses buyPlayer and signFreeAgent. Resolve the
+    // original player before the short market row loses its club or key.
+    if (hasSeptemberRoles05(revision)) {
+      const source = mp.club ? mp : realPool.find(f => f.name === mp.name);
+      const roles = source && septemberRoles05(revision, mp.club, yearsOnNow, source);
+      if (roles) player.verifiedPositions = [...roles];
+    }
     player.wage = askingWage.get(mp.name) ?? wageFor(player);
     /* Round 640 review: a founder the fill signs back keeps his sale ratio. */
     const ratio = (mp as { founderSaleRatio?: number }).founderSaleRatio;
@@ -27333,10 +34515,12 @@ function fillSquadGaps(
  * so no downstream code special-cases the drop or the climb.
  */
 function promotionClubs(state: CareerState, pair: typeof PYRAMIDS[number], ordered: TableRow[]): string[] {
-  if (!state.championshipPlayoffRules || pair.second !== 'championship') return ordered.slice(0, pair.count).map(row => row.club);
-  const winner = promotionWinner(state.championshipPlayoffs);
+  const spain = state.spanishPlayoffRules && pair.second === 'segunda';
+  if (!spain && !(state.championshipPlayoffRules && pair.second === 'championship')) return ordered.slice(0, pair.count).map(row => row.club);
+  const field = spain ? state.spanishPlayoffs : state.championshipPlayoffs;
+  const winner = spain ? state.spanishPlayoffs?.final?.winner : promotionWinner(state.championshipPlayoffs);
   const club = winner === state.customClub?.name ? state.customClub?.replacedClub : winner;
-  if (!club || state.championshipPlayoffs?.season !== state.season || !ordered.slice(2, 8).some(row => row.club === club)) return [];
+  if (!club || field?.season !== state.season || !ordered.slice(2, spain ? 6 : 8).some(row => row.club === club)) return [];
   return [...ordered.slice(0, 2).map(row => row.club), club];
 }
 
@@ -27370,8 +34554,226 @@ function runPromotionRelegation(prev: CareerState): { overrides: Record<string, 
   return summerMemberships(prev, careerLeagueOf(prev).id);
 }
 
-function summerMemberships(prev: CareerState, myLeagueId: string): { overrides: Record<string, string[]> | null; lines: string[] } {
+export function incompleteFrenchFinish(state: CareerState) {
+  return state.historicalFrenchPyramid === 1 && worldYear(state) >= 2022 && !frenchChange(state);
+}
+
+function frenchTables(state: CareerState) {
+  const mine = careerLeagueOf(state).id;
+  return (id: string) => ({
+    clubs: state.leagueOverrides?.[id] ?? [],
+    table: id === mine ? state.table : state.world?.[id]?.table ?? [],
+    results: state.pairResults?.[id] ?? {},
+    season: state.season,
+  });
+}
+
+// Reconcile the bracket with the fixture log and pending legs on reload.
+// AI-only draws must already be complete.
+function validEnglishPlayoffs(state: CareerState) {
+  const field = englishBracket(state);
+  const involved = state.leagueOverrides?.['championship' + state.startYear]?.includes(state.clubName)
+    || (state.historicalEfl && (isLowerEfl(careerLeagueOf(state).id) || careerLeagueOf(state).id === conferenceId));
+  const steps = state.calendar.flatMap((e, week) => e.type === 'promotion' ? [{ week, round: e.round }] : []);
+  // Check the actual fixture order before the run-in too. A missing
+  // Championship result otherwise stops the next summer several months later.
+  const own = careerLeagueOf(state).id;
+  const linked = englishDivisions(state);
+  if (!linked) return false;
+  if (state.historicalEfl && linked.ids.includes(own)) {
+    const games = state.calendar.filter(e => e.type === 'league');
+    if (state.world?.[own] || games.length !== leagueRounds(state.leagueClubs.length)
+      || games.some((e, i) => e.round !== i)) return false;
+  }
+  for (const id of linked.ids) {
+    const row = state.world?.[id];
+    const clubs = own === id ? state.leagueClubs : row?.fixtureClubs ?? state.leagueOverrides?.[id];
+    const rounds = own === id ? myRoundsPlayed(state, state.week) : row?.round;
+    const table = own === id ? state.table : row?.table;
+    if (!clubs || rounds === undefined || !table || !checkPlayedLeagueScores(state, id, clubs, rounds, table,
+      state.pairResults?.[id] ?? {}, true)) return false;
+  }
+  if (state.historicalEfl && !field && (
+    (state.season === 2 && !state.eflSummer?.secondDraw) || (state.season === 3 && !state.eflSummer?.thirdDraw)
+    || (state.season === 4 && !state.eflSummer?.fourthDraw)
+    || ((state.season === 5 || state.season === 6) && !state.eflSummer?.drawSeason))
+    && regulationLeagueFinished(state)) {
+    return state.eflPlayoffs === undefined && state.championshipPlayoffs === undefined
+      && (!linked.ids.includes(own) || !steps.length)
+      && linked.ids.every(id => id === own || state.world?.[id]?.round === leagueRounds(linked.members[id].length));
+  }
+  if (!field) return !state.eflPlayoffs && !state.championshipPlayoffs && !regulationLeagueFinished(state) && (!involved || !steps.length);
+  if (!regulationLeagueFinished(state)) return false;
+  if (state.historicalEfl) {
+    const race = eflRace(state);
+    if (!race || !checkEflDraws(state, race)) return false;
+  } else {
+    const race = historicEnglishRace(state);
+    if (!race || !validEnglishDraw(race, field)) return false;
+  }
+  const complete = !!promotionWinner(field);
+  const seed = field.seeds.indexOf(state.clubName);
+  if (!involved || seed < 0 || (state.sacked && !steps.length)) return complete && (!involved || !steps.length);
+  const rounds = promotionRounds(field, seed);
+  const logs = (state.resultLog ?? []).filter(row => row.competition === 'promotion');
+  if (logs.length !== steps.filter(s => s.week < state.week).length) return false;
+  for (let i = 0; i < steps.length; i++) {
+    const { week, round } = steps[i];
+    if (round !== rounds[i] || round > 3) return false;
+    const tie = promotionTieAt(field, round, state.clubName);
+    const score = round === 1 ? tie?.leg1 : round === 2 && !field.national ? tie?.leg2 : tie?.winner ? tie : undefined;
+    if ((week < state.week) !== !!score) return false;
+    if (score && tie) {
+      const home = tie.home === state.clubName;
+      const log = logs.find(line => line.week === week);
+      if (!log || log.opp !== (home ? tie.away : tie.home) || log.home !== (round === 3 ? null : round === 2 && !field.national ? !home : home)
+        || log.score !== (home ? score.homeGoals + '-' + score.awayGoals : score.awayGoals + '-' + score.homeGoals)) return false;
+      if (round !== 1 && promotionQualifier(field, tie) !== state.clubName) return complete && steps.length === i + 1;
+    }
+  }
+  return steps.length === rounds.length;
+}
+
+function savedFrenchPlayoffs(state: CareerState) {
+  const field = state.frenchPlayoffs;
+  // In 2022 the French tiers are linked but have no playoff draw yet.
+  // England and Germany already have promotion entries. English fixtures,
+  // results and seeds have been validated by validEnglishPlayoffs.
+  const outsideFrance = () => {
+    if (state.historicalEnglishPyramid === 1 && englishBracket(state)?.seeds.includes(state.clubName)) return true;
+    const german = state.bundesligaPlayoff?.tie;
+    return !state.calendar.some(e => e.type === 'promotion')
+      || !!german && [german.home, german.away].includes(state.clubName);
+  };
+  if (!field) {
+    if (worldYear(state) >= 2023 && regulationLeagueFinished(state)) return false;
+    return outsideFrance();
+  }
+  if (worldYear(state) < 2023) return false;
+  const race = historicFrenchRace(state);
+  const club = state.clubName;
+  if (!race || !validFrenchDraw(race, field, club)) return false;
+  const run = frenchRun(field, club);
+  if (!run) return outsideFrance();
+  const start = run === 'national' || club === field.topFlight ? 2 : club === field.third ? 1 : 0;
+  const rounds = FRENCH_PLAYOFF_ROUNDS.slice(start);
+  const steps = state.calendar.flatMap((e, week) => e.type === 'promotion' ? [{ round: e.round, week }] : []);
+  const logs = (state.resultLog ?? []).filter(row => row.competition === 'promotion');
+  if (logs.length !== steps.filter(step => step.week < state.week).length) return false;
+  if (state.sacked && !steps.length) return validFrenchDraw(race, field);
+  let expected = rounds.length;
+  for (const [index, round] of rounds.entries()) {
+    const step = steps[index];
+    if (!step || round !== step.round) return false;
+    const tie = run === 'national' ? field.national : frenchPlayoffTie(field, round);
+    const line = round === 1 ? tie?.leg1 : round === 2 ? tie?.leg2 : tie?.winner ? tie : undefined;
+    if ((step.week < state.week) !== !!line) return false;
+    if (line && tie) {
+      const home = tie.home === club;
+      const log = logs.find(row => row.week === step.week);
+      if (!log || log.opp !== (home ? tie.away : tie.home) || log.home !== (round === 2 ? !home : home)
+        || log.score !== (home ? line.homeGoals + '-' + line.awayGoals : line.awayGoals + '-' + line.homeGoals)) return false;
+      if (round >= 4 || (round === 2 && state.matchRules !== 'base' && state.tieRules !== 'night')) {
+        if ((log.tie ?? log.res) !== (tie.winner === club ? 'W' : 'L')) return false;
+      }
+      if (round >= 4 && tie.winner !== club) { expected = index + 1; break; }
+    }
+  }
+  return steps.length === expected;
+}
+
+function historicFrenchRace(state: CareerState) {
+  const year = worldYear(state), read = frenchTables(state);
+  return frenchRace(year, state.season, read('ligue1' + state.startYear), read('ligue2' + state.startYear),
+    year >= 2024 ? read('national' + state.startYear) : undefined);
+}
+
+function frenchChange(state: CareerState) {
+  if (state.historicalFrenchPyramid !== 1 || !state.startYear || worldYear(state) < 2022) return null;
+  if (state.historicalFrenchPlayoffs === 1 && worldYear(state) >= 2023) {
+    const race = historicFrenchRace(state);
+    const original = ERA_LEAGUES[state.eraId!]?.find(l => l.id === 'ligue1' + state.startYear);
+    return race && original ? frenchPlayoffExchange(race, state.frenchPlayoffs, original.clubs) : null;
+  }
+  const read = frenchTables(state);
+  const change = frenchExchange(worldYear(state), read('ligue1' + state.startYear), read('ligue2' + state.startYear));
+  return change && { ...change, national: undefined, incoming: undefined };
+}
+
+// The sixth tier has no playable fixtures in this edition.
+function nationalExits(career: CareerState): string[] {
+  if (!career.historicalEfl || career.season < 2) return [];
+  const fifth = eflRace(career)?.fifth;
+  return fifth ? fifth.rows.slice(-eflPlaces(conferenceId, career.season)!.drop).map(t => t.club) : [];
+}
+
+export function needsEnglishJob(career: CareerState) {
+  return !career.jobHunt?.summerMove && nationalExits(career).includes(career.clubName);
+}
+
+function summerMemberships(prev: CareerState, myLeagueId: string) {
+  const base = otherMemberships(prev, myLeagueId);
+  const italy = italianChanges(prev);
+  if (!italy) return base;
+  const lines = [
+    ...italy.down.map(c => c === prev.clubName ? 'You’re going down to Serie B.' : c + ' go down to Serie B.'),
+    ...italy.up.map(c => c === prev.clubName ? 'You won promotion to Serie A.' : c + ' go up to Serie A.'),
+  ];
+  return { overrides: { ...base.overrides, [italianA]: italy.top, [italianB]: italy.second },
+    lines: italianLeague(myLeagueId) ? [...lines, ...base.lines] : [...base.lines, ...lines] };
+}
+
+function otherMemberships(prev: CareerState, myLeagueId: string): { overrides: Record<string, string[]> | null; lines: string[] } {
   const carried = prev.leagueOverrides ?? null;
+  if (prev.historicalGermanPyramid === 1) {
+    const changes = historicGermanChange(prev);
+    let overrides = changes ? { ...carried, ['bundesliga' + prev.startYear]: changes.top, ['zweite' + prev.startYear]: changes.second } : carried;
+    const lines = changes ? [
+      ...changes.up.map(c => c === prev.clubName ? 'You won promotion to the Bundesliga.' : c + ' go up to the Bundesliga.'),
+      ...changes.down.map(c => c === prev.clubName ? 'You’re going down to the 2. Bundesliga.' : c + ' go down to the 2. Bundesliga.'),
+    ] : [];
+    const english = historicEnglishChange(prev);
+    if (english) {
+      // Store new linked custom worlds in the order used by the membership
+      // reader, including after the manager leaves and the real slot returns.
+      if (prev.customClub?.foundingEnglishLeague && overrides) {
+        overrides = { ...overrides };
+        delete overrides['premier' + prev.startYear];
+        delete overrides['championship' + prev.startYear];
+      }
+      overrides = { ...overrides, ...(english.fields ?? { ['premier' + prev.startYear]: english.top, ['championship' + prev.startYear]: english.second }) };
+      if (english.fields) {
+        for (const name of ['leagueOne2020', 'leagueTwo2020', conferenceId]) {
+          const before: readonly string[] = prev.leagueOverrides![name] ?? nationalClubs2020;
+          const label = name === conferenceId ? 'the National League' : lowerEflNames[name];
+          const above = name === conferenceId ? 'leagueTwo2020' : name === 'leagueTwo2020' ? 'leagueOne2020' : 'championship2020';
+          const destination = above === 'championship2020' ? 'the Championship' : lowerEflNames[above];
+          const up = english.fields[above].filter(c => before.includes(c));
+          const down = english.fields[name].filter(c => prev.leagueOverrides![above].includes(c));
+          lines.push(up.join(', ') + ' go up to ' + destination + '.', down.join(', ') + ' go down to ' + label + '.');
+        }
+      }
+      lines.unshift(...english.up.map(c => c === prev.clubName ? 'You won promotion to the Premier League.' : c + ' go up to the Premier League.'),
+        ...english.down.map(c => c === prev.clubName ? 'You’re going down to the Championship.' : c + ' go down to the Championship.'));
+    }
+    if (prev.historicalFrenchPyramid === 1 && worldYear(prev) >= 2021) {
+      const a = 'ligue1' + prev.startYear, b = 'ligue2' + prev.startYear;
+      const moves = frenchChange(prev);
+      const field = worldYear(prev) === 2021
+        ? frenchOpening(ERA_LEAGUES[prev.eraId!]?.find(l => l.id === a)?.clubs ?? []) : moves;
+      if (moves) {
+        lines.push(...moves.up.map(c => c === prev.clubName ? 'You won promotion to Ligue 1.' : c + ' go up to Ligue 1.'),
+          ...moves.down.map(c => c === prev.clubName ? 'You’re going down to Ligue 2.' : c + ' go down to Ligue 2.'));
+        if (moves.incoming) {
+          lines.push(...moves.incoming.map(c => c === prev.clubName ? 'You won promotion to Ligue 2.' : c + ' go up to Ligue 2.'),
+            ...moves.out.map(c => c === prev.clubName ? 'You’re going down to National.' : c + ' go down to National.'));
+        } else if (moves.out.length) lines.push(moves.out.join(', ') + ' leave Ligue 2. Concarneau and Dunkerque come up.');
+      }
+      if (field) return { overrides: { ...overrides, [a]: field.top, [b]: field.second,
+        ...(moves?.national ? { ['national' + prev.startYear]: moves.national } : {}) }, lines };
+    }
+    return { overrides, lines };
+  }
   /* Historic and unpaired custom leagues keep their existing memberships. */
   if (prev.eraId && isHistoricEra(prev.eraId)) return { overrides: carried, lines: [] };
   if (prev.customClub && !customUsesPyramid(prev.customClub, prev.eraId)) return { overrides: carried, lines: [] };
@@ -27449,6 +34851,53 @@ function summerMemberships(prev: CareerState, myLeagueId: string): { overrides: 
  * section fate holds it to what the rollover really does.
  */
 function fateRead(prev: CareerState): { fate: SeasonFate; league: string } | null {
+  if (prev.historicalItalianPyramid && italianLeague(careerLeagueOf(prev).id)) {
+    const moves = italianChanges(prev);
+    if (moves?.survival?.out.includes(prev.clubName)) return { fate: 'down', league: 'the third tier' };
+    if (moves?.down.includes(prev.clubName)) return { fate: 'down', league: 'Serie B' };
+    if (moves?.up.includes(prev.clubName)) return { fate: 'up', league: 'Serie A' };
+    if (moves?.top.includes(prev.clubName) && eraClubDefFor(prev.clubName, prev.eraId, prev).expectation > 17)
+      return { fate: 'escape', league: 'Serie A' };
+    return null;
+  }
+  if (prev.historicalEnglishPyramid === 1 && englishLeague(careerLeagueOf(prev).id)) {
+    const moves = historicEnglishChange(prev);
+    if (moves?.fields) {
+      const ids = ['premier2020', 'championship2020', 'leagueOne2020', 'leagueTwo2020', conferenceId];
+      const from = ids.indexOf(careerLeagueOf(prev).id);
+      const to = ids.findIndex(id => moves.fields[id].includes(prev.clubName));
+      if (from === 4 && to === -1) return { fate: 'down', league: 'the sixth tier' };
+      if (from >= 0 && to >= 0 && from !== to) return { fate: from > to ? 'up' : 'down',
+        league: ['the Premier League', 'the Championship', 'League One', 'League Two', 'the National League'][to] };
+    }
+    if (moves?.up.includes(prev.clubName)) return { fate: 'up', league: 'the Premier League' };
+    if (moves?.down.includes(prev.clubName)) return { fate: 'down', league: 'the Championship' };
+    if (moves?.top.includes(prev.clubName) && eraClubDefFor(prev.clubName, prev.eraId, prev).expectation > 17)
+      return { fate: 'escape', league: 'the Premier League' };
+    return null;
+  }
+  if (prev.historicalFrenchPyramid && frenchDivision(prev, careerLeagueOf(prev).id)) {
+    const moves = frenchChange(prev);
+    if (!moves) return null;
+    if (moves.incoming?.includes(prev.clubName)) return { fate: 'up', league: 'Ligue 2' };
+    if (moves.national && moves.out.includes(prev.clubName)) return { fate: 'down', league: 'National' };
+    if (moves.up.includes(prev.clubName)) return { fate: 'up', league: 'Ligue 1' };
+    if (moves.down.includes(prev.clubName)) return { fate: 'down', league: 'Ligue 2' };
+    if (moves.national && (prev.frenchPlayoffs?.national?.away === prev.clubName || prev.frenchPlayoffs?.topFlight === prev.clubName))
+      return { fate: 'escape', league: moves.top.includes(prev.clubName) ? 'Ligue 1' : 'Ligue 2' };
+    if (moves.top.includes(prev.clubName) && eraClubDefFor(prev.clubName, prev.eraId, prev).expectation > 16)
+      return { fate: 'escape', league: 'Ligue 1' };
+    return null;
+  }
+  if (prev.historicalGermanPyramid === 1) {
+    const changes = historicGermanChange(prev);
+    if (!changes) return null;
+    if (changes.up.includes(prev.clubName)) return { fate: 'up', league: 'the Bundesliga' };
+    if (changes.down.includes(prev.clubName)) return { fate: 'down', league: 'the 2. Bundesliga' };
+    if (changes.top.includes(prev.clubName) && eraClubDefFor(prev.clubName, prev.eraId, prev).expectation > 18 - changes.down.length)
+      return { fate: 'escape', league: 'the Bundesliga' };
+    return null;
+  }
   if (prev.eraId && isHistoricEra(prev.eraId)) return null;
   if (prev.customClub && !customUsesPyramid(prev.customClub, prev.eraId)) return null;
   const custom = prev.customClub;
@@ -27503,39 +34952,162 @@ export function toLeague(name: string): string {
 
 /** Read the division from this save without changing the active world's membership. */
 export function summerForecastLeague(career: CareerState): LeagueDef {
-  if (career.customClub?.name === career.clubName || eraLeagueOf(career.clubName, career.eraId)) return careerLeagueOf(career);
+  if (career.customClub?.name === career.clubName || isHistoricEra(career.eraId)) return careerLeagueOf(career);
   return REAL_LEAGUES.find(l => (career.leagueOverrides?.[l.id] ?? l.clubs).includes(career.clubName))
     ?? careerLeagueOf(career);
 }
 
 export function summerForecastAssessment(career: CareerState, finish: number, playedLeague: LeagueDef) {
   const currentClub = eraClubDefFor(career.clubName, career.eraId, career);
-  if (career.customClub?.name === career.clubName) return { club: currentClub, division: playedLeague, settled: false };
+  const custom = career.customClub?.name === career.clubName ? career.customClub : undefined;
+  if (custom && !customUsesPyramid(custom, career.eraId)) {
+    const club = custom.foundingRoster ? foundingSummerBoard(career, custom) : currentClub;
+    return { club, division: playedLeague, settled: false };
+  }
   const review = career.pendingSummary;
   const settled = review?.season === career.season && review.club === career.clubName && review.position === finish
     && sortedWorldTable(career, playedLeague.id, career.table)[finish - 1]?.club === career.clubName
-    && !(career.championshipPlayoffs && !promotionWinner(career.championshipPlayoffs))
+    && !unfinishedEnglishPlayoff(career)
     && !(career.bundesligaPlayoff && !career.bundesligaPlayoff.tie.winner)
-    && !(career.frenchPlayoffs && !career.frenchPlayoffs.barrage?.winner);
+    && !(career.frenchPlayoffs && (!career.frenchPlayoffs.barrage?.winner || (career.frenchPlayoffs.national && !career.frenchPlayoffs.national.winner)))
+    && !(career.spanishPlayoffs && !career.spanishPlayoffs.final?.winner);
+  if (career.historicalItalianPyramid && italianLeague(playedLeague.id)) {
+    const moves = settled && italianChanges(career);
+    if (!moves || moves.survival?.out.includes(career.clubName))
+      return { club: currentClub, division: playedLeague, settled: false };
+    const other = otherMemberships(career, playedLeague.id).overrides;
+    const leagueOverrides = { ...other, [italianA]: moves.top, [italianB]: moves.second };
+    const division = historicLeagues('era2010', leagueOverrides).find(l => l.clubs.includes(career.clubName))!;
+    return { club: custom ? foundingSummerBoard(withItalianReturns(career), custom, division)
+      : eraClubDefFor(career.clubName, career.eraId, career, leagueOverrides), division, settled };
+  }
+  // A historical German club can switch divisions without changing
+  // its starting roster. Read the completed race before the era fallback.
+  if (career.historicalGermanPyramid === 1 && career.startYear && career.eraId === 'era' + career.startYear
+    && (playedLeague.id === 'bundesliga' + career.startYear || playedLeague.id === 'zweite' + career.startYear)) {
+    // Use the season's automatic places for a hypothetical finish. The
+    // actual review still needs two complete tables and any playoff result.
+    // Only the board assessment changes here. Never invent a swap or winner.
+    if (!custom && (!review || review.position !== finish) && career.table.length === 18) {
+      const year = career.startYear;
+      const topId = 'bundesliga' + year, secondId = 'zweite' + year;
+      // A top-flight start has no stored second division until its first
+      // summer. Use the opening field privately, never register it globally.
+      const field = career.leagueOverrides ?? openingGermanField(career.eraId);
+      const leagues = historicLeagues(career.eraId, field ?? null);
+      const top = leagues.find(l => l.id === topId), second = leagues.find(l => l.id === secondId);
+      if (top?.clubs.length === 18 && second?.clubs.length === 18 && new Set([...top.clubs, ...second.clubs]).size === 36) {
+        const { direct, playoff } = historicGermanRules(worldYear(career));
+        const inTop = playedLeague.id === topId;
+        const fromEdge = inTop ? 19 - finish : finish;
+        const inPlayoff = playoff && fromEdge === direct + 1;
+        const moves = fromEdge <= direct;
+        const division = (inTop !== moves) ? top : second;
+        const club = !eraClubDefMap(career.eraId).has(career.clubName) && germanChallengers(year)?.includes(career.clubName)
+          ? germanChallengerDef(career.clubName, year, division.id === topId) : currentClub;
+        return { club, division, settled: false, projection: inPlayoff ? 'playoff' as const : 'projected' as const };
+      }
+    }
+    const change = settled && historicGermanChange(career);
+    if (!change) return { club: currentClub, division: playedLeague, settled: false };
+    const leagueOverrides = { ...career.leagueOverrides,
+      ['bundesliga' + career.startYear]: change.top, ['zweite' + career.startYear]: change.second };
+    const next = { ...career, leagueOverrides };
+    return { club: eraClubDefFor(career.clubName, career.eraId, next), division: careerLeagueOf(next), settled: true };
+  }
+  if (career.historicalEnglishPyramid === 1 && englishLeague(playedLeague.id)) {
+    const result = settled && historicEnglishChange(career);
+    if (!result || (result.fields && !Object.values(result.fields).some(clubs => clubs.includes(career.clubName)))) {
+      return { club: currentClub, division: playedLeague, settled: false };
+    }
+    const next = { ...career, leagueOverrides: { ...career.leagueOverrides, ...(result.fields ?? { ['premier' + career.startYear]: result.top, ['championship' + career.startYear]: result.second }) } };
+    const division = careerLeagueOf(next);
+    return { club: custom?.foundingEnglishLeague ? foundingSummerBoard(career, custom, division)
+      : eraClubDefFor(career.clubName, career.eraId, next), division, settled: true };
+  }
+  if (settled && frenchDivision(career, playedLeague.id)) {
+    const next = summerMemberships(career, playedLeague.id).overrides;
+    const division = historicLeagues(career.eraId!, next).find(l => l.clubs.includes(career.clubName)) ?? playedLeague;
+    return { club: currentClub, division, settled };
+  }
   if (eraLeagueOf(career.clubName, career.eraId)) return { club: currentClub, division: playedLeague, settled };
   const overrides = settled ? summerMemberships(career, playedLeague.id).overrides : career.leagueOverrides;
-  const division = REAL_LEAGUES.find(l => (overrides?.[l.id] ?? l.clubs).includes(career.clubName)) ?? playedLeague;
+  const division = REAL_LEAGUES.find(l => (overrides?.[l.id] ?? l.clubs).includes(custom?.replacedClub ?? career.clubName)) ?? playedLeague;
   const members = overrides?.[division.id] ?? division.clubs;
+  if (custom) {
+    // Rollover registers the founder XI in the destination league before budgeting.
+    const xi = squadXIAvg(buildCustomSquad({ ...custom, leagueId: division.id }, career.eraId));
+    const expectation = 1 + clubRanking(members).filter(row => row.name !== custom.replacedClub && row.xi > xi).length;
+    return { club: { ...currentClub, budget: (CUSTOM_TIERS[custom.budgetTier] ?? CUSTOM_TIERS.mid).budget, expectation }, division, settled };
+  }
   const rank = clubRanking(members).findIndex(row => row.name === career.clubName);
   const expectation = isScopedStartLeague(division.id) ? Math.ceil(members.length / 2) : rank + 1;
   return { club: rank < 0 ? currentClub : { ...currentClub, expectation }, division, settled };
 }
 
+/** A smaller top-flight club gets a share of its division's ordinary budget.
+ * A weaker XI gets more help closing the gap. Use the closing squad so the
+ * forecast never has to predict random retirements or academy intakes. */
+function divisionBudgetFloor(career: CareerState, division: LeagueDef): number {
+  if (isHistoricEra(career.eraId) || !PYRAMIDS.some(pair => pair.top === division.id)) return 0;
+  const clubs = REAL_LEAGUES.find(league => league.id === division.id)!.clubs;
+  const budgets = clubs.map(name => clubDefFor(name).budget).sort((a, b) => a - b);
+  const median = budgets[Math.floor(budgets.length / 2)];
+  const standard = clubRanking(clubs)[Math.floor(clubs.length / 2)].xi;
+  const gap = clamp(standard - squadXIAvg(career.squad), 0, 10);
+  return Math.round(median * (0.45 + gap * 0.025));
+}
+
+function withItalianReturns(career: CareerState, rehired = false) {
+  if (!career.historicalItalianPyramid || career.season !== 1 || career.worldSeed === undefined) return career;
+  return prepareItalianReturns2010(career, { version: 1, club: career.clubName, seed: career.worldSeed }, rehired) ?? career;
+}
+
+function openingSquadRank(state: CareerState) {
+  const xi = squadXIAvg(state.squad);
+  const rivals = state.leagueClubs.filter(name => name !== state.clubName)
+    .map(name => worldRosterXIAvg(state, name) ?? state.clubStrengths[name] ?? 65);
+  return { rank: 1 + rivals.filter(other => other > xi).length, gap: Math.max(xi, ...rivals) - xi };
+}
+
+// The forecast and the actual cheque use the same closing XI against the
+// clubs in its destination. An empty start never owned a generated squad.
+// In a fixed division the saved field already excludes the displaced club.
+function foundingSummerBoard(career: CareerState, spec: CustomClubSpec, division?: LeagueDef): ClubDef {
+  const { rank, gap } = openingSquadRank(division ? { ...career, leagueClubs: division.clubs } : career);
+  return { name: spec.name, color: safeHex(spec.crest.color1, '#1d4ed8'), expectation: rank,
+    budget: (CUSTOM_TIERS[spec.budgetTier] ?? CUSTOM_TIERS.mid).budget, tier: customTier(gap) };
+}
+
+// A reload can change the current XI used by the transfer market. Only
+// the board and supporters measure results against the season opening.
+export function openingBoardClub(state: CareerState): ClubDef | undefined {
+  const spec = state.customClub;
+  return spec?.boardOpeningXI !== undefined && spec.name === state.clubName
+    ? buildCustomDef(spec, state.eraId, spec.boardOpeningXI).def : undefined;
+}
+
+/** The same opening rank governs board pressure, the review and the manager's XP.
+ * Keep a frozen target even if the manager sells starters during the season. */
+export function seasonExpectation(state: CareerState, club: ClubDef): number {
+  const rank = state.summerBudget?.club === state.clubName ? state.summerBudget.squadRank
+    : state.historicalEnglishPyramid === 1 && state.season === 1
+      ? state.boardObjectives?.find(o => o.id === 'league')?.openingRank : undefined;
+  return rank && Number.isSafeInteger(rank) && rank >= 1 && rank <= state.leagueClubs.length ? rank : (openingBoardClub(state) ?? club).expectation;
+}
+
 export function summerBoardAllocation(career: CareerState, club: ClubDef, prevPos: number,
-  seasonTrophyCount: number, legacy: boolean, moving: boolean) {
+  seasonTrophyCount: number, legacy: boolean, moving: boolean, division = summerForecastLeague(career)) {
   /* The usual allocation still follows the club and difficulty rules. For a
      same-club season on current rules, the board reduces its top-up before
      it would take the balance above twice that allocation. Legacy rules cap
      the carry itself at one allocation. */
-  const usualAllocation = moving
+  const regular = moving
     ? boardCheque(career, Math.round(club.budget * 1.1))
     : legacy ? boardCheque(career, Math.max(10, Math.round(club.budget + (club.expectation - prevPos) * 2 + seasonTrophyCount * 12)))
     : boardCheque(career, kittyAllocation({ budget: club.budget, expectation: club.expectation, finish: prevPos, trophies: seasonTrophyCount }));
+  const floor = moving || legacy ? 0 : divisionBudgetFloor(career, division);
+  const usualAllocation = Math.max(regular, boardCheque(career, floor));
   /* A corrupt or pre-Round 436 save can hand us anything here, so a balance
      that is not a real number carries nothing rather than poisoning the new
      season with NaN. */
@@ -27548,7 +35120,9 @@ export function summerBoardAllocation(career: CareerState, club: ClubDef, prevPo
     ? roundBalance(Math.min(usualAllocation, Math.max(0, 2 * usualAllocation - unspent)))
     : usualAllocation;
   const openingBeforeAdjustments = roundBalance(allocation + carried);
-  return { usualAllocation, unspent, retainsBank, roundBalance, carried, allocation, openingBeforeAdjustments };
+  const regularPayment = Math.min(regular, Math.max(0, 2 * regular - unspent));
+  const divisionSupport = usualAllocation > regular ? roundBalance(allocation - regularPayment) : 0;
+  return { usualAllocation, unspent, retainsBank, roundBalance, carried, allocation, divisionSupport, openingBeforeAdjustments };
 }
 
 /**
@@ -27557,19 +35131,52 @@ export function summerBoardAllocation(career: CareerState, club: ClubDef, prevPo
  * competitions and reopens the summer window.
  */
 export function startNextSeason(career: CareerState, acceptOfferClub?: string): CareerState {
-  if (career.championshipPlayoffs && !promotionWinner(career.championshipPlayoffs)) return career;
+  return rollIntoSeason(career, acceptOfferClub, false);
+}
+
+// Only acceptWildernessJob has checked a call from the out-of-work screen.
+// The dismissed manager never gets a season review with summer offers.
+function rollIntoSeason(career: CareerState, acceptOfferClub: string | undefined, rehired: boolean): CareerState {
+  if (unfinishedEnglishPlayoff(career)) return career;
   if (career.bundesligaPlayoff && !career.bundesligaPlayoff.tie.winner) return career;
-  if (career.frenchPlayoffs && !career.frenchPlayoffs.barrage?.winner) return career;
+  if (career.frenchPlayoffs && (!career.frenchPlayoffs.barrage?.winner || (career.frenchPlayoffs.national && !career.frenchPlayoffs.national.winner))) return career;
+  if (career.spanishPlayoffs && !career.spanishPlayoffs.final?.winner) return career;
   const playedQualifiers = career.nationJob?.qualifiers ? nationalQualifierView(career) : null;
   if (playedQualifiers?.played.length && playedQualifiers.next) return career;
   const playedFinals = career.nationJob?.finals ? nationalFinalsView(career) : null;
   if (playedFinals?.played.length && playedFinals.next) return career;
+  // Check before settling training or changing any part of the closing save.
+  if (incompleteFrenchFinish(career) || (career.historicalEnglishPyramid === 1 && !historicEnglishChange(career))) return career;
+  // An incomplete ledger cannot demote a club or import any contracts.
+  const italy = career.historicalItalianPyramid ? italianChanges(career) : null;
+  if (career.historicalItalianPyramid && !italy) return career;
+  const destination = career.jobHunt?.summerMove?.club ?? acceptOfferClub;
+  if (destination && italy?.waiting?.includes(destination)) return career;
+  const dropped = italy?.survival?.out;
+  if (dropped?.includes(destination ?? career.clubName)) return career;
+  if (dropped?.includes(career.clubName) && !rehired && !career.jobHunt?.summerMove
+    && !career.pendingSummary?.offers.some(o => o.club === destination)) return career;
+  // A dismissal can skip the rest of the season, including the winter
+  // window. A new job must still inherit the registration agreed in summer.
+  if (career.loanExtensions?.some(row => !row.ended && row.januaryPurchase)) {
+    const winter = { ...career, transferWindow: 'january' as const };
+    registerLoanPurchases(winter);
+    if (winter.loanExtensions?.some(row => !row.ended && row.januaryPurchase)) return career;
+    career = { ...winter, transferWindow: career.transferWindow };
+  }
   const requestedClub = career.jobHunt?.summerMove?.club ?? acceptOfferClub;
-  if (requestedClub && requestedClub !== career.clubName && !clubAvailableInCareer(career, requestedClub)) return career;
+  const exits = nationalExits(career);
+  if (exits.includes(requestedClub ?? career.clubName)) return career;
+  if (exits.includes(career.clubName) && !rehired && !career.jobHunt?.summerMove
+    && !career.pendingSummary?.offers.some(o => o.club === requestedClub)) return career;
+  if (requestedClub && requestedClub !== career.clubName && !managerJobAvailable(career, requestedClub)) return career;
+  if ((career.eraId === 'now' || career.historicalEuropeanLists === 1)
+    && career.pendingSummary && regulationLeagueFinished(career)) career = settleTrainingYear(career);
   if (career.seniorClub) {
     career = { ...career };
     closeSeniorSeason(career);
   }
+  career = withItalianReturns(career, rehired);
   const reviewedThisSeason = career.history.some(row => row.season === career.season);
   const unreviewedLeagueGoldenBoot = leagueGoldenBootReviewOf(career) ? career.unreviewedLeagueGoldenBoot : carryLeagueGoldenBoot(career);
   const unreviewedUclAward = !reviewedThisSeason
@@ -27588,7 +35195,7 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
      the summer's first deal is made (adoptLivingWorld, above worldSeedOf's neighbours). Its own hunk, one line. */
   career = adoptLivingWorld(career);
   career = requestedClub && requestedClub !== career.clubName
-    ? snapshotRatingDeparture(career) : snapshotWorldRosterClub(career, career.clubName);
+    ? rememberGraduates(snapshotRatingDeparture(career)) : snapshotWorldRosterClub(career, career.clubName);
   /* Round 1597: the free agent list's summer, before anything reads the list (the emergency fill below signs out of
      it). An old save first gets back the men its ledger still holds as released (recoverPooledReleases, once), then
      every man on the list ages a year and the old ones may retire (summerFreeAgents). Those who retire go onto
@@ -27596,6 +35203,8 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
      the news further down. Nobody leaves the list any other way except by signing, or (closing check) a made up
      man leaving these leagues on the world's odds, which the new season's first screen names too (freeAgentsLeft). */
   career = recoverPooledReleases(career);
+  const offer = currentSummerOffer(career);
+  const agreedKey = offer && summerReturnKey(career, offer);
   const poolSummer = summerFreeAgents(career);
   if (Array.isArray(career.freeAgents)) {
     career = { ...career, freeAgents: poolSummer.pool, ...(poolSummer.retired.length
@@ -27620,7 +35229,7 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
   const playedDef = playedEra && isHistoricEra(playedEra)
     ? eraClubDefFor(career.clubName, playedEra)
     : clubDefFor(career.clubName);
-  const playedExpectation = playedDef ? playedDef.expectation : prevPos;
+  const playedExpectation = playedDef ? seasonExpectation(career, playedDef) : prevPos;
   /*
    * Round 513: how many of his own boys he brought through THIS season, read as
    * a difference against the all time counter Round 116 already keeps.
@@ -27653,16 +35262,22 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
   /* Round 1502: the watched Champions League reads the very same final tables, here for the same reason, and
      the season's winner as the holder the participant's field is handed. */
   const watchTables = uclFinalTables(career);
+  const historicTables = career.europeanSeasonRules && isHistoricEra(career.eraId) && europeanRuleYear(career) + 1 >= europeanFieldYear(career)
+    ? finishedLeagueTables(career, l => !!l.euro) : null;
   const watchHolder = uclHolderOf(career);
   /* Round 1509: and the domestic cup the season played, for the Europa League's cup place, and the Europa League's
      winner, admitted to the watched Champions League as nextUclField admits it (row Q4). */
   const watchCup = euroCupOf(career);
   const watchUelHolder = uelHolderOf(career);
+  const access = historicAccess(career, historicTables, watchHolder, watchUelHolder);
   /* Round 1593: whether my own club won it, read here with the holder for the same reason (the qualifiedUcl guard). */
   const wonUelPlayed = wonUelThisSeason(career);
   /* Round 1510: and what the season hands its country's super cup (the top flight's order and the cup final),
      here for the same reason: after the swap a promoted club would be read in the wrong league. */
   const oneOffFrom = oneOffTablesOf(career);
+  // Rating reviews need the calendar of the season just played. Registering
+  // promotion first would date 46 Championship rounds on a 38-round schedule.
+  const reviewDates = career.inSeasonRatings && summary?.season === career.season ? entryDatesOf(career) : [];
   registerLeagueOverrides(pr.overrides);
   /* Round 146: inside a historic save, a "playable club" is an era club, so
      the move guard consults the era world before the modern one. */
@@ -27677,7 +35292,13 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
     ? !!eraLeagueOf(targetClub, eraId)
     : !!clubByName(targetClub));
   const moving = !!(targetClub && validTarget && targetClub !== career.clubName);
-  if (moving) nextUclField = customExitUclField(career, nextUclField);
+  if (moving) {
+    nextUclField = customExitUclField(career, nextUclField);
+    if ((career.customClub?.foundingEnglishLeague || career.customClub?.foundingItalianLeague) && pr.overrides) {
+      pr.overrides = returnEnglishSlot(pr.overrides, career.customClub);
+      registerLeagueOverrides(pr.overrides);
+    }
+  }
   const clubName = moving && targetClub ? targetClub : career.clubName;
   /* Round 154: the custom club lives exactly as long as you manage it. Stay
      and it re-registers for the new season (its def re-measured against the
@@ -27685,11 +35306,15 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
      the real league is simply the real league again. */
   const custom = !moving && career.customClub && career.customClub.name === clubName
     ? { ...career.customClub, leagueId: customUsesPyramid(career.customClub, eraId)
-      ? Object.entries(pr.overrides ?? {}).find(([, clubs]) => clubs.includes(career.customClub!.replacedClub))?.[0] ?? career.customClub.leagueId
+      ? Object.entries(pr.overrides ?? {}).find(([, clubs]) => clubs.includes(
+        career.customClub!.foundingEnglishLeague || career.customClub!.foundingItalianLeague ? clubName : career.customClub!.replacedClub))?.[0] ?? career.customClub.leagueId
       : career.customClub.leagueId }
     : undefined;
-  registerCustomClub(custom ?? null, eraId);
-  const club = custom ? clubDefFor(clubName)
+  const foundingXI = custom?.foundingEnglishLeague || custom?.foundingRoster ? squadXIAvg(career.squad) : undefined;
+  registerCustomClub(custom ?? null, eraId, foundingXI);
+  const club = custom?.foundingEnglishLeague || custom?.foundingItalianLeague ? foundingSummerBoard(career, custom, customLeagueDef(custom, eraId)!)
+    : custom?.foundingRoster ? foundingSummerBoard(career, custom)
+    : custom ? clubDefFor(clubName)
     : historic ? eraClubDefFor(clubName, eraId) : clubDefFor(clubName);
   const season = career.season + 1;
   // Round 70: hitting or missing board objectives carries into next season's
@@ -27731,7 +35356,14 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
      written into the new season's free agent pool below. */
   const walkedFree619: FreeAgent[] = [];
   // Round 71: loan players go back to their parent clubs at season's end.
-  const afterLoans = career.squad.filter(p => !p.onLoan);
+  const owned = career.squad.filter(p => !p.onLoan);
+  // Use the closing club's evidence before agePlayer clears the stat lines.
+  // Borrowed players and returning loans lack a full home-club season here.
+  const outlook = reviewDates.length ? {
+    season: career.season, world: worldSeedOf(career) ?? eraId ?? "now", club: career.clubName,
+    firstDay: isoDate(reviewDates[0]), lastDay: isoDate(reviewDates[reviewDates.length - 1]),
+  } : null;
+  const afterLoans = outlook ? owned.map(p => reviewPotential(p, outlook)) : owned;
   // Round 94: and MY loanees come home, with a season of football in them.
   /* Round 508: some of them do not come home, because the club they spent the
      season at took up the option agreed when they left. That is money in and a
@@ -27748,8 +35380,7 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
     return activateRiders && t && t.activatedSeason === undefined && (p.contractYears ?? 0) > 1
       ? { ...p, wage: t.relegatedWage, relegationTerms: { ...t, activatedSeason: season } } : p;
   };
-  let rosterCareer: CareerState = career;
-  for (const sale of loanReturn.bought) rosterCareer = recordActualRosterTransfer(rosterCareer, sale.player, career.clubName, sale.club, 'permanent');
+  let rosterCareer = loanReturn.roster;
   const rosterExits: { player: CMPlayer; kind: 'release' | 'retire' }[] = [];
   const noteExpiry = (p: CMPlayer) => {
     freeAgentNews.push(p.name);
@@ -27781,7 +35412,7 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
         }
       }
     }
-    rosterCareer = refreshWorldRoster(rosterCareer);
+    rosterCareer = carryFoundingAcademy(restoreCustomContracts(refreshWorldRoster(rosterCareer), career), career);
     squad = buildSquad(clubName, nextYearsOn, eraId, rosterCareer);
   } else {
     // Round 105: deals run down over the summer and the expired walk for
@@ -27797,10 +35428,12 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
        keepers last and wingers do not. */
     const stillPlaying: CMPlayer[] = [];
     for (const p of aged) {
-      if (Math.random() < retireChance(p.age, p.rating, p.position, eraId, madeUp(p) ? undefined : p.name)) {
+      if (Math.random() < retireChance(p.age, p.rating, p.position, eraId, madeUp(p) ? undefined : p.name)
+        && !staysThisSummer(p, career)) {
         retiredNow.push({ name: p.name, age: p.age, rating: p.rating });
         rosterExits.push({ player: p, kind: 'retire' });
       } else {
+        delete p.foundingDeal;
         stillPlaying.push(p);
       }
     }
@@ -27818,26 +35451,70 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
        extra body is still a kid off your own training ground, which keeps the
        academy the thing that feeds you. */
     const lost = (afterLoans.length + homeFromLoan.length) - squad.length;
+    // Staying at the borrower skips buildSquad. Keep a multi-year registration
+    // before youth intake, using the same aged record as a new manager would.
+    const revision = squadRevision(career);
+    if (activeHistoricalLoans(revision, season).some(loan => loan.club === clubName)) {
+      const next = refreshWorldRoster({ ...rosterCareer, season, squad });
+      for (const { loan, record } of historicalRegistrations(next, revision, nextYearsOn, clubName)) {
+        if (loan.club !== clubName) continue;
+        const borrower = borrowedPlayer(record.player, loan);
+        if (loan === platte15) {
+          // A second season on the same loan keeps the manager's choice,
+          // including a cleared number or a swap with another player.
+          const previous = career.squad.find(p => p.worldRosterKey === record.key);
+          if (previous) borrower.shirtNumber = previous.shirtNumber;
+        }
+        squad.push(borrower);
+      }
+    }
+    if (career.loanExtensions) {
+      const next = refreshWorldRoster({ ...rosterCareer, season, squad });
+      squad = extendedSquad(next, clubName, squad, career.squad);
+    }
     const room = Math.max(0, AUTO_SQUAD_TARGET - squad.length);
     const intake = clamp(Math.min(ri(2, 3) + Math.max(0, lost - 2), room), 0, 7);
     /* Round 206: the summer intake reads the squad it is joining. */
+    const academy = academyClass(linkedAcademySeed(career, clubName), clubName, nextYearsOn);
     const intakeNames = new Set(squad.map(p => p.name));
     for (let i = 0; i < intake; i++) {
-      squad.push(makeYouth(pick([...POS_DEF, ...POS_MID, ...POS_ATT, 'GK' as Position]), 55, 68, intakeNames));
+      squad.push(makeYouth(pick([...POS_DEF, ...POS_MID, ...POS_ATT, 'GK' as Position]), 55, 68, intakeNames, academy && `${academy}-intake-${i}`));
     }
     const emergency = fillSquadGaps(
       clubName, season, squad, nextYearsOn,
       [...(career.retiredNames ?? []), ...retiredNow.map(r => r.name)],
       eraId,
-      career.freeAgents ?? [],
+      // The board can't silently sign the manager's target on emergency terms.
+      offer ? (career.freeAgents ?? []).filter(f => f.name !== offer.name) : career.freeAgents ?? [],
       [...releasedByYouNames(career)],
       worldSeedOf(career),
-      isAsianSquadLeague(careerLeagueOf(career).id) ? career : undefined,
+      isAsianSquadLeague(careerLeagueOf(career).id) ? career : undefined, squadRevision(career),
     );
     squad = emergency.squad;
     freeAgentsIn.push(...emergency.signed);
     emergencyFrom = emergency.from;
-    squad = ensureSquadCoverage(squad);
+    squad = ensureSquadCoverage(squad, academy);
+
+    // The free agent list below excludes names in the new squad. A new
+    // academy player must not erase a departing player, including a loan
+    // return. Resolve only new name collisions, after all normal rolls, so
+    // a different name cannot change the intake, ratings or next match.
+    // Always reserve this summer's expiries. Extending the block to names
+    // left in the pool by earlier summers would change legacy careers.
+    const reserved = new Set(walkedFree619.map(p => p.name));
+    if (career.academyNameRules === 1) {
+      for (const p of career.freeAgents ?? []) reserved.add(p.name);
+      for (const p of retiredNow) reserved.add(p.name);
+    }
+    if (reserved.size) {
+      const previous = new Set(aged.map(p => p.id));
+      const taken = new Set([...reserved, ...squad.map(p => p.name)]);
+      squad = squad.map(p => {
+        if (!p.isYouth || previous.has(p.id) || !reserved.has(p.name)) return p;
+        const random = keyedRng(`academy-name|${clubName}|${season}|${p.name}`);
+        return { ...p, name: uniqueYouthName(taken, YOUTH_PAD_SUFFIX, random) };
+      });
+    }
   }
 
   rosterCareer = { ...rosterCareer, season, clubName, squad };
@@ -27872,7 +35549,7 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
   }
   rosterCareer = refreshWorldRoster(snapshotWorldRosterClub(rosterCareer, clubName));
   /* Link the final live pool before pruning, including newly recorded academy exits. */
-  const nextFreeAgents = (() => {
+  let nextFreeAgents = (() => {
     const gone = new Set([...(career.retiredNames ?? []), ...retiredNow.map(r => r.name)]);
     const carried = decayFreeAgents(career.freeAgents ?? [], career.season + 1, gone);
     /* Round 619 review: the made up journeymen stay with the old job. They
@@ -27915,7 +35592,7 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
     : career.uclExit === 'R16' ? 1
     : 0;
   const seasonIn = career.seasonSignings.filter(t => t.dir === 'in').reduce((n, t) => n + t.fee + (t.bonus ?? 0), 0)
-    + seasonAppearanceFeeSpend(career) + seasonTransferInstalmentSpend(career);
+    + seasonExchangeSpend(career) + seasonAppearanceFeeSpend(career) + seasonTransferInstalmentSpend(career);
   const seasonOut = career.seasonSignings.filter(t => t.dir === 'out').reduce((n, t) => n + t.fee, 0);
   const xpAward = seasonXp({
     wins: myTableRow ? myTableRow.w : 0,
@@ -27938,8 +35615,12 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
      buying was deleted every August.
 
      Walking to a new job carries nothing because the balance belongs to the club. */
-  const { usualAllocation, unspent, retainsBank, roundBalance, carried, allocation, openingBeforeAdjustments } =
-    summerBoardAllocation(career, club, prevPos, seasonTrophyCount, legacy, moving);
+  // Use the destination league for a promoted club's first transfer window.
+  const nextLeague = withClubCup((custom && customLeagueDef(custom, eraId))
+    || (historic && eraLeagueOf(clubName, eraId))
+    || leagueOf(clubName), clubName);
+  const { usualAllocation, unspent, retainsBank, roundBalance, carried, allocation, divisionSupport, openingBeforeAdjustments } =
+    summerBoardAllocation(career, club, prevPos, seasonTrophyCount, legacy, moving, nextLeague);
   let budget = openingBeforeAdjustments;
   /* Round 161: the summer the add-ons come due. Each promise rolls once:
      about two thirds trigger (he played, the clauses hit) and the money
@@ -27954,10 +35635,15 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
   const loanOptionNews: string[] = [];
   if (!moving) {
     for (const sale of loanReturn.bought) {
-      budget = roundBalance(budget + sale.fee);
-      loanOptionNews.push(`\u{1F4B0} ${sale.club} took up their option on ${sale.name}, ${money(sale.fee)}.`);
+      budget = roundBalance(budget + sale.net);
+      const share = sale.receipt ? ` ${sale.receipt.recipient} get ${money(sale.receipt.amount)}. You keep ${money(sale.net)}.` : '';
+      loanOptionNews.push(`\u{1F4B0} ${sale.club} took up their option on ${sale.name}, ${money(sale.fee)}.${share}`);
     }
   }
+  // Capture actual changes to cash, including the reserve and the rounding
+  // rules of this save. The eight headlines can drop every payment.
+  const afterLoanOptions = budget;
+  const loanOptionIncome = roundBalance(afterLoanOptions - openingBeforeAdjustments);
   const addOnNews: string[] = [];
   for (const due of career.pendingAddOns ?? []) {
     if (moving) continue; // the old club's promises stay with the old club
@@ -27969,10 +35655,7 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
       }
     }
   }
-  // Round 1035: withClubCup, so a club outside its league's cup plays none.
-  const nextLeague = withClubCup((custom && customLeagueDef(custom, eraId))
-    || (historic && eraLeagueOf(clubName, eraId))
-    || leagueOf(clubName), clubName);
+  const addOnsPaid = roundBalance(afterLoanOptions - budget);
   /* Round 310: prevPos alone lies the summer you come up: first in the
      Championship is not a Champions League place. summary.qualifiedUcl
      already encodes the league it was earned in; the fallback arm now
@@ -27984,7 +35667,9 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
      no condition on the domestic league), so a winner in the Championship, or relegated the season it won the final,
      keeps the place the review promised. The title is the club's, so a manager who walks away does not take it. */
   const wonUelHere = !moving && wonUelPlayed;
-  const qualifiedUcl = ((summary ? summary.qualifiedUcl : prevPos <= playedLeagueUclPlaces) && nextLeague.euro) || wonUelHere;
+  const qualifiedUcl = access ? access.automatic.includes(clubName) || access.winners.includes(clubName) : historicTables
+    ? watchHolder === clubName || uclDirectQualifiersFromTables(historicTables).includes(clubName)
+    : ((summary ? summary.qualifiedUcl : prevPos <= playedLeagueUclPlaces) && nextLeague.euro) || wonUelHere;
   const league = nextLeague;
   /* Paired modern divisions move the same displaced slot every summer. */
   const nextReplaced = custom
@@ -27994,15 +35679,24 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
       })()
     : null;
   const nextCustom = custom && nextReplaced ? { ...custom, replacedClub: nextReplaced } : custom;
-  if (nextCustom) registerCustomClub(nextCustom, eraId);
+  if (nextCustom && !nextCustom.foundingEnglishLeague) registerCustomClub(nextCustom, eraId, foundingXI);
   const leagueClubs = shuffle(nextCustom
     ? league.clubs.map(c => (c === nextCustom.replacedClub ? nextCustom.name : c))
     : [...league.clubs]);
 
+  if (career.rivalReleases === true) {
+    rosterCareer = releaseRivalSurplus({ ...rosterCareer, leagueClubs, week: 0,
+      goneNames: [...freeAgentsIn], freeAgents: nextFreeAgents }, career);
+    nextFreeAgents = rosterCareer.freeAgents ?? nextFreeAgents;
+  }
+
   const state: CareerState = {
     ...JSON.parse(JSON.stringify(career)) as CareerState,
     ...(career.analystNotebook !== undefined ? {analystNotebook:career.analystNotebook} : {}),
+    ...(moving && rosterCareer.historicalAcademyIds === 1 ? { historicalAcademyIds: 1 as const } : {}),
+    ...(rosterCareer.sellBacks !== undefined ? {sellBacks: rosterCareer.sellBacks} : {}),
     ...(rosterCareer.buybackOptions !== undefined ? {buybackOptions: rosterCareer.buybackOptions} : {}),
+    ...(rosterCareer.sellOnReceipts !== undefined ? { sellOnReceipts: plainCopy(rosterCareer.sellOnReceipts) } : {}),
     ...(Array.isArray(rosterCareer.appearanceFees) ? {appearanceFees:rosterCareer.appearanceFees.map(row =>
       row?.status === 'void' && career.appearanceFees?.some(old => old?.id === row.id && old.status === 'tracking')
         ? { ...row, closed:{season,week:0} } : row)} : {}),
@@ -28025,6 +35719,8 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
     clubStrengths: genClubStrengths(nextCustom ? { ...league, clubs: leagueClubs } : league, nextYearsOn, eraId, rosterCareer, clubName, kLeagueActive, scopedLeagueId),
     transferWindow: 'summer',
     windowWeeksLeft: 4,
+    ...(career.closedWindow && { closedWindow: undefined }),
+    ...(career.januaryWindow && { januaryWindow: undefined }),
     aiHeadlines: [],
     // Round 132: anybody the club had to go and get is off the market now.
     goneNames: [...freeAgentsIn],
@@ -28064,7 +35760,17 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
     negotiation: null,
     incomingBids: [],
     coldNames: [],
-    loanedOut: [],
+    ...(rosterCareer.loanExtensions && { loanExtensions: rosterCareer.loanExtensions.filter(row => !row.currentOnly && !row.ended && row.season === career.season) }),
+    ...(career.mainzDeal !== undefined && { mainzDeal: undefined }),
+    ...(career.bariExchange !== undefined && { bariExchange: undefined }),
+    ...(career.trevisoKeepers !== undefined && { trevisoKeepers: undefined }),
+    ...(career.cesenaReturns10 !== undefined && { cesenaReturns10: undefined, nagatomoBought10: undefined, loanHandover10: undefined }),
+    ...(career.februaryReturns15 !== undefined && { februaryReturns15: undefined, loanHandover15: undefined }),
+    ...(career.januaryReturns20 !== undefined && { januaryReturns20: undefined }),
+    ...(career.westHamReturns05 !== undefined && { westHamReturns05: undefined, loanHandover05: undefined }),
+    ...(career.pantelicBought05 && { pantelicBought05: undefined }),
+    loanedOut: [...outgoingHistoricalLoans(rosterCareer, squadRevision(career), nextYearsOn, clubName),
+      ...extendedLoansOut(rosterCareer, clubName)],
     resultLog: [],
     leagueRatingResults: undefined,
     inbox: [],
@@ -28111,6 +35817,19 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
     // was registered above, so a reload registers the same world back.
     leagueOverrides: pr.overrides ?? undefined,
   };
+  if (italy?.waiting) state.italianReserveClubs = [...italy.waiting];
+  if (italy?.lega?.admission && ['parent', 'relegated'].includes(italy.lega.admission.status))
+    state.italianReserveExit = italy.lega.year + 1;
+  if (italy?.lowerPool) state.italianLowerPool = [...italy.lowerPool];
+  if (italy?.outside) state.italianThirdTier = italy.outside.map(c =>
+    moving && career.customClub?.name === c ? career.customClub.replacedClub : c);
+  // Rollover starts with a copy of last season. Clear old away brackets
+  // without adding empty keys to careers that never had either competition.
+  delete state.otherDomesticCup;
+  delete state.englishAwayCup;
+  applyFrenchCalendar(state);
+  if (lisbonNight(state, 'QF')) state.calendar = lisbonCalendar(state.calendar);
+  reserveGermanFinal(state);
   // Keep the review's final table line before the new season resets the league.
   if (summary && summary.season === career.season && summary.club === career.clubName) {
     const record = state.history.find(row => row.season === summary.season && row.club === summary.club);
@@ -28119,7 +35838,20 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
       record.leagueRecord = { w, d, l, gf, ga };
     }
   }
+  delete state.academyVisits;
   delete state.realLeagueFixtures;
+  delete state.historicalSpanishCalendar;
+  delete state.historicalSpanishWorld;
+  delete state.spanishAwayCup;
+  delete state.historicalItalianCalendar;
+  delete state.historicalItalianWorld;
+  delete state.italianCupClock;
+  delete state.italianCupLegs;
+  delete state.italianCupField;
+  delete state.editionDates;
+  delete state.italianDates;
+  delete state.italianAwayCup;
+  if (laterCoppaLegs(state)) state.calendar = coppaCalendar(state);
   if (state.uclRegistration?.v === 1) delete state.uclRegistration;
   if (worldRosterView(rosterCareer)) state.worldRoster = plainCopy(rosterCareer.worldRoster);
   /* Round 154: the deep copy above carried the old spec either way, so make
@@ -28192,11 +35924,23 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
   }
   state.teamTalk = null;
   // Round 116: intake day. What comes up is whatever your academy earned.
+  exchangeAcademies(career, state, (club, academy) => {
+    const names = new Set(worldRosterFor(state, club).map(p => p.n));
+    for (const p of academy.prospects) names.add(p.name);
+    const seed = ['intake', state.eraId, worldSeedOf(state) ?? 'legacy', club, state.season].join('|');
+    runYouthIntake(state, { academy, names, seed });
+  });
   const intakeNews = runYouthIntake(state);
   /* Round 619 review: the summer's journeymen, after the intake so no kid on
      the books shares a name with one, and after the decay above cleared last
      season's unsigned ones. */
   topUpFreeAgents(state);
+  delete state.academy!.familyTrial;
+  const trial = !moving && summerFamilyTrial(state);
+  if (trial) {
+    state.academy!.familyTrial = trial;
+    intakeNews.unshift(`🎓 ${trial.parent} has retired. In this save, his son ${trial.name} wants an academy place. Decide in Academy this summer.`);
+  }
   /* Round 1520: the summer's new made up men (the intake, the gap fillers, a new club's squad) get their country
      before the board's new asks count them. */
   ensureMadeUpNations(state);
@@ -28251,15 +35995,30 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
   if (nextCustom) {
     const liveXI = squadXIAvg(state.squad);
     state.clubStrengths[nextCustom.name] = clamp(Math.round(liveXI) + ri(-2, 2), 52, 95);
-    registerCustomClub(nextCustom, eraId, liveXI);
+    if (nextCustom.boardOpeningXI !== undefined) {
+      // Never change the reviewed season when starting the next one.
+      state.customClub = { ...nextCustom, boardOpeningXI: liveXI };
+    }
+    registerCustomClub(state.customClub!, eraId, liveXI);
+    if (state.customClub?.marketTier !== undefined) {
+      state.customClub.marketTier = clubDefFor(state.clubName).tier;
+    }
+  }
+  if (career.historicalEfl) {
+    state.eflSummer = eflSummer(career);
+    delete state.eflPlayoffs;
   }
   if (state.championshipPlayoffs) delete state.championshipPlayoffs;
   if (state.bundesligaPlayoff) delete state.bundesligaPlayoff;
   if (state.frenchPlayoffs) delete state.frenchPlayoffs;
-  state.boardObjectives = buildBoardObjectives(clubName, state.uclGroup !== null, league.clubs.length, eraId, nextCustom ? leagueClubs : undefined);
+  if (state.spanishPlayoffs) delete state.spanishPlayoffs;
+  const squadReview = !moving && !legacy && !isScopedStartLeague(league.id) ? openingSquadRank(state) : undefined;
+  state.boardObjectives = buildBoardObjectives(clubName, state.uclGroup !== null, league.clubs.length, eraId,
+    nextCustom ? leagueClubs : undefined, squadReview, frenchDraw(state)?.games.get(clubName), frenchDrop(state, league.id));
   if (!moving && [season - 1, season - 2].every(year => state.history.some(row => row.season === year
     && row.club === clubName && (!row.leagueId || row.leagueId === league.id) && row.trophies.includes(LEAGUE_TITLE_NAME)))) {
-    const target = Math.ceil(state.calendar.filter(entry => entry.type === 'league').length / 2);
+    const target = Math.ceil((frenchDraw(state)?.games.get(clubName)
+      ?? state.calendar.filter(entry => entry.type === 'league').length) / 2);
     state.boardObjectives.push({ id: 'academyRegulars', target, label: `Give 2 academy graduates ${target} league appearances each` });
   }
   // Round 163: a fresh Champions League draw for the new season.
@@ -28269,10 +36028,25 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
      created club hands its place back to the club it replaced, the way the participant's field does
      (customExitUclField). Never throws: a rollover always completes. */
   try {
-    const tables = moving && watchTables ? watchTables.map(t => ({ ...t, clubs: customExitUclField(career, t.clubs) })) : watchTables;
-    const field = tables && state.uclGroup && worldUclFormatOf(state) === 'l36'
-      ? uclFieldFromTables(tables, watchHolder, UCL_LEAGUE.clubs, worldUclExcluded(state).slice(1), watchUelHolder) : null;
-    if (!openManagedUcl(state, field, watchHolder)) openWorldUcl(state, worldUclField(state, tables, watchHolder, watchUelHolder), watchHolder);
+    const eraTables = moving && historicTables
+      ? historicTables.map(t => ({ ...t, clubs: customExitUclField(career, t.clubs) })) : historicTables;
+    const eraHolder = moving && eraTables && watchHolder ? customExitUclField(career, [watchHolder])[0] : watchHolder;
+    if (state.europeanSeasonRules && historic && europeanRuleYear(state) >= europeanFieldYear(state)) {
+      // A suspended entrant must not come back through the fixed opening pool.
+      state.uclGroup = null;
+      delete state.uclWorld;
+      delete state.uclField;
+      setWorldComp(state, 'ucl', null);
+      delete state.europeanPlayoff;
+      if (eraTables && openHistoricEuropeanSeason(state, eraTables, eraHolder, access) && access) {
+        state.europeanPlayoff = access.path;
+      }
+    } else {
+      const tables = moving && watchTables ? watchTables.map(t => ({ ...t, clubs: customExitUclField(career, t.clubs) })) : watchTables;
+      const field = tables && state.uclGroup && worldUclFormatOf(state) === 'l36'
+        ? uclFieldFromTables(tables, watchHolder, UCL_LEAGUE.clubs, worldUclExcluded(state).slice(1), watchUelHolder) : null;
+      if (!openManagedUcl(state, field, watchHolder)) openWorldUcl(state, worldUclField(state, tables, watchHolder, watchUelHolder), watchHolder);
+    }
   } catch {
     setWorldComp(state, 'ucl', null);
   }
@@ -28311,6 +36085,11 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
      money lands in the new season's ledger. */
   rolloverFacilities(state, career, moving);
   rolloverBooks(state, career, moving);
+  const preseasonPrize = moving ? 0 : summerCupIncome(career);
+  if (preseasonPrize) {
+    state.budget = Math.round((state.budget + preseasonPrize) * 100) / 100;
+    noteSponsorIncome(state, preseasonPrize);
+  }
   if (readCornerTraining(state.cornerTraining)) delete state.cornerTraining;
   /* Round 471: and the staff, who belong to the club too. Stay and they
      carry a year better where there was room, with the matches reset; move
@@ -28365,6 +36144,7 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
      goes in the cabinet, and missing a tournament your nation should have
      reached costs you the job. A manager who changes club keeps the
      country: federations do not care who pays your club wages. */
+  if (career.nationalCommitments) state.nationalCommitments = career.nationalCommitments;
   if (career.nationJob) {
     const job = career.nationJob;
     const summer = career.startYear === undefined ? state.season : worldYearOf(state);
@@ -28375,17 +36155,30 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
     if (t) {
       const won = t.champion === job.nation;
       const missed = t.myResult === 'Did Not Qualify';
+      // Played fixtures settle on the button press. Only an unplayed
+      // part of the summer can produce a new start during fast simulation.
+      const qualifyingStart = !playedFinals?.completed && !qualifiers && !t.qualifying.automatic &&
+        t.qualifying.table.some(row => row.nation === job.nation && row.played > 0);
+      const finalsStart = !playedFinals?.completed && t.managerFixtures.length > 0;
+      if (qualifyingStart || finalsStart) {
+        const after = recordNationalStarts(career, summer, xi?.xi, qualifyingStart ? 'qualifying' : 'finals');
+        if (after !== career) state.nationalCommitments = after.nationalCommitments;
+      }
+      const committed = xi?.squad?.filter(p => p.origin && Array.isArray(state.nationalCommitments) &&
+        state.nationalCommitments.some(c => c?.key === p.key && c.year === summer && c.nation === job.nation)).map(p => p.name);
       state.nationCampaign = {
+        ...(committed?.length && { committed }),
         nation: job.nation, name: t.name, year: t.year, result: t.myResult,
         qualifying: t.qualifying, groupLabel: t.groupLabel, groupTable: t.groupTable,
         matches: [...(qualifiers?.played ?? []), ...t.managerFixtures], lostJob: missed, mentality,
-        ...(xi ? { xi: { formation: xi.formation, players: xi.xi.map(({ name, position, rating }) => ({ name, position, rating })), adjustment: xi.adjustment } }
+        ...(xi ? { xi: { formation: xi.formation, players: xi.xi.map(({ name, position, rating, generated }) => ({ name, position, rating, ...(generated && { generated }) })), adjustment: xi.adjustment } }
           : job.xi?.year === summer ? { xiUnavailable: true as const } : {}),
-        ...(xi?.squad ? { squad: xi.squad.map(({ name, position, rating }) => ({ name, position, rating })) } : {}),
+        ...(xi?.squad ? { squad: xi.squad.map(({ name, position, rating, generated }) => ({ name, position, rating, ...(generated && { generated }) })) } : {}),
         ...(job.squad?.year === summer && !xi?.squad ? { squadUnavailable: true as const } : {}),
       };
       state.nationJob = {
         ...job,
+        marketCountries: 1,
         played: job.played + 1,
         lastResult: t.myResult,
         lastYear: t.year,
@@ -28419,6 +36212,10 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
   if (league.cupName !== null) {
     state.cupBracket = buildCupBracket(state);
     if (state.cupBracket.length) state.domesticCupScorers = newCupScorerLedger();
+    const english = englishDivisions(state);
+    if (english && !englishLeague(league.id)) state.englishAwayCup = drawAwayCup(state, awayCupSeed(state), english);
+    const away = drawAwayCup(state, awayCupSeed(state));
+    if (away) state.otherDomesticCup = away;
     state.cupDraw.R16 = myCupOpponent(state, 'R16') ?? drawCupOpponent(state);
   } else {
     // Round 1035: last season's byes do not follow a manager into a cupless one.
@@ -28432,6 +36229,13 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
   if (clubName !== career.clubName && state.returnToPlay !== undefined) state.returnToPlay = returnAfterJob(career);
   if (clubName !== career.clubName && state.uclRegistration?.v === 1) delete state.uclRegistration;
   state.xiIds = autoPickXI(state.squad, FORMATIONS[state.formationIndex] ?? FORMATIONS[0]);
+  if (state.europeanKnockoutRules === 1 && worldYear(state) === 2020) {
+    const lateWeeks = lateSummerWindowWeeks(state);
+    if (lateWeeks !== null) {
+      state.windowWeeksLeft = lateWeeks;
+      state.summerWindow = { season: state.season, matchWeeks: lateWeeks };
+    }
+  }
   /* Round 1510: the season's super cup, off the season just finished (read above, before the swap), after the cup
      bracket and before the windows. The literal copied last season's map, so this key is always replaced or taken
      off here. A summer move abroad: that cup was never this country's ('moved'); a move away from a created club
@@ -28456,6 +36260,8 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
   /* Round 978: the new season's international windows. An older save gets its
      first block here, so its first season with windows is a whole one. */
   state.intl = freshIntl(state);
+  if (recruitmentScheduled(career) && state.season === career.marketFitNext) state.marketFit = true;
+  delete state.marketFitNext;
   generateHeadlines(state);
   /* Round 161: the add-ons that came due lead the summer's news. This sits
      after generateHeadlines on purpose: that call rebuilds the feed. */
@@ -28476,10 +36282,9 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
      version of this recorded it only as a headline and a harness checking for
      it was red on a working engine. The log is where a player would look for it
      anyway, beside every other deal. */
-  if (!moving) {
-    for (const sale of loanReturn.bought) {
-      pushNews(state, { name: sale.name, from: state.clubName, to: sale.club, fee: sale.fee });
-    }
+  // Changing jobs changes the budget and squad, but the seller is still the old club.
+  for (const sale of loanReturn.bought) {
+    pushNews(state, { name: sale.name, from: career.clubName, to: sale.club, fee: sale.fee });
   }
   /* Round 513: the manager banks the season. This follows him to a new job on
      purpose, unlike the balance and the sponsor: what he LEARNED is his, and
@@ -28489,8 +36294,9 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
      second time next year. addXp spreads the block, so this carries. */
   const xpBlock = ensureXp(state);
   xpBlock.graduatesSeen = graduatesNow;
-  if (xpAward.total > 0) {
-    state.managerXp = addXp(xpBlock, xpAward.total);
+  const managerEarnings = xpAward.total + worldCoachBonus(career);
+  if (managerEarnings > 0) {
+    state.managerXp = addXp(xpBlock, managerEarnings);
     const beforeLevel = levelFor(xpOf(career).xp);
     const afterLevel = levelFor(state.managerXp.xp);
     if (afterLevel > beforeLevel) {
@@ -28502,6 +36308,13 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
   }
   /* Round 308: the merry-go-round's news, same seat as the add-ons and for
      the same reason. */
+  if (outlook && !moving) {
+    const revised = state.squad.flatMap(player => {
+      const report = potentialReport(player, season);
+      return report ? [player.name + ' · ' + report] : [];
+    });
+    if (revised.length) state.aiHeadlines = [...revised, ...state.aiHeadlines].slice(0, 8);
+  }
   if (managerNews.length) state.aiHeadlines = [...managerNews, ...state.aiHeadlines].slice(0, 8);
   /* Round 310: promotion and relegation lead the whole summer, same seat,
      same reason, prepended last so they sit on top of the feed. */
@@ -28512,10 +36325,19 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
   else state.summerBudget = {
     club: state.clubName, unspent, allocation, carried,
     ...(retainsBank ? { usualAllocation } : {}),
+    ...(divisionSupport > 0 ? { divisionSupport } : {}),
+    ...(squadReview ? { squadRank: squadReview.rank } : {}),
+    ...(loanOptionIncome > 0 ? { loanOptionIncome } : {}),
+    ...(addOnsPaid > 0 ? { addOnsPaid } : {}),
+    ...(preseasonPrize ? { preseasonPrize } : {}),
     adjustments: Math.round((state.budget - openingBeforeAdjustments) * 100) / 100,
     opening: state.budget,
   };
-  return snapshotWorldRosterClub(state, state.clubName);
+  // Settle after the new wage ceiling, loan returns, instalments and board
+  // allocation. The budget statement still shows the balance before spending.
+  if (state.summerOffer && !offer) delete state.summerOffer;
+  const opened = offer ? answerSummerOffer(state, offer, agreedKey) : state;
+  return welcomeHistoricalClass(snapshotWorldRosterClub(opened, opened.clubName));
 }
 
 /* ================================================================== */
@@ -28702,6 +36524,8 @@ export function loadCareer(slotSave?: string): CareerState | null {
     }
     parsed = restoreTrimmedContracts(parsed);
     restoreYouthTeam(parsed);
+    restoreAcademyPath(parsed);
+    restoreAcademyVisits(parsed);
     restoreMentoring(parsed);
     /* Round 127: repair the save the moment it is opened rather than on the
        first kick off. ensureRoles has always run at the top of playNextEntry,
@@ -28722,6 +36546,12 @@ export function loadCareer(slotSave?: string): CareerState | null {
        in playNextEntry because a save can be opened on its summary and rolled
        straight into the summer without a ball being kicked. */
     ensureOneOfEach(parsed);
+    if (parsed.eraId === 'era2015' && parsed.clubName === 'Barcelona') {
+      const years = yearsOn(parsed);
+      parsed.squad = parsed.squad.map(player => player.id === 'p-neymar'
+        ? withVerifiedBarcelonaPositions(player, parsed.eraId, parsed.clubName, years)
+        : player);
+    }
     /* Round 1323: three repairs for states this engine never writes, so a
        save edited by hand or damaged in storage opens playable instead of
        showing "NaN" money, kicking off with five men or reading "your XI avg
@@ -28741,7 +36571,8 @@ export function loadCareer(slotSave?: string): CareerState | null {
        engine itself writes 12, a squad that plays on and must load as it is.
        The fleet in simSaveFence plays exactly that squeeze. */
     if (parsed.squad.length < 11) {
-      parsed.squad = ensureSquadCoverage(parsed.squad);
+      const seed = linkedAcademySeed(parsed, parsed.clubName);
+      parsed.squad = ensureSquadCoverage(parsed.squad, academyClass(seed, parsed.clubName, yearsOn(parsed)));
       ensureRoles(parsed);
     }
     /* Round 1520: a made up man of a save from before the round gets his country here, the same draw as the day he
@@ -28852,6 +36683,228 @@ export function loadCareer(slotSave?: string): CareerState | null {
     if (!parsed.sacked && typeof parsed.boardConfidence === 'number' && parsed.boardConfidence <= 0) {
       parsed.boardConfidence = 1;
     }
+    if (parsed.competitionStarts !== undefined && parsed.competitionStarts !== 1) return null;
+    if (parsed.competitionMinutes !== undefined && parsed.competitionMinutes !== 1) return null;
+    if (parsed.faCup2026 !== undefined && parsed.faCup2026 !== 1) return null;
+    if (!validSavedCupBench(parsed)) return null;
+    if (parsed.premierLoanRules !== undefined && (parsed.premierLoanRules !== 1 || parsed.eraId !== 'now')) return null;
+    // An older save without the registration rule cannot track closed loans.
+    if (parsed.managerLoanSquads === undefined) delete parsed.premierLoanRules;
+    if (parsed.managerLoanSquads !== undefined && parsed.managerLoanSquads !== 1) return null;
+    if (parsed.buyerSquadLimit !== undefined && parsed.buyerSquadLimit !== 1) return null;
+    if (parsed.roleMorale !== undefined && parsed.roleMorale !== 1) return null;
+    if (parsed.survivalReview !== undefined && parsed.survivalReview !== 1) return null;
+    if (parsed.eraMatchBoard !== undefined
+      && (parsed.eraMatchBoard !== 1 || !parsed.eraId || !isHistoricEra(parsed.eraId))) return null;
+    if (parsed.academyNameRules !== undefined && parsed.academyNameRules !== 1) return null;
+    if (parsed.historicalAcademyIds !== undefined && (parsed.historicalAcademyIds !== 1 || parsed.customClub
+      || !isHistoricEra(parsed.eraId) || parsed.eraId !== 'era' + parsed.startYear || worldSeedOf(parsed) === undefined)) return null;
+    if (parsed.historicalEuropeanLists !== undefined && (parsed.historicalEuropeanLists !== 1 || parsed.customClub
+      || !isHistoricEra(parsed.eraId) || parsed.eraId !== 'era' + parsed.startYear || parsed.europeanSeasonRules !== true)) return null;
+    for (const nation of openingNations) {
+      if (!validOpeningCup(parsed, nation)) return null;
+      if (parsed[openingFields[nation].flag] !== undefined && !openingLeagues[nation].coverage(parsed)) return null;
+    }
+    if (!validCoppaClock(parsed, CUP_LABELS) || !validFixtureSave(parsed)) return null;
+    if (parsed.historicalSpanishTable !== undefined && (parsed.historicalSpanishTable !== 1 || parsed.customClub
+      || !isHistoricEra(parsed.eraId) || parsed.eraId !== 'era' + parsed.startYear)) return null;
+    if (parsed.historicalFrenchCalendar !== undefined && (parsed.historicalFrenchCalendar !== 1 || parsed.customClub
+      || !isHistoricEra(parsed.eraId) || parsed.eraId !== 'era' + parsed.startYear)) return null;
+    if (parsed.historicalTransferCover !== undefined && (parsed.historicalTransferCover !== 1
+      || !isLoanEdition05(parsed.historicalRoster) && !hasBackLines10(parsed.historicalRoster) && !hasBackLines15(parsed.historicalRoster) && parsed.roster2020 !== DEFENCES_2020)) return null;
+    if (parsed.customClub) {
+      const spec = parsed.customClub;
+      const edition = squadRevision(parsed);
+      if (spec.foundingRoster !== edition) return null;
+      if (spec.marketTier !== undefined && (spec.boardOpeningXI === undefined
+        || !Number.isInteger(spec.marketTier) || spec.marketTier < 1 || spec.marketTier > 4)) return null;
+      if (spec.boardOpeningXI !== undefined && (spec.foundingAcademyIds !== 1 || typeof spec.boardOpeningXI !== 'number'
+        || !Number.isInteger(spec.boardOpeningXI * 10) || spec.boardOpeningXI < 1 || spec.boardOpeningXI > 99)) return null;
+      if (spec.foundingEnglishLeague !== undefined && (spec.foundingEnglishLeague !== 1
+        || spec.foundingAcademyIds !== 1 || parsed.historicalEnglishPyramid !== 1 || parsed.historicalEfl !== undefined
+        || !edition || !Number.isSafeInteger(parsed.season) || parsed.season < 1 || validateCustomClubName(spec.name)
+        || !openingEnglishField(parsed.eraId!)?.['premier' + parsed.startYear]?.includes(spec.replacedClub))) return null;
+      if (spec.foundingAcademyCarry !== undefined && (spec.foundingAcademyCarry !== 1 || spec.foundingAcademyIds !== 1
+        || !isHistoricEra(parsed.eraId) || parsed.eraId !== 'era' + parsed.startYear || worldSeedOf(parsed) === undefined)) return null;
+      if (spec.foundingAcademyIds !== undefined && (spec.foundingAcademyIds !== 1 || parsed.sandbox !== true
+        || !Number.isSafeInteger(parsed.worldSeed) || spec.name !== parsed.clubName || !spec.crest || !spec.replacedClub || spec.founders)) return null;
+      if (edition !== undefined && (parsed.sandbox !== true || parsed.historicalTransferCover !== 1
+        || !spec.crest || spec.name !== parsed.clubName || !spec.replacedClub || spec.founders
+        || parsed.customValues !== CUSTOM_VALUES_VERSION)) return null;
+    }
+    if (parsed.historicalRoster !== undefined && (!parsed.historicalRoster || isSquads20(parsed.historicalRoster)
+      || revisionFor(parsed.eraId, parsed.historicalRoster) !== parsed.historicalRoster
+      || !Number.isInteger(parsed.startYear) || parsed.eraId !== 'era' + parsed.startYear || parsed.roster2020 !== undefined)) return null;
+    if (parsed.roster2020 !== undefined && (!isSquads20(parsed.roster2020) || parsed.eraId !== 'era2020'
+      || parsed.startYear !== 2020)) return null;
+    // A missing ownership row would turn an active loan into a permanent registration.
+    if (!validCesenaWindow(parsed) || !validFrenchLoans15(parsed) || !validEnglishLoan15(parsed)
+      || !validDarmstadt15(parsed) || !validLasPalmas15(parsed)) return null;
+    if (!validExtensions(parsed)) return null;
+    if (parsed.premierLoanRules === 1) {
+      const invalid = (p: CMPlayer) => p.premierArrival !== undefined && (
+        !p.premierArrival || !Number.isInteger(p.premierArrival.season)
+        || p.premierArrival.season < 1 || p.premierArrival.season > parsed.season
+        || !['summer', 'january'].includes(p.premierArrival.window));
+      if (parsed.squad.some(invalid) || parsed.loanedOut?.some(l => invalid(l.player))
+        || worldRosterView(parsed)?.records.some(row => invalid(row.player))) return null;
+    }
+    const timed = timedLoanList(parsed);
+    const westHamEdition = hasWestHam05(parsed.historicalRoster) && parsed.season === 1;
+    if (westHamEdition !== (parsed.westHamReturns05 !== undefined)) return null;
+    if (westHamEdition && parsed.januaryReturns20 !== undefined) return null;
+    if (parsed.loanHandover05 !== undefined && (!westHamEdition || !isHandoverRecord(parsed.handover)
+      || !registrationDates05(parsed).includes(parsed.loanHandover05))) return null;
+    if (timed.length) {
+      const returned = timedReturns(parsed);
+      if (returned === undefined || !Number.isInteger(returned) || returned < 0 || returned > timed.length) return null;
+      if (westHamEdition || hasCesena10(parsed.historicalRoster) || hasEngland15(parsed.historicalRoster)) {
+        const day = westHamEdition ? loanDay05(parsed) : hasEngland15(parsed.historicalRoster) ? loanDay15(parsed) : loanDay10(parsed);
+        if (returned !== timed.filter(l => l.endDate <= day).length) return null;
+      }
+      for (const [index, loan] of timed.entries()) {
+        const active = index >= returned;
+        const key = historicalLoanRecord(parsed, loan)?.key;
+        if (active && !key) return null;
+        const rows = parsed.squad.filter(p => p.name === loan.name && p.openingLoan);
+        const away = parsed.loanedOut?.filter(l => l.player.name === loan.name && l.player.openingLoan) ?? [];
+        const playing = active && parsed.clubName === loan.club && (loan !== aguilar05 || !pendingPermit05(parsed));
+        if (rows.length !== Number(playing)
+          || rows.some(p => !p.onLoan || p.worldRosterKey !== key || p.loanFrom !== loan.parent || p.openingLoan?.endDate !== loan.endDate)
+          || away.length !== Number(active && parsed.clubName === loan.parent)
+          || away.some(l => l.player.worldRosterKey !== key || l.club !== loan.club || l.player.openingLoan?.endDate !== loan.endDate)
+          || (active && parsed.squad.some(p => p.worldRosterKey === key && !p.openingLoan))) return null;
+      }
+    } else if (parsed.januaryReturns20 !== undefined) return null;
+    // The dated list is empty from season two. A later purchase or
+    // negotiated loan cannot inherit the opening registration.
+    if (hasBayer05(parsed.historicalRoster) && parsed.season > 1) {
+      const stale = (p: CMPlayer) => p.openingLoan && bayerLoans05.some(l => l.name === p.name);
+      if (parsed.squad.some(stale) || parsed.loanedOut?.some(l => stale(l.player))) return null;
+    }
+    if (!validFrenchLoans05(parsed) || !validBundesligaWindow(parsed) || !validTrevisoExchange(parsed) || !validSpanishOpeningLoans05(parsed) || !validItalianLoans05(parsed)) return null;
+    if (activeHistoricalLoans(squadRevision(parsed), parsed.season, timedReturns(parsed), parsed.trevisoKeepers ?? parsed.bariExchange, parsed.nagatomoBought10 ?? parsed.pantelicBought05, parsed.mainzDeal).some(l => !historicalLoanRecord(parsed, l))) return null;
+    if (parsed.faCupClock !== undefined && (parsed.faCupClock !== 1 || parsed.historicalEnglishPyramid !== 1)) return null;
+    if (parsed.historicalEfl !== undefined && (parsed.historicalEfl !== 1 || parsed.eraId !== 'era2020'
+      || parsed.historicalEnglishPyramid !== 1 || !Number.isSafeInteger(parsed.season) || parsed.season < 1)) return null;
+    if (parsed.historicalEfl !== 1 && (parsed.eflSummer !== undefined || parsed.eflPlayoffs !== undefined)) return null;
+    if (parsed.customClub?.foundingItalianLeague !== undefined && (parsed.customClub.foundingItalianLeague !== 1
+      || parsed.historicalItalianPyramid !== 1 || parsed.customClub.foundingEnglishLeague !== undefined)) return null;
+    if (parsed.expandedItalianPlayoffs !== undefined
+      && (parsed.expandedItalianPlayoffs !== 1 || parsed.historicalItalianPyramid !== 1)) return null;
+    if ((parsed.italianLega2018 !== undefined || parsed.italianReserveExit !== undefined
+      || parsed.italianLega2017 !== undefined || parsed.italianLega2016 !== undefined
+      || parsed.italianLega2015 !== undefined || parsed.italianLega2014 !== undefined
+      || parsed.italianPrima2012 !== undefined || parsed.italianLowerPool !== undefined
+      || parsed.italianPrima2011 !== undefined || parsed.italianSurvival !== undefined || parsed.italianThirdTier !== undefined
+      || parsed.italianLeagueSizes !== undefined || parsed.italianReserveClubs !== undefined)
+      && parsed.historicalItalianPyramid !== 1) return null;
+    if (parsed.historicalItalianPyramid !== undefined) {
+      if (parsed.historicalItalianPyramid !== 1 || parsed.historicalRoster !== FRANCE_2010
+        || (parsed.customClub && !parsed.customClub.foundingItalianLeague)) return null;
+      const italy = italianMembership(parsed);
+      if (!italy) return null;
+      // Reserve players come solely from the youth squad. A stale deal
+      // must never move a senior player there or change his ownership.
+      if (parsed.italianLega2018 === 1 && (
+        parsed.loanedOut?.some(l => l.club === juventusReserve)
+        || parsed.squad.some(p => p.onLoan && p.loanFrom === juventusReserve)
+        || parsed.loanExtensions?.some(l => l.club === juventusReserve || l.parent === juventusReserve)
+        || worldRosterView(parsed)?.records.some(r => r.owner === juventusReserve || r.origin.club === juventusReserve)
+      )) return null;
+      for (const [id, members] of Object.entries(italy)) {
+        const home = members.includes(parsed.clubName);
+        const table = home ? parsed.table : parsed.world?.[id]?.table;
+        if (parsed.italianLeagueSizes && parsed.season > 1) {
+          // A 19-club schedule has 38 rounds, including two byes per team.
+          // Never rebuild a different draw over a saved season's results.
+          if (home) {
+            const weeks = parsed.calendar.filter(e => e.type === 'league');
+            if (weeks.length !== leagueRounds(members.length) || weeks.some((e, i) => e.round !== i)) return null;
+          } else {
+            const order = parsed.world?.[id]?.fixtureClubs;
+            if (order !== undefined && (!Array.isArray(order) || !sameLeagueMembers(order, members))) return null;
+          }
+        }
+        if (!Array.isArray(table) || !sameLeagueMembers(table.map(t => t.club), members)
+          || home && !sameLeagueMembers(parsed.leagueClubs, members)) return null;
+      }
+    }
+    if (parsed.historicalEnglishPyramid !== undefined && (parsed.historicalEnglishPyramid !== 1
+      || !parsed.startYear || !englishChallengers(parsed.startYear) || parsed.historicalGermanPyramid !== 1
+      || !parsed.leagueOverrides?.['championship' + parsed.startYear])) return null;
+    if (parsed.historicalFrenchPlayoffs !== undefined && (parsed.historicalFrenchPlayoffs !== 1
+      || parsed.historicalFrenchPyramid !== 1)) return null;
+    if (parsed.historicalFrenchPyramid !== undefined && (parsed.historicalFrenchPyramid !== 1
+      || parsed.historicalGermanPyramid !== 1 || parsed.historicalFrenchCalendar !== 1)) return null;
+    if (parsed.historicalFrenchCalendar === 1 && worldYear(parsed) === 2019) {
+      const id = 'ligue1' + parsed.startYear;
+      if (careerLeagueOf(parsed).id === id) {
+        const weeks = parsed.calendar.filter(e => e.type === 'league');
+        if (!shortFrenchDraw(parsed.leagueClubs) || weeks.length !== frenchWeeks || weeks.some((e, i) => e.round !== i)) return null;
+      }
+    }
+    if (parsed.historicalGermanSeasons !== undefined
+      && (parsed.historicalGermanSeasons !== 1 || parsed.historicalGermanPyramid !== 1)) return null;
+    if (parsed.historicalGermanPyramid === 1 && (parsed.historicalGermanTier !== 1 || parsed.eraId !== 'era' + parsed.startYear
+      || !parsed.startYear || !germanChallengers(parsed.startYear) || !Number.isSafeInteger(parsed.worldSeed) || (parsed.customClub && parsed.customClub.foundingEnglishLeague !== 1)
+      || (parsed.season === 1 && parsed.historicalGermanOpening !== 1
+        ? !!parsed.leagueOverrides && parsed.historicalEnglishPyramid !== 1 : !parsed.leagueOverrides || !Object.keys(parsed.leagueOverrides).length))) return null;
+    if (parsed.historicalGermanOpening === 1) {
+      if (parsed.historicalGermanPyramid !== 1) return null;
+      if (parsed.season === 1) {
+        const field = openingGermanField(parsed.eraId!);
+        if (!field || !Object.keys(field).every(id => Array.isArray(parsed.leagueOverrides?.[id])
+          && sameLeagueMembers(parsed.leagueOverrides![id], field[id]))) return null;
+      }
+    }
+    if (parsed.eraId && isHistoricEra(parsed.eraId) && parsed.leagueOverrides
+      && Object.keys(parsed.leagueOverrides).length) {
+      const source = ERA_LEAGUES[parsed.eraId] ?? [];
+      const raw = { ...parsed.leagueOverrides };
+      const italy = parsed.historicalItalianPyramid && parsed.season > 1 ? italianMembership(parsed) : {};
+      if (!italy) return null;
+      for (const id of Object.keys(italy)) delete raw[id];
+      const founder = parsed.customClub?.foundingEnglishLeague === 1 ? parsed.customClub : undefined;
+      const top = source.find(l => l.id === 'premier' + parsed.startYear)?.clubs ?? [];
+      const english = parsed.historicalEfl ? eflMembership(parsed, openingEnglishField('era2020', 1)!)
+        : parsed.historicalEnglishPyramid === 1
+        ? englishMembership(raw, parsed.startYear!, founder
+          ? top.map(c => c === founder.replacedClub ? founder.name : c) : top, parsed.season) : {};
+      if (!english) return null;
+      for (const id of Object.keys(english)) delete raw[id];
+      const linkedFrance = parsed.historicalFrenchPyramid === 1 && worldYear(parsed) >= 2022;
+      const french = linkedFrance ? frenchMembership(raw, parsed.startYear!, worldYear(parsed),
+        source.find(l => l.id === 'ligue1' + parsed.startYear)?.clubs ?? [], parsed.historicalFrenchPlayoffs === 1) : {};
+      if (!french) return null;
+      for (const id of Object.keys(french)) delete raw[id];
+      const memberships = parsed.historicalEnglishPyramid === 1 && parsed.season === 1
+        ? Object.keys(raw).length === 0 ? {} : null
+        : parsed.historicalGermanPyramid === 1
+        ? germanMembership(raw, parsed.startYear!,
+          source.find(l => l.id === 'bundesliga' + parsed.startYear)?.clubs ?? [])
+        : parsed.historicalItalianPyramid ? Object.keys(raw).length === 0 ? {} : null
+        : checkedMembership(parsed.leagueOverrides, source);
+      if (!memberships || (parsed.customClub && !founder && !parsed.customClub.foundingItalianLeague)) return null;
+      if (founder && !english[founder.leagueId]?.includes(parsed.clubName)) return null;
+      Object.assign(memberships, french, english, italy);
+      const own = historicLeagues(parsed.eraId, memberships).find(l => l.clubs.includes(parsed.clubName));
+      if (!own || !sameLeagueMembers(parsed.leagueClubs, own.clubs)) return null;
+      if (parsed.historicalGermanOpening === 1 || linkedFrance || parsed.historicalEnglishPyramid === 1) {
+        const check: Membership = parsed.historicalGermanOpening === 1 ? memberships : { ...english, ...french };
+        for (const [id, clubs] of Object.entries(check)) {
+          const table = id === own.id ? parsed.table : parsed.world?.[id]?.table;
+          if (!Array.isArray(table) || !sameLeagueMembers(table.map(r => r.club), clubs)) return null;
+        }
+      }
+      // Keep the order of this slot's schedules. Validation groups the
+      // countries separately and can otherwise move the English leagues.
+      parsed.leagueOverrides = parsed.historicalEfl || parsed.historicalItalianPyramid
+        ? Object.fromEntries(Object.keys(parsed.leagueOverrides).map(id => [id, memberships[id]]))
+        : memberships;
+      if (parsed.historicalEnglishPyramid && (!validEnglishPlayoffs(parsed) || !validAwayFaCup(parsed))) return null;
+      if (linkedFrance && parsed.historicalFrenchPlayoffs === 1 && !savedFrenchPlayoffs(parsed)) return null;
+    }
     registerLeagueOverrides(parsed.leagueOverrides ?? null);
     /* Round 154: the custom club's identity is rebuilt from the save the
        moment it is opened, measured against the squad as saved, and cleared
@@ -28866,7 +36919,10 @@ export function loadCareer(slotSave?: string): CareerState | null {
          the sale ratios the repricing hands out. */
       const repriced = ensureCustomClubValues(parsed);
       if (repriced) ensureCustomClubWageCap(parsed);
-      registerCustomClub(parsed.customClub, parsed.eraId, squadXIAvg(parsed.squad));
+      // Ticket prices, sponsorship and manager offers use the same tier as
+      // at kickoff. Reopening a slot is not a new season or transfer window.
+      const opening = parsed.customClub.marketTier !== undefined ? parsed.customClub.boardOpeningXI : undefined;
+      registerCustomClub(parsed.customClub, parsed.eraId, opening ?? squadXIAvg(parsed.squad));
     } else {
       if (parsed.customClub) delete parsed.customClub;
       registerCustomClub(null);
@@ -28890,6 +36946,7 @@ export function loadCareer(slotSave?: string): CareerState | null {
        and the market it is measured against both read the league, and the
        league is not settled until the two registrations above have run. */
     ensureBoardAsks(parsed);
+    if (parsed.summerOffer !== undefined && !currentSummerOffer(parsed)) delete parsed.summerOffer;
     return parsed;
   } catch {
     return null;

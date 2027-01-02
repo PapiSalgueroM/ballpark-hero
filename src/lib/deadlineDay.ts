@@ -491,7 +491,7 @@ export function termsMeter(run: DeadlineRun, i: number, offer: { wage: number; y
 export function openRefusal(run: DeadlineRun, i: number): string | null {
   const t = run.targets[i];
   if (!t || t.status !== 'idle') return null;
-  return onStaticWorldOn(run.setup.daily, () => doorRefusal({ ...run.state, negotiation: null }, t.mp, 'talk'));
+  return onStaticWorldOn(run.setup.daily, () => doorRefusal({ ...run.state, negotiation: null }, t.mp, 'talk', false));
 }
 
 /** The hours left on the clock. */
@@ -606,7 +606,7 @@ export function openTalks(prev: DeadlineRun, i: number): DeadlineRun {
   return onStaticWorldOn(prev.setup.daily, () => {
     const run = cloneRun(prev);
     const t = run.targets[i];
-    const neg = atTable(run, t, mixSeed(run.setup.seed, SEED_OPEN + i), s => startNegotiation(s, t.mp));
+    const neg = atTable(run, t, mixSeed(run.setup.seed, SEED_OPEN + i), s => startNegotiation(s, t.mp, false));
     /* Refused at the door: nothing happened, so nothing is recorded. The
        screen asks openRefusal for the engine's reason. */
     if (!neg) return prev;

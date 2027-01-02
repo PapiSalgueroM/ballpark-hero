@@ -2,6 +2,16 @@ name: Soccer International Return
 on:
   pull_request:
     paths:
+      - scripts/lib/closeCareerContext.mjs
+      - scripts/lib/prepareCareerActivity.mjs
+      - scripts/qa/compareSoccerHistory.mjs
+      - scripts/qa/soccerSeasonReference.mjs
+      - scripts/qa/soccerSeasonRecords.mjs
+      - src/lib/soccerCareerCup*.ts
+      - src/test/soccerCareerCup*.test.*
+      - src/test/careerStory.test.tsx
+      - scripts/lib/soccerCareerSaveRetryCases.mjs
+      - src/test/soccerCareerSaveRetry.test.tsx
       - .github/workflows/soccer-international-return.yml
       - src/lib/soccerInternationalReturn*
       - src/lib/soccerCareerEngine.ts
@@ -22,7 +32,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    # Playwright Chromium dependencies use the supported Noble package set.
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     defaults:
       run:
@@ -60,19 +71,30 @@ jobs:
       - name: Actual app types and production build
         id: build
         run: |
-          node_modules/.bin/tsc --noEmit -p tsconfig.app.json 2>&1 | tee soccer-international-return-artifacts/types.log
+          node --max-old-space-size=6144 node_modules/typescript/bin/tsc --noEmit -p tsconfig.app.json 2>&1 | tee soccer-international-return-artifacts/types.log
           npm run build 2>&1 | tee soccer-international-return-artifacts/build.log
       - name: Actual focused helper page and UI tests
         if: ${{ !cancelled() }}
         run: |
           NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node node_modules/vitest/vitest.mjs run src/test/soccerInternationalReturn.test.ts src/test/soccerInternationalReturnUi.test.tsx src/test/soccerInternationalReturnPage.test.tsx src/test/soccerCareerSaveRetry.test.tsx --maxWorkers=1 --minWorkers=1 --reporter=default --reporter=json --outputFile=soccer-international-return-artifacts/units.json 2>&1 | tee soccer-international-return-artifacts/units.log
           node scripts/qa/checkSoccerInternationalReturn.mjs units
+      - name: Long careers and saved domestic cup replays
+        if: ${{ !cancelled() }}
+        run: |
+          NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node node_modules/vitest/vitest.mjs run src/test/careerStory.test.tsx src/test/soccerCareerCupArchive.test.ts src/test/soccerCareerCupPlayback.test.tsx src/test/soccerCareerCupBookmarks.test.tsx --maxWorkers=1 --minWorkers=1 2>&1 | tee soccer-international-return-artifacts/archives.log
       - name: Actual outcomes and six effective copied source controls
         id: outcomes
         if: ${{ !cancelled() }}
         run: |
-          NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/simSoccerInternationalReturn.mjs 2>&1 | tee soccer-international-return-artifacts/outcomes.log
-          node scripts/qa/checkSoccerInternationalReturn.mjs outcomes
+          # Run the original pair and compare both save formats against the same release.
+          failed=0
+          NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/qa/compareSoccerHistory.mjs InternationalReturn --retain 2>&1 | tee soccer-international-return-artifacts/history.log || failed=1
+          export SOCCER_SEASON_PROOF=integrated
+          SOCCER_PRE_RECORDS=1 NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/simSoccerInternationalReturn.mjs 2>&1 | tee soccer-international-return-artifacts/before-records.log || failed=1
+          SOCCER_PRE_RECORDS=1 node scripts/qa/checkSoccerInternationalReturn.mjs outcomes || failed=1
+          NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/simSoccerInternationalReturn.mjs 2>&1 | tee soccer-international-return-artifacts/outcomes.log || failed=1
+          node scripts/qa/checkSoccerInternationalReturn.mjs outcomes || failed=1
+          exit "$failed"
       - name: Actual captured page and component guard faults
         if: ${{ !cancelled() }}
         run: |

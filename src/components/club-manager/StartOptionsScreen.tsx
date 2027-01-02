@@ -214,8 +214,8 @@ export function StartOptionsScreen({ career, onCurrency, onNationJobs, onStrictn
         </div>
         <p className="text-[9px] text-muted-foreground">
           {opts.nationJobs
-            ? 'Your country can call once your name is big enough. The tournament runs in the summer and club football is unchanged.'
-            : 'Nobody will offer you a national team. If you already hold one, you keep it until you step down.'}
+            ? 'Your country can call, or you can apply from the Manager panel once you have enough experience and standing. The tournament runs in the summer.'
+            : 'National team offers and applications are off. If you already hold a job, you keep it until you step down.'}
         </p>
       </div>
 

@@ -223,6 +223,20 @@ describe('Cage Clash actual combat', () => {
 });
 
 describe('Cage Clash mounted lifecycle', () => {
+  it('shows a clinch on its first tick between meter updates', () => {
+    const hook = mounted();
+    const start = currentFight(hook);
+    hook.result.current.fightRef.current = { ...start, player: { ...start.player, x: start.cpu.x - 6 } };
+    act(() => frame());
+    expect(hook.result.current.fight?.position).toBe('standing');
+    act(() => {
+      hook.result.current.tap('grapple');
+      frame(CAGE_TICK_MS);
+    });
+    expect(currentFight(hook)).toMatchObject({ tick: 1, position: 'clinch' });
+    expect(hook.result.current.fight).toBe(currentFight(hook));
+  });
+
   it('steps real combat at 20Hz discards long frame gaps and cleans up its only clock', () => {
     const hook = mounted();
     act(() => frame()); act(() => frame(100));

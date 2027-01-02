@@ -39,11 +39,20 @@ export function readUsCareerCreatorDraft(sport: UsSport, create: UsCareerCreate,
   }
 }
 
-export function keepUsCareerCreatorDraft(sport: UsSport, careerKey: string, previous: string | null, current: string): boolean {
+// Only durable storage counts for a setup that must survive a reload.
+// Never advance the caller's expected bytes after a refused or silent write.
+export function keepUsCareerCreatorDraft(sport: UsSport, careerKey: string | null, previous: string | null, current: string) {
   const key = keyFor(sport);
-  if (safeLocalStorage.getItem(careerKey) || safeLocalStorage.getItem(key) !== previous) return false;
-  safeLocalStorage.setItem(key, current);
-  return true;
+  try {
+    if (careerKey && localStorage.getItem(careerKey) !== null) return 'changed';
+    const actual = localStorage.getItem(key);
+    if (actual === current) return 'saved';
+    if (actual !== previous) return 'changed';
+    if (!safeSetItem(key, current)) return 'unavailable';
+    return localStorage.getItem(key) === current ? 'saved' : 'unavailable';
+  } catch {
+    return 'unavailable';
+  }
 }
 
 export function clearUsCareerCreatorDraft(sport: UsSport, expected: string | null) {
@@ -51,7 +60,7 @@ export function clearUsCareerCreatorDraft(sport: UsSport, expected: string | nul
   if (expected !== null && safeLocalStorage.getItem(key) === expected) safeLocalStorage.removeItem(key);
 }
 
-export function keepReturningCreatorDraft(sport: Exclude<UsSport, 'nba'>, previous: string | null, current: string): boolean {
-  const key = keyFor(sport);
-  return safeLocalStorage.getItem(key) === previous && safeSetItem(key, current);
+export function keepReturningCreatorDraft(sport: UsSport, previous: string | null, current: string): boolean {
+  // This handoff intentionally still has a prospect save until readback.
+  return keepUsCareerCreatorDraft(sport, null, previous, current) === 'saved';
 }

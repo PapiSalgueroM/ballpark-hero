@@ -16,7 +16,10 @@ if(mode==='units'){
  for(const pair of report.neutral){const v=read(pair.file);assert.deepEqual(v.current,v.original,'Whole original state/draws pair '+pair.file);}
  console.log('Outcomes:6 healthy groups,27 entire original/current state+RNG pairs,6 effective exact copied failures,18 prepared fixture branches.');
 }else if(mode==='native'){
+ const {shippedFontSources}=await import('../lib/captureShippedFonts.mjs');
  const report=read('native/report.json');assert.equal(report.failed,0);assert.equal(report.cases.length,54);assert(report.cases.every(v=>v.ok));assert.equal(report.controls.length,3);assert(report.controls.every(v=>v.effective&&v.restored));assert.equal(report.forwarded,0);assert.deepEqual(report.sourceAfter,report.sourceBefore);assert(report.fontManifest.length>0);
+ assert.deepEqual(report.fontManifest,shippedFontSources());
+ for(const c of report.cases)assert(c.fontResponses.length>=2&&c.fontResponses.every(r=>report.fontManifest.some(f=>f.sha256===r.sha256&&f.name+'.woff2'===r.source)));
  let pairs=0,reloads=0,rng=0,shots=0,layouts=0,restorations=0;const widths=new Map();
  for(const c of report.cases){widths.set(c.width,(widths.get(c.width)??0)+1);assert(c.checks>0);assert.equal(c.errors.length,0);assert.equal(c.assetErrors.length,0);assert(c.fontsUsed.length>0);assert(c.layouts.length>0);
   for(const pair of c.pairs){const v=read('native/'+pair.file);assert.equal(v.diff.length,0);assert.equal(v.actualBytes,v.expectedBytes);assert.equal(v.actualSha256,sha(v.actualBytes));assert.equal(v.expectedSha256,sha(v.expectedBytes));assert.equal(v.actualBytes,JSON.stringify(v.actual));assert.equal(v.expectedBytes,JSON.stringify(v.expected));pairs++;}

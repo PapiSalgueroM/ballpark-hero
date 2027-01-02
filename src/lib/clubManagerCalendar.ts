@@ -25,24 +25,31 @@
  * Nothing here mutates a save. Every function takes the state and returns a
  * new one or a plain description.
  */
+import { rememberGraduates, exchangeAcademies } from './clubManagerAcademyVisits';
 import {
-  playNextEntry, fixtureFor, entryInvolvesMe, uclNightCompetition, careerLeagueOf, leagueRulesOf, CUP_LABELS, UCL_LABELS,
+  applyFrenchCalendar, playNextEntry, fixtureFor, entryInvolvesMe, uclNightCompetition, careerLeagueOf, leagueRulesOf, CUP_LABELS, UCL_LABELS,
   cupProgressRank, uclProgressRank, objectiveStatuses, openObjectives, seasonScoreLeaguePoints,
   /* Round 783: the mid season takeover an accepted application walks into. */
-  startCareer, interimManagerName, refreshWorldRoster, worldSeedOf, livingWorldOf, customExitUclField, SAVE_CAPS,
+  startCareer, settleTransferDeadline, interimManagerName, refreshWorldRoster, worldSeedOf, livingWorldOf, customExitUclField, restoreCustomContracts, carryFoundingAcademy, SAVE_CAPS,
   carryLeagueGoldenBoot, completedChampionsLeagueScorerAward, completedDomesticScorerAward, completedEuropaScorerAward,
-  clubAvailableInCareer, careerHasKLeagueWorld, careerScopedLeagueId, promotionAppointmentHeld, promotionEntryLabel,
+  managerJobAvailable, careerHasKLeagueWorld, careerScopedLeagueId, promotionAppointmentHeld, promotionEntryLabel,
   /* Round 1335: the old season rules' switch, read by both handovers. */
   legacySeason,
   /* Round 1502: the watched Champions League across a move, and where its nights sit. */
-  carryWorldUcl, carryWorldComp, worldCompNights,
+  lisbonCalendar, lisbonNight, carryWorldUcl, carryWorldComp, worldCompNights, groupHistoryAtMove, restoreGroupHistory,
   /* Round 1510: the domestic super cup across a move. */
-  carryOneOffs, oneOffEntryLabel, oneOffPotential,
+  carryOneOffs, oneOffEntryLabel, oneOffPotential, oneOffSliceRow, oneOffNightPlaces,
   /* Round 1597: the free agent list across a move. */
-  freeAgencyCarry, restoreRivalInjuries, worldRatingHandover, snapshotRatingDeparture, PREMIER_LEAGUE_RIVAL_AVAILABILITY_2026_V1,
+  freeAgencyCarry, restoreRivalInjuries, worldRatingHandover, handOverManagerLoans, restoreLoanHealth, snapshotRatingDeparture, PREMIER_LEAGUE_RIVAL_AVAILABILITY_2026_V1,
 } from '@/lib/clubManager';
 import type { WorldCompKey } from '@/lib/worldCompetition';
+import type { PairLedger } from '@/lib/clubManager';
+import { restoreAppointmentSlot } from './clubManagerEnglishSlot';
+import { inheritCupRecords } from '@/lib/clubManagerGermanCredits';
+import { atAppointment, carryEnglishSeason, carryOpeningSeasons, inheritGermanLeague, finishGermanAppointment } from '@/lib/clubManagerGermanAppointment';
+import { readSaleApproach } from '@/lib/clubManagerBuyerFinder';
 import { returnAfterJob } from '@/lib/clubManagerReturnToPlay';
+import { settleAppearanceFees } from '@/lib/clubManagerAppearanceFees';
 import { settleTransferInstalments } from '@/lib/clubManagerTransferInstalments';
 import { closePlayingTimeAgreements } from '@/lib/clubManagerPlayingTimeAgreement';
 import type { CareerState, CalendarEntry, Competition, FormResult, LeagueRatingChange, MatchWeekReport, PlayerMessage } from '@/lib/clubManager';
@@ -68,7 +75,13 @@ export { premierLeagueRoundDates } from '@/lib/premierLeagueCalendar';
    proves the calendar built on them did not move a day. */
 import { addDays, dateKey, dayOfWeek, daysBetween, daysInMonth, shortDate } from '@/lib/calDate';
 import type { CalDate } from '@/lib/calDate';
-import { tickingWeeksDone, tickingWeeksIn } from '@/lib/worldNights';
+import { reconcileLoanPayroll } from '@/lib/clubManagerLoanExtension';
+import { evalWorldUcl } from './clubManager';
+import { asDay, editionHome, editionKey, editionCalendar } from './clubManagerEditionDates';
+import { knockoutDay, laterEvening, italianEntryDates, datedWindows, deadlineIndex, spanishDates, openingDay } from './clubManagerItalianSchedule';
+import { cupLegLabel } from '@/lib/clubManagerItalianCup';
+import { italianCupDraws, coppaDraws } from '@/lib/soccerCareerCoppaCalendar';
+import { nightDateAt, tickingWeeksDone, tickingWeeksIn } from '@/lib/worldNights';
 export { addDays, dateKey, dayOfWeek, daysBetween, daysInMonth, MONTH_NAMES, shortDate } from '@/lib/calDate';
 export type { CalDate } from '@/lib/calDate';
 
@@ -162,10 +175,19 @@ function drawPremierEntries(worldYear: number, calendar: { type: string }[]): Ca
   });
 }
 
-/** Seat each European night after its phase anchor, keeping other played matches and the window in place. */
+export interface NightCandidate {
+  day: CalDate;
+  reason: 'before' | 'after' | 'fixed';
+  neighbour: CalDate;
+  entry: string;
+}
+
+/** Seat each European night after its phase anchor, keeping other played matches and the window in place.
+ *  The optional observer sees rejected dates only. Nothing about a draft date belongs in the save. */
 export function placePremierEuropeanNights(
   calendar: readonly { type: string }[], anchors: readonly number[], type: 'uclNight' | 'uel',
   redate: (entries: { type: string }[]) => CalDate[],
+  rejected?: (night: number, candidate: NightCandidate) => void,
 ): number[] {
   const entries = calendar.slice();
   const slots: number[] = [];
@@ -183,10 +205,20 @@ export function placePremierEuropeanNights(
       let left = slot - 1;
       while (left >= 0 && !occupiesPremierMatchDay(entries[left].type)) left -= 1;
       const right = entries.findIndex((entry, i) => i >= slot && occupiesPremierMatchDay(entry.type));
-      if (left >= 0 && daysBetween(drawn[left], target) < PREMIER_EUROPE_MINIMUM_REST) continue;
-      if (right >= 0 && daysBetween(target, drawn[right + 1]) < PREMIER_EUROPE_MINIMUM_REST) continue;
-      if (entries.some((entry, i) => (occupiesPremierMatchDay(entry.type) || entry.type === 'window')
-        && dateKey(dates[i]) !== dateKey(drawn[i < slot ? i : i + 1]))) continue;
+      if (left >= 0 && daysBetween(drawn[left], target) < PREMIER_EUROPE_MINIMUM_REST) {
+        rejected?.(slots.length, { day: target, reason: 'after', neighbour: drawn[left], entry: entries[left].type });
+        continue;
+      }
+      if (right >= 0 && daysBetween(target, drawn[right + 1]) < PREMIER_EUROPE_MINIMUM_REST) {
+        rejected?.(slots.length, { day: target, reason: 'before', neighbour: drawn[right + 1], entry: entries[right].type });
+        continue;
+      }
+      const moved = entries.findIndex((entry, i) => (occupiesPremierMatchDay(entry.type) || entry.type === 'window')
+        && dateKey(dates[i]) !== dateKey(drawn[i < slot ? i : i + 1]));
+      if (moved >= 0) {
+        rejected?.(slots.length, { day: target, reason: 'fixed', neighbour: dates[moved], entry: entries[moved].type });
+        continue;
+      }
       acceptedDates = drawn;
       break;
     }
@@ -264,15 +296,30 @@ export function worldYearOf(state: Pick<CareerState, 'startYear' | 'season'>): n
  */
 
 /** One save's late season: its league's opening Saturday and the real summer deadline. */
-export interface SeasonPlan { kickoff: CalDate; summerClose: CalDate; }
+export interface SeasonPlan { kickoff: CalDate; summerClose: CalDate; septemberSupercup?: true; }
 
 /** The plan for the save's current season, or null for a season that opened on time. */
-export function seasonPlanOf(state: Pick<CareerState, 'startYear' | 'season' | 'eraId' | 'clubName' | 'customClub'>): SeasonPlan | null {
-  const late = leagueRulesOf(careerLeagueOf(state).id).lateStart;
+export function seasonPlanOf(state: Pick<CareerState, 'startYear' | 'season' | 'eraId' | 'clubName' | 'customClub' | 'europeanKnockoutRules' | 'historicalGermanSeasons'>): SeasonPlan | null {
+  const league = careerLeagueOf(state).id;
+  const afterLisbon = state.europeanKnockoutRules === 1 && worldYearOf(state) === 2020 && (state.startYear ?? 2020) < 2020;
+  const id = afterLisbon ? league.replace(/(2005|2010|2015)$/, '2020') : league;
+  // The Bundesliga and 2. Bundesliga both opened on 18-21 September.
+  // Keep the original clock on saves from before the linked competition.
+  if (state.historicalGermanSeasons === 1 && worldYearOf(state) === 2020
+    && (league === 'bundesliga' + state.startYear || league === 'zweite' + state.startYear)) {
+    const plan = leagueRulesOf('bundesliga2020').lateStart;
+    if (plan) return { ...plan, septemberSupercup: true };
+  }
+  const late = leagueRulesOf(id).lateStart;
+  if (afterLisbon && late && id === 'ligue12020') {
+    // The world advances as a whole. The real opener overlapped the Lisbon final,
+    // so use the following Saturday when we have played through 23 August.
+    return { kickoff: saturdayAfter({ y: 2020, m: 8, d: 23 }), summerClose: late.summerClose };
+  }
   return late && late.kickoff.y === worldYearOf(state) ? { kickoff: late.kickoff, summerClose: late.summerClose } : null;
 }
 
-type CalendarCareer = Pick<CareerState, 'startYear' | 'season' | 'eraId' | 'clubName' | 'customClub' | 'premierLeagueRivalAvailability' | 'worldRatingRunIn'>;
+type CalendarCareer = Pick<CareerState, 'italianCupReturns' | 'editionDates' | 'historicalSpanishCalendar' | 'italianDates' | 'historicalItalianCalendar' | 'historicalGermanSeasons' | 'europeanKnockoutRules' | 'startYear' | 'season' | 'eraId' | 'clubName' | 'customClub' | 'premierLeagueRivalAvailability' | 'worldRatingRunIn'>;
 
 export function usesPremierLeagueCalendar(state: CalendarCareer): boolean {
   return state.premierLeagueRivalAvailability === PREMIER_LEAGUE_RIVAL_AVAILABILITY_2026_V1
@@ -281,8 +328,134 @@ export function usesPremierLeagueCalendar(state: CalendarCareer): boolean {
 }
 
 /** Every entry's date for the save's current season, late start included. */
-export function entryDatesOf(state: CalendarCareer & Pick<CareerState, 'calendar'>): CalDate[] {
-  return dateOfEntries(worldYearOf(state), state.calendar, seasonPlanOf(state), usesPremierLeagueCalendar(state));
+// The two 2019/20 Coppa slots have opposite return dates. Before the draw
+// show the first day of each round. All league opponents remain simulated.
+// The world competition placer also calls this with candidate night slots.
+export function restartDates(
+  state: Pick<CareerState, 'calendar' | 'cupBracket' | 'italianCupReturns' | 'europeanKnockoutRules'>,
+  entries: readonly { type: string }[], dates: CalDate[],
+) {
+  if (state.italianCupReturns !== 1 || state.europeanKnockoutRules !== 1 ||
+    !state.calendar.some(e => e.type === 'cup' && e.cupRound === 'SF' && e.cupLeg === 2)) return dates;
+  const draw = (italianCupDraws[2019] ?? coppaDraws[2019])!;
+  const slot = state.cupBracket?.find(t => t.round === 'SF' && t.mine)?.slot;
+  const day = (value: string): CalDate => ({ y: 2020, m: Number(value.slice(0, 2)), d: Number(value.slice(2)) });
+  const semi = slot === 0 || slot === 1 ? draw.semis[slot] : ['0212', '0612'];
+  const restart = { y: 2020, m: 6, d: 20 };
+  let league = 0, cup = 0, europe = 0;
+  const result: CalDate[] = [];
+  for (const [i, entry] of entries.entries()) {
+    let date = dates[i];
+    if (entry.type === 'cup') {
+      cup++;
+      if (cup === 3 || cup === 4) date = day(semi[cup - 3]);
+      if (cup === 5) date = day(draw.final[0]);
+    } else if (entry.type === 'league') {
+      league++;
+      if (league === 24) date = day('0208');
+      if (league === 25) date = day('0222');
+      if (league === 26) date = day('0307');
+      if (league > 26) date = addDays(restart, Math.ceil((league - 27) * 3.5));
+    } else if (league === 38 && entry.type === 'uclKo') {
+      date = day(['0812', '0818', '0823'][europe++]);
+    } else if (league >= 24 && (entry.type === 'uel' || entry.type === 'uclNight' || entry.type === 'night')) {
+      date = addDays(result[i - 1], league === 38 ? 3 : 2);
+    }
+    result.push(date);
+  }
+  return result;
+}
+
+export function entryDatesOf(state: CalendarCareer & Pick<CareerState, 'calendar' | 'cupBracket' | 'uclBracket' | 'worldComps'>): CalDate[] {
+  if (editionHome(state)) return state.calendar.map(e => asDay(editionKey(state, e)));
+  if (spanishDates(state)) return italianEntryDates(state);
+  if (state.italianDates && state.historicalItalianCalendar) {
+    const watched = state.worldComps?.ucl && state.cupBracket?.some(t => t.round === 'F')
+      ? evalWorldUcl(state as CareerState)?.ties : undefined;
+    return italianEntryDates(state, state.cupBracket, state.uclBracket ?? watched);
+  }
+  const year = worldYearOf(state);
+  const dates = dateOfEntries(year, state.calendar, seasonPlanOf(state), usesPremierLeagueCalendar(state));
+  if (year !== 2019 || state.europeanKnockoutRules !== 1) return dates;
+  if (state.italianCupReturns && state.calendar.some(e => e.type === 'cup' && e.cupLeg === 2)) {
+    return restartDates(state, state.calendar, dates);
+  }
+  // The calendar has one slot per round. Use the first day of each Lisbon round.
+  return dates.map((date, i) => {
+    const e = state.calendar[i];
+    if (e.type !== 'uclKo' || e.uclLeg !== undefined) return date;
+    const d = e.uclRound === 'QF' ? 12 : e.uclRound === 'SF' ? 18 : e.uclRound === 'F' ? 23 : 0;
+    return d ? { y: 2020, m: 8, d } : date;
+  });
+}
+
+// Use the current season’s rulings through the review, even when a long
+// playoff calendar extends into July.
+export function championshipDay(state: Partial<Pick<CareerState, 'calendar' | 'week' | 'historicalEfl' | 'startYear' | 'season' | 'eflSummer'>>) {
+  if (!state.historicalEfl || state.startYear !== 2020
+    || (state.season !== 2 && !(state.season && state.season >= 3 && state.eflSummer))
+    || !state.calendar?.length || state.week === undefined) return 0;
+  const dates = dateOfEntries(2019 + state.season, state.calendar);
+  const current = dates[Math.min(state.week, dates.length - 1)];
+  return current ? Math.min(dateKey(current), (2020 + state.season) * 10000 + 630) : 0;
+}
+
+export interface FixtureAdjustment {
+  fixture: CalendarDay;
+  first: NightCandidate;
+  minimumGap: number;
+  reservedFor?: string;
+}
+
+/** Replay the actual Premier League placer without its European entries. A provisional
+ *  date is only meaningful if the entire replay matches this career's saved slots.
+ *  Display only fixtures already visible in the manager's own calendar. */
+export function fixtureAdjustments(state: CareerState, days: SeasonDays): FixtureAdjustment[] {
+  if (state.calendar.length !== days.entryDates.length) return [];
+  if (state.historicalGermanSeasons === 1 && seasonPlanOf(state)?.septemberSupercup) {
+    // Confirm the cup and the manager's own group game before explaining
+    // the change. An empty European slot is never a personal fixture.
+    const cup = state.worldComps?.dsc;
+    const row = cup && cup.s === state.season && !cup.skip && cup.row === 'ger-2026' ? oneOffSliceRow(state, cup) : null;
+    if (!row?.on || !cup?.clubs?.length) return [];
+    const week = state.calendar.findIndex(e => e.type === 'uclGroup' && e.round === 0);
+    const date = days.entryDates[week];
+    if (!date || daysBetween(row.on, date) !== 7) return [];
+    const fixture = days.entryDays.get(dateKey(date));
+    if (fixture?.weekIdx !== week || fixture.kind !== 'match' || fixture.competition !== 'uclGroup'
+      || fixture.potential || !fixture.opponent) return [];
+    const slot = oneOffNightPlaces(state)?.[0];
+    const night = slot?.entry ? days.entryDates[slot.at] : slot && nightDateAt(days.entryDates, slot.at);
+    if (!night || dateKey(night) !== dateKey(row.on)) return [];
+    return [{ fixture, first: { day: row.on, reason: 'fixed', neighbour: night, entry: 'oneOff' }, minimumGap: 0, reservedFor: row.name }];
+  }
+  if (!usesPremierLeagueCalendar(state)) return [];
+  const calendar = state.calendar.filter(e => !isPremierEuropeanNight(e.type));
+  if (calendar.length === state.calendar.length || calendar.filter(e => e.type === 'league').length !== 38) return [];
+  const comp = state.calendar.some(e => e.type === 'uclNight') ? 'ucl' : 'uel';
+  const type = comp === 'ucl' ? 'uclNight' : 'uel';
+  const slice = state.worldComps?.[comp];
+  if (slice?.me !== state.clubName || slice.s !== state.season || slice.f !== 'l36') return [];
+  const places = worldCompNights({ ...state, calendar }, comp);
+  if (!places || places.length !== state.calendar.length - calendar.length) return [];
+  const rejected = new Map<number, NightCandidate>();
+  const slots = placePremierEuropeanNights(calendar, places.map(p => p.at), type,
+    entries => dateOfEntries(worldYearOf(state), entries, null, true),
+    (n, attempt) => { if (!rejected.has(n)) rejected.set(n, attempt); });
+  const adjustments: FixtureAdjustment[] = [];
+  for (const [n, slot] of slots.entries()) {
+    const week = slot + n;
+    const entry = state.calendar[week];
+    if (entry?.type !== type || entry.night?.k !== comp || entry.night.n !== n) return [];
+    const date = days.entryDates[week];
+    const first = rejected.get(n);
+    if (!first || !date || dateKey(first.day) >= dateKey(date)) continue;
+    const fixture = days.entryDays.get(dateKey(date));
+    if (!fixture || fixture.weekIdx !== week || fixture.kind !== 'match' || fixture.potential || !fixture.opponent) continue;
+    if (comp === 'ucl' ? fixture.competition !== uclNightCompetition(entry) : fixture.competition !== 'uel') continue;
+    adjustments.push({ fixture, first, minimumGap: PREMIER_EUROPE_MINIMUM_REST });
+  }
+  return adjustments;
 }
 
 /**
@@ -316,6 +489,9 @@ export function worldUclNightDates(state: CareerState): CalDate[] | null { retur
 
 /** The opening day of the save's current season. */
 export function kickoffOf(state: CalendarCareer): CalDate {
+  if (state.editionDates && editionHome(state))
+    return asDay(editionCalendar(state.editionDates.year, !!state.historicalSpanishCalendar).fixtures[0].date);
+  if (state.italianDates && (state.historicalItalianCalendar || spanishDates(state))) return { y: 2010, m: 8, d: 28 };
   const year = worldYearOf(state);
   return usesPremierLeagueCalendar(state)
     ? premierLeagueKickoff(year)
@@ -360,6 +536,9 @@ function lateEntryDates(worldYear: number, calendar: { type: string }[], plan: S
   const isLeague = (i: number) => calendar[i]?.type === 'league';
   const midweek = new Set<number>();
   for (let i = windowIdx - 1; i > 0 && midweek.size < late; i--) {
+    // Round two stays on 23 September and round three on Saturday 26.
+    // Moving round three to Wednesday would fill the Supercup slot again.
+    if (plan.septemberSupercup && i === 2) continue;
     const between = isLeague(i - 1) && (isLeague(i + 1) || i + 1 === windowIdx);
     if (isLeague(i) && between && !midweek.has(i + 1)) midweek.add(i);
   }
@@ -381,6 +560,40 @@ function lateEntryDates(worldYear: number, calendar: { type: string }[], plan: S
  * numbers to the engine's own.
  */
 export const WINDOW_MATCH_WEEKS = { summer: 4, january: 3 } as const;
+
+export function januaryMatchWeeks(state: CareerState): number {
+  if (datedWindows(state)) {
+    const start = state.calendar.findIndex(e => e.type === 'window' && !e.marketClose);
+    const close = deadlineIndex(state, 'january');
+    return start >= 0 ? state.calendar.slice(start + 1, close + 1).filter(e => !e.coppaDate).length : 0;
+  }
+  const limit = state.januaryWindow;
+  return limit?.season === state.season && Number.isInteger(limit.matchWeeks)
+    && limit.matchWeeks >= 0 && limit.matchWeeks < WINDOW_MATCH_WEEKS.january
+    ? limit.matchWeeks : WINDOW_MATCH_WEEKS.january;
+}
+
+// A cup exit, bye or European night can give the hiring club fewer domestic
+// matches at the same point in the year. Never refund the manager those weeks.
+// Keep the shorter span for the calendar after the deadline and for later moves.
+export function carryJanuaryDeadline(from: CareerState, to: CareerState) {
+  // A dated calendar already replayed the destination up to the appointment.
+  // Counting the former club's match weeks would move its fixed deadline.
+  if (datedWindows(to)) return;
+  const opening = from.calendar.findIndex(e => e.type === 'window' && !e.marketClose);
+  const left = from.transferWindow === 'january' ? (from.windowWeeksLeft ?? 1)
+    : opening >= 0 && from.week > opening ? 0 : januaryMatchWeeks(from);
+  const next = to.calendar.findIndex(e => e.type === 'window' && !e.marketClose);
+  if (next < 0 || !Number.isInteger(left) || left < 0 || left >= WINDOW_MATCH_WEEKS.january) return;
+  const live = to.transferWindow === 'january';
+  if (!live && to.week > next) return;
+  const remaining = live ? (to.windowWeeksLeft ?? 1) : januaryMatchWeeks(to);
+  if (remaining <= left) return;
+  to.januaryWindow = { season: to.season, matchWeeks: januaryMatchWeeks(to) - remaining + left };
+  if (!live) return;
+  to.windowWeeksLeft = left;
+  if (!left) settleTransferDeadline(to);
+}
 
 /**
  * Round 1021: a late season's summer window (see seasonPlanOf) is not four
@@ -448,6 +661,13 @@ function nthMatchWeekFrom(matchWeeks: number[], from: number, n: number): number
  * is placed by the same rule on the match weeks the save knows about.
  */
 export function windowSpans(state: CareerState): WindowSpan[] {
+  if (datedWindows(state)) {
+    return (['summer', 'january'] as const).map(kind => ({
+      kind, live: state.transferWindow === kind,
+      openWeek: kind === 'summer' ? 0 : state.calendar.findIndex(e => e.type === 'window' && !e.marketClose),
+      deadlineWeek: deadlineIndex(state, kind),
+    }));
+  }
   const matchWeeks = myMatchWeeks(state);
   const windowEntry = state.calendar.findIndex(e => e.type === 'window');
   const spans: WindowSpan[] = [];
@@ -459,10 +679,10 @@ export function windowSpans(state: CareerState): WindowSpan[] {
     : nthMatchWeekFrom(matchWeeks, 0, summerWindowWeeksOf(state));
   spans.push({ kind: 'summer', openWeek: 0, deadlineWeek: summerDeadline, live: liveKind === 'summer' });
 
-  if (windowEntry >= 0) {
+  if (windowEntry >= 0 && januaryMatchWeeks(state) > 0) {
     const januaryDeadline = liveKind === 'january'
       ? nthMatchWeekFrom(matchWeeks, state.week, Math.max(1, liveLeft))
-      : nthMatchWeekFrom(matchWeeks, windowEntry + 1, WINDOW_MATCH_WEEKS.january);
+      : nthMatchWeekFrom(matchWeeks, windowEntry + 1, januaryMatchWeeks(state));
     spans.push({ kind: 'january', openWeek: windowEntry, deadlineWeek: januaryDeadline, live: liveKind === 'january' });
   }
   return spans;
@@ -484,6 +704,7 @@ export function windowOpenLine(state: CareerState, span: WindowSpan, entryDates:
   const name = span.kind === 'summer' ? 'summer' : 'January';
   const deadline = span.deadlineWeek;
   if (deadline === null) return `The ${name} window is open.`;
+  if (datedWindows(state)) return `The ${name} window closes on ${shortDate(entryDates[deadline])}. You can still make deals that day.`;
   const from = span.kind === 'summer' ? 0 : span.openWeek + 1;
   const n = myMatchWeeks(state, true, deadline).filter(w => w >= from).length;
   return `The ${name} window is open. Deadline day is ${shortDate(entryDates[deadline])}, your ${ordinal(n)} match ${span.kind === 'january' ? 'after it opens' : 'of the season'}.`;
@@ -493,7 +714,7 @@ export function windowOpenLine(state: CareerState, span: WindowSpan, entryDates:
 /* What a day holds                                                   */
 /* ================================================================== */
 
-export type DayKind = 'match' | 'window' | 'training' | 'rest';
+export type DayKind = 'match' | 'window' | 'training' | 'rest' | 'cupResults';
 
 export interface CalendarDay {
   date: CalDate;
@@ -501,6 +722,8 @@ export interface CalendarDay {
   /** Calendar entry index for a match or window day, null for the days between. */
   weekIdx: number | null;
   kind: DayKind;
+  /** Other cup ties. Only passed dates may include a score. */
+  cupGames?: string[];
   competition?: Competition;
   /** "Premier League · Round 3", straight from the engine. */
   compLabel?: string;
@@ -541,7 +764,8 @@ export interface SeasonDays {
 
 /** The emoji a day kind wears on the grid. Bigger on screen than Round 158's. */
 export function dayEmoji(day: CalendarDay): string {
-  if (day.kind === 'window') return '\u{1F513}';
+  if (day.kind === 'cupResults') return '🏅';
+  if (day.kind === 'window') return day.deadline ? '🔒' : '\u{1F513}';
   if (day.kind === 'match') {
     if (day.competition === 'cup') return '\u{1F3C5}';
     if (day.competition === 'uclGroup' || day.competition === 'uclKo') return '⭐';
@@ -611,7 +835,7 @@ function pendingLabel(state: CareerState, entry: CalendarEntry): string {
   if (entry.type === 'uel') return 'Europa League';
   if (entry.type === 'promotion') return promotionEntryLabel(state, entry.round);
   const league = careerLeagueOf(state);
-  if (entry.type === 'cup' && entry.cupRound) return `${league.cupName} · ${CUP_LABELS[entry.cupRound]}`;
+  if (entry.type === 'cup' && entry.cupRound) return `${league.cupName} · ${CUP_LABELS[entry.cupRound]}${cupLegLabel(entry.cupLeg)}`;
   if (entry.type === 'uclKo' && entry.uclRound) return `Champions League · ${UCL_LABELS[entry.uclRound]}`;
   if (entry.type === 'uclGroup') return `Champions League · Group MD${entry.round + 1}`;
   return `${league.name} · Round ${entry.round + 1}`;
@@ -633,7 +857,7 @@ export function seasonDays(state: CareerState): SeasonDays {
   let todayIdx = Math.min(state.week, state.calendar.length - 1);
   for (let w = state.week; w < state.calendar.length; w++) {
     const entry = state.calendar[w];
-    if (entry.type === 'window' || fixtureFor(state, entry)) { todayIdx = w; break; }
+    if (openingDay(state, entry) || (entry.type === 'window' ? januaryMatchWeeks(state) > 0 : fixtureFor(state, entry))) { todayIdx = w; break; }
   }
   const today = entryDates[todayIdx] ?? seasonStart;
   const todayKey = dateKey(today);
@@ -661,8 +885,23 @@ export function seasonDays(state: CareerState): SeasonDays {
     const isToday = key === todayKey;
     const past = w < state.week;
     if (entry.type === 'window') {
-      entryDays.set(key, { date, key, weekIdx: w, kind: 'window', windowOpens: 'january', windowOpen: true, isToday, past });
+      if (!januaryMatchWeeks(state)) return;
+      entryDays.set(key, { date, key, weekIdx: w, kind: 'window',
+        ...(entry.marketClose ? { deadline: entry.marketClose } : { windowOpens: 'january' as const }),
+        windowOpen: true, isToday, past });
       return;
+    }
+    const evening = openingDay(state, entry);
+    if (evening && entry.type === 'cup') {
+      const later = laterEvening(evening);
+      const stage = later?.round ?? 'R16';
+      const eliminated = state.cupRound === 'out' && !state.cupBracket?.some(t => t.mine && t.round === stage);
+      if (entry.coppaDate || eliminated || (stage === 'R16' && !state.cupBracket?.some(t => t.mine && t.round === stage))) {
+        const label = later ? CUP_LABELS[stage] + cupLegLabel(later.leg) : 'Last 16';
+        entryDays.set(key, { date, key, weekIdx: w, kind: 'cupResults', compLabel: 'Coppa Italia · ' + label,
+          windowOpen: inWindow(key), isToday, past });
+        return;
+      }
     }
     const competition = entry.type === 'uclNight' ? uclNightCompetition(entry) : entry.type;
     const saved = played.get(w);
@@ -709,6 +948,32 @@ export function seasonDays(state: CareerState): SeasonDays {
       deadline: deadlineDays.get(key), windowOpen: inWindow(key), isToday, past,
     });
   });
+  if (state.italianDates?.split && state.historicalItalianCalendar) {
+    for (const day of entryDays.values()) {
+      if (day.weekIdx === null) continue;
+      const evening = openingDay(state, state.calendar[day.weekIdx]);
+      if (!evening) continue;
+      const later = laterEvening(evening);
+      const leg = later?.leg;
+      const others = state.cupBracket?.filter(t => t.round === (later?.round ?? 'R16')
+        && !t.mine && knockoutDay(t.round, t.slot, leg) === evening);
+      if (others?.length) day.cupGames = others.map(t => {
+        // Leg scores are stored in the order of the first leg's hosts.
+        const back = leg === 2;
+        const [home, away] = back ? [t.away, t.home] : [t.home, t.away];
+        const score = leg === 1 ? t.leg1 : back ? t.leg2 : t;
+        if (!day.past || !score || score.homeGoals == null) return home + ' vs ' + away;
+        const result = home + ' ' + (back ? score.awayGoals : score.homeGoals) + '-'
+          + (back ? score.homeGoals : score.awayGoals) + ' ' + away;
+        if (leg === 1) return result;
+        if (back) {
+          const how = t.pens ? ' on penalties' : t.byAwayGoals ? ' on away goals' : t.aet ? ' after extra time' : '';
+          return result + ' · ' + t.awayGoals + '-' + t.homeGoals + ' on aggregate · ' + t.winner + ' through' + how;
+        }
+        return result + (t.pens ? ' · ' + t.winner + ' won on penalties' : t.aet ? ' · After extra time' : '');
+      });
+    }
+  }
   // A deadline day is always drawn, even when the day's match has been
   // dropped from the map (a cup exit after the count was made), so the
   // window's close never vanishes from the grid.
@@ -781,7 +1046,7 @@ export function targetWeekForDate(entryDates: CalDate[], week: number, date: Cal
   return target > week ? target : null;
 }
 
-export type SimHalt = 'window' | 'seasonOver' | 'sacked' | 'approach' | 'position-state-invalid' | 'ucl-registration-cover' | null;
+export type SimHalt = 'window' | 'seasonOver' | 'sacked' | 'approach' | 'sale-reply' | 'position-state-invalid' | 'ucl-registration-cover' | null;
 
 export interface SimRun {
   state: CareerState;
@@ -801,13 +1066,18 @@ export interface SimRun {
  * always were, and since Round 1072 the quick sim coach makes the changes. A tap on a day and every fast forward button go through
  * here, so the two can never drift.
  */
-export function simToWeek(career: CareerState, targetWeek: number, opts?: { varReviews?: CmVarAsk }): SimRun {
+export function simToWeek(career: CareerState, targetWeek: number, opts?: { varReviews?: CmVarAsk; previousResults?: PairLedger[string] }): SimRun {
   let state = career;
   let lastReport: MatchWeekReport | null = null;
   const target = Math.min(targetWeek, career.calendar.length);
   while (state.week < target) {
+    // A long sim stops on deadline day. Advancing again closes the window.
+    if (state.week > career.week && state.transferWindow && datedWindows(state) && state.week === deadlineIndex(state, state.transferWindow)) {
+      return { state, lastReport, halt: 'window' };
+    }
     const suitorBefore = state.approach?.club ?? null;
-    const res = playNextEntry(state, { skipHalftime: true, untilWeek: target, ...(opts?.varReviews ? { varReviews: opts.varReviews } : {}) });
+    const awaitingBuyer = readSaleApproach(state)?.result === 'pending';
+    const res = playNextEntry(state, { skipHalftime: true, untilWeek: target, previousResults: opts?.previousResults, ...(opts?.varReviews ? { varReviews: opts.varReviews } : {}) });
     if (res.blocked === 'position-state-invalid' || res.blocked === 'ucl-registration-cover') return { state: res.state, lastReport, halt: res.blocked };
     state = res.state;
     if (res.kind === 'window') return { state, lastReport, halt: 'window' };
@@ -815,6 +1085,10 @@ export function simToWeek(career: CareerState, targetWeek: number, opts?: { varR
     if (res.kind === 'match' && res.report) lastReport = res.report;
     if (state.sacked) return { state, lastReport, halt: 'sacked' };
     if (state.approach && state.approach.club !== suitorBefore) return { state, lastReport, halt: 'approach' };
+    // Stop once on a requested response, while there's time to act on it.
+    // An ordinary weekly offer or a previously read reply never stops a run.
+    const reply = awaitingBuyer && readSaleApproach(state);
+    if (reply && reply.result !== 'pending' && reply.result !== 'cancelled') return { state, lastReport, halt: 'sale-reply' };
     if (res.kind === 'reached') break;
   }
   return { state, lastReport, halt: null };
@@ -836,7 +1110,7 @@ export function weekAfterMatches(state: CareerState, n: number): number {
   let seen = 0;
   for (let w = state.week; w < state.calendar.length; w++) {
     const entry = state.calendar[w];
-    if (entry.type === 'window' || fixtureFor(state, entry)) {
+    if (entry.type === 'window' ? januaryMatchWeeks(state) > 0 : fixtureFor(state, entry)) {
       seen += 1;
       if (seen >= n) return w + 1;
     }
@@ -874,12 +1148,12 @@ export function fastForwardTargets(state: CareerState, days: SeasonDays): FastFo
   let nextMatch: FastForward | null = null;
   for (let w = state.week; w < state.calendar.length; w++) {
     const entry = state.calendar[w];
-    if (entry.type === 'window' || fixtureFor(state, entry)) { nextMatch = at(entryDates[w]); break; }
+    if (entry.type === 'window' ? januaryMatchWeeks(state) > 0 : fixtureFor(state, entry)) { nextMatch = at(entryDates[w]); break; }
   }
   const monthOn = addDays(today, 28);
   const aboutAMonth = at(dateKey(monthOn) > dateKey(seasonEnd) ? seasonEnd : monthOn);
-  const windowIdx = state.calendar.findIndex((e, i) => i >= state.week && e.type === 'window');
-  const toWindow = windowIdx >= 0 ? at(entryDates[windowIdx]) : null;
+  const windowIdx = state.calendar.findIndex((e, i) => i >= state.week && e.type === 'window' && !e.marketClose);
+  const toWindow = windowIdx >= 0 && januaryMatchWeeks(state) > 0 ? at(entryDates[windowIdx]) : null;
   const restOfSeason = at(seasonEnd);
   return { nextMatch, aboutAMonth, toWindow, restOfSeason };
 }
@@ -1033,7 +1307,7 @@ export function startMidSeason(career: CareerState, entry: MidSeasonEntry): Care
  * The run-in under the previous manager, to `target`. Shared by the Round 549
  * takeover above and the Round 783 one below, so the two cannot drift apart.
  */
-function playRunIn(career: CareerState, target: number): CareerState {
+function playRunIn(career: CareerState, target: number, previousResults?: PairLedger[string]): CareerState {
   /* Round 965: the weeks before the handover are the previous manager's, so
      they run without ours: no background point working the gate or the
      academy, no homeland in the market. Both callers put our manager and his
@@ -1049,7 +1323,7 @@ function playRunIn(career: CareerState, target: number): CareerState {
   while (s.week < target && guard < 400) {
     guard += 1;
     const before = s.week;
-    const run = simToWeek(s, target);
+    const run = simToWeek(s, target, { previousResults });
     s = run.state;
     if (run.halt === 'seasonOver') break;
     if (s.week <= before) break;   /* no progress: stop rather than spin */
@@ -1057,9 +1331,9 @@ function playRunIn(career: CareerState, target: number): CareerState {
   return s;
 }
 
-function inheritedRunIn(career: CareerState, target: number, previous?: CareerState): CareerState {
-  if (career.worldRatingSeason !== career.season || !career.inSeasonRatings) return playRunIn(career, target);
-  const played = playRunIn({ ...career, worldRatingRunIn: true }, target);
+function inheritedRunIn(career: CareerState, target: number, previous?: CareerState, previousResults?: PairLedger[string]): CareerState {
+  if (career.worldRatingSeason !== career.season || !career.inSeasonRatings) return playRunIn(career, target, previousResults);
+  const played = playRunIn({ ...career, worldRatingRunIn: true }, target, previousResults);
   delete played.worldRatingRunIn;
   return worldRatingHandover(played, previous);
 }
@@ -1077,8 +1351,22 @@ function seededJoinCarry(career: CareerState, s: CareerState, moved: ReadonlySet
   const carried = new Set(gone);
   const lines = (career.transferLog ?? []).filter(t => t.season === career.season && !t.loan && carried.has(t.name)
     && t.from !== career.clubName && t.to !== career.clubName);
+  const goneNames = [...new Set([...s.goneNames, ...gone])];
+  if (s.marketFit === true) return { goneNames, transferLog: s.transferLog };
+
+  // Older careers rebuild this log on a job change. Retain purchases made
+  // at the previous job while that club still holds the registration. Never
+  // displace a carried AI deal or a move from the new manager's run-in.
+  const space = SAVE_CAPS.transferLog - lines.length - (s.transferLog?.length ?? 0);
+  if (space > 0) {
+    const former = new Set(worldRosterView(s)?.records.filter(r =>
+      r.status === 'owned' && r.owner === career.clubName && r.player.wage !== undefined).map(r => r.player.name));
+    const purchases = (career.transferLog ?? []).filter(t => t.season === career.season && !t.loan
+      && t.from !== t.to && t.to === career.clubName && former.has(t.name));
+    lines.push(...purchases.slice(-space));
+  }
   return {
-    goneNames: [...new Set([...s.goneNames, ...gone])],
+    goneNames,
     transferLog: [...lines, ...(s.transferLog ?? [])].slice(-SAVE_CAPS.transferLog),
   };
 }
@@ -1094,11 +1382,10 @@ function seededJoinCarry(career: CareerState, s: CareerState, moved: ReadonlySet
  * leaving, then everything that is yours as a manager is carried across and
  * everything that was the old club's stays behind.
  *
- * What is honestly NOT carried: the table you were watching. The new club's
- * league to date is simulated, which includes your old club's results if it
- * shares the league, and the copy on the Manager panel says so. Keeping the
- * old table would have meant transplanting a club into a half played season
- * it never played, which is the limit the wilderness header already names.
+ * In linked historical leagues and the opening La Liga archive the new club inherits
+ * the saved table, fixture order and cup. A conflicting record prevents
+ * immediate acceptance. Other worlds still simulate the season to date
+ * under the previous manager, as described on the Manager panel.
  *
  * Yours and carried: the season number and world year, the career record and
  * the clubs managed, the trophies and the history, the created manager, the
@@ -1116,14 +1403,20 @@ export function joinClubNow(career: CareerState): CareerState | null {
   const open = hunt.open;
   if (!open || open.status !== 'accepted' || career.sacked) return null;
   const club = open.club;
-  if (!clubAvailableInCareer(career, club)) return null;
+  if (!managerJobAvailable(career, club)) return null;
   const from = career.clubName;
   const unreviewedLeagueGoldenBoot = carryLeagueGoldenBoot(career);
   const uclWinners = completedChampionsLeagueScorerAward(career);
   const pendingUclScorerAward = career.pendingUclScorerAward ?? (uclWinners?.length ? { club: from, winners: uclWinners } : undefined);
   const award = completedDomesticScorerAward(career);
   const pendingDomesticScorerAward = career.pendingDomesticScorerAward ?? (award ? { club: from, award } : undefined);
-  const departed = refreshWorldRoster(snapshotRatingDeparture(career));
+  const snapshot = refreshWorldRoster(rememberGraduates(snapshotRatingDeparture(career)));
+  const restored = restoreAppointmentSlot(restoreCustomContracts(snapshot, career));
+  const departed = carryFoundingAcademy(handOverManagerLoans(restored), career);
+  const playing = atAppointment(career.customClub && (career.customClub.foundingEnglishLeague || career.customClub.foundingItalianLeague
+    || career.historicalSpanishCalendar === 1 || career.historicalSpanishWorld === 1
+    || career.historicalItalianCalendar === 1 || career.historicalItalianWorld === 1)
+    ? departed : career, club);
   const eraId = career.eraId ?? DEFAULT_ERA_ID;
   const historic = isHistoricEra(eraId);
   const eraBase = historic ? eraById(eraId).startYear : CM_BASE_YEAR;
@@ -1138,6 +1431,7 @@ export function joinClubNow(career: CareerState): CareerState | null {
       championshipPlayoffRules: career.championshipPlayoffRules,
       bundesligaPlayoffRules: career.bundesligaPlayoffRules,
       frenchPlayoffRules: career.frenchPlayoffRules,
+      spanishPlayoffRules: career.spanishPlayoffRules,
       keepLeagueOverrides: true,
       ...(worldRosterView(departed) || worldSeedOf(departed) !== undefined
         ? { rosterCareer: departed, worldSeed: worldSeedOf(departed) } : {}),
@@ -1146,7 +1440,34 @@ export function joinClubNow(career: CareerState): CareerState | null {
     return null;
   }
   if (fresh.clubName !== club) return null;
+  if (career.historicalFrenchCalendar === 1 && worldYearOf(career) === 2019) {
+    fresh.season = career.season;
+    fresh.historicalFrenchCalendar = 1;
+    applyFrenchCalendar(fresh);
+  }
+  const groups = groupHistoryAtMove(career, club);
+  if (career.europeanSeasonRules) {
+    fresh.europeanSeasonRules = true;
+    if (career.europeanVisitorScorers === 1) fresh.europeanVisitorScorers = 1;
+    if (career.europeanKnockoutRules === 1) {
+      fresh.europeanKnockoutRules = 1;
+      if (lisbonNight(career, 'QF')) fresh.calendar = lisbonCalendar(fresh.calendar);
+    }
+    if (career.europeanAccess === 1 || career.europeanAccess === 2) {
+      fresh.europeanAccess = career.europeanAccess;
+      if (career.europeanPlayoff) fresh.europeanPlayoff = career.europeanPlayoff;
+    }
+    const draw = career.worldComps?.ucl;
+    if (groups || (draw?.s === career.season && draw.f === 'l36')) {
+      // The interim manager cannot play a second group stage over the existing draw.
+      fresh.uclGroup = null;
+      delete fresh.uclWorld;
+    }
+  }
   if (career.inSeasonRatings) fresh.inSeasonRatings = true;
+  if (career.playerDestinations === 1) fresh.playerDestinations = 1;
+  if (career.academyNameRules === 1) fresh.academyNameRules = 1;
+  if (career.marketFitNext === career.season + 1) fresh.marketFitNext = career.marketFitNext;
   if (career.worldRatingSeason === career.season) fresh.worldRatingSeason = fresh.season;
   /* Round 1021 review: fresh is a season one save, so in the 2020-21 era it
      is dealt that season's late summer window whatever year the career is
@@ -1156,6 +1477,13 @@ export function joinClubNow(career: CareerState): CareerState | null {
     fresh.windowWeeksLeft = WINDOW_MATCH_WEEKS.summer;
     delete fresh.summerWindow;
   }
+  if (career.europeanKnockoutRules === 1 && worldYearOf(career) === 2020) {
+    const weeks = lateSummerWindowWeeks({ ...fresh, startYear: career.startYear, season: career.season });
+    if (weeks !== null) {
+      fresh.windowWeeksLeft = weeks;
+      fresh.summerWindow = { season: career.season, matchWeeks: weeks };
+    }
+  }
   /* The same point of the season, by share of the calendar: the two leagues
      need not be the same length. Never the very end, the Round 549 rule. */
   const total = fresh.calendar.length;
@@ -1163,8 +1491,20 @@ export function joinClubNow(career: CareerState): CareerState | null {
      save, whose calendar holds no night (a super cup's first season is a stub, and so is the Europa League's). */
   const ticks = tickingWeeksIn(career.calendar);
   const frac = ticks ? tickingWeeksDone(career.calendar, career.week) / ticks : 0;
-  const target = Math.max(1, Math.min(total - 3, Math.round(total * frac)));
-  const s = inheritedRunIn(fresh, target, career);
+  let target = Math.max(1, Math.min(total - 3, Math.round(total * frac)));
+  if (groups) {
+    // A shorter league can put the same fraction of domestic games on the wrong side of a European night.
+    const slots = fresh.calendar.flatMap((e, i) => e.type === 'uclGroup' || e.type === 'uclKo' ? [i] : []);
+    const last = slots[groups.nights - 1] ?? -1, next = slots[groups.nights];
+    if (next > last) target = Math.min(next, Math.max(last + 1, target));
+  }
+  const history = inheritGermanLeague(playing, fresh, target);
+  if (history === null) return null;
+  const s = reconcileLoanPayroll(inheritedRunIn(fresh, history?.target ?? target, career, history?.scores));
+  if (history && !finishGermanAppointment(history, playing, s)) return null;
+  if (career.historicalEnglishPyramid && !carryEnglishSeason(playing, s)) return null;
+  if (!carryOpeningSeasons(playing, s)) return null;
+  if (groups) restoreGroupHistory(s, groups);
   const interim = interimManagerName(from, career.season, career.week);
   const reaction: PlayerMessage = {
     id: `msg-${career.season}-${s.week}-join783`,
@@ -1213,12 +1553,12 @@ export function joinClubNow(career: CareerState): CareerState | null {
     trophies: career.trophies,
     history: career.history,
     ...(unreviewedLeagueGoldenBoot ? { unreviewedLeagueGoldenBoot } : {}),
-    uclScorers: undefined,
+    uclScorers: s.uclGroup && groups ? s.uclScorers : undefined,
     pendingUclScorerAward,
     pendingUelScorerAward: completedEuropaScorerAward(career),
     ...(career.unreviewedUclScorerAwards ? { unreviewedUclScorerAwards: career.unreviewedUclScorerAwards } : {}),
     ...(career.unreviewedUelScorerAwards ? { unreviewedUelScorerAwards: career.unreviewedUelScorerAwards } : {}),
-    domesticCupScorers: undefined,
+    domesticCupScorers: history ? s.domesticCupScorers : undefined,
     pendingDomesticScorerAward,
     ...(career.unreviewedDomesticScorerAwards ? { unreviewedDomesticScorerAwards: career.unreviewedDomesticScorerAwards } : {}),
     leagueCoachBook: undefined,
@@ -1227,14 +1567,23 @@ export function joinClubNow(career: CareerState): CareerState | null {
     ...(career.returnToPlay !== undefined ? {returnToPlay:returnAfterJob(career)} : {}),
     ...(career.appearanceFees !== undefined ? { appearanceFees:plainCopy(career.appearanceFees) } : {}),
     ...(career.transferInstalments !== undefined ? { transferInstalments:plainCopy(career.transferInstalments) } : {}),
+    ...(career.sellBacks !== undefined ? {sellBacks: plainCopy(career.sellBacks)} : {}),
     ...(career.buybackOptions !== undefined ? { buybackOptions: plainCopy(career.buybackOptions) } : {}),
+    ...(career.sellOnReceipts !== undefined ? { sellOnReceipts: plainCopy(career.sellOnReceipts) } : {}),
     ...(career.playingTimeAgreements !== undefined ? { playingTimeAgreements: closePlayingTimeAgreements(career, 'club-changed') } : {}),
     manager: career.manager,
     managerXp: career.managerXp,
     nationJob: career.nationJob,
+    ...(career.nationApplication ? { nationApplication: career.nationApplication } : {}),
     ...(career.nationCampaign ? { nationCampaign: career.nationCampaign } : {}),
+    ...(career.nationalCommitments ? { nationalCommitments: plainCopy(career.nationalCommitments) } : {}),
+    ...(career.cupSeries ? { cupSeries: { ...plainCopy(career.cupSeries), plan: 'off' as const } } : {}),
     ...(career.clubWorldCup2025 ? { clubWorldCup2025: career.clubWorldCup2025 } : {}),
     ...(career.intercontinentalCup2025 ? { intercontinentalCup2025: career.intercontinentalCup2025 } : {}),
+    // These exclusions belong to the save, even when a new club supplies the season state.
+    ...(career.sandbox === true ? { sandbox: true } : {}),
+    ...(career.importedFromFile === true ? { importedFromFile: true } : {}),
+    ...(career.restoredFromCheckpoint === true ? { restoredFromCheckpoint: true } : {}),
     startOptions: career.startOptions,
     h2h: career.h2h,
     retiredNames: career.retiredNames,
@@ -1254,7 +1603,7 @@ export function joinClubNow(career: CareerState): CareerState | null {
     /* Round 1597 closing check: the free agent list (but the new club's own journeymen), the men I released and the
        once only list pass come along, as a summer move keeps them. */
     ...freeAgencyCarry(career, s),
-    leagueOverrides: career.leagueOverrides,
+    leagueOverrides: playing.leagueOverrides,
     managers,
     inbox: [reaction],
     decisions: undefined,
@@ -1275,7 +1624,8 @@ export function joinClubNow(career: CareerState): CareerState | null {
   delete joined.founderWageRoom;
   /* Round 1502: the watched Champions League, decided on the joined season and year (carried with the nights
      already shown, opened where its field is fixed data, or taken off). */
-  carryWorldUcl(career, joined);
+  carryWorldUcl(career, joined, groups);
+  if (history) inheritCupRecords(joined, !!groups);
   /* Round 1509: and the Europa League, by the same rule, its own nights shown kept (seen). */
   carryWorldComp(career, joined, 'uel');
   /* Round 1510: and the super cup, its nights shown and my own results kept; a 'joined' stub when my new club is an
@@ -1283,8 +1633,16 @@ export function joinClubNow(career: CareerState): CareerState | null {
   carryOneOffs(career, joined);
   /* Round 1501: the level's cheque and wage room on the new job (the identity on Normal). */
   carrySeniorClub(career, joined);
+  restoreLoanHealth(joined, departed);
   restoreRivalInjuries(joined);
   const appointed = applyNewJobDials(joined);
+  carryJanuaryDeadline(career, appointed);
+  exchangeAcademies(career, appointed);
+  // New appointments settle existing obligations of the hiring club in
+  // the same order as summer and matchday receipts. Never charge the club left behind.
+  if (appointed.exactTransferCosts === 1 && appointed.appearanceFees) {
+    settleAppearanceFees(appointed, { season: appointed.season, week: appointed.week });
+  }
   if (appointed.transferInstalments) settleTransferInstalments(appointed, {season:appointed.season, week:appointed.week});
   return appointed;
 }

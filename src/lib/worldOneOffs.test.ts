@@ -7,7 +7,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  entrantsFrom, evaluateOneOff, myOneOffFixture, oneOffEdition, oneOffFixturesOf, oneOffNightsOf, oneOffPartial,
+  entrantsFrom, evaluateOneOff, readOneOffKicks, myOneOffFixture, oneOffEdition, oneOffFixturesOf, oneOffNightsOf, oneOffPartial,
   oneOffPartialWhy, oneOffPlayedIn, oneOffRowAt, oneOffRowById, oneOffRowFor, oneOffRowId, oneOffWinner,
   type OneOffBind, type OneOffRow, type OneOffSlice,
 } from './worldOneOffs';
@@ -18,6 +18,28 @@ const row = (o: Partial<OneOffRow>): OneOffRow => ({
   double: 'leagueRunnerUp', place: 'open', venue: 'n', awayGoals: false, pairing: null, ...o,
 });
 const T = (table: string[] | null, cupWinner: string | null, cupRunnerUp: string | null = null) => ({ table, cupWinner, cupRunnerUp });
+
+describe('saved cup shootouts', () => {
+  const result = { h: 1, a: 1, pens: 'a' as const, kicks: 'agsgmgm' };
+  it('counts a clincher in home order even when the visitors kick first', () => {
+    const replay = readOneOffKicks(result)!;
+    expect(replay.margin).toBe('3-0');
+    expect(replay.turns.map(t => t.tally)).toEqual(['0-1', '0-1', '0-2', '0-2', '0-3', '0-3']);
+    expect(replay.turns[1]).toEqual({ home: true, result: 'Saved', tally: '0-1' });
+    expect(replay.turns[5].result).toBe('Missed');
+    const sudden = readOneOffKicks({ h: 0, a: 0, pens: 'h', kicks: 'h' + 'g'.repeat(11) + 's' })!;
+    expect(sudden.margin).toBe('6-5');
+    expect(sudden.turns).toHaveLength(12);
+  });
+  it('leaves the score out when the record is old, incomplete or inconsistent', () => {
+    for (const kicks of [undefined, 'g', 'agmg', 'agmgggg', 'agsgmgmg', 'agsgmgx', 'agga', 'a' + 'g'.repeat(101)]) {
+      expect(readOneOffKicks({ ...result, kicks })).toBeUndefined();
+    }
+    expect(readOneOffKicks({ ...result, pens: 'h' })).toBeUndefined();
+    expect(readOneOffKicks({ ...result, h: 2 })).toBeUndefined();
+    expect(readOneOffKicks({ ...result, pens: undefined })).toBeUndefined();
+  });
+});
 
 describe('the rows', () => {
   it('England 2026 is the FA Community Shield, one match, straight to penalties, before the season, neutral', () => {

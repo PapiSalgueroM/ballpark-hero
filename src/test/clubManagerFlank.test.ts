@@ -1,9 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import '@/lib/clubManagerTactics';
 import {
-  changeLive, engineRegistrations, liveStatsAt, playNextEntry, restoreEngineRegistrations, resumeMatch, startCareer, startSecondHalf,
+  benchFor, changeLive, liveGoneIds, loadCareer, trimCareer, engineRegistrations, liveStatsAt, playNextEntry, restoreEngineRegistrations, resumeMatch, startCareer, startSecondHalf,
   type CareerState, type PlayEvent,
 } from '@/lib/clubManager';
+import { isMarkingPlan, markingOptions, markingReady, type MarkingPlan } from '@/lib/clubManagerMarking';
 import { drawFlankPlay, type FlankPlan, type FlankSegment } from '@/lib/clubManagerFlank';
 
 function seeded<T>(seed: number, run: () => T) {
@@ -11,8 +12,8 @@ function seeded<T>(seed: number, run: () => T) {
   Math.random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
   try { return run(); } finally { Math.random = original; }
 }
-const overlap: FlankPlan = { side: 'left', support: 'overlap' };
-const protectedLeft: FlankPlan = { side: 'left', support: 'hold' };
+const overlap = { side: 'left', support: 'overlap' } satisfies FlankPlan;
+const protectedLeft = { side: 'left', support: 'hold' } satisfies FlankPlan;
 const right: FlankPlan = { side: 'right', support: 'overlap' };
 let halftime: CareerState, live: CareerState, registrations: ReturnType<typeof engineRegistrations>;
 beforeAll(() => {
@@ -30,6 +31,94 @@ const plays = (s: CareerState) => [...(s.live!.h1Play ?? []), ...(s.live!.h2Play
 const movements = (s: CareerState) => plays(s).filter(e => e.flankMove);
 const scored = (play: PlayEvent[], side: 'me'|'opp') => play.filter(e => e.goal && e.side === side).length;
 const empty = () => ({ entries: 0, losses: 0, shots: 0, counters: 0, goals: 0, conceded: 0 });
+
+describe('covering the run', () => {
+  const track = { v: 1, task: 'track', lane: 'left' } satisfies MarkingPlan;
+  const order = (state: CareerState, minute: number, plan: MarkingPlan | null) =>
+    seeded(19, () => changeLive(state, minute, { kind: 'marking', plan }));
+  const moves = (state: CareerState) => plays(state).filter(e => e.markingMove);
+
+  it('leaves normal halves untouched and rejects corrupt, ineligible and repeated changes', () => {
+    expect(moves(live)).toEqual([]);
+    expect(live.live).not.toHaveProperty('markingDraw');
+    const before = JSON.stringify(live);
+    const invalid = [null, [], { ...track, v: 2 }, { ...track, lane: 'near' }, { ...track, task: 'zone' },
+      { ...track, slot: 1.5 }, { ...track, slot: -1 }, { ...track, slot: 11 }, { ...track, stayForward: false },
+      { ...track, assist: 1 }, { ...track, task: 'zone', stayForward: true, slot: 2 }];
+    for (const value of invalid) {
+      expect(isMarkingPlan(value)).toBe(false);
+      expect(order(live, 46, value as MarkingPlan)).toBeNull();
+    }
+    expect(order(live, 46, { ...track, slot: 0 })).toBeNull();
+    const active = order(live, 46, track)!;
+    expect(order(active, 46, { ...track })).toBeNull();
+    const revised = order(active, 47, { v: 1, lane: 'right', task: 'zone', stayForward: true })!;
+    expect(revised.live!.markingDraw).toBe(active.live!.markingDraw);
+    expect(JSON.stringify(live)).toBe(before);
+  });
+
+  it('hands a job to the sub and preserves the first duel on reload, clear and completion', () => {
+    const { options, preview } = markingOptions(live, live.live!, 46);
+    const outgoing = preview(track)!.marker.p;
+    const slot = options.find(o => o.player.id === outgoing.id)!.slot;
+    const plan = { ...track, slot, stayForward: true as const };
+    const active = order(live, 46, plan)!;
+    const first = moves(active)[0];
+    expect(first.minute).toBeGreaterThan(46);
+    expect(first.markingMove!.marker.id).toBe(outgoing.id);
+    expect(first.markingMove!.outlet!.id).not.toBe(outgoing.id);
+    const bench = benchFor(active, outgoing.id).find(p => !p.onLoan && p.position !== 'GK')!;
+    const sub = seeded(913, () => changeLive(active, first.minute, { kind: 'sub', outId: outgoing.id, inId: bench.id }))!;
+    const restored = loadCareer(JSON.stringify(trimCareer(sub)))!;
+    expect(restored.live!.markingPlan).toEqual(plan);
+    expect(restored.live!.onPitch[slot]).toBe(bench.id);
+    expect(moves(restored)[0]).toEqual(first);
+    const later = moves(restored).slice(1);
+    expect(later.length).toBeGreaterThan(1);
+    expect(later.every(e => e.markingMove!.marker.id === bench.id && e.minute > first.minute)).toBe(true);
+    const cleared = order(restored, later[0].minute, null)!;
+    expect(cleared.live).not.toHaveProperty('markingPlan');
+    expect(moves(cleared)).toEqual([first, later[0]]);
+    const finished = seeded(111, () => resumeMatch(cleared));
+    expect(finished.report!.detail!.play!.filter(e => e.markingMove)).toEqual(moves(cleared));
+    expect(finished.state.live).toBeFalsy();
+  });
+
+  it.each([[48, 67, 0], [122, 90, 2]])('switches to cover only when the unavailable player has actually left in %i', (n, minute, plus) => {
+    const second = seeded(Math.imul(n, 2654435761) >>> 0, () => startSecondHalf(halftime))!;
+    const state = loadCareer(JSON.stringify(trimCareer(second)))!;
+    const match = state.live!;
+    const id = 'p-dango-ouattara';
+    const plan = { ...track, slot: match.onPitch.indexOf(id) };
+    expect(plan.slot).toBeGreaterThan(0);
+    const earlier = markingOptions(state, match, plus ? minute : minute - 1, Math.max(0, plus - 1));
+    expect(earlier.preview(plan)!.marker.p.id).toBe(id);
+    const now = markingOptions(state, match, minute, plus);
+    expect(now.options.some(o => o.player.id === id)).toBe(false);
+    expect(now.preview(plan)!.covering).toBe(true);
+    expect(now.preview(plan)!.marker.p.id).not.toBe(id);
+    expect(markingReady(state, plan, match, minute, plus)).toBe(false);
+    expect(markingReady(state, track, match, minute, plus)).toBe(true);
+  });
+
+  it('carries the same job through quick sim and a watched second half', async () => {
+    const plan = { ...track, task: 'tight' as const, stayForward: true as const };
+    const prepared = order(halftime, 0, plan)!;
+    const replay = async (watch: boolean) => {
+      vi.resetModules();
+      await import('@/lib/clubManagerTactics');
+      const engine = await import('@/lib/clubManager');
+      const saved = JSON.parse(JSON.stringify(prepared));
+      return seeded(333, () => watch
+        ? engine.resumeMatch(JSON.parse(JSON.stringify(engine.startSecondHalf(saved))))
+        : engine.resumeMatch(saved));
+    };
+    const quick = await replay(false), watched = await replay(true);
+    expect(watched.report).toEqual(quick.report);
+    expect(watched.state).toEqual(quick.state);
+    expect(quick.report!.detail!.play!.some(e => e.markingMove)).toBe(true);
+  });
+});
 
 describe('open-play flank buildup in Club Manager', () => {
   it('keeps ordinary saves bare and refuses repeated instructions, malformed plans and absent matches', () => {
@@ -69,6 +158,44 @@ describe('open-play flank buildup in Club Manager', () => {
     const off = change(changed, later[0].minute, null)!;
     expect(movements(off).filter(e => e.minute > later[0].minute)).toHaveLength(0);
     expect(movements(off)).toEqual(movements(changed).filter(e => e.minute <= later[0].minute));
+  });
+
+  it('holds width after a reload, then switches in play without changing past decisions', () => {
+    const plan = { side: 'right', support: 'underlap', holdWidth: true } satisfies FlankPlan;
+    const current = change(copy(live, 19), 46, plan)!;
+    const restored: CareerState = JSON.parse(JSON.stringify(current));
+    expect(restored.live!.flankPlan).toEqual(plan);
+    expect(change(restored, 46, plan)).toBeNull();
+    expect(change(restored, 46, { ...plan, holdWidth: 'yes' } as unknown as FlankPlan)).toBeNull();
+    const first = movements(restored)[0];
+    expect(first.flankMove).toMatchObject(plan);
+    const next = change(restored, first.minute, { side: 'right', support: 'underlap' })!;
+    const before = (state: CareerState) => plays(state).filter(e => e.minute <= first.minute);
+    expect(before(next)).toEqual(before(restored));
+    const later = movements(next).filter(e => e.minute > first.minute);
+    expect(later.length).toBeGreaterThan(0);
+    expect(later.every(e => e.flankMove!.support === 'underlap' && !e.flankMove!.holdWidth)).toBe(true);
+    expect(next.live!.flankDraw).toBe(current.live!.flankDraw);
+  });
+
+  it('records the actual inside runner and the winger who played the final ball', () => {
+    const plan: FlankPlan = { side: 'left', support: 'underlap', holdWidth: true };
+    let goals = 0;
+    for (let draw = 0; draw < 90 && goals < 3; draw++) {
+      const active = change(copy(live, draw), 46, plan)!;
+      const { state, report } = seeded(747, () => resumeMatch(JSON.parse(JSON.stringify(active))));
+      const all = report!.detail!.play!;
+      for (const shot of all.filter(e => e.flankChance === 'entry' && e.goal)) {
+        const pass = all.find(e => e.flankMove && e.minute === shot.minute)!;
+        expect(pass.flankMove).toMatchObject({ ...plan, receiver: shot.who, outcome: 'entry' });
+        expect(pass.who).not.toBe(shot.who);
+        expect(report!.myScorers).toContainEqual(expect.objectContaining({ name: shot.who, assist: pass.who, minute: shot.minute }));
+        expect(state.squad.find(p => p.name === pass.who)!.seasonAssists).toBeGreaterThan(0);
+        expect(state.squad.find(p => p.name === shot.who)!.seasonGoals).toBeGreaterThan(0);
+        goals++;
+      }
+    }
+    expect(goals).toBeGreaterThanOrEqual(3);
   });
 
   it('observes a sustained pattern across seeds, with real scorers, shot counts, table points and result log', () => {
@@ -128,6 +255,49 @@ describe('open-play flank buildup in Club Manager', () => {
     expect(watched.state).toEqual(skipped.state);
     expect(skipped.report!.detail!.play!.some(e => e.flankMove)).toBe(true);
     expect(skipped.state.week).toBe(halftime.week + 1);
+  });
+
+  it.each(['short', 'farPost'] as const)('changes the %s receiver on a substitution and preserves the earlier moves', support => {
+    const plan = { side: 'left' as const, support };
+    const active = change(copy(live, 20), 46, plan)!;
+    const first = movements(active).find(e => e.minute > 46)!;
+    const outgoing = active.squad.find(p => p.name === first.flankMove!.receiver)!;
+    const bench = benchFor(active, outgoing.id).find(p => !p.onLoan && p.position !== 'GK')!;
+    const changed = seeded(913, () => changeLive(active, first.minute, { kind: 'sub', outId: outgoing.id, inId: bench.id }))!;
+    const restored = loadCareer(JSON.stringify(trimCareer(changed)))!;
+    expect(restored.live!.flankPlan).toEqual(plan);
+    expect(movements(restored).filter(e => e.minute <= first.minute)).toEqual(movements(active).filter(e => e.minute <= first.minute));
+    const later = movements(restored).filter(e => e.minute > first.minute);
+    expect(later.length).toBeGreaterThan(2);
+    expect(later.some(e => e.flankMove!.receiver === bench.name)).toBe(true);
+    expect(later.some(e => e.who === outgoing.name || e.flankMove!.receiver === outgoing.name)).toBe(false);
+    expect(restored.live!.onPitch).not.toContain(outgoing.id);
+  });
+
+  it.each([[48, 67, 0], [122, 90, 2]])('drops an unavailable striker from both routes at the actual incident in %i', (n, minute, plus) => {
+    const start = seeded(12207, () => startCareer('Brentford'));
+    const interval = seeded(18031, () => playNextEntry(start)).state;
+    const second = seeded(Math.imul(n, 2654435761) >>> 0, () => startSecondHalf(interval))!;
+    const state = loadCareer(JSON.stringify(trimCareer(second)))!;
+    const match = state.live!;
+    const players = state.squad.filter(p => match.onPitch.includes(p.id) && p.position !== 'GK');
+    const runner = players.find(p => p.id === 'p-dango-ouattara')!;
+    const available = players.filter(p => !liveGoneIds(match, minute, plus).has(p.id));
+    expect(available).not.toContain(runner);
+    expect(liveGoneIds(match, plus ? minute : minute - 1, Math.max(0, plus - 1)).has(runner.id)).toBe(false);
+    for (const support of ['short', 'farPost'] as const) {
+      const [back, winger, backup] = available.slice(0, 3);
+      const pairs = [back, winger, runner, backup].map((p, i) => ({ p, duty: null,
+        slot: { label: 'Attack', x: [14, 14, support === 'short' ? 50 : 83, 60][i], y: [73, 30, 18, 45][i], allowed: [p.position] } }));
+      const receivers = (on: typeof players) => drawFlankPlay({
+        live: { ...match, flankPlan: { support, side: 'left' }, flankDraw: 21 },
+        from: 0, to: 90, pairs, play: [], mineAt: () => on, theirsAt: () => null,
+        oppStrength: 76, reviewGoals: false, reviewKey: 'eligibility',
+      }).play.filter(e => e.flankMove).map(e => e.flankMove!.receiver);
+      expect(new Set(receivers([...available, runner]))).toEqual(new Set([runner.name]));
+      expect(new Set(receivers(available))).toEqual(new Set([backup.name]));
+      expect(receivers([back, winger])).toEqual([]);
+    }
   });
 
   it('an unsuitable flank pair completes fewer entries and a weak opponent converts fewer interceptions into shots', () => {

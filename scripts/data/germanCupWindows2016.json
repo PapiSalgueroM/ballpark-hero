@@ -1,0 +1,130 @@
+{
+  "2016": [
+    {
+      "round": 2,
+      "games": 16,
+      "dates": [
+        "2016-10-25",
+        "2016-10-26"
+      ],
+      "afterLeague": 8,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": 3,
+      "games": 8,
+      "dates": [
+        "2017-02-07",
+        "2017-02-08"
+      ],
+      "afterLeague": 19,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": 4,
+      "games": 3,
+      "dates": [
+        "2017-02-28",
+        "2017-03-01"
+      ],
+      "afterLeague": 22,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": 4,
+      "games": 1,
+      "dates": [
+        "2017-03-14"
+      ],
+      "afterLeague": 24,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": 5,
+      "games": 2,
+      "dates": [
+        "2017-04-25",
+        "2017-04-26"
+      ],
+      "afterLeague": 30,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": 6,
+      "games": 1,
+      "dates": [
+        "2017-05-27"
+      ],
+      "afterLeague": 34,
+      "exceptions": {},
+      "conflicts": []
+    }
+  ],
+  "2017": [
+    {
+      "round": 2,
+      "games": 16,
+      "dates": [
+        "2017-10-24",
+        "2017-10-25"
+      ],
+      "afterLeague": 9,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": 3,
+      "games": 8,
+      "dates": [
+        "2017-12-19",
+        "2017-12-20"
+      ],
+      "afterLeague": 17,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": 4,
+      "games": 4,
+      "dates": [
+        "2018-02-06",
+        "2018-02-07"
+      ],
+      "afterLeague": 21,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": 5,
+      "games": 2,
+      "dates": [
+        "2018-04-17",
+        "2018-04-18"
+      ],
+      "afterLeague": 30,
+      "exceptions": {},
+      "conflicts": [
+        [
+          "2018-04-16",
+          "Mainz",
+          "Freiburg"
+        ]
+      ]
+    },
+    {
+      "round": 6,
+      "games": 1,
+      "dates": [
+        "2018-05-19"
+      ],
+      "afterLeague": 34,
+      "exceptions": {},
+      "conflicts": []
+    }
+  ]
+}

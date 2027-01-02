@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { CLUB_WORLD_CUP_2025_GROUPS, clubWorldCup2025Campaign, clubWorldCupAnnualStats, clubWorldCupSeasonStats, simulateClubWorldCup2025 } from './soccerClubWorldCup';
+import { CLUB_WORLD_CUP_2025_GROUPS, clubWorldCup2025Campaign, clubWorldCupAnnualStats, clubWorldCupSeasonStats, readClubWorldCup, simulateClubWorldCup2025 } from './soccerClubWorldCup';
 
 describe('Soccer Career 2025 Club World Cup', () => {
   it('holds the verified 32 clubs and completes the correct 63-match bracket', () => {
@@ -31,6 +31,61 @@ describe('Soccer Career 2025 Club World Cup', () => {
       expect(Boolean(match.extraTime)).toBe(match.homeGoals === match.awayGoals);
       expect(Boolean(match.penalties)).toBe(match.homeGoals + (match.extraTime?.homeGoals ?? 0) === match.awayGoals + (match.extraTime?.awayGoals ?? 0));
     }
+  });
+
+  it('counts extra time but refuses a shootout goal, a repeated opponent or a result after elimination', () => {
+    const form = { overall: 88, lastRating: 8, lastGoals: 20, position: 'ST', age: 24, isCaptain: false };
+    let kicks = 0, extraGoals = 0;
+    for (let i = 0; i < 100; i++) {
+      const cup = clubWorldCup2025Campaign('Chelsea', 'dates|' + i, () => 2, form, 1)!;
+      const row = { club: cup.club, year: 2024, clubWorldCup: cup };
+      expect(readClubWorldCup(row)).toEqual(cup);
+      for (const match of cup.matches) {
+        if (match.extraTime) extraGoals += match.extraTime.homeGoals + match.extraTime.awayGoals;
+        if (!match.penalties) continue;
+        kicks++;
+        const copy = structuredClone(row);
+        const game = copy.clubWorldCup.matches[cup.matches.indexOf(match)];
+        const line = game.player!;
+        const extra = game.extraTime!;
+        const count = game.home === cup.club ? game.homeGoals + extra.homeGoals : game.awayGoals + extra.awayGoals;
+        copy.clubWorldCup.goals += count + 1 - line.goals;
+        line.goals = count + 1;
+        expect(readClubWorldCup(copy)).toBeUndefined();
+      }
+      const totals = structuredClone(row);
+      totals.clubWorldCup.table.find(t => t.club === cup.club)!.gf++;
+      expect(readClubWorldCup(totals)).toBeUndefined();
+      const other = structuredClone(row);
+      other.clubWorldCup.table.find(t => t.club !== cup.club)!.played = 4;
+      expect(readClubWorldCup(other)).toBeUndefined();
+      const order = structuredClone(row);
+      order.clubWorldCup.table.reverse();
+      expect(readClubWorldCup(order)).toBeUndefined();
+      if (cup.matches.length > 3) {
+        const impossible = structuredClone(row);
+        const tie = impossible.clubWorldCup.matches[3];
+        const stranger = tie.home === cup.club ? 'away' : 'home';
+        if (tie.winner === tie[stranger]) tie.winner = 'Inter Milan';
+        if (tie.penalties === tie[stranger]) tie.penalties = 'Inter Milan';
+        tie[stranger] = 'Inter Milan'; // D can only meet C in the first knockout round.
+        expect(readClubWorldCup(impossible)).toBeUndefined();
+      }
+      const duplicate = structuredClone(row);
+      duplicate.clubWorldCup.matches[1] = duplicate.clubWorldCup.matches[0];
+      expect(readClubWorldCup(duplicate)).toBeUndefined();
+      const bad = structuredClone(row);
+      bad.clubWorldCup.matches[0].homeGoals = -1;
+      expect(readClubWorldCup(bad)).toBeUndefined();
+      if (cup.matches.length >= 5) {
+        const out = structuredClone(row);
+        const match = out.clubWorldCup.matches[3];
+        match.winner = match.home === cup.club ? match.away : match.home;
+        expect(readClubWorldCup(out)).toBeUndefined();
+      }
+    }
+    expect(kicks).toBeGreaterThan(0);
+    expect(extraGoals).toBeGreaterThan(0);
   });
 
   it('keeps the same neutral results independently of player availability and credits goals once', () => {

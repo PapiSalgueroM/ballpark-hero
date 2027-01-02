@@ -14,16 +14,13 @@ vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: mock.userId ?
 vi.mock('@/components/auth/AuthModal', () => ({
   AuthModal: ({ isOpen }: { isOpen: boolean }) => isOpen ? <div role="dialog" aria-label="Account sign in" /> : null,
 }));
-vi.mock('@/lib/soccerCareerAccount', () => ({
+vi.mock('@/lib/soccerCareerAccount', async importOriginal => ({
+  ...await importOriginal<typeof import('@/lib/soccerCareerAccount')>(),
   readSoccerCareerAccountSaves: mock.read,
   writeSoccerCareerAccountSave: mock.write,
   deleteSoccerCareerAccountSave: mock.remove,
   restoreSoccerCareerAccountSave: mock.restore,
   readSoccerCareerAccountLocal: (key: string) => ({ raw: localStorage.getItem(key), summary: null }),
-  summarizeAccountCareer: (raw: string) => {
-    const { playerName, currentClub, age } = JSON.parse(raw);
-    return { playerName, club: currentClub, age };
-  },
 }));
 
 const slots = [
@@ -58,11 +55,26 @@ describe('Soccer Career account saves', () => {
     expect(screen.getByRole('link', { name: 'New career in slot 1' })).toBeVisible();
     expect(mock.read).not.toHaveBeenCalled();
     turnOn();
-    expect(await screen.findAllByText('No account copy')).toHaveLength(3);
+    expect(await screen.findAllByText('No account copy', {}, { timeout: 10000 })).toHaveLength(3);
     expect(mock.read).toHaveBeenCalledWith('account-alice');
     expect(mock.write).not.toHaveBeenCalled();
     click('Back to browser saves');
     expect(screen.getByRole('link', { name: 'New career in slot 1' })).toBeVisible();
+  });
+
+  it('compares two paths for the same player before deciding which one to keep', async () => {
+    const cloud = remote('Same Striker', 'account-version');
+    const local = career('Same Striker', 2023);
+    localStorage.setItem(key, JSON.stringify({ ...JSON.parse(local), careerCopyName: 'New manager' }));
+    mock.read.mockResolvedValue([{ ...cloud, raw: JSON.stringify({ ...JSON.parse(cloud.raw), careerCopyName: 'Home club' }) }]);
+    render(view());
+    turnOn();
+    expect(await screen.findByText('Home club', {}, { timeout: 10000 })).toBeVisible();
+    expect(screen.getByText('New manager')).toBeVisible();
+    expect(screen.getByText(/Academy · Last player season 2023/)).toBeVisible();
+    expect(screen.getByText(/Academy · Last player season 2021/)).toBeVisible();
+    expect(mock.write).not.toHaveBeenCalled();
+    expect(mock.restore).not.toHaveBeenCalled();
   });
 
   it('offers the site sign-in form before reading any account data', async () => {

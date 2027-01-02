@@ -37,6 +37,8 @@ const psgBrazilian = board('classic-12', 'Brazilian', 'Played for PSG');
 const psgPortuguese = board('classic-16', 'Portuguese', 'Played for PSG');
 const italianArgentine = board('classic-9', 'Played in Serie A', 'Argentine');
 const isakDortmund = board('classic-10', 'Played in the Premier League', 'Played for Dortmund');
+const isakLiverpool = board('classic-3', 'Market Value Has Exceeded €100M', 'Played for Liverpool');
+const kaneAward = board('classic-16', 'Played in the Premier League', "Won the Ballon d'Or");
 const game = 'football-connect4';
 const pair = (name, cell) => normalized(`${name}|${cell.rowAttribute}|${cell.columnAttribute}`);
 const fact = (name, clue) => ({ game, cache_key: `attr|${normalized(name)}|${normalized(clue)}`,
@@ -55,6 +57,7 @@ const stints = [
   { player_name: 'Vitinha', club: 'FC Porto', nationality: 'Portugal' },
   { player_name: 'Vitinha', club: 'Genoa CFC', nationality: 'Portugal' },
   { player_name: 'Alexander Isak', club: 'Borussia Dortmund', nationality: 'Sweden' },
+  { player_name: 'Alexander Isak', club: 'Liverpool FC', nationality: 'Sweden' },
 ].map(row => ({ ...row, name_folded: normalized(row.player_name) }));
 
 export function fixture(cache = [], aiAnswer) {
@@ -179,6 +182,59 @@ const checks = {
     assert.equal(verdict.valid, true);
     assert.equal(verdict.cached, true);
     assert.deepEqual(writes, []);
+  },
+  'Isak clears the historical market value clue and a stale pair refusal is repaired': async () => {
+    const player = 'Alexander Isak';
+    const old = positivePair(player, isakLiverpool);
+    old.verdict.valid = old.verdict.matchesRow = false;
+    const value = fact(player, isakLiverpool.rowAttribute);
+    value.verdict.match = false;
+    const { ask, writes } = fixture([old, value, fact(player, isakLiverpool.columnAttribute)]);
+    const result = await ask(player, isakLiverpool);
+    assert.equal(result.valid, true);
+    assert.equal(result.source, 'records');
+    assert.ok(writes.some(row => row.cache_key === value.cache_key && row.verdict.match));
+    assert.ok(writes.some(row => row.cache_key === old.cache_key && row.verdict.valid));
+    assert.equal((await ask(player, isakLiverpool)).cached, true);
+  },
+  'value evidence is specific to one name and clue, and still needs independent club evidence': async () => {
+    const player = 'Alexander Isak';
+    const { ask } = fixture();
+    const value = isakLiverpool.rowAttribute;
+    assert.equal((await ask(player, { rowAttribute: 'Played for Liverpool', columnAttribute: value })).valid, true);
+    assert.equal((await ask(player, { rowAttribute: value, columnAttribute: 'Played for Chelsea' })).valid, false);
+    assert.equal((await ask(player, { ...isakLiverpool, rowAttribute: 'Cost €50M+ Transfer Fee' })).valid, false);
+    for (const name of ['Isak', 'Alexander Isak II']) {
+      const other = fixture([fact(name, isakLiverpool.columnAttribute)]);
+      assert.equal((await other.ask(name, isakLiverpool)).valid, false);
+    }
+  },
+  'Kane repairs the old Ballon d’Or refusal on classic-16 and works without the cache': async () => {
+    const player = 'Harry Kane';
+    const old = positivePair(player, kaneAward);
+    old.verdict.valid = old.verdict.matchesColumn = false;
+    const award = fact(player, kaneAward.columnAttribute);
+    award.verdict.match = false;
+    for (const seed of [[old, award, fact(player, kaneAward.rowAttribute)], []]) {
+      const { ask, writes } = fixture(seed);
+      const result = await ask(player, kaneAward);
+      assert.equal(result.valid, true);
+      assert.equal(result.matchesColumn, true);
+      assert.equal(result.matchesRow, true);
+      assert.equal(result.source, 'records');
+      assert.ok(writes.some(row => row.cache_key === award.cache_key && row.verdict.match));
+      assert.ok(writes.some(row => row.cache_key === old.cache_key && row.verdict.valid));
+      assert.equal((await ask(player, kaneAward)).cached, true);
+    }
+  },
+  'Kane evidence cannot complete an unrelated clue or reach a partial name': async () => {
+    const { ask } = fixture();
+    assert.equal((await ask('Harry Kane', { ...kaneAward, rowAttribute: 'World Cup Winner' })).valid, false);
+    assert.equal((await ask('Harry Kane', { ...kaneAward, columnAttribute: 'Goalkeeper' })).valid, false);
+    for (const name of ['Kane', 'Harry Kane II']) {
+      const other = fixture([fact(name, kaneAward.rowAttribute)]);
+      assert.equal((await other.ask(name, kaneAward)).valid, false);
+    }
   },
 };
 

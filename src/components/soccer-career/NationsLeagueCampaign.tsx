@@ -1,15 +1,28 @@
-import type { NationsLeagueCampaign } from '@/lib/soccerNationsLeague';
+import { unusedNationsLeagueCall, type NationsLeagueCampaign } from '@/lib/soccerNationsLeague';
+import { parseIsoDate, shortDate } from '@/lib/calDate';
+import { nationsLeagueMatchDays } from '@/lib/soccerNationsLeagueDates';
 import { readOvr } from '@/lib/careerSeasonRatings';
 
+const dutyText = {
+  bench: 'Unused substitute',
+  declined: 'You skipped this break',
+  league: 'Stayed with your club for a league game',
+  cup: 'Stayed with your club for a cup tie',
+  omitted: 'Left out of the squad',
+};
+
 export function NationsLeagueRun({ campaign }: { campaign: NationsLeagueCampaign }) {
-  const { nation, table, matches, year, group, result, apps, goals, assists, champion, nextLeague } = campaign;
+  const days = nationsLeagueMatchDays(campaign);
+  const { nation, table, year, group, result, apps, goals, assists, champion, nextLeague } = campaign;
   let previousOverall: number | null = null;
   return <section aria-label="Nations League campaign" className="space-y-3 text-xs">
     <div className="space-y-1">
       <h3 className="font-bold">{nation} · {year}/{String(year + 1).slice(-2)}</h3>
       <p>{result} · Group {group} · Next edition League {nextLeague}</p>
       <p className="text-muted-foreground">Simulated champion: {champion}</p>
-      <p>{apps > 0 ? `Your campaign: ${apps} ${apps === 1 ? 'cap' : 'caps'}, ${goals} ${goals === 1 ? 'goal' : 'goals'}, ${assists} ${assists === 1 ? 'assist' : 'assists'}` : 'You did not appear in this edition.'}</p>
+      <p>{apps > 0 ? `Your campaign: ${apps} ${apps === 1 ? 'cap' : 'caps'}, ${goals} ${goals === 1 ? 'goal' : 'goals'}, ${assists} ${assists === 1 ? 'assist' : 'assists'}`
+        : unusedNationsLeagueCall(campaign) ? 'You made the squad but didn’t play. No caps in this competition.'
+          : 'You did not appear in this edition.'}</p>
     </div>
     <div className="overflow-x-auto rounded-lg border border-border">
       <table className="w-full border-collapse text-left">
@@ -24,8 +37,9 @@ export function NationsLeagueRun({ campaign }: { campaign: NationsLeagueCampaign
         </tbody>
       </table>
     </div>
+    {days[0]?.day && <p className="text-muted-foreground">2026 group dates · Scores and ratings from your save</p>}
     <ol aria-label="Nations League matches" className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-      {matches.map((match, i) => {
+      {days.map(({ match, day }, i) => {
         const homeSide = match.home === nation;
         const home = match.homeGoals + (match.extraTime?.homeGoals ?? 0);
         const away = match.awayGoals + (match.extraTime?.awayGoals ?? 0);
@@ -33,10 +47,13 @@ export function NationsLeagueRun({ campaign }: { campaign: NationsLeagueCampaign
         const change = overall !== null && previousOverall !== null ? overall - previousOverall : null;
         if (match.player) previousOverall = overall;
         return <li key={i} className="rounded-lg bg-muted/25 px-2 py-1.5">
+          {day && <time className="font-semibold" dateTime={day}>{shortDate(parseIsoDate(day))}</time>}
           <p className="text-[10px] text-muted-foreground">{match.stage}{match.leg ? ` · Leg ${match.leg}` : ''} · {match.venue}</p>
           <p className="break-words font-semibold">{homeSide ? match.away : match.home} · {homeSide ? home : away}-{homeSide ? away : home}</p>
           {match.extraTime && <p className="text-muted-foreground">After extra time</p>}
           {match.penalties && <p className="text-muted-foreground">{match.penalties} won on penalties</p>}
+          {day && !match.player && typeof match.duty === 'string' && Object.prototype.hasOwnProperty.call(dutyText, match.duty)
+            && <p className="font-semibold">{dutyText[match.duty]}</p>}
           {match.player && <p className="text-muted-foreground">You: {match.player.goals} G · {match.player.assists} A · {match.player.rating.toFixed(1)} rating</p>}
           {match.player && <p className="text-muted-foreground" data-nations-league-overall={overall ?? ''}>
             {overall === null ? 'Season OVR unavailable' : `Season OVR ${overall}${change === null ? '' : change === 0 ? ' · Held' : ` · ${change > 0 ? 'Up' : 'Down'} ${Math.abs(change)}`}`}

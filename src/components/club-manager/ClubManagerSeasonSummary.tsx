@@ -1,10 +1,20 @@
+import { TransferPaymentOrder } from './TransferPaymentOrder';
+import { WorldCoachHonour } from '@/components/club-manager/WorldCoachHonour';
 import { useEffect, useRef, useState } from 'react';
+import { LeaguePathCard } from '@/components/soccer/LeaguePathCard';
+import { SegundaPlayoffCard } from '@/components/club-manager/SegundaPlayoffCard';
 import { ChevronLeft, Trophy } from 'lucide-react';
 import { ResultScreen } from '@/components/game/ResultScreen';
 import { revealDelay } from '@/components/club-manager/Celebration';
 import { cn } from '@/lib/utils';
 import { dealAnswers, ExpiringDealsCheckpoint } from '@/components/club-manager/ExpiringDealsCheckpoint';
-import { bookAwardsState, cabinetTrophyLabel, evalWorldUcl, expiringDeals, money, trophyLabel, worldYear } from '@/lib/clubManager';
+import { SerieBSurvivalReview } from './SerieBSurvivalReview';
+import { SerieBField } from './SerieBField';
+import { SerieBPlayoffReview } from './SerieBPlayoffReview';
+import { italianChanges } from '@/lib/clubManagerItalianPyramid';
+import { FrenchPromotionRace } from './FrenchPromotionRace';
+import { frenchDivision } from '@/lib/clubManagerFrenchMovement';
+import { careerLeagueOf, italianSurvivalTarget, incompleteFrenchFinish, needsEnglishJob, bookAwardsState, cabinetTrophyLabel, evalWorldUcl, expiringDeals, money, worldYear } from '@/lib/clubManager';
 import { BOOK_FULL_SHARE, type AwardMan } from '@/lib/clubManagerLeagueBoards';
 import { MadeUpTag } from '@/components/club-manager/SquadScreen';
 import { ClubSeasonHonour, CupScorerHonour, LeagueCoachHonour, LeagueKeeperShortlist, TeamLines } from '@/components/club-manager/SeasonHonoursCard';
@@ -14,11 +24,13 @@ import type { CareerState, SeasonSummary } from '@/lib/clubManager';
 import type { SeasonFate } from '@/lib/clubManagerBoardVerdict';
 import type { useClubManager } from '@/hooks/useClubManager';
 import { SavePointsDoor } from '@/components/club-manager/SavePointsDoor';
+import { GlobalCupsCard } from './GlobalCupsCard';
 import { ClubWorldCupCard } from '@/components/club-manager/ClubWorldCupCard';
 import { nationalQualifierView } from '@/lib/clubManagerNationalQualifiers';
 import { nationalFinalsView } from '@/lib/clubManagerNationalFinals';
 import { type NationalMentality } from '@/lib/soccerInternational';
 import { SummerBudgetForecast } from '@/components/club-manager/SummerBudgetForecast';
+import { PreseasonFriendlies } from '@/components/club-manager/PreseasonFriendlies';
 
 /* Round 633: the five terms, in the order they are worth. Kept beside the
    screen that prints them rather than in the engine, because the wording is
@@ -37,14 +49,15 @@ const FATE_LINE: Record<SeasonFate, string> = {
   down: 'You went down.',
   escape: 'You stayed up when everyone had you going down.',
 };
-const FATE_WORD: Record<SeasonFate, string> = { up: 'promoted', down: 'relegated', escape: 'stayed up' };
 
 export default function ClubManagerSeasonSummary({ sm, c, g }: {
   sm: SeasonSummary;
   c: CareerState;
-  g: Pick<ReturnType<typeof useClubManager>, 'nextSeason' | 'startNew'> & Partial<Pick<ReturnType<typeof useClubManager>, 'pointsSlot' | 'renew' | 'playNextNationalQualifier' | 'playNextNationalFinal'>>;
+  g: Pick<ReturnType<typeof useClubManager>, 'nextSeason' | 'startNew'> & Partial<Pick<ReturnType<typeof useClubManager>, 'pointsSlot' | 'renew' | 'playNextNationalQualifier' | 'playNextNationalFinal' | 'commitFriendly' | 'commitEuropeanQualifier'>>;
 }) {
   const trophyLine = sm.trophies.length ? sm.trophies.map(() => '🏆').join('') : '-';
+  const safetyLine = !c.historicalItalianPyramid && !sm.fate && sm.season === c.season && sm.club === c.clubName ? italianSurvivalTarget(c) : undefined;
+  const belowLine = safetyLine !== undefined && sm.position > safetyLine;
   const reviewedSeason = c.history.find(row => row.season === sm.season && row.club === sm.club);
   const lastSeason = reviewedSeason?.leagueId && reviewedSeason.leagueSize
     ? c.history.find(row => row.season === sm.season - 1 && row.club === reviewedSeason.club
@@ -62,6 +75,12 @@ export default function ClubManagerSeasonSummary({ sm, c, g }: {
   const tickIn = () => ({ animationDelay: revealDelay(tick++) });
   /* Round 1503: the Champions League a save follows from outside it plays its final after the last league game in
      today's world, so the season ends before the Cups tile can show it: the winner lands here. Read only. */
+  const italy = italianChanges(c);
+  const incompleteItaly = c.historicalItalianPyramid === 1 && !italy;
+  const incompleteFrance = incompleteFrenchFinish(c);
+  const leavesItaly = !summerMove && italy?.survival?.out.includes(c.clubName);
+  const needsJob = leavesItaly || needsEnglishJob(c);
+  const france = c.historicalFrenchPlayoffs && c.frenchPlayoffs && frenchDivision(c, careerLeagueOf(c).id);
   const watchedFinal = (() => {
     try {
       const r = c.uclGroup ? null : evalWorldUcl(c);
@@ -83,12 +102,33 @@ export default function ClubManagerSeasonSummary({ sm, c, g }: {
   const takeRef = useRef<HTMLButtonElement>(null);
   const cardRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const backTo = useRef<string | null>(null);
+  // A move out of Serie B is compulsory. The main action can take the
+  // manager to the offers, but never picks a job or advances the save.
+  const browseJobs = leavesItaly && sm.offers.length > 0;
+  const showJobs = () => {
+    const button = askingOffer ? takeRef.current : cardRefs.current[sm.offers[0].club];
+    if (!button) return;
+    setBackedIn(sm.season);
+    button.focus({ preventScroll: true });
+    button.scrollIntoView?.({ block: 'center', behavior: 'instant' });
+  };
   /* Review fix: the list Back returns to is the one already on screen, so it does not rise in again (the
      cards would sit invisible for most of a second with focus on one of them). Keyed on the season. */
   const [backedIn, setBackedIn] = useState<number | null>(null);
   useEffect(() => {
-    if (askingOffer) { takeRef.current?.focus({ preventScroll: true }); return; }
-    if (backTo.current) { cardRefs.current[backTo.current]?.focus({ preventScroll: true }); backTo.current = null; }
+    const button = askingOffer ? takeRef.current : backTo.current ? cardRefs.current[backTo.current] : null;
+    backTo.current = null;
+    if (!button) return;
+    button.focus({ preventScroll: true });
+    // The confirmation can be much taller than the offer it replaced.
+    // Keep the decision and its context together, even above the mobile footer.
+    const { top, bottom } = button.getBoundingClientRect();
+    const height = window.visualViewport?.height ?? window.innerHeight;
+    if (top < 64 || bottom > height - 76) {
+      const panel = button.closest('[data-cm-offer-confirm]');
+      const target = panel && panel.getBoundingClientRect().height <= height - 140 ? panel : button;
+      target.scrollIntoView?.({ block: 'center', behavior: 'instant' });
+    }
   }, [askingOffer]);
   /* Round 1597: the summer contracts checkpoint. The men are fixed when the review opens, so a man renewed here
      keeps his row and the page does not jump; reset if the review is ever handed another season. Not asked when
@@ -100,6 +140,7 @@ export default function ClubManagerSeasonSummary({ sm, c, g }: {
   const openDeals = dealAnswers(c, deals.ids, deals.letGo).filter(r => r.answer === 'open').length;
   const qualifier = g.playNextNationalQualifier ? nationalQualifierView(c) : null;
   const needsQualifier = !!(qualifier?.played.length && qualifier.next);
+  const [legNotice, setLegNotice] = useState('');
   const [qualifierNotice, setQualifierNotice] = useState('');
   const finals = g.playNextNationalFinal ? nationalFinalsView(c) : null;
   const needsFinal = !!(finals?.played.length && finals.next);
@@ -115,7 +156,7 @@ export default function ClubManagerSeasonSummary({ sm, c, g }: {
           outcomeEmoji={sm.trophies.length > 0 ? '🏆' : sm.position <= 4 ? '🥈' : sm.verdictGrade === 'F' ? '😬' : '⚽'}
           headline={`Board verdict: ${sm.verdictGrade}`}
           statLine={`${sm.wins}W ${sm.draws}D ${sm.losses}L · GF ${sm.gf} GA ${sm.ga}`}
-          funFact={sm.verdict}
+          funFact={belowLine ? `You finished #${sm.position}. The board wanted a top ${safetyLine} finish.` : sm.verdict}
           statRow={[
             { label: 'Finish', value: `#${sm.position}` },
             { label: 'Points', value: sm.points },
@@ -127,14 +168,30 @@ export default function ClubManagerSeasonSummary({ sm, c, g }: {
             gameName: 'Club Manager',
             gamePath: '/club-manager',
           }}
-          onPlayAgain={() => g.nextSeason()}
-          playAgainDisabled={openDeals > 0 || needsQualifier || needsFinal}
-          playAgainLabel={openDeals > 0 ? `Answer ${openDeals} deal${openDeals === 1 ? '' : 's'} first`
+          onPlayAgain={browseJobs ? showJobs : () => g.nextSeason()}
+          playAgainDisabled={!browseJobs && (openDeals > 0 || needsQualifier || needsFinal || incompleteItaly || incompleteFrance || needsJob)}
+          playAgainLabel={browseJobs ? (askingOffer ? 'Review job offer' : 'View job offers') : needsJob ? 'Choose your next club below'
+            : incompleteItaly ? 'Check the Italian results first' : incompleteFrance ? 'Check the French results first' : openDeals > 0 ? `Answer ${openDeals} deal${openDeals === 1 ? '' : 's'} first`
             : needsQualifier ? 'Finish national qualifying first'
               : needsFinal ? 'Finish the national finals first'
                 : summerMove ? `Start Season ${sm.season + 1} at ${summerMove.club}` : `Continue to Season ${sm.season + 1}`}
           playNext={
             <div className="space-y-3">
+              {incompleteItaly && <p role="alert" className="rounded-xl border border-destructive p-3 text-sm">
+                The Italian scores don’t match the final tables. We’ve kept your season intact. Try an earlier save or report this with your club and season.
+              </p>}
+              {italy && <section aria-label="Italian promotion and relegation" className="space-y-2 rounded-xl border border-border bg-card p-3 text-left text-sm">
+                <h3 className="font-bold">Italy next season</h3>
+                <p><span className="font-semibold text-primary">Up to Serie A</span> · {italy.up.join(', ')}</p>
+                <p><span className="font-semibold text-foreground">Down to Serie B</span> · {italy.down.join(', ')}</p>
+                {italy.survival && italy.promotedToB && <SerieBSurvivalReview result={italy.survival} promoted={italy.promotedToB} club={c.clubName} prima={italy.prima} lega={italy.lega} />}
+                <SerieBField career={c} next={italy} />
+                {italy.playoffs && <SerieBPlayoffReview result={italy.playoffs} club={c.clubName} admitted={italy.up.includes(italy.playoffs.promoted)} />}
+              </section>}
+              {france && !incompleteFrance && <FrenchPromotionRace career={c} division={france} />}
+              {incompleteFrance && <p role="alert" className="rounded-xl border border-destructive p-3 text-sm">
+                The French scores don’t match the final tables. We’ve kept this season intact. Try an earlier save or report the issue with your club and season.
+              </p>}
               {qualifier && <details data-cm-national-qualifiers open={qualifier.played.length > 0 || undefined}
                 className="rounded-xl border border-border bg-card px-3 text-left text-xs">
                 <summary className="min-h-11 cursor-pointer py-3 font-bold">{qualifier.year} {qualifier.tournament} qualifying</summary>
@@ -196,9 +253,14 @@ export default function ClubManagerSeasonSummary({ sm, c, g }: {
                   <div className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1">🧳 Agreed during the season</div>
                   <p className="text-sm font-bold text-foreground">You take over at {summerMove.club} for Season {sm.season + 1}.</p>
                   <p className="text-[10px] text-muted-foreground mt-0.5">{summerMove.blurb}</p>
+                  <TransferPaymentOrder career={c} buyer={summerMove.club} when="summer" />
                 </div>
               )}
-              {!summerMove && <div className="text-left"><SummerBudgetForecast key={sm.season} career={c} /></div>}
+              {needsJob && <p role="status" className="rounded-xl border border-border p-3 text-left text-sm">
+                {leavesItaly ? 'Serie B is the lowest league you can manage in Italy. Pick a new job below to keep your career going.'
+                  : c.clubName + ' dropped into the sixth tier. This career goes down to the National League. Pick a job below to keep going.'}
+              </p>}
+              {!summerMove && !needsJob && <div className="text-left"><SummerBudgetForecast key={sm.season} career={c} /></div>}
               {!summerMove && sm.offers.length > 0 && (
                 <div data-cm-offers className="text-left bg-surface-2 border border-border/60 rounded-xl p-3">
                   <div className="text-[10px] text-muted-foreground uppercase tracking-wider mb-2">📞 Job offers on the table</div>
@@ -206,12 +268,18 @@ export default function ClubManagerSeasonSummary({ sm, c, g }: {
                     <div data-cm-offer-confirm role="group" aria-labelledby="cm-offer-question">
                       <p id="cm-offer-question" className="text-sm font-bold text-primary">Take the {askingOffer.club} job?</p>
                       <p className="text-xs text-muted-foreground mt-1">{askingOffer.blurb}</p>
-                      <p className="text-xs text-foreground mt-1.5">Your players and the money you did not spend stay at {c.clubName}. You start Season {sm.season + 1} with theirs.</p>
+                      <p className="text-xs text-foreground mt-1.5">
+                        {c.customClub?.foundingItalianLeague
+                          ? <>{c.customClub.replacedClub} will take {c.clubName}’s place when you leave. </>
+                          : <>Your players and unspent money stay at {c.clubName}. </>}
+                        You’ll start Season {sm.season + 1} with {askingOffer.club}’s squad and budget.
+                      </p>
+                      <TransferPaymentOrder career={c} buyer={askingOffer.club} when="summer" />
                       <div className="flex gap-2 mt-2.5">
                         <button
                           ref={takeRef}
                           data-cm-offer-take
-                          disabled={needsQualifier || needsFinal}
+                          disabled={needsQualifier || needsFinal || incompleteItaly || incompleteFrance}
                           onClick={() => g.nextSeason(askingOffer.club)}
                           className="min-h-[44px] flex-1 rounded-lg bg-primary px-3 text-sm font-bold text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50"
                         >
@@ -280,11 +348,19 @@ export default function ClubManagerSeasonSummary({ sm, c, g }: {
                 <span>Champions League: <span className="font-bold">{watchedFinal.winner}</span> beat {watchedFinal.runnerUp} in the final.</span>
               </p>
             )}
+            {belowLine && (
+              <p data-cm-unlinked-division className="rounded-lg border border-border bg-card p-3 text-left text-sm text-foreground">
+                You finished in the drop zone. Serie B isn’t in this save, so {sm.club} will stay in Serie A.
+              </p>
+            )}
             {sm.fate && (
               <p data-cm-fate={sm.fate} className="cm-tick-in text-sm text-foreground flex items-start gap-2" style={tickIn()}>
                 <span className="shrink-0">{sm.fate === 'up' ? '⬆️' : sm.fate === 'down' ? '⬇️' : '🛟'}</span>
                 <span className="font-bold">{FATE_LINE[sm.fate]}</span>
               </p>
+            )}
+            {c.spanishPlayoffs?.season === sm.season && c.spanishPlayoffs.seeds.includes(c.clubName) && (
+              <SegundaPlayoffCard field={c.spanishPlayoffs} club={c.clubName} />
             )}
             {sm.trophies.map(t => {
               /* The glow starts 0.35s after this line's own beat, once the
@@ -370,6 +446,7 @@ export default function ClubManagerSeasonSummary({ sm, c, g }: {
             {!!sm.ballonDorShortlist?.length && (
               <BallonDorShortlist rows={sm.ballonDorShortlist} />
             )}
+            {sm.worldCoachAward && <WorldCoachHonour award={sm.worldCoachAward} />}
             {sm.leagueCoachAward && <LeagueCoachHonour award={sm.leagueCoachAward} />}
             {sm.clubSeasonAward && <ClubSeasonHonour award={sm.clubSeasonAward} />}
             {awards && <LeagueKeeperShortlist awards={awards} />}
@@ -383,6 +460,7 @@ export default function ClubManagerSeasonSummary({ sm, c, g }: {
             <CupScorerHonour award={sm.uelScorerAward} myClub={sm.uelScorerClub ?? c.clubName} competition="Europa League" scope="uel" />
             {sm.domesticScorerAward && <CupScorerHonour award={sm.domesticScorerAward.winners} myClub={c.clubName}
               competition={sm.domesticScorerAward.competition} scope="cup" />}
+            <GlobalCupsCard career={c} review />
             {c.clubWorldCup2025 && worldYear(c) === 2024 && (
               <details className="rounded-xl border border-border px-2">
                 <summary className="min-h-11 cursor-pointer py-3 text-xs font-semibold">2025 Club World Cup: {c.clubWorldCup2025.result}</summary>
@@ -391,7 +469,7 @@ export default function ClubManagerSeasonSummary({ sm, c, g }: {
             )}
             {sm.qualifiedUcl && (
               <p className="cm-tick-in text-sm text-foreground flex items-start gap-2" style={tickIn()}>
-                <span className="shrink-0">⭐</span>Qualified for next season's Champions League
+                <span className="shrink-0">⭐</span>Qualified for next season's Champions League{sm.europaEntry ? ' via the Europa League holder spot' : ''}
               </p>
             )}
             {/* Round 633: the season score shows its working. It used to be
@@ -436,6 +514,16 @@ export default function ClubManagerSeasonSummary({ sm, c, g }: {
               </div>
             )}
           </div>
+          {sm.qualifyingPath && <div className="mt-3">
+            <LeaguePathCard path={sm.qualifyingPath} onPlay={g.commitEuropeanQualifier ? call => {
+              const saved = g.commitEuropeanQualifier?.(c, sm.qualifyingPath!.calls.length, call);
+              setLegNotice(saved ? '' : 'Couldn’t save that leg. Check your save slot and try again.');
+            } : undefined} />
+            {legNotice && <p role="alert" className="mt-1 text-xs">{legNotice}</p>}
+          </div>}
+          {g.commitFriendly && (
+            <div className="mt-3"><PreseasonFriendlies career={c} onAction={g.commitFriendly} /></div>
+          )}
           {/* Round 1513 review: the save points, before the summer runs. */}
           {g.pointsSlot && <div className="mt-3"><SavePointsDoor career={c} pointsSlot={g.pointsSlot} /></div>}
           {/* Round 1597: the summer contracts checkpoint, the last thing before Continue. */}
@@ -443,7 +531,7 @@ export default function ClubManagerSeasonSummary({ sm, c, g }: {
             c={c}
             ids={deals.ids}
             letGo={deals.letGo}
-            onRenew={id => g.renew?.(id)}
+            onRenew={(id, years) => years === undefined ? g.renew?.(id) : g.renew?.(id, years)}
             onLetGo={id => setDeals(d => ({ ...d, letGo: new Set([...d.letGo, id]) }))}
             onLetRestGo={() => setDeals(d => ({ ...d, letGo: new Set([...d.letGo, ...dealAnswers(c, d.ids, d.letGo).filter(r => r.answer === 'open').map(r => r.id)]) }))}
           />
@@ -451,99 +539,4 @@ export default function ClubManagerSeasonSummary({ sm, c, g }: {
   );
 }
 
-export function SackedCareerSummary({ c, g }: {
-  c: CareerState;
-  g: Pick<ReturnType<typeof useClubManager>, 'startNew' | 'takeJob' | 'waitAWeek'> & Partial<Pick<ReturnType<typeof useClubManager>, 'pointsSlot'>>;
-}) {
-  return (
-<ResultScreen
-          won={false}
-          outcomeEmoji="🚪"
-          headline="You've been sacked"
-          statLine={`The ${c.clubName} board ran out of patience in Season ${c.season}.`}
-          statRow={[
-            { label: 'Seasons', value: c.season },
-            { label: 'Win %', value: `${c.careerStats.played ? Math.round((c.careerStats.wins / c.careerStats.played) * 100) : 0}%` },
-            { label: 'Trophies', value: c.trophies.length },
-          ]}
-          emojiGrid={`🚪 Sacked in S${c.season} · ${c.careerStats.wins}W ${c.careerStats.draws}D ${c.careerStats.losses}L · 🏆×${c.trophies.length}`}
-          share={{
-            score: `Sacked after ${c.season} season${c.season > 1 ? 's' : ''} (${c.trophies.length} trophies)`,
-            gameName: 'Club Manager',
-            gamePath: '/club-manager',
-          }}
-          onPlayAgain={g.startNew}
-          playAgainLabel="Start New Career"
-        >
-          {/* Round 201: the wilderness. A sacking used to end the save here,
-              which is the one moment in a manager's life that should not end
-              anything. Your record follows you and decides who calls. */}
-          <div data-wilderness className="cm-rise text-left rounded-xl border border-border bg-card p-3 mb-3" style={{ animationDelay: '0.35s' }}>
-            <div className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1">🧳 Out of work</div>
-            <p className="text-xs text-foreground">
-              {(c.wilderness?.weeksOut ?? 0) === 0
-                ? 'You are between jobs. Clubs will call, but the longer you sit out the quieter the phone gets.'
-                : `${c.wilderness?.weeksOut} week${c.wilderness?.weeksOut === 1 ? '' : 's'} without a club. ${(c.wilderness?.offers.length ?? 0) > 0 ? 'The phone has rung.' : 'Nobody has called yet.'}`}
-            </p>
-            <div className="mt-2 space-y-1.5">
-              {/* Round 530: the offers rise in one after another. Round 530
-                  review: keyed on the CLUB, not on the week. Keyed on the week,
-                  every "wait a week" remounted the lot and re-ran the rise on
-                  offers that had been on the table for weeks (wildernessWeek
-                  carries them forward and adds at most one new call, and only
-                  in about half of the weeks), so a phone that had not rung read
-                  as though it had. On the club, a new call rises and the rest
-                  hold their final frame. Clubs cannot repeat: wildernessWeek
-                  adds every offered club to seen and excludes seen. */}
-              {(c.wilderness?.offers ?? []).map((o, i) => (
-                <div
-                  key={o.club}
-                  data-wilderness-offer={o.club}
-                  className="cm-rise rounded-lg border border-border bg-background/40 p-2"
-                  style={{ animationDelay: revealDelay(i) }}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold text-foreground truncate">{o.club}</span>
-                    <span className="text-[9px] text-muted-foreground shrink-0">{o.league}</span>
-                  </div>
-                  <p className="text-[9px] text-muted-foreground mt-0.5 leading-snug">{o.reason}</p>
-                  <p className="text-[9px] text-foreground mt-0.5 leading-snug"><span className="text-muted-foreground">The brief:</span> {o.brief}</p>
-                  <button
-                    onClick={() => g.takeJob(o.club)}
-                    className="mt-1.5 w-full py-1.5 rounded-lg text-[11px] font-bold bg-primary text-primary-foreground hover:opacity-90 transition-opacity"
-                  >
-                    Take the {o.club} job
-                  </button>
-                </div>
-              ))}
-            </div>
-            <button
-              onClick={g.waitAWeek}
-              data-wait-week
-              className="mt-2 w-full py-2 rounded-lg text-xs font-bold bg-secondary text-foreground hover:opacity-90 transition-opacity"
-            >
-              ⏭️ Wait a week for the phone to ring
-            </button>
-            <p className="text-[9px] text-muted-foreground mt-1.5">
-              Trophies and promotions open doors; relegations shut them. Waiting costs you standing, so the job you hold out for may not be there when you finally say yes. Somebody always needs a manager in the end.
-            </p>
-          </div>
-          {/* Round 1513 review: the moment a save point is for, so the way back is right here. */}
-          {g.pointsSlot && <div className="mb-3"><SavePointsDoor career={c} pointsSlot={g.pointsSlot} /></div>}
-          <div className="text-left space-y-1.5 mb-2">
-            <div className="text-[10px] text-muted-foreground uppercase tracking-wider">Career record</div>
-            {c.history.length === 0 && <p className="text-xs text-muted-foreground">Sacked before finishing a single season. Brutal.</p>}
-            {c.history.map(h => (
-              <p key={h.season} className="text-xs text-foreground">
-                S{h.season} · {h.club} · #{h.position} ({h.points} pts){h.fate ? ` · ${FATE_WORD[h.fate]}` : ''}{h.trophies.length ? ` · 🏆 ${h.trophies.map(t => trophyLabel(t, h.leagueId)).join(', ')}` : ''}
-              </p>
-            ))}
-            {c.trophies.length > 0 && (
-              <p className="text-xs text-foreground pt-1">
-                Cabinet: {c.trophies.map(t => `${t.emoji} ${cabinetTrophyLabel(c.history, t)} (S${t.season})`).join(' · ')}
-              </p>
-            )}
-          </div>
-        </ResultScreen>
-  );
-}
+export { SackedCareerSummary } from './SackedCareerSummary';

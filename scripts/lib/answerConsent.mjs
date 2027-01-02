@@ -19,7 +19,8 @@
  *
  * Options: wait (ms to wait for the banner to appear, default 3000), timeout (ms for the press and for the banner
  * to go, default 5000), press (the walk's own way of pressing a locator, for walks that avoid Playwright's
- * scroll-first click), choice ('reject' or 'accept').
+ * scroll-first click), choice ('reject' or 'accept'). A walk that has already
+ * waited for and measured a mandatory banner can pass its locator as visibleBanner.
  *
  * Control: ANSWER_CONSENT_CONTROL=none makes answerConsent do nothing and return 'skipped', which is exactly the
  * state every walk was in while it clicked a label the banner no longer had. A walk run under it must go red (or
@@ -44,8 +45,7 @@ export function consentBanner(page) {
 }
 
 /** The banner's button for one choice, matched by exact label, new label first. Null when the banner has none. */
-export async function consentButton(page, choice = 'reject') {
-  const banner = consentBanner(page);
+export async function consentButton(page, choice = 'reject', banner = consentBanner(page)) {
   for (const label of choice === 'accept' ? ACCEPT_LABELS : REJECT_LABELS) {
     const button = banner.getByRole('button', { name: label, exact: true });
     if (await button.count()) return button.first();
@@ -53,12 +53,17 @@ export async function consentButton(page, choice = 'reject') {
   return null;
 }
 
-export async function answerConsent(page, { wait = 3000, timeout = 5000, press, choice = 'reject' } = {}) {
+export async function answerConsent(page, { wait = 3000, timeout = 5000, press, choice = 'reject', visibleBanner } = {}) {
   if (consentControlOn()) return 'skipped';
-  const banner = consentBanner(page);
-  const shown = await banner.waitFor({ state: 'visible', timeout: wait }).then(() => true, () => false);
-  if (!shown) return 'absent';
-  const button = await consentButton(page, choice);
+  const banner = visibleBanner ?? consentBanner(page);
+  // Never mistake a delayed second visibility probe for an absent banner
+  // after the caller has already required it. Still require the real answer,
+  // the dismissal and the removal of the dialog clamp.
+  if (!visibleBanner) {
+    const shown = await banner.waitFor({ state: 'visible', timeout: wait }).then(() => true, () => false);
+    if (!shown) return 'absent';
+  }
+  const button = await consentButton(page, choice, banner);
   if (!button) {
     const labels = (choice === 'accept' ? ACCEPT_LABELS : REJECT_LABELS).join('" or "');
     throw new Error(`answerConsent: the Cookie choices banner is up but has no "${labels}" button`);

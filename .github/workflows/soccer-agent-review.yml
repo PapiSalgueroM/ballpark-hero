@@ -2,6 +2,11 @@ name: Soccer Agent Review
 on:
   pull_request:
     paths:
+      - scripts/lib/closeCareerContext.mjs
+      - scripts/lib/prepareCareerActivity.mjs
+      - scripts/qa/compareSoccerHistory.mjs
+      - scripts/qa/soccerSeasonReference.mjs
+      - scripts/qa/soccerSeasonRecords.mjs
       - .github/workflows/soccer-agent-review.yml
       - src/lib/soccerAgentReview*
       - src/lib/soccerCareerEngine.ts
@@ -23,7 +28,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    # Playwright Chromium dependencies use the supported Noble package set.
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     defaults:
       run:
@@ -61,7 +67,7 @@ jobs:
       - name: Actual app types and production build
         id: build
         run: |
-          node_modules/.bin/tsc --noEmit -p tsconfig.app.json 2>&1 | tee soccer-agent-review-artifacts/types.log
+          node --max-old-space-size=6144 node_modules/typescript/bin/tsc --noEmit -p tsconfig.app.json 2>&1 | tee soccer-agent-review-artifacts/types.log
           npm run build 2>&1 | tee soccer-agent-review-artifacts/build.log
       - name: Actual focused helper page and UI tests
         if: ${{ !cancelled() }}
@@ -72,8 +78,15 @@ jobs:
         id: outcomes
         if: ${{ !cancelled() }}
         run: |
-          NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/simSoccerAgentReview.mjs 2>&1 | tee soccer-agent-review-artifacts/outcomes.log
-          node scripts/qa/checkSoccerAgentReview.mjs outcomes
+          # Run the original pair and compare both save formats against the same release.
+          failed=0
+          NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/qa/compareSoccerHistory.mjs AgentReview --retain 2>&1 | tee soccer-agent-review-artifacts/history.log || failed=1
+          export SOCCER_SEASON_PROOF=integrated
+          SOCCER_PRE_RECORDS=1 NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/simSoccerAgentReview.mjs 2>&1 | tee soccer-agent-review-artifacts/before-records.log || failed=1
+          SOCCER_PRE_RECORDS=1 node scripts/qa/checkSoccerAgentReview.mjs outcomes || failed=1
+          NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/simSoccerAgentReview.mjs 2>&1 | tee soccer-agent-review-artifacts/outcomes.log || failed=1
+          node scripts/qa/checkSoccerAgentReview.mjs outcomes || failed=1
+          exit "$failed"
       - name: Actual captured page and component guard faults
         if: ${{ !cancelled() }}
         run: |

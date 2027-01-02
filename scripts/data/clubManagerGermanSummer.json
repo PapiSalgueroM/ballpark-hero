@@ -1,0 +1,240 @@
+{
+  "asOf": "2026-12-22",
+  "table": "public.player_market_values",
+  "years": [2006, 2011, 2016, 2021],
+  "clubs": [
+    {
+      "year": 2006,
+      "club": "Alemannia Aachen",
+      "sourceClub": "Alemannia Aachen",
+      "route": "direct",
+      "dfb": "https://datencenter.dfb.de/datencenter/bundesliga/2006-2007/mannschaft/alemannia-aachen",
+      "kicker": "https://www.kicker.de/alemannia-aachen/kader/bundesliga/2006-07",
+      "records": [
+        {"name":"Cristian Fiél","position":"Central Midfield","age":25,"usd":1000000,"dfb":1980,"kicker":1980,"appearances":30},
+        {"name":"Erwin Koen","position":"Left Winger","age":27,"usd":1000000,"dfb":1978,"kicker":1978,"appearances":1,"through":"2006-08-31"},
+        {"name":"Jan Schlaudraff","position":"Second Striker","age":22,"usd":4000000,"dfb":1983,"kicker":1983,"appearances":28},
+        {"name":"Kristian Nicht","position":"Goalkeeper","age":23,"usd":1000000,"dfb":1982,"kicker":1982,"appearances":18},
+        {"name":"Laurențiu Reghecampf","position":"Right Midfield","age":30,"usd":1000000,"dfb":1975,"kicker":1975,"appearances":32,"registeredAs":"Laurentiu Reghecampf"},
+        {"name":"Marcel Heller","position":"Right Midfield","age":19,"usd":1000000},
+        {"name":"Mirko Casper","position":"Right-Back","age":23,"usd":1000000,"dfb":1982,"kicker":1982,"appearances":7},
+        {"name":"Reiner Plaßhenrich","position":"Defensive Midfield","age":29,"usd":2000000,"dfb":1976,"kicker":1976,"appearances":18},
+        {"name":"Sascha Dum","position":"Left Midfield","age":19,"usd":1000000,"dfb":1986,"kicker":1986,"appearances":22,"owner":"Bayer Leverkusen"},
+        {"name":"Sascha Rösler","position":"Second Striker","age":28,"usd":2000000,"dfb":1977,"kicker":1977,"appearances":30},
+        {"name":"Sérgio da Silva Pinto","position":"Central Midfield","age":25,"usd":2000000,"dfb":1980,"kicker":1980,"appearances":29}
+      ]
+    },
+    {
+      "year": 2006,
+      "club": "Energie Cottbus",
+      "sourceClub": "FC Energie Cottbus",
+      "route": "direct",
+      "dfb": "https://datencenter.dfb.de/datencenter/bundesliga/2006-2007/mannschaft/energie-cottbus",
+      "kicker": "https://www.kicker.de/energie-cottbus/kader/bundesliga/2006-07",
+      "records": [
+        {"name":"Daniel Gunkel","position":"Defensive Midfield","age":25,"usd":1000000,"dfb":1980,"kicker":1980,"appearances":27},
+        {"name":"Daniel Ziebig","position":"Left-Back","age":22,"usd":1000000,"dfb":1983,"kicker":1983,"appearances":24},
+        {"name":"Igor Mitreski","position":"Centre-Back","age":26,"usd":2000000,"dfb":1979,"kicker":1979,"appearances":27},
+        {"name":"Kevin McKenna","position":"Centre-Back","age":25,"usd":2000000,"dfb":1980,"kicker":1980,"appearances":29},
+        {"name":"Markus Dworrak","position":"Left Winger","age":27,"usd":1000000,"dfb":1978,"through":"2006-08-30"},
+        {"name":"Sebastian Schuppan","position":"Left-Back","age":19,"usd":1000000,"dfb":1986},
+        {"name":"Sidney","position":"Left-Back","age":26,"usd":1000000,"dfb":1979,"kicker":1979,"appearances":1},
+        {"name":"Tomasz Bandrowski","position":"Central Midfield","age":21,"usd":1000000,"dfb":1984,"kicker":1984,"appearances":12},
+        {"name":"Vlad Munteanu","position":"Left Midfield","age":24,"usd":1000000,"dfb":1981,"kicker":1981,"appearances":33},
+        {"name":"Vragel da Silva","position":"Right-Back","age":31,"usd":1000000,"dfb":1974,"kicker":1974,"appearances":25},
+        {"name":"Zoltán Szélesi","position":"Right-Back","age":24,"usd":1000000,"dfb":1981,"kicker":1981,"appearances":22}
+      ]
+    },
+    {
+      "year": 2006,
+      "club": "Bochum",
+      "sourceClub": "VfL Bochum",
+      "route": "direct",
+      "dfb": "https://datencenter.dfb.de/datencenter/bundesliga/2006-2007/mannschaft/vfl-bochum",
+      "kicker": "https://www.kicker.de/vfl-bochum/kader/bundesliga/2006-07",
+      "records": [
+        {"name":"China","position":"Right-Back","age":25,"usd":1000000},
+        {"name":"Daniel Imhof","position":"Defensive Midfield","age":28,"usd":1000000,"dfb":1977,"kicker":1977,"appearances":7},
+        {"name":"David Pallas","position":"Right-Back","age":25,"usd":1000000,"dfb":1980,"kicker":1980,"appearances":8},
+        {"name":"Filip Trojan","position":"Left Midfield","age":22,"usd":1000000,"dfb":1983,"kicker":1983,"appearances":26},
+        {"name":"Marcel Maltritz","position":"Centre-Back","age":27,"usd":2000000,"dfb":1978,"kicker":1978,"appearances":31},
+        {"name":"Pavel Drsek","position":"Centre-Back","age":29,"usd":2000000,"dfb":1976,"kicker":1976,"appearances":27},
+        {"name":"Peter Skov-Jensen","position":"Goalkeeper","age":34,"usd":1000000,"dfb":1971,"kicker":1971,"appearances":12},
+        {"name":"Philipp Bönig","position":"Left-Back","age":25,"usd":1000000,"dfb":1980,"kicker":1980,"appearances":30},
+        {"name":"Tomasz Zdebel","position":"Defensive Midfield","age":32,"usd":2000000,"dfb":1973,"kicker":1973,"appearances":32,"registeredAs":"Thomas Zdebel"},
+        {"name":"Zvjezdan Misimovic","position":"Attacking Midfield","age":23,"usd":3000000,"dfb":1982,"kicker":1982,"appearances":30,"registeredAs":"Zvjezdan Misimović"}
+      ]
+    },
+    {
+      "year": 2011,
+      "club": "Augsburg",
+      "sourceClub": "FC Augsburg",
+      "route": "direct",
+      "dfb": "https://datencenter.dfb.de/datencenter/bundesliga/2011-2012/mannschaft/fc-augsburg",
+      "kicker": "https://www.kicker.de/fc-augsburg/kader/bundesliga/2011-12",
+      "records": [
+        {"name":"Akaki Gogia","position":"Left Winger","age":18,"usd":1000000,"dfb":1992,"kicker":1992,"appearances":12},
+        {"name":"Axel Bellinghausen","position":"Left Midfield","age":27,"usd":2000000,"dfb":1983,"kicker":1983,"appearances":25},
+        {"name":"Dominik Reinhardt","position":"Right-Back","age":26,"usd":1000000,"dfb":1984,"kicker":1984,"appearances":16},
+        {"name":"Gibril Sankoh","position":"Centre-Back","age":27,"usd":2000000,"dfb":1983,"kicker":1983,"appearances":20},
+        {"name":"Hajime Hosogai","position":"Defensive Midfield","age":24,"usd":2000000,"dfb":1986,"kicker":1986,"appearances":32},
+        {"name":"Ibrahima Traoré","position":"Left Winger","age":22,"usd":2000000},
+        {"name":"Kees Kwakman","position":"Left Midfield","age":27,"usd":2000000},
+        {"name":"Marcel de Jong","position":"Left-Back","age":24,"usd":2000000,"dfb":1986,"kicker":1986,"appearances":12},
+        {"name":"Marcel Ndjeng","position":"Right Midfield","age":28,"usd":1000000,"dfb":1982,"kicker":1982,"appearances":19},
+        {"name":"Moritz Leitner","position":"Central Midfield","age":18,"usd":2000000},
+        {"name":"Paul Verhaegh","position":"Right-Back","age":27,"usd":2000000,"dfb":1983,"kicker":1983,"appearances":26},
+        {"name":"Simon Jentzsch","position":"Goalkeeper","age":34,"usd":1000000,"dfb":1976,"kicker":1976,"appearances":28},
+        {"name":"Sören Bertram","position":"Right Winger","age":19,"usd":1000000},
+        {"name":"Tobias Werner","position":"Left Winger","age":25,"usd":1000000,"dfb":1985,"kicker":1985,"appearances":22}
+      ]
+    },
+    {
+      "year": 2011,
+      "club": "Hertha BSC",
+      "sourceClub": "Hertha BSC",
+      "route": "direct",
+      "dfb": "https://datencenter.dfb.de/datencenter/bundesliga/2011-2012/mannschaft/hertha-bsc",
+      "kicker": "https://www.kicker.de/hertha-bsc/kader/bundesliga/2011-12",
+      "records": [
+        {"name":"Adrián Ramos","position":"Centre-Forward","age":24,"usd":5000000,"dfb":1986,"kicker":1986,"appearances":31},
+        {"name":"Christian Lell","position":"Right-Back","age":26,"usd":2000000,"dfb":1984,"kicker":1984,"appearances":28},
+        {"name":"Fabian Lustenberger","position":"Centre-Back","age":22,"usd":3000000,"dfb":1988,"kicker":1988,"appearances":12},
+        {"name":"Levan Kobiashvili","position":"Left-Back","age":33,"usd":1000000,"dfb":1977,"kicker":1977,"appearances":31,"registeredAs":"Lewan Kobiaschwili"},
+        {"name":"Nico Schulz","position":"Left-Back","age":17,"usd":1000000,"dfb":1993},
+        {"name":"Patrick Breitkreuz","position":"Second Striker","age":18,"usd":1000000},
+        {"name":"Patrick Ebert","position":"Right Winger","age":23,"usd":3000000,"dfb":1987,"kicker":1987,"appearances":26},
+        {"name":"Peter Niemeyer","position":"Defensive Midfield","age":27,"usd":2000000,"dfb":1983,"kicker":1983,"appearances":31},
+        {"name":"Pierre-Michel Lasogga","position":"Centre-Forward","age":19,"usd":3000000,"dfb":1991,"kicker":1991,"appearances":32},
+        {"name":"Raffael","position":"Second Striker","age":25,"usd":6000000,"dfb":1985,"kicker":1985,"appearances":31},
+        {"name":"Roman Hubnik","position":"Centre-Back","age":26,"usd":4000000,"dfb":1984,"kicker":1984,"appearances":27,"registeredAs":"Roman Hubník"},
+        {"name":"Ronny","position":"Attacking Midfield","age":24,"usd":1000000,"dfb":1986,"kicker":1986,"appearances":10}
+      ]
+    },
+    {
+      "year": 2011,
+      "club": "Bochum",
+      "sourceClub": "VfL Bochum",
+      "route": "playoff",
+      "dfb": "https://datencenter.dfb.de/datencenter/2-bundesliga/2011-2012/mannschaft/vfl-bochum",
+      "kicker": "https://www.kicker.de/vfl-bochum/kader/2-bundesliga/2011-12",
+      "records": [
+        {"name":"Andreas Luthe","position":"Goalkeeper","age":23,"usd":2000000,"dfb":1987,"kicker":1987,"appearances":33},
+        {"name":"Anthar Yahia","position":"Centre-Back","age":28,"usd":3000000,"dfb":1982,"through":"2011-07-16"},
+        {"name":"Björn Kopplin","position":"Right-Back","age":21,"usd":1000000,"dfb":1989,"kicker":1989,"appearances":26},
+        {"name":"Christoph Dabrowski","position":"Defensive Midfield","age":32,"usd":1000000,"dfb":1978,"kicker":1978,"appearances":30},
+        {"name":"Mimoun Azaouagh","position":"Attacking Midfield","age":28,"usd":1000000,"dfb":1982,"kicker":1982,"appearances":11},
+        {"name":"Paul Freier","position":"Right Midfield","age":31,"usd":1000000,"dfb":1979,"kicker":1979,"appearances":27},
+        {"name":"Philipp Bönig","position":"Left-Back","age":30,"usd":1000000,"dfb":1980,"kicker":1980,"appearances":5},
+        {"name":"Ümit Korkmaz","position":"Left Winger","age":25,"usd":2000000,"owner":"Eintracht Frankfurt"}
+      ]
+    },
+    {
+      "year": 2016,
+      "club": "RB Leipzig",
+      "sourceClub": "RB Leipzig",
+      "route": "direct",
+      "dfb": "https://datencenter.dfb.de/datencenter/bundesliga/2016-2017/mannschaft/rb-leipzig",
+      "kicker": "https://www.kicker.de/rb-leipzig/kader/bundesliga/2016-17",
+      "fussballdaten": "https://www.fussballdaten.de/vereine/rb-leipzig/2017/kader/",
+      "records": [
+        {"name":"Atınç Nukan","position":"Centre-Back","age":22,"usd":3000000,"dfb":1993,"through":"2016-08-31"},
+        {"name":"Davie Selke","position":"Centre-Forward","age":20,"usd":5000000,"dfb":1995,"kicker":1995,"appearances":21},
+        {"name":"Diego Demme","position":"Defensive Midfield","age":24,"usd":2000000,"dfb":1991,"kicker":1991,"appearances":32},
+        {"name":"Dominik Kaiser","position":"Central Midfield","age":27,"usd":3000000,"dfb":1988,"kicker":1988,"appearances":25},
+        {"name":"Emil Forsberg","position":"Left Winger","age":24,"usd":5000000,"copies":2,"dfb":1991,"kicker":1991,"appearances":30},
+        {"name":"Idrissa Touré","position":"Right Midfield","age":17,"usd":1000000,"copies":2,"dfb":1998},
+        {"name":"Lukas Klostermann","position":"Centre-Back","age":19,"usd":3000000,"dfb":1996,"kicker":1996,"appearances":1},
+        {"name":"Marcel Halstenberg","position":"Centre-Back","age":24,"usd":4000000,"dfb":1991,"kicker":1991,"appearances":30},
+        {"name":"Marcel Sabitzer","position":"Central Midfield","age":21,"usd":5000000,"dfb":1994,"kicker":1994,"appearances":32},
+        {"name":"Massimo Bruno","position":"Attacking Midfield","age":22,"usd":3000000,"dfb":1993,"kicker":1993,"appearances":1,"through":"2016-08-30"},
+        {"name":"Péter Gulácsi","position":"Goalkeeper","age":25,"usd":2000000,"fussballdaten":1990,"kicker":1990,"appearances":33},
+        {"name":"Stefan Ilsanker","position":"Defensive Midfield","age":26,"usd":3000000,"dfb":1989,"kicker":1989,"appearances":33},
+        {"name":"Willi Orbán","position":"Centre-Back","age":23,"usd":3000000,"dfb":1992,"kicker":1992,"appearances":28,"registeredAs":"Willi Orban"},
+        {"name":"Yussuf Poulsen","position":"Centre-Forward","age":21,"usd":5000000,"dfb":1994,"kicker":1994,"appearances":29}
+      ]
+    },
+    {
+      "year": 2016,
+      "club": "Freiburg",
+      "sourceClub": "SC Freiburg",
+      "route": "direct",
+      "dfb": "https://datencenter.dfb.de/datencenter/bundesliga/2016-2017/mannschaft/sc-freiburg",
+      "kicker": "https://www.kicker.de/sc-freiburg/kader/bundesliga/2016-17",
+      "records": [
+        {"name":"Alexander Schwolow","position":"Goalkeeper","age":23,"usd":2000000,"dfb":1992,"kicker":1992,"appearances":34},
+        {"name":"Amir Abrashi","position":"Defensive Midfield","age":25,"usd":3000000,"dfb":1990,"kicker":1990,"appearances":20},
+        {"name":"Christian Günter","position":"Left-Back","age":22,"usd":2000000,"dfb":1993,"kicker":1993,"appearances":31},
+        {"name":"Marc Oliver Kempf","position":"Centre-Back","age":20,"usd":4000000,"dfb":1995,"kicker":1995,"appearances":13},
+        {"name":"Maximilian Philipp","position":"Second Striker","age":21,"usd":4000000,"dfb":1994,"kicker":1994,"appearances":25},
+        {"name":"Mike Frantz","position":"Defensive Midfield","age":29,"usd":2000000,"dfb":1986,"kicker":1986,"appearances":30},
+        {"name":"Nicolas Höfler","position":"Defensive Midfield","age":25,"usd":2000000,"dfb":1990,"kicker":1990,"appearances":28},
+        {"name":"Nils Petersen","position":"Centre-Forward","age":27,"usd":4000000,"dfb":1988,"kicker":1988,"appearances":33},
+        {"name":"Pascal Stenzel","position":"Right-Back","age":19,"usd":1000000,"dfb":1996,"kicker":1996,"appearances":19},
+        {"name":"Vincenzo Grifo","position":"Left Winger","age":22,"usd":4000000,"dfb":1993,"kicker":1993,"appearances":30}
+      ]
+    },
+    {
+      "year": 2016,
+      "club": "Nürnberg",
+      "sourceClub": "1.FC Nuremberg",
+      "route": "playoff",
+      "dfb": "https://datencenter.dfb.de/datencenter/2-bundesliga/2016-2017/mannschaft/1-fc-nuernberg",
+      "kicker": "https://www.kicker.de/1-fc-nuernberg/kader/2-bundesliga/2016-17",
+      "records": [
+        {"name":"Danilo Soares","position":"Left-Back","age":24,"usd":2000000,"copies":2,"owner":"Ingolstadt"},
+        {"name":"Danny Blum","position":"Left Winger","age":24,"usd":1000000},
+        {"name":"Hanno Behrens","position":"Central Midfield","age":25,"usd":2000000,"dfb":1990,"kicker":1990,"appearances":31},
+        {"name":"Laszlo Sepsi","position":"Left-Back","age":28,"usd":1000000,"copies":2,"dfb":1986,"kicker":1987,"appearances":18,"registeredAs":"László Sepsi","conflict":true},
+        {"name":"Niclas Füllkrug","position":"Centre-Forward","age":22,"usd":2000000,"dfb":1993,"through":"2016-07-17"},
+        {"name":"Sebastian Kerk","position":"Attacking Midfield","age":21,"usd":1000000},
+        {"name":"Tim Leibold","position":"Left-Back","age":22,"usd":1000000,"dfb":1993,"kicker":1993,"appearances":10},
+        {"name":"Zoltán Stieber","position":"Attacking Midfield","age":27,"usd":1000000,"owner":"Hamburg"}
+      ]
+    },
+    {
+      "year": 2021,
+      "club": "Holstein Kiel",
+      "sourceClub": "Holstein Kiel",
+      "route": "playoff",
+      "dfb": "https://datencenter.dfb.de/datencenter/2-bundesliga/2021-22/mannschaft/holstein-kiel",
+      "kicker": "https://www.kicker.de/holstein-kiel/kader/2-bundesliga/2021-22",
+      "records": [
+        {"name":"Dominique Ndure","position":"Right Midfield","age":21,"usd":1000000},
+        {"name":"Finn Porath","position":"Right Midfield","age":23,"usd":1000000,"dfb":1997,"kicker":1997,"appearances":27},
+        {"name":"Jannik Dehm","position":"Right-Back","age":24,"usd":1000000}
+      ]
+    },
+    {
+      "year": 2021,
+      "club": "Greuther Fürth",
+      "sourceClub": "SpVgg Greuther Fürth",
+      "route": "direct",
+      "dfb": "https://datencenter.dfb.de/datencenter/bundesliga/2021-22/mannschaft/spvgg-greuther-fuerth",
+      "kicker": "https://www.kicker.de/spvgg-greuther-fuerth/kader/bundesliga/2021-22",
+      "records": [
+        {"name":"Anton Stach","position":"Defensive Midfield","age":22,"usd":4000000,"dfb":1998,"through":"2021-07-30"},
+        {"name":"David Raum","position":"Left-Back","age":22,"usd":13000000},
+        {"name":"Jamie Leweling","position":"Right Winger","age":19,"usd":2000000,"copies":2,"dfb":2001,"kicker":2001,"appearances":33},
+        {"name":"Marco Meyerhöfer","position":"Right-Back","age":25,"usd":3000000,"dfb":1995,"kicker":1995,"appearances":26},
+        {"name":"Paul Seguin","position":"Central Midfield","age":25,"usd":3000000,"dfb":1995,"kicker":1995,"appearances":27}
+      ]
+    },
+    {
+      "year": 2021,
+      "club": "Bochum",
+      "sourceClub": "VfL Bochum",
+      "route": "direct",
+      "dfb": "https://datencenter.dfb.de/datencenter/bundesliga/2021-22/mannschaft/vfl-bochum",
+      "kicker": "https://www.kicker.de/vfl-bochum/kader/bundesliga/2021-22",
+      "records": [
+        {"name":"Armel Bella-Kotchap","position":"Centre-Back","age":19,"usd":8000000,"dfb":2001,"kicker":2001,"appearances":22,"registeredAs":"Armel Bella Kotchap"},
+        {"name":"Danilo Soares","position":"Left-Back","age":29,"usd":2000000,"dfb":1991,"kicker":1991,"appearances":30},
+        {"name":"Gerrit Holtmann","position":"Left Winger","age":25,"usd":3000000,"dfb":1995,"kicker":1995,"appearances":29},
+        {"name":"Konstantinos Stafylidis","position":"Left-Back","age":27,"usd":2000000,"dfb":1993,"kicker":1993,"appearances":24,"owner":"Hoffenheim","registeredAs":"Kostas Stafylidis"},
+        {"name":"Manuel Riemann","position":"Goalkeeper","age":32,"usd":1000000,"dfb":1988,"kicker":1988,"appearances":31},
+        {"name":"Robert Zulj","position":"Second Striker","age":28,"usd":3000000}
+      ]
+    }
+  ]
+}

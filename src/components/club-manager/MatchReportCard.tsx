@@ -5,7 +5,7 @@ import { minuteLabel } from '@/lib/clubManager';
 import { majorInjuryLabel, matchInjuryLabel } from '@/lib/clubManagerInjuries';
 import { shortDate } from '@/lib/calDate';
 import { scorerLine } from '@/lib/clubManagerScorerLine';
-import type { CareerState, MatchWeekReport, MatchStats } from '@/lib/clubManager';
+import type { CareerState, MatchWeekReport, MatchStats, PlayerRatingLine } from '@/lib/clubManager';
 import { MatchGoldenBoot } from '@/components/club-manager/CupScorersCard';
 import { AI_STYLES, instructionsSummary, type TeamInstructions } from '@/lib/clubManagerTactics';
 import { ConfettiBurst, CelebrationStyles, revealDelay } from '@/components/club-manager/Celebration';
@@ -13,8 +13,11 @@ import { MadeUpTag } from '@/components/club-manager/SquadScreen';
 import VictoryMoment from '@/components/game/VictoryMoment';
 import { cardsAndSubsAt, reportLines } from '@/lib/clubManagerMatchCentre';
 import type { CardsAndSubs } from '@/lib/clubManagerMatchCentre';
+import { MatchFormReview } from './MatchFormReview';
+import { OpponentShape } from './OpponentShape';
 import { MatchTimeline } from '@/components/club-manager/MatchTimeline';
 import { ShootoutKicks } from '@/components/club-manager/ShootoutKicks';
+import { MarkingReview } from './MarkingReview';
 import { FlankPlayReview } from '@/components/club-manager/FlankPlayReview';
 import { RehearsedCornerReview } from './RehearsedCornerReview';
 import { DefensiveCornerReview } from './DefensiveCornerReview';
@@ -173,6 +176,25 @@ function MomentumArea({ momentum }: { momentum: number[] }) {
   );
 }
 
+function MatchGrade({ player: p, rival = false }: { player: PlayerRatingLine; rival?: boolean }) {
+  const totals = [p.goals && `${p.goals} ${p.goals === 1 ? 'goal' : 'goals'}`,
+    p.assists && `${p.assists} ${p.assists === 1 ? 'assist' : 'assists'}`].filter(Boolean);
+  return (
+    <div data-cm-match-grade={rival ? 'opponent' : 'mine'} className="flex items-center gap-2 py-1 text-xs">
+      <span className="w-7 shrink-0 text-muted-foreground">{p.pos}</span>
+      <div className="min-w-0 flex-1 break-words">
+        <span className={rival ? 'text-muted-foreground' : 'text-foreground'}>{p.name}</span>
+        {p.gen && <MadeUpTag />}
+        {totals.length > 0 && <div className="text-[11px] text-muted-foreground">{totals.join(' · ')}</div>}
+      </div>
+      <span className={cn('shrink-0 font-bold tabular-nums rounded px-1',
+        p.rating >= 7.5 ? 'text-emerald-400' : p.rating >= 6.3 ? 'text-foreground' : 'text-red-400')}>
+        {p.rating.toFixed(1)}<span className="sr-only"> out of 10</span>
+      </span>
+    </div>
+  );
+}
+
 interface MatchReportCardProps {
   report: MatchWeekReport;
   career?: CareerState;
@@ -230,14 +252,16 @@ export function MatchReportCard({ report, career, clubName, onContinue, noSack =
      since Round 1603 the headline on a deciding second leg is the tie, above). */
   /* Round 782: with the kicks played one by one, the count goes in the line. */
   const penCount = r.shootout ? ` ${r.shootout.mine}-${r.shootout.theirs}` : '';
-  const penLine = r.decidedBy === 'pens'
+  const penLine = r.tie?.reinstatement ? '' : r.decidedBy === 'pens'
     ? ((r.shootoutWon ?? r.won) ? `Through${penCount} on penalties` : `Out${penCount} on penalties`)
     : '';
   /* Round 670: a tie settled in extra time says so, and on a second leg says
      where the tie ended, because the night's word and the tie can differ (a
      second leg lost 1-2 after extra time can still be a tie won 3-2). */
   const aetThrough = r.tie?.through ?? r.won;
-  const aetLine = r.decidedBy !== 'aet' ? ''
+  const aetLine = r.decidedBy !== 'aet' || r.tie?.reinstatement ? ''
+    : r.tie?.byLeaguePosition
+      ? `Level ${r.tie.aggMine}-${r.tie.aggTheirs} after extra time. ${aetThrough ? 'Through' : 'Out'} on league position.`
     : r.tie?.leg === 2
       ? (r.tie.byAwayGoals
         ? `Level ${r.tie.aggMine}-${r.tie.aggTheirs} on aggregate after extra time, ${aetThrough ? 'through' : 'out'} on away goals`
@@ -252,7 +276,8 @@ export function MatchReportCard({ report, career, clubName, onContinue, noSack =
      minutes had no line at all, so a 1-2 defeat that put you through 4-3 read
      as a defeat. Every second leg now says where the tie ended, and both legs
      print the first leg beside the night. */
-  const aggLine = r.tie?.leg === 2 && r.decidedBy === 'regular'
+  const aggLine = r.tie?.reinstatement ? 'The EFL put Middlesbrough back in the final in place of Southampton.'
+    : r.tie?.leg === 2 && r.decidedBy === 'regular'
     ? (r.tie.byAwayGoals
       ? `Level ${r.tie.aggMine}-${r.tie.aggTheirs} on aggregate, ${r.tie.through ? 'through' : 'out'} on away goals`
       : `${r.tie.through ? 'Through' : 'Out'} ${r.tie.aggMine}-${r.tie.aggTheirs} on aggregate`)
@@ -537,6 +562,7 @@ export function MatchReportCard({ report, career, clubName, onContinue, noSack =
               {statsHeadSecond}
             </div>
             <StatsBlock stats={detail.stats} counts={detailCounts} mineFirst={mineFirst} />
+            {detail.play && <MarkingReview play={detail.play} />}
             {detail.play && <FlankPlayReview play={detail.play} opponent={opponent} />}
             {detail.cornerRoutine && <RehearsedCornerReview routine={detail.cornerRoutine} play={detail.play ?? []} />}
             {detail.defensiveCornerUsed === true && <DefensiveCornerReview play={detail.play ?? []} />}
@@ -588,6 +614,7 @@ export function MatchReportCard({ report, career, clubName, onContinue, noSack =
           </div>
         )}
 
+        {detail && <OpponentShape club={opponent} sheet={detail} />}
         {/* Round 714: the event timeline, both clubs either side of the clock. */}
         {detail && detail.timeline.length > 0 && (
           <MatchTimeline detail={detail} clubName={clubName} opponent={opponent} mineFirst={mineFirst} />
@@ -616,45 +643,28 @@ export function MatchReportCard({ report, career, clubName, onContinue, noSack =
             ) : null}
             <button
               onClick={() => setShowRatings(v => !v)}
-              className="mt-2 inline-flex items-center gap-1 text-[10px] text-muted-foreground hover:text-primary transition-colors"
+              aria-expanded={showRatings}
+              className="mt-2 inline-flex min-h-11 items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors"
             >
               <ChevronDown className={cn('w-3 h-3 transition-transform', showRatings && 'rotate-180')} />
               {showRatings ? 'Hide player ratings' : 'All player ratings'}
             </button>
             {showRatings && (
               <div className="mt-1.5 space-y-0.5">
+                <p className="mb-2 text-xs text-muted-foreground">
+                  Match ratings are out of 10. They show how each player did in this game.
+                </p>
+                <h4 className="break-words text-xs font-bold">{clubName}</h4>
                 {detail.myRatings.map((p, i) => (
-                  <div key={i} className="flex items-center gap-2 text-[10px]">
-                    <span className="w-7 shrink-0 text-muted-foreground">{p.pos}</span>
-                    <span className="text-foreground truncate">{p.name}</span>
-                    {p.goals > 0 && <span className="shrink-0">{'⚽'.repeat(Math.min(p.goals, 3))}</span>}
-                    {p.assists > 0 && <span className="shrink-0 text-muted-foreground">🅰️{p.assists > 1 ? `x${p.assists}` : ''}</span>}
-                    <span className={cn(
-                      'ml-auto shrink-0 font-bold tabular-nums rounded px-1',
-                      p.rating >= 7.5 ? 'text-emerald-400' : p.rating >= 6.3 ? 'text-foreground' : 'text-red-400',
-                    )}>
-                      {p.rating.toFixed(1)}
-                    </span>
+                  <div key={i} className="space-y-1">
+                    <MatchGrade player={p} />
+                    <MatchFormReview player={p} career={career} />
                   </div>
                 ))}
-                {/* Round 178: the other dressing room's full sheet. */}
                 {detail.oppRatings && detail.oppRatings.length > 0 && (
                   <>
-                    <div className="text-[8px] text-muted-foreground uppercase tracking-wider pt-1.5 truncate">{r.won || r.drawn ? opponent : `${opponent} (they enjoyed it more)`}</div>
-                    {detail.oppRatings.map((p, i) => (
-                      <div key={`o${i}`} className="flex items-center gap-2 text-[10px]">
-                        <span className="w-7 shrink-0 text-muted-foreground">{p.pos}</span>
-                        <span className="text-muted-foreground truncate">{p.name}</span>
-                        {p.gen && <MadeUpTag />}
-                        {p.goals > 0 && <span className="shrink-0">{'⚽'.repeat(Math.min(p.goals, 3))}</span>}
-                        <span className={cn(
-                          'ml-auto shrink-0 font-bold tabular-nums rounded px-1',
-                          p.rating >= 7.5 ? 'text-emerald-300/80' : p.rating >= 6.3 ? 'text-muted-foreground' : 'text-red-400/80',
-                        )}>
-                          {p.rating.toFixed(1)}
-                        </span>
-                      </div>
-                    ))}
+                    <h4 className="break-words text-xs font-bold pt-2">{opponent}</h4>
+                    {detail.oppRatings.map((p, i) => <MatchGrade key={i} player={p} rival />)}
                   </>
                 )}
               </div>

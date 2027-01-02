@@ -1,7 +1,7 @@
 import type { CareerState, SeasonRecord } from './soccerCareerEngine';
 import { readCommunityShield, communityShieldSeasonStats, careerOpeningAnnualStats } from './soccerCareerExtraCups';
 import { cupAssociation, cupFor } from './soccerCareerCup';
-import { clubCupFor } from './soccerCareerContinental';
+import { canEnterEuropeanCup } from './soccerCareerCupEntry';
 import { tournamentForYear } from './soccerInternational';
 
 export type SoccerPressChoice = 'calm' | 'accountable' | 'ambitious' | 'league-title' | 'domestic-cup' | 'champions-league' | 'national-trophy';
@@ -170,7 +170,7 @@ function topicOf(career: CareerState, source: SoccerPressSource): SoccerPressTop
   if (row.injurySevere === true || text(row.injury)) return 'injury';
   if (source.apps < 15) return 'benched';
   if (career.currentClub !== source.club || previous && previous.club !== source.club) return 'move';
-  if (count(row.redCards) && row.redCards > 0 || count(row.suspensionMatches) && row.suspensionMatches > 0) return 'discipline';
+  if ([row.redCards, row.suspensionMatches, row.leagueSuspensions].some(n => count(n) && n > 0)) return 'discipline';
   if (source.apps >= 10 && source.rating !== null && source.rating >= 7.5) return 'strong_form';
   if (count(career.contractYearsLeft) && career.contractYearsLeft <= 1) return 'contract';
   return 'normal';
@@ -213,7 +213,7 @@ export function pressRoomView(career: CareerState): PressRoomView {
   const nextYear = (career.seasons.at(-1)?.year ?? 0) + 1;
   const domesticCup = text(career.currentClubCountry) && text(career.currentLeague)
     && cupFor(cupAssociation(career.currentClubCountry, career.currentLeague, nextYear), nextYear).kind === 'NAMED';
-  const championsLeague = career.currentClubTier <= 2 && clubCupFor(career.currentClubCountry ?? '', nextYear)?.cup === 'ucl';
+  const championsLeague = canEnterEuropeanCup(career, nextYear);
   if (source && text(career.currentLeague)) {
     const add = (choice: TrophyChoice, label: string) => {
       const promise = promiseFor(source, career.currentClub, choice);

@@ -42,9 +42,9 @@ const SUFFIXES = new Set(['jr', 'jr.', 'sr', 'sr.', 'ii', 'iii', 'iv']);
 /** Agnomes are often the name a man is known by, so one is never dropped: it joins the word before it. */
 const AGNOMES = new Set(['neto', 'filho', 'sobrinho', 'júnior', 'junior']);
 
-/** The words of a name: no " (Youth)", no word holding a digit, no trailing generational suffix. */
+/** The words of a name: no roster source tag, no word holding a digit, no trailing generational suffix. */
 function nameWords(name: string): string[] {
-  const words = name.replace(/\s*\(Youth\)\s*$/i, '').split(/\s+/).filter(w => w && !/\d/.test(w));
+  const words = name.replace(/\s*\((?:Youth|EFL|Academy|Sim|Simulated(?: NL\d{0,2}| U23)?)\)\s*$/i, '').split(/\s+/).filter(w => w && !/\d/.test(w));
   while (words.length > 1 && SUFFIXES.has(words[words.length - 1].toLowerCase())) words.pop();
   return words;
 }

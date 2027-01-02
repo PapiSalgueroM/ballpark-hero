@@ -38,12 +38,13 @@ type OverviewMatch = {
   onQuick: () => void; onCentre: (() => void) | null; shootout: { onClick: () => void; label: string } | null;
 };
 
-export function OverviewIntro({ summerBudget, summerContracts, retired, freeRetired, freeLeft, deals, transfer, match, windowAction, seasonAction }: {
+export function OverviewIntro({ summerBudget, summerContracts, retired, freeRetired, freeLeft, deals, transfer, match, windowAction, marketClose, seasonAction }: {
   summerBudget: (NonNullable<CareerState['summerBudget']> & { format: (n: number) => string }) | null;
   summerContracts?: Pick<CareerState, 'clubName' | 'season' | 'transferLog'>;
   retired: string | null; freeRetired: string | null; freeLeft: string | null;
   deals: { onClick: () => void; text: string; real: boolean } | null;
   transfer: { onClick: () => void; summer: boolean } | null; match: OverviewMatch | null;
+  marketClose?: 'summer' | 'january';
   windowAction: (() => void) | null; seasonAction: (() => void) | null;
 }) {
   const expired = summerContracts ? (summerContracts.transferLog ?? [])
@@ -62,7 +63,16 @@ export function OverviewIntro({ summerBudget, summerContracts, retired, freeReti
       ['Carried over', format(carried)],
     );
     if (unspent > carried) budgetRows.push(['Above carryover cap', format(unspent - carried)]);
-    if (adjustments) budgetRows.push(['Summer adjustments', `${adjustments < 0 ? '-' : '+'}${format(Math.abs(adjustments))}`]);
+    const validPayment = (n?: number) => n && Number.isFinite(n) && n > 0 ? n : 0;
+    const sales = validPayment(summerBudget.loanOptionIncome);
+    const paid = validPayment(summerBudget.addOnsPaid);
+    const prize = validPayment(summerBudget.preseasonPrize);
+    if (prize) budgetRows.push(['Preseason prize', '+' + format(prize)]);
+    if (sales) budgetRows.push(['Loan options exercised', '+' + format(sales)]);
+    if (paid) budgetRows.push(['Transfer add-ons paid', '-' + format(paid)]);
+    const rest = Math.round((adjustments - sales + paid - prize) * 100) / 100;
+    if (rest) budgetRows.push([sales || paid || prize ? 'Other summer adjustments' : 'Summer adjustments',
+      (rest < 0 ? '-' : '+') + format(Math.abs(rest))]);
     budgetRows.push(['Opening budget', format(opening)]);
   }
   return <>
@@ -82,6 +92,12 @@ export function OverviewIntro({ summerBudget, summerContracts, retired, freeReti
                   </div>
                 ))}
               </dl>
+              {summerBudget?.divisionSupport && <p className="mt-1 text-xs font-medium text-primary">
+                Your board top-up includes {summerBudget.format(summerBudget.divisionSupport)} in division support, based on top-flight budgets and your closing squad.
+              </p>}
+              {summerBudget?.squadRank && <p className="mt-1 text-xs text-muted-foreground">
+                Your best XI ranked #{summerBudget.squadRank} at the start of the summer. The board uses that strength when setting your league target.
+              </p>}
               <p className="mt-1 text-xs text-muted-foreground">
                 {summerBudget?.usualAllocation === undefined
                   ? 'This summer carried over up to the board allocation.'
@@ -138,7 +154,7 @@ export function OverviewIntro({ summerBudget, summerContracts, retired, freeReti
               onClick={transfer.onClick}
               className="w-full rounded-xl border border-gold/40 bg-gold/10 p-2.5 text-xs font-bold text-gold hover:bg-gold/20 transition-colors"
             >
-              {transfer.summer ? '☀️' : '❄️'} Transfer window open. Tap to do business before your next match
+              {transfer.summer ? '☀️' : '❄️'} {marketClose ? 'Review offers and make your last deals' : 'Transfer window open. Tap to do business before your next match'}
             </button>
           )}
 
@@ -215,13 +231,14 @@ export function OverviewIntro({ summerBudget, summerContracts, retired, freeReti
             )}
             {windowAction !== null && (
               <>
-                <div className="text-[10px] text-muted-foreground uppercase tracking-widest mb-1">Mid-season break</div>
-                <div className="text-lg font-bold font-display text-foreground">❄️ January transfer window</div>
+                <div className="text-[10px] text-muted-foreground uppercase tracking-widest mb-1">{marketClose ? 'Deadline day' : 'Mid-season break'}</div>
+                <div className="text-lg font-bold font-display text-foreground">{marketClose ? marketClose === 'summer' ? '31 Aug · Summer window' : '31 Jan · January window' : '❄️ January transfer window'}</div>
+                {marketClose && <p className="mt-1 text-xs text-muted-foreground">Closing settles release clauses and ends open talks.</p>}
                 <button
                   onClick={windowAction}
                   className="mt-3 inline-flex items-center gap-2 px-8 py-3 bg-primary text-primary-foreground rounded-full font-bold text-lg hover:opacity-90 transition-opacity"
                 >
-                  Open the Window <ChevronRight className="w-5 h-5" />
+                  {marketClose ? 'Close the window' : 'Open the Window'} <ChevronRight className="w-5 h-5" />
                 </button>
               </>
             )}

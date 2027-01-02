@@ -109,3 +109,31 @@ it('ignores an invalid archive choice until a player starts an Unlimited round',
   expect(screen.queryByText(tried)).toBeNull();
   expect(localStorage.getItem(draftKey)).not.toBe(invalid);
 });
+
+
+it('protects guesses for a visible starter in the 2014 final and distinguishes the semifinal', async () => {
+  const start = (lineupId: string, slotIndex: number) => {
+    const saved = JSON.stringify({ lineupId, slotIndex, misses: [], active: true });
+    localStorage.setItem(draftKey, saved);
+    return saved;
+  };
+  async function guessKramer() {
+    await typeInto(screen.getByRole('combobox'), 'Christoph Kramer');
+    fireEvent.pointerDown(await screen.findByRole('option', { name: 'Christoph Kramer' }));
+    await click(screen.getByRole('button', { name: 'Lock in guess' }));
+  }
+  const saved = start('wc-2014-final-germany', 4);
+  const page = await mount();
+  await guessKramer();
+  expect(screen.getByText(/Christoph Kramer started and is already shown at CM/)).toBeVisible();
+  expect(guess(1)).toBeVisible();
+  expect(localStorage.getItem(draftKey)).toBe(saved);
+  page.unmount();
+
+  start('wc-2014-semi-germany', 6);
+  await mount();
+  await guessKramer();
+  expect(screen.getByText(/Christoph Kramer started against Argentina in the 2014 World Cup Final/)).toBeVisible();
+  expect(guess(2)).toBeVisible();
+  expect(screen.queryByText(/Sami Khedira/)).toBeNull();
+});

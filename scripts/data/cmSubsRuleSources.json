@@ -52,6 +52,16 @@
       "facts": [{ "claim": "five changes from 2020-21 on", "sources": "bigFourFive2020" }]
     },
     {
+      "league": "zweite", "fiveFrom": 2020,
+      "facts": [
+        { "claim": "Bundesliga 2 allowed five changes in 2020-21. Use three stoppages plus half-time in historical careers.", "sources": [
+          { "host": "bundesliga-group.com", "url": "https://www.bundesliga-group.com/news/resolutions-of-the-dfl-members-assembly-five-substitutions-still-permitted-new-rules-for-match-postponements/", "published": "2022-05-30", "read": "2026-12-22", "quote": "Five substitutions per team will continue to be allowed in the Bundesliga and Bundesliga 2." },
+          { "host": "datencenter.dfb.de", "url": "https://datencenter.dfb.de/datencenter/2-bundesliga/2020-21/1-spieltag/vfl-bochum-fc-st-pauli-2315113", "published": "2020-09-21", "read": "2026-12-22", "quote": "83' Kevin Lankford für Sebastian Ohlsson Philipp Ziereis für Christopher Avevor" }
+        ] }
+      ],
+      "note": "The DFL confirms both prior seasons and the three stoppages beyond half-time. The DFB match record dates the opening fixture and shows one St. Pauli substitution at 65 minutes, two at 77 and two at 83. The historical key is separate from the existing modern career settings."
+    },
+    {
       "league": "ligue1", "fiveFrom": 2020,
       "facts": [{ "claim": "five changes from 2020-21 on", "sources": "bigFourFive2020" }]
     },
@@ -95,7 +105,7 @@
     ]
   },
   "partial": {
-    "leagues": ["eredivisie", "saudi", "mlsEast", "mlsWest", "primeira", "scottish", "superlig", "bundesliga2", "proleague", "austria", "greece", "denmark", "switzerland", "croatia", "brasileirao", "ligamx", "aleague", "serieb", "ligue2", "segunda", "russia"],
+    "leagues": ["eredivisie", "saudi", "mlsEast", "mlsWest", "primeira", "scottish", "superlig", "bundesliga2", "proleague", "austria", "greece", "denmark", "switzerland", "croatia", "brasileirao", "ligamx", "aleague", "serieb", "ligue2", "segunda", "russia", "kleague1", "j1", "csl"],
     "why": "Round 1331 could not two source these leagues' rule for 2026-27 in the time it had, so they keep three changes with no stoppage limit, the game's behaviour before this round, and the help says so. Adding one is a row here with two sources plus the same league in the module's table."
   },
   "notCovered": "A nation's matches (the international jobs) keep three. Cups and continental ties follow the career league's row. Seasons are ruled by their start year, so the 2019-20 restart plays three."

@@ -340,3 +340,25 @@ describe('Soccer Career save chooser', () => {
     expect(screen.getByRole('button', { name: 'Import save to slot 2' })).toBeEnabled();
   });
 });
+
+it('finds playable recovery files and imports a downloaded copy without changing the archive', async () => {
+  const held = careerBytes('Former Striker', 2021);
+  const key = firstSlotKey + '.broken-2026-05-01T12-01-00';
+  localStorage.setItem(key, held);
+  localStorage.setItem(firstSlotKey + '.broken-2026-05-02T12-01-00', 'bad');
+  localStorage.setItem('otherGame.broken-2026-05-02T12-01-00', held);
+  const download = vi.fn(() => 'blob:previous');
+  vi.stubGlobal('URL', Object.assign(class extends URL {}, { createObjectURL: download, revokeObjectURL: vi.fn() }));
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  showSlots();
+  expect(screen.getByText(/Former Striker/)).toBeVisible();
+  expect(screen.getAllByRole('button', { name: /Download recovery copy/ })).toHaveLength(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Download recovery copy 1' }));
+  const blob = (download.mock.calls[0] as unknown as [Blob])[0];
+  expect(JSON.parse(await blobText(blob)).save).toBe(held);
+  chooseFile(2, new File([blob], 'backup.json'));
+  await screen.findByRole('link', { name: 'Resume slot 2' });
+  expect(localStorage.getItem(key)).toBe(held);
+  expect(localStorage.getItem(firstSlotKey)).toBeNull();
+  expect(JSON.parse(localStorage.getItem(checkpointSlotKey)!)).toMatchObject({ importedFromFile: true });
+});

@@ -60,8 +60,8 @@
  *   gates banked so far, which are a noisier estimate of the same number)
  *   times the home games the
  *   fixture list is certain of, travel for the away trips it is certain of.
- *   Certain means league fixtures plus the one cup or European tie already
- *   drawn; later rounds depend on results nobody has yet and are left out,
+ *   Include a guaranteed tie while the opponent is still in a play-off.
+ *   Later rounds that depend on future results are left out,
  *   which the screen says. scripts/simClubManagerFinances.mjs measures how
  *   far the projection at week N lands from the season's closed ledger.
  */
@@ -69,11 +69,14 @@ import type { CareerState, Competition, SponsorOffer } from '@/lib/clubManager';
 import {
   CROWD_BANDS, CROWD_CAP, CUSTOM_CROWD_FLOOR,
   TICKET_TIERS, clubDefFor, eraClubDefFor, fixtureFor, gatePricePerFan, isHistoricEra,
+  evalWorldComp, uclParticipant, uelParticipant,
   money, severanceBill, signSponsorWith, sponsorOffers, wageBill, WAGE_ROOM_STEP, boughtWageRoomOf,
 } from '@/lib/clubManager';
 import { facilityLevel, facilitiesOf, stadiumConcessionMult } from '@/lib/clubManagerFacilities';
-import { seniorClubSpend } from '@/lib/clubManagerSecondClub';
+import { seniorClubSpend, seniorProjectSpend } from '@/lib/clubManagerSecondClub';
+import { seasonExchangeSpend } from '@/lib/clubManagerBuybacks';
 import { seasonAppearanceFeeSpend } from '@/lib/clubManagerAppearanceFees';
+import { seasonSellOnIncome } from '@/lib/clubManagerSellOns';
 import { seasonTransferInstalmentSpend, transferInstalmentDesk } from '@/lib/clubManagerTransferInstalments';
 /* Round 471: the four staff posts pay a wage every week and cost fees when
    you change them, so both belong in this ledger. */
@@ -85,6 +88,7 @@ import { gateEdge } from '@/lib/clubManagerXp';
 import { fanMeter } from '@/lib/clubManagerMeters';
 /* Round 1593: the weeks a season charges (a night is never one); worldNights.ts imports nothing from the engine. */
 import { tickingWeeksLeft } from '@/lib/worldNights';
+import { LEAGUE_PHASE_SHAPES, UCL_LEAGUE, type LeaguePhaseRow } from '@/lib/uclLeaguePhase';
 
 export type ConcessionTier = 0 | 1 | 2;
 
@@ -120,6 +124,11 @@ export interface SeasonLedger {
   travel: number;
   /** U21 fees actually paid since the club started recording them. */
   youthProgramme?: number;
+  /** Academy improvements and scout trips paid from this season's budget. */
+  academySpend?: number;
+  /** Professional contract fees for academy graduates, in millions. */
+  academySignings?: number;
+  hearingCosts?: number;
   /** Absent on old saves; null means the retail record is unavailable. */
   shirts?: ShirtSalesLedger | null;
 }
@@ -259,20 +268,53 @@ function cloneBooks(state: CareerState): ClubBooks {
   return { ...b, season: { ...b.season }, pushed: { ...b.pushed }, walked: [...b.walked], lastSeason: b.lastSeason ? { ...b.lastSeason } : null };
 }
 
+function hearingSpend(season: SeasonLedger): number {
+  const amount = season.hearingCosts;
+  return typeof amount === 'number' && Number.isFinite(amount) && amount > 0 ? amount : 0;
+}
+
 function youthProgrammeSpend(season: SeasonLedger): number {
   const paid = season.youthProgramme;
   return typeof paid === 'number' && Number.isSafeInteger(paid) && paid > 0 ? paid : 0;
 }
 
+export function academySpend(season: SeasonLedger): number {
+  const paid = season.academySpend;
+  return typeof paid === 'number' && Number.isSafeInteger(paid) && paid > 0 ? paid : 0;
+}
+
+export function validAcademyFee(amount: unknown): amount is number {
+  return typeof amount === 'number' && amount >= 0 && Number.isSafeInteger(Math.round(amount * 100)) && round2(amount) === amount;
+}
+
+export function signingSpend(season: SeasonLedger): number {
+  return validAcademyFee(season.academySignings) ? season.academySignings : 0;
+}
+
 /** Record the charge on the same copy as the transfer budget. Free entry preserves the full balance. */
-export function payYouthProgramme(state: CareerState, fee: number): CareerState | null {
-  if (!Number.isSafeInteger(fee) || fee < 0 || !Number.isFinite(state.budget) || state.budget < fee) return null;
+function payAcademyCost(state: CareerState, fee: number, line: 'youthProgramme' | 'academySpend' | 'academySignings'): CareerState | null {
+  const valid = line === 'academySignings' ? validAcademyFee : Number.isSafeInteger;
+  if (!valid(fee) || fee < 0 || !Number.isFinite(state.budget) || state.budget < fee) return null;
   if (fee === 0) return state;
   const books = cloneBooks(state);
-  const previous = books.season.youthProgramme ?? 0;
-  if (!Number.isSafeInteger(previous) || previous < 0) return null;
-  books.season.youthProgramme = previous + fee;
+  const previous = books.season[line] ?? 0;
+  if (!valid(previous) || previous < 0) return null;
+  const total = line === 'academySignings' ? round2(previous + fee) : previous + fee;
+  if (!valid(total)) return null;
+  books.season[line] = total;
   return { ...state, budget: round2(state.budget - fee), books };
+}
+
+export function payAcademySigning(state: CareerState, fee: number): CareerState | null {
+  return payAcademyCost(state, fee, 'academySignings');
+}
+
+export function payYouthProgramme(state: CareerState, fee: number): CareerState | null {
+  return payAcademyCost(state, fee, 'youthProgramme');
+}
+
+export function payAcademyExpense(state: CareerState, fee: number): CareerState | null {
+  return payAcademyCost(state, fee, 'academySpend');
 }
 
 /* ---------- money a head ---------- */
@@ -391,11 +433,15 @@ export function staffWagesWeekly(state: CareerState): number {
   return Math.round(k * (eraHistOf(state) ? ERA_MONEY : 1)) + staffPayrollWeekly(state);
 }
 
+function europeanTrip(competition: Competition): boolean {
+  return competition === 'uclGroup' || competition === 'uclKo' || competition === 'uel';
+}
+
 /** One away trip in millions: dearer for a bigger club, dearer again for Europe. */
 export function travelCost(state: CareerState, competition: Competition): number {
   const base = [0.12, 0.09, 0.06, 0.04][careerTier(state) - 1] ?? 0.04;
   /* Round 1593: a Europa League trip is a European one. */
-  const europe = competition === 'uclGroup' || competition === 'uclKo' || competition === 'uel' ? 2.5 : 1;
+  const europe = europeanTrip(competition) ? 2.5 : 1;
   return round3(base * europe * (eraHistOf(state) ? ERA_MONEY : 1));
 }
 
@@ -474,9 +520,54 @@ export interface FinanceProjection {
   caveat: string;
 }
 
+type PossibleTie = { weight: number; drawEnough: boolean };
+
+// With one league game left, count the results that would clinch at least
+// one two-leg tie. Rivals playing each other cannot both take three points.
+// Award every points tie to the rival. Never consult an unplayed score.
+function lastNightOutlook(
+  table: LeaguePhaseRow[], games: number, fixtures: { home: string; away: string }[],
+  club: string, cutoff: number,
+): { certain: true } | ({ certain: false } & PossibleTie) | null {
+  const rows = new Map(table.map(row => [row.club, row]));
+  const field = new Set(fixtures.flatMap(f => [f.home, f.away]));
+  const mine = rows.get(club);
+  if (!mine || rows.size !== table.length || field.size !== rows.size || fixtures.length * 2 !== rows.size ||
+      table.some(row => !field.has(row.club) || row.w + row.d + row.l !== games - 1)) return null;
+
+  const { winPoints: win, drawPoints: draw } = UCL_LEAGUE;
+  const clinches = (points: number, opponentPoints: number) => {
+    const target = mine.pts + points;
+    let above = 0;
+    for (const { home, away } of fixtures) {
+      const h = rows.get(home)!.pts, a = rows.get(away)!.pts;
+      if (home === club || away === club) {
+        above += Number((home === club ? a : h) + opponentPoints >= target);
+      } else {
+        const rivals = (x: number, y: number) => Number(h + x >= target) + Number(a + y >= target);
+        above += Math.max(rivals(win, 0), rivals(draw, draw), rivals(0, win));
+      }
+    }
+    return above < cutoff;
+  };
+  if (clinches(0, win)) return { certain: true };
+  if (!clinches(win, 0)) return null;
+  // A conservative forecast, separate from guaranteed fixtures. Use the
+  // competition's observed result mix, excluding any route that needs help.
+  const drawEnough = clinches(draw, draw);
+  const qualifying = table.reduce((n, row) => n + row.w + (drawEnough ? row.d : 0), 0);
+  return { certain: false, drawEnough, weight: qualifying / (table.length * (games - 1)) };
+}
+
 /** The home games and away trips the fixture list is certain of from this week. */
 export function certainFixturesLeft(state: CareerState): { home: number; away: number; euroAway: number } {
+  const { home, away, euroAway } = fixtureOutlook(state);
+  return { home, away, euroAway };
+}
+
+function fixtureOutlook(state: CareerState) {
   let home = 0, away = 0, euroAway = 0;
+  let possibleTie: PossibleTie | undefined;
   /* fixtureFor answers null for a cup or knockout round that has not been
      drawn yet and for a competition the club is out of, so walking the
      calendar with it counts exactly the fixtures the club is certain of. */
@@ -486,9 +577,53 @@ export function certainFixturesLeft(state: CareerState): { home: number; away: n
     const fx = fixtureFor(state, entry);
     if (!fx) continue;
     if (fx.home === true) home += 1;
-    else if (fx.home === false) { away += 1; if (entry.type === 'uclGroup' || entry.type === 'uclKo' || entry.type === 'uel') euroAway += 1; }
+    else if (fx.home === false) {
+      away += 1;
+      // A modern uclNight resolves to a league or knockout fixture. Match
+      // the competition charged by noteAwayTrip when the game is played.
+      if (europeanTrip(fx.competition)) euroAway += 1;
+    }
   }
-  return { home, away, euroAway };
+  // A club can clinch a two-leg tie before it knows the round or opponent.
+  // Count one home and one away only if every possible route has both.
+  for (const comp of ['ucl', 'uel'] as const) {
+    if (!(comp === 'ucl' ? uclParticipant(state) : uelParticipant(state))) continue;
+    const shape = LEAGUE_PHASE_SHAPES[comp];
+    const result = evalWorldComp(state, comp);
+    if (!result?.table || result.f !== 'l36' || result.table.length !== shape.clubs) continue;
+    const place = result.table.findIndex(row => row.club === state.clubName);
+    if (place < 0) continue;
+    const pendingPair = (stage: 'R16' | 'PO') => {
+      const legs = result.nights.flatMap((night, n) => night.stage === stage ? [n] : []);
+      return legs.length === 2 && legs.every(n =>
+        n >= result.nightsDone && !result.nights[n].fixtures.length && !state.worldComps?.[comp]?.mine?.[n] &&
+        state.calendar.some((entry, i) => i >= state.week && entry.night?.k === comp && entry.night.n === n)
+      );
+    };
+    if (result.nightsDone < shape.games) {
+      // Assume every rival wins every remaining match and every tiebreak.
+      const points = result.table[place].pts;
+      const challengers = result.table.filter(row => row.club !== state.clubName &&
+        row.pts + (shape.games - row.w - row.d - row.l) * UCL_LEAGUE.winPoints >= points);
+      if (!pendingPair('PO') || !pendingPair('R16')) continue;
+      if (challengers.length >= shape.playoffTo) {
+        const last = result.nights[result.nightsDone];
+        if (result.nightsDone !== shape.games - 1 || last?.stage !== 'md' ||
+            !state.calendar.slice(state.week).some(entry => entry.night?.k === comp && entry.night.n === result.nightsDone)) continue;
+        const outlook = lastNightOutlook(result.table, shape.games, last.fixtures, state.clubName, shape.playoffTo);
+        if (!outlook) continue;
+        if (outlook.certain === false) {
+          possibleTie = outlook;
+          continue;
+        }
+      }
+    } else if (place >= shape.direct) continue; // The play-off draw is already in fixtureFor.
+    if (!pendingPair('R16')) continue;
+    home++;
+    away++;
+    euroAway++;
+  }
+  return { home, away, euroAway, possibleTie };
 }
 
 /** The mean of one attendance draw: a uniform pick from [lo, hi] scaled by m,
@@ -534,7 +669,7 @@ export function projectFinances(state: CareerState): FinanceProjection {
   const quote = shirtSalesForWeek(state);
   const retailPaid = retail ? retail.paidPence / SHIRT_PENCE_PER_M : 0;
   const retailForecast = retail ? settleShirtSales(retail, quote, retailWeeksLeft) : null;
-  const left = certainFixturesLeft(state);
+  const left = fixtureOutlook(state);
   const perFan = gatePricePerFan(state);
   const food = concessionPerFan(state);
   /* Round 618: one projected gate is the engine's own expectation, the crowd
@@ -569,7 +704,7 @@ export function projectFinances(state: CareerState): FinanceProjection {
   /* Round 507: a signing on fee leaves the same kitty as the transfer fee, so
      the books count both. It is a separate field because the fee column is what the
      selling club got and the news feed prints that number. */
-  const transferOut = round2(signings.filter(t => t.dir === 'in').reduce((n, t) => n + t.fee + (t.bonus ?? 0), 0) + seasonAppearanceFeeSpend(state));
+  const transferOut = round2(signings.filter(t => t.dir === 'in').reduce((n, t) => n + t.fee + (t.bonus ?? 0), 0) + seasonExchangeSpend(state) + seasonAppearanceFeeSpend(state));
   const facilities = facilitiesOf(state).seasonSpend;
   /* Round 471: fees and severance on the staff desk. It leaves the kitty, so
      it has to appear here: money that goes and shows up nowhere is a lie the
@@ -583,6 +718,9 @@ export function projectFinances(state: CareerState): FinanceProjection {
     { id: 'sponsor', label: 'Sponsor', actual: round2(s.sponsor), projected: round2(s.sponsor), kitty: true, note: state.sponsor ? 'guaranteed money, landed' : 'no deal' },
     { id: 'transferIn', label: 'Players sold', actual: transferIn, projected: transferIn, kitty: true, note: 'assumes no more deals' },
   ];
+  const received = seasonSellOnIncome(state);
+  if (received) income.push({ id: 'sellOnIncome', label: 'Sell-ons received', actual: received, projected: received,
+    kitty: false, note: 'club income outside the transfer budget' });
   const spend: ProjectionLine[] = [
     { id: 'playerWages', label: 'Player wages', actual: round2(s.playerWages), projected: round2(s.playerWages + wagesLeft), kitty: false, note: `${money(wageBill(state) / 1000)} a week` },
     { id: 'staffWages', label: 'Staff wages', actual: round2(s.staffWages), projected: round2(s.staffWages + staffLeft), kitty: false, note: `${money(staffWagesWeekly(state) / 1000)} a week` },
@@ -591,6 +729,16 @@ export function projectFinances(state: CareerState): FinanceProjection {
     { id: 'facilities', label: 'Facilities', actual: round2(facilities), projected: round2(facilities), kitty: true },
     { id: 'staffFees', label: 'Staff fees', actual: staffFees, projected: staffFees, kitty: true, note: 'hires and pay offs' },
   ];
+  const chance = left.possibleTie;
+  if (chance && chance.weight > 0) {
+    // This money is never banked. The gate and trip have the same chance,
+    // and disappear together once the last match settles qualification.
+    const note = `Estimate only. We counted ${Math.round(100 * chance.weight)}% of the usual amount.`;
+    income.push({ id: 'possibleGate', label: 'Possible European home game', actual: 0,
+      projected: round2(perHome * chance.weight), kitty: true, note });
+    spend.push({ id: 'possibleTrip', label: 'Possible European trip', actual: 0,
+      projected: round2(travelCost(state, 'uclGroup') * chance.weight), kitty: false, note });
+  }
   const instalmentSpend = seasonTransferInstalmentSpend(state);
   const instalmentsDue = round2(transferInstalmentDesk(state)
     .filter(row => row.status === 'due')
@@ -602,9 +750,17 @@ export function projectFinances(state: CareerState): FinanceProjection {
   });
   const roomSpend = wageRoomSpend(state);
   const acquisition = seniorClubSpend(state);
+  const project = seniorProjectSpend(state);
   const youth = youthProgrammeSpend(s);
+  const academy = academySpend(s);
+  const promotion = signingSpend(s);
+  if (promotion) spend.push({ id: 'academySignings', label: 'Academy signing fees', actual: promotion, projected: promotion, kitty: true });
+  if (academy) spend.push({ id: 'academy', label: 'Academy upgrades and scouting', actual: academy, projected: academy, kitty: true });
+  const hearing = hearingSpend(s);
+  if (hearing) spend.push({ id: 'hearing', label: 'Financial hearing', actual: hearing, projected: hearing, kitty: true });
   if (youth) spend.push({ id: 'youthProgramme', label: 'U21 programme', actual: youth, projected: youth, kitty: true });
   if (acquisition) spend.push({ id: 'secondClub', label: 'Second club purchase', actual: acquisition, projected: acquisition, kitty: true });
+  if (project) spend.push({ id: 'secondClubProject', label: 'Second club project', actual: project, projected: project, kitty: true });
   if (roomSpend > 0) spend.push({ id: 'wageRoom', label: 'Extra wage room', actual: roomSpend, projected: roomSpend, kitty: true });
   const sum = (lines: ProjectionLine[], k: 'actual' | 'projected') => round2(lines.reduce((n, l) => n + l[k], 0));
   const incomeActual = sum(income, 'actual');
@@ -625,7 +781,12 @@ export function projectFinances(state: CareerState): FinanceProjection {
     resultActual: round2(incomeActual - spendActual),
     resultProjected: round2(incomeProjected - spendProjected),
     possibleBonus: state.sponsor?.bonus ?? 0,
-    caveat: 'Counts league fixtures and the one cup or European tie already drawn. Later rounds depend on results and are left out, and so are deals you have not done.',
+    caveat: chance && chance.weight > 0
+      ? (chance.drawEnough
+        ? 'A win or draw puts you through. We estimated one home game and one trip using how often teams have avoided defeat in this competition.'
+        : 'A win puts you through. We estimated one home game and one trip using how often teams have won in this competition.')
+        + ' Nothing is booked yet. Later rounds and future deals are left out.'
+      : 'Counts confirmed games, including European ties where you’re waiting for an opponent. Later rounds and future deals are left out.',
   };
 }
 
@@ -633,17 +794,17 @@ export function projectFinances(state: CareerState): FinanceProjection {
 export function closeLedger(state: CareerState): ClosedLedger {
   const s = booksOf(state).season;
   const signings = state.seasonSignings ?? [];
-  const transferIn = round2(signings.filter(t => t.dir === 'out').reduce((n, t) => n + t.fee, 0));
+  const transferIn = round2(signings.filter(t => t.dir === 'out').reduce((n, t) => n + t.fee, 0) + seasonSellOnIncome(state));
   /* Round 507: a signing on fee leaves the same kitty as the transfer fee, so
      the books count both. It is a separate field because the fee column is what the
      selling club got and the news feed prints that number. */
-  const transferOut = round2(signings.filter(t => t.dir === 'in').reduce((n, t) => n + t.fee + (t.bonus ?? 0), 0) + seasonAppearanceFeeSpend(state) + seasonTransferInstalmentSpend(state));
+  const transferOut = round2(signings.filter(t => t.dir === 'in').reduce((n, t) => n + t.fee + (t.bonus ?? 0), 0) + seasonExchangeSpend(state) + seasonAppearanceFeeSpend(state) + seasonTransferInstalmentSpend(state));
   const facilities = round2(facilitiesOf(state).seasonSpend);
   const staffFees = round2(staffOf(state).seasonSpend);
   const retail = readShirtSales(s.shirts);
   const income = round2(s.tickets + s.concessions + s.sponsor + transferIn + (retail ? retail.paidPence / SHIRT_PENCE_PER_M : 0));
   const spend = round2(s.playerWages + s.staffWages + s.travel + transferOut + facilities + staffFees + wageRoomSpend(state) + seniorClubSpend(state)
-    + youthProgrammeSpend(s));
+    + seniorProjectSpend(state) + youthProgrammeSpend(s) + academySpend(s) + signingSpend(s) + hearingSpend(s));
   return { ...s, shirts: retail, transferIn, transferOut, facilities, staffFees, income, spend, result: round2(income - spend) };
 }
 

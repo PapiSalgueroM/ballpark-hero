@@ -1,0 +1,33 @@
+{
+  "2018": [
+    {"round": 2, "after": 9, "day": "2018-10-30", "days": 2},
+    {"round": 3, "after": 20, "day": "2019-02-05", "days": 2},
+    {"round": 4, "after": 27, "day": "2019-04-02", "days": 2},
+    {"round": 5, "after": 30, "day": "2019-04-23", "days": 2},
+    {"round": 6, "after": 34, "day": "2019-05-25", "days": 1}
+  ],
+  "2019": [
+    {"round": 2, "after": 9, "day": "2019-10-29", "days": 2},
+    {"round": 3, "after": 20, "day": "2020-02-04", "days": 2},
+    {"round": 4, "after": 24, "exceptions": {"Frankfurt": 23, "Gladbach": 23, "Koln": 23, "Werder Bremen": 23}, "day": "2020-03-03", "days": 2},
+    {"round": 5, "after": 30, "day": "2020-06-09", "days": 2},
+    {"round": 6, "after": 34, "day": "2020-07-04", "days": 1}
+  ],
+  "2020": [
+    {"round": 2, "after": 13, "day": "2020-12-22", "days": 2},
+    {"round": 2, "after": 15, "day": "2021-01-12", "days": 1, "pair": ["Leverkusen", "Frankfurt"]},
+    {"round": 2, "after": 15, "day": "2021-01-13", "days": 1, "pair": ["Holstein Kiel", "Bayern Munich"]},
+    {"round": 3, "after": 19, "day": "2021-02-02", "days": 2},
+    {"round": 4, "after": 23, "exceptions": {"Arminia Bielefeld": 22, "Werder Bremen": 22}, "day": "2021-03-02", "days": 2},
+    {"round": 4, "after": 27, "day": "2021-04-07", "days": 1, "pair": ["Jahn Regensburg", "Werder Bremen"]},
+    {"round": 5, "after": 31, "exceptions": {"Freiburg": 30, "Hertha Berlin": 28, "Mainz": 30, "Schalke 04": 30}, "day": "2021-04-30", "days": 2},
+    {"round": 6, "after": 32, "day": "2021-05-13", "days": 1}
+  ],
+  "2021": [
+    {"round": 2, "after": 9, "day": "2021-10-26", "days": 2},
+    {"round": 3, "after": 19, "day": "2022-01-18", "days": 2},
+    {"round": 4, "after": 24, "day": "2022-03-01", "days": 2},
+    {"round": 5, "after": 30, "day": "2022-04-19", "days": 2},
+    {"round": 6, "after": 34, "day": "2022-05-21", "days": 1}
+  ]
+}

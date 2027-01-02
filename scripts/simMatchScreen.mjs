@@ -96,7 +96,8 @@
 */
 /* Round 299: seeded stream, see scripts/lib/seedRandom.mjs. First import on purpose. */
 import './lib/seedRandom.mjs';
-import { execSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
+import { build } from 'esbuild';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -104,6 +105,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { JSDOM } from 'jsdom';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ROOT_URL = ROOT.replaceAll('\\', '/');
@@ -206,8 +208,8 @@ if (CONTROL === 'flat') {
 if (CONTROL === 'twoengines') {
   enginePath = rewrite(ENGINE, [[
     /* Release AL: playNextEntry reaches the coach through `coached` now. */
-    '    state.live = live;\n    return resumeMatch(coached(state));\n',
-    '    state.live = kickOff(state, entry);\n    return resumeMatch(coached(state));\n',
+    '    state.live = live;\n    return resumeMatch(coached(state), false, opts?.previousResults);\n',
+    '    state.live = kickOff(state, entry);\n    return resumeMatch(coached(state), false, opts?.previousResults);\n',
   ]], 'clubManager.twoengines.ts', 'the quick path');
   console.log('NEGATIVE CONTROL ON: the quick path kicks off a second half of its own, so the two ways stop agreeing; section 6 must go red');
 }
@@ -224,7 +226,11 @@ const noCoachPath = `${TMP}/clubManager.noCoach.${process.pid}.ts`;
 const coachHeader = 'export function coachQuickMatch(career: CareerState, order?: BenchOrder): CareerState {\n';
 const paritySource = lf(fs.readFileSync(enginePath, 'utf8'));
 if (paritySource.split(coachHeader).length !== 2) throw new Error('One current coach export is required for unmanaged parity');
-fs.writeFileSync(noCoachPath, paritySource.replace(coachHeader, coachHeader + '  return career;\n'));
+// The exported coach and the quick path both call coachOnCopy. Disabling
+// just the wrapper leaves the quick path making second-half changes.
+const coachBody = 'function coachOnCopy(career: CareerState, order: BenchOrder | undefined, privateCareer: boolean): CareerState {\n';
+if (paritySource.split(coachBody).length !== 2) throw new Error('One shared coach is required for historical parity');
+fs.writeFileSync(noCoachPath, paritySource.replace(coachBody, coachBody + '  return career;\n'));
 process.on('exit', () => fs.rmSync(noCoachPath, { force: true }));
 fs.writeFileSync(ENTRY, `
 export * as cm from '${enginePath}';
@@ -236,10 +242,27 @@ import React from '${ROOT_URL}/node_modules/react/index.js';
 import { renderToStaticMarkup } from '${ROOT_URL}/node_modules/react-dom/server.node.js';
 export const render = (Component, props) => renderToStaticMarkup(React.createElement(Component, props));
 `);
-execSync(`"${ROOT}/node_modules/.bin/esbuild" "${ENTRY}" --bundle --format=cjs --platform=node --jsx=automatic --alias:@=${ROOT_URL}/src --outfile="${BUNDLE}" --log-level=error`, {
-  stdio: 'inherit',
-  env: { ...process.env, NODE_PATH: `${ROOT}/node_modules` },
+// A mutation changes only its declared source. Resolve its sibling imports
+// from the original directory, even when the copy lives in the OS temp dir.
+const copies = new Map([[path.resolve(noCoachPath), ENGINE]]);
+if (path.resolve(cardPath) !== CARD) copies.set(path.resolve(cardPath), CARD);
+if (path.resolve(enginePath) !== ENGINE) copies.set(path.resolve(enginePath), ENGINE);
+const seenCopies = new Set();
+await build({
+  entryPoints: [ENTRY], outfile: BUNDLE, bundle: true, format: 'cjs',
+  platform: 'node', jsx: 'automatic', alias: { '@': path.join(ROOT, 'src') },
+  logLevel: 'error', nodePaths: [path.join(ROOT, 'node_modules')],
+  plugins: [{ name: 'match-copy-imports', setup(builder) {
+    builder.onLoad({ filter: /\.tsx?$/ }, ({ path: file }) => {
+      const source = copies.get(file);
+      if (!source) return;
+      seenCopies.add(file);
+      return { contents: lf(fs.readFileSync(file, 'utf8')), resolveDir: path.dirname(source),
+        loader: source.endsWith('.tsx') ? 'tsx' : 'ts' };
+    });
+  } }],
 });
+assert.deepEqual(seenCopies, new Set(copies.keys()), 'Every declared copy was actually bundled');
 const store = new Map();
 globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k), clear: () => store.clear() };
 const { cm, noCoach, MatchReportCard, LiveSimScreen, MatchCentre, render } = createRequire(import.meta.url)(BUNDLE);
@@ -580,9 +603,9 @@ console.log(`   ${pairs} fixtures replayed both ways, ${scorelines.size} distinc
   /* Release AL: both quick paths reach the coach through `coached`, the one
      switch Manager Hot Seat's noCoach turns off, so the count is of that
      call and the switch itself must exist exactly once and be the coach. */
-  const coached = engineSrc.match(/resumeMatch\(coached\(state\)\)/g) ?? [];
+  const coached = engineSrc.match(/resumeMatch\(coached\(state\), false, opts\?\.previousResults\)/g) ?? [];
   if (coached.length !== 2) fail(`${coached.length} Quick paths use the same coach and settlement; both must`);
-  const coachSwitch = engineSrc.match(/const coached = \(s: CareerState\): CareerState => \(opts\?\.noCoach \? s : coachQuickMatch\(s, opts\?\.benchOrder\)\);/g) ?? [];
+  const coachSwitch = engineSrc.match(/const coached = \(s: CareerState\): CareerState => \(opts\?\.noCoach \? s : coachOnCopy\(s, opts\?\.benchOrder, true\)\);/g) ?? [];
   if (coachSwitch.length !== 1) fail(`${coachSwitch.length} switches decide whether the quick sim coach runs; there is one, and it calls the coach unless noCoach is passed`);
   const kickOffs = engineSrc.match(/(?<!function )\bkickOff\(/g) ?? [];
   if (kickOffs.length !== 1) fail(`${kickOffs.length} places kick a match off, and there is one`);
@@ -605,7 +628,18 @@ console.log(`   ${pairs} fixtures replayed both ways, ${scorelines.size} distinc
     fail(`the Match Centre offers ${centreWays.length} ways into a match (${centreWays.join(', ')}), and it offers live and quick`);
   }
   const disclosures = [...centre.matchAll(/<button\b[^>]*aria-expanded="false"[^>]*>\s*(Starter fitness|Quick Sim bench order)\s*<\/button>/g)];
-  if (new Set(disclosures.map(match => match[1])).size !== 2 || centreButtons - disclosures.length !== 7) {
+  // Three tactical actions mount inside closed details. Identify each by
+  // panel, type and label. An extra button anywhere must still fail.
+  const panel = JSDOM.fragment(centre);
+  const corner = [...panel.querySelectorAll('details:not([open]) section[aria-label="Defensive corner instructions"] button[type="button"]')];
+  const response = [...panel.querySelectorAll('details[data-cm-late-equalizer-plan]:not([open]) button[type="button"]')];
+  if (corner.length !== 2 || !/^Assign .+Suggestion by position$/.test(corner[0].textContent.trim())
+      || corner[1].textContent.trim() !== 'Set corner assignment' || response.length !== 1
+      || response[0].textContent.trim() !== 'Set response' || [...corner, ...response].some(b => b.hasAttribute('data-cm-way'))) {
+    fail('expected the two defensive corner actions and one late equalizer setting inside the closed tactical panels');
+  }
+  if (disclosures.length !== 2 || new Set(disclosures.map(match => match[1])).size !== 2
+      || centreButtons - corner.length - response.length - disclosures.length !== 7) {
     fail(`the Match Centre drew ${centreButtons} buttons with ${disclosures.length} known preparation panels. Expected Back, four team talk options and two ways to play alongside those panels.`);
   }
   console.log(`   the engine plays a match in ${calls.length} places, both off one kick off, and each of the two screens offers exactly 2 ways in (${centreButtons} buttons on the Match Centre)`);

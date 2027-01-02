@@ -1,5 +1,5 @@
 import {
-  acceptBid, buyerPool, isPartialClub, loanOutFee, loanOutPlayer, loanOutRefusal,
+  acceptBid, buyerPool, incomingBidRegistrationRefusal, isPartialClub, loanHostClubs, loanHostRefusal, loanOutFee, loanOutPlayer, loanOutRefusal,
   oppRosterFor, recallLoanedPlayer, sellValue, worldYear,
 } from '@/lib/clubManager';
 import type { CareerState, CMPlayer, LoanOut } from '@/lib/clubManager';
@@ -42,7 +42,7 @@ export function loanPlanRecordOf(c: CareerState, loan: PlannedLoan): LoanDevelop
   return loanDevelopmentMatches(record, context(c, loan.player), fact(c, loan)) ? record : null;
 }
 function hostFacts(c: CareerState, player: CMPlayer, clubName: string): LoanDevelopmentHost {
-  const partial = isPartialClub(clubName, c.eraId);
+  const partial = isPartialClub(clubName, c.eraId, c.historicalRoster);
   const snapshot = partial ? [] : oppRosterFor(c, clubName);
   return { clubName, eraId: c.eraId ?? 'now', worldYear: worldYear(c), season: c.season, week: c.week,
     position: player.position, partial: partial || snapshot.length === 0,
@@ -56,23 +56,38 @@ function displayedToken(quote: LoanDevelopmentQuote, source: LoanPlanRequest['so
   ] : null]);
 }
 export function loanPlanHosts(c: CareerState): string[] {
-  return available(c) ? [...new Set(buyerPool(c).map(club => club.name))].sort((a, b) => a.localeCompare(b)) : [];
+  return available(c) ? [...new Set(loanHostClubs(c).map(club => club.name))].sort((a, b) => a.localeCompare(b)) : [];
 }
-export function loanPlanUnavailableReason(c: CareerState, id: string, host: string): string {
-  return loanOutRefusal(c, id) ?? (isPartialClub(host, c.eraId)
-    ? 'Roster coverage is thin, so this plan has no opportunity estimate.'
-    : 'Those terms changed or this host is unavailable. Preview the terms again.');
+export function loanPlanUnavailableReason(c: CareerState, id: string, host: string, source: LoanPlanRequest['source'] = 'standard'): string {
+  const reason = loanOutRefusal(c, id);
+  if (reason) return reason;
+  if (isPartialClub(host, c.eraId, c.historicalRoster)) return 'Roster coverage is thin, so this plan has no opportunity estimate.';
+  const player = c.squad.find(p => p.id === id);
+  const club = loanHostClubs(c).find(club => club.name === host);
+  if (source === 'bid' && player && c.buyerSquadLimit === 1) {
+    const bid = c.incomingBids?.find(b => b.loan && b.playerId === id && b.club === host);
+    const reason = bid && incomingBidRegistrationRefusal(c, bid, player);
+    if (reason) return reason;
+  }
+  const refusal = source !== 'bid' && player && club
+    ? loanHostRefusal(c, club, player, loanOutFee(player, source === 'straight' ? 'straight' : 'option')) : null;
+  return refusal ?? 'Those terms changed or this host is unavailable. Preview the terms again.';
 }
 export function loanPlanPreview(
   c: CareerState, playerId: string, hostClub: string, source: LoanPlanRequest['source'],
 ): LoanPlanPreview | null {
-  if (!available(c) || !['standard', 'straight', 'bid'].includes(source) || !buyerPool(c).some(club => club.name === hostClub)) return null;
+  if (!available(c) || !['standard', 'straight', 'bid'].includes(source)) return null;
+  const host = (source === 'bid' ? buyerPool(c) : loanHostClubs(c)).find(club => club.name === hostClub);
+  if (!host || isPartialClub(hostClub, c.eraId, c.historicalRoster)) return null;
   const players = c.squad.filter(p => p.id === playerId);
   if (players.length !== 1) return null;
   const player = players[0], bid = c.incomingBids?.find(b => b.playerId === playerId);
   if (source === 'bid' && (!bid?.loan || bid.club !== hostClub || !Number.isFinite(bid.offer) || bid.offer < 0)) return null;
+  if (source === 'bid' && bid && c.buyerSquadLimit === 1 && incomingBidRegistrationRefusal(c, bid, player)) return null;
   const kind = source === 'straight' ? 'straight' : 'option';
   const fee = source === 'bid' ? Math.round(bid!.offer * 10) / 10 : loanOutFee(player, kind);
+  // A live bid already reserves its fee. Recheck manual terms at both preview and settlement.
+  if (source !== 'bid' && loanHostRefusal(c, host, player, fee)) return null;
   const quote = quoteLoanDevelopment(context(c, player),
     { key: playerKey(player), name: player.name, position: player.position, rating: player.rating },
     { clubName: hostClub, fee, ...loanOutTermsFor(sellValue(player), fee, kind) }, hostFacts(c, player, hostClub));

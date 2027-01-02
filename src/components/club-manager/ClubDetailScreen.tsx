@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react';
+import { englishChallengers } from '@/lib/clubManagerEnglishMovement';
+import { germanChallengers } from '@/lib/clubManagerGermanMembership';
 import { clubLeagueFixtures } from '@/lib/clubDetailFixtures';
 import { cn } from '@/lib/utils';
 import { ChevronLeft, Eye } from 'lucide-react';
@@ -45,8 +47,11 @@ export function ClubDetailScreen({ clubName, career, onBack }: ClubDetailScreenP
   /* Round 146: everything in this viewer reads the SAVE's world. In a 2010
      career the def is the 2010 def, the league is the 2010 league and the
      roster is the 2010 squad aged to the save's season. */
-  const def = eraClubDefFor(clubName, career.eraId);
-  const league = careerLeagueOf({ clubName, eraId: career.eraId, customClub: career.customClub });
+  const def = eraClubDefFor(clubName, career.eraId, career);
+  const league = careerLeagueOf({ clubName, eraId: career.eraId, customClub: career.customClub, leagueOverrides: career.leagueOverrides });
+  const englishOpening = career.historicalEnglishPyramid === 1 && englishChallengers(career.startYear!)?.includes(clubName);
+  const germanOpening = career.historicalGermanPyramid === 1 && !!career.startYear
+    && germanChallengers(career.startYear)?.includes(clubName);
   /* Round 1606: who is in the other dugout, as a display slot reads it (real and dated, or made up). */
   const dugout = clubName === career.clubName ? null : dugoutOf(career, clubName);
   /* Round 132: the rival viewer shows the rival AS HE IS THIS SEASON. Before
@@ -79,7 +84,8 @@ export function ClubDetailScreen({ clubName, career, onBack }: ClubDetailScreenP
        the end of that list, so a 162m signing sat under a 3m keeper. The list
        is sorted by worth here, a stable sort, so a projected roster (already in
        that order) shows exactly as it always did. */
-    : [...projected].sort((a, b) => b.v - a.v);
+    : projected.filter(player => !player.matchdayCover).sort((a, b) => b.v - a.v);
+  const cover = fromMySquad ? 0 : projected.length - roster.length;
   const saleRatioMen = isMyCustom && career.squad.some(p => p.founderSaleRatio !== undefined);
   const salePays = saleRatioMen ? career.squad.reduce((s, p) => s + sellValue(p), 0) : 0;
   const xiAvg = fromMySquad
@@ -266,11 +272,23 @@ export function ClubDetailScreen({ clubName, career, onBack }: ClubDetailScreenP
             <span className={cn('text-sm font-bold font-display w-7 text-right', ratingTint(p.r))}>{p.r}</span>
           </div>
         ))}
+        {cover > 0 && (
+          <p className="pt-2 text-xs text-muted-foreground" data-matchday-cover={cover}>
+            {cover === 1 ? 'One academy player helps' : cover + ' academy players help'} out on matchdays.
+            {' '}You can’t sign them. See Matchday call-ups in the table for their names.
+          </p>
+        )}
         {roster.length === 0 && (
           <p className="text-xs text-muted-foreground text-center py-4">No scouted data on this squad yet.</p>
         )}
         {modelOnlyRoster && <p data-cm-kleague-roster={cslModel ? undefined : true} data-cm-csl-roster={cslModel || undefined} className="text-[9px] text-yellow-500/80 pt-2">No verified opening roster is held for this club. Its starting players are generated; players signed later belong to this save. Ratings and values are game estimates.</p>}
-        {!modelOnlyRoster && isPartialClub(clubName, career.eraId) && roster.length > 0 && (
+        {englishOpening && <p className="pt-2 text-xs text-muted-foreground">
+          This club started in the {career.startYear} Championship. Players marked (EFL) are generated for this save.
+        </p>}
+        {germanOpening && <p className="pt-2 text-xs text-muted-foreground">
+          We have part of the {career.startYear} squad. Some exact positions are estimates.
+        </p>}
+        {!englishOpening && !germanOpening && !modelOnlyRoster && isPartialClub(clubName, career.eraId, career.historicalRoster) && roster.length > 0 && (
           <p className="text-[9px] text-yellow-500/80 pt-2">The market data covers only part of this squad.</p>
         )}
         {isMyCustom && (
@@ -282,8 +300,9 @@ export function ClubDetailScreen({ clubName, career, onBack }: ClubDetailScreenP
         )}
         {!modelOnlyRoster && !fromMySquad && onYears > 0 && roster.length > 0 && (
           <p className="text-[9px] text-yellow-500/80 pt-2">
-            {worldSeasonLabel(career)} squad. Real players from August 2026 aged forward, with anyone who retired replaced by
-            players this game made up, marked above.
+            {worldSeasonLabel(career)} squad. {isHistoricEra(career.eraId)
+              ? 'Players age as you play. Transfers and retirements follow your save.'
+              : 'Real players from August 2026 aged forward, with anyone who retired replaced by players this game made up, marked above.'}
           </p>
         )}
       </div>

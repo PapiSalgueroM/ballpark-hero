@@ -266,6 +266,9 @@ for (const name of ['Real Madrid', 'Manchester City', 'Arsenal', 'Brentford', 'N
   if (!REAL_LEAGUES.some(l => playableClubs(l.id).some(c => c.name === name))) { console.error(`${name} is not a playable club any more`); process.exit(1); }
 }
 const complete = s => s.week >= s.calendar.length;
+// Read the calendar independently of the running ledger and the projection.
+// An additional tournament night does not advance wages or sponsorship.
+const payrollWeeks = s => s.calendar.slice(0, s.week).filter(entry => !entry.night).length;
 
 /** Plays a season with a passive manager, calling `at(state)` before every entry. */
 function playSeason(s, at) {
@@ -343,7 +346,7 @@ console.log('2) Tickets, food, sponsor and paid shirt net move the kitty; wages 
       const moved = end.budget - start;
       if (!near(moved, kittyLines, 0.6)) fail(`${club}: the kitty moved ${moved.toFixed(2)}m, the kitty lines say ${kittyLines.toFixed(2)}m`);
       if (!(c.playerWages > 0 && c.staffWages > 0 && c.travel > 0)) fail(`${club}: the ledger has no running costs (${c.playerWages}/${c.staffWages}/${c.travel})`);
-      if (c.weeks !== end.week) fail(`${club}: ${c.weeks} weeks charged over ${end.week} calendar entries`);
+      if (c.weeks !== payrollWeeks(end)) fail(`${club}: ${c.weeks} weeks charged for ${payrollWeeks(end)} weeks over ${end.week} calendar entries`);
       if (c.homeGames + c.awayTrips < Math.floor(c.weeks * 0.6)) fail(`${club}: only ${c.homeGames} home and ${c.awayTrips} away in the ledger over ${c.weeks} weeks`);
       console.log(`   ${club}: kitty ${start.toFixed(1)}m to ${end.budget.toFixed(1)}m (${moved >= 0 ? '+' : ''}${moved.toFixed(2)}m), kitty lines ${kittyLines.toFixed(2)}m; wages ${c.playerWages.toFixed(1)}m, staff ${c.staffWages.toFixed(1)}m, travel ${c.travel.toFixed(2)}m stayed in the ledger over ${c.weeks} weeks, ${c.homeGames} home, ${c.awayTrips} away`);
     });
@@ -367,7 +370,10 @@ console.log('3) The projection at week N against the closed ledger, over clubs a
     for (let seed = 0; seed < 6; seed++) {
       withStream(1000 + i * 10 + seed, () => {
         const snaps = {};
-        const end = playSeason(startCareer(club), s => { if (AT.includes(s.week) || s.week === 2) snaps[s.week] = projectFinances(s); });
+        const end = playSeason(startCareer(club), s => {
+          const week = payrollWeeks(s);
+          if ((AT.includes(week) || week === 2) && !snaps[week]) snaps[week] = projectFinances(s);
+        });
         /* A sacking ends the season early and the projection was made for a
            season that plays out, so those runs are counted and left out. */
         if (!complete(end)) { sackedRuns++; return; }
@@ -576,7 +582,7 @@ console.log('6) A save from before the desk, and a mangled block, both open fres
      shuffled slot can send it away for its first fifteen league rounds (roundPairs, see the header), so on
      SIM_SEED=0 and 4 a season a sacking cut short at week 17 or 21 held one home gate with the books exactly
      right, and the check was red on a healthy desk. */
-  if (!(c.weeks === played.week && c.playerWages > 0 && c.homeGames === homePlayed && c.awayTrips === awayPlayed)) fail(`an old save's ledger did not fill (${c.weeks} weeks of ${played.week}, ${c.homeGames} home gates for ${homePlayed} home fixtures, ${c.awayTrips} away trips for ${awayPlayed} away fixtures, ${c.playerWages}m wages)`);
+  if (!(c.weeks === payrollWeeks(played) && c.playerWages > 0 && c.homeGames === homePlayed && c.awayTrips === awayPlayed)) fail(`an old save's ledger did not fill (${c.weeks} weeks of ${payrollWeeks(played)}, ${c.homeGames} home gates for ${homePlayed} home fixtures, ${c.awayTrips} away trips for ${awayPlayed} away fixtures, ${c.playerWages}m wages)`);
   const store = new Map();
   globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) };
   store.set('dukb-club-manager-save', JSON.stringify({ ...played, books: 'garbage' }));

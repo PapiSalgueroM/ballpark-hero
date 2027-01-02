@@ -33,8 +33,13 @@ function transferProps(career: CareerState, onSignFreeAgent: (name: string) => v
     onEndLoanEarly: noop, onRecallLoanee: noop,
   };
 }
+// The section switcher is separate from the market results. Query its
+// accessible controls without computing a name for every offer on every row.
+function sections(view: RenderResult) {
+  return within(view.getByRole('group', { name: 'Transfer sections' }));
+}
 function region(view: RenderResult, marker: string) {
-  const button = view.queryByRole('button', { name: /^Free agents \(\d+\)$/ });
+  const button = sections(view).queryByRole('button', { name: /^Free agents \(\d+\)$/ });
   expect(button, marker).not.toBeNull();
   fireEvent.click(button!);
   const found = view.getByRole('region', { name: 'Free agents' });
@@ -140,6 +145,24 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); localStorage.clear(); });
 
 describe('Club Manager free-agent discovery on Transfers', () => {
+  it('signs an eligible free agent for ten years from a closed window and rejects invalid durations', () => {
+    const { career, agent } = fixture();
+    const closed = { ...career, transferWindow: null, budget: 500 };
+    const sign = vi.fn();
+    const view = render(<TransferScreen {...transferProps(closed, sign)} />);
+    const pool = region(view, 'CM_FA_TRANSFER_LONG_CONTRACT');
+    fireEvent.change(within(pool).getByLabelText(`Contract length for ${agent.name}`), { target: { value: '10' } });
+    const button = buttonFor(pool, closed, agent);
+    const quote = freeAgentTerms(agent, closed, 10);
+    expect(button).toHaveTextContent(`10y · ${moneyIn(career)(quote.fee)}`);
+    fireEvent.click(button);
+    expect(sign).toHaveBeenCalledExactlyOnceWith(agent.name, 10);
+    const signed = signFreeAgent(closed, agent.name, 10)!;
+    expect(signed.squad.find(p => p.name === agent.name)?.contractYears).toBe(10);
+    expect(signed.budget).toBeCloseTo(closed.budget - quote.fee);
+    expect(signFreeAgent({ ...closed, budget: quote.fee - 0.1 }, agent.name, 10)).toBeNull();
+    for (const illegal of [1, 3.5, 11, NaN]) expect(signFreeAgent(closed, agent.name, illegal)).toBeNull();
+  });
   it('keeps the contracts desk quotes and signing callback intact', () => {
     const { career, agent } = fixture();
     for (const current of [career, { ...career, transferWindow: null }]) {
@@ -161,11 +184,11 @@ describe('Club Manager free-agent discovery on Transfers', () => {
     expect(career.transferWindow, 'CM_FA_DISCOVERY_SETUP_OPEN').not.toBeNull();
     const before = JSON.stringify(career), sign = vi.fn(), props = transferProps(career, sign);
     const view = render(<TransferScreen {...props} />);
-    expect(view.getByRole('button', { name: 'Buy' })).toBeVisible();
+    expect(sections(view).getByRole('button', { name: 'Buy' })).toBeVisible();
     expect(view.getByRole('combobox', { name: 'Price range' })).toHaveValue('any');
     expect(view.queryByRole('region', { name: 'Free agents' })).toBeNull();
     const pool = region(view, 'CM_FA_TRANSFER_OPEN_DISCOVERY_MISSING');
-    expect(view.getByRole('button', { name: `Free agents (${career.freeAgents!.length})` })).toHaveAttribute('aria-pressed', 'true');
+    expect(sections(view).getByRole('button', { name: `Free agents (${career.freeAgents!.length})` })).toHaveAttribute('aria-pressed', 'true');
     expect(view.queryByRole('combobox', { name: 'Price range' })).toBeNull();
     exactPool(pool, career);
     fireEvent.click(buttonFor(pool, career, agent));
@@ -181,7 +204,7 @@ describe('Club Manager free-agent discovery on Transfers', () => {
     const before = JSON.stringify(career), sign = vi.fn(), props = transferProps(career, sign);
     const view = render(<TransferScreen {...props} />);
     expect(view.getByText('🔒 Transfer window closed')).toBeVisible();
-    expect(view.getByRole('button', { name: 'Buy' })).toBeVisible();
+    expect(sections(view).getByRole('button', { name: 'Buy' })).toBeVisible();
     const pool = region(view, 'CM_FA_TRANSFER_CLOSED_DISCOVERY_MISSING');
     exactPool(pool, career);
     expect(within(pool).getByText(/window being shut does not stop these/)).toBeVisible();

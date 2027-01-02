@@ -251,6 +251,12 @@ const CLUB_NAMESAKES: Record<string, string[]> = {
 function clubMatches(stintClub: string, wanted: string): boolean {
   const b = norm(wanted);
   if (!b) return false;
+  // sg-696 is a union of two senior clubs. A partial string like "CA"
+  // or a namesake outside Argentina cannot establish either side.
+  if (b === "boca juniors or river plate") {
+    return String(stintClub || "").split(" / ").some(part =>
+      /^(?:ca |club atletico )?(?:boca juniors|river plate)$/.test(norm(part)));
+  }
   const aliases = (CLUB_ALIASES[b] ?? []).map(norm);
   /* A season split between two clubs is stored as "A / B", so each side is
      read on its own. That can only add matches: no label contains a slash. */
@@ -559,6 +565,19 @@ async function overlayClubsFor(foldedName: string, identities: Set<string>): Pro
 
 /* Round 707: the one shape of refusal the records pass writes, kept beside the
    pattern the cache read uses to recognise it, so the two cannot drift. */
+// JSON can parse successfully without containing a verdict. In particular
+// the string "false" is truthy. Never persist a guess or serve a cache hit
+// on the strength of a coerced flag, a placeholder name or a retry signal.
+function isVerdict(value: unknown): value is Record<string, unknown> & { valid: boolean } {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const v = value as Record<string, unknown>;
+  if (typeof v.valid !== "boolean" || v.error != null ||
+      (v.unverified !== undefined && v.unverified !== false) ||
+      (v.exhausted !== undefined && v.exhausted !== false) ||
+      (v.reason != null && typeof v.reason !== "string")) return false;
+  if (v.fullName == null) return !v.valid;
+  return typeof v.fullName === "string" && v.fullName.length <= 150 && /\p{L}/u.test(v.fullName);
+}
 const recordsRefusalReason = (shown: string, which: string) => `${shown} does not satisfy "${which}".`;
 const RECORDS_REFUSAL = / does not satisfy "(.+)"\.$/;
 /* Round 707 fix: which cached refusals are worked out again. The capture is the
@@ -575,11 +594,24 @@ function isRecomputedRefusal(verdict: Record<string, unknown> | undefined): bool
   return parseCriterion(m[1]).kind !== "wc_winner";
 }
 
+// A club stint by itself does not prove an appearance in the top flight.
+// These reviewed senior league appearances also require matching club rows.
+// Tevez played for United in 2007/08, City in 2009/10 and Juventus in 2013/14.
+// Alvarez appeared for City in 2022/23 and Atletico in 2024/25.
+const leagueAppearances: Record<string, Record<string, string>> = {
+  "carlos tevez": { "premier league": "Manchester City", "serie a": "Juventus FC" },
+  "julian alvarez": { "premier league": "Manchester City", "la liga": "Atlético de Madrid" },
+};
+
 function evaluate(crit: Criterion, stints: Stint[], careerComplete: boolean, overlayClubs: string[] = []): Verdict {
   if (crit.kind === "wc_winner" || crit.kind === "honour") return "unknown"; // resolved elsewhere
   /* Round 707: a verified move proves a club with or without table rows. */
   if (crit.kind === "club" && overlayClubs.some((c) => clubMatches(c, crit.value))) return true;
   if (stints.length === 0) return "unknown";
+  if (crit.kind === "league" && stints.every(s => norm(s.nationality ?? "") === "argentina")) {
+    const club = leagueAppearances[norm(stints[0].player_name)]?.[norm(crit.value).replace(/^the /, "")];
+    if (typeof club === "string" && stints.some(s => norm(s.club) === norm(club))) return true;
+  }
   if (crit.kind === "club") {
     if (stints.some((s) => clubMatches(s.club, crit.value))) return true;
     return careerComplete ? false : "unknown";
@@ -697,7 +729,7 @@ serve(async (req) => {
        would otherwise never reach a cell it had refused. A held refusal leaves
        cachedVerdict empty here and is returned after the records pass below,
        and only when nothing proved a half. A stored yes is served as before. */
-    const stored = hit?.verdict as Record<string, unknown> | undefined;
+    const stored = isVerdict(hit?.verdict) ? hit.verdict : undefined;
     if (stored && stored.valid === false && !isRecomputedRefusal(stored)) cachedRefusal = stored;
     const cachedVerdict = cachedRefusal ? undefined : stored;
     const recordsRefusal = isRecomputedRefusal(cachedVerdict);
@@ -800,8 +832,9 @@ serve(async (req) => {
       return json(verdict);
     }
     const byOverlay = (c: Criterion) => c.kind === "club" && overlayClubs.some((o) => clubMatches(o, c.value));
-    provedRow = byOverlay(rowCrit);
-    provedCol = byOverlay(colCrit);
+    const alternative = (c: Criterion) => c.kind === "club" && norm(c.value) === "boca juniors or river plate";
+    provedRow = byOverlay(rowCrit) || (rowV === true && alternative(rowCrit));
+    provedCol = byOverlay(colCrit) || (colV === true && alternative(colCrit));
   } catch { /* deterministic pass unavailable -> AI */ }
 
   /* ROUND 703: the records did not accept it and no verified move proved a
@@ -869,6 +902,7 @@ serve(async (req) => {
     const m = content.match(/\{[\s\S]*\}/);
     if (!m) { console.log(`ai no verdict: status ${resp.status} body ${content.slice(0, 160)}`); return unverified(); }
     const result = JSON.parse(m[0]);
+    if (!isVerdict(result)) return unverified();
     // The partial stint records cannot disprove a coach relationship. A model
     // refusal or an unnamed answer leaves the guess available for another try.
     if (manager && (result.valid !== true || typeof result.fullName !== "string")) return unverified();
@@ -879,6 +913,7 @@ serve(async (req) => {
        is a miss, never a match handed to a stranger. */
     const guessTokens = norm(sanitized.player).split(" ").filter((t) => t.length > 2);
     const nameTokens = norm(String(result.fullName || "")).split(" ").filter((t) => t.length > 2);
+    if (result.valid && !nameTokens.length && norm(String(result.fullName)) !== norm(sanitized.player)) return unverified();
     if (manager && (!guessTokens.length || !guessTokens.every(token => nameTokens.includes(token)))) return unverified();
     const sameName = nameTokens.length === 0 || nameTokens.some((t) => guessTokens.includes(t));
     /* ROUND 501: A NAME WE COULD NOT AGREE ON IS NOT A DEFINITE NO, AND IT MUST
@@ -897,7 +932,7 @@ serve(async (req) => {
     if (result.valid && !sameName) {
       return json({ valid: false, unverified: true, reason: "That name did not match a player we could verify.", fullName: null });
     }
-    const verdict = { valid: !!result.valid, reason: result.reason || null, fullName: result.fullName || null };
+    const verdict = { valid: result.valid, reason: result.reason || null, fullName: result.fullName || null };
     try { await sb.from("ai_validation_cache").upsert({ game: cacheGame, cache_key: cacheKey, verdict }); } catch { /* non-fatal */ }
     return json(verdict);
   } catch (err) {

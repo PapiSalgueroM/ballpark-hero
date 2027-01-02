@@ -14,10 +14,13 @@ const db = vi.hoisted(() => ({
   signIn: vi.fn(),
   signOut: vi.fn(),
   write: vi.fn(),
+  where: vi.fn(),
+  rpc: vi.fn(),
 }));
 
 vi.mock('@/integrations/supabase/client', () => ({
   supabase: {
+    rpc: db.rpc,
     auth: { getUser: db.getUser, signInWithPassword: db.signIn, signOut: db.signOut },
     from: (table: string) => {
       if (table === 'user_roles') {
@@ -31,7 +34,12 @@ vi.mock('@/integrations/supabase/client', () => ({
       return {
         select: () => query,
         update: (patch: Record<string, unknown>) => ({
-          eq: (_column: string, id: string) => ({ select: () => db.write(id, patch) }),
+          eq: (_column: string, id: string) => ({
+            select: () => Object.assign(db.write(id, patch), {
+              eq(column: string, value: unknown) { db.where(id, 'eq', column, value); return this; },
+              is(column: string, value: unknown) { db.where(id, 'is', column, value); return this; },
+            }),
+          }),
         }),
       };
     },
@@ -72,6 +80,128 @@ function openQueue(entry = '/admin/reports') {
 }
 
 describe('admin report queue', () => {
+  it('finds a missed qualifier separately from a lost final or a national selection decision', async () => {
+    const example = (id: string, tournaments?: Record<string, unknown>) => ({
+      ...scoring, game_type: 'soccer-career', id, description: 'Tournament report ' + id,
+      game_context: { path: '/soccer-career', soccerProgress: { phase: 'playing', year: 2030, tournaments } },
+    });
+    const first = example('one', { cup: 'final', legs: 7, goals: 0, summer: 'qualifying', summerYear: 2030 });
+    const second = example('two', { cup: 'missed', summer: 'squad', summerYear: 2030 });
+    const third = example('three', { cup: 'constructor', summer: 'arbitrary text', summerYear: 2030 });
+    serve([first, second, third]);
+    openQueue();
+    await screen.findByText(third.description, {}, { timeout: 10000 });
+    const search = screen.getByRole('searchbox', { name: 'Search reports' });
+    for (const term of ['"lost final"', '"country missed qualification"', '"0 cup goals"']) {
+      fireEvent.change(search, { target: { value: term } });
+      expect(screen.getByText(first.description)).toBeVisible();
+      expect(screen.queryByText(second.description)).toBeNull();
+      expect(screen.queryByText(third.description)).toBeNull();
+    }
+    fireEvent.change(search, { target: { value: '"left out of squad"' } });
+    expect(screen.getByText(second.description)).toBeVisible();
+    expect(screen.queryByText(first.description)).toBeNull();
+    expect(db.write).not.toHaveBeenCalled();
+  });
+
+  it('finds a specific award score and rank without mixing dates, other finalists or reports with details off', async () => {
+    const comparison = (rank: number) => ({
+      ...scoring, game_type: 'soccer-career', id: 'ballot-' + rank, description: 'Review request ' + rank,
+      game_context: {
+        path: '/soccer-career', submittedAt: '2027-05-01T12:34:00Z', soccerProgress: { phase: 'playing', year: 2027 },
+        ballot: {
+          year: 2027, competitive: true, rank: 4, against: rank,
+          you: { goals: 44, assists: 12, rolePoints: 0, trophies: [], points: 50 },
+          rival: rank === 1
+            ? { goals: 27, assists: 14, rolePoints: 0, trophies: ['UCL', 'League'], points: 61 }
+            : { goals: 22, assists: 10, rolePoints: 0, trophies: ['League'], points: 36 },
+        },
+      },
+    });
+    const gold = comparison(1), tenth = comparison(10);
+    serve([gold, tenth, { ...gold, id: 'no-ballot', description: 'Private feedback', game_context: { path: '/soccer-career' } }]);
+    openQueue();
+    await screen.findByText('Private feedback', {}, { timeout: 10000 });
+    const search = screen.getByRole('searchbox', { name: 'Search reports' });
+    for (const value of ['34 performance 27 honours', '"34 performance"', 'compared with #1', '“compared with #1”']) {
+      fireEvent.change(search, { target: { value } });
+      expect(screen.getByText(gold.description)).toBeVisible();
+      expect(!!screen.queryByText(tenth.description)).toBe(value === '34 performance 27 honours');
+      expect(screen.queryByText('Private feedback')).toBeNull();
+    }
+    fireEvent.change(search, { target: { value: '#10' } });
+    expect(screen.getByText(tenth.description)).toBeVisible();
+    expect(screen.queryByText(gold.description)).toBeNull();
+    expect(db.write).not.toHaveBeenCalled();
+  });
+
+  it('finds a failed live match write by its last action without displaying decisions or scores', async () => {
+    const steps = { kickoff: 'Start 90 minutes', matchCall: 'Answer a match decision', whistle: 'Confirm match result' };
+    const reports = Object.keys(steps).map(lastStep => ({ ...scoring, id: lastStep, game_type: 'soccer-career',
+      description: 'Waiting on ' + lastStep, game_context: { path: '/soccer-career', soccerProgress: {
+        phase: 'played_league', pendingMatch: true, save: 'write failed', lastStep, choice: 'Private move', score: 'Private result',
+      } } }));
+    serve(reports);
+    openQueue();
+    const search = await screen.findByRole('searchbox', { name: 'Search reports' }, { timeout: 10000 });
+    for (const [key, label] of Object.entries(steps)) {
+      fireEvent.change(search, { target: { value: label } });
+      expect(await screen.findByText('Waiting on ' + key)).toBeVisible();
+      const summary = screen.getByRole('region', { name: 'Soccer Career progress' });
+      expect(summary).toHaveTextContent('Save write failed · League match pending');
+      expect(summary).toHaveTextContent('Last step attempted · ' + label);
+      expect(summary).not.toHaveTextContent('Private');
+    }
+    expect(db.write).not.toHaveBeenCalled();
+  });
+
+  it('finds stalled careers by readable symptoms and keeps unrelated, unknown or absent details out of the summary', async () => {
+    const context = { path: '/soccer-career', soccerProgress: {
+      phase: 'red_card_appeal_result', year: 2012, save: 'backup failed', appeal: 'recoverable', queuedEvents: 1,
+      playerName: 'Private example', recovery: 'Private explanation', lastStep: 'recover',
+    } };
+    const delayed = { ...scoring, game_type: 'soccer-career', description: 'Stuck before summer', game_context: context };
+    serve([delayed, { ...contract, game_context: context }, { ...fixture, game_type: 'soccer-career',
+      game_context: { ...context, soccerProgress: { phase: 'constructor' } } }, { ...scoring, id: 'no-extra-details' }]);
+    openQueue();
+    const summary = await screen.findByRole('region', { name: 'Soccer Career progress' }, { timeout: 10000 });
+    expect(summary).toHaveTextContent('Appeal result · Season 2012');
+    expect(summary).toHaveTextContent('Backup could not be verified · Missing ruling with a saved draw · 1 queued event');
+    expect(summary).toHaveTextContent('Last step attempted · Recover a decision');
+    expect(summary).not.toHaveTextContent('Private');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search reports' }), { target: { value: 'missing ruling queued recover a decision' } });
+    expect(screen.getByText(delayed.description)).toBeVisible();
+    expect(screen.queryByText(contract.description)).toBeNull();
+    expect(screen.queryByText(scoring.description)).toBeNull();
+    expect(screen.queryByText(fixture.description)).toBeNull();
+    expect(db.write).not.toHaveBeenCalled();
+  });
+
+  it('groups footer reports with their game and drills into actual reasons without changing the original records', async () => {
+    const direct = { ...contract, game_type: 'club-manager', description: 'Bug: player left' };
+    const footer = { ...fixture, game_type: 'site', game_context: { path: '/club-manager' }, description: 'Save or load: lost season' };
+    const closed = { ...archive, game_type: 'club-manager', description: 'Save or load: archive', fix_ref: null };
+    serve([direct, footer, closed, scoring]);
+    openQueue();
+    await screen.findByText(footer.description);
+    const game = screen.getByRole('combobox', { name: 'Game' });
+    fireEvent.change(game, { target: { value: direct.game_type } });
+    const chart = within(screen.getByRole('region', { name: 'Report breakdown' }));
+    const save = chart.getByRole('button', { name: 'Save or load (1)' });
+    fireEvent.click(save);
+    expect(save).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText(footer.description)).toBeVisible();
+    expect(screen.queryByText(direct.description)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Fixed (1)' }));
+    expect(screen.getByText(closed.description)).toBeVisible();
+    expect(chart.getByText('Fixed without a reference').nextElementSibling).toHaveTextContent('1');
+    fireEvent.click(screen.getByRole('button', { name: 'Open (1)' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Group footer reports/ }));
+    expect(screen.queryByText(footer.description)).toBeNull();
+    fireEvent.click(chart.getByRole('button', { name: 'Clear Save or load (0)' }));
+    expect(screen.getByText(direct.description)).toBeVisible();
+    expect(db.write).not.toHaveBeenCalled();
+  });
   beforeEach(() => {
     vi.resetAllMocks();
     db.getUser.mockResolvedValue({ data: { user: { id: 'fixture-admin' } } });
@@ -79,6 +209,150 @@ describe('admin report queue', () => {
     db.signOut.mockResolvedValue({});
     db.write.mockImplementation((id: string) => Promise.resolve({ data: [{ id }], error: null }));
     serve([contract, fixture, scoring, archive]);
+  });
+
+  it('shows severity guidance without writing or changing the stored priority labels', async () => {
+    openQueue();
+    const summary = await screen.findByText('Bug priority guide');
+    const details = summary.closest('details')!;
+    fireEvent.click(summary);
+    expect(details.open).toBe(true);
+    for (const tier of ['P0 · Critical', 'P1 · High', 'P2 · Medium', 'P3 · Low']) {
+      expect(within(details).getByText(tier)).toBeVisible();
+    }
+    expect(details).toHaveTextContent('Lost or corrupted saves');
+    expect(details).toHaveTextContent('minor scoring edge case');
+    expect(db.write).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { record: contract, old: 'high', comparison: 'eq' },
+    { record: scoring, old: null, comparison: 'is' },
+  ])('protects another reviewer’s change from the previously displayed $old priority', async ({ record, old, comparison }) => {
+    serve([record]);
+    db.write.mockResolvedValueOnce({ data: [], error: null });
+    openQueue();
+    const card = within((await screen.findByText(record.description)).closest('[data-report]') as HTMLElement);
+    const priority = card.getByRole('combobox', { name: 'Priority' });
+    fireEvent.change(priority, { target: { value: 'low' } });
+    await waitFor(() => expect(card.getByRole('status')).toHaveTextContent('Reload this report'));
+    expect(db.where.mock.calls).toEqual([[record.id, comparison, 'priority', old]]);
+    expect(priority).toHaveValue(old ?? '');
+    expect(priority).not.toHaveAttribute('aria-disabled', 'true');
+    expect(db.write).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    { schema: 'open and closed', row: { id: 'old', description: 'Stalled after signing', created_at: defaults.created_at, game_type: 'site', resolved: false },
+      checks: [['eq', 'resolved', false]] },
+    { schema: 'triage', row: contract, checks: [['eq', 'status', 'new']] },
+    { schema: 'reopening', row: { ...contract, reopen_count: 2, reopened_at: defaults.created_at },
+      checks: [['eq', 'status', 'new'], ['eq', 'reopen_count', 2]] },
+    { schema: 'duplicate links', row: { ...contract, reopen_count: 0, duplicate_of: null },
+      checks: [['eq', 'status', 'new'], ['eq', 'reopen_count', 0], ['is', 'duplicate_of', null]] },
+  ])('refuses a stale status change with the $schema schema', async ({ row, checks }) => {
+    serve([row]);
+    db.write.mockResolvedValueOnce({ data: [], error: null });
+    openQueue();
+    const card = within((await screen.findByText(row.description)).closest('[data-report]') as HTMLElement);
+    const status = card.getByRole('combobox', { name: 'Status' });
+    fireEvent.change(status, { target: { value: 'fixed' } });
+    await waitFor(() => expect(card.getByRole('status')).toHaveTextContent('Reload this report'));
+    expect(db.where.mock.calls).toEqual(checks.map(check => [row.id, ...check]));
+    expect(status).toHaveValue('new');
+    expect(status).not.toHaveAttribute('aria-disabled', 'true');
+    expect(db.write).toHaveBeenCalledOnce();
+  });
+
+  it('uses the newly saved priority as the next condition when clearing a rank', async () => {
+    serve([scoring]);
+    openQueue();
+    const card = within((await screen.findByText(scoring.description)).closest('[data-report]') as HTMLElement);
+    const priority = card.getByRole('combobox', { name: 'Priority' });
+    fireEvent.change(priority, { target: { value: 'critical' } });
+    await waitFor(() => expect(priority).toHaveValue('critical'));
+    fireEvent.change(priority, { target: { value: '' } });
+    await waitFor(() => expect(priority).toHaveValue(''));
+    expect(db.where.mock.calls).toEqual([[scoring.id, 'is', 'priority', null], [scoring.id, 'eq', 'priority', 'critical']]);
+    expect(db.write.mock.calls).toEqual([[scoring.id, { priority: 'critical' }], [scoring.id, { priority: null }]]);
+  });
+
+  it('applies a fixed submission window to all pages, closed cases, linked counts and the prior reopening cohort', async () => {
+    const base = { ...fixture, reopened_at: null, reopen_count: 0, duplicate_of: null };
+    const earlier = { ...base, id: 'old', created_at: '2026-11-01T00:00:00Z', description: 'Earlier issue',
+      reopened_at: '2026-12-10T02:00:00Z', reopen_count: 1, status: 'fixed', resolved: true };
+    const first = { ...base, id: 'first', created_at: '2026-12-02T14:58:00Z', description: 'First instant' };
+    const last = { ...base, id: 'last', created_at: '2026-12-16T14:57:59Z', description: 'Last instant',
+      duplicate_of: 'first', status: 'duplicate', resolved: true };
+    const outside = Array.from({ length: 28 }, (_, n) => ({ ...base, id: 'out-' + n, description: 'After period ' + n,
+      created_at: '2026-12-16T14:58:00Z' }));
+    serve([...outside, first, last, earlier]);
+    openQueue();
+    fireEvent.click(await screen.findByText(/Report dates/, { selector: 'summary' }, { timeout: 15000 }));
+    const set = (name: string, value: string) => fireEvent.change(screen.getByLabelText(name), { target: { value } });
+    set('From (inclusive)', '2026-12-02T09:58');
+    set('Until (exclusive)', '2026-12-16T09:58');
+    expect(screen.getByText('First instant')).toBeVisible();
+    expect(screen.queryByText('After period 0')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'All (2)' }));
+    expect(screen.getByText('Last instant')).toBeVisible();
+    expect(screen.getByText(/2 matching submissions/)).toHaveTextContent('1 after grouping linked duplicates');
+    set('Date field', 'older');
+    expect(screen.getByText('Earlier issue')).toBeVisible();
+    expect(screen.getByText(/1 matching submission/)).toHaveTextContent(/^1 matching submission ·/);
+    expect(screen.queryByText('First instant')).toBeNull();
+    expect(screen.getByRole('button', { name: 'All (1)' })).toBeVisible();
+    set('Until (exclusive)', '2026-11-01T00:00');
+    expect(screen.getByRole('alert')).toHaveTextContent('Choose an end after the start');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search and refinements' }));
+    expect(screen.getByRole('button', { name: 'All (31)' })).toBeVisible();
+    expect(db.write).not.toHaveBeenCalled();
+    expect(db.rpc).not.toHaveBeenCalled();
+  }, 90000);
+
+  it('reopens a fixed report with private evidence and includes reclosed rows in the history filter', async () => {
+    const fields = { assigned_to: null, verified_at: null, reopened_at: null, reopen_count: 0 };
+    const timestamp = '2026-12-18T05:00:00Z';
+    const modern = { ...archive, ...fields, verified_at: timestamp, fix_ref: 'release-2' };
+    const reclosed = { ...fixture, ...fields, status: 'duplicate', resolved: true, reopened_at: timestamp, reopen_count: 1 };
+    serve([modern, reclosed, { ...contract, ...fields }]);
+    const single = vi.fn().mockResolvedValueOnce({ error: { message: 'stale' }, data: null })
+      .mockResolvedValueOnce({ error: null, data: { reopened_at: timestamp, reopen_count: 1 } });
+    db.rpc.mockReturnValue({ single });
+    openQueue();
+    await screen.findByText(contract.description);
+    const review = screen.getByRole('combobox', { name: 'Review' });
+    fireEvent.change(review, { target: { value: 'reopened' } });
+    expect(screen.getByText(reclosed.description)).toBeVisible();
+    expect(screen.queryByText(contract.description)).toBeNull();
+    expect(screen.getByRole('button', { name: 'All (1)' })).toBeVisible();
+    fireEvent.change(review, { target: { value: 'verified' } });
+    const card = within(screen.getByText(modern.description).closest('[data-report]') as HTMLElement);
+    expect(card.getByText('Fix verified')).toBeVisible();
+    expect(within(card.getByLabelText('Status')).queryByText('New')).toBeNull();
+    fireEvent.click(card.getByText('Reopen with evidence'));
+    const field = card.getByLabelText('What happened when you retested?');
+    const button = card.getByText('Reopen report');
+    expect(button).toBeDisabled();
+    fireEvent.change(field, { target: { value: '  Lost after reload  ' } });
+    fireEvent.change(card.getByLabelText('Reopen as'), { target: { value: 'confirmed' } });
+    fireEvent.click(button);
+    await card.findByText(/Could not confirm/);
+    expect(field).toHaveValue('  Lost after reload  ');
+    expect(card.getByText('Fix verified')).toBeVisible();
+    fireEvent.click(button);
+    await waitFor(() => expect(screen.queryByText(modern.description)).toBeNull());
+    expect(db.rpc).toHaveBeenCalledWith('reopen_report', {
+      report_key: modern.id, previous_status: 'fixed', previous_count: 0, previous_fix: 'release-2',
+      next_status: 'confirmed', evidence: 'Lost after reload',
+    });
+    expect(db.write).not.toHaveBeenCalled();
+    fireEvent.change(review, { target: { value: 'reopened' } });
+    expect(screen.getByRole('button', { name: 'All (2)' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Open (1)' })).toBeVisible();
+    expect(screen.getAllByText(/Reopened 1×/)).toHaveLength(2);
+    expect(screen.queryByText('Fix verified')).toBeNull();
+    expect(screen.getByText(modern.description)).toBeVisible();
   });
 
   it('combines saved report search, priority, game and status and counts the same queue', async () => {
@@ -103,6 +377,56 @@ describe('admin report queue', () => {
     expect(db.write).toHaveBeenCalledWith('club-1', expect.objectContaining({ status: 'fixed', resolved: true }));
     fireEvent.click(status.getByRole('button', { name: 'Fixed (1)' }));
     expect(screen.getByText('Players left for free')).toBeVisible();
+  });
+
+  it('finds submitted steps in older pages and reconciles filtered counts with search and status', async () => {
+    const full = 'Gameplay: Frozen screen\n\nSteps to reproduce\n1. Finish a shootout\n2. Continue\n\nExpected result\nNew season\n\nHow often\nEvery time';
+    const old = Array.from({ length: 1010 }, (_, i) => ({ ...contract, id: 'older-' + i, description: 'Bug: No steps to reproduce ' + i }));
+    serve([...old, { ...contract, description: full }, { ...archive, description: full.replace('shootout', 'match') },
+      { ...scoring, description: 'Bug: A second issue\n\nExpected result\nNew season' }]);
+    openQueue();
+    await screen.findByText('Bug: No steps to reproduce 0', {}, { timeout: 10000 });
+    const type = screen.getByRole('combobox', { name: 'Report type' });
+    fireEvent.change(type, { target: { value: 'steps' } });
+    const status = within(screen.getByRole('group', { name: 'Filter by status' }));
+    expect(status.getByRole('button', { name: 'All (2)' })).toBeVisible();
+    expect(status.getByRole('button', { name: 'Open (1)' })).toBeVisible();
+    expect(screen.getByText(/Frozen screen/)).toHaveClass('whitespace-pre-wrap');
+    expect(screen.getByText(/Frozen screen/).textContent).toBe(full);
+    expect(screen.queryByText(/A second issue/)).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search reports' }), { target: { value: 'shootout every time' } });
+    expect(status.getByRole('button', { name: 'All (1)' })).toBeVisible();
+    expect(status.getByRole('button', { name: 'Fixed (0)' })).toBeVisible();
+    expect(db.write).not.toHaveBeenCalled();
+  });
+
+  it('matches an exact error frame across pages without grouping generic failures or partial matches', async () => {
+    const code = 'TypeError Game-abc.js:2:11';
+    const frame = (renderFailure: string) => ({ diagnostics: { renderFailure } });
+    const other = Array.from({ length: 1003 }, (_, i) => ({ ...contract, id: 'earlier-' + i, description: 'Bug: unrelated ' + i }));
+    serve([{ ...contract, game_context: frame(code) }, ...other,
+      { ...fixture, game_context: frame(code + '1') }, { ...archive, game_context: frame(code) },
+      { ...scoring, game_context: frame('TypeError') },
+      { ...contract, id: 'bad', game_context: frame(code + '?name=private') }]);
+    openQueue();
+    await screen.findByText(contract.description, {}, { timeout: 10000 });
+    const type = screen.getByRole('combobox', { name: 'Report type' });
+    fireEvent.change(type, { target: { value: 'errors' } });
+    const status = within(screen.getByRole('group', { name: 'Filter by status' }));
+    expect(status.getByRole('button', { name: 'All (4)' })).toBeVisible();
+    expect(screen.getByText(/Error type only/)).toBeVisible();
+    expect(screen.getAllByRole('button', { name: 'Match this error reference' })).toHaveLength(2);
+    const card = screen.getByText(contract.description).closest('[data-report]') as HTMLElement;
+    fireEvent.click(within(card).getByRole('button', { name: 'Match this error reference' }));
+    expect(status.getByRole('button', { name: 'All (2)' })).toBeVisible();
+    expect(status.getByRole('button', { name: 'Open (1)' })).toBeVisible();
+    expect(screen.queryByText(fixture.description)).not.toBeInTheDocument();
+    fireEvent.click(status.getByRole('button', { name: 'Fixed (1)' }));
+    expect(screen.getByText(archive.description)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Show all error references' }));
+    expect(type).toHaveValue('errors');
+    expect(status.getByRole('button', { name: 'All (4)' })).toBeVisible();
+    expect(db.write).not.toHaveBeenCalled();
   });
 
   it('combines report type and email status with search and the active queue', async () => {
@@ -564,6 +888,24 @@ describe('admin report queue', () => {
     expect(db.write).toHaveBeenCalledTimes(2);
   });
 
+  it('keeps the whole queue searchable while rendering reports in batches', async () => {
+    const rows = Array.from({ length: 25 }, (_, i) => ({ ...fixture, id: `match-${i}`, description: `Match issue ${i}` }));
+    serve([...rows, scoring]);
+    const { container } = openQueue();
+    const more = await screen.findByText('Show more reports (24 of 26)');
+    expect(container.querySelectorAll('[data-report]')).toHaveLength(24);
+    expect(screen.queryByText(scoring.description)).toBeNull();
+    const search = screen.getByLabelText('Search reports');
+    fireEvent.change(search, { target: { value: 'cup scoring' } });
+    expect(screen.getByText(scoring.description)).toBeVisible();
+    expect(more).not.toBeInTheDocument();
+    fireEvent.change(search, { target: { value: '' } });
+    fireEvent.click(screen.getByText('Show more reports (24 of 26)'));
+    expect(container.querySelectorAll('[data-report]')).toHaveLength(26);
+    expect(screen.getByText(scoring.description)).toBeVisible();
+    expect(screen.queryByText(/Show more reports/)).toBeNull();
+  });
+
   it('finds an older report beyond the first request and supports unranked reports', async () => {
     const newer = Array.from({ length: 1000 }, (_, i) => ({ ...archive, id: `closed-${i}` }));
     serve([...newer, scoring]);
@@ -583,6 +925,7 @@ describe('admin report queue', () => {
       : { data: null, error: { message: 'The report service timed out.' } });
     openQueue();
     expect(await screen.findByRole('alert', {}, { timeout: 2500 })).toHaveTextContent('Could not load every report.');
+    expect(screen.queryByRole('region', { name: 'Report breakdown' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'All (1000)' })).toBeVisible();
     serve([...newer, scoring]);
     fireEvent.click(screen.getByRole('button', { name: 'Retry loading reports' }));

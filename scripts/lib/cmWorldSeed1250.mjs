@@ -22,6 +22,7 @@
  *                                                                     git checkout -- src/lib/clubManager.ts
  *   node scripts/lib/cmWorldSeed1250.mjs --check                      says whether the edit can be made (exit 0)
  */
+import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
@@ -41,18 +42,65 @@ const CLOSE = '    state.worldSeed = world.worldSeed;\n  }\n';
    harness comparing whole states across the inverse strips worldComps on both arms. */
 const AFTERS = ['  return state;\n}\n', '  return recordAiDeals(state, unrecorded);\n}\n'];
 const NAMED_BLOCKS = [
+  // Historical English squads set lower-division strengths after seeding.
+  // Keep the complete block in place, in its original order.
+  `  if (englishField && lower) {
+    const sides = state.historicalEfl ? [...englishField.championship2020, ...englishField.leagueOne2020, ...englishField.leagueTwo2020] : lower;
+    for (const club of sides) {
+      state.clubStrengths[club] = rosterXIAvg(additionalHistoricSquad(state, club, 0) ?? []) ?? 65;
+    }
+  }
+`,
   '  /* Round 1502: a club not in the Champions League watches it, opened after the seed it is keyed on. */\n  openWorldUclOnStart(state, world);\n',
   /* Round 1510 (the lead's ruling 2d): the domestic super cup's season one edition, keyed on the seed the same way. */
   "  /* Round 1510: the country's super cup, season one's edition, followed, opened after the seed it is keyed on. */\n  openOneOffsOnStart(state, world);\n",
+  "  if (state.worldComps?.ucl?.me === state.clubName) insertWorldNights(state, 'ucl');\n",
   /* Round 1600 fix: the stamped ledger of a new seeded career on today's world; with the seed block cut it writes none. */
   "  /* Round 1600 fix: a new seeded career on today's world as it reads now (never the dailies' curve 1 view) starts a stamped ledger, so its identity stays exact (nearAges). */\n  if (!world && state.worldSeed !== undefined && (state.eraId ?? 'now') === 'now' && cmWorldReadsAge()) state.worldRoster = { version: 1, eraId: 'now', records: [], curve: CM_AGE_CURVE };\n",
 ];
+// The loan snapshot uses a guarded ledger initializer. Preserve the whole
+// pair. Accept the older initializer on trees that predate the loan.
+const oldLedger = NAMED_BLOCKS.at(-1);
+const loanLedger = oldLedger.replace('!world && state.worldSeed', '!world && state.worldRoster === undefined && state.worldSeed')
+  + "  if (awayOnLoan && worldRosterOwner(state, LJUBICIC_LOAN.key) === undefined) {\n"
+  + "    const player = state.loanedOut?.find(loan => loan.player.worldRosterKey === LJUBICIC_LOAN.key)?.player;\n"
+  + "    if (player) state.worldRoster = recordWorldRosterTransfer(state, {\n"
+  + "      player, from: LJUBICIC_LOAN.parent, to: LJUBICIC_LOAN.parent, kind: 'snapshot', since: awayOnLoan.since,\n"
+  + "    }).worldRoster;\n  }\n";
+// The historic draw and dated Italian competitions bracket the existing
+// opening checks in 8ae2ef355. Preserve both exact blocks, or neither on
+// earlier trees. A new statement, a changed guard or a reorder must fail.
+const openingFields = { length: 1958, sha256: '0d81769c7f1c49f74003e61096f0648b6c3ad8eb4960df94a665a43753985dbe' };
+const italianDates = { length: 4736, sha256: '47d5eabd708797a0809571630612a79280b17d6726717badb49c8e7281c2d826' };
+// The 2014, 2015 and 2016 editions each add a creation guard and a copy on a job
+// change. Match a whole edition, keeping both statements in place while
+// removing the independent seed block.
+const italianMerger = { length: 4989, sha256: '85d3291fd5352e0f6fc779a6aaeaa977fed7ae2243981398b6d82488f5fa7290' };
+const italianLega2015 = { length: 5245, sha256: '1bdbe605de1af0fa5f1231d02ff14aa2daef713b56f5fcf804b77fb7808f6f5d' };
+const italianLega2016 = { length: 5498, sha256: 'ac5c8ad8bed1b782a27b3d0a10b223341f69e3b80357b7edac674d5df3a8dc7c' };
+const italianLega2017 = { length: 5751, sha256: '69f103fcd5a26083331c9c1c4f10aea9de30db494cdb27eb1ee9d1bead66b58e' };
+const italianLega2018 = { length: 6131, sha256: 'a7d166e8106a2d25536aa33807dfc78bef8fb47826aa0833e5d17402d1933bcb' };
+function matchesBlock(text, start, block) {
+  return createHash('sha256').update(text.slice(start, start + block.length)).digest('hex') === block.sha256;
+}
 const afterSeedBlock = (text, end) => {
   let at = end;
-  for (let moved = true; moved;) {
-    moved = false;
-    for (const block of NAMED_BLOCKS) if (text.startsWith(block, at)) { at += block.length; moved = true; }
+  if (matchesBlock(text, at, openingFields)) {
+    at += openingFields.length;
+    for (const block of NAMED_BLOCKS.slice(0, -1)) {
+      if (!text.startsWith(block, at)) return false;
+      at += block.length;
+    }
+    const dates = [italianDates, italianMerger, italianLega2015, italianLega2016, italianLega2017, italianLega2018].find(block => matchesBlock(text, at, block));
+    if (!dates) return false;
+    at += dates.length;
+    return text.startsWith(loanLedger + AFTERS[1], at);
   }
+  for (const block of NAMED_BLOCKS.slice(0, -1)) {
+    if (text.startsWith(block, at)) at += block.length;
+  }
+  if (text.startsWith(loanLedger, at)) at += loanLedger.length;
+  else if (text.startsWith(oldLedger, at)) at += oldLedger.length;
   return AFTERS.some(after => text.startsWith(after, at));
 };
 /* Round 1508: the line of startNextSeason that adopts a career with no seed into the living world (one source). */

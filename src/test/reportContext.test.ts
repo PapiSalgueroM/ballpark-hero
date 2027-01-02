@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildReportContext } from '@/lib/reportContext';
+import { buildReportContext, registerClubManagerReport } from '@/lib/reportContext';
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -61,4 +61,21 @@ describe('bounded report context', () => {
     expect(context).toMatchObject({ path: '/player-bingo', date: '2026-10-11', source: 'footer-report-button', phase: 'error', contextTruncated: true });
     expect(JSON.stringify(context)).not.toContain('pretend');
   });
+});
+
+it('does not read the club save or game details when a player declines attachments', () => {
+  window.history.replaceState({}, '', '/club-manager');
+  const read = vi.fn(() => ({ phase: 'fixture' }));
+  const release = registerClubManagerReport(read);
+  try {
+    const context = buildReportContext({ get secret() { throw new Error('accessed an optional field'); } }, 'game-report-button', false);
+    expect(context).not.toHaveProperty('diagnostics');
+    expect(context).not.toHaveProperty('clubManagerSeason');
+    expect(read).not.toHaveBeenCalled();
+  } finally { release(); }
+});
+
+it('excludes profile names, URL parameters and fragments from the shared page field', () => {
+  window.history.replaceState({}, '', '/profile/ExamplePlayer/?view=stats#week');
+  for (const choice of [true, false]) expect(buildReportContext({}, 'footer-report-button', choice).path).toBe('/profile');
 });

@@ -15,11 +15,15 @@ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
    Release AZ (on Release BC the inactive and constructors groups read Round 1326's "Win La Liga" against "Win the
    La Liga", rBCg-gP1), so the gate hands it this tree with only AZ's merge taken out:
    MANAGER_WORLD_CONTINUITY_BASE=$(node scripts/lib/treeWithoutMerge.mjs 5ec5a724 36cc9ffe). */
-export const BASE = process.env.MANAGER_WORLD_CONTINUITY_BASE || 'b6eb78e799b12c851e4e8e583e9e926aed117f1c';
+// The integrated comparison uses the last gameplay cut before CI repairs.
+export const integrated = process.env.MANAGER_WORLD_PROOF === 'integrated';
+if (process.env.MANAGER_WORLD_PROOF) assert.ok(integrated, 'Unknown manager proof');
+export const BASE = integrated ? '588ac11c5411bd37d12ebb91a871432550e8fd3f' : process.env.MANAGER_WORLD_CONTINUITY_BASE || 'b6eb78e799b12c851e4e8e583e9e926aed117f1c';
 export const sha = value => createHash('sha256').update(value).digest('hex');
 export const lf = value => value.replaceAll('\r\n', '\n');
 export const clone = value => structuredClone(value);
 export const BASE_TREE = execFileSync('git', ['rev-parse', `${BASE}^{tree}`], { cwd: ROOT, encoding: 'utf8' }).trim();
+if (integrated) assert.equal(BASE_TREE, 'aca4795ccd211f39d744e9b01a7e5e0f4969949b');
 export const HEAD = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim();
 export const TREE = execFileSync('git', ['rev-parse', 'HEAD^{tree}'], { cwd: ROOT, encoding: 'utf8' }).trim();
 export const HELD = [
@@ -99,6 +103,10 @@ export async function loadEngine({ original = false, patch, label = 'current' } 
   const bundle = await build({ stdin: { contents: entry, resolveDir: ROOT, sourcefile: 'manager-world-continuity-entry.ts', loader: 'ts' },
     bundle: true, write: false, format: 'cjs', platform: 'node', target: 'node24', plugins: [sourcePlugin], logLevel: 'silent' });
   const code = bundle.outputFiles[0].text;
+  // Compile once per engine. Each scope still has its own context, clock,
+  // storage, module exports, and game state.
+  const program = new vm.Script(code, { filename: 'manager-world-' + label + '.cjs' });
+  const bundleSha256 = sha(code);
   const scopes = [];
   async function fresh(scopeLabel = label) {
     const module = { exports: {} }; const scopeStore = new Map(); let heldClock = 1791633600000;
@@ -112,9 +120,9 @@ export async function loadEngine({ original = false, patch, label = 'current' } 
     const context = vm.createContext({ module, exports: module.exports, require: createRequire(path.join(ROOT, 'package.json')),
       console, process, Buffer, Math, Date: ScopeDate, URL, URLSearchParams, TextEncoder, TextDecoder, structuredClone,
       setTimeout, clearTimeout, setInterval, clearInterval, localStorage: storage, fetch: globalThis.fetch });
-    vm.runInContext(code, context, { filename: `manager-world-${scopeLabel}.cjs` });
+    program.runInContext(context);
     await module.exports.eras.ensureAllEraRosters();
-    const scope = { label: scopeLabel, bundleSha256: sha(code) }; scopes.push(scope);
+    const scope = { label: scopeLabel, bundleSha256 }; scopes.push(scope);
     return { ...module.exports, loaded, receipts, store: scopeStore, clock, bundleSha256: scope.bundleSha256, fresh, scopes };
   }
   return fresh(label);

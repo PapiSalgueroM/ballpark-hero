@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadCareer, saveCareer, startCareer, trimCareer } from '@/lib/clubManager';
-import { unpackParkedCareer } from '@/lib/clubManagerParkedSave';
+import { serializeParkedCareer, unpackParkedCareer } from '@/lib/clubManagerParkedSave';
 import { PARKED_PAIR_SAVE_VERSION, SAVE_KEY, SLOTS_INDEX_KEY } from '@/lib/clubManagerSaveKeys';
 import { SET_ASIDE_SLOT_KEY } from '@/lib/brokenSaveRecovery';
 import { fenceKeyOf, saveFence } from '@/lib/saveFence';
@@ -38,6 +38,16 @@ describe('compact active Club Manager saves', () => {
     expect(saveCareer(career)).toBe(true);
     expect(localStorage.getItem(SAVE_KEY)).toBe(JSON.stringify(trimCareer(career)));
     expect(backupKeys()).toEqual([]);
+  });
+
+  it('keeps the compact pair ledger when changing slots on the first day after rollover', () => {
+    const start = { ...startCareer('Everton'), season: 1, week: 0, pairResults: {} };
+    expect(serializeParkedCareer(start)).toBe(JSON.stringify(start));
+    const next = { ...start, season: 2 };
+    const bytes = serializeParkedCareer(next);
+    expect(JSON.parse(bytes).saveVersion).toBe(PARKED_PAIR_SAVE_VERSION);
+    expect(unpackParkedCareer(bytes)).toBe(JSON.stringify(next));
+    expect(serializeParkedCareer({ ...next, week: 1 })).toBe(JSON.stringify({ ...next, week: 1 }));
   });
 
   it('keeps an exact copy in the active slot and round-trips every field on both sides of a rollover', () => {

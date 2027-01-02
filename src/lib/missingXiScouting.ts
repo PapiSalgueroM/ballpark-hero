@@ -1,5 +1,5 @@
 import { shuffledRange } from './dateUtils';
-import { HELD_LINEUP_IDS, LINEUPS, type Lineup } from './missingXi';
+import { HELD_LINEUP_IDS, LINEUPS, otherWorldCupStart, type Lineup } from './missingXi';
 import { closeRecallSheet, newRecallSheet, recallStarter, unassistedCount, type RecallSheet } from './missingXiRecall';
 import { normalizeName } from './playerSearch';
 
@@ -72,7 +72,7 @@ export function scoutMove(lineup: Lineup, round: ScoutRound, move: ScoutMove): {
   } else if (move.type === 'name' && typeof move.name === 'string' && move.name.length <= 100) {
     if (active) return reject('Make the pick on your open report first.');
     const guess = recallStarter(sheet, move.name);
-    if (guess.sheet === sheet) return reject(guess.message);
+    if (guess.sheet === sheet) return reject(otherWorldCupStart(lineup, move.name) ?? guess.message);
     if (sheet.hinted.includes(guess.sheet.found.at(-1)!)) return reject('That shirt is locked for this attempt.');
     next = guess.sheet;
     message = guess.message;

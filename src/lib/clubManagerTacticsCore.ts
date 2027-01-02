@@ -74,6 +74,10 @@ export interface TacticsImpl {
   payPhaseCosts: typeof import('./clubManagerPhaseShapes').payPhaseCosts;
   returnPress: typeof drawReturnPress;
   pressTempo(state: CareerState, club: string): Setting;
+  markingReady: typeof import('./clubManagerMarking').markingReady;
+  setMarking: typeof import('./clubManagerMarking').setMarking;
+  usesMarking: typeof import('./clubManagerMarking').usesMarking;
+  marking: typeof import('./clubManagerMarking').drawMarking;
   flank: typeof drawFlankPlay;
   ordinaryChanceShare(live: LiveMatch): number;
   /** The goal rate boosts my instructions are worth in a half against the other side's style. */

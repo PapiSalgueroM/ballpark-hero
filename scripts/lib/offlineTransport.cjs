@@ -97,7 +97,11 @@ for (const [module, protocol] of [[http, 'http:'], [https, 'https:']]) {
       if (options.hostname || options.host) target = `${options.protocol || protocol}//${authority}`;
       requireLoopback(target, `${protocol}${method}`);
       if (/^https?:\/\//i.test(options.path || '')) requireLoopback(options.path, 'HTTP proxy path');
-      const agent = options.agent;
+      // Playwright uses a Happy Eyeballs agent even for literal loopback IPs.
+      // Discard that transport entirely. Only Node's stock agent gets the
+      // checked address and the loopback-only lookup below.
+      const browserAgent = protocol === 'https:' ? 'HttpsHappyEyeballsAgent' : 'HttpHappyEyeballsAgent';
+      const agent = options.agent?.constructor?.name === browserAgent ? module.globalAgent : options.agent;
       const customAgent = agent && agent !== false && (
         ![http.Agent.prototype, https.Agent.prototype].includes(Object.getPrototypeOf(agent))
         || ![http.Agent.prototype.createConnection, https.Agent.prototype.createConnection].includes(agent.createConnection)
@@ -109,7 +113,7 @@ for (const [module, protocol] of [[http, 'http:'], [https, 'https:']]) {
       if (customAgent || options.createConnection || options.socketPath) {
         throw blocked(target, `${protocol}${method} custom transport`);
       }
-      const safeOptions = { ...options, lookup(hostname, lookupOptions, callback) {
+      const safeOptions = { ...options, agent, lookup(hostname, lookupOptions, callback) {
         if (typeof lookupOptions === 'function') { callback = lookupOptions; lookupOptions = {}; }
         const address = hostname.includes(':') ? '::1' : '127.0.0.1';
         const family = address === '::1' ? 6 : 4;

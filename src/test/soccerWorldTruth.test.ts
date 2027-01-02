@@ -26,7 +26,7 @@ describe('the boundary', () => {
   });
 
   it('knows a summer at the finals from one at home, for every result the engine writes', () => {
-    const stages = ['Group Stage', 'Round of 32', 'Round of 16', 'Quarter-final', 'Semi-final', 'Runner-up', 'Winner'];
+    const stages = ['Group Stage', 'Round of 32', 'Round of 16', 'Quarter-final', 'Semi-final', 'Third place', 'Fourth place', 'Runner-up', 'Winner'];
     for (const r of stages) expect(playedFinals(r)).toBe(true);
     for (const r of ['Did Not Qualify', 'Not Selected', '', null, undefined]) expect(playedFinals(r)).toBe(false);
   });

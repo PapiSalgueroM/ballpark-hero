@@ -129,7 +129,12 @@ export function GameDesktopRails({ active, children }: { active: boolean; childr
     };
     const check = () => measure(element.clientWidth);
     check();
-    const observer = new ResizeObserver(([entry]) => measure(entry.contentRect.width));
+    // Expanding a season review changes only the height. Rewriting the
+    // width and forcing another layout here can re-enter WebKit's observer.
+    const observer = new ResizeObserver(([entry]) => {
+      const width = entry.contentRect.width;
+      if (element.style.getPropertyValue('--ad-frame-width') !== width + 'px') measure(width);
+    });
     observer.observe(element);
     media.addEventListener('change', check);
     return () => { observer.disconnect(); media.removeEventListener('change', check); };

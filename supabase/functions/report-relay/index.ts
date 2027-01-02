@@ -96,7 +96,10 @@ Deno.serve(async (req: Request) => {
             report: desc,
             context: JSON.stringify(ctx).slice(0, 1500),
           }),
-          signal: AbortSignal.timeout(12_000),
+          // The durable insert already succeeded. The background mail request
+          // can take longer than 12 seconds. Keep a single attempt because an
+          // expired response can still correspond to a delivered message.
+          signal: AbortSignal.timeout(30_000),
         });
         providerStatus = resp.status;
         if (!resp.ok) {

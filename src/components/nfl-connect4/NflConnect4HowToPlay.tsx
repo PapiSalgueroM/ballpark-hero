@@ -43,6 +43,7 @@ export function NflConnect4HowToPlay({ open, onOpenChange }: Props) {
             <ul className="list-disc list-inside space-y-1 text-muted-foreground">
               <li>"Played for X" counts ANY season of their career, not just their current team</li>
               <li>"Teammate of X" means they were actually on the same roster at the same time</li>
+              <li>"Hall of Famer" means inducted into the Pro Football Hall of Fame</li>
               <li>Franchise history counts across relocations: Oilers count as Titans, San Diego Chargers as Chargers</li>
               <li>Any era is fair game unless the clue names one</li>
             </ul>

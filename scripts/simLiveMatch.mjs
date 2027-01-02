@@ -84,7 +84,8 @@
         played through the live path and the quick sim and his name is looked
         for at floor 0 in their eleven, bench, subs, scorers, ratings sheet,
         play and cards, in the preview's danger men, in a fresh scorer race
-        and on the golden boot board before and after the match. The counts
+        and in any new Golden Boot credit. Goals actually recorded for his
+        old club before the move must survive with the same count. The counts
         of fixtures, real men, generated men, named elevens and previews are
         printed, with floors on the first three.
 
@@ -115,6 +116,8 @@
                 man's old club entry: the pre 742 engine, a man I signed
                 turning out for both sides. Section 10 must go red and
                 nothing else may (no other section signs anyone).
+     extraoldgoal the Golden Boot board adds a goal to each old-club
+                record. Section 10 must catch the extra credit.
      noledger   worldRosterFor never reads the world ledger, so a club's
                 eleven is the bare projection again and a man another club
                 bought (Round 1344) turns out for the club he left. Section 3
@@ -152,7 +155,8 @@
 */
 /* Round 299: seeded stream, see scripts/lib/seedRandom.mjs. First import on purpose. */
 import './lib/seedRandom.mjs';
-import { execSync } from 'node:child_process';
+import { build } from 'esbuild';
+import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -196,7 +200,7 @@ const CONTROLS = {
     must: [3], also: [],
     what: 'the count line in drawOppSubs',
     edits: [[
-      '  const count = Math.min(room, Math.round(ri(1, 3) * len));\n',
+      '  const count = Math.min(room, Math.round(ri(rule.subs - 2, rule.subs) * len));\n',
       '  const count = 0;\n',
     ]],
     note: 'drawOppSubs hands back the subs already made and draws none; section 3 must go red',
@@ -219,14 +223,23 @@ const CONTROLS = {
     ]],
     note: 'mySquadNames is empty, so every rival roster is the raw projection again and a man I signed turns out for both sides; section 10 must go red',
   },
+  extraoldgoal: {
+    must: [10], also: [],
+    what: 'the count in the recorded Golden Boot rows',
+    edits: [[
+      'name: m.name, club: m.club, goals: m.n, ...(m.mine ? { mine: true } : {}),',
+      'name: m.name, club: m.club, goals: m.n + 1, ...(m.mine ? { mine: true } : {}),',
+    ]],
+    note: 'adding a goal to an earlier stint must fail the pre-transfer comparison',
+  },
   /* Release BI: the world ledger is the club's roster since Round 1344 (section 3's oracle reads it). With the ledger
      unread, a man another club bought turns out for the club he left; section 3 must go red. */
   noledger: {
     must: [3], also: [],
-    what: 'the ledger read at the top of worldRosterFor',
+    what: 'the ledger read in ownedWorldRosterFor',
     edits: [[
-      '  if (!worldRosterView(current)) return fallback;\n  const base = fallback.map(bakedToCMPlayer);\n',
-      '  if (current) return fallback;\n  const base = fallback.map(bakedToCMPlayer);\n',
+      '  const held = worldRosterView(current);\n  if (!held) return fallback;\n',
+      '  const held = undefined;\n  if (!held) return fallback;\n',
     ]],
     note: 'worldRosterFor never reads the world ledger, so a man another club bought plays for the club he left; section 3 must go red',
   },
@@ -236,13 +249,12 @@ if (CONTROL && !CONTROLS[CONTROL]) {
   process.exit(1);
 }
 
-/* ---- the engine, regressed in a copy beside the original when a control asks ---- */
+/* ---- the engine, regressed in a temporary copy when a control asks ---- */
 const ENGINE = path.join(ROOT, 'src', 'lib', 'clubManager.ts');
 let enginePath = `${ROOT_URL}/src/lib/clubManager.ts`;
 /* Under the ignored .sim-control, in a folder of its own, the way
-   simRebuildSave, simRebuildSeats and simTacticsEngine keep theirs. Every
-   import in the engine is an @ alias, so the copy resolves from anywhere
-   the bundler is told about. It used to sit in src/lib, and a copy whose
+   simRebuildSave, simRebuildSeats and simTacticsEngine keep theirs.
+   It used to sit in src/lib, and a copy whose
    exit handler never ran (a killed run) then sat in the tree for tsc, every
    src guard and git add -A to read a deliberately broken engine as the
    real one. */
@@ -263,7 +275,7 @@ if (CONTROL) {
   const spec = CONTROLS[CONTROL];
   let src = lf(fs.readFileSync(ENGINE, 'utf8'));
   for (const [from, to] of spec.edits) {
-    if (!src.includes(from)) {
+    if (src.split(from).length !== 2) {
       console.error(`control cannot run: ${spec.what} is not in the shape LIVE_MATCH_CONTROL=${CONTROL} rewrites (${from.slice(0, 70).replaceAll('\n', '\\n')}...)`);
       process.exit(1);
     }
@@ -284,7 +296,11 @@ const noCoachPath = `${TMP}/clubManager.liveNoCoach.${process.pid}.ts`;
 const coachHeader = 'export function coachQuickMatch(career: CareerState, order?: BenchOrder): CareerState {\n';
 const paritySource = lf(fs.readFileSync(enginePath, 'utf8'));
 if (paritySource.split(coachHeader).length !== 2) throw new Error('One coach export is required for historical parity');
-fs.writeFileSync(noCoachPath, paritySource.replace(coachHeader, coachHeader + '  return career;\n'));
+// The exported coach and the quick path both call coachOnCopy. Disabling
+// just the wrapper leaves the quick path making second-half changes.
+const coachBody = 'function coachOnCopy(career: CareerState, order: BenchOrder | undefined, privateCareer: boolean): CareerState {\n';
+if (paritySource.split(coachBody).length !== 2) throw new Error('One shared coach is required for historical parity');
+fs.writeFileSync(noCoachPath, paritySource.replace(coachBody, coachBody + '  return career;\n'));
 process.on('exit', () => fs.rmSync(noCoachPath, { force: true }));
 fs.writeFileSync(ENTRY, `
 globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {}, clear: () => {} };
@@ -292,9 +308,28 @@ const mod = await import('${enginePath}');
 export const engine = mod;
 export const noCoach = await import('${noCoachPath}');
 export const worldRoster = await import('${ROOT_URL}/src/lib/clubManagerWorldRoster.ts');
+export { bookRows } from '${ROOT_URL}/src/lib/clubManagerLeagueBook.ts';
+export { bookDecides } from '${ROOT_URL}/src/lib/clubManagerLeagueBoards.ts';
 `);
-execSync(`"${ROOT}/node_modules/.bin/esbuild" "${ENTRY}" --bundle --format=esm --platform=node --alias:@=${ROOT_URL}/src --outfile="${BUNDLE}" --log-level=error`, { stdio: 'inherit' });
-const { engine: cm, noCoach, worldRoster: wr } = await import(pathToFileURL(BUNDLE).href);
+// The copied engines use sibling imports as well as @. Resolve those
+// imports beside the original engine while keeping the actual control
+// and historical no-coach source bytes separate.
+const copies = new Set([path.resolve(noCoachPath)]);
+if (controlCopy) copies.add(path.resolve(controlCopy));
+const bundledCopies = new Set();
+await build({
+  entryPoints: [ENTRY], bundle: true, format: 'esm', platform: 'node',
+  alias: { '@': path.join(ROOT, 'src') }, outfile: BUNDLE, logLevel: 'error',
+  plugins: [{ name: 'live-match-copies', setup(builder) {
+    builder.onLoad({ filter: /\.ts$/ }, ({ path: file }) => {
+      if (!copies.has(file)) return;
+      bundledCopies.add(file);
+      return { contents: lf(fs.readFileSync(file, 'utf8')), resolveDir: path.dirname(ENGINE), loader: 'ts' };
+    });
+  } }],
+});
+assert.deepEqual(bundledCopies, copies, 'Every live match copy was actually bundled');
+const { engine: cm, noCoach, worldRoster: wr, bookRows, bookDecides } = await import(pathToFileURL(BUNDLE).href);
 for (const name of ['startCareer', 'playNextEntry', 'resumeMatch', 'startSecondHalf', 'changeLive', 'makeHalftimeSub',
   'benchForHalftime', 'liveStatsAt', 'oppOnPitchAt', 'myOnPitchAt', 'projectedRoster', 'yearsOn', 'MAX_SUBS', 'squadNumbers', 'liveFeed',
   'matchFacts', 'initScorerRace', 'goldenBootTable']) {
@@ -856,6 +891,8 @@ begin(6, 'Historical no-coach parity: viewer draws against unmanaged quick settl
     if (liveRun.kind !== 'match' || quickRun.kind !== 'match') { fail(`${ctxOf(f)}: live gave "${liveRun.kind}", quick gave "${quickRun.kind}"`); continue; }
     const a = sameKeys(liveRun.report);
     const b = sameKeys(quickRun.report);
+    const unmanaged = withSeed(seed, () => cm.playNextEntry(f.pre, { skipHalftime: true, noCoach: true }));
+    if (unmanaged.kind !== 'match' || sameKeys(unmanaged.report) !== b) fail(`${ctxOf(f)}: the noCoach switch disagrees with the independent historical copy`);
     if (a !== b) fail(`${ctxOf(f)}: the two ways played different matches\n        live : ${a.slice(0, 180)}\n        quick: ${b.slice(0, 180)}`);
     if (liveRun.state.week !== quickRun.state.week) fail(`${ctxOf(f)}: live left the calendar on ${liveRun.state.week}, quick on ${quickRun.state.week}`);
     if (liveRun.state.live || quickRun.state.live) fail(`${ctxOf(f)}: a finished match left a live match on the save`);
@@ -1039,6 +1076,7 @@ begin(10, 'A man in my squad never turns out for the club he left, real or gener
   let previews = 0;
   let noRoster = 0;
   let realOpenersChecked = 0;
+  let earlierScorers = 0;
   let idx = 0;
   const cmPlayerOf = (pl, n) => ({
     id: `r742-signed-${n}`, name: pl.n, position: pl.p, rating: pl.r, age: pl.a,
@@ -1066,16 +1104,45 @@ begin(10, 'A man in my squad never turns out for the club he left, real or gener
   if (realFixtures.length !== 2) fail(`only ${realFixtures.length} natural real openers reached the signed-player checks`);
   for (const f of [...fixtures, ...realFixtures]) {
     idx += 1;
-    const opp = f.ht.live.opponent;
     const wantGen = !f.real && idx % 2 === 0;
     const base = wantGen ? { ...f.pre, season: f.pre.season + BUMP } : f.pre;
+    // Advancing three years can also change cup eligibility. Measure
+    // that season's actual opponent before signing anyone, then insist
+    // that the preview and both ways of playing keep the same opponent.
+    const priorKickoff = wantGen ? withSeed(f.seed + 801, () => playNextEntry(base)) : null;
+    if (priorKickoff && (priorKickoff.kind !== 'halftime' || !priorKickoff.state.live)) {
+      fail(`${ctxOf(f)}: later season did not reach kickoff before the signing`);
+      continue;
+    }
+    const original = priorKickoff ? priorKickoff.state.live : f.ht.live;
+    const opp = original.opponent;
     const roster = projectedRoster(opp, yearsOn(base), base.eraId ?? 'now');
     const man = (wantGen ? topOutfield(roster, p => p.g) : null) ?? topOutfield(roster, p => !p.g);
     /* A thin club with no projected roster at all (ADO Den Haag on this
        harness's own seed) has nobody to double, so there is nothing to test. */
     if (!man) { noRoster += 1; continue; }
     const name = man.n;
-    const ctx = `${ctxOf(f)} [${man.g ? 'generated' : 'real'} ${name} in my squad]`;
+    const ctx = `${f.club} v ${opp} (week ${original.week}) [${man.g ? 'generated' : 'real'} ${name} in my squad]`;
+    // Freeze the old club's actual goals before the move. The race can
+    // switch from estimates to recorded goals during this matchday.
+    const oldGoals = rows => rows.filter(e => e.club === opp && e.name === name && e.goals > 0)
+      .map(e => e.goals).sort((a, b) => b - a);
+    const recorded = boards => boards ? oldGoals(bookRows(boards.input.book)) : [];
+    const prior = recorded(cm.leagueBoardsOf(base));
+    if (prior.length) earlierScorers++;
+    const checkFormerClub = (state, stage) => {
+      const boards = cm.leagueBoardsOf(state);
+      const saved = recorded(boards);
+      if (JSON.stringify(saved) !== JSON.stringify(prior)) {
+        fail(`${ctx}: the recorded goals for ${opp} changed ${stage} from [${prior}] to [${saved}]`);
+      }
+      const expected = boards && bookDecides(boards.input) ? prior : [];
+      const lines = goldenBootTable(state, 1000).filter(e => e.club === opp && e.name === name);
+      const shown = lines.map(e => e.goals).sort((a, b) => b - a);
+      if (JSON.stringify(shown) !== JSON.stringify(expected)) {
+        fail(`${ctx}: the Golden Boot board ${stage} credits [${shown}] for ${opp}, expected [${expected}]`);
+      }
+    };
     const pre = { ...base, squad: [...base.squad, cmPlayerOf(man, idx)] };
     if (!f.real) {
       checked += 1;
@@ -1087,7 +1154,7 @@ begin(10, 'A man in my squad never turns out for the club he left, real or gener
     if (!facts || facts.opponent !== opp) fail(`${ctx}: the preview is for ${facts ? facts.opponent : 'nobody'}, the fixture is against ${opp}`);
     else { previews += 1; theirs(`the preview's danger men [${facts.oppDanger.join(', ')}]`, facts.oppDanger); }
     theirs('a fresh scorer race', initScorerRace(pre).filter(e => e.club === opp).map(e => e.name));
-    theirs('the golden boot board', goldenBootTable(pre, 1000).filter(e => e.club === opp).map(e => e.name));
+    checkFormerClub(pre, 'before kickoff');
     /* The live path: kick off, the interval, the second half, the whistle. */
     const ht = withSeed(f.seed + 801, () => playNextEntry(pre));
     if (ht.kind !== 'halftime' || !ht.state.live) { fail(`${ctx}: the kick off came back "${ht.kind}"`); continue; }
@@ -1109,13 +1176,16 @@ begin(10, 'A man in my squad never turns out for the club he left, real or gener
       finishingPaths += 1;
       const r = res.report;
       const d = r.detail;
+      if (!(r.home === pre.clubName && r.away === opp || r.home === opp && r.away === pre.clubName)) {
+        fail(`${ctx}: the ${pathName} report shows ${r.home} v ${r.away}`);
+      }
       theirs(`the ${pathName} path's scorers`, (r.oppScorers ?? []).map(l => l.drawn ?? l.name));
       theirs(`the ${pathName} path's eleven`, namesIn(d.oppXi, 'n'));
       theirs(`the ${pathName} path's subs`, [...namesIn(d.oppSubs, 'on'), ...namesIn(d.oppSubs, 'off')]);
       theirs(`the ${pathName} path's ratings sheet`, namesIn(d.oppRatings, 'name'));
       theirs(`the ${pathName} path's play`, (d.play ?? []).filter(e => e.side === 'opp').map(e => e.who));
       theirs(`the ${pathName} path's cards`, namesIn(d.oppCards, 'name'));
-      theirs(`the golden boot board after the ${pathName} path`, goldenBootTable(res.state, 1000).filter(e => e.club === opp).map(e => e.name));
+      checkFormerClub(res.state, `after the ${pathName} path`);
     }
     if (f.real && finishingPaths === 2) realOpenersChecked += 1;
   }
@@ -1127,6 +1197,7 @@ begin(10, 'A man in my squad never turns out for the club he left, real or gener
   if (realMen < 10) fail(`only ${realMen} fixtures put a real man in my squad`);
   if (genMen < 10) fail(`only ${genMen} fixtures put a generated man in my squad`);
   if (realOpenersChecked !== 2) fail(`only ${realOpenersChecked} natural real openers checked the signed player through both finishing paths`);
+  console.log(`   ${earlierScorers} signings had goals on the old club's books. Checked retained credit before kickoff and after live and quick play.`);
   console.log(`   ${checked} generated-schedule fixtures with the next opponent's top man in my squad (${realMen} real, ${genMen} generated; ${noRoster} opponents with no roster to take from), plus ${realOpenersChecked} separately sourced real openers, ${namedElevens} named elevens, ${previews} previews: his name never on their eleven, bench, subs, scorers, ratings sheet, play or cards, never a danger man for them, never theirs in the scorer race, both ways of finishing (floor 0)`);
 }
 

@@ -48,6 +48,10 @@ it.each([1280, 1254])('fits the full desktop frame beside a native scrollbar at 
   expect(rails()).toEqual(['left', 'right']);
   act(() => reportWidth(frameWidth));
   expect(rails()).toEqual(['left', 'right']);
+  const frame = view.container.querySelector<HTMLElement>('[data-desktop-room]')!;
+  const write = vi.spyOn(frame.style, 'setProperty');
+  act(() => reportWidth(frameWidth));
+  expect(write.mock.calls.filter(([name]) => name === '--ad-frame-width')).toEqual([]);
   act(() => reportWidth(frameWidth - 1));
   expect(rails()).toEqual([]);
   expect(view.getByRole('textbox')).toBe(input);

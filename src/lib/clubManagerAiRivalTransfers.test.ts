@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  buildMarket, ensureEraRosters, loadCareer, makeOffer, recordAiDeals, SAVE_KEY, saveCareer,
-  startCareer, startNegotiation, walkAway, worldRosterFor, type CareerState,
+  buildMarket, buyPlayer, doorRefusal, ensureEraRosters, loadCareer, makeOffer, recordAiDeals, SAVE_KEY, saveCareer,
+  startCareer, startNegotiation, transferApproach, transferOfferVerdict, walkAway, worldRosterFor, type CareerState,
 } from '@/lib/clubManager';
 import { readWorldRoster } from '@/lib/clubManagerWorldRoster';
 
@@ -50,6 +50,52 @@ beforeAll(() => ensureEraRosters('now'));
 beforeEach(() => localStorage.clear());
 
 describe('Club Manager AI transfer prices', () => {
+  it('refuses the protected ordinary sale to the primary rival even if the manager can afford it', () => {
+    const player = talks().negotiation!.player;
+    const madrid = withRandom(seeded(1), () => startCareer('Real Madrid', 'now'));
+    const rich = { ...madrid, budget: player.price * 3 };
+    const draws = vi.fn(() => 0.6);
+    withRandom(draws, () => {
+      expect(transferApproach(rich, player).refusal).toContain('refuse bids from primary rivals');
+      expect(doorRefusal(rich, player, 'talk')).toBe(transferApproach(rich, player).refusal);
+      expect(startNegotiation(rich, player)).toBeNull();
+      expect(buyPlayer(rich, player)).toBeNull();
+    });
+    expect(draws).not.toHaveBeenCalled();
+
+    const existing = talks();
+    const playerWithinBudget = { ...player, price: 70 };
+    const saved = withBid({ ...existing, negotiation: { ...existing.negotiation!, player: playerWithinBudget } }, 'Real Madrid', 140);
+    expect(transfer(withRandom(() => 0, () => walkAway(saved)))).toBeUndefined();
+  });
+
+  it('holds an ordinary rival to the listed fee and quotes a separate wage for a weaker club after reload', () => {
+    const arsenal = withRandom(seeded(4), () => startCareer('Arsenal', 'now'));
+    const evertonCareer = everton(1);
+    const caicedo = buildMarket(evertonCareer).find(player => player.name === 'Moisés Caicedo')!;
+    const opening = withRandom(() => 0.6, () => startNegotiation({ ...arsenal, budget: 1000 }, caicedo))!;
+    const floor = opening.negotiation!.sellerMinimum!;
+    expect(floor).toBe(caicedo.price);
+    const nearFloor = { ...opening, negotiation: { ...opening.negotiation!, theirAsk: floor } };
+    expect(transferOfferVerdict(nearFloor.negotiation, floor - 0.5)).toBe('counter');
+    const held = withRandom(() => 0.9, () => makeOffer(nearFloor, floor - 0.5))!;
+    expect(held.negotiation).toMatchObject({ phase: 'fee', theirAsk: floor, note: expect.stringContaining('require a package') });
+    expect(withRandom(() => 0.9, () => makeOffer(held, floor))?.negotiation).toMatchObject({ phase: 'terms', agreedFee: floor });
+
+    const player = talks().negotiation!.player;
+    const strong = withRandom(seeded(1), () => startCareer('Manchester City', 'now'));
+    const feeAt = (career: CareerState) => withRandom(() => 0.6, () => startNegotiation({ ...career, budget: 1000 }, player))!;
+    const weakTalk = feeAt(evertonCareer), strongTalk = feeAt(strong);
+    expect(weakTalk.negotiation!.sellerMinimum).toBeGreaterThan(player.price);
+    expect(weakTalk.negotiation!.theirAsk).toBe(strongTalk.negotiation!.theirAsk);
+    expect(saveCareer(weakTalk)).toBe(true);
+    const reopened = loadCareer()!;
+    const weakTerms = makeOffer(reopened, reopened.negotiation!.theirAsk)!.negotiation!.terms!.want;
+    const strongTerms = makeOffer(strongTalk, strongTalk.negotiation!.theirAsk)!.negotiation!.terms!.want;
+    expect(weakTerms.wage).toBeGreaterThan(strongTerms.wage);
+    expect(weakTerms.role).toBe(strongTerms.role);
+  });
+
   it('keeps Yamal in Barcelona when its primary rival can only buy below asking price', () => {
     const career = everton(3);
     expect(transfer(career)).toBeUndefined();
@@ -71,7 +117,8 @@ describe('Club Manager AI transfer prices', () => {
   });
 
   it('does not advertise a primary rival below asking price or an unaffordable other club', () => {
-    const career = talks();
+    const opened = talks();
+    const career = { ...opened, negotiation: { ...opened.negotiation!, theirAsk: 222.3, sellerMinimum: undefined } };
     expect(career.negotiation?.player.price).toBe(202.5);
     const belowAsk = counter(career, 170, 0.075);
     expect(belowAsk.negotiation).toMatchObject({ rivalBidder: null, rivalOffer: null });

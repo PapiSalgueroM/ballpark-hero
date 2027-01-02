@@ -1,0 +1,57 @@
+# Hosted checks on 1 January 2027
+
+At 00:40 UTC both branch tips and both pull request refs matched the following commits. GitHub returned 77 successful workflows and 99 successful jobs. The results below apply to these commits. Check the latest refs again after any new push.
+
+| Pull request | Commit | Workflows | Jobs | Passed steps | Skipped uploads |
+| --- | --- | ---: | ---: | ---: | ---: |
+| [Player reports and soccer](https://github.com/PapiSalgueroM/ballpark-hero/pull/1255) | [2dcff9db1](https://github.com/PapiSalgueroM/ballpark-hero/commit/2dcff9db10175e8095578f08d288ab9ef634ee09) | 38 | 49 | 796 | 4 |
+| [Career baseline](https://github.com/PapiSalgueroM/ballpark-hero/pull/1256) | [18269c180](https://github.com/PapiSalgueroM/ballpark-hero/commit/18269c180a2c40d0dbbc29e51b4c449498c58be6) | 39 | 50 | 811 | 4 |
+
+The four skipped steps on each PR upload diagnostics only after failure. Buzzer passed its browser test. Cage Clash passed practice, circuit and native journeys. The player feedback PR kept every job and step from 08fa006c3 and added the long-career and saved-cup step. All five US save recovery jobs passed on each PR. The [original replay comparisons](US-CAREER-REPLAY.md) remain unchanged. The [baseline inventory and failure analysis](HOSTED-CI-2e2a9d525.md#baseline-pr-on-31-december-at-2001-utc) give the other 50 job links.
+
+The [record panel fix](HOSTED-CI-2e2a9d525.md#manager-record-display-and-the-copied-panel) passed [on GitHub](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052227104/job/164277150317). All 13 normal cases, 43 comparisons and 28 deliberate faults ran. All 6,768 checked source hashes matched locally. The local comparison also included eight ignored contract test files. The four historic presentation replays and the saved-hash corruption check kept their original outcomes.
+
+The roster check passed all 143 tests and the historical Champions League simulation. The two 240-season samples produced 366 and 372 retirements. Their median retirement age was 37. The original ownership comparison also passed.
+
+## Player feedback and soccer
+
+| Workflow | Successful jobs | Passed steps |
+| --- | --- | ---: |
+| [Buzzer contest recap verification](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052250084) | [verify](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052250084/job/164277218014) | 16 |
+| [Cage Clash verification](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226583) | [verify](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226583/job/164277148452) | 24 |
+| [Career Agent Destination Brief](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226201) | [verify](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226201/job/164277147788) | 19 |
+| [Career appearance verification](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226233) | [verify](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226233/job/164277148228) | 16 |
+| [Career decision outcome verification](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226336) | [verify](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226336/job/164277147922) | 13 |
+| [Career entry guide verification](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226535) | [verify](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226535/job/164277148426) | 15 |
+| [Career gameplay programmes](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226929) | [verify](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226929/job/164277149608) | 20 |
+| [Career practice lifecycle](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226197) | [verify](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226197/job/164277147645) | 18 |
+| [Career Press and Market decisions](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226893) | [verify](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226893/job/164277149462) | 20 |
+| [Career season review verification](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226226) | [verify](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226226/job/164277147804) | 16 |
+| [Club Manager quick sim substitutions](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226402) | [career-replays](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226402/job/164277148122), [verify](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226402/job/164277148234) | 29 |
+| [Club Manager world roster continuity](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226660) | [verify](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226660/job/164277148636), [era-careers](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226660/job/164277148879), [original-ownership](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226660/job/164277148924) | 41 |
+| [Four career practice verification](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226835) | [verify](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226835/job/164277149194) | 17 |
+| [Four career prospect verification](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226672) | [verify](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226672/job/164277148815) | 18 |
+| [Game desktop side rails](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226891) | [geometry](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226891/job/164277149122) | 9 |
+| [Game picks verification](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226546) | [verify](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226546/job/164277148155) | 15 |
+| [Home launch deck verification](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226843) | [verify](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226843/job/164277149114) | 15 |
+| [Home search failure recovery](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226861) | [verify](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226861/job/164277149161) | 21 |
+| [Large number display](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052227104) | [verify](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052227104/job/164277150317) | 23 |
+| [Manager appeal isolation](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226190) | [verify](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226190/job/164277147578) | 19 |
+| [Manager genuine press coverage](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226932) | [verify (current)](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226932/job/164277149103), [verify (historical)](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226932/job/164277149726) | 38 |
+| [Manager match plans](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226970) | [verify](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226970/job/164277149749), [historical](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226970/job/164277150213) | 28 |
+| [Manager world browser](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226493) | [verify](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226493/job/164277148114) | 16 |
+| [Manager World Save Size Diagnostic](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226931) | [diagnostic](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226931/job/164277149398), [original-world](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226931/job/164277150051) | 22 |
+| [MMA promotion verification](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226192) | [verify](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226192/job/164277147687) | 19 |
+| [NBA shared season](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226898) | [verify](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226898/job/164277149500) | 13 |
+| [NHL waiver verification](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226499) | [verify](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226499/job/164277148406) | 18 |
+| [Rugby League review verification](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226994) | [verify](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226994/job/164277150630) | 12 |
+| [Soccer Agent Review](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226913) | [verify](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226913/job/164277149410) | 19 |
+| [Soccer career hub grid](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226543) | [verify](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226543/job/164277148590) | 19 |
+| [Soccer career save retry](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226485) | [verify](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226485/job/164277150210) | 16 |
+| [Soccer Farewell Season](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226447) | [verify](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226447/job/164277148185) | 20 |
+| [Soccer International Return](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226536) | [verify](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226536/job/164277148425) | 20 |
+| [Soccer offer review](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052227003) | [verify](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052227003/job/164277149833) | 18 |
+| [Soccer Results Layout](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226884) | [verify (historical)](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226884/job/164277149413), [verify (current)](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226884/job/164277149748) | 34 |
+| [Soccer veteran contract talks](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226208) | [verify](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226208/job/164277147513) | 24 |
+| [Soccer veteran transfer terms](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226953) | [verify](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226953/job/164277149865) | 19 |
+| [US career save recovery](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226215) | [summer (nfl)](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226215/job/164277147615), [summer (nhl)](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226215/job/164277147841), [summer (mlb)](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226215/job/164277147848), [summer (nba)](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226215/job/164277147964), [verify](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/53052226215/job/164277147970) | 57 |

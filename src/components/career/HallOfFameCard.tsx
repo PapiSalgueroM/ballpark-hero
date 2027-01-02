@@ -78,9 +78,24 @@ export function hallLandsAfter(rec: HallRecord): number {
   return revealAfter(rec.ballots.length, START, STEP) + SLAM;
 }
 
-export function HallOfFameCard({ record, rules, speech, onSpeech, onDismiss, folded = false, onLanded }: {
+type SeasonLine = { year: number; games: number };
+
+// BBWAA rule 3(B), documented in US-HALL-RULES-2026-10. A split season
+// counts once. The ballot result always belongs to the saved career's model.
+function mlbServiceNote(seasons: readonly SeasonLine[], record: HallRecord): string | null {
+  if (!seasons.every(s => Number.isInteger(s.year) && Number.isInteger(s.games) && s.games >= 0)) {
+    return "The writers’ ballot requires 10 MLB seasons. Your season history is incomplete.";
+  }
+  const played = new Set(seasons.filter(s => s.games > 0).map(s => s.year)).size;
+  if (played >= 10) return null;
+  const summary = `You played ${played} MLB ${played === 1 ? "season" : "seasons"}. The writers’ ballot requires 10.`;
+  return record.ballots.length ? summary + " This game simulates a ballot for shorter careers too." : summary;
+}
+
+export function HallOfFameCard({ record, rules, seasons, speech, onSpeech, onDismiss, folded = false, onLanded }: {
   record: HallRecord;
   rules: HallRules;
+  seasons?: readonly SeasonLine[];
   speech?: HallSpeechBlock;
   onSpeech: (id: HallSpeechId) => void;
   onDismiss: () => void;
@@ -92,6 +107,8 @@ export function HallOfFameCard({ record, rules, speech, onSpeech, onDismiss, fol
   const inducted = record.outcome === "inducted";
   const asking = inducted && !speech?.speechId;
   const years = hallYearsShown(rules, record);
+  const service = years && rules.sport === "mlb" && seasons ? mlbServiceNote(seasons, record) : null;
+  const ruleLines = years && !service ? hallRuleLines(rules) : [];
   const n = record.ballots.length;
   const headAt = revealAfter(n, START, STEP);
   const after = `${Math.round((headAt + SLAM) * 1000) / 1000}s`;
@@ -119,7 +136,7 @@ export function HallOfFameCard({ record, rules, speech, onSpeech, onDismiss, fol
       <div className="text-center space-y-1">
         <div className={`text-5xl ${inducted ? "animate-trophy-glow" : ""}`}>{inducted ? "🏛️" : "🗳️"}</div>
         <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{record.hallName}</p>
-        {years && <p className="text-xs text-muted-foreground">Eligible from the Class of {record.firstClass}.</p>}
+        {years && <p className="text-xs text-muted-foreground">{service ?? `Eligible from the Class of ${record.firstClass}.`}</p>}
       </div>
       {n > 0 && (
         <ul className="rounded-lg border border-border bg-muted/20 p-2 space-y-0.5 text-xs">
@@ -139,8 +156,8 @@ export function HallOfFameCard({ record, rules, speech, onSpeech, onDismiss, fol
         {record.jersey && (
           <p className="text-center text-xs font-bold text-foreground">👕 {record.jersey.teamName ?? record.jersey.team} retired your number after {record.jersey.seasons} {record.jersey.seasons === 1 ? "season" : "seasons"} there.</p>
         )}
-        {years && hallRuleLines(rules).length > 0 && (
-          <p className="text-center text-[11px] text-muted-foreground">{hallRuleLines(rules).join(" ")}</p>
+        {ruleLines.length > 0 && (
+          <p className="text-center text-[11px] text-muted-foreground">{ruleLines.join(" ")}</p>
         )}
         {inducted && speech?.speechId && (
           <div className="rounded-lg border border-gold/30 bg-gold/10 p-3 space-y-1 text-center">

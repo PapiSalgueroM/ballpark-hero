@@ -184,8 +184,16 @@ const worldAt = y => {
    numbers, so a difference between the arms is the change and not the dice. */
 const seeded = s => { let x = (s >>> 0) || 1; return () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; }; };
 const REAL_RANDOM = Math.random;
-const setSeed = s => { Math.random = seeded(s); };
-const clearSeed = () => { Math.random = REAL_RANDOM; };
+const REAL_NOW = Date.now;
+const setSeed = s => {
+  // Intake and prospect IDs include Date.now(). Match injury and training
+  // streams can then read an ID. Keep distinct timestamps in each replay
+  // while making those inputs independent of the host and execution speed.
+  let tick = Date.UTC(CM_BASE_YEAR, 7, 1);
+  Date.now = () => tick++;
+  Math.random = seeded(s);
+};
+const clearSeed = () => { Math.random = REAL_RANDOM; Date.now = REAL_NOW; };
 
 /** One season played out, optionally sitting down with the expiring players. */
 function playSeason(state, { renew }) {
@@ -321,8 +329,15 @@ if (CONTROL) console.log(SKIPPED); else {
   const drift = {};
   const driftGK = {};
   const retireAges = [];
-  clearSeed();
-  for (const club of CLUBS) {
+  // Section 2 used a fresh ambient stream on every run. Retirement changes
+  // the mix of positions and ratings at each age. Play every club twice,
+  // with a separate replayable stream per career, then judge all players
+  // together. Keep the original 24 years, pinned contracts and thresholds.
+  const cohorts = 2;
+  const retirements = [];
+  for (let run = 0; run < cohorts * CLUBS.length; run++) {
+    const club = CLUBS[run % CLUBS.length];
+    setSeed(2000 + run);
     let s = startCareer(club);
     s = { ...s, squad: s.squad.map(p => ({ ...p, contractYears: 40 })) };
     const seen = new Map(s.squad.map(p => [p.name, { r: p.rating, pos: p.position }]));
@@ -339,12 +354,19 @@ if (CONTROL) console.log(SKIPPED); else {
       for (const r of (s.retiredLastSummer ?? [])) retireAges.push(r.age);
       for (const p of s.squad) if (!seen.has(p.name)) seen.set(p.name, { r: p.rating, pos: p.position });
     }
+    if ((run + 1) % CLUBS.length === 0) {
+      const count = retireAges.length - retirements.reduce((sum, n) => sum + n, 0);
+      retirements.push(count);
+      console.log(`   cohort ${retirements.length}: ${count} retirements in ${CLUBS.length * SEASONS} club seasons`);
+      if (count < 120) fail(`only ${count} retirements in ${CLUBS.length * SEASONS} club seasons`);
+    }
   }
+  clearSeed();
   const at = (t, a) => (t[a] && t[a].length >= 20 ? mean(t[a]) : null);
   const show = t => Object.keys(t).map(Number).sort((a, b) => a - b)
     .filter(a => t[a].length >= 20)
     .map(a => `${a}:${fx(mean(t[a]))}`).join(' ');
-  console.log(`   ${CLUBS.length} clubs x ${SEASONS} seasons, mean rating change per season by the age he turned`);
+  console.log(`   ${cohorts} cohorts, seeds 2000 to ${1999 + cohorts * CLUBS.length}, ${CLUBS.length} clubs x ${SEASONS} seasons, mean rating change per season by the age he turned`);
   console.log(`   outfield  ${show(drift)}`);
   console.log(`   keepers   ${show(driftGK)}`);
 
@@ -358,14 +380,13 @@ if (CONTROL) console.log(SKIPPED); else {
   const d33 = at(drift, 33);
   if (d33 === null) fail('no sample at age 33');
   else if (d33 > -1.2) fail(`a 33 year old only loses ${fx(d33)} a season, that is not a decline`);
-  // And it is a CURVE, not the flat minus two the old engine ran. Each of
-  // these steps has 130 plus samples and about 0.5 of headroom, so the
-  // margins here are a third of the measured gap and cannot flap on noise.
+  // Keep the measured separation at every step, including 34 to 35.
   const steps = [[32, 33], [33, 34], [34, 35], [35, 36], [36, 37]];
   for (const [a, b] of steps) {
     const va = at(drift, a);
     const vb = at(drift, b);
     if (va === null || vb === null) { fail(`no sample for the ${a} to ${b} step`); continue; }
+    console.log(`   ages ${a} to ${b}: ${drift[a].length} and ${drift[b].length} observations, gap ${fx(va - vb, 4)}`);
     if (vb >= va - 0.15) fail(`decline does not steepen from ${a} (${fx(va)}) to ${b} (${fx(vb)})`);
   }
   if (at(drift, 37) === null || at(drift, 37) > -3.5) fail('a 37 year old is not falling off a cliff');
@@ -400,7 +421,7 @@ if (CONTROL) console.log(SKIPPED); else {
 console.log('3) A retired player never comes back');
 /* ================================================================== */
 if (CONTROL) console.log(SKIPPED); else {
-  clearSeed();
+  setSeed(3000);
   let s = startCareer('Liverpool');
   let checked = 0;
   for (let y = 0; y < 14; y++) {
@@ -412,6 +433,7 @@ if (CONTROL) console.log(SKIPPED); else {
       if (s.squad.some(p => p.name === name)) fail(`${name} retired and is back in the squad`);
     }
   }
+  clearSeed();
   console.log(`   ${(s.retiredNames ?? []).length} retired names, ${checked} market checks, none reappeared`);
   if ((s.retiredNames ?? []).length < 3) fail('fourteen seasons produced almost no retirements');
   // Salah is the name he actually complained about, so it gets its own check.
@@ -716,7 +738,8 @@ console.log('6) Real names become made up ones gracefully, and it is labelled');
     'src/components/club-manager/SquadScreen.tsx': ['MADE UP', 'p.generated'],
     'src/components/club-manager/TransferScreen.tsx': ['MadeUpTag', 'm.generated', 'p.generated'],
     'src/components/club-manager/ClubDetailScreen.tsx': ['MadeUpTag', 'p.g &&'],
-    'src/pages/ClubManager.tsx': ['REAL DATA', 'PROJECTION', 'No future eras'],
+    'src/pages/ClubManager.tsx': ['from \'@/components/club-manager/ClubManagerEraPicker\'', '<ClubManagerEraPicker onPick='],
+    'src/components/club-manager/ClubManagerEraPicker.tsx': ['REAL DATA', 'PROJECTION', 'No future eras', 'CM_ERA_CARDS.map('],
   };
   for (const [file, needles] of Object.entries(files)) {
     const src = fs.readFileSync(path.join(ROOT, file), 'utf8');
@@ -875,6 +898,7 @@ console.log('9) Copy check');
     'src/lib/clubManagerEras.ts',
     'src/lib/clubManager.ts',
     'src/pages/ClubManager.tsx',
+    'src/components/club-manager/ClubManagerEraPicker.tsx',
     'src/components/club-manager/ClubManagerHelp.tsx',
     'src/components/club-manager/ClubManagerSeasonSummary.tsx', 'src/components/club-manager/ClubManagerCareerPanel.tsx', 'src/components/club-manager/ClubManagerBoardPanel.tsx', 'src/components/club-manager/ClubManagerTreatmentPanel.tsx',
     'src/components/club-manager/SquadScreen.tsx',

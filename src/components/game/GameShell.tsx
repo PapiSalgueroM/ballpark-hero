@@ -82,6 +82,7 @@ export function GameShell({
       {showNavbar && <GameNavbar />}
       <div
         data-game-play-area=""
+        tabIndex={-1}
         className={cn(
           /* Round 288: relative, so RulesGate's floating "?" (absolute top-0
              right-0) lands at the top right of this column beside the game's

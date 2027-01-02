@@ -174,7 +174,7 @@ export default function FreeAgencyPanel({ window: w, sportNoun, talkLine, onPush
           }}>
           <AlertDialogHeader>
             <AlertDialogTitle ref={signingTitle} tabIndex={-1}>Sign with {review.offer.label}?</AlertDialogTitle>
-            <AlertDialogDescription>This signs the deal and starts your next season with this team. Back keeps your offers open.</AlertDialogDescription>
+            <AlertDialogDescription>Signing takes you back to the hub. Play the season when you are ready. Back keeps your offers open.</AlertDialogDescription>
           </AlertDialogHeader>
           <dl className="grid grid-cols-2 gap-3 rounded-xl bg-secondary p-3 text-sm">
             <div><dt className="text-xs text-muted-foreground">Per year</dt><dd className="font-bold">${review.offer.salary}M</dd></div>

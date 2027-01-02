@@ -274,6 +274,11 @@
     @apply bg-background text-foreground;
     font-family: 'Inter', system-ui, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
   }
+  /* Keep both the text and buttons stable while the game font loads.
+     A single extra line above the game can push Start below the screen. */
+  [data-game-consent-inline] {
+    font-family: system-ui, sans-serif;
+  }
   h1, h2, h3, h4, h5, h6 {
     font-family: 'Space Grotesk', system-ui, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
   }

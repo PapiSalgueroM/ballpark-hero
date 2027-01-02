@@ -45,6 +45,7 @@ export function SeasonRevealCard({ reveal, onContinue }: { reveal: SeasonReveal;
       >
         {banned ? '🚫 ' : ''}{reveal.result}
       </p>
+      {reveal.champion && <p className="mt-1 break-words text-sm font-semibold">Champion in this career: {reveal.champion}</p>}
       {reveal.statLine && (
         <p className="cm-rise mt-1 text-xs font-semibold text-foreground" style={{ animationDelay: '0.45s' }}>
           {reveal.statLine}

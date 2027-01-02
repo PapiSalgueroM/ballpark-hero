@@ -32,9 +32,10 @@ export const BRIDGE_EDITS_1520 = [
   [ENGINE, 'a release sends his own flag',
     'generated: madeUp(p) || undefined, ...(p.nation ? { nation: p.nation } : {}), since: career.season,',
     'generated: p.generated, since: career.season,'],
+  // noteExpiry uses the incoming season for both a manager who moves and one who stays.
   [ENGINE, 'an expiry sends his own flag',
-    'generated: madeUp(p) || undefined, ...(p.nation ? { nation: p.nation } : {}), since: career.season + 1,',
-    'generated: p.generated, since: career.season + 1,'],
+    'generated: madeUp(p) || undefined, ...(p.nation ? { nation: p.nation } : {}),\n      since: season, founderSaleRatio: p.founderSaleRatio,',
+    'generated: p.generated,\n      since: season, founderSaleRatio: p.founderSaleRatio,'],
   /* The review's fix: the Welsh and Canadian clubs of the English league and MLS read their own country. */
   [ENGINE, 'the Welsh Championship clubs read England',
     "    clubCountry: { 'Cardiff City': 'Wales', 'Swansea City': 'Wales', Wrexham: 'Wales' },\n", ''],
@@ -57,7 +58,14 @@ export function withoutMadeUpNations(source, file) {
   const edits = BRIDGE_EDITS_1520.filter(([f]) => f === file);
   if (!edits.length) return source;
   let text = source.split('\r\n').join('\n');
-  for (const [, label, from, to] of edits) {
+  // The current board normalises the nationality used by its registration
+  // rules. Match one complete edition of the import and both quota checks.
+  // Leave the separate foreign-slot test and its real import alone.
+  const registered = file === ASKS && text.includes(
+    "import { SQUAD_LIMIT, buildMarket, careerPlace, foreignRosterSlots, groupOf, money, registrationNation } from '@/lib/clubManager';");
+  for (const [, label, before, after] of edits) {
+    const from = registered ? before.replaceAll('shownNation', 'registrationNation') : before;
+    const to = registered ? after.replaceAll('shownNation', 'registrationNation') : after;
     const count = text.split(from).length - 1;
     if (count !== 1) throw new Error(`cmNoMadeUpNations1520: the anchor of "${label}" is in ${file} ${count} times, it must be exactly once`);
     text = text.replace(from, () => to);

@@ -1,3 +1,6 @@
+import { coeffTerm15 } from '@/data/clubManagerFrance2015';
+import { loanTermNote10, martialPurchase10 } from '@/data/clubManagerFrance2010';
+import { toulouseNote10 } from '@/data/clubManagerToulouse2010';
 import { MONTH_NAMES, parseIsoDate } from '@/lib/calDate';
 import type { CMPlayer } from '@/lib/clubManager';
 
@@ -39,12 +42,21 @@ export function OpeningContractOption({ player }: { player: CMPlayer }) {
 export function OpeningLoanTerms({ player }: { player: CMPlayer }) {
   const loan = player.openingLoan;
   if (!loan) return null;
-  const ends = dateText(loan.endDate);
+  const seasonLoan = loan.endDate === '2016-06-30' && player.name === 'Alexandre Coeff'
+    ? coeffTerm15 : loan.endDate === '2011-06-30' && loanTermNote10(player.name);
+  const ends = !seasonLoan && dateText(loan.endDate);
   return (
     <>
+      {seasonLoan && <span className="block" data-cm-season-loan>{seasonLoan}</span>}
       {ends && <span className="block" data-cm-opening-loan-end={loan.endDate}>
         Loan ends <time dateTime={loan.endDate}>{ends}</time>
       </span>}
+      {loan.endDate === '2011-06-30' && player.name === 'Johan Martial' && (
+        <span className="block">{martialPurchase10}</span>
+      )}
+      {loan.endDate === '2011-06-30' && (player.name === 'Adrián Gunino' || player.name === 'Federico Santander') && (
+        <span className="block">{toulouseNote10(player.name)}</span>
+      )}
       {loan.reportedPurchaseOptionEuro !== undefined && (
         <span className="block" data-cm-opening-purchase-option-eur={loan.reportedPurchaseOptionEuro}>
           Reported purchase option €{loan.reportedPurchaseOptionEuro}m (for reference).

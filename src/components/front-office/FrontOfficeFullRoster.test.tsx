@@ -17,7 +17,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor, within } from '@testing-library/react';
 import FrontOfficeBoard from '@/components/front-office/FrontOfficeBoard';
 import { FO_DEPTH } from '@/data/frontOfficeDepth';
-import { initLeague, promoteFromPractice, DEEP_ROSTER_MAX, DEPTH_GROUPS, type LeagueState } from '@/lib/frontOffice';
+import { capUsed, depthOrder, initLeague, promoteFromPractice, DEEP_ROSTER_MAX, DEPTH_GROUPS, STARTER_SLOTS, type LeagueState } from '@/lib/frontOffice';
 
 vi.mock('@/hooks/useGameCompletion', () => ({ useGameCompletion: () => undefined }));
 vi.mock('@/lib/completions', () => ({ recordActivity: () => undefined }));
@@ -105,6 +105,44 @@ describe('NFL Front Office: a full roster on the board', () => {
     const kc = lg.teams.KC;
     expect(kc.players.length).toBe(15 + FO_DEPTH.KC.bench.length);
     expect(kc.practice.length).toBe(FO_DEPTH.KC.practice.length);
+    expect(lg.teams.JAX.players.some((p: { name: string }) => p.name === 'Jessie Bates III')).toBe(true);
+  });
+
+  it('opens a new Jacksonville franchise with Jessie Bates III and his original simulated contract', async () => {
+    const snapshot = initLeague(lehmer(5), { depth: FO_DEPTH, userTeam: 'JAX' });
+    const openingPlayer = snapshot.teams.ATL.players.find(p => p.name === 'Jessie Bates')!;
+    render(<FrontOfficeBoard />);
+    fireEvent.click(screen.getByText('Jacksonville Jaguars'));
+    await waitFor(() => expect(localStorage.getItem(KEY)).toBeTruthy());
+
+    const league: LeagueState = read().league;
+    const atlanta = league.teams.ATL;
+    const jacksonville = league.teams.JAX;
+    const player = jacksonville.players.find(p => p.name === 'Jessie Bates III')!;
+    expect(player).toEqual({ ...openingPlayer, id: expect.any(String), name: 'Jessie Bates III' });
+    expect(atlanta.players.length).toBe(snapshot.teams.ATL.players.length - 1);
+    expect(jacksonville.players.length).toBe(snapshot.teams.JAX.players.length + 1);
+    expect(jacksonville.players.length).toBeLessThanOrEqual(DEEP_ROSTER_MAX);
+    expect(capUsed(atlanta)).toBe(173.5);
+    expect(capUsed(jacksonville)).toBe(150);
+    expect(depthOrder(jacksonville, 'DB').slice(0, STARTER_SLOTS.DB)).toContain(player);
+    expect(Object.values(league.teams).flatMap(t => [...t.players, ...t.practice!])
+      .concat(league.freeAgents).filter(p => p.name.startsWith('Jessie Bates'))).toEqual([player]);
+
+    cleanup();
+    render(<FrontOfficeBoard />);
+    fireEvent.click(screen.getByText('Roster'));
+    fireEvent.click(el('[data-roster-group="DB"]'));
+    expect(screen.getByText('Jessie Bates III')).toBeVisible();
+  });
+
+  it('keeps Jessie Bates where he was in a previously saved Atlanta franchise', () => {
+    const league = initLeague(lehmer(5), { depth: FO_DEPTH, userTeam: 'ATL' });
+    save(league, 'ATL');
+    render(<FrontOfficeBoard />);
+    fireEvent.click(screen.getByText('Roster'));
+    fireEvent.click(el('[data-roster-group="DB"]'));
+    expect(screen.getByText('Jessie Bates')).toBeVisible();
   });
 
   /* Round 828 review: a man with no 2025 season is rated on his draft spot,

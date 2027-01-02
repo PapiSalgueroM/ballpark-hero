@@ -52,7 +52,7 @@ jobs:
       - name: Type check and build
         id: build
         run: |
-          node_modules/.bin/tsc --noEmit -p tsconfig.app.json 2>&1 | tee game-picks-artifacts/types.log
+          node --max-old-space-size=6144 node_modules/typescript/bin/tsc --noEmit -p tsconfig.app.json 2>&1 | tee game-picks-artifacts/types.log
           npm run build 2>&1 | tee game-picks-artifacts/build.log
       - name: Pick outcomes and effective controls
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}

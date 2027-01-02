@@ -69,7 +69,11 @@ function run(kind = '') {
     const changed = source.replace(c.anchor, () => c.to);
     if (changed === source) { console.log(`FAIL control ${kind}: the copy is the same as ${c.file}`); return 3; }
     const copy = path.join(folder, `${path.basename(c.file, '.tsx')}-${kind}.tsx`);
-    fs.writeFileSync(copy, changed);
+    // The test double lives outside src. Keep sibling imports such as
+    // PlayerSearchRecords and ManagerMeetings tied to the real component.
+    const base = path.posix.dirname(c.alias);
+    const relocated = changed.replace(/\bfrom (['"])\.\//g, `from $1${base}/`);
+    fs.writeFileSync(copy, relocated, { flag: 'wx' });
     env.NO_DOUBLE_SWAP = JSON.stringify({ [c.alias]: copy });
   }
   fs.rmSync(report, { force: true });
@@ -89,6 +93,14 @@ function run(kind = '') {
   if (fileErrors.length) { console.log(`FAIL ${kind || 'suite'}: the test file did not run: ${String(fileErrors[0]).slice(0, 600)}`); return 3; }
   if (json.numPendingTests > 0) { console.log(`FAIL ${kind || 'suite'}: ${json.numPendingTests} cases skipped`); return 3; }
   if (EXPECTED_CASES && json.numTotalTests !== EXPECTED_CASES) { console.log(`FAIL ${kind || 'suite'}: ${json.numTotalTests} cases ran, the suite holds ${EXPECTED_CASES}`); return 3; }
+  if (rows.length !== EXPECTED_CASES || json.numPassedTests + failed.length !== EXPECTED_CASES) {
+    console.log(`FAIL ${kind || 'suite'}: expected ${EXPECTED_CASES} completed cases`);
+    return 3;
+  }
+  if (r.signal || r.status !== (failed.length ? 1 : 0)) {
+    console.log(`FAIL ${kind || 'suite'}: unexpected Vitest exit ${r.signal || r.status} with ${failed.length} failed cases`);
+    return 3;
+  }
   if (!kind) {
     for (const f of failed) console.log(`   red: ${f.fullName}: ${String(f.failureMessages[0] || '').split('\n')[0].slice(0, 300)}`);
     return failed.length ? 1 : 0;

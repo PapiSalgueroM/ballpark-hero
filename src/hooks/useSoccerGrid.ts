@@ -7,6 +7,7 @@ import { readPlayedDailyPuzzleId, useDailyPuzzle } from '@/hooks/useDailyPuzzle'
 import { fetchSoccerGridPuzzles } from '@/lib/fetchSoccerGridPuzzles';
 import { toast } from 'sonner';
 import { dateSeed, getTodayET } from '@/lib/dateUtils';
+import { costsGuess, soccerVerdict, type GridOutcome } from '@/lib/gridAnswer';
 import { rarityPercent } from '@/lib/gridRarity';
 import {
   SoccerGridDifficulty,
@@ -130,10 +131,31 @@ export function useSoccerGrid() {
 
   const puzzle = dailyPuzzle ?? soccerGridPuzzles[0];
 
-  const [activeCell, setActiveCell] = useState<number | null>(null);
+  const [activeCell, selectCell] = useState<number | null>(null);
   const [validating, setValidating] = useState(false);
+  const pending = useRef<symbol | null>(null);
+  const [review, setReview] = useState<{ cellIndex: number; playerName: string; outcome: GridOutcome } | null>(null);
+  const setActiveCell = useCallback((index: number | null) => {
+    if (pending.current) return;
+    setReview(null);
+    selectCell(index);
+  }, []);
   const [checkingDown, setCheckingDown] = useState(false);
   const [wrongFlash, setWrongFlash] = useState<{ cellIndex: number; playerName: string } | null>(null);
+
+  useEffect(() => {
+    if (!wrongFlash) return;
+    const timer = setTimeout(() => setWrongFlash(null), 1500);
+    return () => clearTimeout(timer);
+  }, [wrongFlash]);
+
+  useEffect(() => {
+    setReview(null);
+    setWrongFlash(null);
+    setValidating(false);
+    selectCell(null);
+    return () => { pending.current = null; };
+  }, [puzzle.id, settings.difficulty, settings.timerMode]);
 
   const correctActions = useMemo(
     () => dailyActions.filter((a): a is { t: 'ok'; cellIndex: number; playerName: string; rarity: number } => a.t === 'ok'),
@@ -175,7 +197,7 @@ export function useSoccerGrid() {
 
   const openPlayedRound = useCallback((id: string) => {
     setPlayedPuzzleId(id);
-    if (id !== puzzle.id) setActiveCell(null);
+    if (id !== puzzle.id) selectCell(null);
     const stored = loadSoccerGridSettings(todayStr) ?? DEFAULT_SETTINGS;
     setSettings(prev => sameSettings(prev, stored) ? prev : stored);
     timerStart.current = loadTimerStartedAt(todayStr);
@@ -272,6 +294,8 @@ export function useSoccerGrid() {
   );
 
   const startOvertime = useCallback(() => {
+    setReview(null);
+    selectCell(null);
     saveOvertimeActive(todayStr, true);
     setOvertimeActiveState(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -325,25 +349,40 @@ export function useSoccerGrid() {
 
   const isOvertime = overtimeActive && gameStatus === 'complete';
 
-  const submitGuess = useCallback(
-    async (playerName: string) => {
-      if (activeCell === null || validating) return;
-      const stillOwnsBoard = () => canUseBoard(readPlayedDailyPuzzleId(gameSlug, todayStr));
-      if (!stillOwnsBoard()) return;
+  const checkGuess = useCallback(
+    async (capturedCell: number | null, playerName: string) => {
+      if (capturedCell === null || pending.current || !playerName.trim()) return;
+      const token = Symbol();
+      const stillOwnsBoard = () => pending.current === token && canUseBoard(readPlayedDailyPuzzleId(gameSlug, todayStr));
+      // Timers may stop ticking in background tabs. Check the actual deadline
+      // after every await, including a retry, before writing a result.
+      const inTime = () => {
+        if (isOvertime) return true;
+        if (mainRoundComplete.current) return false;
+        if (!settings.timerMode || timerStart.current === null ||
+            Date.now() < timerStart.current + settings.timerMode * 1000) return true;
+        setNowTick(Date.now());
+        return false;
+      };
+      if (!canUseBoard(readPlayedDailyPuzzleId(gameSlug, todayStr)) || !inTime()) return;
 
       // Not in Overtime and the main game has ended, nothing to submit.
       if (gameStatus !== 'playing' && !isOvertime) return;
 
-      const currentCell = isOvertime ? overtimeDisplayCells[activeCell] : cells[activeCell];
-      if (currentCell.status === 'correct') return;
+      const currentCell = isOvertime ? overtimeDisplayCells[capturedCell] : cells[capturedCell];
+      if (!currentCell || currentCell.status === 'correct') return;
 
       // Timed modes start their clock on the first real submission, not on
       // page load, so idle time before typing never costs the player.
       if (gameStatus === 'playing') startTimerIfNeeded();
 
+      pending.current = token;
+      setReview(null);
+      setWrongFlash(null);
       setValidating(true);
-      const { rowAttr, colAttr } = getRowCol(activeCell);
-      const capturedCell = activeCell;
+      selectCell(capturedCell);
+      const { rowAttr, colAttr } = getRowCol(capturedCell);
+      const showReview = (outcome: GridOutcome) => setReview({ cellIndex: capturedCell, playerName, outcome });
 
       try {
         const { data, error } = await supabase.functions.invoke('soccer-grid-validate', {
@@ -351,22 +390,23 @@ export function useSoccerGrid() {
         });
         if (error) throw error;
         if (!stillOwnsBoard()) return;
-        const isValid = data?.valid === true;
-        const displayName = data?.fullName || playerName;
-
-        if (isValid) {
-          if (!isOvertime && mainRoundComplete.current) return;
+        const outcome = soccerVerdict(data, rowAttr.label, colAttr.label);
+        if (outcome === 'correct') {
+          if (!inTime()) return;
+          const displayName = data.fullName?.trim() || playerName;
           /* Round 401: measure the crowd BEFORE this row joins it. The
              formula adds the player's own row itself; inserting first counted
              it twice (a first pick read 100 instead of the unicorn 101). */
           const rarity = await fetchRarity(puzzle.id, capturedCell, displayName);
-          if ((!isOvertime && mainRoundComplete.current) || !stillOwnsBoard()) return;
-          await supabase.from('soccer_grid_selections').insert({
-            puzzle_id: puzzle.id,
-            cell_index: capturedCell,
-            player_name: displayName.toLowerCase(),
-          });
-          if ((!isOvertime && mainRoundComplete.current) || !stillOwnsBoard()) return;
+          if (!stillOwnsBoard() || !inTime()) return;
+          try {
+            await supabase.from('soccer_grid_selections').insert({
+              puzzle_id: puzzle.id,
+              cell_index: capturedCell,
+              player_name: displayName.toLowerCase(),
+            });
+          } catch { /* A failed popularity write cannot overturn a confirmed answer. */ }
+          if (!stillOwnsBoard() || !inTime()) return;
 
           if (isOvertime) {
             // Overtime picks never touch dailyActions/correctCount/rarityScore -
@@ -380,31 +420,39 @@ export function useSoccerGrid() {
           } else {
             recordMainGuess({ t: 'ok', cellIndex: capturedCell, playerName: displayName, rarity });
           }
-        } else if (data?.unverified) {
+        } else if (!costsGuess(outcome)) {
+          if (inTime()) showReview(outcome);
           // The fallback can run out while records and cached answers still work.
-          if (data?.exhausted) {
+          if (outcome === 'exhausted') {
             setCheckingDown(true);
             toast.error('The fallback checker has used its allowance for today. This guess was not counted. You can try another player.');
-          } else {
+          } else if (outcome === 'unverified') {
             toast.error("Couldn't verify that answer, please try again.");
           }
         } else {
-          if (!isOvertime && mainRoundComplete.current) return;
+          if (!inTime()) return;
+          showReview(outcome);
           setWrongFlash({ cellIndex: capturedCell, playerName });
-          setTimeout(() => setWrongFlash(null), 1500);
           // Wrong guesses during Overtime don't cost anything, Overtime has
           // no guess limit, it's purely "keep filling what's left".
           if (!isOvertime) recordMainGuess({ t: 'x' });
         }
       } catch {
-        // Network error, don't count the guess
+        if (stillOwnsBoard() && inTime()) showReview('unavailable');
       } finally {
-        setValidating(false);
-        setActiveCell(null);
+        if (pending.current === token) {
+          pending.current = null;
+          setValidating(false);
+          selectCell(null);
+        }
       }
     },
-    [activeCell, gameStatus, validating, isOvertime, overtimeDisplayCells, cells, puzzle, getRowCol, fetchRarity, recordMainGuess, startTimerIfNeeded, todayStr, canUseBoard],
+    [gameStatus, settings.timerMode, isOvertime, overtimeDisplayCells, cells, puzzle, getRowCol, fetchRarity, recordMainGuess, startTimerIfNeeded, todayStr, canUseBoard],
   );
+
+  const submitGuess = useCallback((name: string) => checkGuess(activeCell, name), [activeCell, checkGuess]);
+  const retryGuess = review && !costsGuess(review.outcome) && (isOvertime || gameStatus === 'playing')
+    ? () => checkGuess(review.cellIndex, review.playerName) : undefined;
 
   // Uses the derived gameStatus (which also accounts for timeUp), not
   // rawDailyStatus directly, so a timed-mode round that ends by the clock
@@ -413,7 +461,7 @@ export function useSoccerGrid() {
   useGameCompletion('soccer-grid', gameStatus === 'complete', correctCount * 100);
 
   return {
-    puzzle, activeCell, setActiveCell, submitGuess,
+    puzzle, activeCell, setActiveCell, submitGuess, review, retryGuess,
     validating, gameStatus, guessesLeft, correctCount, rarityScore, getRowCol,
     isLoading, isLoadingPool, checkingDown,
     // Board rendering: overtimeDisplayCells layers Overtime fills on top of

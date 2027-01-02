@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useSilverwareSort } from '@/hooks/useSilverwareSort';
-import { BOARD_SIZE, ATTEMPTS } from '@/lib/silverwareSort';
+import { BOARD_SIZE, ATTEMPTS, premiershipNote } from '@/lib/silverwareSort';
 import { GameNav } from '@/components/game/GameNav';
 import { GameShell } from '@/components/game/GameShell';
 import { ResultScreen } from '@/components/game/ResultScreen';
@@ -29,6 +29,7 @@ const SilverwareSort = () => {
   const placedSet = new Set(slots.filter(v => v !== null));
   const perfects = results.filter(r => r.f).length;
   const revealedRight = revealed?.filter(Boolean).length ?? 0;
+  const note = board && premiershipNote(board, !!revealed);
   const advanceButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (revealed) advanceButton.current?.focus({ preventScroll: true });
@@ -112,6 +113,7 @@ const SilverwareSort = () => {
               </p>
               <p className="text-center text-xs text-muted-foreground mb-4">
                 {revealed ? 'The real order, counts and all:' : 'Most at the top, fewest at the bottom.'}
+                {note && <span className="mt-1 block">{note}</span>}
               </p>
 
               {/* the ladder */}
@@ -129,7 +131,9 @@ const SilverwareSort = () => {
                           {right ? <Check className="w-4 h-4 text-correct shrink-0" /> : <X className="w-4 h-4 text-destructive shrink-0" />}
                           {board.teams[i].team}
                         </span>
-                        <span className="text-muted-foreground shrink-0">{board.teams[i].count} {board.noun}</span>
+                        <span className="text-muted-foreground shrink-0">
+                          {board.teams[i].count} {board.teams[i].count === 1 ? board.noun.replace(/s$/, '') : board.noun}
+                        </span>
                       </div>
                     );
                   }

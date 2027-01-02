@@ -13,7 +13,7 @@ import {
   DraftablePlayer, SpinSquad, SimResult, GameMode,
   teamOverall, simulateSeason, randomSeed, ratingTier, squadFillsAny,
   GAME_MODE_LABELS, GAME_MODE_BLURBS, HIDDEN_RATING_DISPLAY, isRatingHidden,
-  getDailyDateET, makeDailyPicker, loadDailyAttempt, saveDailyAttempt,
+  getDailyDateET, makeDailyPicker, dailySeasonSeed, loadDailyAttempt, saveDailyAttempt,
   msUntilNextDailyET, formatCountdown, DailyAttemptRecord, dailyUsesOldWheel,
 } from '@/lib/perfectSeason';
 import {
@@ -26,7 +26,7 @@ import {
 import { recordCompletion, getCurrentPlayerName } from '@/lib/completions';
 import { perfectSeasonTagline, MLB_WINS_RECORD } from '@/lib/perfectSeasonOdds';
 import { usePerfectSeasonBest } from '@/hooks/usePerfectSeasonBest';
-import { BestSoFar, SeasonOddsLines } from '@/components/perfect-season/SeasonOdds';
+import { BestSoFar, DailySeasonNote, SeasonOddsLines } from '@/components/perfect-season/SeasonOdds';
 import { SeasonVerdict } from '@/components/perfect-season/SeasonVerdict';
 
 const SPORT_KEY = 'mlb';
@@ -213,13 +213,13 @@ const PerfectSeasonMlb = () => {
   useEffect(() => {
     if (!draftDone || phase === 'sim' || phase === 'done' || sim) return;
     const seed = mode === 'daily' && dailyPicker.current
-      ? Math.floor(dailyPicker.current(2 ** 31))
+      ? dailySeasonSeed(SPORT_KEY, todayStr, dailyPicker.current)
       : randomSeed();
     const result = simulateSeason(overall, MLB_GAMES, seed);
     setSim(result);
     setRevealed(0);
     setPhase('sim');
-  }, [draftDone, overall, phase, sim, mode]);
+  }, [draftDone, overall, phase, sim, mode, todayStr]);
 
   // Progressive reveal
   useEffect(() => {
@@ -364,7 +364,9 @@ const PerfectSeasonMlb = () => {
                 >
                   <Icon className="w-6 h-6 text-primary mb-2" />
                   <div className="font-bold text-foreground mb-1">{GAME_MODE_LABELS[m]}</div>
-                  <p className="text-xs text-muted-foreground">{GAME_MODE_BLURBS[m]}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {GAME_MODE_BLURBS[m]}{m === 'daily' && <DailySeasonNote date={todayStr} />}
+                  </p>
                 </button>
               );
             })}

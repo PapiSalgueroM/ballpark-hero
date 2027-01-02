@@ -25,11 +25,12 @@ interface Props {
 
 export default function ManagerSlotsScreen({ slots, activeDetail, note, onContinue, onNew, onDelete, onImported }: Props) {
   const [confirming, setConfirming] = useState<number | null>(null);
+  const entry = slots.find(v => v.active && v.summary) ?? slots.find(v => v.summary) ?? slots.find(v => !v.damaged);
   return (
     <div className="max-w-3xl mx-auto" data-testid="cm-slots">
-      <header className="text-center mb-6">
-        <h1 className="text-4xl md:text-6xl font-bold tracking-[0.1em] text-primary font-display mb-1">CLUB MANAGER</h1>
-        <p className="text-muted-foreground text-sm">Your managers on this device. Up to three careers, each one saved on its own.</p>
+      <header className="text-center mb-3 sm:mb-6">
+        <h1 className="mx-10 text-[clamp(1.375rem,7vw,2.25rem)] leading-8 sm:text-4xl md:text-6xl font-bold tracking-[0.08em] text-primary font-display mb-1">CLUB MANAGER</h1>
+        <p className="text-muted-foreground text-sm">Choose <strong>New manager</strong> in an empty slot to start a new career and keep your existing saves. You can keep up to three careers on this device.</p>
         <ManagerSaveFilesButton onImported={onImported}>Save files</ManagerSaveFilesButton>
       </header>
       {note && (
@@ -43,6 +44,7 @@ export default function ManagerSlotsScreen({ slots, activeDetail, note, onContin
           return (
             <div
               key={v.slot}
+              data-game-entry-panel=""
               data-testid={`cm-slot-${v.slot}`}
               className="bg-card border border-border rounded-2xl p-4 flex flex-col text-center min-h-[200px]"
             >
@@ -80,6 +82,7 @@ export default function ManagerSlotsScreen({ slots, activeDetail, note, onContin
                       <>
                         <button
                           onClick={() => onContinue(v.slot)}
+                          data-game-entry={v === entry ? '' : undefined}
                           data-cm-slot-open={s.retired ? 'farewell' : 'resume'}
                           className="w-full min-h-[44px] px-4 py-2.5 bg-primary text-primary-foreground rounded-xl font-bold hover:opacity-90 transition-opacity"
                         >
@@ -128,6 +131,7 @@ export default function ManagerSlotsScreen({ slots, activeDetail, note, onContin
                       </div>
                     ) : (
                       <button
+                        data-game-entry={v === entry ? '' : undefined}
                         onClick={() => (v.damaged ? setConfirming(v.slot) : onNew(v.slot))}
                         className="w-full min-h-[44px] px-4 py-2.5 bg-secondary text-foreground rounded-xl font-bold hover:bg-secondary/70 transition-colors"
                       >

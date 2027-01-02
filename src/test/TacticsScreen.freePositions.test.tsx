@@ -1,11 +1,31 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { mirrorFlanks } from '@/lib/clubManagerPositions';
 import type { CareerState } from '@/lib/clubManager';
 
 type Point = { x: number; y: number };
 type ShapeWriter = (formationIndex: number, points: readonly Point[] | null) => boolean;
 const PITCH = { x: 20, y: 30, left: 20, top: 30, width: 300, height: 400, right: 320, bottom: 430 };
-let seed: number;
+function seedRandom() {
+  let seed = 0x14560001;
+  return vi.spyOn(Math, 'random').mockImplementation(() => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  });
+}
+
+// Collect the real modules once before starting any timed interaction.
+// A cold import inside the first test could outlive cleanup and leave a
+// partially initialized engine visible to the next test.
+async function loadTactics() {
+  const random = seedRandom();
+  try {
+    const core = await import('@/lib/clubManager');
+    const { TacticsScreen } = await import('@/components/club-manager/TacticsScreen');
+    return { core, TacticsScreen };
+  } finally { random.mockRestore(); }
+}
+const { core, TacticsScreen } = await loadTactics();
 
 function rect() {
   return { ...PITCH, toJSON: () => ({ ...PITCH }) } as DOMRect;
@@ -26,9 +46,6 @@ function pointer(token: HTMLElement, type: string, point: { x: number; y: number
   fireEvent(token, event);
 }
 async function mounted() {
-  // Seed before importing the real engine/component and before calling its real factory.
-  const core = await import('@/lib/clubManager');
-  const { TacticsScreen } = await import('@/components/club-manager/TacticsScreen');
   const made = core.startCareer('Real Madrid');
   const career: CareerState = { ...made, squad: made.squad.map(player => ({
     ...player, fitness: 100, injuryWeeks: 0, suspendedMatches: 0,
@@ -50,11 +67,7 @@ async function mounted() {
 }
 
 beforeEach(() => {
-  seed = 0x14560001;
-  vi.spyOn(Math, 'random').mockImplementation(() => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return seed / 4294967296;
-  });
+  seedRandom();
   const original = HTMLElement.prototype.getBoundingClientRect;
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
     return this.matches('[data-cm-pitch]') ? rect() : original.call(this);
@@ -65,6 +78,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 describe('Club Manager tactics position modes', () => {
   it('offers a separate Move players mode with all eleven numbered position slots', async () => {
     const f = await mounted();
+    const ratings = f.tokens.map(token => token.textContent);
     const move = screen.queryByRole('button', { name: 'Move players' });
     expect(move !== null, 'CM_POSITION_MOVE_MODE_AVAILABLE').toBe(true);
     if (!move) throw new Error('Owned Move-mode assertion should have failed first.');
@@ -74,9 +88,14 @@ describe('Club Manager tactics position modes', () => {
     expect(options.map(option => option.value), 'CM_POSITION_ALL_CANONICAL_SLOTS_REACHABLE').toEqual(
       f.formation.slots.map((_, index) => String(index)));
     options.forEach((option, index) => {
+      const marker = f.tokens[index].querySelector('[data-cm-position-number]');
+      expect(marker?.textContent).toBe(String(index + 1));
+      expect(marker?.nextElementSibling?.textContent).toBe(f.formation.slots[index].label);
       expect(option.textContent?.startsWith(String(index + 1)), 'CM_POSITION_NUMBERED_SLOT_' + index).toBe(true);
     });
     expect(options[0].textContent?.includes(f.formation.slots[0].label), 'CM_POSITION_KEEPER_SLOT_REACHABLE').toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Swap players' }));
+    expect(f.tokens.map(token => token.textContent)).toEqual(ratings);
     expect(f.onShape, 'CM_POSITION_ENTERING_MODE_DOES_NOT_SAVE').not.toHaveBeenCalled();
     expect(f.onSwap, 'CM_POSITION_ENTERING_MODE_DOES_NOT_SWAP_XI').not.toHaveBeenCalled();
     expect(JSON.stringify(f.career), 'CM_POSITION_MODE_ENTRY_PRESERVES_CAREER').toBe(f.before);
@@ -92,6 +111,33 @@ describe('Club Manager tactics position modes', () => {
     expect(f.onShape, 'CM_POSITION_SWAP_TAP_NO_SHAPE_WRITE').not.toHaveBeenCalled();
     expect(f.onSwap).not.toHaveBeenCalled(); expect(f.onSlot).not.toHaveBeenCalled();
     expect(JSON.stringify(f.career), 'CM_POSITION_SWAP_TAP_RAW_CAREER_HELD').toBe(f.before);
+  });
+
+  it.each(['swap', 'cancel', 'keyboard'] as const)('keeps a delayed pointer click out of the picker after %s', async mode => {
+    const f = await mounted();
+    const first = f.tokens[1];
+    const a = screenPoint(f.core.slotPosition(f.formation.slots[1], f.career.mentality));
+    const b = screenPoint(f.core.slotPosition(f.formation.slots[2], f.career.mentality));
+    const now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+    pointer(first, 'pointerdown', a);
+    pointer(first, 'pointermove', b);
+    if (mode === 'cancel') fireEvent.keyDown(document, { key: 'Escape' });
+    pointer(first, 'pointerup', b);
+    expect(f.onSwap).toHaveBeenCalledTimes(mode === 'cancel' ? 0 : 1);
+    clock.mockReturnValue(now + 2000);
+    fireEvent.click(first, { detail: 1 });
+    expect(screen.queryByRole('dialog') === null, 'Drag completion must leave Undo accessible').toBe(true);
+    const next = f.tokens[2];
+    if (mode === 'keyboard') fireEvent.click(next, { detail: 0 });
+    else {
+      pointer(next, 'pointerdown', b);
+      pointer(next, 'pointerup', b);
+      fireEvent.click(next, { detail: 1 });
+    }
+    expect(within(screen.getByRole('dialog')).getByRole('heading')).toHaveTextContent('Pick your ' + f.formation.slots[2].label);
+    expect(f.onSlot).not.toHaveBeenCalled();
+    expect(f.onSwap).toHaveBeenCalledTimes(mode === 'cancel' ? 0 : 1);
   });
 
   it('keeps default-mode dragging as one XI swap and discards a cancelled drag', async () => {
@@ -169,6 +215,63 @@ async function editor(raw?: unknown) {
 }
 
 describe('Club Manager controlled base-position editor', () => {
+  it('mirrors each pair by preset slot across every formation, including overlapping drags', () => {
+    for (const { slots } of core.FORMATIONS) {
+      const base = slots.map(({ x, y }) => ({ x, y }));
+      expect(mirrorFlanks(slots, base)).toBeNull();
+      const edits = base.map((p, i) => ({ x: [6, 94, 61.37, 61.37][i % 4], y: i < 4 ? 64 : 90 - i }));
+      const snapshot = JSON.stringify(edits);
+      const opposite = mirrorFlanks(slots, edits)!;
+      expect(opposite).toHaveLength(11);
+      const twice = mirrorFlanks(slots, opposite)!;
+      for (const [i, slot] of slots.entries()) {
+        if (slot.x === 50 || slot.allowed.includes('GK')) expect(opposite[i]).toEqual(edits[i]);
+        else {
+          const peers = slots.flatMap((s, j) => s.x + slot.x === 100 && s.y === slot.y ? [j] : []);
+          expect(peers).toHaveLength(1);
+          expect(opposite[i].x + edits[peers[0]].x).toBeCloseTo(100, 10);
+          expect(opposite[i].y).toBe(edits[peers[0]].y);
+        }
+        expect(twice[i].x).toBeCloseTo(edits[i].x, 10);
+        expect(twice[i].y).toBe(edits[i].y);
+      }
+      expect(JSON.stringify(edits)).toBe(snapshot);
+      expect(mirrorFlanks(slots, edits.slice(1))).toBeNull();
+      expect(mirrorFlanks(slots, [{ x: 95, y: 7 }, ...edits.slice(1)])).toBeNull();
+    }
+  });
+
+  it('mirrors a pushed right back only after the save succeeds, with no swap or player change', async () => {
+    const f = await editor();
+    f.enter();
+    const button = () => screen.getByRole('button', { name: 'Mirror flanks' });
+    expect(button()).toBeDisabled();
+    const points = f.preset.map(p => ({ ...p }));
+    const right = f.formation.slots.findIndex(s => s.x > 50);
+    const left = f.formation.slots.findIndex(s => s.x === 100 - f.preset[right].x && s.y === f.preset[right].y);
+    points[right] = { x: 91, y: 37 };
+    const held = { ...f.career, customShape: { v: 1, formationIndex: f.career.formationIndex, points } };
+    f.repaint(held);
+    f.onShape.mockReturnValueOnce(false);
+    fireEvent.click(button());
+    expect(screen.getByRole('alert')).toHaveTextContent(/not saved/i);
+    expect(pitchPosition(f.view, right)).toEqual(points[right]);
+    expect(pitchPosition(f.view, left)).toEqual(points[left]);
+    fireEvent.click(button());
+    expect(button()).toBeDisabled();
+    expect(pitchPosition(f.view, right)).toEqual(points[right]);
+    f.publishLast();
+    // The save uses percentages. Pixel offsets round-trip through a CSS transform.
+    expect(f.onShape.mock.calls[1][1]?.[left]).toEqual({ x: 9, y: 37 });
+    expect(pitchPosition(f.view, left).x).toBeCloseTo(9, 12);
+    expect(pitchPosition(f.view, left).y).toBe(37);
+    expect(pitchPosition(f.view, right)).toEqual(f.preset[right]);
+    fireEvent.click(button());
+    f.publishLast();
+    expect(f.current()).toEqual(held);
+    expect(f.onSwap).not.toHaveBeenCalled();
+  });
+
   it('moves numbered slots by two points with buttons and keyboard while preserving keeper role and bounds', async () => {
     const f = await editor();
     f.enter(); f.select(0);

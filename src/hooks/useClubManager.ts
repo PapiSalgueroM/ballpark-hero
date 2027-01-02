@@ -1,14 +1,16 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef } from 'react';
+import type { BuybackChoice } from '@/lib/clubManagerBuybacks';
+import { setKickOrder, type KickRole } from '@/lib/clubManagerKickOrders';
 import { UCL_COVER_NOTICE } from '@/lib/clubManagerUclRegistration';
 import { recordCompletion, recordActivity, recordStreakDay } from '@/lib/completions';
-import { saveMatchPlan as savePlan, applyMatchPlan as applyPlan, deleteMatchPlan as deletePlan } from '@/lib/clubManagerMatchPlansCore';
+import { saveMatchPlan as savePlan, renameMatchPlan as renamePlan, applyMatchPlan as applyPlan, deleteMatchPlan as deletePlan } from '@/lib/clubManagerMatchPlansCore';
 import {
   CareerState, MatchWeekReport, SeasonSummary, MarketPlayer, Mentality, type BenchOrder,
   FORMATIONS, startCareer, playNextEntry, finishSeason, startNextSeason, beginLeagueCoachSeason,
-  marketForScreen, buyPlayer, autoPickXI, nextFixture, sortedLeagueTable,
+  marketForScreen, buyPlayer, pickTacticsXI, parentLoanAbsences, nextFixture, sortedLeagueTable,
   leaguePosition, currentSeasonScore, saveCareer, loadCareer, clearCareer, savedCareerEraId, savedCareerFixtureKey, leagueOf,
-  startNegotiation, startBuybackNegotiation, buybackOptionsOf, makeOffer, offerTerms, exerciseLoanOption, breakLoan, recallLoanedPlayer, walkAway, respondApproach, expandGround, buyWageRoom, wageCapOf,
-  enterWilderness, wildernessWeek, acceptWildernessJob, takeNationJob, leaveNationJob, setNationMentality, payClause, loanIn, acceptBid, rejectBid,
+  startNegotiation, exchangeDoorRefusal, startBuybackNegotiation, buybackOptionsOf, makeOffer, offerTerms, exerciseLoanOption, requestLoanExtension, breakLoan, recallLoanedPlayer, walkAway, respondApproach, expandGround, buyWageRoom, wageCapOf,
+  enterWilderness, wildernessWeek, acceptWildernessJob, applyForNationJob, takeNationJob, leaveNationJob, setNationMentality, payClause, loanIn, acceptBid, rejectBid,
   answerMessage, setTransferStatus, loanOutPlayer, renewContract, renewContractWithClause,
   offerPlayingTimeAgreement, revisePlayingTimeAgreement,
   upgradeAcademy, hireScout, recallScout, promoteProspect, releaseProspect, setTrainingPlan, setShortTurnaroundRecovery,
@@ -30,6 +32,7 @@ import type { FlankPlan } from '@/lib/clubManagerFlank';
 import type { DefensiveCornerOrder } from '@/lib/clubManagerDefensiveCorners';
 import type { DismissalPlan } from '@/lib/clubManagerDismissalPlan';
 import type { FitnessBenchPlan } from '@/lib/clubManagerFitnessBench';
+import type { MarkingPlan } from '@/lib/clubManagerMarking';
 import type { LateEqualizerChoice, LateEqualizerPlan } from '@/lib/clubManagerLateEqualizer';
 import type { PhaseOrder } from '@/lib/clubManagerPhaseShapes';
 import type { AnalystMode } from '@/lib/clubManagerAnalyst';
@@ -74,6 +77,7 @@ import { validWorldEdit } from '@/lib/clubManagerWorldEdit';
 import type { CareerSetup, CurrencyCode } from '@/lib/clubManagerStart';
 import type { SkillTree } from '@/lib/clubManagerXp';
 import { assignShirtNumber } from '@/lib/clubManagerShirtNumbers';
+import { openTrainingYear } from '@/lib/clubManagerTrainingHistory';
 
 export type CMPhase = 'boot' | 'resume' | 'clubSelect' | 'hub' | 'halftime' | 'matchResult' | 'seasonEnd' | 'sacked' | 'retired';
 
@@ -84,8 +88,75 @@ export function phaseFor(c: CareerState): CMPhase {
 }
 export type HubTab = 'overview' | 'squad' | 'tactics' | 'table' | 'transfers';
 
-const CAREER_RULES = {
-  championshipPlayoffs: true, bundesligaPlayoff: true, frenchPlayoffs: true, inSeasonRatings: true, worldRatingTiming: true,
+export const CAREER_RULES = {
+  roleMorale: 1,
+  eraMatchBoard: 1,
+  survivalReview: 1,
+  europeanSeasonRules: true,
+  europeanAccess: 2,
+  europeanKnockoutRules: 1,
+  europeanVisitorScorers: 1,
+  historicalMatchdayCover: 1,
+  historicalGermanTier: 1,
+  historicalGermanPyramid: 1,
+  historicalGermanSeasons: 1,
+  historicalSpanishTable: 1,
+  historicalSpanishCalendar: 1,
+  historicalItalianCalendar: 1,
+  italianCupClock: 1,
+  italianCupLegs: 1,
+  italianCupField: 1,
+  italianDates: 1,
+  italianWindows: 1,
+  italianCupDates: 1,
+  italianFinalDates: 1,
+  linkedLeagueDates: 1,
+  spanishStartDates: 1,
+  italianFixtureDates: 1,
+  historicalItalianPyramid: 1,
+  expandedItalianPlayoffs: 1,
+  italianLeagueSizes: 1,
+  italianCupSeasons: 1,
+  italianCupReturns: 1,
+  italianSurvival: 1,
+  italianPrima2011: 1,
+  italianPrima2012: 1,
+  italianLega2014: 1,
+  italianLega2015: 1,
+  italianLega2016: 1,
+  italianLega2017: 1,
+  italianLega2018: 1,
+  spanishFixtureDates: 1,
+  foreignFixtureDates: 1,
+  editionFixtureDates: 1,
+  directFixtureDates: 1,
+  historicalFrenchCalendar: 1,
+  historicalEnglishPyramid: 1,
+  faCupClock: 1,
+  competitionMinutes: 1,
+  competitionStarts: 1,
+  foundingAcademyIds: 1,
+  foundingAcademyCarry: 1,
+  foundingEnglishLeague: 1,
+  foundingWindowTier: 1,
+  faCup2026: 1,
+  latestRosters: true,
+  historicalFrenchPyramid: 1,
+  historicalFrenchPlayoffs: 1,
+  historicalEuropeanLists: 1,
+  historicalWorldScoring: 1,
+  historicalAcademyIds: 1,
+  historicUclField: true,
+  marketFit: true,
+  playerDestinations: 1,
+  deadlineHistory: 1,
+  exactSaleBalance: 1,
+  buyerSquadLimit: 1,
+  managerLoanSquads: 1,
+  premierLoanRules: 1,
+  exactTransferCosts: 1,
+  academyNameRules: 1,
+  championshipPlayoffs: true, bundesligaPlayoff: true, frenchPlayoffs: true, spanishPlayoffs: true, inSeasonRatings: true, worldRatingTiming: true,
   opening2026Loans: true, opening2026Transfers: true, premierLeagueScoring: PREMIER_LEAGUE_SCORING_2026_V1,
   premierLeagueAvailability: PREMIER_LEAGUE_AVAILABILITY_2026_V1,
   premierLeagueRivalAvailability: PREMIER_LEAGUE_RIVAL_AVAILABILITY_2026_V1,
@@ -94,7 +165,7 @@ const CAREER_RULES = {
 } as const;
 
 function beginClubManagerSeason(state: CareerState): CareerState {
-  return beginLeagueCoachSeason({ ...state, worldRatingSeason: state.season });
+  return openTrainingYear(beginLeagueCoachSeason({ ...state, worldRatingSeason: state.season }));
 }
 
 /**
@@ -127,7 +198,7 @@ function carryAcross(state: CareerState, from: Formation, to: Formation): { xiId
    needs it before any match of it is played; until it is in, every match action below waits (does nothing), and
    the effect in the hook loads it. The screens that set instructions import it themselves. */
 const needsTactics = (c: CareerState | null | undefined): boolean =>
-  !!c && (!!c.instructions || !!c.live?.flankPlan || !!c.live?.phaseOrder || !!c.live?.phaseHistory?.length || !!c.live?.analystWatch ||
+  !!c && (!!c.instructions || !!c.live?.markingPlan || !!c.live?.flankPlan || !!c.live?.phaseOrder || !!c.live?.phaseHistory?.length || !!c.live?.analystWatch ||
     !!c.live?.returnPress || c.live?.returnPressUsed === true || !!c.live?.instrLog?.length || !!c.live?.formChanges?.length ||
     !!c.live?.dismissalPlan || !!c.live?.fitnessBenchPlan);
 const tacticsWait = (c: CareerState | null | undefined): boolean => needsTactics(c) && tacticsImpl() === null;
@@ -142,10 +213,12 @@ type StartHold = { key: string; begin: () => void; settle: () => void; over: boo
 
 /* Round 1323: the save fence, imported here beside the hook that uses it. */
 import { saveFence, fenceKeyOf } from '@/lib/saveFence';
-import { setNationalSquad, setNationalXI, type NationalSquad, type NationalXI } from '@/lib/clubManagerNationalXI';
+import { setNationalSquad, setNationalXI, type NationalSquadRequest, type NationalXI } from '@/lib/clubManagerNationalXI';
 import { playNationalQualifier } from '@/lib/clubManagerNationalQualifiers';
 import { playNationalFinal } from '@/lib/clubManagerNationalFinals';
-import { SAVE_KEY } from '@/lib/clubManager';
+import { actOnOffseasonFriendly, type FriendlyAction } from '@/lib/clubManagerFriendlies';
+import { SAVE_KEY, playManagerQualifier } from '@/lib/clubManager';
+import type { PathCall } from '@/lib/soccerEuropeanQualifying';
 import { setAsideSave, browserStorage, SET_ASIDE_SLOT_KEY } from '@/lib/brokenSaveRecovery';
 import { CONTINUE_SAVES } from '@/data/continueSaves';
 import { takeLandOnHub } from '@/lib/clubManagerLanding';
@@ -498,13 +571,13 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
   }, []);
 
   /* ---------- derived ---------- */
-  const market: MarketPlayer[] = useMemo(
-    /* Round 1344: the screen's market also lists a man another club bought this season at his new club (refused
-       until the summer), so the search finds him where he went. */
-    /* Round 1501: the market as it is listed to you, marked by the level (the same array on Normal). */
-    () => (career ? marketForMe(career, marketForScreen(career)) : []),
-    [career],
-  );
+  // Advancing a week changes the career even when nobody opened the
+  // market. Build its full list only for a reader, once per career state.
+  // Keep joined players visible and price the same list for this difficulty.
+  const readMarket = useMemo(() => {
+    let cached: MarketPlayer[] | undefined;
+    return () => cached ??= career ? marketForMe(career, marketForScreen(career)) : [];
+  }, [career]);
   const nextFx: NextFixtureInfo | null = useMemo(
     () => (career ? nextFixture(career) : null),
     [career],
@@ -806,16 +879,16 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
      real world rather than a broken one. */
   /* Round 1342: and the Dugout step's career options (No sacking), applied
      after the takeover; absent is the career startCareer made, untouched. */
-  const confirmClub = useCallback((eraId?: string, manager?: ManagerSpec, entry?: MidSeasonEntry, worldEdit?: Record<string, string[]> | null, setup?: CareerSetup) => {
+  const confirmClub = useCallback((eraId?: string, manager?: ManagerSpec, entry?: MidSeasonEntry, worldEdit?: Record<string, string[]> | null, setup?: CareerSetup, openingEnglishSeed?: number) => {
     if (!pendingClub) return;
-    const club = pendingClub, era = eraId ?? DEFAULT_ERA_ID, edit = validWorldEdit(worldEdit ?? null);
+    const club = pendingClub, era = eraId ?? DEFAULT_ERA_ID, edit = validWorldEdit(worldEdit ?? null, era);
     if (!ordinaryClubAllowed(club) || (isHistoricEra(era) && kLeagueMember(club))) return;
     if (isScopedStarterClub(club) && (era !== DEFAULT_ERA_ID || edit)) return;
     const begin = () => {
-      const fresh = startCareer(club, era, undefined, manager, undefined, edit, CAREER_RULES);
+      const fresh = startCareer(club, era, undefined, manager, undefined, edit, { ...CAREER_RULES, openingEnglishSeed });
       /* Round 549: a mid season takeover plays the run-in first, under the
          manager before you, and hands the club over where it stands. */
-      const s = setUpCareer(entry ? startMidSeason(fresh, entry) : beginLeagueCoachSeason(fresh), setup, rebuildBoardAsks);
+      const s = setUpCareer(entry ? startMidSeason(fresh, entry) : openTrainingYear(beginLeagueCoachSeason(fresh)), setup, rebuildBoardAsks);
       clearSlotPoints(activeSlot());
       setCareer(s);
       setActiveTab('overview');
@@ -886,13 +959,30 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
      the create form is its own confirmation. */
   const confirmCustomClub = useCallback((eraId: string | undefined, spec: CustomClubSpec, manager?: ManagerSpec, entry?: MidSeasonEntry, setup?: CareerSetup) => {
     const fresh = startCareer(spec.name, eraId ?? DEFAULT_ERA_ID, spec, manager, undefined, undefined, CAREER_RULES);
-    const s = setUpCareer(entry ? startMidSeason(fresh, entry) : beginLeagueCoachSeason(fresh), setup, rebuildBoardAsks);
+    const s = setUpCareer(entry ? startMidSeason(fresh, entry) : openTrainingYear(beginLeagueCoachSeason(fresh)), setup, rebuildBoardAsks);
     clearSlotPoints(activeSlot());
     setCareer(s);
     setPendingClub(null);
     setActiveTab('overview');
     setPhase('hub');
   }, []);
+
+  const confirmFoundingMarket = useCallback((market: import('@/lib/clubManagerFoundingMarket').FoundingMarket, setup?: CareerSetup) => {
+    // A long draft may have outlived this tab's ownership of the empty slot.
+    if (phase !== 'clubSelect' || !holdsActiveSlot() || movedOn() || careerRef.current) return false;
+    const slot = readSlots()[activeSlot() - 1];
+    if (!slot || slot.summary || slot.damaged) return false;
+    const fresh = market.finish();
+    if (!fresh) return false;
+    const next = setUpCareer(openTrainingYear(beginLeagueCoachSeason(fresh)), setup, rebuildBoardAsks);
+    // The manager chose the exact opening funds. Difficulty still governs later seasons.
+    clearSlotPoints(activeSlot());
+    setCareer({ ...next, budget: fresh.budget, wageCap: fresh.wageCap });
+    setPendingClub(null);
+    setActiveTab('overview');
+    setPhase('hub');
+    return true;
+  }, [phase, holdsActiveSlot, movedOn]);
 
   const setCustomShape = useCallback((formationIndex: number, points: readonly CustomShapePoint[] | null): boolean => {
     const now = careerRef.current;
@@ -923,6 +1013,16 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     const now = careerRef.current;
     if (phase !== 'hub' || !holdsActiveSlot() || !now || now.retired) return false;
     const next = savePlan(now, slot, name);
+    if (next === now || !persist(next)) return false;
+    careerRef.current = next;
+    setCareer(next);
+    return true;
+  }, [phase, holdsActiveSlot, persist]);
+
+  const renameMatchPlan = useCallback((slot: number, name: string) => {
+    const now = careerRef.current;
+    if (phase !== 'hub' || !holdsActiveSlot() || !now || now.retired) return false;
+    const next = renamePlan(now, slot, name);
     if (next === now || !persist(next)) return false;
     careerRef.current = next;
     setCareer(next);
@@ -981,6 +1081,16 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
   }, []);
 
   /** Hand a set piece job (or the armband) to a man; null hands it back to the auto pick. */
+  const assignKickOrder = useCallback((role: KickRole, ids: string[], expected: CareerState) => {
+    const now = careerRef.current;
+    if (phase !== 'hub' || !holdsActiveSlot() || !now || expected !== now) return false;
+    const next = setKickOrder(now, role, ids);
+    if (next === now || !persist(next)) return false;
+    careerRef.current = next;
+    setCareer(next);
+    return true;
+  }, [phase, holdsActiveSlot, persist]);
+
   const assignSetPiece = useCallback((key: SetPieceKey, playerId: string | null) => {
     setCareer(prev => (prev ? setSetPiece(prev, key, playerId) ?? prev : prev));
   }, []);
@@ -1028,7 +1138,7 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
 
   const setXiSlot = useCallback((slotIdx: number, playerId: string | null) => {
     setCareer(prev => {
-      if (!prev) return prev;
+      if (!prev || (playerId && parentLoanAbsences(prev).has(playerId))) return prev;
       const xi = [...prev.xiIds];
       // Round 114: picking someone who is already in the XI now SWAPS the two
       // rather than leaving an empty hole where he used to stand, which is
@@ -1057,7 +1167,10 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
   const autoPick = useCallback((fresh = false) => {
     setCareer(prev => {
       if (!prev) return prev;
-      return { ...prev, xiIds: autoPickXI(withUpcomingMatchAvailability(prev).squad, FORMATIONS[prev.formationIndex], fresh) };
+      const unavailable = parentLoanAbsences(prev);
+      const pool = withUpcomingMatchAvailability(prev).squad;
+      return { ...prev, xiIds: pickTacticsXI(unavailable.size ? pool.filter(p => !unavailable.has(p.id)) : pool,
+        FORMATIONS[prev.formationIndex], fresh) };
     });
   }, []);
 
@@ -1080,15 +1193,23 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
 
   const runEntry = useCallback((skipHalftime: boolean, benchOrder?: BenchOrder, flankPlan?: FlankPlan, phaseOrder?: PhaseOrder,
     analystMode?: AnalystMode, defensiveCorner?: DefensiveCornerOrder, dismissalPlan?: DismissalPlan, fitnessBenchPlan?: FitnessBenchPlan,
-    lateEqualizerPlan?: LateEqualizerPlan) => {
+    lateEqualizerPlan?: LateEqualizerPlan, markingPlan?: MarkingPlan, faCupBench?: string[]) => {
     if (!career || !canSettle(career)) return;
-    if (heldForTactics(() => { runEntry(skipHalftime, benchOrder, flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan, fitnessBenchPlan, lateEqualizerPlan); },
-      !!(flankPlan || phaseOrder || analystMode || dismissalPlan || fitnessBenchPlan || lateEqualizerPlan) && !career.live)) return;
-    const res = playNextEntry(career, { skipHalftime, benchOrder, flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan, fitnessBenchPlan, lateEqualizerPlan, ...cmVarGameAsk(CM_VAR_LIVE) });
+    if (heldForTactics(() => { runEntry(skipHalftime, benchOrder, flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan, fitnessBenchPlan, lateEqualizerPlan, markingPlan, faCupBench); },
+      !!(markingPlan || flankPlan || phaseOrder || analystMode || dismissalPlan || fitnessBenchPlan || lateEqualizerPlan) && !career.live)) return;
+    const res = playNextEntry(career, { skipHalftime, benchOrder, flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan, fitnessBenchPlan, lateEqualizerPlan, markingPlan, faCupBench, ...cmVarGameAsk(CM_VAR_LIVE) });
     if (res.blocked === 'position-state-invalid') { setPositionBlock({ career }); return; }
     if (res.blocked === 'ucl-registration-cover') {
       setCareer(res.state);
       setPositionBlock({ career: res.state, message: UCL_COVER_NOTICE });
+      return;
+    }
+    if (res.blocked === 'marking-unavailable') {
+      setPositionBlock({ career, message: 'That marking job no longer fits your lineup. Check the players in Defending breaks.' });
+      return;
+    }
+    if (res.blocked === 'cup-bench-unavailable') {
+      setPositionBlock({ career, message: 'Your FA Cup bench no longer fits this lineup. Check your picks in Match Centre.' });
       return;
     }
     if (res.blocked === 'phase-order-unavailable') {
@@ -1128,7 +1249,7 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     if (res.kind === 'halftime') {
       setPhase('halftime');
     } else if (res.kind === 'window') {
-      setActiveTab('transfers');
+      setActiveTab(res.state.transferWindow ? 'transfers' : 'overview');
       setPhase('hub');
     } else if (res.kind === 'match' && res.report) {
       /* Round 157: a played match counts as playing the game TODAY, not only
@@ -1151,13 +1272,13 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
   }, [career, canSettle, heldForTactics, settleSeason]);
 
   const play = useCallback((flankPlan?: FlankPlan, phaseOrder?: PhaseOrder, analystMode?: AnalystMode,
-    defensiveCorner?: DefensiveCornerOrder, dismissalPlan?: DismissalPlan, fitnessBenchPlan?: FitnessBenchPlan, lateEqualizerPlan?: LateEqualizerPlan) =>
-    runEntry(false, undefined, flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan, fitnessBenchPlan, lateEqualizerPlan), [runEntry]);
+    defensiveCorner?: DefensiveCornerOrder, dismissalPlan?: DismissalPlan, fitnessBenchPlan?: FitnessBenchPlan, lateEqualizerPlan?: LateEqualizerPlan, markingPlan?: MarkingPlan, faCupBench?: string[]) =>
+    runEntry(false, undefined, flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan, fitnessBenchPlan, lateEqualizerPlan, markingPlan, faCupBench), [runEntry]);
   /** Round 157: the quick sim. One tap, full result, no dressing room stop. */
   const quickPlay = useCallback((order?: BenchOrder, flankPlan?: FlankPlan, phaseOrder?: PhaseOrder,
     analystMode?: AnalystMode, defensiveCorner?: DefensiveCornerOrder, dismissalPlan?: DismissalPlan, fitnessBenchPlan?: FitnessBenchPlan,
-    lateEqualizerPlan?: LateEqualizerPlan) =>
-    runEntry(true, order, flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan, fitnessBenchPlan, lateEqualizerPlan), [runEntry]);
+    lateEqualizerPlan?: LateEqualizerPlan, markingPlan?: MarkingPlan, faCupBench?: string[]) =>
+    runEntry(true, order, flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan, fitnessBenchPlan, lateEqualizerPlan, markingPlan, faCupBench), [runEntry]);
 
   /* Round 93: his calendar complaint. "u can click through and sim much
      faster... simulate through date or play match or whatever." Quick sim
@@ -1183,7 +1304,7 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     }
     if (run.halt === 'window') {
       setCareer(run.state);
-      setActiveTab('transfers');
+      setActiveTab(run.state.transferWindow ? 'transfers' : 'overview');
       setPhase('hub');
       return;
     }
@@ -1226,8 +1347,8 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
   }, [career, canSettle, settleSeason]);
 
   const nextSeason = useCallback((acceptOfferClub?: string) => {
-    if (!career) return;
-    const source = !movedOn() && career.pendingSummary
+    if (!career || !canSettle(career)) return;
+    const source = career.pendingSummary
       ? captureClubManagerCheckpoint(browserStorage(), ownSlot.current, career)
       : null;
     const s = startNextSeason(career, acceptOfferClub);
@@ -1235,12 +1356,32 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     const next = beginClubManagerSeason(s);
     forgetRollover();
     rollover.current = source && next.season === source.season + 1 ? { next, source } : null;
+    careerRef.current = next;
     setCareer(next);
     setSummary(null);
     setReport(null);
     setActiveTab('overview');
     setPhase('hub');
-  }, [career, movedOn, forgetRollover]);
+  }, [career, canSettle, forgetRollover]);
+
+  const commitEuropeanQualifier = useCallback((expected: CareerState, index: number, call: PathCall): boolean => {
+    if (phase !== 'seasonEnd' || !canSettle(expected)) return false;
+    const next = playManagerQualifier(expected, index, call);
+    if (!next || !persist(next)) return false;
+    careerRef.current = next;
+    setCareer(next);
+    setSummary(next.pendingSummary ?? null);
+    return true;
+  }, [phase, canSettle, persist]);
+
+  const commitFriendly = useCallback((expected: CareerState, action: FriendlyAction): boolean => {
+    if (phase !== 'seasonEnd' || !canSettle(expected)) return false;
+    const next = actOnOffseasonFriendly(expected, action);
+    if (!next || !persist(next)) return false;
+    careerRef.current = next;
+    setCareer(next);
+    return true;
+  }, [phase, canSettle, persist]);
 
   const playNextNationalQualifier = useCallback((fixtureId: string): boolean => {
     const now = careerRef.current;
@@ -1284,9 +1425,11 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
      The owner asked for exactly this: offers or nothing. */
 
   /* ---------- Round 71: negotiations, clauses, loans, incoming bids ---------- */
-  const negotiate = useCallback((mp: MarketPlayer) => {
-    explain(mp, 'talk');
-    setCareer(prev => (prev ? startNegotiation(prev, mp) ?? prev : prev));
+  const negotiate = useCallback((mp: MarketPlayer, swapOnly = false) => {
+    const now = careerRef.current;
+    if (swapOnly) setDeskNote(now ? exchangeDoorRefusal(now, mp) : null);
+    else explain(mp, 'talk');
+    setCareer(prev => (prev ? startNegotiation(prev, mp, true, swapOnly) ?? prev : prev));
   }, [explain]);
 
   /* Round 161: an offer can be a package: cash plus add-ons plus a sell-on
@@ -1309,6 +1452,10 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
   /* Round 506: the two loan figures agreed when he arrived. */
   const buyLoanee = useCallback((playerId: string) => {
     setCareer(prev => (prev ? exerciseLoanOption(prev, playerId) ?? prev : prev));
+  }, []);
+
+  const extendLoan = useCallback((playerId: string, quote: string) => {
+    setCareer(prev => (prev ? requestLoanExtension(prev, playerId, quote) ?? prev : prev));
   }, []);
 
   const endLoanEarly = useCallback((playerId: string) => {
@@ -1419,7 +1566,7 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     return true;
   }, [phase, holdsActiveSlot, persist]);
 
-  const saveNationalSquad = useCallback((plan: NationalSquad | null): boolean => {
+  const saveNationalSquad = useCallback((plan: NationalSquadRequest | null): boolean => {
     const now = careerRef.current;
     if (phase !== 'hub' || !holdsActiveSlot() || !now) return false;
     const next = setNationalSquad(now, plan);
@@ -1463,24 +1610,6 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     setCareer(prev => (prev ? payClause(prev, mp) ?? prev : prev));
   }, [explain]);
 
-  const loan = useCallback((mp: MarketPlayer) => {
-    explain(mp, 'loan');
-    setCareer(prev => (prev ? loanIn(prev, mp) ?? prev : prev));
-  }, [explain]);
-
-  const acceptCashBid = useCallback((playerId: string) => {
-    /* Round 634 review: a loan approach goes through loanOutPlayer, so it is
-       refused on the same one-a-season rule and says so. */
-    const now = careerRef.current;
-    const bid = now?.incomingBids?.find(b => b.playerId === playerId);
-    setDeskNote(now && bid?.loan ? loanOutRefusal(now, playerId) : null);
-    setCareer(prev => (prev ? acceptBid(prev, playerId) ?? prev : prev));
-  }, []);
-
-  const rejectIncomingBid = useCallback((playerId: string) => {
-    setCareer(prev => (prev ? rejectBid(prev, playerId) : prev));
-  }, []);
-
   /* ---------- Round 94: transfer list, loan list, block ---------- */
   const setStatus = useCallback((playerId: string, status: TransferStatus | null) => {
     setCareer(prev => (prev ? setTransferStatus(prev, playerId, status) : prev));
@@ -1506,15 +1635,47 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     return true;
   }, [phase, holdsActiveSlot, movedOn, persist]);
 
-  const acceptIncomingBid = useCallback((playerId: string, structure?: 'buyback') => {
-    if (structure === undefined) {
-      acceptCashBid(playerId);
+  const loan = useCallback((mp: MarketPlayer, wageQuote?: string, purchaseQuote?: string) => {
+    if (wageQuote === undefined && purchaseQuote === undefined) {
+      explain(mp, 'loan');
+      setCareer(prev => (prev ? loanIn(prev, mp) ?? prev : prev));
       return;
     }
-    if (!commitClubAction(now => acceptBid(now, playerId, structure))) {
-      setDeskNote('The sale could not be saved. Check the current bid and try again.');
+    if (!commitClubAction(now => now === career ? loanIn(now, mp, true, wageQuote, purchaseQuote) : null)) {
+      const now = careerRef.current;
+      setDeskNote((now && doorRefusal(now, mp, 'loan')) || (purchaseQuote ? 'Couldn’t save those terms. Check the offer and try again.' : 'Couldn’t save that split. Check the offer and try again.'));
     }
-  }, [acceptCashBid, commitClubAction]);
+  }, [career, commitClubAction, explain]);
+
+  const applyNation = useCallback((expected: CareerState) =>
+    commitClubAction(current => current === expected ? applyForNationJob(current) : null), [commitClubAction]);
+
+  // Each button belongs to the career displayed when it was rendered.
+  // A later offer can have the same player, buyer and even the same fee.
+  const answerBid = useCallback((playerId: string, action: 'accept' | 'reject' | BuybackChoice) => {
+    const bid = career?.incomingBids?.find(b => b.playerId === playerId);
+    if (!career?.transferWindow || !bid || careerRef.current !== career) {
+      setDeskNote('The offer changed. Check the latest bid before you decide.');
+      return;
+    }
+    if (bid.loan && action === 'accept') {
+      const reason = loanOutRefusal(career, playerId);
+      if (reason) {
+        setDeskNote(reason);
+        return;
+      }
+    }
+    const ok = commitClubAction(now => {
+      if (now !== career) return null;
+      if (action === 'reject') return rejectBid(now, playerId);
+      return acceptBid(now, playerId, action === 'accept' ? undefined : action);
+    });
+    if (!ok) setDeskNote('Your reply didn’t go through. Check the current bid and try again.');
+  }, [career, commitClubAction]);
+
+  const acceptIncomingBid = useCallback((playerId: string, structure?: BuybackChoice) =>
+    answerBid(playerId, structure ?? 'accept'), [answerBid]);
+  const rejectIncomingBid = useCallback((playerId: string) => answerBid(playerId, 'reject'), [answerBid]);
 
   const negotiateBuyback = useCallback((id: string) => {
     if (commitClubAction(now => startBuybackNegotiation(now, id))) return;
@@ -1554,8 +1715,8 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
   }, [phase, holdsActiveSlot, movedOn, persist]);
 
   /* ---------- Round 105: contracts ---------- */
-  const renew = useCallback((playerId: string) => {
-    setCareer(prev => (prev ? renewContract(prev, playerId) ?? prev : prev));
+  const renew = useCallback((playerId: string, years?: number) => {
+    setCareer(prev => (prev ? renewContract(prev, playerId, years) ?? prev : prev));
   }, []);
 
   /* Round 619: end a deal early. The settlement is written on the save and
@@ -1566,13 +1727,13 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
 
   /* Round 619: sign a man with no club. The only signing that works with the
      transfer window shut. */
-  const signFree = useCallback((name: string) => {
-    setCareer(prev => (prev ? signFreeAgent(prev, name) ?? prev : prev));
+  const signFree = useCallback((name: string, years?: number) => {
+    setCareer(prev => (prev ? signFreeAgent(prev, name, years) ?? prev : prev));
   }, []);
 
   /* Round 193: the clause renewal, cheaper wage for an exit door. */
-  const renewWithClause = useCallback((playerId: string) => {
-    setCareer(prev => (prev ? renewContractWithClause(prev, playerId) ?? prev : prev));
+  const renewWithClause = useCallback((playerId: string, years?: number) => {
+    setCareer(prev => (prev ? renewContractWithClause(prev, playerId, years) ?? prev : prev));
   }, []);
 
   /* ---------- Round 127: squad roles and playing time promises ---------- */
@@ -1600,16 +1761,16 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     setCareer(prev => prev && rotateYouthProspect(prev, season, after, id));
   }, []);
 
-  const sendScout = useCallback((candidateId: string, regionId: string, weeks: number) => {
-    setCareer(prev => (prev ? hireScout(prev, candidateId, regionId, weeks) ?? prev : prev));
+  const sendScout = useCallback((candidateId: string, regionId: string, weeks: number, role?: Position) => {
+    setCareer(prev => (prev ? hireScout(prev, candidateId, regionId, weeks, role) ?? prev : prev));
   }, []);
 
   const callScoutHome = useCallback((scoutId: string) => {
     setCareer(prev => (prev ? recallScout(prev, scoutId) : prev));
   }, []);
 
-  const promote = useCallback((prospectId: string) => {
-    setCareer(prev => (prev ? promoteProspect(prev, prospectId) ?? prev : prev));
+  const promote = useCallback((prospectId: string, years?: number) => {
+    setCareer(prev => (prev ? promoteProspect(prev, prospectId, years) ?? prev : prev));
   }, []);
 
   const release = useCallback((prospectId: string) => {
@@ -1761,6 +1922,11 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
   const markMinute = useCallback((minute: number, plus?: number) => {
     const now = careerRef.current;
     if (!now) return;
+    // LiveSim sends 45 alone at the whistle. Running saves send 45+0,
+    // 45+1, etc. Persist the full board only when the period has ended.
+    if (minute === 45 && plus === undefined && now.live && !now.live.h2Drawn) {
+      plus = now.live.added?.h1 || undefined;
+    }
     const next = markLiveMinute(now, minute, plus);
     if (next === now) return;
     careerRef.current = next;
@@ -1827,15 +1993,16 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     /* Round 1513: the slot whose save points this page may touch; null on a page another tab has moved on from. */
     pointsSlot: (): number | null => (holdsActiveSlot() ? ownSlot.current : null),
     phase, career, report, summary, activeTab, setActiveTab, pendingClub,
-    market, nextFx, tableRows, myPosition, facts,
-    resume, startNew, retire, chooseClub, confirmClub, confirmCustomClub,
+    get market() { return readMarket(); },
+    nextFx, tableRows, myPosition, facts,
+    resume, startNew, retire, chooseClub, confirmClub, confirmCustomClub, confirmFoundingMarket,
     setCustomShape, setFormationIndex, setMentality, setTeamInstructions, setXiSlot, swapXiSlots, autoPick, setShirtNumber,
-    saveMatchPlan, applyMatchPlan, deleteMatchPlan,
-    setSlotDuty, assignSetPiece, autoPickSetPieces, setShootoutOrder: setShootoutOrderIds, retrain, stopRetrain,
-    play, quickPlay, continueFromReport, nextSeason, playNextNationalQualifier, playNextNationalFinal,
+    saveMatchPlan, renameMatchPlan, applyMatchPlan, deleteMatchPlan,
+    setSlotDuty, assignSetPiece, assignKickOrder, autoPickSetPieces, setShootoutOrder: setShootoutOrderIds, retrain, stopRetrain,
+    play, quickPlay, continueFromReport, nextSeason, playNextNationalQualifier, playNextNationalFinal, commitFriendly, commitEuropeanQualifier,
     buy,
-    negotiate, offer, walk, proposeTerms, buyLoanee, endLoanEarly, recallLoanee, answerApproach, setTickets, setConcessions, addWageRoom, expandStadium, takeSponsor, pushSponsorOffer, buyFacility, waitAWeek, takeJob, acceptNation, resignNation, setNationalTactics, saveNationalXI, saveNationalSquad, dismissNegotiation, clause, loan,
-    appointStaff, payOffStaff, matchStaff, letStaffGo, spendPoint, updateManager,
+    negotiate, offer, walk, proposeTerms, buyLoanee, extendLoan, endLoanEarly, recallLoanee, answerApproach, setTickets, setConcessions, addWageRoom, expandStadium, takeSponsor, pushSponsorOffer, buyFacility, waitAWeek, takeJob, acceptNation, resignNation, setNationalTactics, saveNationalXI, saveNationalSquad, dismissNegotiation, clause, loan,
+    appointStaff, payOffStaff, matchStaff, letStaffGo, spendPoint, updateManager, applyNation,
     setCurrency, setNationJobs, setStrictness, turnOnNoSack, setDifficulty,
     applySandboxEdit: (expected: CareerState, edit: SandboxEdit) =>
       commitClubAction(current => current === expected ? editSandbox(current, edit) : null),

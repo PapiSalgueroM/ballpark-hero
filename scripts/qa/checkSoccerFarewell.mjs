@@ -39,7 +39,27 @@ if(mode==='units'){
   legacyControls+=c.legacyControls.length;
  }
  assert.equal(shots,39);assert(v.controls.every(c=>c.effective&&c.restored));for(const c of v.controls){for(const probe of c.probes??[c]){assert.notDeepEqual(probe.faulty,probe.observed);assert.deepEqual(probe.restoredObservation,probe.observed);assert(probe.failed.length>0);}}
- for(const item of v.fontManifest)assert.equal(sha(fs.readFileSync(path.join(process.env.FREE_KICK_FONT_CACHE,item.file))),item.sha256);
+ // The old external cache had one manifest. The actual hosted page now
+ // reports each response separately, including its local WOFF2 source.
+ if(Object.hasOwn(v,'fontManifest')){
+  for(const item of v.fontManifest)assert.equal(sha(fs.readFileSync(path.join(process.env.FREE_KICK_FONT_CACHE,item.file))),item.sha256);
+ }
+ const {shippedFontSources}=await import('../lib/captureShippedFonts.mjs');
+ const shipped=new Map(shippedFontSources().map(({name,sha256})=>[name+'.woff2',sha256]));
+ for(const journey of v.cases){
+  for(const prefix of ['inter-','space-grotesk-'])
+   assert(journey.fontsUsed.some(font=>font.source.startsWith(prefix)),journey.id+' needs '+prefix);
+  for(const font of journey.fontsUsed){
+   assert(shipped.has(font.source),'Unknown shipped font');
+   const body=fs.readFileSync(new URL('../../src/assets/fonts/'+font.source,import.meta.url));
+   assert.equal(font.bytes,body.length);
+   assert.equal(font.sha256,sha(body));
+   assert.equal(font.sha256,shipped.get(font.source));
+   const url=new URL(font.url);
+   assert.equal(url.hostname,'127.0.0.1');
+   assert(url.pathname.startsWith('/assets/'+font.source.slice(0,-6)+'-')&&url.pathname.endsWith('.woff2'));
+  }
+ }
  for(const item of v.bootstrapSources)assert.equal(sha(fs.readFileSync(path.join(OUT,'native',item.retained))),item.sha256);
  result={mode,checks:v.checks,journeys:18,wholePairs:pairs,postStartupExactVectors:vectors,rawReloads:reloads,unfilteredStartupObservations:bootstraps,layouts,restorations,shots,observationControls:3,legacyControls,scope:'Only new farewell/cookie/Next controls assert44px. Legacy ceremony dimensions are retained without a44px claim. Startup is unfiltered and retained separately from exact action vectors.'};
 }else throw Error('Unknown farewell receipt mode '+mode);

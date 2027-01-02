@@ -1,0 +1,2859 @@
+{
+  "source": "https://it.wikipedia.org/wiki/Lega_Pro_2015-2016",
+  "crossChecks": [
+    "https://en.wikipedia.org/wiki/2015%E2%80%9316_Lega_Pro",
+    "https://it.wikipedia.org/wiki/Serie_B_2014-2015",
+    "https://www.rsssf.org/tablesi/ital2015.html",
+    "https://it.wikipedia.org/wiki/Serie_D_2014-2015",
+    "https://it.wikipedia.org/wiki/Serie_D_2014-2015_(gironi_A-B-C)",
+    "https://it.wikipedia.org/wiki/Serie_D_2014-2015_(gironi_D-E-F)",
+    "https://it.wikipedia.org/wiki/Serie_D_2014-2015_(gironi_G-H-I)",
+    "https://it.wikipedia.org/wiki/Fidelis_Andria_2018",
+    "https://it.wikipedia.org/wiki/Lega_Pro_2016-2017",
+    "https://it.wikipedia.org/wiki/Serie_B_2015-2016",
+    "https://www.rsssf.org/tablesi/ital2016.html"
+  ],
+  "groups": [
+    {
+      "group": "A",
+      "clubs": [
+        "AlbinoLeffe",
+        "Alessandria",
+        "Bassano",
+        "Cittadella",
+        "Cremonese",
+        "Cuneo",
+        "Feralpisalò",
+        "Giana Erminio",
+        "Lumezzane",
+        "Mantova",
+        "Padova",
+        "Pavia",
+        "Pordenone",
+        "Pro Patria",
+        "Pro Piacenza",
+        "Reggiana",
+        "Renate",
+        "Südtirol"
+      ],
+      "homeScores": {
+        "AlbinoLeffe": "- 1-3 0-0 2-0 0-1 2-0 1-5 0-2 1-2 0-0 2-4 1-2 0-3 2-1 0-4 0-1 1-0 0-1",
+        "Alessandria": "2-1 - 1-2 1-2 0-0 1-0 1-2 1-0 1-1 0-0 1-1 2-1 1-0 1-0 1-1 0-1 4-1 2-1",
+        "Bassano": "2-0 0-0 - 1-1 1-1 2-0 1-2 2-0 1-0 0-1 2-1 1-4 1-0 1-0 1-3 1-0 2-0 2-0",
+        "Cittadella": "1-0 2-1 0-2 - 3-3 2-1 0-2 1-0 1-0 0-0 3-1 3-2 3-1 2-1 1-1 2-1 4-2 2-3",
+        "Cremonese": "2-0 2-1 1-1 0-1 - 2-1 0-1 1-1 2-1 3-3 1-1 1-0 0-2 2-0 1-0 2-1 2-0 2-1",
+        "Cuneo": "2-2 0-1 2-2 0-2 0-0 - 1-0 2-2 2-0 1-0 1-1 2-3 0-1 2-1 0-2 1-2 0-0 3-1",
+        "Feralpisalò": "3-1 3-0 1-2 1-2 4-2 0-1 - 0-2 2-1 1-0 1-1 1-3 2-1 2-0 1-1 0-3 2-4 1-1",
+        "Giana Erminio": "0-0 0-3 2-2 0-1 2-1 1-0 1-1 - 2-1 0-0 1-2 1-1 1-2 0-0 1-2 1-1 1-2 1-2",
+        "Lumezzane": "2-0 2-0 2-3 1-1 2-1 1-0 1-1 0-1 - 3-2 0-2 3-2 2-0 2-1 0-0 0-2 1-3 1-2",
+        "Mantova": "1-1 0-4 0-2 0-1 0-2 2-0 1-2 1-2 2-0 - 1-3 1-0 1-1 1-1 1-0 0-2 1-0 0-0",
+        "Padova": "3-0 4-0 1-1 0-1 2-1 1-3 2-0 0-2 1-0 3-0 - 3-0 0-0 3-1 2-0 0-0 1-0 0-2",
+        "Pavia": "1-0 0-2 1-1 1-2 0-0 2-0 2-2 2-0 0-2 2-2 2-0 - 0-1 4-0 3-0 2-0 1-2 2-1",
+        "Pordenone": "1-0 1-1 3-0 1-3 1-1 2-1 3-2 3-1 1-1 1-0 2-1 0-2 - 3-0 1-0 1-0 0-0 2-2",
+        "Pro Patria": "2-2 0-1 0-1 1-3 1-0 0-3 0-5 0-2 1-2 0-3 0-0 0-0 1-4 - 0-1 0-0 0-1 0-1",
+        "Pro Piacenza": "0-0 0-4 1-1 1-2 0-1 1-1 0-0 1-1 1-0 0-0 1-1 1-2 1-1 1-1 - 1-1 0-0 2-0",
+        "Reggiana": "2-1 1-1 2-2 2-2 1-0 0-1 3-0 0-0 2-0 1-1 1-1 0-0 1-4 1-0 4-0 - 4-0 0-0",
+        "Renate": "2-0 0-4 1-0 0-0 0-1 1-0 1-0 1-1 0-2 1-1 0-0 0-0 0-2 3-1 0-2 1-0 - 0-0",
+        "Südtirol": "2-2 1-1 0-2 2-3 1-1 1-0 0-0 0-1 1-1 2-1 0-0 1-1 1-3 2-1 2-1 0-0 0-0 -"
+      },
+      "official": [
+        {
+          "club": "Cittadella",
+          "deduction": 0,
+          "points": 76,
+          "record": [
+            23,
+            7,
+            4,
+            57,
+            35
+          ]
+        },
+        {
+          "club": "Pordenone",
+          "deduction": 0,
+          "points": 65,
+          "record": [
+            19,
+            8,
+            7,
+            52,
+            30
+          ]
+        },
+        {
+          "club": "Bassano",
+          "deduction": 0,
+          "points": 62,
+          "record": [
+            17,
+            11,
+            6,
+            45,
+            31
+          ]
+        },
+        {
+          "club": "Alessandria",
+          "deduction": 0,
+          "points": 57,
+          "record": [
+            16,
+            9,
+            9,
+            47,
+            31
+          ]
+        },
+        {
+          "club": "Padova",
+          "deduction": 0,
+          "points": 54,
+          "record": [
+            14,
+            12,
+            8,
+            46,
+            30
+          ]
+        },
+        {
+          "club": "Cremonese",
+          "deduction": 0,
+          "points": 53,
+          "record": [
+            14,
+            11,
+            9,
+            40,
+            33
+          ]
+        },
+        {
+          "club": "Reggiana",
+          "deduction": 0,
+          "points": 52,
+          "record": [
+            13,
+            13,
+            8,
+            40,
+            25
+          ]
+        },
+        {
+          "club": "Feralpisalò",
+          "deduction": 0,
+          "points": 50,
+          "record": [
+            14,
+            8,
+            12,
+            50,
+            43
+          ]
+        },
+        {
+          "club": "Pavia",
+          "deduction": 2,
+          "points": 49,
+          "record": [
+            14,
+            9,
+            11,
+            48,
+            36
+          ]
+        },
+        {
+          "club": "Südtirol",
+          "deduction": 0,
+          "points": 44,
+          "record": [
+            10,
+            14,
+            10,
+            34,
+            38
+          ]
+        },
+        {
+          "club": "Renate",
+          "deduction": 0,
+          "points": 43,
+          "record": [
+            11,
+            10,
+            13,
+            26,
+            38
+          ]
+        },
+        {
+          "club": "Giana Erminio",
+          "deduction": 0,
+          "points": 42,
+          "record": [
+            10,
+            12,
+            12,
+            33,
+            36
+          ]
+        },
+        {
+          "club": "Lumezzane",
+          "deduction": 0,
+          "points": 42,
+          "record": [
+            12,
+            6,
+            16,
+            37,
+            42
+          ]
+        },
+        {
+          "club": "Pro Piacenza",
+          "deduction": 0,
+          "points": 39,
+          "record": [
+            8,
+            15,
+            11,
+            30,
+            35
+          ]
+        },
+        {
+          "club": "Mantova",
+          "deduction": 0,
+          "points": 34,
+          "record": [
+            7,
+            13,
+            14,
+            27,
+            39
+          ]
+        },
+        {
+          "club": "Cuneo",
+          "deduction": 0,
+          "points": 34,
+          "record": [
+            9,
+            7,
+            18,
+            31,
+            41
+          ]
+        },
+        {
+          "club": "AlbinoLeffe",
+          "deduction": 0,
+          "points": 20,
+          "record": [
+            4,
+            8,
+            22,
+            23,
+            57
+          ]
+        },
+        {
+          "club": "Pro Patria",
+          "deduction": 3,
+          "points": 7,
+          "record": [
+            1,
+            7,
+            26,
+            15,
+            61
+          ]
+        }
+      ],
+      "firstHalf": [
+        "AlbinoLeffe>Südtirol|Alessandria>Feralpisalò|Bassano>Cremonese|Cittadella>Cuneo|Giana Erminio>Lumezzane|Mantova>Renate|Pavia>Pro Patria|Pro Piacenza>Pordenone|Reggiana>Padova",
+        "Cremonese>Pavia|Cuneo>Alessandria|Feralpisalò>Bassano|Lumezzane>Reggiana|Padova>Pro Piacenza|Pordenone>AlbinoLeffe|Renate>Giana Erminio|Südtirol>Mantova|Pro Patria>Cittadella",
+        "Alessandria>Cremonese|Bassano>AlbinoLeffe|Giana Erminio>Cuneo|Mantova>Pordenone|Padova>Lumezzane|Pavia>Südtirol|Pro Piacenza>Reggiana|Renate>Cittadella|Pro Patria>Feralpisalò",
+        "AlbinoLeffe>Pro Patria|Cittadella>Pro Piacenza|Cremonese>Mantova|Cuneo>Pavia|Feralpisalò>Padova|Lumezzane>Alessandria|Pordenone>Renate|Reggiana>Giana Erminio|Südtirol>Bassano",
+        "Alessandria>AlbinoLeffe|Bassano>Cuneo|Cremonese>Feralpisalò|Giana Erminio>Pro Piacenza|Mantova>Reggiana|Padova>Südtirol|Pavia>Cittadella|Renate>Lumezzane|Pro Patria>Pordenone",
+        "AlbinoLeffe>Pavia|Cittadella>Padova|Cuneo>Mantova|Giana Erminio>Bassano|Lumezzane>Pro Patria|Pordenone>Cremonese|Pro Piacenza>Alessandria|Reggiana>Renate|Südtirol>Feralpisalò",
+        "Bassano>Alessandria|Cittadella>Giana Erminio|Cremonese>AlbinoLeffe|Feralpisalò>Reggiana|Mantova>Lumezzane|Pavia>Pro Piacenza|Pordenone>Südtirol|Renate>Padova|Pro Patria>Cuneo",
+        "AlbinoLeffe>Cittadella|Alessandria>Renate|Bassano>Pro Patria|Cuneo>Südtirol|Giana Erminio>Pavia|Lumezzane>Pordenone|Padova>Mantova|Pro Piacenza>Feralpisalò|Reggiana>Cremonese",
+        "Cittadella>Alessandria|Cremonese>Lumezzane|Cuneo>AlbinoLeffe|Feralpisalò>Renate|Mantova>Giana Erminio|Pavia>Padova|Pordenone>Bassano|Südtirol>Reggiana|Pro Patria>Pro Piacenza",
+        "AlbinoLeffe>Feralpisalò|Alessandria>Pro Patria|Bassano>Mantova|Giana Erminio>Südtirol|Lumezzane>Cittadella|Padova>Pordenone|Pro Piacenza>Cremonese|Reggiana>Cuneo|Renate>Pavia",
+        "AlbinoLeffe>Giana Erminio|Cittadella>Mantova|Cremonese>Padova|Cuneo>Pro Piacenza|Feralpisalò>Lumezzane|Pavia>Bassano|Pordenone>Alessandria|Südtirol>Renate|Pro Patria>Reggiana",
+        "Alessandria>Pavia|Bassano>Cittadella|Giana Erminio>Pro Patria|Lumezzane>Südtirol|Mantova>Feralpisalò|Padova>Cuneo|Pro Piacenza>AlbinoLeffe|Reggiana>Pordenone|Renate>Cremonese",
+        "AlbinoLeffe>Renate|Alessandria>Giana Erminio|Cittadella>Reggiana|Cuneo>Lumezzane|Feralpisalò>Pordenone|Pavia>Mantova|Pro Piacenza>Bassano|Südtirol>Cremonese|Pro Patria>Padova",
+        "Cremonese>Giana Erminio|Feralpisalò>Cuneo|Lumezzane>Bassano|Mantova>Alessandria|Padova>AlbinoLeffe|Pordenone>Cittadella|Reggiana>Pavia|Renate>Pro Piacenza|Südtirol>Pro Patria",
+        "AlbinoLeffe>Reggiana|Alessandria>Südtirol|Bassano>Renate|Cittadella>Feralpisalò|Cuneo>Pordenone|Giana Erminio>Padova|Pavia>Lumezzane|Pro Piacenza>Mantova|Pro Patria>Cremonese",
+        "Cremonese>Cittadella|Feralpisalò>Giana Erminio|Lumezzane>AlbinoLeffe|Mantova>Pro Patria|Padova>Bassano|Pordenone>Pavia|Reggiana>Alessandria|Renate>Cuneo|Südtirol>Pro Piacenza",
+        "AlbinoLeffe>Mantova|Alessandria>Padova|Bassano>Reggiana|Cittadella>Südtirol|Cuneo>Cremonese|Giana Erminio>Pordenone|Pavia>Feralpisalò|Pro Piacenza>Lumezzane|Pro Patria>Renate"
+      ],
+      "playouts": {
+        "AlbinoLeffe|Pro Piacenza": [
+          0,
+          1
+        ],
+        "Pro Piacenza|AlbinoLeffe": [
+          2,
+          1
+        ],
+        "Cuneo|Mantova": [
+          0,
+          0
+        ],
+        "Mantova|Cuneo": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "group": "B",
+      "clubs": [
+        "Ancona",
+        "Arezzo",
+        "Carrarese",
+        "L'Aquila",
+        "Lucchese",
+        "Lupa Roma",
+        "Maceratese",
+        "Pisa",
+        "Pistoiese",
+        "Pontedera",
+        "Prato",
+        "Rimini",
+        "Santarcangelo",
+        "Savona",
+        "Siena",
+        "SPAL",
+        "Teramo",
+        "Tuttocuoio"
+      ],
+      "homeScores": {
+        "Ancona": "- 0-0 0-0 1-0 3-0 1-0 1-1 2-0 2-1 1-1 3-2 0-4 0-2 2-0 0-2 1-2 1-0 1-1",
+        "Arezzo": "0-0 - 1-4 0-1 1-2 1-1 1-0 1-1 0-3 0-1 1-0 2-0 3-1 1-0 0-1 3-3 0-0 4-0",
+        "Carrarese": "2-1 1-1 - 2-1 1-0 3-0 0-0 2-2 2-0 1-2 1-2 3-0 1-1 0-1 3-0 1-2 1-1 1-0",
+        "L'Aquila": "1-1 1-1 2-1 - 1-2 2-1 1-1 0-0 2-0 0-1 2-0 2-1 1-1 0-1 1-2 0-0 2-0 0-0",
+        "Lucchese": "1-2 0-0 4-5 3-1 - 3-0 1-2 1-1 0-0 1-2 1-2 2-0 1-1 2-0 0-0 1-1 3-1 2-0",
+        "Lupa Roma": "1-0 3-2 1-1 0-1 0-2 - 0-1 1-1 1-2 2-5 1-2 1-3 0-0 2-1 3-0 1-5 1-0 0-1",
+        "Maceratese": "1-1 0-0 4-1 1-1 1-1 0-0 - 0-0 1-1 2-1 1-0 3-0 1-3 2-1 4-2 1-0 3-2 2-1",
+        "Pisa": "1-0 2-0 1-0 3-0 2-1 1-0 1-1 - 2-0 1-1 2-1 2-0 2-1 2-0 1-2 2-1 1-2 1-0",
+        "Pistoiese": "0-1 1-1 1-1 3-1 1-0 2-1 1-2 1-0 - 1-3 2-2 1-0 0-0 1-0 0-0 0-1 2-1 0-0",
+        "Pontedera": "0-0 1-1 1-3 1-2 3-1 0-0 0-3 0-1 0-0 - 2-0 6-0 2-0 0-0 2-2 0-2 3-3 0-0",
+        "Prato": "0-1 0-2 2-4 3-2 0-0 1-1 0-0 0-1 1-0 3-1 - 0-2 3-3 3-1 0-1 0-0 0-0 1-0",
+        "Rimini": "2-2 1-1 1-1 0-0 2-0 1-1 1-0 1-1 1-1 2-0 0-1 - 0-1 0-1 2-0 0-1 2-1 0-0",
+        "Santarcangelo": "0-2 1-1 2-0 2-0 2-1 0-1 1-0 2-2 3-1 2-1 0-0 0-1 - 1-1 1-1 0-2 1-2 4-1",
+        "Savona": "1-2 0-0 1-1 1-2 0-0 3-1 4-2 2-0 1-0 1-1 1-0 0-0 2-1 - 0-3 0-3 1-1 1-2",
+        "Siena": "0-1 1-1 1-1 3-1 2-1 2-0 0-1 0-0 1-1 2-0 0-0 2-0 0-2 0-0 - 0-0 3-3 0-4",
+        "SPAL": "1-1 1-1 1-0 2-1 3-0 4-1 1-4 1-2 2-1 1-0 4-1 1-0 3-1 4-0 0-0 - 2-0 1-2",
+        "Teramo": "1-0 1-1 0-0 2-1 3-0 3-0 1-1 1-1 2-1 0-0 3-2 1-1 1-1 2-1 2-1 0-2 - 2-0",
+        "Tuttocuoio": "1-0 0-1 0-1 1-1 0-2 1-1 2-1 1-2 0-0 0-2 0-0 1-1 1-0 3-0 3-0 0-2 1-0 -"
+      },
+      "official": [
+        {
+          "club": "SPAL",
+          "deduction": 0,
+          "points": 71,
+          "record": [
+            21,
+            8,
+            5,
+            59,
+            25
+          ]
+        },
+        {
+          "club": "Pisa",
+          "deduction": 1,
+          "points": 62,
+          "record": [
+            17,
+            12,
+            5,
+            42,
+            26
+          ]
+        },
+        {
+          "club": "Maceratese",
+          "deduction": 0,
+          "points": 58,
+          "record": [
+            15,
+            13,
+            6,
+            47,
+            31
+          ]
+        },
+        {
+          "club": "Ancona",
+          "deduction": 0,
+          "points": 53,
+          "record": [
+            14,
+            11,
+            9,
+            34,
+            29
+          ]
+        },
+        {
+          "club": "Carrarese",
+          "deduction": 0,
+          "points": 51,
+          "record": [
+            13,
+            12,
+            9,
+            49,
+            37
+          ]
+        },
+        {
+          "club": "Siena",
+          "deduction": 0,
+          "points": 46,
+          "record": [
+            11,
+            13,
+            10,
+            34,
+            38
+          ]
+        },
+        {
+          "club": "Pontedera",
+          "deduction": 0,
+          "points": 45,
+          "record": [
+            11,
+            12,
+            11,
+            43,
+            38
+          ]
+        },
+        {
+          "club": "Teramo",
+          "deduction": 3,
+          "points": 43,
+          "record": [
+            11,
+            13,
+            10,
+            42,
+            40
+          ]
+        },
+        {
+          "club": "Arezzo",
+          "deduction": 0,
+          "points": 42,
+          "record": [
+            8,
+            18,
+            8,
+            33,
+            32
+          ]
+        },
+        {
+          "club": "Tuttocuoio",
+          "deduction": 0,
+          "points": 40,
+          "record": [
+            10,
+            10,
+            14,
+            27,
+            34
+          ]
+        },
+        {
+          "club": "Santarcangelo",
+          "deduction": 6,
+          "points": 39,
+          "record": [
+            11,
+            12,
+            11,
+            41,
+            38
+          ]
+        },
+        {
+          "club": "Pistoiese",
+          "deduction": 0,
+          "points": 39,
+          "record": [
+            9,
+            12,
+            13,
+            29,
+            35
+          ]
+        },
+        {
+          "club": "Lucchese",
+          "deduction": 0,
+          "points": 39,
+          "record": [
+            10,
+            9,
+            15,
+            39,
+            43
+          ]
+        },
+        {
+          "club": "Prato",
+          "deduction": 0,
+          "points": 37,
+          "record": [
+            9,
+            10,
+            15,
+            32,
+            43
+          ]
+        },
+        {
+          "club": "Rimini",
+          "deduction": 2,
+          "points": 36,
+          "record": [
+            9,
+            11,
+            14,
+            29,
+            39
+          ]
+        },
+        {
+          "club": "L'Aquila",
+          "deduction": 7,
+          "points": 33,
+          "record": [
+            10,
+            10,
+            14,
+            34,
+            41
+          ]
+        },
+        {
+          "club": "Lupa Roma",
+          "deduction": 0,
+          "points": 27,
+          "record": [
+            6,
+            9,
+            19,
+            27,
+            55
+          ]
+        },
+        {
+          "club": "Savona",
+          "deduction": 14,
+          "points": 22,
+          "record": [
+            9,
+            9,
+            16,
+            27,
+            44
+          ]
+        }
+      ],
+      "firstHalf": [
+        "Ancona>Teramo|L'Aquila>Pistoiese|Lupa Roma>Maceratese|Pisa>Prato|Santarcangelo>Arezzo|Savona>Pontedera|Siena>Carrarese|SPAL>Lucchese|Tuttocuoio>Rimini",
+        "Arezzo>L'Aquila|Carrarese>Santarcangelo|Lucchese>Lupa Roma|Maceratese>Savona|Pistoiese>Siena|Pontedera>Tuttocuoio|Prato>Ancona|Rimini>SPAL|Teramo>Pisa",
+        "L'Aquila>Pontedera|Lupa Roma>Rimini|Maceratese>Lucchese|Pisa>Ancona|Santarcangelo>Teramo|Savona>Carrarese|Siena>Prato|SPAL>Pistoiese|Tuttocuoio>Arezzo",
+        "Ancona>L'Aquila|Arezzo>Pisa|Carrarese>Tuttocuoio|Lucchese>Siena|Pistoiese>Santarcangelo|Pontedera>SPAL|Prato>Lupa Roma|Rimini>Maceratese|Teramo>Savona",
+        "Carrarese>Ancona|Lucchese>Prato|Lupa Roma>Pistoiese|Maceratese>Pontedera|Santarcangelo>Pisa|Savona>Arezzo|Siena>Rimini|SPAL>L'Aquila|Tuttocuoio>Teramo",
+        "Ancona>Maceratese|Arezzo>Carrarese|L'Aquila>Savona|Pisa>Tuttocuoio|Pistoiese>Lucchese|Pontedera>Rimini|Prato>SPAL|Santarcangelo>Siena|Teramo>Lupa Roma",
+        "Arezzo>Prato|Carrarese>Pisa|Lucchese>Ancona|Lupa Roma>Pontedera|Maceratese>Teramo|Rimini>Pistoiese|SPAL>Siena|Savona>Santarcangelo|Tuttocuoio>L'Aquila",
+        "Ancona>Savona|L'Aquila>Carrarese|Pisa>Rimini|Pistoiese>Tuttocuoio|Pontedera>Arezzo|Santarcangelo>Lucchese|Siena>Maceratese|SPAL>Lupa Roma|Teramo>Prato",
+        "Arezzo>Ancona|Carrarese>Teramo|L'Aquila>Santarcangelo|Lupa Roma>Tuttocuoio|Maceratese>SPAL|Pontedera>Siena|Prato>Pistoiese|Rimini>Lucchese|Savona>Pisa",
+        "Ancona>Santarcangelo|Lucchese>Pontedera|Pisa>L'Aquila|Pistoiese>Maceratese|Rimini>Prato|Siena>Lupa Roma|SPAL>Carrarese|Tuttocuoio>Savona|Teramo>Arezzo",
+        "Ancona>Tuttocuoio|Arezzo>Lucchese|Carrarese>Rimini|L'Aquila>Teramo|Pisa>Siena|Pontedera>Pistoiese|Prato>Maceratese|Santarcangelo>Lupa Roma|Savona>SPAL",
+        "Lucchese>Savona|Lupa Roma>Carrarese|Maceratese>L'Aquila|Pistoiese>Ancona|Prato>Pontedera|Rimini>Teramo|Siena>Arezzo|SPAL>Pisa|Tuttocuoio>Santarcangelo",
+        "Ancona>Pontedera|Arezzo>Lupa Roma|Carrarese>Pistoiese|L'Aquila>Prato|Pisa>Lucchese|Santarcangelo>SPAL|Savona>Rimini|Tuttocuoio>Maceratese|Teramo>Siena",
+        "Lucchese>Teramo|Lupa Roma>Savona|Maceratese>Carrarese|Pistoiese>Arezzo|Pontedera>Pisa|Prato>Tuttocuoio|Rimini>Santarcangelo|Siena>L'Aquila|SPAL>Ancona",
+        "Ancona>Lupa Roma|Arezzo>SPAL|Carrarese>Pontedera|L'Aquila>Rimini|Pisa>Maceratese|Santarcangelo>Prato|Savona>Siena|Tuttocuoio>Lucchese|Teramo>Pistoiese",
+        "Lucchese>L'Aquila|Lupa Roma>Pisa|Maceratese>Arezzo|Pistoiese>Savona|Pontedera>Santarcangelo|Prato>Carrarese|Rimini>Ancona|Siena>Tuttocuoio|SPAL>Teramo",
+        "Ancona>Siena|Arezzo>Rimini|Carrarese>Lucchese|L'Aquila>Lupa Roma|Pisa>Pistoiese|Santarcangelo>Maceratese|Savona>Prato|Tuttocuoio>SPAL|Teramo>Pontedera"
+      ],
+      "playouts": {
+        "Lupa Roma|Prato": [
+          2,
+          0
+        ],
+        "Prato|Lupa Roma": [
+          3,
+          1
+        ],
+        "L'Aquila|Rimini": [
+          1,
+          1
+        ],
+        "Rimini|L'Aquila": [
+          3,
+          1
+        ]
+      }
+    },
+    {
+      "group": "C",
+      "clubs": [
+        "Akragas",
+        "Benevento",
+        "Casertana",
+        "Catania",
+        "Catanzaro",
+        "Cosenza",
+        "Fidelis Andria",
+        "Foggia",
+        "Ischia Isolaverde",
+        "Juve Stabia",
+        "Lecce",
+        "Lupa Castelli Romani",
+        "Martina",
+        "Matera",
+        "Melfi",
+        "Messina",
+        "Monopoli",
+        "Paganese"
+      ],
+      "homeScores": {
+        "Akragas": "- 1-1 0-4 3-2 2-0 1-0 0-2 0-1 2-0 0-2 1-3 3-0 1-1 1-4 1-3 3-3 2-1 1-0",
+        "Benevento": "1-0 - 6-0 1-0 1-0 0-0 2-0 1-0 3-2 1-1 3-0 1-0 2-1 1-1 3-0 0-0 2-1 1-0",
+        "Casertana": "4-0 2-1 - 2-0 2-2 0-1 1-0 1-2 2-0 1-1 1-1 3-1 2-0 0-0 1-0 4-1 2-1 4-2",
+        "Catania": "1-1 1-3 0-1 - 4-1 0-0 2-1 0-0 4-2 1-1 0-0 1-0 3-2 2-1 1-0 2-1 0-0 3-0",
+        "Catanzaro": "0-1 1-1 0-1 0-0 - 1-1 0-0 0-3 3-0 1-2 2-1 2-0 1-0 0-1 1-0 1-0 1-2 1-0",
+        "Cosenza": "0-0 1-1 2-1 1-1 1-1 - 1-0 1-0 6-1 2-1 3-4 2-0 1-0 1-0 1-0 3-1 2-1 0-0",
+        "Fidelis Andria": "1-2 0-1 2-0 0-0 0-0 3-3 - 3-0 1-2 0-0 0-0 2-0 2-0 3-0 0-0 0-1 0-0 0-1",
+        "Foggia": "2-1 1-1 2-0 3-0 1-1 2-0 1-0 - 4-2 1-1 4-0 4-1 4-0 2-2 1-0 2-0 0-2 2-2",
+        "Ischia Isolaverde": "0-1 0-0 0-0 2-0 0-1 1-2 0-0 1-1 - 0-1 0-3 1-0 2-0 0-5 1-0 0-0 1-2 0-2",
+        "Juve Stabia": "3-1 0-1 1-2 2-1 1-1 1-1 1-1 1-3 5-5 - 0-1 4-2 6-0 1-1 1-1 2-1 0-0 1-1",
+        "Lecce": "0-0 2-1 1-1 0-0 4-0 1-0 1-3 3-1 1-0 2-0 - 3-1 3-0 1-2 1-1 2-0 1-0 1-0",
+        "Lupa Castelli Romani": "1-1 1-1 1-2 1-2 0-1 0-2 0-3 0-4 2-2 1-2 1-1 - 2-1 2-2 0-0 0-1 2-3 2-1",
+        "Martina": "3-0 0-1 1-1 1-0 3-0 0-2 0-3 0-2 3-3 2-0 1-1 3-0 - 0-1 1-1 2-2 2-2 1-1",
+        "Matera": "1-0 0-0 2-1 0-1 3-0 1-0 0-0 1-1 4-1 0-0 0-0 1-0 1-0 - 2-3 1-1 1-1 2-1",
+        "Melfi": "2-2 3-0 0-1 3-3 2-0 1-1 0-1 0-1 3-0 2-0 0-1 1-1 1-1 2-2 - 0-2 1-4 1-2",
+        "Messina": "1-1 0-5 1-1 0-0 1-1 2-0 0-1 3-2 0-0 0-0 1-1 1-0 3-0 2-1 1-0 - 3-2 2-2",
+        "Monopoli": "0-1 2-3 1-2 1-2 1-1 2-3 0-0 1-3 2-0 4-0 0-1 2-0 1-0 0-2 2-1 1-1 - 0-1",
+        "Paganese": "0-1 0-1 2-2 0-0 1-2 0-0 2-1 2-1 2-2 4-3 1-1 2-0 3-1 4-0 0-0 1-1 1-1 -"
+      },
+      "official": [
+        {
+          "club": "Benevento",
+          "deduction": 1,
+          "points": 70,
+          "record": [
+            20,
+            11,
+            3,
+            51,
+            21
+          ]
+        },
+        {
+          "club": "Foggia",
+          "deduction": 0,
+          "points": 65,
+          "record": [
+            19,
+            8,
+            7,
+            61,
+            31
+          ]
+        },
+        {
+          "club": "Lecce",
+          "deduction": 0,
+          "points": 63,
+          "record": [
+            17,
+            12,
+            5,
+            46,
+            28
+          ]
+        },
+        {
+          "club": "Casertana",
+          "deduction": 0,
+          "points": 63,
+          "record": [
+            18,
+            9,
+            7,
+            52,
+            35
+          ]
+        },
+        {
+          "club": "Cosenza",
+          "deduction": 0,
+          "points": 60,
+          "record": [
+            16,
+            12,
+            6,
+            44,
+            28
+          ]
+        },
+        {
+          "club": "Matera",
+          "deduction": 2,
+          "points": 53,
+          "record": [
+            14,
+            13,
+            7,
+            45,
+            32
+          ]
+        },
+        {
+          "club": "Fidelis Andria",
+          "deduction": 0,
+          "points": 45,
+          "record": [
+            11,
+            12,
+            11,
+            33,
+            21
+          ]
+        },
+        {
+          "club": "Messina",
+          "deduction": 0,
+          "points": 45,
+          "record": [
+            10,
+            15,
+            9,
+            37,
+            41
+          ]
+        },
+        {
+          "club": "Paganese",
+          "deduction": 1,
+          "points": 42,
+          "record": [
+            10,
+            13,
+            11,
+            41,
+            39
+          ]
+        },
+        {
+          "club": "Juve Stabia",
+          "deduction": 0,
+          "points": 42,
+          "record": [
+            9,
+            15,
+            10,
+            45,
+            45
+          ]
+        },
+        {
+          "club": "Catanzaro",
+          "deduction": 0,
+          "points": 41,
+          "record": [
+            10,
+            11,
+            13,
+            27,
+            40
+          ]
+        },
+        {
+          "club": "Akragas",
+          "deduction": 5,
+          "points": 40,
+          "record": [
+            12,
+            9,
+            13,
+            35,
+            47
+          ]
+        },
+        {
+          "club": "Catania",
+          "deduction": 10,
+          "points": 39,
+          "record": [
+            12,
+            13,
+            9,
+            37,
+            34
+          ]
+        },
+        {
+          "club": "Monopoli",
+          "deduction": 0,
+          "points": 39,
+          "record": [
+            10,
+            9,
+            15,
+            43,
+            42
+          ]
+        },
+        {
+          "club": "Melfi",
+          "deduction": 0,
+          "points": 30,
+          "record": [
+            6,
+            12,
+            16,
+            32,
+            40
+          ]
+        },
+        {
+          "club": "Martina",
+          "deduction": 2,
+          "points": 22,
+          "record": [
+            5,
+            9,
+            20,
+            30,
+            58
+          ]
+        },
+        {
+          "club": "Ischia Isolaverde",
+          "deduction": 4,
+          "points": 21,
+          "record": [
+            5,
+            10,
+            19,
+            31,
+            65
+          ]
+        },
+        {
+          "club": "Lupa Castelli Romani",
+          "deduction": 1,
+          "points": 12,
+          "record": [
+            2,
+            7,
+            25,
+            22,
+            65
+          ]
+        }
+      ],
+      "firstHalf": [
+        "Benevento>Messina|Catanzaro>Casertana|Cosenza>Martina|Ischia Isolaverde>Lupa Castelli Romani|Lecce>Fidelis Andria|Matera>Akragas|Melfi>Juve Stabia|Paganese>Foggia|Monopoli>Catania",
+        "Akragas>Monopoli|Casertana>Melfi|Fidelis Andria>Matera|Foggia>Catanzaro|Juve Stabia>Lecce|Lupa Castelli Romani>Benevento|Martina>Paganese|Messina>Ischia Isolaverde|Catania>Cosenza",
+        "Benevento>Foggia|Catanzaro>Juve Stabia|Cosenza>Akragas|Ischia Isolaverde>Martina|Lecce>Casertana|Matera>Catania|Melfi>Lupa Castelli Romani|Paganese>Fidelis Andria|Monopoli>Messina",
+        "Akragas>Catanzaro|Casertana>Matera|Fidelis Andria>Benevento|Foggia>Melfi|Juve Stabia>Paganese|Lupa Castelli Romani>Monopoli|Martina>Lecce|Messina>Cosenza|Catania>Ischia Isolaverde",
+        "Catanzaro>Cosenza|Fidelis Andria>Lupa Castelli Romani|Ischia Isolaverde>Akragas|Juve Stabia>Casertana|Lecce>Catania|Matera>Foggia|Melfi>Benevento|Paganese>Messina|Monopoli>Martina",
+        "Akragas>Fidelis Andria|Benevento>Monopoli|Cosenza>Casertana|Foggia>Lecce|Ischia Isolaverde>Melfi|Lupa Castelli Romani>Paganese|Martina>Juve Stabia|Messina>Matera|Catania>Catanzaro",
+        "Casertana>Catania|Catanzaro>Martina|Fidelis Andria>Messina|Juve Stabia>Cosenza|Lecce>Ischia Isolaverde|Lupa Castelli Romani>Foggia|Matera>Benevento|Paganese>Akragas|Monopoli>Melfi",
+        "Akragas>Juve Stabia|Benevento>Catanzaro|Cosenza>Matera|Foggia>Fidelis Andria|Ischia Isolaverde>Casertana|Melfi>Lecce|Messina>Lupa Castelli Romani|Monopoli>Paganese|Catania>Martina",
+        "Casertana>Benevento|Catanzaro>Matera|Fidelis Andria>Ischia Isolaverde|Foggia>Messina|Juve Stabia>Catania|Lecce>Monopoli|Lupa Castelli Romani>Akragas|Martina>Melfi|Paganese>Cosenza",
+        "Benevento>Paganese|Casertana>Martina|Catanzaro>Lecce|Cosenza>Lupa Castelli Romani|Ischia Isolaverde>Foggia|Matera>Juve Stabia|Melfi>Messina|Monopoli>Fidelis Andria|Catania>Akragas",
+        "Akragas>Casertana|Benevento>Juve Stabia|Fidelis Andria>Melfi|Foggia>Monopoli|Lecce>Cosenza|Lupa Castelli Romani>Catanzaro|Martina>Matera|Paganese>Ischia Isolaverde|Messina>Catania",
+        "Casertana>Lupa Castelli Romani|Catanzaro>Messina|Cosenza>Monopoli|Ischia Isolaverde>Benevento|Juve Stabia>Fidelis Andria|Martina>Akragas|Matera>Lecce|Melfi>Paganese|Catania>Foggia",
+        "Akragas>Lecce|Benevento>Cosenza|Fidelis Andria>Martina|Foggia>Casertana|Lupa Castelli Romani>Catania|Melfi>Matera|Paganese>Catanzaro|Messina>Juve Stabia|Monopoli>Ischia Isolaverde",
+        "Akragas>Foggia|Casertana>Monopoli|Catanzaro>Fidelis Andria|Cosenza>Melfi|Juve Stabia>Ischia Isolaverde|Lecce>Messina|Martina>Lupa Castelli Romani|Matera>Paganese|Catania>Benevento",
+        "Benevento>Martina|Fidelis Andria>Casertana|Foggia>Cosenza|Ischia Isolaverde>Matera|Lupa Castelli Romani>Juve Stabia|Melfi>Catania|Paganese>Lecce|Messina>Akragas|Monopoli>Catanzaro",
+        "Akragas>Melfi|Casertana>Messina|Catanzaro>Ischia Isolaverde|Cosenza>Fidelis Andria|Juve Stabia>Monopoli|Lecce>Benevento|Martina>Foggia|Matera>Lupa Castelli Romani|Catania>Paganese",
+        "Benevento>Akragas|Fidelis Andria>Catania|Foggia>Juve Stabia|Ischia Isolaverde>Cosenza|Lupa Castelli Romani>Lecce|Melfi>Catanzaro|Messina>Martina|Monopoli>Matera|Paganese>Casertana"
+      ],
+      "playouts": {
+        "Ischia Isolaverde|Monopoli": [
+          0,
+          3
+        ],
+        "Monopoli|Ischia Isolaverde": [
+          1,
+          2
+        ],
+        "Martina|Melfi": [
+          1,
+          0
+        ],
+        "Melfi|Martina": [
+          0,
+          0
+        ]
+      }
+    }
+  ],
+  "seeds": [
+    "Foggia",
+    "Pordenone",
+    "Pisa",
+    "Lecce",
+    "Bassano",
+    "Maceratese",
+    "Casertana",
+    "Alessandria"
+  ],
+  "playoffs": {
+    "Lecce|Bassano": [
+      3,
+      0
+    ],
+    "Pisa|Maceratese": [
+      3,
+      1
+    ],
+    "Pordenone|Casertana": [
+      1,
+      0
+    ],
+    "Foggia|Alessandria": [
+      2,
+      0
+    ],
+    "Lecce|Foggia": [
+      2,
+      3
+    ],
+    "Foggia|Lecce": [
+      2,
+      1
+    ],
+    "Pisa|Pordenone": [
+      3,
+      0
+    ],
+    "Pordenone|Pisa": [
+      0,
+      0
+    ],
+    "Pisa|Foggia": [
+      4,
+      2
+    ],
+    "Foggia|Pisa": [
+      1,
+      1
+    ]
+  },
+  "extra": {},
+  "penalties": {},
+  "attempts": {},
+  "promoted": [
+    "Cittadella",
+    "SPAL",
+    "Benevento",
+    "Pisa"
+  ],
+  "relegated": [
+    "Pro Patria",
+    "AlbinoLeffe",
+    "Cuneo",
+    "Savona",
+    "Lupa Roma",
+    "L'Aquila",
+    "Lupa Castelli Romani",
+    "Ischia Isolaverde",
+    "Melfi"
+  ],
+  "origins": {
+    "Lega Pro": [
+      "Alessandria",
+      "Ancona",
+      "Arezzo",
+      "Bassano",
+      "Benevento",
+      "Carrarese",
+      "Casertana",
+      "Catanzaro",
+      "Cosenza",
+      "Cremonese",
+      "Feralpisalò",
+      "Foggia",
+      "Giana Erminio",
+      "Ischia Isolaverde",
+      "Juve Stabia",
+      "L'Aquila",
+      "Lecce",
+      "Lucchese",
+      "Lumezzane",
+      "Lupa Roma",
+      "Mantova",
+      "Martina",
+      "Matera",
+      "Melfi",
+      "Paganese",
+      "Pavia",
+      "Pisa",
+      "Pistoiese",
+      "Pontedera",
+      "Prato",
+      "Pro Piacenza",
+      "Reggiana",
+      "Renate",
+      "SPAL",
+      "Santarcangelo",
+      "Savona",
+      "Südtirol",
+      "Teramo",
+      "Tuttocuoio"
+    ],
+    "Serie B": [
+      "Cittadella",
+      "Catania"
+    ],
+    "Serie D": [
+      "Cuneo",
+      "Padova",
+      "Rimini",
+      "Siena",
+      "Maceratese",
+      "Lupa Castelli Romani",
+      "Fidelis Andria",
+      "Akragas"
+    ],
+    "ripescato o riammesso": [
+      "Pordenone",
+      "AlbinoLeffe",
+      "Pro Patria",
+      "Messina",
+      "Monopoli"
+    ]
+  },
+  "corrections": {
+    "Feralpisalò|Padova": {
+      "matrix": [
+        1,
+        3
+      ],
+      "calendar": [
+        1,
+        1
+      ],
+      "date": "2015-09-27"
+    },
+    "Feralpisalò|Pavia": {
+      "matrix": [
+        1,
+        1
+      ],
+      "calendar": [
+        1,
+        3
+      ],
+      "date": "2016-05-08"
+    },
+    "Pro Patria|Renate": {
+      "matrix": [
+        1,
+        3
+      ],
+      "calendar": [
+        0,
+        1
+      ],
+      "date": "2016-01-10"
+    },
+    "Savona|Rimini": {
+      "matrix": [
+        1,
+        0
+      ],
+      "calendar": [
+        0,
+        0
+      ],
+      "date": "2015-11-28"
+    }
+  },
+  "postseasonDates": {
+    "Lecce|Bassano": "2016-05-15",
+    "Pisa|Maceratese": "2016-05-15",
+    "Pordenone|Casertana": "2016-05-15",
+    "Foggia|Alessandria": "2016-05-15",
+    "Lecce|Foggia": "2016-05-22",
+    "Foggia|Lecce": "2016-05-29",
+    "Pisa|Pordenone": "2016-05-22",
+    "Pordenone|Pisa": "2016-05-29",
+    "Pisa|Foggia": "2016-06-05",
+    "Foggia|Pisa": "2016-06-12",
+    "AlbinoLeffe|Pro Piacenza": "2016-05-21",
+    "Pro Piacenza|AlbinoLeffe": "2016-05-28",
+    "Cuneo|Mantova": "2016-05-21",
+    "Mantova|Cuneo": "2016-05-28",
+    "Lupa Roma|Prato": "2016-05-21",
+    "Prato|Lupa Roma": "2016-05-28",
+    "L'Aquila|Rimini": "2016-05-21",
+    "Rimini|L'Aquila": "2016-05-28",
+    "Ischia Isolaverde|Monopoli": "2016-05-21",
+    "Monopoli|Ischia Isolaverde": "2016-05-28",
+    "Martina|Melfi": "2016-05-21",
+    "Melfi|Martina": "2016-05-28"
+  },
+  "overviewQuarterfinalDates": {
+    "Lecce|Bassano": "2016-05-16",
+    "Pisa|Maceratese": "2016-05-17",
+    "Pordenone|Casertana": "2016-05-17",
+    "Foggia|Alessandria": "2016-05-17"
+  },
+  "registration2015": {
+    "previousDidNotRegister": [
+      "Real Vicenza",
+      "Venezia",
+      "Monza",
+      "Grosseto",
+      "Reggina",
+      "Barletta"
+    ],
+    "restored": [
+      "Pordenone",
+      "AlbinoLeffe",
+      "Pro Patria",
+      "Messina"
+    ],
+    "groupChanges": {
+      "Pro Piacenza": "B>A",
+      "Reggiana": "B>A",
+      "Arezzo": "A>B",
+      "Lupa Roma": "C>B"
+    },
+    "serieDWinnersByGroup": [
+      "Cuneo",
+      "Castiglione",
+      "Padova",
+      "Rimini",
+      "Siena",
+      "Maceratese",
+      "Lupa Castelli Romani",
+      "Fidelis Andria",
+      "Akragas"
+    ],
+    "serieDReplaced": "Castiglione",
+    "serieDReplacement": "Monopoli",
+    "serieDPlayoffDeclined": "Sestri Levante",
+    "serieDPlayoffFinal": {
+      "Sestri Levante|Monopoli": [
+        1,
+        0
+      ]
+    },
+    "serieBReinstated": [
+      "Virtus Entella",
+      "Brescia"
+    ],
+    "serieBDidNotRegister": "Varese"
+  },
+  "registration2016": {
+    "nonRegistrations": [
+      "Rimini",
+      "Pavia",
+      "Martina"
+    ],
+    "restored": [
+      "Melfi",
+      "AlbinoLeffe",
+      "Lupa Roma",
+      "Lupa Castelli Romani"
+    ],
+    "renamed": {
+      "Lupa Castelli Romani": "Racing Roma"
+    },
+    "fromSerieB": [
+      "Como",
+      "Livorno",
+      "Modena"
+    ],
+    "fromSerieDChampions": [
+      "Piacenza",
+      "Venezia",
+      "Parma",
+      "Gubbio",
+      "Sambenedettese",
+      "Viterbese Castrense",
+      "Virtus Francavilla",
+      "Siracusa"
+    ],
+    "fromSerieDAdditional": [
+      "Fondi",
+      "Forlì",
+      "Olbia",
+      "Taranto",
+      "Reggina",
+      "Vibonese",
+      "Fano"
+    ],
+    "otherNonRegistrations": [
+      "Virtus Lanciano",
+      "Sporting Bellinzago"
+    ],
+    "participants": [
+      "Akragas",
+      "AlbinoLeffe",
+      "Alessandria",
+      "Ancona",
+      "Arezzo",
+      "Bassano",
+      "Carrarese",
+      "Casertana",
+      "Catania",
+      "Catanzaro",
+      "Como",
+      "Cosenza",
+      "Cremonese",
+      "Fano",
+      "Feralpisalò",
+      "Fidelis Andria",
+      "Foggia",
+      "Fondi",
+      "Forlì",
+      "Giana Erminio",
+      "Gubbio",
+      "Juve Stabia",
+      "Lecce",
+      "Livorno",
+      "Lucchese",
+      "Lumezzane",
+      "Lupa Roma",
+      "Maceratese",
+      "Mantova",
+      "Matera",
+      "Melfi",
+      "Messina",
+      "Modena",
+      "Monopoli",
+      "Olbia",
+      "Padova",
+      "Paganese",
+      "Parma",
+      "Piacenza",
+      "Pistoiese",
+      "Pontedera",
+      "Pordenone",
+      "Prato",
+      "Pro Piacenza",
+      "Racing Roma",
+      "Reggiana",
+      "Reggina",
+      "Renate",
+      "Sambenedettese",
+      "Santarcangelo",
+      "Siena",
+      "Siracusa",
+      "Südtirol",
+      "Taranto",
+      "Teramo",
+      "Tuttocuoio",
+      "Venezia",
+      "Vibonese",
+      "Virtus Francavilla",
+      "Viterbese Castrense"
+    ]
+  },
+  "entryRanks": {
+    "Monopoli": {
+      "division": "Serie D/H",
+      "points": 43,
+      "sporting": 11,
+      "entryList": 10
+    },
+    "Cittadella": {
+      "division": "Serie B",
+      "points": 44,
+      "sporting": 20,
+      "entryList": 19
+    },
+    "Catania": {
+      "division": "Serie B",
+      "points": 49,
+      "sporting": 15,
+      "entryList": 22
+    }
+  },
+  "clubReports": {
+    "AlbinoLeffe": "https://it.wikipedia.org/wiki/Unione_Calcio_AlbinoLeffe_2015-2016",
+    "Alessandria": "https://it.wikipedia.org/wiki/Unione_Sportiva_Alessandria_1912_2015-2016",
+    "Bassano": "https://it.wikipedia.org/wiki/Bassano_Virtus_55_Soccer_Team_2015-2016",
+    "Casertana": "https://it.wikipedia.org/wiki/Casertana_Football_Club_2015-2016",
+    "Cuneo": "https://it.wikipedia.org/wiki/Associazione_Calcio_Cuneo_1905_2015-2016",
+    "Feralpisalò": "https://it.wikipedia.org/wiki/Feralpisal%C3%B2_2015-2016",
+    "Foggia": "https://it.wikipedia.org/wiki/Foggia_Calcio_2015-2016",
+    "Ischia Isolaverde": "https://it.wikipedia.org/wiki/Societ%C3%A0_Sportiva_Ischia_Isolaverde_2015-2016",
+    "L'Aquila": "https://it.wikipedia.org/wiki/L%27Aquila_Calcio_1927_2015-2016",
+    "Lecce": "https://it.wikipedia.org/wiki/Unione_Sportiva_Lecce_2015-2016",
+    "Lupa Roma": "https://it.wikipedia.org/wiki/Lupa_Roma_Football_Club_2015-2016",
+    "Maceratese": "https://it.wikipedia.org/wiki/Societ%C3%A0_Sportiva_Maceratese_2015-2016",
+    "Mantova": "https://it.wikipedia.org/wiki/Mantova_Football_Club_2015-2016",
+    "Martina": "https://it.wikipedia.org/wiki/Associazione_Sportiva_Martina_Franca_1947_2015-2016",
+    "Melfi": "https://it.wikipedia.org/wiki/Associazione_Sportiva_Melfi_2015-2016",
+    "Monopoli": "https://it.wikipedia.org/wiki/Societ%C3%A0_Sportiva_Monopoli_1966_2015-2016",
+    "Padova": "https://it.wikipedia.org/wiki/Calcio_Padova_2015-2016",
+    "Pavia": "https://it.wikipedia.org/wiki/Associazione_Calcio_Pavia_2015-2016",
+    "Pisa": "https://it.wikipedia.org/wiki/Associazione_Calcio_Pisa_1909_2015-2016",
+    "Pordenone": "https://it.wikipedia.org/wiki/Pordenone_Calcio_2015-2016",
+    "Prato": "https://it.wikipedia.org/wiki/Associazione_Calcio_Prato_2015-2016",
+    "Pro Patria": "https://it.wikipedia.org/wiki/Aurora_Pro_Patria_1919_2015-2016",
+    "Pro Piacenza": "https://it.wikipedia.org/wiki/Associazione_Sportiva_Pro_Piacenza_1919_2015-2016",
+    "Renate": "https://it.wikipedia.org/wiki/Associazione_Calcio_Renate_2015-2016",
+    "Rimini": "https://it.wikipedia.org/wiki/Associazione_Calcio_Rimini_1912_2015-2016",
+    "Savona": "https://it.wikipedia.org/wiki/Savona_Football_Club_2015-2016"
+  },
+  "discrepancies": [
+    "The fixture lists and each pair of club-season reports agree on all four corrections to the result grid. Both published group tables match the corrected records.",
+    "All 4 promotion quarterfinals were played on 15 May 2016 per both clubs for each game and the English season page. The Italian overview lists 16 or 17 May.",
+    "The Group H Serie D table places Monopoli 11th with 43 points. The next season entry list gives 10th. Its admission came via the Serie D playoff replacement place.",
+    "Cittadella finished 20th on the Serie B sporting table, 19th in the revised standings after Catania were moved to last. Virtus Entella and Brescia were reinstated in Serie B. Varese did not register.",
+    "Maceratese won Serie D group F. The next season entry label Lega Pro D/F is inconsistent with the actual group table.",
+    "Robur Siena maps to Siena and Bassano Virtus to Bassano in this archive. Andria BAT left the federation after 2012/13. The separate S.S.D. Fidelis Andria 1928 was founded on 5 August 2013.",
+    "The Italian overview lists 891 games and 1,920 goals. All 54 completed records and the calendars give 918 games and 2,061 goals.",
+    "League notice 159/DIV has an 8 April 2016 heading and an 8 April 2015 footer. Its 2016 competition dates agree with notices 170, 171, 172, 176 and 187/DIV. Notice 177/DIV confirms all four quarterfinals were played on 15 May.",
+    "In 182/DIV the first leg lists Melfi as Mefi. The 186/DIV return results print Martina first again. The 170/DIV and 172/DIV schedules and both club reports put the 28 May 0-0 at Melfi. Both printed scores agree.",
+    "In 170/DIV Melfi finished 15th and Martina 16th in Group C. After the survival tie, 191/DIV records Martina in 15th and Melfi in 16th. These are separate from later readmissions."
+  ],
+  "coverage": "The season calendar supplies all 918 league scores. The 45 Lega Pro result notices confirm all 34 matchdays, including rescheduled games. Notices 85/DIV, 156/DIV and 160/DIV were archived under a separate league directory. Notice 86/DIV supplies the two postponed matches from 85/DIV. Other league notices confirm all 54 entrants, qualification and the 22 postseason results. The final classifications in 191/DIV cover positions 1 to 4 and 14 to 18 in each group. Club reports cover the four disputed league results and both sides of all 22 promotion and survival matches. RSSSF supplies Serie B data only here.",
+  "leagueBulletins": {
+    "sources": {
+      "87/L": "https://web.archive.org/web/20160305032111id_/http://www.lega-pro.com/com/1516-87L.pdf",
+      "106/L": "https://web.archive.org/web/20160412151622id_/http://www.lega-pro.com/com/1516-106L.pdf",
+      "159/DIV": "https://web.archive.org/web/20160508102243id_/http://www.lega-pro.com:80/com/1516-159DIV.pdf",
+      "170/DIV": "https://web.archive.org/web/20160527183523id_/http://www.lega-pro.com:80/com/1516-170DIV.pdf",
+      "191/DIV": "https://web.archive.org/web/20160803221315id_/http://www.lega-pro.com:80/com/1516-191DIV.pdf",
+      "35/DIV": "https://web.archive.org/web/20151010061628id_/http://www.lega-pro.com:80/com/1516-35DIV.pdf",
+      "83/DIV": "https://web.archive.org/web/20220124060202id_/https://www.lega-pro.com/com/1516-83DIV.pdf",
+      "105/DIV": "https://web.archive.org/web/20160122180459id_/http://www.lega-pro.com:80/com/1516-105DIV.pdf",
+      "169/DIV": "https://web.archive.org/web/20220124060536id_/https://www.lega-pro.com/com/1516-169DIV.pdf",
+      "171/DIV": "https://web.archive.org/web/20160527081714id_/http://www.lega-pro.com:80/com/1516-171DIV.pdf",
+      "172/DIV": "https://web.archive.org/web/20220124055409id_/https://www.lega-pro.com/com/1516-172DIV.pdf",
+      "176/DIV": "https://web.archive.org/web/20220124063751id_/https://www.lega-pro.com/com/1516-176DIV.pdf",
+      "187/DIV": "https://web.archive.org/web/20220127033854id_/https://www.lega-pro.com/com/1516-187DIV.pdf",
+      "177/DIV": "https://web.archive.org/web/20160518214429id_/http://www.lega-pro.com:80/com/1516-177DIV.pdf",
+      "182/DIV": "https://web.archive.org/web/20220127025109id_/https://www.lega-pro.com/com/1516-182DIV.pdf",
+      "181/DIV": "https://web.archive.org/web/20160527183559id_/http://www.lega-pro.com:80/com/1516-181DIV.pdf",
+      "186/DIV": "https://web.archive.org/web/20220127032739id_/https://www.lega-pro.com/com/1516-186DIV.pdf",
+      "185/DIV": "https://web.archive.org/web/20220124072149id_/https://www.lega-pro.com/com/1516-185DIV.pdf",
+      "188/DIV": "https://web.archive.org/web/20160607101632id_/http://www.lega-pro.com:80/com/1516-188DIV.pdf",
+      "190/DIV": "https://web.archive.org/web/20160622144940id_/http://www.lega-pro.com:80/com/1516-190DIV.pdf",
+      "16/DIV": "https://web.archive.org/web/20150927070422id_/http://www.lega-pro.com/com/1516-16DIV.pdf",
+      "31/DIV": "https://web.archive.org/web/20220127021645id_/https://www.lega-pro.com/com/1516-31DIV.pdf",
+      "38/DIV": "https://web.archive.org/web/20220124064054id_/https://www.lega-pro.com/com/1516-38DIV.pdf",
+      "24/DIV": "https://web.archive.org/web/20150920065003id_/http://www.lega-pro.com/com/1516-24DIV.pdf",
+      "43/DIV": "https://web.archive.org/web/20151106113007id_/http://www.lega-pro.com/com/1516-43DIV.pdf",
+      "48/DIV": "https://web.archive.org/web/20220124072504id_/https://www.lega-pro.com/com/1516-48DIV.pdf",
+      "28/DIV": "https://web.archive.org/web/20151010155023id_/http://www.lega-pro.com/com/1516-28DIV.pdf",
+      "59/DIV": "https://web.archive.org/web/20220124070736id_/https://www.lega-pro.com/com/1516-59DIV.pdf",
+      "61/DIV": "https://web.archive.org/web/20220127023836id_/https://www.lega-pro.com/com/1516-61DIV.pdf",
+      "40/DIV": "https://web.archive.org/web/20151012162341id_/http://www.lega-pro.com/com/1516-40DIV.pdf",
+      "72/DIV": "https://web.archive.org/web/20220124062253id_/https://www.lega-pro.com/com/1516-72DIV.pdf",
+      "47/DIV": "https://web.archive.org/web/20160705033214id_/http://www.lega-pro.com/com/1516-47DIV.pdf",
+      "53/DIV": "https://web.archive.org/web/20151106034509id_/http://www.lega-pro.com/com/1516-53DIV.pdf",
+      "58/DIV": "https://web.archive.org/web/20151106034516id_/http://www.lega-pro.com/com/1516-58DIV.pdf",
+      "64/DIV": "https://web.archive.org/web/20151106055340id_/http://www.lega-pro.com/com/1516-64DIV.pdf",
+      "70/DIV": "https://web.archive.org/web/20151122233812id_/http://www.lega-pro.com/com/1516-70DIV.pdf",
+      "74/DIV": "https://web.archive.org/web/20151123010258id_/http://www.lega-pro.com/com/1516-74DIV.pdf",
+      "78/DIV": "https://web.archive.org/web/20151128201737id_/http://www.lega-pro.com/com/1516-78DIV.pdf",
+      "90/DIV": "https://web.archive.org/web/20220127020701id_/https://www.lega-pro.com/com/1516-90DIV.pdf",
+      "95/DIV": "https://web.archive.org/web/20160208043639id_/http://www.lega-pro.com/com/1516-95DIV.pdf",
+      "97/DIV": "https://web.archive.org/web/20220124063637id_/https://www.lega-pro.com/com/1516-97DIV.pdf",
+      "109/DIV": "https://web.archive.org/web/20160208042306id_/http://www.lega-pro.com/com/1516-109DIV.pdf",
+      "117/DIV": "https://web.archive.org/web/20220127031548id_/https://www.lega-pro.com/com/1516-117DIV.pdf",
+      "115/DIV": "https://web.archive.org/web/20160207165616id_/http://www.lega-pro.com/com/1516-115DIV.pdf",
+      "121/DIV": "https://web.archive.org/web/20160207081108id_/http://www.lega-pro.com/com/1516-121DIV.pdf",
+      "125/DIV": "https://web.archive.org/web/20160221225011id_/http://www.lega-pro.com/com/1516-125DIV.pdf",
+      "130/DIV": "https://web.archive.org/web/20220124161608id_/https://www.lega-pro.com/com/1516-130DIV.pdf",
+      "133/DIV": "https://web.archive.org/web/20160328052617id_/http://www.lega-pro.com/com/1516-133DIV.pdf",
+      "138/DIV": "https://web.archive.org/web/20160401222409id_/http://lega-pro.com/com/1516-138DIV.pdf",
+      "142/DIV": "https://web.archive.org/web/20160327140632id_/http://www.lega-pro.com/com/1516-142DIV.pdf",
+      "144/DIV": "https://web.archive.org/web/20160327061652id_/http://www.lega-pro.com/com/1516-144DIV.pdf",
+      "148/DIV": "https://web.archive.org/web/20160327081946id_/http://www.lega-pro.com/com/1516-148DIV.pdf",
+      "149/DIV": "https://web.archive.org/web/20220124163820id_/https://www.lega-pro.com/com/1516-149DIV.pdf",
+      "153/DIV": "https://web.archive.org/web/20220127022020id_/https://www.lega-pro.com/com/1516-153DIV.pdf",
+      "162/DIV": "https://web.archive.org/web/20160428222756id_/http://www.lega-pro.com/com/1516-162DIV.pdf",
+      "163/DIV": "https://web.archive.org/web/20160508120139id_/http://www.lega-pro.com/com/1516-163DIV.pdf",
+      "165/DIV": "https://web.archive.org/web/20220124073036id_/https://www.lega-pro.com/com/1516-165DIV.pdf",
+      "85/DIV": "https://web.archive.org/web/20151207212825id_/http://www.lega-pro.com:80/sito/images/stories/com1011/1516-85DIV.pdf",
+      "86/DIV": "https://web.archive.org/web/20220124065048id_/https://www.lega-pro.com/com/1516-86DIV.pdf",
+      "156/DIV": "https://web.archive.org/web/20160514083209id_/http://www.lega-pro.com:80/sito/images/stories/com1213/1516-156div.pdf",
+      "160/DIV": "https://web.archive.org/web/20160508192859id_/http://www.lega-pro.com:80/sito/images/stories/com1213/1516-160div.pdf"
+    },
+    "groups87L": [
+      [
+        "AlbinoLeffe",
+        "Alessandria",
+        "Bassano",
+        "Cittadella",
+        "Cremonese",
+        "Cuneo",
+        "Feralpisalò",
+        "Giana Erminio",
+        "Lumezzane",
+        "Mantova",
+        "Padova",
+        "Pavia",
+        "Pordenone",
+        "Pro Patria",
+        "Pro Piacenza",
+        "Reggiana",
+        "Renate",
+        "Südtirol"
+      ],
+      [
+        "Ancona",
+        "Arezzo",
+        "Carrarese",
+        "L'Aquila",
+        "Lucchese",
+        "Lupa Roma",
+        "Maceratese",
+        "Pisa",
+        "Pistoiese",
+        "Pontedera",
+        "Prato",
+        "Rimini",
+        "Siena",
+        "SPAL",
+        "Santarcangelo",
+        "Savona",
+        "Teramo",
+        "Tuttocuoio"
+      ],
+      [
+        "Akragas",
+        "Benevento",
+        "Casertana",
+        "Catania",
+        "Catanzaro",
+        "Cosenza",
+        "Fidelis Andria",
+        "Foggia",
+        "Ischia Isolaverde",
+        "Juve Stabia",
+        "Lecce",
+        "Lupa Castelli Romani",
+        "Martina",
+        "Matera",
+        "Melfi",
+        "Messina",
+        "Monopoli",
+        "Paganese"
+      ]
+    ],
+    "matchdays": [
+      {
+        "matchday": 4,
+        "report": "35/DIV",
+        "results": {
+          "AlbinoLeffe|Pro Patria": "2-1",
+          "Ancona|L'Aquila": "1-0",
+          "Cittadella|Pro Piacenza": "1-1",
+          "Arezzo|Pisa": "1-1",
+          "Cremonese|Mantova": "3-3",
+          "Carrarese|Tuttocuoio": "1-0",
+          "Cuneo|Pavia": "2-3",
+          "Lucchese|Siena": "0-0",
+          "Feralpisalò|Padova": "1-1",
+          "Pistoiese|Santarcangelo": "0-0",
+          "Lumezzane|Alessandria": "2-0",
+          "Pontedera|SPAL": "0-2",
+          "Pordenone|Renate": "0-0",
+          "Prato|Lupa Roma": "1-1",
+          "Reggiana|Giana Erminio": "0-0",
+          "Rimini|Maceratese": "1-0",
+          "Südtirol|Bassano": "0-2",
+          "Teramo|Savona": "2-1",
+          "Akragas|Catanzaro": "2-0",
+          "Casertana|Matera": "0-0",
+          "Catania|Ischia Isolaverde": "4-2",
+          "Fidelis Andria|Benevento": "0-1",
+          "Foggia|Melfi": "1-0",
+          "Juve Stabia|Paganese": "1-1",
+          "Lupa Castelli Romani|Monopoli": "2-3",
+          "Martina|Lecce": "1-1",
+          "Messina|Cosenza": "2-0"
+        }
+      },
+      {
+        "matchday": 13,
+        "report": "83/DIV",
+        "results": {
+          "AlbinoLeffe|Renate": "1-0",
+          "Ancona|Pontedera": "1-1",
+          "Alessandria|Giana Erminio": "1-0",
+          "Arezzo|Lupa Roma": "1-1",
+          "Cittadella|Reggiana": "2-1",
+          "Carrarese|Pistoiese": "2-0",
+          "Cuneo|Lumezzane": "2-0",
+          "L'Aquila|Prato": "2-0",
+          "Feralpisalò|Pordenone": "2-1",
+          "Pisa|Lucchese": "2-1",
+          "Pavia|Mantova": "2-2",
+          "Santarcangelo|SPAL": "0-2",
+          "Pro Patria|Padova": "0-0",
+          "Savona|Rimini": "0-0",
+          "Pro Piacenza|Bassano": "1-1",
+          "Teramo|Siena": "2-1",
+          "Südtirol|Cremonese": "1-1",
+          "Tuttocuoio|Maceratese": "2-1",
+          "Akragas|Lecce": "1-3",
+          "Benevento|Cosenza": "0-0",
+          "Fidelis Andria|Martina": "2-0",
+          "Foggia|Casertana": "2-0",
+          "Lupa Castelli Romani|Catania": "1-2",
+          "Melfi|Matera": "2-2",
+          "Messina|Juve Stabia": "0-0",
+          "Monopoli|Ischia Isolaverde": "2-0",
+          "Paganese|Catanzaro": "1-2"
+        }
+      },
+      {
+        "matchday": 17,
+        "report": "105/DIV",
+        "results": {
+          "AlbinoLeffe|Mantova": "0-0",
+          "Ancona|Siena": "0-2",
+          "Alessandria|Padova": "1-1",
+          "Arezzo|Rimini": "2-0",
+          "Bassano|Reggiana": "1-0",
+          "Carrarese|Lucchese": "1-0",
+          "Cittadella|Südtirol": "2-3",
+          "L'Aquila|Lupa Roma": "2-1",
+          "Cuneo|Cremonese": "0-0",
+          "Pisa|Pistoiese": "2-0",
+          "Giana Erminio|Pordenone": "1-2",
+          "Santarcangelo|Maceratese": "1-0",
+          "Pavia|Feralpisalò": "2-2",
+          "Savona|Prato": "1-0",
+          "Pro Patria|Renate": "0-1",
+          "Teramo|Pontedera": "0-0",
+          "Pro Piacenza|Lumezzane": "1-0",
+          "Tuttocuoio|SPAL": "0-2",
+          "Benevento|Akragas": "1-0",
+          "Fidelis Andria|Catania": "0-0",
+          "Foggia|Juve Stabia": "1-1",
+          "Ischia Isolaverde|Cosenza": "1-2",
+          "Lupa Castelli Romani|Lecce": "1-1",
+          "Melfi|Catanzaro": "2-0",
+          "Messina|Martina": "3-0",
+          "Monopoli|Matera": "0-2",
+          "Paganese|Casertana": "2-2"
+        }
+      },
+      {
+        "matchday": 34,
+        "report": "169/DIV",
+        "results": {
+          "Cremonese|Cuneo": "2-1",
+          "Lucchese|Carrarese": "4-5",
+          "Feralpisalò|Pavia": "1-3",
+          "Lupa Roma|L'Aquila": "0-1",
+          "Lumezzane|Pro Piacenza": "0-0",
+          "Maceratese|Santarcangelo": "1-3",
+          "Mantova|AlbinoLeffe": "1-1",
+          "Pistoiese|Pisa": "1-0",
+          "Padova|Alessandria": "4-0",
+          "Pontedera|Teramo": "3-3",
+          "Pordenone|Giana Erminio": "3-1",
+          "Prato|Savona": "3-1",
+          "Reggiana|Bassano": "2-2",
+          "Rimini|Arezzo": "1-1",
+          "Renate|Pro Patria": "3-1",
+          "Siena|Ancona": "0-1",
+          "Südtirol|Cittadella": "2-3",
+          "SPAL|Tuttocuoio": "1-2",
+          "Akragas|Benevento": "1-1",
+          "Casertana|Paganese": "4-2",
+          "Catania|Fidelis Andria": "2-1",
+          "Catanzaro|Melfi": "1-0",
+          "Cosenza|Ischia Isolaverde": "6-1",
+          "Juve Stabia|Foggia": "1-3",
+          "Lecce|Lupa Castelli Romani": "3-1",
+          "Martina|Messina": "2-2",
+          "Matera|Monopoli": "1-1"
+        }
+      }
+    ],
+    "regular170DIV": [
+      {
+        "group": "A",
+        "top": [
+          "Cittadella",
+          "Pordenone",
+          "Bassano",
+          "Alessandria",
+          "Padova"
+        ],
+        "bottom": [
+          "Pro Piacenza",
+          "Mantova",
+          "Cuneo",
+          "AlbinoLeffe",
+          "Pro Patria"
+        ],
+        "points": [
+          76,
+          65,
+          62,
+          57,
+          54,
+          39,
+          34,
+          34,
+          20,
+          7
+        ]
+      },
+      {
+        "group": "B",
+        "top": [
+          "SPAL",
+          "Pisa",
+          "Maceratese",
+          "Ancona",
+          "Carrarese"
+        ],
+        "bottom": [
+          "Prato",
+          "Rimini",
+          "L'Aquila",
+          "Lupa Roma",
+          "Savona"
+        ],
+        "points": [
+          71,
+          62,
+          58,
+          53,
+          51,
+          37,
+          36,
+          33,
+          27,
+          22
+        ]
+      },
+      {
+        "group": "C",
+        "top": [
+          "Benevento",
+          "Foggia",
+          "Lecce",
+          "Casertana",
+          "Cosenza"
+        ],
+        "bottom": [
+          "Catania",
+          "Monopoli",
+          "Melfi",
+          "Martina",
+          "Ischia Isolaverde",
+          "Lupa Castelli Romani"
+        ],
+        "points": [
+          70,
+          65,
+          63,
+          63,
+          60,
+          39,
+          39,
+          30,
+          22,
+          21,
+          12
+        ]
+      }
+    ],
+    "seeds170DIV": [
+      "Foggia",
+      "Pordenone",
+      "Pisa",
+      "Lecce",
+      "Bassano",
+      "Maceratese",
+      "Casertana",
+      "Alessandria"
+    ],
+    "postseason": [
+      {
+        "date": "2016-05-15",
+        "schedule": "171/DIV",
+        "report": "177/DIV",
+        "results": {
+          "Foggia|Alessandria": "2-0",
+          "Pordenone|Casertana": "1-0",
+          "Pisa|Maceratese": "3-1",
+          "Lecce|Bassano": "3-0"
+        }
+      },
+      {
+        "date": "2016-05-21",
+        "schedule": "172/DIV",
+        "report": "182/DIV",
+        "results": {
+          "AlbinoLeffe|Pro Piacenza": "0-1",
+          "Lupa Roma|Prato": "2-0",
+          "Cuneo|Mantova": "0-0",
+          "L'Aquila|Rimini": "1-1",
+          "Ischia Isolaverde|Monopoli": "0-3",
+          "Martina|Melfi": "1-0"
+        }
+      },
+      {
+        "date": "2016-05-22",
+        "schedule": "176/DIV",
+        "report": "181/DIV",
+        "results": {
+          "Lecce|Foggia": "2-3",
+          "Pisa|Pordenone": "3-0"
+        }
+      },
+      {
+        "date": "2016-05-28",
+        "schedule": "172/DIV",
+        "report": "186/DIV",
+        "results": {
+          "Pro Piacenza|AlbinoLeffe": "2-1",
+          "Prato|Lupa Roma": "3-1",
+          "Mantova|Cuneo": "1-0",
+          "Rimini|L'Aquila": "3-1",
+          "Monopoli|Ischia Isolaverde": "1-2",
+          "Melfi|Martina": "0-0"
+        }
+      },
+      {
+        "date": "2016-05-29",
+        "schedule": "176/DIV",
+        "report": "185/DIV",
+        "results": {
+          "Foggia|Lecce": "2-1",
+          "Pordenone|Pisa": "0-0"
+        }
+      },
+      {
+        "date": "2016-06-05",
+        "schedule": "187/DIV",
+        "report": "188/DIV",
+        "results": {
+          "Pisa|Foggia": "4-2"
+        }
+      },
+      {
+        "date": "2016-06-12",
+        "schedule": "187/DIV",
+        "report": "190/DIV",
+        "results": {
+          "Foggia|Pisa": "1-1"
+        }
+      }
+    ],
+    "printed186DIV": {
+      "Martina|Melfi": "0-0"
+    },
+    "lastFive191DIV": [
+      [
+        "Pro Piacenza",
+        "Mantova",
+        "Cuneo",
+        "AlbinoLeffe",
+        "Pro Patria"
+      ],
+      [
+        "Prato",
+        "Rimini",
+        "L'Aquila",
+        "Lupa Roma",
+        "Savona"
+      ],
+      [
+        "Monopoli",
+        "Martina",
+        "Melfi",
+        "Ischia Isolaverde",
+        "Lupa Castelli Romani"
+      ]
+    ],
+    "supplementaryReports": [
+      {
+        "matchday": 1,
+        "report": "16/DIV",
+        "results": {
+          "AlbinoLeffe|Südtirol": "0-1",
+          "Alessandria|Feralpisalò": "1-2",
+          "L'Aquila|Pistoiese": "2-0",
+          "Bassano|Cremonese": "1-1",
+          "Lupa Roma|Maceratese": "0-1",
+          "Cittadella|Cuneo": "2-1",
+          "Pisa|Prato": "2-1",
+          "Giana Erminio|Lumezzane": "2-1",
+          "Siena|Carrarese": "1-1",
+          "Mantova|Renate": "1-0",
+          "SPAL|Lucchese": "3-0",
+          "Santarcangelo|Arezzo": "1-1",
+          "Pro Piacenza|Pordenone": "1-1",
+          "Reggiana|Padova": "1-1",
+          "Tuttocuoio|Rimini": "1-1",
+          "Catanzaro|Casertana": "0-1",
+          "Cosenza|Martina": "1-0",
+          "Ischia Isolaverde|Lupa Castelli Romani": "1-0",
+          "Lecce|Fidelis Andria": "1-3",
+          "Matera|Akragas": "1-0",
+          "Melfi|Juve Stabia": "2-0",
+          "Paganese|Foggia": "2-1"
+        }
+      },
+      {
+        "matchday": 1,
+        "report": "31/DIV",
+        "results": {
+          "Pavia|Pro Patria": "4-0",
+          "Benevento|Messina": "0-0",
+          "Monopoli|Catania": "1-2"
+        }
+      },
+      {
+        "matchday": 1,
+        "report": "38/DIV",
+        "results": {
+          "Ancona|Teramo": "1-0",
+          "Savona|Pontedera": "1-1"
+        }
+      },
+      {
+        "matchday": 2,
+        "report": "24/DIV",
+        "results": {
+          "Cremonese|Pavia": "1-0",
+          "Arezzo|L'Aquila": "0-1",
+          "Cuneo|Alessandria": "0-1",
+          "Carrarese|Santarcangelo": "1-1",
+          "Feralpisalò|Bassano": "1-2",
+          "Lucchese|Lupa Roma": "3-0",
+          "Lumezzane|Reggiana": "0-2",
+          "Padova|Pro Piacenza": "2-0",
+          "Pistoiese|Siena": "0-0",
+          "Pordenone|AlbinoLeffe": "1-0",
+          "Pontedera|Tuttocuoio": "0-0",
+          "Prato|Ancona": "0-1",
+          "Renate|Giana Erminio": "1-1",
+          "Rimini|SPAL": "0-1",
+          "Südtirol|Mantova": "2-1",
+          "Casertana|Melfi": "1-0",
+          "Fidelis Andria|Matera": "3-0",
+          "Foggia|Catanzaro": "1-1",
+          "Juve Stabia|Lecce": "0-1",
+          "Lupa Castelli Romani|Benevento": "1-1",
+          "Martina|Paganese": "1-1"
+        }
+      },
+      {
+        "matchday": 2,
+        "report": "43/DIV",
+        "results": {
+          "Akragas|Monopoli": "2-1",
+          "Catania|Cosenza": "0-0",
+          "Messina|Ischia Isolaverde": "0-0"
+        }
+      },
+      {
+        "matchday": 2,
+        "report": "48/DIV",
+        "results": {
+          "Pro Patria|Cittadella": "1-3",
+          "Maceratese|Savona": "2-1",
+          "Teramo|Pisa": "1-1"
+        }
+      },
+      {
+        "matchday": 3,
+        "report": "28/DIV",
+        "results": {
+          "Alessandria|Cremonese": "0-0",
+          "L'Aquila|Pontedera": "0-1",
+          "Bassano|AlbinoLeffe": "2-0",
+          "Lupa Roma|Rimini": "1-3",
+          "Giana Erminio|Cuneo": "1-0",
+          "Maceratese|Lucchese": "1-1",
+          "Mantova|Pordenone": "1-1",
+          "Pisa|Ancona": "1-0",
+          "Padova|Lumezzane": "1-0",
+          "Siena|Prato": "0-0",
+          "Pavia|Südtirol": "2-1",
+          "SPAL|Pistoiese": "2-1",
+          "Pro Patria|Feralpisalò": "0-5",
+          "Pro Piacenza|Reggiana": "1-1",
+          "Renate|Cittadella": "0-0",
+          "Tuttocuoio|Arezzo": "0-1",
+          "Benevento|Foggia": "1-0",
+          "Catanzaro|Juve Stabia": "1-2",
+          "Cosenza|Akragas": "0-0",
+          "Ischia Isolaverde|Martina": "2-0",
+          "Lecce|Casertana": "1-1",
+          "Matera|Catania": "0-1",
+          "Melfi|Lupa Castelli Romani": "1-1",
+          "Monopoli|Messina": "1-1",
+          "Paganese|Fidelis Andria": "2-1"
+        }
+      },
+      {
+        "matchday": 3,
+        "report": "59/DIV",
+        "results": {
+          "Santarcangelo|Teramo": "1-2"
+        }
+      },
+      {
+        "matchday": 3,
+        "report": "61/DIV",
+        "results": {
+          "Savona|Carrarese": "1-1"
+        }
+      },
+      {
+        "matchday": 5,
+        "report": "40/DIV",
+        "results": {
+          "Alessandria|AlbinoLeffe": "2-1",
+          "Carrarese|Ancona": "2-1",
+          "Bassano|Cuneo": "2-0",
+          "Lucchese|Prato": "1-2",
+          "Cremonese|Feralpisalò": "0-1",
+          "Lupa Roma|Pistoiese": "1-2",
+          "Giana Erminio|Pro Piacenza": "1-2",
+          "Maceratese|Pontedera": "2-1",
+          "Mantova|Reggiana": "0-2",
+          "Siena|Rimini": "2-0",
+          "Padova|Südtirol": "0-2",
+          "SPAL|L'Aquila": "2-1",
+          "Pavia|Cittadella": "1-2",
+          "Santarcangelo|Pisa": "2-2",
+          "Pro Patria|Pordenone": "1-4",
+          "Renate|Lumezzane": "0-2",
+          "Tuttocuoio|Teramo": "1-0",
+          "Catanzaro|Cosenza": "1-1",
+          "Fidelis Andria|Lupa Castelli Romani": "2-0",
+          "Ischia Isolaverde|Akragas": "0-1",
+          "Juve Stabia|Casertana": "1-2",
+          "Lecce|Catania": "0-0",
+          "Matera|Foggia": "1-1",
+          "Melfi|Benevento": "3-0",
+          "Monopoli|Martina": "1-0",
+          "Paganese|Messina": "1-1"
+        }
+      },
+      {
+        "matchday": 5,
+        "report": "72/DIV",
+        "results": {
+          "Savona|Arezzo": "0-0"
+        }
+      },
+      {
+        "matchday": 6,
+        "report": "47/DIV",
+        "results": {
+          "AlbinoLeffe|Pavia": "1-2",
+          "Ancona|Maceratese": "1-1",
+          "Cittadella|Padova": "3-1",
+          "Arezzo|Carrarese": "1-4",
+          "Cuneo|Mantova": "1-0",
+          "L'Aquila|Savona": "0-1",
+          "Giana Erminio|Bassano": "2-2",
+          "Pisa|Tuttocuoio": "1-0",
+          "Lumezzane|Pro Patria": "2-1",
+          "Pistoiese|Lucchese": "1-0",
+          "Pordenone|Cremonese": "1-1",
+          "Pontedera|Rimini": "6-0",
+          "Pro Piacenza|Alessandria": "0-4",
+          "Prato|SPAL": "0-0",
+          "Reggiana|Renate": "4-0",
+          "Santarcangelo|Siena": "1-1",
+          "Südtirol|Feralpisalò": "0-0",
+          "Teramo|Lupa Roma": "3-0",
+          "Akragas|Fidelis Andria": "0-2",
+          "Benevento|Monopoli": "2-1",
+          "Catania|Catanzaro": "4-1",
+          "Cosenza|Casertana": "2-1",
+          "Foggia|Lecce": "4-0",
+          "Ischia Isolaverde|Melfi": "1-0",
+          "Lupa Castelli Romani|Paganese": "2-1",
+          "Martina|Juve Stabia": "2-0",
+          "Messina|Matera": "2-1"
+        }
+      },
+      {
+        "matchday": 7,
+        "report": "53/DIV",
+        "results": {
+          "Bassano|Alessandria": "0-0",
+          "Arezzo|Prato": "1-0",
+          "Cittadella|Giana Erminio": "1-0",
+          "Carrarese|Pisa": "2-2",
+          "Cremonese|AlbinoLeffe": "2-0",
+          "Lucchese|Ancona": "1-2",
+          "Feralpisalò|Reggiana": "0-3",
+          "Lupa Roma|Pontedera": "2-5",
+          "Mantova|Lumezzane": "2-0",
+          "Maceratese|Teramo": "3-2",
+          "Pavia|Pro Piacenza": "3-0",
+          "Rimini|Pistoiese": "1-1",
+          "Pordenone|Südtirol": "2-2",
+          "SPAL|Siena": "0-0",
+          "Pro Patria|Cuneo": "0-3",
+          "Savona|Santarcangelo": "2-1",
+          "Renate|Padova": "0-0",
+          "Tuttocuoio|L'Aquila": "1-1",
+          "Casertana|Catania": "2-0",
+          "Catanzaro|Martina": "1-0",
+          "Fidelis Andria|Messina": "0-1",
+          "Juve Stabia|Cosenza": "1-1",
+          "Lecce|Ischia Isolaverde": "1-0",
+          "Lupa Castelli Romani|Foggia": "0-4",
+          "Matera|Benevento": "0-0",
+          "Monopoli|Melfi": "2-1",
+          "Paganese|Akragas": "0-1"
+        }
+      },
+      {
+        "matchday": 8,
+        "report": "58/DIV",
+        "results": {
+          "AlbinoLeffe|Cittadella": "2-0",
+          "Ancona|Savona": "2-0",
+          "Alessandria|Renate": "4-1",
+          "L'Aquila|Carrarese": "2-1",
+          "Bassano|Pro Patria": "1-0",
+          "Pisa|Rimini": "2-0",
+          "Cuneo|Südtirol": "3-1",
+          "Pistoiese|Tuttocuoio": "0-0",
+          "Giana Erminio|Pavia": "1-1",
+          "Pontedera|Arezzo": "1-1",
+          "Lumezzane|Pordenone": "2-0",
+          "Siena|Maceratese": "0-1",
+          "Padova|Mantova": "3-0",
+          "SPAL|Lupa Roma": "4-1",
+          "Pro Piacenza|Feralpisalò": "0-0",
+          "Santarcangelo|Lucchese": "2-1",
+          "Reggiana|Cremonese": "1-0",
+          "Teramo|Prato": "3-2",
+          "Akragas|Juve Stabia": "0-2",
+          "Benevento|Catanzaro": "1-0",
+          "Catania|Martina": "3-2",
+          "Cosenza|Matera": "1-0",
+          "Foggia|Fidelis Andria": "1-0",
+          "Ischia Isolaverde|Casertana": "0-0",
+          "Melfi|Lecce": "0-1",
+          "Messina|Lupa Castelli Romani": "1-0",
+          "Monopoli|Paganese": "0-1"
+        }
+      },
+      {
+        "matchday": 9,
+        "report": "64/DIV",
+        "results": {
+          "Cittadella|Alessandria": "2-1",
+          "Arezzo|Ancona": "0-0",
+          "Cremonese|Lumezzane": "2-1",
+          "Carrarese|Teramo": "1-1",
+          "Cuneo|AlbinoLeffe": "2-2",
+          "L'Aquila|Santarcangelo": "1-1",
+          "Feralpisalò|Renate": "2-4",
+          "Lupa Roma|Tuttocuoio": "0-1",
+          "Mantova|Giana Erminio": "1-2",
+          "Maceratese|SPAL": "1-0",
+          "Pavia|Padova": "2-0",
+          "Pontedera|Siena": "2-2",
+          "Pordenone|Bassano": "3-0",
+          "Prato|Pistoiese": "1-0",
+          "Pro Patria|Pro Piacenza": "0-1",
+          "Rimini|Lucchese": "2-0",
+          "Südtirol|Reggiana": "0-0",
+          "Savona|Pisa": "2-0",
+          "Casertana|Benevento": "2-1",
+          "Catanzaro|Matera": "0-1",
+          "Fidelis Andria|Ischia Isolaverde": "1-2",
+          "Foggia|Messina": "2-0",
+          "Juve Stabia|Catania": "2-1",
+          "Lecce|Monopoli": "1-0",
+          "Lupa Castelli Romani|Akragas": "1-1",
+          "Martina|Melfi": "1-1",
+          "Paganese|Cosenza": "0-0"
+        }
+      },
+      {
+        "matchday": 10,
+        "report": "70/DIV",
+        "results": {
+          "AlbinoLeffe|Feralpisalò": "1-5",
+          "Ancona|Santarcangelo": "0-2",
+          "Alessandria|Pro Patria": "1-0",
+          "Lucchese|Pontedera": "1-2",
+          "Bassano|Mantova": "0-1",
+          "Pisa|L'Aquila": "3-0",
+          "Giana Erminio|Südtirol": "1-2",
+          "Pistoiese|Maceratese": "1-2",
+          "Lumezzane|Cittadella": "1-1",
+          "Rimini|Prato": "0-1",
+          "Padova|Pordenone": "0-0",
+          "Siena|Lupa Roma": "2-0",
+          "Pro Piacenza|Cremonese": "0-1",
+          "SPAL|Carrarese": "1-0",
+          "Reggiana|Cuneo": "0-1",
+          "Teramo|Arezzo": "1-1",
+          "Renate|Pavia": "0-0",
+          "Tuttocuoio|Savona": "3-0",
+          "Benevento|Paganese": "1-0",
+          "Casertana|Martina": "2-0",
+          "Catania|Akragas": "1-1",
+          "Catanzaro|Lecce": "2-1",
+          "Cosenza|Lupa Castelli Romani": "2-0",
+          "Ischia Isolaverde|Foggia": "1-1",
+          "Matera|Juve Stabia": "0-0",
+          "Melfi|Messina": "0-2",
+          "Monopoli|Fidelis Andria": "0-0"
+        }
+      },
+      {
+        "matchday": 11,
+        "report": "74/DIV",
+        "results": {
+          "AlbinoLeffe|Giana Erminio": "0-2",
+          "Ancona|Tuttocuoio": "1-1",
+          "Cittadella|Mantova": "0-0",
+          "Arezzo|Lucchese": "1-2",
+          "Cremonese|Padova": "1-1",
+          "Carrarese|Rimini": "3-0",
+          "Cuneo|Pro Piacenza": "0-2",
+          "L'Aquila|Teramo": "2-0",
+          "Feralpisalò|Lumezzane": "2-1",
+          "Pisa|Siena": "1-2",
+          "Pavia|Bassano": "1-1",
+          "Pontedera|Pistoiese": "0-0",
+          "Pordenone|Alessandria": "1-1",
+          "Prato|Maceratese": "0-0",
+          "Pro Patria|Reggiana": "0-0",
+          "Santarcangelo|Lupa Roma": "0-1",
+          "Südtirol|Renate": "0-0",
+          "Savona|SPAL": "0-3",
+          "Akragas|Casertana": "0-4",
+          "Benevento|Juve Stabia": "1-1",
+          "Fidelis Andria|Melfi": "0-0",
+          "Foggia|Monopoli": "0-2",
+          "Lecce|Cosenza": "1-0",
+          "Lupa Castelli Romani|Catanzaro": "0-1",
+          "Martina|Matera": "0-1",
+          "Messina|Catania": "0-0",
+          "Paganese|Ischia Isolaverde": "2-2"
+        }
+      },
+      {
+        "matchday": 12,
+        "report": "78/DIV",
+        "results": {
+          "Alessandria|Pavia": "2-1",
+          "Lucchese|Savona": "2-0",
+          "Bassano|Cittadella": "1-1",
+          "Lupa Roma|Carrarese": "1-1",
+          "Giana Erminio|Pro Patria": "0-0",
+          "Maceratese|L'Aquila": "1-1",
+          "Lumezzane|Südtirol": "1-2",
+          "Pistoiese|Ancona": "0-1",
+          "Mantova|Feralpisalò": "1-2",
+          "Prato|Pontedera": "3-1",
+          "Padova|Cuneo": "1-3",
+          "Rimini|Teramo": "2-1",
+          "Pro Piacenza|AlbinoLeffe": "0-0",
+          "Siena|Arezzo": "1-1",
+          "Reggiana|Pordenone": "1-4",
+          "SPAL|Pisa": "1-2",
+          "Renate|Cremonese": "0-1",
+          "Tuttocuoio|Santarcangelo": "1-0",
+          "Casertana|Lupa Castelli Romani": "3-1",
+          "Catania|Foggia": "0-0",
+          "Catanzaro|Messina": "1-0",
+          "Cosenza|Monopoli": "2-1",
+          "Ischia Isolaverde|Benevento": "0-0",
+          "Juve Stabia|Fidelis Andria": "1-1",
+          "Martina|Akragas": "3-0",
+          "Matera|Lecce": "0-0",
+          "Melfi|Paganese": "1-2"
+        }
+      },
+      {
+        "matchday": 15,
+        "report": "90/DIV",
+        "results": {
+          "AlbinoLeffe|Reggiana": "0-1",
+          "Ancona|Lupa Roma": "1-0",
+          "Alessandria|Südtirol": "2-1",
+          "Arezzo|SPAL": "3-3",
+          "Bassano|Renate": "2-0",
+          "Carrarese|Pontedera": "1-2",
+          "Cittadella|Feralpisalò": "0-2",
+          "L'Aquila|Rimini": "2-1",
+          "Cuneo|Pordenone": "0-1",
+          "Pisa|Maceratese": "1-1",
+          "Giana Erminio|Padova": "1-2",
+          "Santarcangelo|Prato": "0-0",
+          "Pavia|Lumezzane": "0-2",
+          "Savona|Siena": "0-3",
+          "Pro Patria|Cremonese": "1-0",
+          "Teramo|Pistoiese": "2-1",
+          "Pro Piacenza|Mantova": "0-0",
+          "Tuttocuoio|Lucchese": "0-2",
+          "Benevento|Martina": "2-1",
+          "Fidelis Andria|Casertana": "2-0",
+          "Foggia|Cosenza": "2-0",
+          "Ischia Isolaverde|Matera": "0-5",
+          "Lupa Castelli Romani|Juve Stabia": "1-2",
+          "Melfi|Catania": "3-3",
+          "Messina|Akragas": "1-1",
+          "Monopoli|Catanzaro": "1-1",
+          "Paganese|Lecce": "1-1"
+        }
+      },
+      {
+        "matchday": 16,
+        "report": "95/DIV",
+        "results": {
+          "Cremonese|Cittadella": "0-1",
+          "Lucchese|L'Aquila": "3-1",
+          "Feralpisalò|Giana Erminio": "0-2",
+          "Lupa Roma|Pisa": "1-1",
+          "Lumezzane|AlbinoLeffe": "2-0",
+          "Maceratese|Arezzo": "0-0",
+          "Mantova|Pro Patria": "1-1",
+          "Pistoiese|Savona": "1-0",
+          "Padova|Bassano": "1-1",
+          "Pontedera|Santarcangelo": "2-0",
+          "Pordenone|Pavia": "0-2",
+          "Prato|Carrarese": "2-4",
+          "Reggiana|Alessandria": "1-1",
+          "Rimini|Ancona": "2-2",
+          "Renate|Cuneo": "1-0",
+          "Siena|Tuttocuoio": "0-4",
+          "Südtirol|Pro Piacenza": "2-1",
+          "SPAL|Teramo": "2-0",
+          "Akragas|Melfi": "1-3",
+          "Catania|Paganese": "3-0",
+          "Catanzaro|Ischia Isolaverde": "3-0",
+          "Cosenza|Fidelis Andria": "1-0",
+          "Juve Stabia|Monopoli": "0-0",
+          "Lecce|Benevento": "2-1",
+          "Martina|Foggia": "0-2",
+          "Matera|Lupa Castelli Romani": "1-0"
+        }
+      },
+      {
+        "matchday": 16,
+        "report": "97/DIV",
+        "results": {
+          "Casertana|Messina": "4-1"
+        }
+      },
+      {
+        "matchday": 18,
+        "report": "109/DIV",
+        "results": {
+          "Cremonese|Bassano": "1-1",
+          "Arezzo|Santarcangelo": "3-1",
+          "Cuneo|Cittadella": "0-2",
+          "Carrarese|Siena": "3-0",
+          "Feralpisalò|Alessandria": "3-0",
+          "Lucchese|SPAL": "1-1",
+          "Lumezzane|Giana Erminio": "0-1",
+          "Maceratese|Lupa Roma": "0-0",
+          "Padova|Reggiana": "0-0",
+          "Pistoiese|L'Aquila": "3-1",
+          "Pordenone|Pro Piacenza": "1-0",
+          "Pontedera|Savona": "0-0",
+          "Pro Patria|Pavia": "0-0",
+          "Prato|Pisa": "0-1",
+          "Renate|Mantova": "1-1",
+          "Rimini|Tuttocuoio": "0-0",
+          "Südtirol|AlbinoLeffe": "2-2",
+          "Teramo|Ancona": "1-0",
+          "Akragas|Matera": "1-4",
+          "Casertana|Catanzaro": "2-2",
+          "Catania|Monopoli": "0-0",
+          "Fidelis Andria|Lecce": "0-0",
+          "Foggia|Paganese": "2-2",
+          "Juve Stabia|Melfi": "1-1",
+          "Lupa Castelli Romani|Ischia Isolaverde": "2-2",
+          "Messina|Benevento": "0-5"
+        }
+      },
+      {
+        "matchday": 18,
+        "report": "117/DIV",
+        "results": {
+          "Martina|Cosenza": "0-2"
+        }
+      },
+      {
+        "matchday": 19,
+        "report": "115/DIV",
+        "results": {
+          "AlbinoLeffe|Pordenone": "0-3",
+          "Ancona|Prato": "3-2",
+          "Alessandria|Cuneo": "1-0",
+          "L'Aquila|Arezzo": "1-1",
+          "Bassano|Feralpisalò": "1-2",
+          "Lupa Roma|Lucchese": "0-2",
+          "Cittadella|Pro Patria": "2-1",
+          "Pisa|Teramo": "1-2",
+          "Giana Erminio|Renate": "1-2",
+          "Siena|Pistoiese": "1-1",
+          "Mantova|Südtirol": "0-0",
+          "SPAL|Rimini": "1-0",
+          "Pavia|Cremonese": "0-0",
+          "Santarcangelo|Carrarese": "2-0",
+          "Pro Piacenza|Padova": "1-1",
+          "Savona|Maceratese": "4-2",
+          "Reggiana|Lumezzane": "2-0",
+          "Tuttocuoio|Pontedera": "0-2",
+          "Benevento|Lupa Castelli Romani": "1-0",
+          "Catanzaro|Foggia": "0-3",
+          "Cosenza|Catania": "1-1",
+          "Ischia Isolaverde|Messina": "0-0",
+          "Lecce|Juve Stabia": "2-0",
+          "Matera|Fidelis Andria": "0-0",
+          "Melfi|Casertana": "0-1",
+          "Monopoli|Akragas": "0-1",
+          "Paganese|Martina": "3-1"
+        }
+      },
+      {
+        "matchday": 20,
+        "report": "121/DIV",
+        "results": {
+          "AlbinoLeffe|Bassano": "0-0",
+          "Ancona|Pisa": "2-0",
+          "Cittadella|Renate": "4-2",
+          "Arezzo|Tuttocuoio": "4-0",
+          "Cremonese|Alessandria": "2-1",
+          "Carrarese|Savona": "0-1",
+          "Cuneo|Giana Erminio": "2-2",
+          "Lucchese|Maceratese": "1-2",
+          "Feralpisalò|Pro Patria": "2-0",
+          "Pistoiese|SPAL": "0-1",
+          "Lumezzane|Padova": "0-2",
+          "Pontedera|L'Aquila": "1-2",
+          "Pordenone|Mantova": "1-0",
+          "Prato|Siena": "0-1",
+          "Reggiana|Pro Piacenza": "4-0",
+          "Rimini|Lupa Roma": "1-1",
+          "Südtirol|Pavia": "1-1",
+          "Teramo|Santarcangelo": "1-1",
+          "Akragas|Cosenza": "1-0",
+          "Casertana|Lecce": "1-1",
+          "Catania|Matera": "2-1",
+          "Fidelis Andria|Paganese": "0-1",
+          "Foggia|Benevento": "1-1",
+          "Juve Stabia|Catanzaro": "1-1",
+          "Lupa Castelli Romani|Melfi": "0-0",
+          "Martina|Ischia Isolaverde": "3-3",
+          "Messina|Monopoli": "3-2"
+        }
+      },
+      {
+        "matchday": 21,
+        "report": "125/DIV",
+        "results": {
+          "Alessandria|Lumezzane": "1-1",
+          "L'Aquila|Ancona": "1-1",
+          "Bassano|Südtirol": "2-0",
+          "Lupa Roma|Prato": "1-2",
+          "Giana Erminio|Reggiana": "1-1",
+          "Maceratese|Rimini": "3-0",
+          "Mantova|Cremonese": "0-2",
+          "Pisa|Arezzo": "2-0",
+          "Padova|Feralpisalò": "2-0",
+          "Siena|Lucchese": "2-1",
+          "Pavia|Cuneo": "2-0",
+          "SPAL|Pontedera": "1-0",
+          "Pro Patria|AlbinoLeffe": "2-2",
+          "Santarcangelo|Pistoiese": "3-1",
+          "Pro Piacenza|Cittadella": "1-2",
+          "Savona|Teramo": "1-1",
+          "Renate|Pordenone": "0-2",
+          "Tuttocuoio|Carrarese": "0-1",
+          "Benevento|Fidelis Andria": "2-0",
+          "Catanzaro|Akragas": "0-1",
+          "Cosenza|Messina": "3-1",
+          "Ischia Isolaverde|Catania": "2-0",
+          "Lecce|Martina": "3-0",
+          "Matera|Casertana": "2-1",
+          "Melfi|Foggia": "0-1",
+          "Monopoli|Lupa Castelli Romani": "2-0",
+          "Paganese|Juve Stabia": "4-3"
+        }
+      },
+      {
+        "matchday": 22,
+        "report": "130/DIV",
+        "results": {
+          "AlbinoLeffe|Alessandria": "1-3",
+          "Ancona|Carrarese": "0-0",
+          "Cittadella|Pavia": "3-2",
+          "Arezzo|Savona": "1-0",
+          "Cuneo|Bassano": "2-2",
+          "L'Aquila|SPAL": "0-0",
+          "Feralpisalò|Cremonese": "4-2",
+          "Pisa|Santarcangelo": "2-1",
+          "Lumezzane|Renate": "1-3",
+          "Pistoiese|Lupa Roma": "2-1",
+          "Pordenone|Pro Patria": "3-0",
+          "Pontedera|Maceratese": "0-3",
+          "Pro Piacenza|Giana Erminio": "1-1",
+          "Prato|Lucchese": "0-0",
+          "Reggiana|Mantova": "1-1",
+          "Rimini|Siena": "2-0",
+          "Südtirol|Padova": "0-0",
+          "Teramo|Tuttocuoio": "2-0",
+          "Akragas|Ischia Isolaverde": "2-0",
+          "Benevento|Melfi": "3-0",
+          "Casertana|Juve Stabia": "1-1",
+          "Catania|Lecce": "0-0",
+          "Cosenza|Catanzaro": "1-1",
+          "Foggia|Matera": "2-2",
+          "Lupa Castelli Romani|Fidelis Andria": "0-3",
+          "Martina|Monopoli": "2-2",
+          "Messina|Paganese": "2-2"
+        }
+      },
+      {
+        "matchday": 23,
+        "report": "133/DIV",
+        "results": {
+          "Alessandria|Pro Piacenza": "1-1",
+          "Carrarese|Arezzo": "1-1",
+          "Bassano|Giana Erminio": "2-0",
+          "Lucchese|Pistoiese": "0-0",
+          "Cremonese|Pordenone": "0-2",
+          "Lupa Roma|Teramo": "1-0",
+          "Feralpisalò|Südtirol": "1-1",
+          "Maceratese|Ancona": "1-1",
+          "Mantova|Cuneo": "2-0",
+          "Rimini|Pontedera": "2-0",
+          "Padova|Cittadella": "0-1",
+          "Siena|Santarcangelo": "0-2",
+          "Pavia|AlbinoLeffe": "1-0",
+          "SPAL|Prato": "4-1",
+          "Pro Patria|Lumezzane": "1-2",
+          "Savona|L'Aquila": "1-2",
+          "Renate|Reggiana": "1-0",
+          "Tuttocuoio|Pisa": "1-2",
+          "Casertana|Cosenza": "0-1",
+          "Catanzaro|Catania": "0-0",
+          "Fidelis Andria|Akragas": "1-2",
+          "Juve Stabia|Martina": "6-0",
+          "Lecce|Foggia": "3-1",
+          "Matera|Messina": "1-1",
+          "Melfi|Ischia Isolaverde": "3-0",
+          "Monopoli|Benevento": "2-3",
+          "Paganese|Lupa Castelli Romani": "2-0"
+        }
+      },
+      {
+        "matchday": 24,
+        "report": "138/DIV",
+        "results": {
+          "AlbinoLeffe|Cremonese": "0-1",
+          "Ancona|Lucchese": "3-0",
+          "Alessandria|Bassano": "1-2",
+          "L'Aquila|Tuttocuoio": "0-0",
+          "Cuneo|Pro Patria": "2-1",
+          "Pisa|Carrarese": "1-0",
+          "Giana Erminio|Cittadella": "0-1",
+          "Pistoiese|Rimini": "1-0",
+          "Lumezzane|Mantova": "3-2",
+          "Pontedera|Lupa Roma": "0-0",
+          "Padova|Renate": "1-0",
+          "Prato|Arezzo": "0-2",
+          "Pro Piacenza|Pavia": "1-2",
+          "Siena|SPAL": "0-0",
+          "Reggiana|Feralpisalò": "3-0",
+          "Santarcangelo|Savona": "1-1",
+          "Südtirol|Pordenone": "1-3",
+          "Teramo|Maceratese": "1-1",
+          "Akragas|Paganese": "1-0",
+          "Benevento|Matera": "1-1",
+          "Catania|Casertana": "0-1",
+          "Cosenza|Juve Stabia": "2-1",
+          "Foggia|Lupa Castelli Romani": "4-1",
+          "Ischia Isolaverde|Lecce": "0-3",
+          "Martina|Catanzaro": "3-0",
+          "Melfi|Monopoli": "1-4",
+          "Messina|Fidelis Andria": "0-1"
+        }
+      },
+      {
+        "matchday": 25,
+        "report": "142/DIV",
+        "results": {
+          "Cittadella|AlbinoLeffe": "1-0",
+          "Arezzo|Pontedera": "0-1",
+          "Cremonese|Reggiana": "2-1",
+          "Carrarese|L'Aquila": "2-1",
+          "Feralpisalò|Pro Piacenza": "1-1",
+          "Lucchese|Santarcangelo": "1-1",
+          "Mantova|Padova": "1-3",
+          "Lupa Roma|SPAL": "1-5",
+          "Pavia|Giana Erminio": "2-0",
+          "Maceratese|Siena": "4-2",
+          "Pordenone|Lumezzane": "1-1",
+          "Prato|Teramo": "0-0",
+          "Pro Patria|Bassano": "0-1",
+          "Rimini|Pisa": "1-1",
+          "Renate|Alessandria": "0-4",
+          "Savona|Ancona": "1-2",
+          "Südtirol|Cuneo": "1-0",
+          "Tuttocuoio|Pistoiese": "0-0",
+          "Casertana|Ischia Isolaverde": "2-0",
+          "Catanzaro|Benevento": "1-1",
+          "Fidelis Andria|Foggia": "3-0",
+          "Juve Stabia|Akragas": "3-1",
+          "Lecce|Melfi": "1-1",
+          "Lupa Castelli Romani|Messina": "0-1",
+          "Martina|Catania": "1-0",
+          "Matera|Cosenza": "1-0",
+          "Paganese|Monopoli": "1-1"
+        }
+      },
+      {
+        "matchday": 26,
+        "report": "144/DIV",
+        "results": {
+          "AlbinoLeffe|Cuneo": "2-0",
+          "Ancona|Arezzo": "0-0",
+          "Alessandria|Cittadella": "1-2",
+          "Lucchese|Rimini": "2-0",
+          "Bassano|Pordenone": "1-0",
+          "Pisa|Savona": "2-0",
+          "Giana Erminio|Mantova": "0-0",
+          "Pistoiese|Prato": "2-2",
+          "Lumezzane|Cremonese": "2-1",
+          "Siena|Pontedera": "2-0",
+          "Padova|Pavia": "3-0",
+          "SPAL|Maceratese": "1-4",
+          "Pro Piacenza|Pro Patria": "1-1",
+          "Santarcangelo|L'Aquila": "2-0",
+          "Reggiana|Südtirol": "0-0",
+          "Teramo|Carrarese": "0-0",
+          "Renate|Feralpisalò": "1-0",
+          "Tuttocuoio|Lupa Roma": "1-1",
+          "Akragas|Lupa Castelli Romani": "3-0",
+          "Benevento|Casertana": "6-0",
+          "Catania|Juve Stabia": "1-1",
+          "Cosenza|Paganese": "0-0",
+          "Ischia Isolaverde|Fidelis Andria": "0-0",
+          "Matera|Catanzaro": "3-0",
+          "Melfi|Martina": "1-1",
+          "Messina|Foggia": "3-2",
+          "Monopoli|Lecce": "0-1"
+        }
+      },
+      {
+        "matchday": 27,
+        "report": "148/DIV",
+        "results": {
+          "Cittadella|Lumezzane": "1-0",
+          "Arezzo|Teramo": "0-0",
+          "Cremonese|Pro Piacenza": "1-0",
+          "Carrarese|SPAL": "1-2",
+          "Cuneo|Reggiana": "1-2",
+          "L'Aquila|Pisa": "0-0",
+          "Feralpisalò|AlbinoLeffe": "3-1",
+          "Lupa Roma|Siena": "3-0",
+          "Mantova|Bassano": "0-2",
+          "Maceratese|Pistoiese": "1-1",
+          "Pavia|Renate": "1-2",
+          "Pontedera|Lucchese": "3-1",
+          "Pordenone|Padova": "2-1",
+          "Prato|Rimini": "0-2",
+          "Pro Patria|Alessandria": "0-1",
+          "Santarcangelo|Ancona": "0-2",
+          "Südtirol|Giana Erminio": "0-1",
+          "Savona|Tuttocuoio": "1-2",
+          "Akragas|Catania": "3-2",
+          "Fidelis Andria|Monopoli": "0-0",
+          "Foggia|Ischia Isolaverde": "4-2",
+          "Juve Stabia|Matera": "1-1",
+          "Lupa Castelli Romani|Cosenza": "0-2",
+          "Martina|Casertana": "1-1",
+          "Messina|Melfi": "1-0",
+          "Paganese|Benevento": "0-1"
+        }
+      },
+      {
+        "matchday": 27,
+        "report": "149/DIV",
+        "results": {
+          "Lecce|Catanzaro": "4-0"
+        }
+      },
+      {
+        "matchday": 28,
+        "report": "153/DIV",
+        "results": {
+          "Alessandria|Pordenone": "1-0",
+          "Lucchese|Arezzo": "0-0",
+          "Bassano|Pavia": "1-4",
+          "Lupa Roma|Santarcangelo": "0-0",
+          "Giana Erminio|AlbinoLeffe": "0-0",
+          "Maceratese|Prato": "1-0",
+          "Lumezzane|Feralpisalò": "1-1",
+          "Pistoiese|Pontedera": "1-3",
+          "Mantova|Cittadella": "0-1",
+          "Rimini|Carrarese": "1-1",
+          "Padova|Cremonese": "2-1",
+          "Siena|Pisa": "0-0",
+          "Pro Piacenza|Cuneo": "1-1",
+          "SPAL|Savona": "4-0",
+          "Reggiana|Pro Patria": "1-0",
+          "Teramo|L'Aquila": "2-1",
+          "Renate|Südtirol": "0-0",
+          "Tuttocuoio|Ancona": "1-0",
+          "Casertana|Akragas": "4-0",
+          "Catania|Messina": "2-1",
+          "Catanzaro|Lupa Castelli Romani": "2-0",
+          "Cosenza|Lecce": "3-4",
+          "Ischia Isolaverde|Paganese": "0-2",
+          "Juve Stabia|Benevento": "0-1",
+          "Matera|Martina": "1-0",
+          "Melfi|Fidelis Andria": "0-1",
+          "Monopoli|Foggia": "1-3"
+        }
+      },
+      {
+        "matchday": 31,
+        "report": "162/DIV",
+        "results": {
+          "AlbinoLeffe|Padova": "2-4",
+          "Ancona|SPAL": "1-2",
+          "Alessandria|Mantova": "0-0",
+          "Arezzo|Pistoiese": "0-3",
+          "Bassano|Lumezzane": "1-0",
+          "Carrarese|Maceratese": "0-0",
+          "Cittadella|Pordenone": "3-1",
+          "L'Aquila|Siena": "1-2",
+          "Cuneo|Feralpisalò": "1-0",
+          "Pisa|Pontedera": "1-1",
+          "Giana Erminio|Cremonese": "2-1",
+          "Santarcangelo|Rimini": "0-1",
+          "Pavia|Reggiana": "2-0",
+          "Savona|Lupa Roma": "3-1",
+          "Pro Patria|Südtirol": "0-1",
+          "Teramo|Lucchese": "3-0",
+          "Pro Piacenza|Renate": "0-0",
+          "Tuttocuoio|Prato": "0-0",
+          "Benevento|Catania": "1-0",
+          "Fidelis Andria|Catanzaro": "0-0",
+          "Foggia|Akragas": "2-1",
+          "Ischia Isolaverde|Juve Stabia": "0-1",
+          "Lupa Castelli Romani|Martina": "2-1",
+          "Melfi|Cosenza": "1-1",
+          "Messina|Lecce": "1-1",
+          "Monopoli|Casertana": "1-2",
+          "Paganese|Matera": "4-0"
+        }
+      },
+      {
+        "matchday": 32,
+        "report": "163/DIV",
+        "results": {
+          "Cremonese|Pro Patria": "2-0",
+          "Lucchese|Tuttocuoio": "2-0",
+          "Feralpisalò|Cittadella": "1-2",
+          "Lupa Roma|Ancona": "1-0",
+          "Lumezzane|Pavia": "3-2",
+          "Maceratese|Pisa": "0-0",
+          "Mantova|Pro Piacenza": "1-0",
+          "Pistoiese|Teramo": "2-1",
+          "Padova|Giana Erminio": "0-2",
+          "Pontedera|Carrarese": "1-3",
+          "Pordenone|Cuneo": "2-1",
+          "Prato|Santarcangelo": "3-3",
+          "Reggiana|AlbinoLeffe": "2-1",
+          "Rimini|L'Aquila": "0-0",
+          "Renate|Bassano": "1-0",
+          "Siena|Savona": "0-0",
+          "Südtirol|Alessandria": "1-1",
+          "SPAL|Arezzo": "1-1",
+          "Akragas|Messina": "3-3",
+          "Casertana|Fidelis Andria": "1-0",
+          "Catania|Melfi": "1-0",
+          "Catanzaro|Monopoli": "1-2",
+          "Cosenza|Foggia": "1-0",
+          "Juve Stabia|Lupa Castelli Romani": "4-2",
+          "Lecce|Paganese": "1-0",
+          "Martina|Benevento": "0-1",
+          "Matera|Ischia Isolaverde": "4-1"
+        }
+      },
+      {
+        "matchday": 33,
+        "report": "165/DIV",
+        "results": {
+          "AlbinoLeffe|Lumezzane": "1-2",
+          "Ancona|Rimini": "0-4",
+          "Alessandria|Reggiana": "0-1",
+          "Arezzo|Maceratese": "1-0",
+          "Bassano|Padova": "2-1",
+          "Carrarese|Prato": "1-2",
+          "Cittadella|Cremonese": "3-3",
+          "L'Aquila|Lucchese": "1-2",
+          "Cuneo|Renate": "0-0",
+          "Pisa|Lupa Roma": "1-0",
+          "Giana Erminio|Feralpisalò": "1-1",
+          "Santarcangelo|Pontedera": "2-1",
+          "Pavia|Pordenone": "0-1",
+          "Savona|Pistoiese": "1-0",
+          "Pro Patria|Mantova": "0-3",
+          "Teramo|SPAL": "0-2",
+          "Pro Piacenza|Südtirol": "2-0",
+          "Tuttocuoio|Siena": "3-0",
+          "Benevento|Lecce": "3-0",
+          "Fidelis Andria|Cosenza": "3-3",
+          "Foggia|Martina": "4-0",
+          "Ischia Isolaverde|Catanzaro": "0-1",
+          "Lupa Castelli Romani|Matera": "2-2",
+          "Melfi|Akragas": "2-2",
+          "Messina|Casertana": "1-1",
+          "Monopoli|Juve Stabia": "4-0",
+          "Paganese|Catania": "0-0"
+        }
+      }
+    ],
+    "remainingReports": [
+      {
+        "matchday": 14,
+        "report": "85/DIV",
+        "results": {
+          "Cremonese|Giana Erminio": "1-1",
+          "Lucchese|Teramo": "3-1",
+          "Feralpisalò|Cuneo": "0-1",
+          "Lupa Roma|Savona": "2-1",
+          "Lumezzane|Bassano": "2-3",
+          "Maceratese|Carrarese": "4-1",
+          "Pistoiese|Arezzo": "1-1",
+          "Padova|AlbinoLeffe": "3-0",
+          "Pordenone|Cittadella": "1-3",
+          "Prato|Tuttocuoio": "1-0",
+          "Reggiana|Pavia": "0-0",
+          "Rimini|Santarcangelo": "0-1",
+          "Renate|Pro Piacenza": "0-2",
+          "Siena|L'Aquila": "3-1",
+          "Südtirol|Pro Patria": "2-1",
+          "SPAL|Ancona": "1-1",
+          "Akragas|Foggia": "0-1",
+          "Casertana|Monopoli": "2-1",
+          "Catania|Benevento": "1-3",
+          "Catanzaro|Fidelis Andria": "0-0",
+          "Cosenza|Melfi": "1-0",
+          "Juve Stabia|Ischia Isolaverde": "5-5",
+          "Lecce|Messina": "2-0",
+          "Martina|Lupa Castelli Romani": "3-0",
+          "Matera|Paganese": "2-1"
+        }
+      },
+      {
+        "matchday": 14,
+        "report": "86/DIV",
+        "results": {
+          "Mantova|Alessandria": "0-4",
+          "Pontedera|Pisa": "0-1"
+        }
+      },
+      {
+        "matchday": 29,
+        "report": "156/DIV",
+        "results": {
+          "AlbinoLeffe|Pro Piacenza": "0-4",
+          "Ancona|Pistoiese": "2-1",
+          "Cittadella|Bassano": "0-2",
+          "Arezzo|Siena": "0-1",
+          "Cremonese|Renate": "2-0",
+          "Carrarese|Lupa Roma": "3-0",
+          "Cuneo|Padova": "1-1",
+          "L'Aquila|Maceratese": "1-1",
+          "Feralpisalò|Mantova": "1-0",
+          "Pisa|SPAL": "2-1",
+          "Pavia|Alessandria": "0-2",
+          "Pontedera|Prato": "2-0",
+          "Pordenone|Reggiana": "1-0",
+          "Santarcangelo|Tuttocuoio": "4-1",
+          "Pro Patria|Giana Erminio": "0-2",
+          "Savona|Lucchese": "0-0",
+          "Südtirol|Lumezzane": "1-1",
+          "Teramo|Rimini": "1-1",
+          "Akragas|Martina": "1-1",
+          "Benevento|Ischia Isolaverde": "3-2",
+          "Fidelis Andria|Juve Stabia": "0-0",
+          "Foggia|Catania": "3-0",
+          "Lecce|Matera": "1-2",
+          "Lupa Castelli Romani|Casertana": "1-2",
+          "Messina|Catanzaro": "1-1",
+          "Monopoli|Cosenza": "2-3",
+          "Paganese|Melfi": "0-0"
+        }
+      },
+      {
+        "matchday": 30,
+        "report": "160/DIV",
+        "results": {
+          "Bassano|Pro Piacenza": "1-3",
+          "Lucchese|Pisa": "1-1",
+          "Cremonese|Südtirol": "2-1",
+          "Lupa Roma|Arezzo": "3-2",
+          "Giana Erminio|Alessandria": "0-3",
+          "Maceratese|Tuttocuoio": "2-1",
+          "Lumezzane|Cuneo": "1-0",
+          "Pistoiese|Carrarese": "1-1",
+          "Mantova|Pavia": "1-0",
+          "Pontedera|Ancona": "0-0",
+          "Padova|Pro Patria": "3-1",
+          "Prato|L'Aquila": "3-2",
+          "Pordenone|Feralpisalò": "3-2",
+          "Rimini|Savona": "0-1",
+          "Reggiana|Cittadella": "2-2",
+          "Siena|Teramo": "3-3",
+          "Renate|AlbinoLeffe": "2-0",
+          "SPAL|Santarcangelo": "3-1",
+          "Casertana|Foggia": "1-2",
+          "Catania|Lupa Castelli Romani": "1-0",
+          "Catanzaro|Paganese": "1-0",
+          "Cosenza|Benevento": "1-1",
+          "Ischia Isolaverde|Monopoli": "1-2",
+          "Juve Stabia|Messina": "2-1",
+          "Lecce|Akragas": "0-0",
+          "Martina|Fidelis Andria": "0-3",
+          "Matera|Melfi": "2-3"
+        }
+      }
+    ]
+  }
+}

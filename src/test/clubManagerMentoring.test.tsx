@@ -21,6 +21,26 @@ function family() {
   return { c, kid, senior, start };
 }
 
+it('uses the recorded restart for new careers and preserves the original threshold in a legacy plan', () => {
+  const { kid, senior, start } = family();
+  const change = { off: 'Other', offId: 'other', on: kid.name, onId: kid.id, minute: 46 };
+  for (const timed of [false, true]) {
+    const c = start();
+    if (timed) c.competitionMinutes = 1;
+    recordMentoringMatch(c, 1, 'First', { startXi: [senior.id, 'other'], subs: [change] });
+    recordMentoringMatch(c, 2, 'Second', { startXi: [senior.id, kid.id],
+      h2Injuries: [{ name: senior.name, id: senior.id, minute: 75, weeks: 1 }] });
+    recordMentoringMatch(c, 3, 'Third', { startXi: [senior.id], subs: [{ ...change, offId: senior.id }] });
+    expect(saveCareer(c)).toBe(true);
+    const restored = loadCareer()!;
+    recordMentoringMatch(restored, 4, 'Fourth', { startXi: [kid.id] });
+    const plan = restored.academy!.mentoring!;
+    expect(plan.matches.map(row => row.minutes)).toEqual([timed ? 45 : 44, 75, 0, 0]);
+    expect(plan.gain).toBe(timed ? 1 : 0);
+    expect(restored.squad.find(p => p.id === kid.id)?.rating).toBe(timed ? 63 : 62);
+  }
+});
+
 it('records real overlapping stints, settles the exact boundary once, and restores the report', () => {
   const { kid, senior, start } = family();
   const c = start(), id = kid.id, old = kid.rating;

@@ -129,12 +129,13 @@ reads above. No value changed.
   1. baseballhall.org (above), rule 3(B): "Player must have played in each of ten (10) major
      league championship seasons".
   2. baseball-reference.com (above): "players who played in MLB for at least 10 seasons".
-  Not modelled, and the departure is deliberate: the brief fixes induction to the engine's own
-  verdict (mlbLegacyOf(c).hof), so a career under ten seasons that the engine calls a Hall of
-  Famer still goes in, and one outside the Hall can still sit on the ballot. No card prints
-  this rule, so nothing printed is contradicted. Modelling it means a balance round on the
-  engine's verdict, not this one. Size of the gap: `scripts/simCareerHall.mjs mlb` prints it,
-  and on 2026-10-03 it was 0 of 2000 careers under ten seasons with games either inducted or
+  The retirement card counts distinct seasons with an appearance. For modern classes with
+  fewer than ten, it explains the service requirement in place of an eligibility date.
+  A career with an incomplete record gets no personal eligibility claim.
+  Induction still follows the game's original verdict (mlbLegacyOf(c).hof). If a short
+  career receives a ballot, the card explains it is simulated and keeps that result.
+  `scripts/simCareerHall.mjs mlb` measures the difference. On 2026-10-03 it found
+  0 of 2000 careers under ten seasons with games either inducted or
   on the ballot, in each of six seeds (a quarter of the careers retiring at the first talk).
 - First class, the last season plus six (`firstClassOffset` 6). verified, read 2026-10-03.
   Calendar years: last season Y, five calendar years away, first election Y+6.

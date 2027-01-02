@@ -32,6 +32,7 @@ await build({
     export { pushHeadlines } from '@/lib/careerSocial';
     export { summerOn, newSummerSalt, startSummer } from '@/lib/usCareerSummer';
     export { talkDeckFilter } from '@/lib/usCareerRetirementFlow';
+    export { settleUsCareerChampion } from '@/lib/usCareerChampion';
   `, resolveDir: ROOT, sourcefile: 'career993-expected.ts', loader: 'ts' },
   outfile: bundle, bundle: true, platform: 'node', format: 'cjs', logLevel: 'silent', alias: { '@': path.join(ROOT, 'src') },
 });
@@ -149,10 +150,20 @@ try {
     };
     let expected;
     const expectSave = async () => assert.deepEqual(JSON.parse(await readSave(page, sport.saveKey)), expected, 'Whole save differs from the expected transition');
+    // The draft screen mounts before its split presentation module. A
+    // reload at that point cancels real JS requests. Wait for the mounted
+    // component to receive the module on both sides of this transition.
+    const draftReady = () => page.locator('[data-prospect-phase="draft"][data-prospect-night-ready="true"]').waitFor();
+    // The document can finish loading while Suspense is still showing the
+    // route loader. Start the control checks only after the game has mounted.
+    const routeMounted = () => page.waitForFunction(() => !!document.querySelector('[data-playable-route]'));
     const reload = async phase => {
+      if (phase === 'draft') await draftReady();
       const bytes = await readSave(page, sport.saveKey);
       await page.reload({ waitUntil: 'domcontentloaded' });
+      await routeMounted();
       await page.locator(`[data-prospect-phase="${phase}"]`).waitFor();
+      if (phase === 'draft') await draftReady();
       await page.evaluate(() => document.fonts.ready);
       assert.equal(await readSave(page, sport.saveKey), bytes, `Reload wrote the ${phase} save`);
       await expectSave();
@@ -162,8 +173,9 @@ try {
       }
     };
     try {
-      await page.goto(`${BASE}${result.route}`, { waitUntil: 'domcontentloaded' });
-      const begin = page.getByRole('button', { name: 'Play your road to the draft', exact: true });
+      await page.goto(`${BASE}${result.route}`, { waitUntil: 'load' });
+      await routeMounted();
+      const begin = page.locator('[data-career-prospect-entry]').getByRole('button', { name: 'Play your road to the draft', exact: true });
       await begin.waitFor(); await page.evaluate(() => document.fonts.ready);
       await page.getByRole('textbox', { name: 'Your player name', exact: true }).fill('Native Prospect');
       await activate(begin, touch);
@@ -191,7 +203,41 @@ try {
         const state = expected.prospect.state;
         if (state.phase === 'season') {
           expected.prospect = { ...expected.prospect, state: M.preDraftPlaySeason(desc, state) };
-          await activate(page.getByRole('button', { name: state.seasonsDone === 0 ? 'Play your first season' : 'Play the next season', exact: true }), touch);
+          const playSeason = page.getByRole('button', { name: state.seasonsDone === 0 ? 'Play your first season' : 'Play the next season', exact: true });
+          if (touch && sport.slug === 'nfl' && state.seasonsDone === 0) {
+            // Exercise the same real input position in the healthy run and
+            // the control. If Play starts in the middle of the screen the
+            // choice can already fit even when its reveal hook is disabled.
+            // Never scroll after playing or while inspecting the new choice.
+            await frames(page);
+            // The season's reveal hook starts a smooth scroll on its second
+            // frame. A driver scroll during that animation can be overwritten
+            // by the last compositor update. Let the real card settle first.
+            result.seasonRest = await playSeason.evaluate(async el => {
+              await document.fonts.ready;
+              const start = performance.now();
+              let stable = 0, previous = '';
+              while (performance.now() - start < 5000) {
+                await new Promise(requestAnimationFrame);
+                const { top, bottom } = el.getBoundingClientRect();
+                const position = [scrollY, innerHeight, top, bottom].join(',');
+                stable = previous === position ? stable + 1 : 1;
+                if (stable >= 4 && el.isConnected) return { scrollY, top, bottom, stable };
+                previous = position;
+              }
+              throw new Error('The first season did not settle before positioning Play');
+            });
+            // Position against the viewport, not the card's scroll margin.
+            // This is the last driver scroll before measuring the reveal.
+            await playSeason.evaluate(el => window.scrollBy({
+              top: el.getBoundingClientRect().bottom - window.innerHeight, behavior: 'instant',
+            }));
+            await frames(page);
+            const gap = await playSeason.evaluate(el => innerHeight - el.getBoundingClientRect().bottom);
+            result.playStartGap = gap;
+            assert(Math.abs(gap) <= 2, 'Play starts fully visible at the lower viewport edge');
+          }
+          await activate(playSeason, touch);
         } else {
           const choice = M.preDraftChoicePool(desc).find(c => c.id === state.pendingChoice);
           const option = page.getByTestId('pre-draft-choice').getByRole('button').first();
@@ -240,20 +286,28 @@ try {
       assert((await archive.innerText()).includes(`rated ${outcome.ratingAfter}`), 'The archive lost the earned entry rating');
       await inspect('scout-archive');
       assert.equal(await readSave(page, sport.saveKey), before, 'Viewing the scout archive changed the career save');
-      await page.reload({ waitUntil: 'domcontentloaded' }); await play.waitFor();
+      await page.reload({ waitUntil: 'load' }); await routeMounted(); await play.waitFor();
       assert.equal(await readSave(page, sport.saveKey), before, 'Pro-career reload changed its save');
       const firstYear = expected.c.year, entryRating = expected.c.ovr;
       const advanced = structuredClone(expected.c);
       sport.campBattle(advanced, expected.teamQuality, () => .4);
-      const { line } = sport.simSeason(advanced, expected.teamQuality, () => .4);
-      sport.progress(advanced, () => .4);
+      // The four production routes turn on in-season ratings. Predict the
+      // complete result before pressing Play, including the keyed champion.
+      const { line } = sport.simSeason(advanced, expected.teamQuality, () => .4, true);
+      assert(line.seasonRating, 'First season has a rating history');
+      M.settleUsCareerChampion(sport, advanced, line);
+      sport.progress(advanced, () => .4, line.seasonRating);
       advanced.headlines = M.pushHeadlines(advanced.headlines, sport.headlinesFor(advanced, line));
       assert(!sport.shouldRetire(advanced), 'Fresh native prospect unexpectedly retired');
       /* Round 1038 and 1039: the offseason is the board's startSummer (on the one card knob exactly the old
          sport.drawEvent), with the retirement talk's deck filter the board passes. */
       M.startSummer(advanced, sport, () => .4, M.talkDeckFilter(advanced, sport.hall));
       expected = { ...expected, c: advanced, phase: 'event' };
-      await activate(play, touch); await expectSave(); await inspect('first-pro-season');
+      await activate(play, touch);
+      // The NBA route verifies its camp revision asynchronously. Wait for
+      // the played season to appear before reading the entire saved frame.
+      await page.locator('[data-season-reveal]').waitFor();
+      await expectSave(); await inspect('first-pro-season');
       assert.equal(expected.c.seasons.length, 1); assert.equal(expected.c.seasons[0].year, firstYear);
       assert.equal(expected.c.seasons[0].ovr, entryRating); assert.equal(expected.c.year, firstYear + 1);
       assert.deepEqual(expected.c.prospect.draft, outcome, 'Playing a pro season changed the scout archive');

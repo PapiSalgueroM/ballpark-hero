@@ -34,6 +34,7 @@
  *             goal kind alone and penalties by review appear.
  * A green run under a negative control would mean the hook no longer reads the switch or the list.
  */
+import { setImmediate as yieldTurn } from 'node:timers/promises';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, act } from '@testing-library/react';
 
@@ -98,7 +99,8 @@ async function booted() {
   await act(async () => { vi.advanceTimersByTime(10); });
   expect(api.phase).toBe('clubSelect');
   act(() => api.chooseClub(CLUB));
-  act(() => api.confirmClub());
+  // Fix the opening schedule too. The searches below already seed each match.
+  act(() => seeded(4100, () => api.confirmClub()));
   expect(api.phase).toBe('hub');
   return r;
 }
@@ -124,6 +126,9 @@ describe('Club Manager: VAR as this release ships it', () => {
   });
 });
 
+// The search can outlast Vitest's worker acknowledgement deadline on a busy
+// runner. Yield between batches, outside seeded() and React actions. This uses
+// the Node event loop and leaves the game's fake clock and match order alone.
 describe.runIf(RULE === 'dark')('Club Manager: VAR with the switch off (the dark rule)', () => {
   it('a live kick off through the hook asks for no review', async () => {
     const r = await booted();
@@ -155,6 +160,7 @@ describe.runIf(RULE === 'dark')('Club Manager: VAR with the switch off (the dark
          in if asked. A match no seed reviews (a competition without reviews) is played on its plain seed. */
       let seed = 5200 + guard * 500, found = false;
       for (let k = 0; k < 120 && !found; k++) {
+        if (k % 8 === 0) await yieldTurn();
         const reviewed = seeded(seed + k, () => playNextEntry(clone(before), { skipHalftime: true, varReviews: true }));
         if (reviewed.kind === 'match' && reviewRows(reviewed.report) > 0) { seed += k; found = true; }
       }
@@ -184,6 +190,7 @@ describe.runIf(RULE === 'dark')('Club Manager: VAR with the switch off (the dark
        game that plays goals only from one that asks for nothing). */
     let seed = 6300, expected: any = null;
     for (; seed < 6600; seed++) {
+      await yieldTurn();
       expected = seeded(seed, () => simToWeek(clone(before), target));
       const reviewed = seeded(seed, () => simToWeek(clone(before), target, { varReviews: ['goal'] }));
       if (JSON.stringify(reviewed.state.resultLog) !== JSON.stringify(expected.state.resultLog)) break;
@@ -221,6 +228,7 @@ describe.runIf(RULE === 'lit')('Club Manager: VAR lit, goals only (the lit rule)
       const before = clone(api.career);
       let seed = 15200 + guard * 500, found = false;
       for (let k = 0; k < 400 && !found; k++) {
+        if (k % 8 === 0) await yieldTurn();
         const all = seeded(seed + k, () => playNextEntry(clone(before), { skipHalftime: true, varReviews: true }));
         if (all.kind === 'match' && rows(all.report, PEN) > 0) { seed += k; found = true; }
       }
@@ -239,6 +247,33 @@ describe.runIf(RULE === 'lit')('Club Manager: VAR lit, goals only (the lit rule)
     expect(played, 'too few matches were played to say anything').toBeGreaterThanOrEqual(8);
     expect(chosen, 'too few matches a penalty by review would show in, so the case proves nothing').toBeGreaterThanOrEqual(4);
     console.info(`clubManagerVarLive, lit: Quick Sim, ${played} matches, ${chosen} chosen where every kind staged shows a penalty by review, ${goalRows} goal review rows`);
+    // The eight penalty probes can legitimately have zero goal reviews. Also
+    // play a reviewed goal so a switch stuck off cannot pass Quick Sim.
+    let witnessed = false;
+    for (let guard = 0; guard < 12 && !witnessed; guard++) {
+      const before = clone(api.career);
+      const seed = 40200 + guard * 250;
+      for (let k = 0; k < 200; k++) {
+        if (k % 8 === 0) await yieldTurn();
+        const goal = seeded(seed + k, () => playNextEntry(clone(before), { skipHalftime: true, varReviews: ['goal'] }));
+        if (goal.kind !== 'match') break;
+        if (!rows(goal.report, GOAL)) continue;
+        const plain = seeded(seed + k, () => playNextEntry(clone(before), { skipHalftime: true }));
+        expect(rows(plain.report, GOAL)).toBe(0);
+        act(() => seeded(seed + k, () => api.quickPlay()));
+        expect(api.phase).toBe('matchResult');
+        expect(rows(api.report, GOAL), 'Quick Sim left out the goal review').toBeGreaterThan(0);
+        expect(clone(api.report)).toEqual(clone(goal.report));
+        console.info('Quick Sim confirmed a goal review on seed', seed + k);
+        witnessed = true;
+        break;
+      }
+      if (!witnessed) {
+        act(() => seeded(seed, () => api.quickPlay()));
+        act(() => api.continueFromReport?.());
+      }
+    }
+    expect(witnessed, 'no scheduled match supplied a goal review').toBe(true);
     r.unmount();
   }, 280000);
 
@@ -248,6 +283,7 @@ describe.runIf(RULE === 'lit')('Club Manager: VAR lit, goals only (the lit rule)
     const target = before.week + 6;
     let seed = 26300, goal: any = null;
     for (; seed < 27300; seed++) {
+      await yieldTurn();
       goal = seeded(seed, () => simToWeek(clone(before), target, { varReviews: ['goal'] }));
       const plain = seeded(seed, () => simToWeek(clone(before), target));
       const all = seeded(seed, () => simToWeek(clone(before), target, { varReviews: true }));

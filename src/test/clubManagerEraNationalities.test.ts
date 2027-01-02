@@ -103,6 +103,76 @@ describe('Club Manager: a past season brings its own nationalities', () => {
     console.log(`  2005: ${lone.era2005.name} is ${lone.era2005.nationality}, ${bars.size} call up bars; 2010: ${lone.era2010.name} waits`);
   }, LOAD_MS);
 
+  it('resolves 2010 defenders by club and birth year and reproduces the four peer estimates', async () => {
+    await cm.ensureEraRosters('era2010');
+    const { ERA2010_ROSTERS: raw } = await import('@/data/clubManagerEra2010');
+    const now: typeof raw = eras.eraRosters('era2010', 201009);
+    function median(xs: number[]) {
+      xs.sort((a, b) => a - b);
+      const i = Math.floor(xs.length / 2);
+      return xs.length % 2 ? xs[i] : (xs[i - 1] + xs[i]) / 2;
+    }
+    const value = (c: string) => raw[c].reduce((s, p) => s + p.v, 0);
+    const mid = (c: string) => median(raw[c].map(p => p.v));
+    for (const [club, countries] of Object.entries({
+      'Hércules': ['France', 'Spain', 'Spain'], Lecce: ['Brazil', 'Italy'],
+    })) {
+      const clubs: string[] = cm.ERA_LEAGUES.era2010.find(l => l.clubs.includes(club)).clubs;
+      const lower = [...clubs].sort((a, b) => value(a) - value(b)).slice(0, 10);
+      const centre = now[club].filter(p => p.p === 'CB');
+      const country = (p: typeof centre[number]) => 'nation' in p ? p.nation : null;
+      expect(centre.map(country).sort()).toEqual(countries);
+      for (const p of centre) {
+        if (p.n === 'Sergio Rodri') {
+          expect([p.a, country(p), p.v]).toEqual([25, 'Spain', 1.6]);
+          continue;
+        }
+        const ratios = lower.flatMap(c => raw[c].filter(d => d.p === 'CB' && Math.abs(d.a - p.a) <= 2)
+          .map(d => d.v / mid(c)));
+        expect(ratios.length).toBeGreaterThanOrEqual(6);
+        expect(p.v).toBe(Math.round(median(ratios) * mid(club) * 10) / 10);
+      }
+    }
+  }, LOAD_MS);
+
+  it('reproduces 2005 estimates without pricing a player from a future season', async () => {
+    await cm.ensureEraRosters('era2005');
+    const { ERA2005_ROSTERS: raw } = await import('@/data/clubManagerEra2005');
+    const { estimatedDefenders } = await import('@/data/clubManagerHistoricalSquads');
+    const now = eras.eraRosters('era2005', 200509);
+    const median = (values: number[]) => {
+      values.sort((a, b) => a - b);
+      const i = Math.floor(values.length / 2);
+      return values.length % 2 ? values[i] : (values[i - 1] + values[i]) / 2;
+    };
+    const value = (c: string) => raw[c].reduce((s, p) => s + p.v, 0);
+    const mid = (c: string) => median(raw[c].map(p => p.v));
+    const total = (world: typeof raw) => Object.values(world).flat().length;
+    expect(total(now)).toBe(total(raw) + 9);
+    expect(estimatedDefenders('era2005', 'Wigan Athletic')).toBe('');
+    expect(now['Wigan Athletic'].find(p => p.n === 'Stéphane Henchoz')).toMatchObject({ nation: 'Switzerland', a: 30, v: 3 });
+    expect(now.Cagliari.find(p => p.n === 'Michele Canini')).toMatchObject({ nation: 'Italy', a: 19, v: 0.3 });
+    for (const [club, name, nation, age] of [
+      ['Osasuna', 'Carlos Cuéllar', 'Spain', 23], ['Osasuna', 'Miguel Flaño', 'Spain', 20],
+      ['Livorno', 'Alessandro Grandoni', 'Italy', 27], ['Livorno', 'Jorge Vargas', 'Chile', 28],
+      ['Cagliari', 'Francesco Bega', 'Italy', 30], ['Duisburg', 'Uwe Möhrle', 'Germany', 25],
+      ['Duisburg', 'Marino Biliškov', 'Croatia', 28],
+    ] as const) {
+      const player = now[club].find(p => p.n === name);
+      expect(player).toMatchObject({ nation, p: 'CB', a: age });
+      expect(estimatedDefenders('era2005', club)).toContain(name);
+      const league: string[] = cm.ERA_LEAGUES.era2005.find(l => l.clubs.includes(club)).clubs;
+      const clubs = [...league].sort((a, b) => value(a) - value(b)).slice(0, league.length / 2);
+      let peers: number[] = [];
+      for (let gap = 2; gap <= 7 && peers.length < 6; gap++) {
+        peers = clubs.flatMap(c => raw[c].filter(d => d.p === 'CB' && Math.abs(d.a - age) <= gap)
+          .map(d => d.v / mid(c)));
+      }
+      expect(peers.length).toBeGreaterThanOrEqual(6);
+      expect(player.v).toBe(Math.round(median(peers) * mid(club) * 10) / 10);
+    }
+  }, LOAD_MS);
+
   it('a world with no file cannot be loaded or sealed, and an unknown id reads today', async () => {
     await expect(nat.loadNationalityWorld('era1990')).rejects.toThrow(/era1990/);
     expect(() => nat.registerNationalityWorld('now', {})).toThrow();

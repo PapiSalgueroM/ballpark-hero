@@ -251,6 +251,9 @@ console.log('3) the generated block equals the engine and both the modern and hi
   for (const s of shapes) {
     const real = periodFor(s.era.startYear);
     if (s.era.id === 'now') {
+      // Keep a direct spectator check even when participant and watched
+      // draws share the modern format. A stale guide is a separate fault.
+      if (s.watched !== 'l36') fail(`${s.era.label}: the watched competition is ${s.watched}, expected the 36-club league phase`);
       if (!s.matchesReal || s.firstKo !== 'PO' || s.watched !== 'l36' || s.legs !== 2 || s.awayGoals) {
         fail(`the new modern draw does not match the ${real.title} structure`);
       }

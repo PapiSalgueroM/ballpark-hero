@@ -22,6 +22,28 @@ export type GamePhase = 'playing' | 'won';
 export const ROWS = 6;
 export const COLS = 7;
 
+// Keep the original attribute strings as validator and cache keys. The
+// validator accepts a peak at exactly €100M as well as peaks above it.
+const peakValue = 'Market Value Has Exceeded €100M';
+const transferFee = 'Cost €50M+ Transfer Fee';
+
+export function footballClueLabel(attribute: string): string {
+  return attribute === peakValue ? 'Peak market value €100M+' : attribute;
+}
+
+export function footballPriceHint(column: string, row: string): string | null {
+  if ([column, row].includes(peakValue) && [column, row].includes(transferFee)) {
+    return 'Both must apply. Look for a €100 million market estimate and a separate transfer fee of at least €50 million.';
+  }
+  if (column === peakValue || row === peakValue) {
+    return 'The highest recorded market estimate must reach €100 million. A transfer fee alone does not qualify.';
+  }
+  if (column === transferFee || row === transferFee) {
+    return 'A club must have paid at least €50 million for the player. A market estimate alone does not qualify.';
+  }
+  return null;
+}
+
 export const FOOTBALL_CONNECT4_BOARDS: FootballConnect4Board[] = [
   {
     id: 'classic-1',

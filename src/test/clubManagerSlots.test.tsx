@@ -6,9 +6,11 @@
  * (Round 567's pagehide write reads careerRef, which the swap empties first).
  * scripts/simClubManagerSlots.mjs plays whole careers through the swap.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { render, act, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { ManagerSaveFilesButton } from '@/components/club-manager/ClubManagerFrame';
+import { clubManagerDownload } from '@/lib/clubManagerPortable';
 import { SAVE_KEY, leanCareer, startCareer } from '@/lib/clubManager';
 import { parkedKey, readSlots, activeSlot, SLOTS_INDEX_KEY } from '@/lib/clubManagerSlots';
 import { clubManagerRequestedSlot, type ClubManagerSlotRequest } from '@/lib/clubManagerSaveKeys';
@@ -20,7 +22,10 @@ vi.mock('@/lib/completions', () => ({
   recordStreakDay: vi.fn(),
 }));
 
-const { useClubManager } = await import('@/hooks/useClubManager');
+const [{ useClubManager }, { default: ManagerSlotsScreen }] = await Promise.all([
+  import('@/hooks/useClubManager'),
+  import('@/components/club-manager/ManagerSlotsScreen'),
+]);
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 let api: any = null;
@@ -33,6 +38,23 @@ const clubAt = (key: string): string | null => {
   return raw ? JSON.parse(raw).clubName : null;
 };
 
+// Import and Home both read these files. Keep the source career for the
+// import comparison. Only serialized bytes are ever handed to the hooks.
+let original: ReturnType<typeof leanCareer>;
+const bytes = new Map<string, string>();
+beforeAll(() => {
+  original = leanCareer(startCareer('Everton'));
+  bytes.set('Everton', JSON.stringify(original));
+  for (const club of ['Lincoln City', 'Millwall']) {
+    bytes.set(club, JSON.stringify(leanCareer(startCareer(club))));
+  }
+});
+function hold(club: string) {
+  const saved = bytes.get(club);
+  if (!saved) throw new Error('Unknown manager fixture ' + club);
+  return saved;
+}
+
 beforeEach(() => { localStorage.clear(); api = null; });
 
 async function start(club: string) {
@@ -44,52 +66,74 @@ async function start(club: string) {
 }
 
 describe('Club Manager: three manager slots', () => {
-  it('two managers survive leaving the page, and either one opens', async () => {
-    const first = render(<Harness />);
-    await start('Everton');
-    act(() => api.showSlots());
-    expect(api.phase).toBe('resume');
-    expect(api.slots.map((v: any) => v.summary?.clubName ?? null)).toEqual(['Everton', null, null]);
+  describe('starting a second manager', () => {
+    let first: ReturnType<typeof render>;
 
-    act(() => api.newInSlot(2));
-    expect(api.phase).toBe('clubSelect');
-    expect(clubAt(parkedKey(1))).toBe('Everton');
-    await start('Lincoln City');
-    expect(clubAt(SAVE_KEY)).toBe('Lincoln City');
+    // Both scenarios start on the same slots screen. Use the real hook for
+    // each setup so they share neither storage nor a running manager.
+    beforeEach(async () => {
+      first = render(<Harness />);
+      await start('Everton');
+      act(() => api.showSlots());
+    });
 
-    /* Leave the page and come back. */
-    first.unmount();
-    expect(readSlots().map(v => v.summary?.clubName ?? null)).toEqual(['Everton', 'Lincoln City', null]);
-    const again = render(<Harness />);
-    await waitFor(() => expect(api.phase).toBe('resume'));
-    expect(api.slots.map((v: any) => v.summary?.clubName ?? null)).toEqual(['Everton', 'Lincoln City', null]);
-    expect(api.slots[1].active).toBe(true);
+    it('two managers survive leaving the page, and either one opens', async () => {
+      expect(api.phase).toBe('resume');
+      expect(api.slots.map((v: any) => v.summary?.clubName ?? null)).toEqual(['Everton', null, null]);
 
-    /* A parked career opens on its hub, through the boot. */
-    act(() => api.openSlot(1));
-    await waitFor(() => expect(api.phase).toBe('hub'));
-    expect(api.career.clubName).toBe('Everton');
-    expect(activeSlot()).toBe(1);
-    expect(clubAt(parkedKey(2))).toBe('Lincoln City');
-    again.unmount();
+      act(() => api.newInSlot(2));
+      expect(api.phase).toBe('clubSelect');
+      expect(clubAt(parkedKey(1))).toBe('Everton');
+      await start('Lincoln City');
+      expect(clubAt(SAVE_KEY)).toBe('Lincoln City');
+
+      /* Leave the page and come back. */
+      first.unmount();
+      expect(readSlots().map(v => v.summary?.clubName ?? null)).toEqual(['Everton', 'Lincoln City', null]);
+      const again = render(<Harness />);
+      await waitFor(() => expect(api.phase).toBe('resume'));
+      expect(api.slots.map((v: any) => v.summary?.clubName ?? null)).toEqual(['Everton', 'Lincoln City', null]);
+      expect(api.slots[1].active).toBe(true);
+
+      /* A parked career opens on its hub, through the boot. */
+      act(() => api.openSlot(1));
+      await waitFor(() => expect(api.phase).toBe('hub'));
+      expect(api.career.clubName).toBe('Everton');
+      expect(activeSlot()).toBe(1);
+      expect(clubAt(parkedKey(2))).toBe('Lincoln City');
+      again.unmount();
+    });
+
+    it('leaving in the middle of a swap never writes the outgoing career back', async () => {
+      act(() => api.newInSlot(2));
+      await start('Lincoln City');
+      act(() => api.showSlots());
+      /* Continue on slot 1, and the page goes before anything else renders. */
+      act(() => { api.openSlot(1); first.unmount(); });
+      expect(clubAt(SAVE_KEY)).toBe('Everton');
+      expect(clubAt(parkedKey(2))).toBe('Lincoln City');
+      expect(activeSlot()).toBe(1);
+    });
+
+    it('delete takes one career and leaves the other', async () => {
+      act(() => api.newInSlot(3));
+      await start('Lincoln City');
+      act(() => api.showSlots());
+      act(() => api.removeSlot(1));
+      expect(api.slots.map((v: any) => v.summary?.clubName ?? null)).toEqual([null, null, 'Lincoln City']);
+      expect(api.phase).toBe('resume');
+      /* New manager never starts over a career. */
+      act(() => api.newInSlot(3));
+      expect(api.phase).toBe('resume');
+      expect(clubAt(SAVE_KEY)).toBe('Lincoln City');
+      act(() => api.removeSlot(3));
+      expect(api.phase).toBe('clubSelect');
+      expect(localStorage.getItem(SAVE_KEY)).toBeNull();
+      first.unmount();
+    });
   });
 
-  it('leaving in the middle of a swap never writes the outgoing career back', async () => {
-    const r = render(<Harness />);
-    await start('Everton');
-    act(() => api.showSlots());
-    act(() => api.newInSlot(2));
-    await start('Lincoln City');
-    act(() => api.showSlots());
-    /* Continue on slot 1, and the page goes before anything else renders. */
-    act(() => { api.openSlot(1); r.unmount(); });
-    expect(clubAt(SAVE_KEY)).toBe('Everton');
-    expect(clubAt(parkedKey(2))).toBe('Lincoln City');
-    expect(activeSlot()).toBe(1);
-  });
-
-  it('the screen asks before it deletes, and every tile says what it holds', async () => {
-    const { default: ManagerSlotsScreen } = await import('@/components/club-manager/ManagerSlotsScreen');
+  it('the screen asks before it deletes, and every tile says what it holds', () => {
     const onDelete = vi.fn(), onContinue = vi.fn(), onNew = vi.fn();
     const summary = { managerName: null, clubName: 'Everton', season: 4, worldSeason: '2029-30', trophies: 2, eraId: 'now', eraLabel: '2026-27', historic: false, sacked: false };
     const slots = [
@@ -103,32 +147,29 @@ describe('Club Manager: three manager slots', () => {
     expect(tile(1).textContent).toContain('2 trophies');
     expect(tile(2).textContent).toContain('Empty slot');
     expect(tile(3).textContent).toContain('could not be read');
-    act(() => { r.getByRole('button', { name: 'Delete' }).click(); });
+    act(() => { within(tile(1)).getByRole('button', { name: 'Delete' }).click(); });
     expect(onDelete).not.toHaveBeenCalled();
     expect(tile(1).textContent).toContain('for good');
-    act(() => { r.getByRole('button', { name: 'Keep' }).click(); });
+    act(() => { within(tile(1)).getByRole('button', { name: 'Keep' }).click(); });
     expect(onDelete).not.toHaveBeenCalled();
-    act(() => { r.getByRole('button', { name: 'Delete' }).click(); });
-    act(() => { r.getAllByRole('button', { name: 'Delete' })[0].click(); });
+    act(() => { within(tile(1)).getByRole('button', { name: 'Delete' }).click(); });
+    act(() => { within(tile(1)).getByRole('button', { name: 'Delete' }).click(); });
     expect(onDelete).toHaveBeenCalledWith(1);
-    act(() => { r.getByRole('button', { name: 'New manager' }).click(); });
+    act(() => { within(tile(2)).getByRole('button', { name: 'New manager' }).click(); });
     expect(onNew).toHaveBeenCalledWith(2);
     /* Review: clearing an unreadable save asks first too. */
     onNew.mockClear();
-    act(() => { r.getByRole('button', { name: 'Clear it, new manager' }).click(); });
+    act(() => { within(tile(3)).getByRole('button', { name: 'Clear it, new manager' }).click(); });
     expect(onNew).not.toHaveBeenCalled();
     /* Round 1323: the bytes go to a backup first, so the confirm says a copy is kept. */
     expect(tile(3).textContent).toContain('offers to put it back');
-    act(() => { r.getByRole('button', { name: 'Clear it' }).click(); });
+    act(() => { within(tile(3)).getByRole('button', { name: 'Clear it' }).click(); });
     expect(onNew).toHaveBeenCalledWith(3);
     r.unmount();
   });
 
   it('imports a career from the save files dialog into the chosen empty slot', async () => {
-    const { ManagerSaveFilesButton } = await import('@/components/club-manager/ClubManagerFrame');
-    const { clubManagerDownload } = await import('@/lib/clubManagerPortable');
-    const original = leanCareer(startCareer('Everton'));
-    const peer = JSON.stringify(leanCareer(startCareer('Lincoln City')));
+    const peer = hold('Lincoln City');
     localStorage.setItem(parkedKey(3), peer);
     const download = clubManagerDownload(JSON.stringify(original));
     expect(download).not.toBeNull();
@@ -150,26 +191,6 @@ describe('Club Manager: three manager slots', () => {
     fireEvent.click(dialog.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(opener).toHaveFocus());
   });
-
-  it('delete takes one career and leaves the other', async () => {
-    const r = render(<Harness />);
-    await start('Everton');
-    act(() => api.showSlots());
-    act(() => api.newInSlot(3));
-    await start('Lincoln City');
-    act(() => api.showSlots());
-    act(() => api.removeSlot(1));
-    expect(api.slots.map((v: any) => v.summary?.clubName ?? null)).toEqual([null, null, 'Lincoln City']);
-    expect(api.phase).toBe('resume');
-    /* New manager never starts over a career. */
-    act(() => api.newInSlot(3));
-    expect(api.phase).toBe('resume');
-    expect(clubAt(SAVE_KEY)).toBe('Lincoln City');
-    act(() => api.removeSlot(3));
-    expect(api.phase).toBe('clubSelect');
-    expect(localStorage.getItem(SAVE_KEY)).toBeNull();
-    r.unmount();
-  });
 });
 
 /* Round 928 review: two tabs on one store. Tab A holds Everton (slot 1);
@@ -182,38 +203,61 @@ function TabA() { tabA = useClubManager(); return null; }
 function TabB() { tabB = useClubManager(); return null; }
 const names = () => readSlots().map(v => v.summary?.clubName ?? null);
 
-async function twoCareersOnSlotOne(beforeB?: () => void) {
-  const a = render(<TabA />);
-  await waitFor(() => expect(tabA.phase).toBe('clubSelect'));
-  act(() => tabA.chooseClub('Everton'));
-  act(() => tabA.confirmClub());
-  act(() => tabA.showSlots());
-  act(() => tabA.newInSlot(2));
-  act(() => tabA.chooseClub('Lincoln City'));
-  act(() => tabA.confirmClub());
-  act(() => tabA.showSlots());
-  act(() => tabA.openSlot(1));
-  await waitFor(() => expect(tabA.phase).toBe('hub'));
-  expect(tabA.career.clubName).toBe('Everton');
-  expect(activeSlot()).toBe(1);
-  expect(names()).toEqual(['Everton', 'Lincoln City', null]);
-  beforeB?.();
-  const b = render(<TabB />);
-  await waitFor(() => expect(tabB.phase).toBe('resume'));
-  act(() => tabB.openSlot(2));
-  await waitFor(() => expect(tabB.phase).toBe('hub'));
-  expect(tabB.career.clubName).toBe('Lincoln City');
-  expect(activeSlot()).toBe(2);
-  expect(clubAt(SAVE_KEY)).toBe('Lincoln City');
-  expect(clubAt(parkedKey(1))).toBe('Everton');
-  return { a, b };
-}
-
 describe('Club Manager slots: two tabs on one device', () => {
-  beforeEach(() => { tabA = null; tabB = null; });
+  let first: ReturnType<typeof render>;
+  let startingStore: [string, string][];
+
+  // Create both careers through the real picker once. Each scenario restores
+  // only the storage bytes, then mounts two new hooks on its own store.
+  beforeAll(async () => {
+    localStorage.clear();
+    const setup = render(<TabA />);
+    try {
+      await waitFor(() => expect(tabA.phase).toBe('clubSelect'));
+      act(() => tabA.chooseClub('Everton'));
+      act(() => tabA.confirmClub());
+      act(() => tabA.showSlots());
+      act(() => tabA.newInSlot(2));
+      act(() => tabA.chooseClub('Lincoln City'));
+      act(() => tabA.confirmClub());
+      act(() => tabA.showSlots());
+      expect(tabA.phase).toBe('resume');
+    } finally {
+      setup.unmount();
+    }
+    expect(activeSlot()).toBe(2);
+    expect(names()).toEqual(['Everton', 'Lincoln City', null]);
+    startingStore = Object.keys(localStorage).map(key => [key, localStorage.getItem(key)!]);
+  });
+
+  beforeEach(async () => {
+    tabA = null;
+    tabB = null;
+    for (const [key, value] of startingStore) localStorage.setItem(key, value);
+    first = render(<TabA />);
+    await waitFor(() => expect(tabA.phase).toBe('resume'));
+    act(() => tabA.openSlot(1));
+    await waitFor(() => expect(tabA.phase).toBe('hub'));
+    expect(tabA.career.clubName).toBe('Everton');
+    expect(activeSlot()).toBe(1);
+    expect(names()).toEqual(['Everton', 'Lincoln City', null]);
+  });
+
+  async function switchInTabB(beforeB?: () => void) {
+    beforeB?.();
+    const b = render(<TabB />);
+    await waitFor(() => expect(tabB.phase).toBe('resume'));
+    act(() => tabB.openSlot(2));
+    await waitFor(() => expect(tabB.phase).toBe('hub'));
+    expect(tabB.career.clubName).toBe('Lincoln City');
+    expect(activeSlot()).toBe(2);
+    expect(clubAt(SAVE_KEY)).toBe('Lincoln City');
+    expect(clubAt(parkedKey(1))).toBe('Everton');
+    return { a: first, b };
+  }
 
   it('closing the old tab after a switch in another never wipes the career switched in', async () => {
-    const { a, b } = await twoCareersOnSlotOne();
+    const { a, b } = await switchInTabB();
     b.unmount();
     a.unmount();
     expect(clubAt(SAVE_KEY)).toBe('Lincoln City');
@@ -221,7 +265,7 @@ describe('Club Manager slots: two tabs on one device', () => {
   });
 
   it('a change in the old tab writes nothing over the other career and goes back to the managers', async () => {
-    const { a, b } = await twoCareersOnSlotOne();
+    const { a, b } = await switchInTabB();
     act(() => tabA.setMentality('attacking'));
     await waitFor(() => expect(tabA.phase).toBe('resume'));
     expect(tabA.slotNote).toContain('another tab');
@@ -241,7 +285,7 @@ describe('Club Manager slots: two tabs on one device', () => {
      SAVE_KEY. A match left on screen in the old tab put Everton over Lincoln. */
   it('the old tab live clock writes nothing over the career switched in', async () => {
     let m0 = 0;
-    const { a, b } = await twoCareersOnSlotOne(() => {
+    const { a, b } = await switchInTabB(() => {
       let guard = 0;
       while (tabA.phase !== 'halftime' && guard++ < 20) act(() => tabA.play());
       expect(tabA.career.live).toBeTruthy();
@@ -256,7 +300,7 @@ describe('Club Manager slots: two tabs on one device', () => {
   }, 60000);
 
   it('Managers tapped on the old tab hub writes nothing over the other career', async () => {
-    const { a, b } = await twoCareersOnSlotOne();
+    const { a, b } = await switchInTabB();
     b.unmount();
     act(() => tabA.showSlots());
     expect(tabA.phase).toBe('resume');
@@ -267,7 +311,7 @@ describe('Club Manager slots: two tabs on one device', () => {
   });
 
   it('a new manager from the old tab managers screen parks the other career where it belongs', async () => {
-    const { a, b } = await twoCareersOnSlotOne(() => {
+    const { a, b } = await switchInTabB(() => {
       act(() => tabA.showSlots());
       expect(tabA.phase).toBe('resume');
     });
@@ -280,7 +324,7 @@ describe('Club Manager slots: two tabs on one device', () => {
   });
 
   it('the old tab managers screen follows the other tab, and a stale New manager says why it did nothing', async () => {
-    const { a, b } = await twoCareersOnSlotOne(() => { act(() => tabA.showSlots()); });
+    const { a, b } = await switchInTabB(() => { act(() => tabA.showSlots()); });
     b.unmount();
     act(() => { window.dispatchEvent(new StorageEvent('storage', { key: SAVE_KEY })); });
     expect(tabA.slots.map((v: any) => v.active)).toEqual([false, true, false]);
@@ -296,13 +340,17 @@ describe('Club Manager slots: two tabs on one device', () => {
 });
 
 describe('Club Manager slots: Retire and Start New Career keep the career', () => {
-  it('parks the career and starts the new one in an empty slot, and with every slot full deletes nothing', async () => {
-    const r = render(<Harness />);
+  let r: ReturnType<typeof render>;
+  beforeEach(async () => {
+    r = render(<Harness />);
     await start('Everton');
     act(() => api.startNew());
     expect(api.phase).toBe('clubSelect');
     expect(clubAt(parkedKey(1))).toBe('Everton');
     await start('Lincoln City');
+  });
+
+  it('parks the career and starts the new one in an empty slot, and with every slot full deletes nothing', async () => {
     act(() => api.startNew());
     await start('Millwall');
     expect(names()).toEqual(['Everton', 'Lincoln City', 'Millwall']);
@@ -347,7 +395,12 @@ describe('Club Manager slots: a parked era career', () => {
 describe('Club Manager slots from the Home Continue row', () => {
   const storageBytes = () => Object.fromEntries(Object.keys(localStorage).sort().map(key => [key, localStorage.getItem(key)]));
   const cards = () => savedGames(localStorage, true).filter(({ game }) => game.path === '/club-manager');
-  const hold = (club: string) => JSON.stringify(leanCareer(startCareer(club)));
+  beforeAll(async () => {
+    const eras = await import('@/lib/clubManagerEras');
+    await eras.ensureEraRosters('era2020');
+    bytes.set('Liverpool 2020', JSON.stringify(leanCareer(startCareer('Liverpool', 'era2020'))));
+    delete eras.HISTORIC_ROSTERS.era2020;
+  });
 
   it('lists active slot 2 and parked slots in order, reading without writes', () => {
     localStorage.setItem(SLOTS_INDEX_KEY, '{"v":1,"active":2}');
@@ -422,7 +475,7 @@ describe('Club Manager slots from the Home Continue row', () => {
   it('returns a stale active-resume link to the chooser if the index changes while loading', async () => {
     const eras = await import('@/lib/clubManagerEras');
     await eras.ensureEraRosters('era2020');
-    localStorage.setItem(SAVE_KEY, JSON.stringify(leanCareer(startCareer('Liverpool', 'era2020'))));
+    localStorage.setItem(SAVE_KEY, hold('Liverpool 2020'));
     localStorage.setItem(SLOTS_INDEX_KEY, '{"active":2}');
     localStorage.setItem(parkedKey(1), hold('Everton'));
     delete eras.HISTORIC_ROSTERS.era2020;
@@ -481,7 +534,7 @@ describe('Club Manager slots from the Home Continue row', () => {
     const eras = await import('@/lib/clubManagerEras');
     await eras.ensureEraRosters('era2020');
     localStorage.setItem(SAVE_KEY, hold('Everton'));
-    localStorage.setItem(parkedKey(2), JSON.stringify(leanCareer(startCareer('Liverpool', 'era2020'))));
+    localStorage.setItem(parkedKey(2), hold('Liverpool 2020'));
     delete eras.HISTORIC_ROSTERS.era2020;
     const load = vi.spyOn(eras, 'ensureEraRosters').mockRejectedValueOnce(new Error('Era unavailable'));
     const before = storageBytes();

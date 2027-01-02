@@ -49,7 +49,7 @@ jobs:
       - name: Type check and build
         id: build
         run: |
-          node_modules/.bin/tsc --noEmit -p tsconfig.app.json 2>&1 | tee home-launch-artifacts/types.log
+          node --max-old-space-size=6144 node_modules/typescript/bin/tsc --noEmit -p tsconfig.app.json 2>&1 | tee home-launch-artifacts/types.log
           npm run build 2>&1 | tee home-launch-artifacts/build.log
       - name: Home behavior and existing rejection controls
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}

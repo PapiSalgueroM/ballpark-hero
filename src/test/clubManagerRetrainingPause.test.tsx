@@ -5,22 +5,23 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CareerState, CMPlayer } from '@/lib/clubManager';
 import type { Position } from '@/types/game';
+import * as E from '@/lib/clubManager';
+import * as fence from '@/lib/saveFence';
+import { TrainingScreen } from '@/components/club-manager/TrainingScreen';
 
-type Engine = typeof import('@/lib/clubManager');
 type Course = { to: Position; weeksLeft: number; weeksTotal: number; paused?: unknown };
 type Start = (career: CareerState, id: string, to: Position, paused?: boolean) => CareerState | null;
 const copy = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
-let E: Engine, tape: number[], next: () => number;
+let tape: number[], next: () => number;
 function stream(initial: number) {
   let seed = initial;
   return () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
 }
-beforeEach(async () => {
+beforeEach(() => {
   tape = []; next = stream(5320001);
   vi.spyOn(Math, 'random').mockImplementation(() => { const value = next(); tape.push(value); return value; });
   vi.spyOn(Date, 'now').mockReturnValue(1793800800000);
   Element.prototype.scrollIntoView = vi.fn();
-  E = await import('@/lib/clubManager');
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); localStorage.clear(); sessionStorage.clear(); });
 function raw(name: string, observations: unknown) {
@@ -115,8 +116,8 @@ describe('Club Manager retraining pause', () => {
     expect(c, 'CM_RETRAIN_RESUME').toStrictEqual(before);
   });
 
-  it('offers native Pause and Resume controls while keeping Stop as complete cancellation', async () => {
-    const { c, id } = fixture(), { TrainingScreen } = await import('@/components/club-manager/TrainingScreen');
+  it('offers native Pause and Resume controls while keeping Stop as complete cancellation', () => {
+    const { c, id } = fixture();
     const name = player(c, id).name, calls: { id: string; to: Position; paused?: boolean }[] = [],
       stops: string[] = [], states: CareerState[] = [], before = JSON.stringify(c), saved = localStorage.getItem(E.SAVE_KEY), at = tape.length;
     function Harness() {
@@ -186,7 +187,7 @@ describe('Club Manager retraining pause', () => {
     }
   });
 
-  it('preserves legacy starts unpaused ticks full tapes real reloads and the existing Stop result', async () => {
+  it('preserves legacy starts unpaused ticks full tapes real reloads and the existing Stop result', () => {
     const { c, id } = fixture(), legacy = copy(c); course(legacy, id)!.weeksLeft = 2;
     const explicitFalse = copy(legacy); Object.assign(player(explicitFalse, id).retraining!, { paused: false });
     const a = step(legacy, 5320105), b = step(explicitFalse, 5320105);
@@ -194,7 +195,7 @@ describe('Club Manager retraining pause', () => {
     const beforeStart = JSON.stringify(blank), startAt = tape.length, started = E.startRetraining(blank, id, 'ST');
     const startDraws = tape.length - startAt;
     const stopped = E.stopRetraining(c, id), stoppedExpected = structuredClone(c); delete player(stoppedExpected, id).retraining;
-    const fence = await import('@/lib/saveFence'), { TrainingScreen } = await import('@/components/club-manager/TrainingScreen');
+
     const scalarCourses = ['future', 42].map((value, index) => {
       const input = copy(c); (player(input, id) as unknown as { retraining: unknown }).retraining = value;
       localStorage.clear(); fence.saveFence.adopt(E.SAVE_KEY);

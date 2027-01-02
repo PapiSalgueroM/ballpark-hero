@@ -66,6 +66,37 @@ describe('Club Manager shirt numbers', () => {
     expect(assignShirtNumber(before, before.squad[0].id, 22, before.squad[1].id)).toBeNull();
   });
 
+  it('keeps a shirt reserved for a player away on loan out of the automatic matchday numbers', () => {
+    const before = career();
+    const player = before.squad.find(p => p.position !== 'GK' && (p.contractYears ?? 0) > 1 && p.age < 24)!;
+    const loaned = loanOutPlayer(withNumber(before, player, 1), player.id, 'Brentford')!;
+    expect(saveCareer(loaned)).toBe(true);
+    const reopened = loadCareer()!;
+    const live = playNextEntry(reopened).state.live!;
+    const numbers = squadNumbers(reopened, live);
+    expect(numbers.size).toBe(reopened.squad.length);
+    expect([...numbers.values()]).not.toContain(1);
+    expect(new Set(numbers.values()).size).toBe(numbers.size);
+    const returned = recallLoanedPlayer(reopened, player.id)!;
+    expect(squadNumbers(returned, playNextEntry(returned).state.live!).get(player.id)).toBe(1);
+  });
+
+  it('refuses an ambiguous swap on damaged records while allowing a unique player to clear a duplicate number', () => {
+    const base = career();
+    const [a, b, c] = base.squad;
+    const damaged = { ...base, squad: base.squad.map(p => p === a || p === b ? { ...p, shirtNumber: 9 }
+      : p === c ? { ...p, shirtNumber: 8 } : p) };
+    const original = JSON.stringify(damaged);
+    expect(assignShirtNumber(damaged, c.id, 9, a.id)).toBeNull();
+    expect(assignShirtNumber(damaged, a.id, 8, c.id)).toBeNull();
+    expect(assignShirtNumber({ ...base, squad: [...base.squad, { ...a }] }, a.id, 19)).toBeNull();
+    expect(assignShirtNumber({ ...base, squad: [...base.squad, { ...b, shirtNumber: 77 }] }, a.id, 77, b.id)).toBeNull();
+    expect(JSON.stringify(damaged)).toBe(original);
+    const cleared = assignShirtNumber(damaged, a.id, null)!;
+    expect(cleared.squad.filter(p => p.shirtNumber === 9).map(p => p.id)).toEqual([b.id]);
+    expect(withNumber(cleared, c, 9, b.id).squad.find(p => p.id === b.id)?.shirtNumber).toBe(8);
+  });
+
   it('reserves a number during a loan, frees it after release and keeps it across a season at the same club', () => {
     const before = career();
     const player = before.squad.find(p => p.position !== 'GK' && (p.contractYears ?? 0) > 1 && p.age < 24)!;

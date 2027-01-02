@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
+import { bottomInset, GAP, topInset } from '@/hooks/useRevealScroll';
 import { ChevronLeft, Briefcase } from 'lucide-react';
 import { CLUB_IDENTITIES, MANAGER_BACKGROUNDS, validateManagerName, defaultManagerLook, managerHomelandFor } from '@/lib/clubManager';
 import type { ManagerSpec, ManagerBackground, ClubIdentity, ManagerLook } from '@/lib/clubManager';
@@ -28,6 +29,7 @@ import type { DifficultyLevel } from '@/lib/managerDifficulty';
  */
 
 interface ManagerFormProps {
+  foundingMarket?: boolean;
   clubName: string;
   /** The nation the picker came through, preselected as the homeland. */
   defaultNation: string;
@@ -37,7 +39,7 @@ interface ManagerFormProps {
   onConfirm: (spec: ManagerSpec | null, entry?: MidSeasonEntry, setup?: CareerSetup) => void;
 }
 
-export function ManagerForm({ clubName, defaultNation, onBack, onConfirm }: ManagerFormProps) {
+export function ManagerForm({ clubName, defaultNation, onBack, onConfirm, foundingMarket }: ManagerFormProps) {
   /* Round 549: null is the summer window, which is how this game has always
      started and stays the default. */
   const [entry, setEntry] = useState<MidSeasonEntry | null>(null);
@@ -48,20 +50,55 @@ export function ManagerForm({ clubName, defaultNation, onBack, onConfirm }: Mana
   /* Round 965: his face, on a fixed starting look (no roll in an initialiser,
      the house rule); the Roll one button is the random path. */
   const [look, setLook] = useState<ManagerLook>(defaultManagerLook);
-  const [triedSubmit, setTriedSubmit] = useState(false);
+  const [failedAttempts, setFailedAttempts] = useState(0);
+  const nameField = useRef<HTMLDivElement>(null);
+  const nameInput = useRef<HTMLInputElement>(null);
   /* Round 1342: No sacking, off unless he switches it on. */
   const [noSack, setNoSack] = useState(false);
   /* Round 1501: how hard, Medium ('normal') unless he picks another. Round 1512: changeable later in Options. */
   const [level, setLevel] = useState<DifficultyLevel>('normal');
 
   const nameError = useMemo(() => validateManagerName(name), [name]);
+  const showNameError = failedAttempts > 0 && !!nameError;
+  // The team list can leave a deep scroll position. Only the mounted
+  // form knows the space needed for both the name and the start button.
+  // Keep as much of the picker heading as fits above them, without
+  // focusing the input or bringing up the on-screen keyboard.
+  useLayoutEffect(() => {
+    const field = nameField.current;
+    if (!field) return;
+    const rect = field.getBoundingClientRect();
+    if (!rect.height) return;
+    const top = topInset() + GAP;
+    const bottom = window.innerHeight - bottomInset() - GAP;
+    if (rect.top >= top && rect.bottom <= bottom) return;
+    const picker = field.closest('[data-cm-picker]');
+    const heading = picker ? Math.max(0, rect.top - picker.getBoundingClientRect().top) : 0;
+    const room = Math.max(0, bottom - top - rect.height);
+    const prior = field.style.scrollMarginTop;
+    field.style.scrollMarginTop = `${top + Math.min(heading, room)}px`;
+    field.scrollIntoView?.({ block: 'start', inline: 'nearest', behavior: 'instant' });
+    field.style.scrollMarginTop = prior;
+  }, []);
+
+  // The error is over a screen away from the submit button. Wait for the
+  // message to be in the layout before moving focus. Repeat on a second
+  // failed submission, never on every keystroke.
+  useLayoutEffect(() => {
+    if (!failedAttempts) return;
+    nameField.current?.scrollIntoView?.({ block: 'center', inline: 'nearest', behavior: 'instant' });
+    nameInput.current?.focus({ preventScroll: true });
+  }, [failedAttempts]);
   const setup: CareerSetup | undefined = noSack || level !== 'normal'
     ? { ...(noSack ? { noSack: true } : {}), ...(level !== 'normal' ? { level } : {}) }
     : undefined;
 
+  const skip = () => onConfirm(null, entry ?? undefined, setup);
   const create = () => {
-    setTriedSubmit(true);
-    if (nameError) return;
+    if (nameError) {
+      setFailedAttempts(n => n + 1);
+      return;
+    }
     onConfirm({ name: name.trim(), nationality, background, style, appearance: look }, entry ?? undefined, setup);
   };
 
@@ -77,22 +114,39 @@ export function ManagerForm({ clubName, defaultNation, onBack, onConfirm }: Mana
       <div className="rounded-xl border border-border bg-card p-4 space-y-4">
         <div>
           <h2 className="text-lg font-bold font-display text-foreground">Who is in the dugout?</h2>
-          <p className="text-[11px] text-muted-foreground">
-            Name your manager, give him a face, or skip it and just manage. His background starts him with one skill point in its own tree; his style sets your day one shape. Skip now and you can still name him later from the Manager panel.
+          <p className="mt-1 text-sm text-muted-foreground">
+            {foundingMarket ? 'Pick a manager or skip straight to the market. Your budget stays the same on every difficulty.'
+              : 'Jump in now or scroll down to set your look, tactics and difficulty. You can add a name later.'}
           </p>
         </div>
 
-        <div>
-          <label htmlFor="manager-name" className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Manager name</label>
+        <div ref={nameField}>
+          <label htmlFor="manager-name" className="text-xs font-bold text-foreground">Manager name</label>
           <input
             id="manager-name"
+            ref={nameInput}
             value={name}
             onChange={e => setName(e.target.value)}
+            onKeyDown={event => {
+              if (!failedAttempts || event.key !== 'Enter' || event.nativeEvent.isComposing || event.keyCode === 229 || event.repeat) return;
+              event.preventDefault();
+              create();
+            }}
+            aria-invalid={showNameError || undefined}
+            aria-describedby={showNameError ? 'manager-name-error' : undefined}
             placeholder="e.g. Sam Calloway"
             maxLength={24}
-            className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/60 focus:border-primary"
+            className="mt-1 min-h-11 w-full rounded-lg border border-border bg-background px-3 py-2 text-base text-foreground placeholder:text-muted-foreground/60 focus:border-primary aria-[invalid=true]:border-red-400"
           />
-          {triedSubmit && nameError && <p className="text-[10px] text-red-400 mt-1">{nameError}</p>}
+          {showNameError && <p id="manager-name-error" role="alert" className="mt-1 text-sm font-medium text-red-400">{nameError}</p>}
+          <button
+            type="button"
+            onClick={name.trim() ? create : skip}
+            className="mt-2 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-primary px-4 text-sm font-bold text-primary-foreground hover:opacity-90"
+          >
+            <Briefcase aria-hidden="true" className="h-4 w-4" />
+            {foundingMarket ? 'Build your squad' : name.trim() ? 'Start career' : 'Play without a name'}
+          </button>
         </div>
 
         <div>
@@ -110,6 +164,7 @@ export function ManagerForm({ clubName, defaultNation, onBack, onConfirm }: Mana
 
         <div>
           <span id="manager-background-label" className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Background</span>
+          <p className="text-xs text-muted-foreground">Your background gives you a skill point. Your style sets your first tactics.</p>
           <div role="group" aria-labelledby="manager-background-label" className="grid grid-cols-2 gap-1.5 mt-1.5">
             {(Object.keys(MANAGER_BACKGROUNDS) as ManagerBackground[]).map(k => {
               const b = MANAGER_BACKGROUNDS[k];
@@ -170,7 +225,7 @@ export function ManagerForm({ clubName, defaultNation, onBack, onConfirm }: Mana
             so. So the note now rests on what is true in every league and every
             era (the results are simulated) and says nothing about the order.
             scripts/simCmRealFixtures.mjs group takeover holds the code side. */}
-        <div className="bg-card border border-border rounded-2xl p-3 md:p-4 space-y-2">
+        {!foundingMarket && <div className="bg-card border border-border rounded-2xl p-3 md:p-4 space-y-2">
           <div className="text-xs font-bold text-foreground">🗓️ When do you take over</div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
             {([null, 'autumn', 'newYear', 'runIn'] as const).map(key => {
@@ -201,7 +256,7 @@ export function ManagerForm({ clubName, defaultNation, onBack, onConfirm }: Mana
               result up to here is played out by the game, so nobody's real results can be replayed here.
             </p>
           )}
-        </div>
+        </div>}
 
         {/* Round 1342: career options. One switch for now, No sacking, off by
             default. The line under it never changes with the switch, so the
@@ -259,18 +314,26 @@ export function ManagerForm({ clubName, defaultNation, onBack, onConfirm }: Mana
           </p>
         </div>
 
-        <div className="flex flex-col sm:flex-row gap-2 pt-1">
+        <p id="manager-job-hint" className="text-center text-sm text-muted-foreground [overflow-wrap:anywhere]">
+          {nameError
+            ? name.trim() ? nameError : 'Add a manager name to take the job, or skip to play without one.'
+            : <>Ready to manage {clubName} as <strong className="text-foreground">{name.trim()}</strong>?</>}
+        </p>
+        <div className="flex flex-col sm:flex-row gap-2">
           <button
+            type="button"
+            aria-describedby="manager-job-hint"
             onClick={create}
             className="flex-1 inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-full font-bold bg-primary text-primary-foreground hover:opacity-90 transition-opacity"
           >
-            <Briefcase className="w-4 h-4" /> Take the job
+            <Briefcase className="w-4 h-4" /> {foundingMarket ? 'Open market' : 'Take the job'}
           </button>
           <button
-            onClick={() => onConfirm(null, entry ?? undefined, setup)}
-            className="flex-1 inline-flex items-center justify-center px-6 py-2.5 rounded-full font-bold border border-border text-muted-foreground hover:text-foreground hover:border-primary transition-colors text-sm"
+            type="button"
+            onClick={skip}
+            className="flex-1 min-h-11 inline-flex items-center justify-center px-6 py-2.5 rounded-full font-bold border border-border text-muted-foreground hover:text-foreground hover:border-primary transition-colors text-sm"
           >
-            Skip: just manage
+            {foundingMarket ? 'Skip to market' : 'Skip: just manage'}
           </button>
         </div>
       </div>

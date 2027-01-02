@@ -154,9 +154,10 @@ export interface Fighter {
    ordinary rather than colourful, because a roster of nicknames reads as a
    parody within three fights. Round 876 swapped Lucas and Santiago for Leif
    and Soren: Club Manager's Brazilian rosters brought in a real Lucas Ferreira
-   and a real Santiago Moreno, and simInventedNames checks every pairing. */
+   and a real Santiago Moreno. Faris replaces Fabio in the same slot because
+   Treviso's 2005 roster contains Fabio Gallo. Keep both bank sizes fixed. */
 const FIRST = [
-  'Andre', 'Bakary', 'Cristian', 'Dmitri', 'Eze', 'Fabio', 'Gustavo', 'Hiroshi',
+  'Andre', 'Bakary', 'Cristian', 'Dmitri', 'Eze', 'Faris', 'Gustavo', 'Hiroshi',
   'Ibrahim', 'Jonas', 'Kwame', 'Leif', 'Miguel', 'Nikolai', 'Omar', 'Pavel',
   'Quentin', 'Rashid', 'Soren', 'Tomas', 'Ugo', 'Viktor', 'Wesley', 'Yusuf',
   'Adan', 'Beniamin', 'Caleb', 'Dario', 'Emeka', 'Farid', 'Gideon', 'Hassan',

@@ -92,6 +92,30 @@ describe('Build Your XI: the history read for a next door pick', () => {
     expect(result.current.filledSlots.get(4)?.playerName).toBe('Trent Alexander-Arnold');
   });
 
+  it('accepts Valverde at Madrid RWB in a 3-5-2 through his verified right-wing role', async () => {
+    const { pending, calls } = stubFetch('hold');
+    const { result } = renderHook(() => useLineupBuilder());
+    act(() => result.current.selectFormation('3-5-2'));
+    act(() => result.current.selectPosition(8)); // RWB
+    let done: Promise<void> | undefined;
+    act(() => {
+      done = result.current.submitPlayer('Federico Valverde', {
+        rawPosition: 'Central Midfield', position: 'CM', club: 'Real Madrid', nationality: 'Uruguay',
+      });
+    });
+    await waitFor(() => expect(pending).toHaveLength(1));
+    await act(async () => {
+      pending[0].resolve({ ok: true, json: async () => [
+        { primary_position: 'Central Midfield', secondary_positions: ['RB'] },
+      ] });
+      await done;
+    });
+    expect(result.current.filledSlots.get(8)).toMatchObject({
+      playerName: 'Federico Valverde', pick: { played: ['RB', 'RW'] },
+    });
+    expect(calls.some(url => url.includes('validate-player'))).toBe(false);
+  });
+
   it('accepts Kimmich at Bayern right-back when his curated table row is missing', async () => {
     H.firstClub = 'Bayern Munich';
     const { pending, calls } = stubFetch('hold');

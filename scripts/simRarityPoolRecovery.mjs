@@ -18,7 +18,7 @@ const controls = {
   empty: ['empty', 'if (pool.length === 0) poolCache.delete(id);', 'if (false) poolCache.delete(id);', 'Explicit retry must replace an empty pool'],
   rejected: ['rejected', 'poolCache.delete(id);\n          throw error;', 'throw error;', 'Explicit retry must replace a rejected pool'],
   propagate: ['rejected', 'throw error;', 'return [];', 'Rejected pool assembly must remain rejected'],
-  automatic: ['empty', 'return pool;', 'return pool.length ? pool : fetcher();', 'Empty results must not trigger automatic requests'],
+  automatic: ['empty', 'return rankClubPicks(id, pool);', 'return pool.length ? rankClubPicks(id, pool) : fetcher();', 'Empty results must not trigger automatic requests'],
   isolation: ['isolation', 'if (pool.length === 0) poolCache.delete(id);', 'if (pool.length === 0) poolCache.clear();', 'An empty category must not evict another successful category'],
   rejectisolation: ['isolation', 'poolCache.delete(id);\n          throw error;', 'poolCache.clear();\n          throw error;', 'A rejected category must not evict another successful category'],
   diagnostic: ['diagnostics', 'if (pool) console.error(', 'if (false) console.error(', 'Failed pool reads must emit bounded diagnostics', 'diagnostic'],
@@ -109,7 +109,10 @@ try {
       assert.equal(requests.length, 1, 'Pending requests must be deduplicated');
       release(response(rows));
       const pool = await first;
-      assert.deepEqual(pool, expected, 'The real ranked pool must retain names, peak values and ranks');
+      // The forward archive adds Dalglish at its existing midpoint.
+      assert.deepEqual(pool, [...expected,
+        { key: 'kenny dalglish', name: 'Kenny Dalglish', prominence: 500, rank: 3 },
+      ], 'The real ranked pool must retain names, peak values and ranks');
       assert.equal(await second, pool, 'Concurrent callers must share the same result');
       const cached = cat.fetchPool();
       assert.equal(cached, first, 'Nonempty success must retain its promise');

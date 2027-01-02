@@ -1,13 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { WC2026_GROUPS } from '@/data/wc2026Results';
 import { FORMATIONS } from '@/lib/squadShape';
+import { selectWorldXiNationPool } from '@/lib/worldXiNationPools';
 import { countryQualifies, displayCountry, fitsSlot } from '@/lib/worldXi';
 import type { WorldXiData, WxPlayer } from '@/lib/worldXi';
 
 const H = vi.hoisted(() => ({
   fetch: vi.fn(),
+  year: vi.fn(),
   record: vi.fn(),
   share: vi.fn(),
 }));
@@ -18,6 +20,9 @@ vi.mock('@/lib/worldXi', async importOriginal => {
   const actual = await importOriginal<typeof import('@/lib/worldXi')>();
   return { ...actual, fetchWorldXiPool: H.fetch };
 });
+vi.mock('@/lib/worldXiYears', async importOriginal => ({
+  ...await importOriginal<typeof import('@/lib/worldXiYears')>(), fetchWorldXiYear: H.year,
+}));
 vi.mock('@/lib/completions', () => ({
   recordCompletion: H.record,
   getCurrentPlayerName: () => 'Fixture Nations Tester',
@@ -82,6 +87,7 @@ function tournamentPool(): WorldXiData {
 
 beforeEach(() => {
   H.fetch.mockReset();
+  H.year.mockReset();
   H.record.mockReset();
   H.share.mockReset();
   // Identity shuffles make the keeper-only country the first revealed slot.
@@ -171,6 +177,56 @@ describe('World XI nation pools on the real page', () => {
     expect(share.gamePath).toBe('/world-xi');
     expect(share.score).toBe('11/11');
     expect(share.emojiGrid, 'WORLD_XI_EXPANDED_SHARE: the result must identify the selected nation pool').toContain('Expanded');
+  });
+
+  it('uses one archived season through draw, respin, result, share and replay', async () => {
+    const pool = selectWorldXiNationPool(sparsePool(), 'expanded');
+    const archived = {
+      ...pool, players: pool.players.map(p => ({ ...p, archiveYear: 2010 })),
+      byCountry: new Map([...pool.byCountry].map(([name, players]) =>
+        [name, players.map(p => ({ ...p, archiveYear: 2010 }))])),
+    };
+    let resolveFirst!: (value: WorldXiData | null) => void;
+    H.year.mockReturnValueOnce(new Promise<WorldXiData | null>(resolve => { resolveFirst = resolve; }))
+      .mockResolvedValueOnce(archived);
+    const view = await mount(tournamentPool());
+    expect(H.year).not.toHaveBeenCalled();
+    fireEvent.click(view.getByRole('button', { name: 'Archive' }));
+    const draw = view.getByRole('button', { name: /Draw my 11 nations/ });
+    expect(draw).toBeDisabled();
+    fireEvent.click(view.getByRole('button', { name: '2010' }));
+    expect(H.year.mock.calls[0][1].aborted).toBe(true);
+    await view.findByText(/players · .* clubs · 13 nations/);
+    await act(async () => { resolveFirst(null); });
+    expect(draw).toBeEnabled();
+    expect(H.year.mock.calls.map(call => call[0])).toEqual([2006, 2010]);
+    fireEvent.click(draw);
+    expect(view.getByText('2010 archive pool')).toBeVisible();
+    fireEvent.click(view.getByRole('button', { name: /^Respin nation \(3 left\)$/ }));
+    const selected = finish(view, archived);
+    expect(selected.every(p => p.archiveYear === 2010)).toBe(true);
+    expect(H.record.mock.calls).toEqual([['/world-xi', 11, 'Fixture Nations Tester']]);
+    expect(lastShare().emojiGrid).toContain('2010 archive pool');
+    fireEvent.click(view.getByRole('button', { name: /Play again/ }));
+    expect(view.getByRole('button', { name: '2010' })).toHaveAttribute('aria-pressed', 'true');
+    expect(H.year).toHaveBeenCalledTimes(2);
+    expect(nationCount(view)).toBe(13);
+    fireEvent.click(view.getByRole('button', { name: 'Classic' }));
+    expect(nationCount(view)).toBe(tournamentPool().countries.length);
+    expect(H.record).toHaveBeenCalledTimes(1);
+  });
+
+  it('blocks an incomplete archive and lets the player retry or switch pools', async () => {
+    H.year.mockResolvedValueOnce(null).mockResolvedValueOnce(selectWorldXiNationPool(sparsePool(), 'expanded'));
+    const view = await mount(tournamentPool());
+    fireEvent.click(view.getByRole('button', { name: 'Archive' }));
+    const retry = await view.findByRole('button', { name: 'Retry 2006' });
+    expect(view.getByRole('button', { name: /Draw my 11 nations/ })).toBeDisabled();
+    expect(H.record).not.toHaveBeenCalled();
+    fireEvent.click(retry);
+    await view.findByText(/players · .* clubs · 13 nations/);
+    expect(view.getByRole('button', { name: /Draw my 11 nations/ })).toBeEnabled();
+    expect(H.year).toHaveBeenCalledTimes(2);
   });
 
   it('keeps the 2026 nation pool through respin, result, share and replay', async () => {

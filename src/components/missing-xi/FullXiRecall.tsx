@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { GiveUpButton } from '@/components/game/GiveUpButton';
-import { HELD_LINEUP_IDS, LINEUPS, pickDailyPuzzle, type Lineup } from '@/lib/missingXi';
+import { HELD_LINEUP_IDS, LINEUPS, otherWorldCupStart, pickDailyPuzzle, type Lineup } from '@/lib/missingXi';
 import { closeRecallSheet, newRecallSheet, readRecallSheet, recallStarter, unassistedCount, type RecallSheet } from '@/lib/missingXiRecall';
 import { normalizeName } from '@/lib/playerSearch';
 import { safeLocalStorage, safeSessionStorage, safeSetItem } from '@/lib/safeStorage';
@@ -100,7 +100,7 @@ function TeamSheet({ lineup, onBack }: { lineup: Lineup; onBack: () => void }) {
     {!sheet.finished && <form onSubmit={event => {
       event.preventDefault();
       const result = recallStarter(sheet, text);
-      if (result.sheet === sheet) setMessage(result.message);
+      if (result.sheet === sheet) setMessage(otherWorldCupStart(lineup, text) ?? result.message);
       else if (save(result.sheet, result.message)) setText('');
     }}>
       <label className="text-sm font-semibold" htmlFor="full-xi-name">Name a starter</label>

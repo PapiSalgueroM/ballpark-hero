@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   SAVE_KEY, isPartialClub, loanOutFee, loanOutPlayer, loanOutRefusal,
   recallLoanedPlayer, saveCareer, loadCareer, startCareer, startNextSeason,
@@ -7,6 +7,29 @@ import { plainCopy, worldRosterKey } from '@/lib/clubManagerWorldRoster';
 import { agreeLoanPlan, loanPlanHosts, loanPlanLoans, loanPlanHistoryOf, loanPlanPreview, recallPlannedLoanee, reviewLoanPlan } from '@/lib/clubManagerLoanPlan';
 
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
+// Keep three fresh module graphs and independent seeded streams. Loading
+// the entire game three times in the timed assertion caused intermittent
+// failures even when the resulting careers and random draws were identical.
+async function loadSettlement() {
+  vi.resetModules();
+  let seed = 907;
+  const values: number[] = [];
+  const next = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  async function fixedClock<T>(run: () => T | Promise<T>) {
+    const random = vi.spyOn(Math, 'random').mockImplementation(() => { const v = next(); values.push(v); return v; });
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1791360000000);
+    try { return await run(); }
+    finally { random.mockRestore(); now.mockRestore(); }
+  }
+  const actual = await fixedClock(() => import('@/lib/clubManager'));
+  return (value: ReturnType<typeof startCareer>) => fixedClock(() => ({
+    career: actual.startNextSeason(clone(value)), values, nextDraw: next(),
+  }));
+}
+
 function scene() {
   const c = startCareer('Everton');
   const p = c.squad.find(player => player.position !== 'GK' && loanOutRefusal(c, player.id) === null)!;
@@ -127,44 +150,41 @@ describe('Loan plan authority and refusal boundaries', () => {
     } finally { random.mockRestore(); }
   });
 
-  it('preserves the unchanged annual loan settlement and only retains explicitly recorded recall history', async () => {
-    const { c, p, host } = scene(), preview = loanPlanPreview(c, p.id, host, 'standard')!;
-    const planned = agreeLoanPlan(c, preview)!;
-    const plain = clone(planned); for (const loan of loanPlanLoans(plain)) delete loan.development;
-    const stream = (initial: number) => { let seed = initial; return () => {
-      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296;
-    }; };
-    const run = async (value: typeof c) => {
-      vi.resetModules();
-      const values: number[] = [], next = stream(907);
-      const random = vi.spyOn(Math, 'random').mockImplementation(() => { const v = next(); values.push(v); return v; });
-      const now = vi.spyOn(Date, 'now').mockReturnValue(1791360000000);
-      try {
-        const actual = await import('@/lib/clubManager');
-        return { career: actual.startNextSeason(clone(value)), values, nextDraw: next() };
-      } finally { random.mockRestore(); now.mockRestore(); }
-    };
-    const baseline = await run(plain), fixed = await run(planned);
-    expect(fixed.career).toEqual(baseline.career);
-    expect(fixed.career.budget).toBe(baseline.career.budget);
-    expect(fixed.values).toEqual(baseline.values);
-    expect(fixed.nextDraw).toBe(baseline.nextDraw);
-    expect(loanPlanHistoryOf(fixed.career)).toEqual([]);
-    expect(Object.prototype.hasOwnProperty.call(fixed.career, 'loanPlanHistory')).toBe(false);
-    const recordId = loanPlanLoans(planned)[0].development!.id;
-    const recalled = recallPlannedLoanee(planned, p.id, recordId)!;
-    expect(recalled).toBeTruthy();
-    const history = loanPlanHistoryOf(recalled)!;
-    expect(history).toHaveLength(1); expect(history[0].kind).toBe('recalled');
-    const returned = recalled.squad.find(player => p.worldRosterKey ? player.worldRosterKey === p.worldRosterKey : player.id === p.id);
-    expect(returned).toBeTruthy(); expect(history[0].rating).toBe(returned!.rating);
-    localStorage.clear(); expect(saveCareer(recalled)).toBe(true);
-    const loaded = loadCareer()!;
-    expect(loaded).toBeTruthy(); expect(loanPlanHistoryOf(loaded)).toEqual(history);
-    const advanced = await run(loaded);
-    expect(loanPlanHistoryOf(advanced.career)).toEqual(history);
-    expect(loanPlanHistoryOf(advanced.career)!.every(row => row.kind === 'check-in' || row.kind === 'recalled')).toBe(true);
-    localStorage.removeItem(SAVE_KEY);
+  describe('Settlement with separate engines', () => {
+    type Summer = Awaited<ReturnType<typeof loadSettlement>>;
+    let plainRun: Summer, planRun: Summer, recallRun: Summer;
+    beforeAll(async () => {
+      plainRun = await loadSettlement();
+      planRun = await loadSettlement();
+      recallRun = await loadSettlement();
+    });
+
+    it('preserves the unchanged annual loan settlement and only retains explicitly recorded recall history', async () => {
+      const { c, p, host } = scene(), preview = loanPlanPreview(c, p.id, host, 'standard')!;
+      const planned = agreeLoanPlan(c, preview)!;
+      const plain = clone(planned); for (const loan of loanPlanLoans(plain)) delete loan.development;
+      const baseline = await plainRun(plain), fixed = await planRun(planned);
+      expect(fixed.career).toEqual(baseline.career);
+      expect(fixed.career.budget).toBe(baseline.career.budget);
+      expect(fixed.values).toEqual(baseline.values);
+      expect(fixed.nextDraw).toBe(baseline.nextDraw);
+      expect(loanPlanHistoryOf(fixed.career)).toEqual([]);
+      expect(Object.prototype.hasOwnProperty.call(fixed.career, 'loanPlanHistory')).toBe(false);
+      const recordId = loanPlanLoans(planned)[0].development!.id;
+      const recalled = recallPlannedLoanee(planned, p.id, recordId)!;
+      expect(recalled).toBeTruthy();
+      const history = loanPlanHistoryOf(recalled)!;
+      expect(history).toHaveLength(1); expect(history[0].kind).toBe('recalled');
+      const returned = recalled.squad.find(player => p.worldRosterKey ? player.worldRosterKey === p.worldRosterKey : player.id === p.id);
+      expect(returned).toBeTruthy(); expect(history[0].rating).toBe(returned!.rating);
+      localStorage.clear(); expect(saveCareer(recalled)).toBe(true);
+      const loaded = loadCareer()!;
+      expect(loaded).toBeTruthy(); expect(loanPlanHistoryOf(loaded)).toEqual(history);
+      const advanced = await recallRun(loaded);
+      expect(loanPlanHistoryOf(advanced.career)).toEqual(history);
+      expect(loanPlanHistoryOf(advanced.career)!.every(row => row.kind === 'check-in' || row.kind === 'recalled')).toBe(true);
+      localStorage.removeItem(SAVE_KEY);
+    });
   });
   it('keeps ordinary recall and its exact limit as authority for a planned loan', () => {
     const { c, p, host } = scene(), preview = loanPlanPreview(c, p.id, host, 'standard')!;

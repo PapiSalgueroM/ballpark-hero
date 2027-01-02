@@ -66,7 +66,7 @@ const atMost = (g: BoardGrade, cap: BoardGrade): BoardGrade => (ORDER.indexOf(g)
  * C, D and F at three and six places short), then: going up is at least a B, going down at most a C (a B
  * with a trophy), and staying up against the odds keeps its grade with a line of its own.
  */
-export function seasonGrade(i: { position: number; expectation: number; trophies: number; europeWon: boolean; fate: SeasonFate | null }): { grade: BoardGrade; kind: VerdictKind } {
+export function seasonGrade(i: { position: number; expectation: number; trophies: number; europeWon: boolean; fate: SeasonFate | null; missedSurvival?: boolean }): { grade: BoardGrade; kind: VerdictKind } {
   const overshoot = i.expectation - i.position;
   let grade: BoardGrade;
   if (i.europeWon || i.position === 1 || overshoot >= 3 || i.trophies >= 2) grade = 'A';
@@ -77,6 +77,9 @@ export function seasonGrade(i: { position: number; expectation: number; trophies
   if (i.fate === 'up') return { grade: atLeast(grade, 'B'), kind: 'up' };
   if (i.fate === 'down') return { grade: atMost(grade, i.trophies >= 1 ? 'B' : 'C'), kind: 'down' };
   if (i.fate === 'escape') return { grade, kind: 'escape' };
+  // An unlinked division can still judge a survival objective. Never
+  // manufacture a division change to put the same ceiling on the grade.
+  if (i.missedSurvival) grade = atMost(grade, i.trophies >= 1 ? 'B' : 'C');
   if (grade !== 'A') return { grade, kind: grade };
   return { grade, kind: i.europeWon || i.position === 1 ? 'title' : i.trophies >= 2 ? 'silver' : 'over' };
 }

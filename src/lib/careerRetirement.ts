@@ -34,6 +34,8 @@
 
 /** A sport's retirement talk rule. Game tuning, not a real world number. */
 export interface RetirementRule {
+  /** Allow a voluntary exit after any completed season, including during contract talks. */
+  retireAfterFirstSeason?: boolean;
   /** The talk never comes before this age. */
   minAge: number;
   /** Rating points under the career peak that bring it. */

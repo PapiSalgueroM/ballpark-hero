@@ -23,9 +23,9 @@
  * negative control: CM_HOOK points the test at a copy of the hook with the
  * match pings put back to recordCompletion, and both tests must then fail.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, waitFor, act } from '@testing-library/react';
-import { CM_ROSTERS, CM_PARTIAL } from '@/data/clubManagerRosters';
+import { keyedRng } from '@/lib/keyedRng';
 
 vi.mock('@/lib/completions', () => ({
   recordCompletion: vi.fn(),
@@ -39,9 +39,9 @@ const { useClubManager } = hookPath
   ? await import(/* @vite-ignore */ hookPath)
   : await import('@/hooks/useClubManager');
 
-/* A club with a full roster, so the season is a real one and a sacking
-   does not come before ten matches. */
-const CLUB: string = Object.keys(CM_ROSTERS).find(k => !CM_PARTIAL.includes(k)) ?? Object.keys(CM_ROSTERS)[0];
+// Pin the full squad used by the original test. Adding a club earlier in
+// the roster file must not silently change the competition or season length.
+const CLUB = 'AC Milan';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Rendered = { current: any };
@@ -66,10 +66,13 @@ function step(result: Rendered): boolean {
 }
 
 beforeEach(() => {
+  vi.spyOn(Math, 'random').mockImplementation(keyedRng('manager-completion-season'));
   localStorage.clear();
   vi.mocked(recordCompletion).mockClear();
   vi.mocked(recordActivity).mockClear();
 });
+
+afterEach(() => { vi.restoreAllMocks(); });
 
 describe('Club Manager completion shape', () => {
   it('a played match records activity and not a completion', async () => {
@@ -80,13 +83,28 @@ describe('Club Manager completion shape', () => {
     expect(recordCompletion).not.toHaveBeenCalled();
   });
 
-  it('a finished season records exactly one completion', async () => {
+  // An integration run includes the actual calendar, saves and React updates.
+  // Bound each transition below so a blocked screen fails on the exact step.
+  it('a finished season records exactly one completion', { timeout: 30_000 }, async () => {
     const result = await startedCareer();
     let guard = 0;
-    while (step(result) && guard < 800) guard += 1;
+    let reports = 0;
+    let previous = result.current;
+    while (step(result) && guard < 800) {
+      guard += 1;
+      const next = result.current;
+      if (next.phase === previous.phase && next.career === previous.career) {
+        throw Error(`Club Manager stopped at ${previous.phase}, week ${previous.career?.week}, step ${guard}`);
+      }
+      if (next.phase === 'matchResult') reports += 1;
+      previous = next;
+    }
     expect(['seasonEnd', 'sacked']).toContain(result.current.phase);
     expect(recordCompletion).toHaveBeenCalledTimes(1);
     expect(recordCompletion).toHaveBeenCalledWith('/club-manager', expect.any(Number));
     expect(vi.mocked(recordActivity).mock.calls.length).toBeGreaterThanOrEqual(10);
+    expect(recordActivity).toHaveBeenCalledTimes(reports);
+    expect(result.current.phase).toBe('seasonEnd');
+    expect(reports).toBeGreaterThanOrEqual(38);
   });
 });

@@ -157,17 +157,26 @@ async function linesOf(spot: Spot, way: Way, ledger: number[][] = []): Promise<L
   if (!kick) throw new Error(`seasonCentreOwnGoals: no kick off card (${way}): ${container.textContent?.slice(0, 160)}`);
   expect(container.querySelector('[data-kickoff-resumed]')?.textContent, `${way}: the season opens at his place`).toContain(`${spot.md - 1} of ${spot.marked.games.length} played`);
   await act(async () => { fireEvent.click(kick); });
-  /* a moment taken the other way can move a poster (the day the title is won) onto this matchday: step past it.
-     Round 1327: the keyed event deck moves the seeded stream this search walks, and the save it finds now puts more
-     than one screen in front of the matchday, so step past up to three, stopping as soon as the matchday shows. */
-  for (let n = 0; n < 3 && !container.querySelector(`[data-matchday="${spot.md}"]`); n += 1) {
-    const past = container.querySelector<HTMLButtonElement>('[data-centre-bar] button');
+  // Several saved cups can share a league interval. Walk each reveal and
+  // continue once, then a possible poster. Never skip a league match or hang.
+  const visited = new Set<string>();
+  while (!container.querySelector('[data-matchday]')) {
+    const cup = container.querySelector('[data-centre-calendar-cup]');
+    const poster = container.querySelector('[data-poster]');
+    if (!cup && !poster) break;
+    const key = cup ? cup.getAttribute('data-centre-calendar-cup') + '/' + cup.getAttribute('data-cup-revealed') : 'poster';
+    expect(visited.has(key), 'the calendar must move forward').toBe(false);
+    visited.add(key);
+    const past = container.querySelector<HTMLButtonElement>(cup
+      ? '[data-calendar-cup-reveal], [data-calendar-cup-continue]' : '[data-centre-bar] button');
     if (!past) break;
     await act(async () => { fireEvent.click(past); });
   }
   const day = container.querySelector(`[data-matchday="${spot.md}"]`);
   if (!day) throw new Error(`seasonCentreOwnGoals: matchday ${spot.md} is not on the stage (${way})`);
   expect(day.querySelector('[data-full-time]'), `${way}: the match is at full time`).not.toBeNull();
+  const match = spot.marked.games[spot.md - 1];
+  if (match.played) expect(day.querySelector('[data-soccer-grade]')?.textContent).toContain(match.line.rating.toFixed(1));
   return [...day.querySelectorAll('[data-clock-events] li')].map(li => {
     const spans = li.querySelectorAll('span');
     return { minute: spans[0]?.textContent ?? '', words: spans[1]?.textContent ?? '' };

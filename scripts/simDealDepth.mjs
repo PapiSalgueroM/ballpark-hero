@@ -184,16 +184,20 @@ console.log('4) The sell-on clause pays the old club on resale');
     if (!signed?.sellOnOwed || signed.sellOnOwed.pct !== 20) fail('the signing does not carry the sell-on clause');
     // Sell him on: the old club takes exactly 20 percent off the top.
     const offer = 30;
-    const withBid = {
-      ...done,
-      incomingBids: [{ playerId: signed.id, playerName: signed.name, club: 'Aston Villa', offer, status: 'open' }],
-    };
+    // freshDeal starts at Aston Villa. A sale needs a different buyer.
+    const self = { playerId: signed.id, playerName: signed.name, club: 'Aston Villa', offer, status: 'open' };
+    if (acceptBid({ ...done, incomingBids: [self] }, signed.id)) fail('the selling club accepted its own offer');
+    const buyer = signed.sellOnOwed?.club === 'Liverpool' ? 'Arsenal' : 'Liverpool';
+    const withBid = { ...done, incomingBids: [{ ...self, club: buyer }] };
     const before = withBid.budget;
     const sold = acceptBid(withBid, signed.id);
     if (!sold) fail('the resale would not go through');
     else {
       const gained = Math.round((sold.budget - before) * 10) / 10;
       const expected = Math.round(offer * 0.8 * 10) / 10;
+      const receipt = sold.sellOnReceipts?.at(-1);
+      if (!receipt || receipt.seller !== done.clubName || receipt.buyer !== buyer || receipt.amount !== offer - expected
+        || receipt.recipient !== signed.sellOnOwed?.club || receipt.player !== signed.name) fail('incorrect sell-on receipt');
       if (Math.abs(gained - expected) > 0.05) fail(`resale banked ${gained}, expected ${expected} after the 20 percent cut`);
     }
   }

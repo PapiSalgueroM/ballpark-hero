@@ -161,7 +161,7 @@ if (CONTROL === 'nocatch') {
   fs.writeFileSync(bundleFrom, mutated);
   console.log('   NEGATIVE CONTROL ON: getDerivedStateFromError stripped, sections 1 and 2 must go red');
 }
-execSync(`${ROOT}/node_modules/.bin/esbuild ${bundleFrom} --bundle --format=esm --platform=neutral --jsx=automatic --external:react --external:react-dom --external:react/jsx-runtime --outfile=${BUNDLE} --log-level=error`, { stdio: 'inherit' });
+execSync(`${ROOT}/node_modules/.bin/esbuild ${bundleFrom} --bundle --format=esm --platform=neutral --alias:@=${ROOT}/src --main-fields=module,main --jsx=automatic --external:react --external:react-dom --external:react/jsx-runtime --outfile=${BUNDLE} --log-level=error`, { stdio: 'inherit' });
 
 const { JSDOM } = await import('jsdom');
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'https://douknowball.com/club-manager' });

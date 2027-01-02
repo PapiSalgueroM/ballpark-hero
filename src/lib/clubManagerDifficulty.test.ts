@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { CareerState, CMPlayer, CustomClubSpec, MarketPlayer } from '@/lib/clubManager';
-import { boardVerdictLine, buildMarket, buyPlayer, playableClubs, releaseClauseOf, sellValue, startCareer } from '@/lib/clubManager';
+import { boardVerdictLine, buildMarket, buyoutPackage, buyPlayer, playableClubs, releaseClauseOf, sellValue, startCareer } from '@/lib/clubManager';
 import { DIFFICULTY_LEVELS, readLevel } from '@/lib/managerDifficulty';
 import { ensureEraRosters } from '@/lib/clubManagerEras';
 import {
@@ -169,7 +169,7 @@ describe('the dials on Hard and Legend', () => {
     });
   });
 
-  it('a release clause is never the cheaper door round the mark, and on Normal it is exactly what it was', () => {
+  it('gross buyouts respect the marked floor and only the lower-clause group splits out a bonus', () => {
     /* The clause as it was before this round (releaseClauseOf before the floor at the card's price). */
     const before = (mp: { name: string; value?: number; price: number }, season: number): number | null => {
       const key = `${mp.name}:${season}`;
@@ -178,12 +178,24 @@ describe('the dials on Hard and Legend', () => {
       if (h % 100 >= 35) return null;
       return Math.max(1, Math.round((mp.value ?? mp.price) * (1.5 + ((h >>> 8) % 100) / 100) * 10) / 10);
     };
-    let clauses = 0;
+    let clauses = 0, split = 0;
     for (const era of ['now', 'era2005']) {
       const c = startCareer('Everton', era);
       for (const mp of buildMarket(c)) {
         const was = before(mp, c.season);
-        expect(releaseClauseOf(mp, c.season)).toBe(was);
+        const quote = buyoutPackage(mp, c.season);
+        const value = mp.value ?? mp.price;
+        const hash = Array.from(`${mp.name}:${c.season}`).reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 0);
+        if (hash % 100 < 5 && mp.age >= 18 && mp.age <= 25 && value >= 5) {
+          expect(quote?.fee).toBe(Math.round(value * 8) / 10);
+          expect(quote?.bonus).toBeGreaterThan(0);
+          expect(quote!.fee + quote!.bonus).toBeCloseTo(quote!.total, 6);
+          expect(releaseClauseOf(mp, c.season)).toBe(Math.max(mp.price, Math.round(value * 1.05 * 10) / 10));
+          split += 1;
+        } else {
+          expect(releaseClauseOf(mp, c.season)).toBe(was);
+          expect(quote?.bonus ?? 0).toBe(0);
+        }
         if (was === null) continue;
         clauses += 1;
         const marked = marketForMe(withLevel(c, 'legend'), [mp])[0];
@@ -191,6 +203,7 @@ describe('the dials on Hard and Legend', () => {
       }
     }
     expect(clauses).toBeGreaterThan(50);
+    expect(split).toBeGreaterThan(0);
   });
 
   it('the opponent: an edge only off Normal', () => {

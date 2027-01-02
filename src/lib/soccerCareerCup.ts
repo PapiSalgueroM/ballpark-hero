@@ -1,3 +1,4 @@
+import { expandDraw, type ArchivedCup } from './soccerCareerCupArchive';
 /* Round 1041: the domestic cup, named by country and played as a run.
 
    Before this round a cup was one Math.random coin by tier, stored as the
@@ -16,9 +17,14 @@
 
    Pure: no state, no clock, no Math.random. It imports careerEras and the
    continental cup's goal draw only, never Club Manager. */
+import { copaClub, drawCopaLegs, twoCopaLegs, validCopaRoute, type CopaRoute } from './soccerCareerCopa';
+import { copaDecision, readCopaField } from './soccerCareerCopaField';
+import { coppaTies, coppaLine, readCoppa, type CoppaRun } from './soccerCareerCoppa';
+import { readPokalRun } from './soccerCareerPokal';
 import { adjustClubsForYear } from "./careerEras";
 import { poissonGoals } from "./soccerCareerContinental";
 import { keyedRng } from "./keyedRng";
+import { recordCupMoments, type CupMoments } from "./soccerCareerCupMoments";
 import type { ClubData, UCLKnockoutMatch } from "./soccerCareerEngine";
 
 /** How a final that is level at the end was settled, where two sources
@@ -255,9 +261,16 @@ export function cupChanceFor(input: { elite: boolean; tier: number; performanceB
    injury or pre-round row has no key and renders exactly as before. `cup` is
    present only for a NAMED window. Round 1045's Season Centre reads the same
    shape through readCupRun. */
-export type CupStage = "early" | "QF" | "SF" | "F";
+export type CupStage = "R64" | "R32" | "R16" | "early" | "QF" | "SF" | "F";
 export interface CupTie {
+  /** An exact fixture day if recorded. Never derive a day from the stage. */
+  date?: string;
   stage: CupStage;
+  /** Historical DFB-Pokal ties retain the score at 90 if extra time was needed.
+   *  Penalty totals on a final still live in CupFinal. */
+  regulation?: [number, number];
+  pensFor?: number;
+  pensAgainst?: number;
   /** The opponent, on every stage but the early rounds, which are never named. */
   opp?: string;
   won: boolean;
@@ -279,14 +292,24 @@ export interface CupFinal {
   legs: 1 | 2;
   /** How a level final was settled, in the Champions League knockout's
    *  words and fields (UCLKnockoutMatch.decidedBy, pensFor, pensAgainst):
-   *  only penalties, and only where the window's decider is penalties. */
-  decidedBy?: Extract<UCLKnockoutMatch["decidedBy"], "penalties">;
+   *  penalties or, on a validated two-leg Italian draw, away goals. */
+  decidedBy?: Extract<UCLKnockoutMatch["decidedBy"], "penalties" | "awayGoals">;
   pensFor?: number;
   pensAgainst?: number;
   /** He scored in the final. Never set in a season he scored no goals. */
   scored?: boolean;
 }
 export interface CupRun {
+  coppa?: CoppaRun;
+  copa?: CopaRoute;
+  /** Marks a six-round German draw tied to a specific played season. */
+  pokal?: { v: 1; edition: string; champion: string }
+    | { v: 2; edition: string; champion: string; injuryStart: number; calls: import('./soccerCareerPokalMatch').PokalCall[];
+        opening?: import('./soccerCareerPokalCalendar').PokalOpening };
+  /** All 63 pairs and scores, optional and checked separately from our route. */
+  pokalScores?: number[][];
+  /** Optional simulation evidence. Read only through savedCupMoments. */
+  moments?: CupMoments;
   cup?: string;
   stages: CupTie[];
   /** A simplified opening match saved for new modern runs, never backfilled. */
@@ -322,6 +345,7 @@ export function cupOpponentPool(association: string, year: number, club: string,
 }
 
 export interface CupRunInput {
+  spanishCalendar?: 'laliga-v1';
   status: CupStatus;
   club: string;
   year: number;
@@ -338,6 +362,8 @@ export interface CupRunInput {
   seedKey: string;
   /** The actual engine opts new runs in; legacy callers keep their exact output. */
   includeOpening?: boolean;
+  /** Optional event logs have their own switch so the original opening draw stays byte-for-byte stable. */
+  recordMoments?: boolean;
 }
 
 /** Four full modeled stages leave an opening opponent after three named ties and the world winner. */
@@ -367,14 +393,16 @@ export function cupFirstStageCount(input: CupRunInput): 0 | 1 | 2 {
 }
 
 function drawOpeningCupTie(input: CupRunInput, stages: readonly CupTie[], pool: readonly ClubData[]): CupRun['opening'] {
-  if (!input.includeOpening || input.year < 2026 || input.status.kind !== 'NAMED' || stages[0]?.stage !== 'early') return undefined;
+  if (!input.includeOpening || (input.year < 2026 && !input.spanishCalendar) || input.status.kind !== 'NAMED' || stages[0]?.stage !== 'early') return undefined;
   const used = new Set(stages.flatMap(tie => tie.opp ? [tie.opp] : []));
   const candidates = pool.filter(club => !used.has(club.name) && club.name !== input.worldWinner);
   if (!candidates.length) return undefined;
   const rng = keyedRng(`${input.seedKey}|cup-opening`);
   const opponent = candidates[Math.floor(rng() * candidates.length)];
-  const a = Math.min(29, poissonGoals(TIE_LAMBDA_HI, rng)), b = Math.min(29, poissonGoals(TIE_LAMBDA_LO, rng));
-  let hi = Math.max(a, b), lo = Math.min(a, b);
+  const legs = input.spanishCalendar && twoCopaLegs(input.year, 'early') ? 2 : 1;
+  const a = Math.min(29, poissonGoals(TIE_LAMBDA_HI * legs, rng)), b = Math.min(29, poissonGoals(TIE_LAMBDA_LO * legs, rng));
+  let hi = Math.max(a, b);
+  const lo = Math.min(a, b);
   if (hi === lo) hi += 1;
   const won = stages[0].won;
   return { opp: opponent.name, country: opponent.country, league: opponent.league, won, for: won ? hi : lo, against: won ? lo : hi, home: rng() < 0.5 };
@@ -391,7 +419,12 @@ function drawOpeningCupTie(input: CupRunInput, stages: readonly CupTie[], pool: 
 export function drawCupRun(input: CupRunInput): CupRun | null {
   const { status } = input;
   if (status.kind === "NONE") return null;
-  const all = cupOpponentPool(status.association, input.year, input.club, input.clubs);
+  const copa = input.spanishCalendar === 'laliga-v1';
+  if (copa && (!input.includeOpening || status.kind !== 'NAMED' || status.name !== 'Copa del Rey'
+    || status.association !== 'Spain' || !copaClub(input.year, input.club))) return null;
+  const all = cupOpponentPool(status.association, input.year, input.club, input.clubs)
+    .filter(c => !copa || copaClub(input.year, c.name));
+  if (copa && all.length < 5) return null;
   /* The world's winner is his final's opponent only where it is in the pool
      (the lead's rule): the phone draws it from five year era lists, which
      carry clubs before they played (Atlanta United in 2015, Houston Dynamo
@@ -424,11 +457,16 @@ export function drawCupRun(input: CupRunInput): CupRun | null {
      two goal draws at these rates are level about 26 percent of the time,
      and the real finals went to penalties about one time in ten (FA Cup 3 of
      28 from 1999, Coupe de France 4 of 35, Emperor's Cup 3 of 36). */
+  let finalET = false;
   const score = (won: boolean, legs: number, level: boolean): [number, number] => {
     let a = 0, b = 0;
     for (let l = 0; l < legs; l++) { a += poissonGoals(TIE_LAMBDA_HI, rng); b += poissonGoals(TIE_LAMBDA_LO, rng); }
-    let hi = Math.max(a, b), lo = Math.min(a, b);
-    if (hi === lo && (!level || rng() < EXTRA_TIME_SETTLES)) hi += 1;
+    let hi = Math.max(a, b);
+    const lo = Math.min(a, b);
+    if (hi === lo) {
+      if (level && legs === 1) finalET = true;
+      if (!level || rng() < EXTRA_TIME_SETTLES) hi += 1;
+    }
     return won ? [hi, lo] : [lo, hi];
   };
   const out: CupTie[] = [];
@@ -438,7 +476,7 @@ export function drawCupRun(input: CupRunInput): CupRun | null {
     const stage = stages[i];
     if (stage === "early") { out.push({ stage, won }); continue; }
     if (stage !== "F") {
-      const [f, a] = score(won, 1, false);
+      const [f, a] = score(won, copa && twoCopaLegs(input.year, stage) ? 2 : 1, false);
       /* the ground is drawn for every tie, so the draws after it never move,
          and kept on a quarter-final only (see CupTie.home) */
       const home = rng() < 0.5;
@@ -463,7 +501,13 @@ export function drawCupRun(input: CupRunInput): CupRun | null {
     }
   }
   const opening = drawOpeningCupTie(input, out, all);
-  return { ...(status.kind === "NAMED" ? { cup: status.name } : {}), stages: out, ...(final ? { final } : {}), ...(opening ? { opening } : {}) };
+  const run: CupRun = { ...(status.kind === "NAMED" ? { cup: status.name } : {}), stages: out, ...(final ? { final } : {}), ...(opening ? { opening } : {}) };
+  if (copa) run.copa = drawCopaLegs(run, input.year, input.seedKey);
+  if (input.includeOpening && input.recordMoments) {
+    const moments = recordCupMoments(run, input.year, input.club, input.seedKey, finalET);
+    if (moments) run.moments = moments;
+  }
+  return run;
 }
 
 /* ─── Reading a saved run ───
@@ -476,11 +520,39 @@ const ORDER: readonly CupStage[] = ["early", "QF", "SF", "F"];
 const goalsOk = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= 30;
 const nameOk = (s: unknown): s is string => typeof s === "string" && s.length > 0 && s.length <= 60;
 
+function readCupFinal(raw: { final?: unknown }, run: CupRun) {
+  const end = run.stages.at(-1)!;
+  const won = end.stage === 'F' && end.won;
+  if (raw.final !== undefined) {
+    const f = raw.final as Partial<CupFinal> | null;
+    if (!f || typeof f !== "object" || end.stage !== "F" || !goalsOk(f.for) || !goalsOk(f.against) || (f.legs !== 1 && f.legs !== 2)) return null;
+    const final: CupFinal = { for: f.for, against: f.against, legs: f.legs };
+    if (f.decidedBy !== undefined || f.pensFor !== undefined || f.pensAgainst !== undefined) {
+      const { pensFor: pf, pensAgainst: pa } = f;
+      if (f.decidedBy !== "penalties" || f.for !== f.against || !goalsOk(pf) || !goalsOk(pa) || pf === pa || (pf > pa) !== won) return null;
+      Object.assign(final, { decidedBy: "penalties", pensFor: pf, pensAgainst: pa });
+    } else if (f.for === f.against || (f.for > f.against) !== won) return null;
+    if (f.scored === true) { if (f.for < 1) return null; final.scored = true; }
+    run.final = final;
+  }
+  return run;
+}
+
 export function readCupRun(row: unknown): CupRun | null {
   if (!row || typeof row !== "object") return null;
   const r = row as { cupRun?: unknown; domesticCup?: unknown; year?: unknown; club?: unknown };
-  const raw = r.cupRun as { cup?: unknown; stages?: unknown; final?: unknown; opening?: unknown } | undefined;
+  const stored = r.cupRun;
+  const raw = (stored && typeof stored === 'object' && 'roundsV1' in stored
+    ? expandDraw(stored as ArchivedCup) : stored) as { copa?: CopaRoute; cup?: unknown; stages?: unknown; final?: unknown; opening?: unknown } | undefined;
   if (!raw || typeof raw !== "object" || !Array.isArray(raw.stages)) return null;
+  if ('coppa' in raw) return readCoppa(r);
+  if ('pokal' in raw) return 'copa' in raw ? null : readPokalRun(row);
+  if (raw.copa?.v === 2) {
+    if (typeof r.year !== 'number' || typeof r.club !== 'string' || !copaClub(r.year, r.club)) return null;
+    const path = readCopaField(raw as CupRun, r.year, r.club, r.domesticCup === true);
+    if (!path || !readCupFinal(raw, path) || (path.final && path.final.legs !== 1)) return null;
+    return path;
+  }
   const list = raw.stages as unknown[];
   if (list.length < 1 || list.length > ORDER.length) return null;
   const stages: CupTie[] = [];
@@ -509,7 +581,7 @@ export function readCupRun(row: unknown): CupRun | null {
   if (raw.cup !== undefined) { if (!nameOk(raw.cup)) return null; run.cup = raw.cup; }
   if (raw.opening !== undefined) {
     const opening = raw.opening as Partial<NonNullable<CupRun['opening']>> | null;
-    if (!opening || typeof opening !== 'object' || !Number.isSafeInteger(r.year) || (r.year as number) < 2026 || !nameOk(opening.opp)
+    if (!opening || typeof opening !== 'object' || !Number.isSafeInteger(r.year) || ((r.year as number) < 2026 && !raw.copa) || !nameOk(opening.opp)
       || opening.opp === r.club || stages.some(tie => tie.opp === opening.opp) || typeof opening.country !== 'string' || typeof opening.league !== 'string'
       || typeof opening.won !== 'boolean' || opening.won !== stages[0].won || typeof opening.home !== 'boolean'
       || !goalsOk(opening.for) || !goalsOk(opening.against) || opening.for === opening.against || (opening.for > opening.against) !== opening.won) return null;
@@ -517,17 +589,10 @@ export function readCupRun(row: unknown): CupRun | null {
     if (status.kind !== 'NAMED' || status.name !== run.cup) return null;
     run.opening = { opp: opening.opp, country: opening.country, league: opening.league, won: opening.won, for: opening.for, against: opening.against, home: opening.home };
   }
-  if (raw.final !== undefined) {
-    const f = raw.final as Partial<CupFinal> | null;
-    if (!f || typeof f !== "object" || end.stage !== "F" || !goalsOk(f.for) || !goalsOk(f.against) || (f.legs !== 1 && f.legs !== 2)) return null;
-    const final: CupFinal = { for: f.for, against: f.against, legs: f.legs };
-    if (f.decidedBy !== undefined || f.pensFor !== undefined || f.pensAgainst !== undefined) {
-      const { pensFor: pf, pensAgainst: pa } = f;
-      if (f.decidedBy !== "penalties" || f.for !== f.against || !goalsOk(pf) || !goalsOk(pa) || pf === pa || (pf > pa) !== won) return null;
-      Object.assign(final, { decidedBy: "penalties", pensFor: pf, pensAgainst: pa });
-    } else if (f.for === f.against || (f.for > f.against) !== won) return null;
-    if (f.scored === true) { if (f.for < 1) return null; final.scored = true; }
-    run.final = final;
+  if (!readCupFinal(raw, run)) return null;
+  if (raw.copa !== undefined) {
+    if (typeof r.year !== 'number' || typeof r.club !== 'string' || !validCopaRoute(raw.copa, run, r.year, r.club)) return null;
+    run.copa = raw.copa;
   }
   return run;
 }
@@ -545,7 +610,7 @@ function cupPhrase(run: CupRun): string {
 function cupLead(run: CupRun): string {
   return run.cup ?? "Domestic cup";
 }
-const STAGE_WORD: Record<CupStage, string> = { early: "the early rounds", QF: "quarter-final", SF: "semi-final", F: "final" };
+const STAGE_WORD: Record<CupStage, string> = { R64: "first round", R32: "second round", R16: "round of 16", early: "the early rounds", QF: "quarter-final", SF: "semi-final", F: "final" };
 
 function finalScore(final: CupFinal): string {
   const base = `${final.for}-${final.against}`;
@@ -557,6 +622,14 @@ function finalScore(final: CupFinal): string {
 export function cupExitLine(run: CupRun): string | null {
   const end = run.stages[run.stages.length - 1];
   if (!end || end.won) return null;
+  if (run.coppa) {
+    const ties = coppaTies(run.coppa);
+    const last = ties.length - 1;
+    const tie = ties[last];
+    return cupLead(run) + ' · ' + (tie ? coppaLine(tie, run.coppa.club, last)
+      : 'Out before the round of 16');
+  }
+  if (run.copa && end.stage === 'early') return cupLead(run) + ' · Out against ' + run.opening!.opp + ' in the round of 16.';
   if (end.stage === "early") return `${cupLead(run)}: out in the early rounds.`;
   if (end.stage === "F") {
     return `${cupLead(run)}: lost the final to ${end.opp}${run.final ? `, ${finalScore(run.final)}` : ""}.`;
@@ -570,11 +643,24 @@ export function cupExitLine(run: CupRun): string | null {
 export function cupWinLines(run: CupRun): string[] {
   const end = run.stages[run.stages.length - 1];
   if (!end || end.stage !== "F" || !end.won) return [];
+  if (run.coppa) return coppaTies(run.coppa).map((tie, i) => coppaLine(tie, tie.winner, i));
   return run.stages.map(t => {
+    if (run.copa && t.stage !== 'F') {
+      const score = t.stage === 'early' ? run.opening! : t;
+      const stage = t.stage === 'early' ? 'Round of 16' : t.stage === 'QF' ? 'Quarter-final' : 'Semi-final';
+      const decision = copaDecision(t, run.copa.legs.find(leg => leg.stage === t.stage));
+      return stage + ' · Beat ' + score.opp + ' ' + score.for + '-' + score.against
+        + (twoCopaLegs(run.copa.year, t.stage) ? ' on aggregate' : '') + (decision ? ', ' + decision : '');
+    }
     if (t.stage === "early") return "Through the early rounds";
     if (t.stage === "F") {
       const score = run.final ? ` ${finalScore(run.final)}` : "";
       return `Final: beat ${t.opp}${score}${run.final?.scored ? ", and you scored" : ""}`;
+    }
+    if (run.pokal) {
+      const round = STAGE_WORD[t.stage];
+      const decision = t.pensFor !== undefined ? ', ' + t.pensFor + '-' + t.pensAgainst + ' on penalties' : t.regulation ? ' after extra time' : '';
+      return round[0].toUpperCase() + round.slice(1) + ' · Beat ' + t.opp + ' ' + t.for + '-' + t.against + decision;
     }
     /* no ground: a semi-final may have been at a neutral one, and how each
        cup played its quarter-finals was not researched (CupTie.home) */

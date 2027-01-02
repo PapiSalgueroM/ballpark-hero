@@ -62,6 +62,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
+import { hasKnownTransferPathNonOverlap } from '../src/lib/transferPathStintEvidence.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CONTROLS = ['exactonly', 'overlap', 'page', 'pageshare'];
@@ -88,14 +89,15 @@ if (CONTROL === 'exactonly' || CONTROL === 'overlap') {
     ? patched(src, 'transferPathHints.mjs', '    const spanned = at.span.get(key);', '    const spanned = null;')
     : patched(src, 'transferPathHints.mjs', '  for (const [key, names] of at.calendar) {', '  for (const [key, names] of at.span) {');
   const tmp = path.join(os.tmpdir(), `tps-control-${CONTROL}.mjs`);
-  fs.writeFileSync(tmp, out);
+  fs.writeFileSync(tmp, out.replace('../../src/lib/transferPathStintEvidence.mjs',
+    pathToFileURL(path.join(ROOT, 'src/lib/transferPathStintEvidence.mjs')).href));
   libHref = pathToFileURL(tmp).href;
   console.log(CONTROL === 'exactonly'
     ? '   NEGATIVE CONTROL ON: the generator links only equal season strings again, the shape that refused the report'
     : '   NEGATIVE CONTROL ON: the generator lets two split seasons that share a year link, the fix that invents teammates');
 }
 const lib = await import(libHref);
-const { buildGraph, distances, expandCompactCareers, hintProblems, neighbours, parseTransferPathCompanionMigration, sharedClub } = lib;
+const { MADRID_BARCELONA_MIGRATION, buildGraph, distances, expandCompactCareers, hintProblems, neighbours, parseRuleEntryRefresh, parseTransferPathCompanionMigration, sharedClub } = lib;
 
 /* ── the page's module, patched for its two controls ─────────────────────── */
 const GRAPH_TS = path.join(ROOT, 'src/lib/transferPathGraph.ts');
@@ -104,7 +106,7 @@ if (CONTROL === 'page' || CONTROL === 'pageshare') {
   const src = read(GRAPH_TS);
   const out = CONTROL === 'page'
     ? patched(src, 'transferPathGraph.ts', '    [keys.span, index.calendar],', '    [keys.span, index.span],')
-    : patched(src, 'transferPathGraph.ts', '  for (const key of ka.span) if (kb.calendar.has(key)) return clubOfKey(key);', '');
+    : patched(src, 'transferPathGraph.ts', '    [ka.span, kb.calendar],', '');
   graphTsPath = path.join(os.tmpdir(), 'tps-control-transferPathGraph.ts');
   fs.writeFileSync(graphTsPath, out);
   console.log(CONTROL === 'page'
@@ -138,7 +140,7 @@ function everySeasonStringGraph(list) {
     if (names.length < 2) continue;
     const club = k.slice(0, k.indexOf('::'));
     for (const a of names) for (const b of names) {
-      if (a === b) continue;
+      if (a === b || hasKnownTransferPathNonOverlap(a, b, club)) continue;
       const row = adj.get(a) ?? adj.set(a, new Map()).get(a);
       (row.get(b) ?? row.set(b, new Set()).get(b)).add(club);
     }
@@ -308,7 +310,7 @@ console.log('4) the page\'s graph and the generator\'s graph, player for player'
     for (const name of gen.names) {
       const want = new Set(neighbours(gen, name));
       const got = new Set();
-      for (const { name: nb, club } of page.linkedFrom(index, keys.get(name))) {
+      for (const { name: nb, club } of page.linkedFrom(index, keys.get(name), name)) {
         if (nb === name) continue;
         got.add(nb);
         // the club the give up path would print has to be one the pair really shared
@@ -352,17 +354,17 @@ console.log('5) the chain from the report: Julián Álvarez, Enzo Fernández, Mo
 if (!CONTROL) {
   console.log('6) the verified 2015 New York City FC graph stint and retained puzzle minimums');
   const pool = page.fallbackPlayers;
-  const beforeKeys = page.clubSeasonsOf(pool);
   const afterKeys = page.clubSeasonsOf(pool, 'classic');
-  // Compare the original Lampard control with the Liverpool additions held fixed.
-  for (const name of ['Alexander Isak', 'Virgil van Dijk']) beforeKeys.set(name, afterKeys.get(name));
+  // Change only Lampard. Later verified spells must be present on both sides.
+  const beforeKeys = new Map(afterKeys);
+  beforeKeys.set('Frank Lampard', page.clubSeasonsOf(pool).get('Frank Lampard'));
   const beforeIndex = page.buildSeasonIndex(beforeKeys);
   const afterIndex = page.buildSeasonIndex(afterKeys);
   const lampard = 'Frank Lampard';
   const villa = 'David Villa';
   const messi = 'Lionel Messi';
-  const oldNeighbours = new Set([...page.linkedFrom(beforeIndex, beforeKeys.get(lampard))].map(step => step.name));
-  const gained = [...new Set([...page.linkedFrom(afterIndex, afterKeys.get(lampard))].map(step => step.name))]
+  const oldNeighbours = new Set([...page.linkedFrom(beforeIndex, beforeKeys.get(lampard), lampard)].map(step => step.name));
+  const gained = [...new Set([...page.linkedFrom(afterIndex, afterKeys.get(lampard), lampard)].map(step => step.name))]
     .filter(name => !oldNeighbours.has(name)).sort();
   if (gained.join('|') !== 'Andrea Pirlo|David Villa'
     || page.shareClub(afterKeys, lampard, villa) !== 'New York City FC'
@@ -373,12 +375,20 @@ if (!CONTROL) {
     if (page.shareClub(keys, lampard, villa) !== null) fail(`the added link must stay outside ${rule}`);
   }
 
+  // A fixed index has fixed neighbours. Read every player's actual page
+  // links once per graph, then traverse them from every starting player.
+  const linksByIndex = new WeakMap();
   const shortest = (keys, index, start) => {
+    if (!linksByIndex.has(index)) {
+      linksByIndex.set(index, new Map([...keys].map(([name, spells]) =>
+        [name, new Set([...page.linkedFrom(index, spells, name)].map(step => step.name))])));
+    }
+    const links = linksByIndex.get(index);
     const result = new Map([[start, 0]]);
     const queue = [start];
     for (let i = 0; i < queue.length; i++) {
       const current = queue[i];
-      for (const { name } of page.linkedFrom(index, keys.get(current))) {
+      for (const name of links.get(current)) {
         if (result.has(name)) continue;
         result.set(name, result.get(current) + 1);
         queue.push(name);
@@ -407,8 +417,26 @@ if (!CONTROL) {
     'David Villa to Frank Lampard', 'David Villa to Michael Ballack',
   ];
   if (changed.join('|') !== expected.join('|')) fail(`the verified stint changes unexpected shortest pairs: ${changed.join('; ')}`);
+  // The September companion predates the Madrid and Barcelona moves.
+  // First verify its rows on the period graph, then apply the November
+  // corrections only to the exact tuples they replace and check again.
+  const original = buildGraph(players);
+  const current = new Map(companion.desired.map(row => [row.id, row]));
+  const updates = parseRuleEntryRefresh(read(path.join(ROOT, MADRID_BARCELONA_MIGRATION)))
+    .filter(row => row.rule === 'classic');
+  if (updates.length !== 4) fail('expected four classic Madrid and Barcelona corrections');
+  for (const update of updates) {
+    const row = current.get(update.id);
+    if (!row || row.playerA !== update.a || row.playerB !== update.b
+      || row.minSteps !== update.oldMinSteps || row.hint !== update.oldHint) {
+      fail(`${update.id} classic correction does not match the original tuple`);
+      continue;
+    }
+    current.set(update.id, { ...row, minSteps: update.minSteps, hint: update.hint });
+  }
   const checked = [
-    [generated, companion.desired],
+    [original, companion.desired],
+    [generated, current.values()],
     [fallback, page.fallbackPuzzles],
   ];
   for (const [graph, puzzles] of checked) for (const { id, playerA, playerB, minSteps, hint } of puzzles) {

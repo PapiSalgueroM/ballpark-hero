@@ -1,11 +1,15 @@
 import { Component, type ReactNode } from 'react';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HelmetProvider } from 'react-helmet-async';
 import { MemoryRouter } from 'react-router-dom';
 /* The notice is a lazy chunk on the page; importing it here keeps it in the
    module cache so it resolves on the next turn. */
 import '@/components/SaveMovedNotice';
+// The first slot mounts the real page twice. Cache its summer-card module
+// alongside the page so transforming that background chunk can't delay
+// admission. Only the page still decides when to open the deck gate.
+import '@/lib/soccerDeck';
 
 /* Round 1330: Soccer Career bound to Round 1323's save fence. Another tab is
    played here the way a fenced game write in another tab leaves the disk: the
@@ -76,6 +80,17 @@ function mount(raw: string | null) {
 function openSlot(path: string) {
   return render(<HelmetProvider><MemoryRouter initialEntries={[path]}><Boundary><SoccerCareerEntry /></Boundary></MemoryRouter></HelmetProvider>);
 }
+async function waitForSlotAdmission(view: ReturnType<typeof openSlot>) {
+  // Let React finish the actual lazy route. Admission is set by the
+  // successful write, not by the suspense fallback or an error page.
+  const admitted = () => view.container.querySelector('[data-soccer-admitted]');
+  // Await the page's own import, without draining unrelated background
+  // chunks on every reopen. The visible controls still have to be mounted.
+  if (!admitted()) await act(async () => { await import('@/pages/SoccerCareer'); });
+  await waitFor(() => expect(admitted()).toBeInTheDocument());
+  const controls = view.container.querySelector<HTMLElement>('[data-active-career-saves]')!;
+  expect(within(controls).getByRole('button', { name: 'Career saves' })).toBeInTheDocument();
+}
 /* Another tab plays two seasons on and writes through its own fence. Two, so
    its bytes can never equal what this page would write with one press. */
 function otherTabPlays(from: E.CareerState = nativeCareer()): string {
@@ -97,6 +112,8 @@ function pressNext(view: ReturnType<typeof render>) {
   act(() => { fireEvent.click(button!); });
 }
 async function noticeShows(message = 'This career moved on in another tab. Reload to carry on.') {
+  // React.lazy still resolves asynchronously even when the module is cached.
+  if (!notice()) await act(async () => { await import('@/components/SaveMovedNotice'); });
   const shown = await screen.findByTestId('save-moved-notice');
   expect(shown).toHaveTextContent(message);
 }
@@ -131,22 +148,23 @@ describe('Soccer Career save fence', () => {
     });
 
     const view = openSlot('/soccer-career?slot=2');
-    await view.findByRole('button', { name: 'Career saves' });
+    await waitForSlotAdmission(view);
     await waitFor(() => expect(JSON.parse(localStorage.getItem(SECOND_KEY)!).saveVersion).toBe(1));
     const migrated = localStorage.getItem(SECOND_KEY)!;
     expect(beforeImages).toEqual([legacy]);
     expect(backupsFor(SECOND_KEY)).toHaveLength(1);
     expect(offeredBackup(routeSaveEntry('/soccer-career?slot=2')!, localStorage)).toBe(backupsFor(SECOND_KEY)[0]);
     expect(localStorage.getItem(KEY)).toBe('independent slot');
-    expect(parseSoccerCareerSave(migrated)).toMatchObject({
+    const restored = parseSoccerCareerSave(migrated) as E.CareerState;
+    expect(restored).toMatchObject({
       playerName: old.playerName, nationality: old.nationality, weeklyWage: old.weeklyWage,
       contractYearsLeft: old.contractYearsLeft, netWorth: old.netWorth, awards: old.awards,
       seasons: old.seasons, events: old.events, loan: null, pendingLoanOffers: null,
     });
-    expect((parseSoccerCareerSave(migrated) as E.CareerState).seasons).toEqual(old.seasons);
+    expect(restored.seasons).toEqual(old.seasons);
     view.unmount();
     const reopened = openSlot('/soccer-career?slot=2');
-    await reopened.findByRole('button', { name: 'Career saves' });
+    await waitForSlotAdmission(reopened);
     expect(backupsFor(SECOND_KEY)).toHaveLength(1);
   });
 
@@ -224,6 +242,9 @@ describe('Soccer Career save fence', () => {
     const choose = await view.findByRole('button', { name: 'Choose another slot' });
     expect(view.queryByRole('button', { name: 'Delete unusable save' })).toBeNull();
     fireEvent.click(choose);
+    // This click opens the separate lazy slot picker. The suspense status
+    // has no links. Let the real module settle before querying its actions.
+    await act(async () => { await import('@/components/soccer-career/SoccerCareerSlots'); });
     expect(await view.findByRole('link', { name: 'New career in slot 3' })).toBeInTheDocument();
     expect(localStorage.getItem(SECOND_KEY)).toBe(future);
     expect(backupsFor(SECOND_KEY)).toHaveLength(0);

@@ -220,6 +220,7 @@ const replayOut = process.env.SIM_LEAGUE_SEASONS_ARTIFACTS ? path.resolve(proces
 if (replayOut) fs.mkdirSync(replayOut, { recursive: true });
 const sha = value => createHash('sha256').update(value).digest('hex');
 const heldSources = ['scripts/simCareerLeagueSeasons.mjs', 'src/lib/soccerCareerEngine.ts', 'src/lib/soccerCareerSelection.ts',
+  'src/pages/SoccerCareer.tsx', 'src/components/soccer-career/SoccerCareerCreator.tsx',
   'src/lib/soccerCareerPreparation.ts', 'src/lib/soccerCareerMentor.ts', 'src/lib/soccerPhone.ts', 'src/lib/clubManager.ts',
   'src/data/careerLeagueSeasons.ts', 'src/data/clubRivalries.ts', 'src/data/leagueFormat.ts', 'src/data/soccerCareerClubPool.ts',
   'src/lib/careerEras.ts', 'src/lib/soccerCareerDerby.ts', 'src/lib/soccerCareerLeague.ts',
@@ -692,9 +693,32 @@ try {
     'scripts/lib/cmValueCurve.mjs', 'scripts/lib/cmAges.mjs'], { cwd: ROOT, encoding: 'utf8' }).trim().split('\n').filter(Boolean);
   execSync(`git archive ${BASE} src ${baseArchiveExtras.join(' ')} | tar --force-local -x -C "${baseRoot.replaceAll('\\', '/')}"`, { cwd: ROOT, stdio: ['ignore', 'ignore', 'pipe'], shell: 'bash' });
 } catch (err) { fail(`git archive ${BASE} failed: ${String(err.message).slice(0, 160)}`); baseRoot = null; }
-const releasePins = release => ({ name: 'pins', setup(b) {
+// A returning international who misses the World Cup gets a guaranteed
+// decision in the new game. Compare in BOTH directions. Removing only the
+// priority must recover the old career. Inserting it in the old game must
+// independently predict the entire new career, including the dugout.
+const priority = `  // A player who represented the country this season gets to respond to
+  // missing the World Cup. Check the actual selection and respect cooldowns.
+  const finals = state.lastTournament;
+  const last = state.seasons.at(-1);
+  if (last?.intApps > 0 && finals?.year === last.year && finals.kind === "World Cup"
+    && finals.nation === state.nationality && finals.name === last.tournament
+    && finals.qualified && finals.squad?.called === false && finals.myResult === "Not Selected"
+    && !state.intStats.isRetired && !picked.some(e => e.id === 19)) {
+    const omission = eligible.find(e => e.id === 19);
+    if (omission) picked.unshift(omission);
+  }
+`;
+const withoutPriority = { name: 'without-omission-priority', setup(builder) {
+  builder.onLoad({ filter: /soccerCareerEngine\.ts$/ }, args => {
+    const source = fs.readFileSync(args.path, 'utf8').replaceAll('\r\n', '\n');
+    if (source.split(priority).length !== 2) throw Error('Expected one World Cup decision block');
+    return { contents: source.replace(priority, ''), loader: 'ts' };
+  });
+} };
+const releasePins = (release, withPriority = false) => ({ name: 'pins', setup(b) {
   b.onLoad({ filter: /soccerCareerEngine\.ts$/ }, args => {
-    let src = fs.readFileSync(args.path, 'utf8');
+    let src = fs.readFileSync(args.path, 'utf8').replaceAll('\r\n', '\n');
     if (release) {
       for (const [id, old] of RELEASED) {
         const row = PINS[id];
@@ -706,6 +730,11 @@ const releasePins = release => ({ name: 'pins', setup(b) {
         if (!line.includes(`league: "${old}" `) && !line.includes(`league: "${row.league}" `)) { console.error(`baseline: ${id} has neither label`); process.exit(2); }
         src = src.slice(0, at) + line.replace(`league: "${old}" `, `league: "${row.league}" `) + src.slice(end);
       }
+    }
+    if (withPriority) {
+      const anchor = '  /* Round 1334: at most one soccer deck card a summer,';
+      if (src.includes(priority) || src.split(anchor).length !== 2) throw Error('Unexpected historical event deck');
+      src = src.replace(anchor, priority + anchor);
     }
     return { contents: src, loader: 'ts' };
   });
@@ -1005,6 +1034,7 @@ if (baseRoot) {
      through that arm and is asked of these. The train arm does not carry the future control's edit, so
      it stands aside while that control runs: an arm without the fault must never be the one that
      calls a faulted career equal. */
+  let noPriority, withPriority;
   const formBundles = new Map();
   const formArms = [[], ['1041'], ['1100'], ['1052'], ['1041', '1100'], ['1041', '1052'], ['1100', '1052'], ['1041', '1100', '1052']];
   for (let i = 0; i < BASELINE_CAREERS; i++) {
@@ -1038,6 +1068,14 @@ if (baseRoot) {
     };
     rows += JSON.parse(mine).seasons.length + JSON.parse(mine).dug.length;
     if (mine === base) { same += 1; receipt.acceptedArm = 'raw'; }
+    else if (!CONTROL && replayReceipt.baseCommit === '588ac11c5411bd37d12ebb91a871432550e8fd3f'
+      && await tryArm('without-world-cup-priority', noPriority ??= await bundle(ROOT, 'withoutPriority', [withoutPriority]))) {
+      const added = await replay(withPriority ??= await bundle(baseRoot, 'withPriority', [releasePins(true, true)], false), seed);
+      receipt.withPriority = { ...retainReplay(seed, 'base-with-world-cup-priority', added), equal: added === mine, block: sha(priority) };
+      ok(added === mine, "the priority decision on the old game must reproduce the current career");
+      if (added === mine) same++; else { differ++; receipt.acceptedArm = null; }
+      console.log('  World Cup decision, both directions on seed', seed, receipt.withPriority.equal);
+    }
     else if (AWARDS_ARM && await tryArm('1525', Mout1525 ??= await tree1525Out())) { same += 1; by1525 += 1; }
     else if (MORALE_ARM && await tryArm('1523', Mout1523 ??= await tree1523Out())) { same += 1; by1523 += 1; }
     else if (await tryArm('1329', Mout1329 ??= await tree1329Out())) { same += 1; by1329 += 1; }
@@ -1081,6 +1119,14 @@ if (baseRoot) {
 head('d', 'WIRING: the page prints a past season\'s league only through the lookup');
 const strip = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1').replace(/\{\s*\}/g, '{}');
 const page = strip(readSrc('src/pages/SoccerCareer.tsx'));
+const creator = strip(readSrc('src/components/soccer-career/SoccerCareerCreator.tsx'));
+ok(page.includes('<SoccerCareerCreator '), 'the page no longer mounts the academy creator');
+// The academy now offers individual intake years within supported eras.
+// Follow the selected year through all three assignments to the card.
+ok(creator.includes('const eraStart = ERAS.find(e => e.value === era)?.startYear ?? 2020;')
+  && creator.includes('const startYear = eraStart + (datedIntake ? intakeOffset : 0);')
+  && creator.includes('support!.leagueSeasonLine(academyClub, startYear)'),
+  'the academy lookup must use the selected era start year');
 const RAW = [
   ['offer.club.league}', 'an offer or loan card prints the club\'s saved label'],
   ['academyClub.league}', 'the academy card prints the saved label'],
@@ -1088,18 +1134,18 @@ const RAW = [
   ['${career.currentLeague} ·', 'the club card prints the saved label'],
   ['league={clubs.find(', 'the season summary takes today\'s label'],
 ];
-for (const [s, why] of RAW) ok(!page.includes(s), `${why} (${s})`);
+for (const [s, why] of RAW) ok(!page.includes(s) && !creator.includes(s), `${why} (${s})`);
 const NEED = [
   ['leagueSeasonLine(offer.club, nextSeasonYear(career))', 'the offer card'],
   ['leagueSeasonLine(club, nextSeasonYear(career))', 'the loan cards'],
-  ['leagueSeasonLine(academyClub,', 'the academy card'],
+  ['leagueSeasonLine(academyClub,', 'the academy card', creator],
   ['leagueSeasonLine({ name: o.club, league: o.league }, managerNextSeasonYear(career))', 'the dugout market'],
   ['clubCardLeague(career, currentSeason.year)', 'the club card'],
   ['leagueInYear({ name: career.currentClub, league: career.currentLeague }, year)', 'the club card\'s lookup'],
   ['leagueOf={finishLeague(', 'the season summary'],
   ['namedInLeague(crowned, league, season.year)', 'the summary\'s champion'],
 ];
-for (const [s, where] of NEED) ok(page.includes(s), `${where} no longer reads the lookup (${s})`);
+for (const [s, where, source = page] of NEED) ok(source.includes(s), `${where} no longer reads the lookup (${s})`);
 const loanUses = page.split('loanLeagueLine(offer.club, career)').length - 1;
 ok(loanUses === 2, `the loan line is used ${loanUses} times, 2 expected (both loan screens)`);
 console.log(`  ${RAW.length} raw label prints absent, ${NEED.length} lookups present, both loan screens wired`);

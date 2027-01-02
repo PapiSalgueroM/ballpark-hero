@@ -2,13 +2,18 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { spawnSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
+import { createInterface } from 'node:readline';
+import { watchDecisionProgress } from './managerDecisionProgress.mjs';
 import { fileURLToPath } from 'node:url';
 
 assert(process.env.CI, 'Decision regression recording runs only in remote CI');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const OUT = path.join(ROOT, 'manager-appeal-isolation-artifacts/decision-regressions');
 const HARNESS = 'scripts/simClubManagerDecisions.mjs';
+// cmAgeRead imports both of these directly from scripts. Hold the
+// copied dependencies to the same byte checks as the harness and seed.
+const verificationFiles = [HARNESS, 'scripts/lib/seedRandom.mjs', 'scripts/lib/cmAges.mjs', 'scripts/lib/cmValueCurve.mjs'];
 const DESK = 'src/lib/clubManagerDecisions.ts';
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts/fixtures/managerAppealIsolation1081/manifest.json')));
@@ -26,16 +31,32 @@ function sourceHashes(root) {
   walk('src'); return files;
 }
 const report = { complete: false, sourceBefore: sourceHashes(ROOT), runs: [],
-  originalVerificationBefore: Object.fromEntries([HARNESS, 'scripts/lib/seedRandom.mjs'].map(file => [file, digest(fs.readFileSync(path.join(ROOT, file)))])),
+  originalVerificationBefore: Object.fromEntries(verificationFiles.map(file => [file, digest(fs.readFileSync(path.join(ROOT, file)))])),
   scope: 'All original semantic assertions, declared nine-career prefix, and independently healthy current/frozen runs' };
 const save = () => fs.writeFileSync(path.join(OUT, 'report.json'), JSON.stringify(report, null, 2));
 save();
-function run(name, root, seed, control) {
+async function run(name, root, seed, control) {
   const env = { ...process.env, SIM_OFFLINE_RECEIPT: path.join(OUT, `${name}.transport.log`) };
   delete env.SIM_SEED; delete env.CM_DECISIONS_CONTROL;
   if (seed !== undefined) env.SIM_SEED = String(seed);
   if (control) env.CM_DECISIONS_CONTROL = control;
-  const child = spawnSync(process.execPath, [path.join(root, HARNESS)], { cwd: root, env, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024, timeout: 120000 });
+  const child = await new Promise(resolve => {
+    const worker = execFile(process.execPath, [path.join(root, HARNESS)], {
+      cwd: root, env, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024,
+    }, (failure, stdout, stderr) => {
+      progress.stop();
+      // A numeric nonzero exit is a test verdict. Only the explicit
+      // freeloss run may return one, and its section is checked below.
+      const error = stalled ?? (Number.isInteger(failure?.code) ? null : failure);
+      resolve({ status: worker.exitCode, signal: worker.signalCode, error, stdout, stderr });
+    });
+    let stalled;
+    const progress = watchDecisionProgress(last => {
+      stalled = new Error(name + ' made no progress for 120 seconds after ' + last);
+      worker.kill('SIGKILL');
+    });
+    createInterface({ input: worker.stdout, crlfDelay: Infinity }).on('line', progress.line);
+  });
   fs.writeFileSync(path.join(OUT, `${name}.stdout.log`), child.stdout || '');
   fs.writeFileSync(path.join(OUT, `${name}.stderr.log`), child.stderr || '');
   const row = { name, seed: seed ?? null, seedEnvironment: seed === undefined ? 'truly unset, original filename initialization' : 'explicit', control: control ?? null,
@@ -70,20 +91,23 @@ const baseline = fs.mkdtempSync(path.join(ROOT, '.manager-decision-baseline-1081
 try {
   fs.cpSync(path.join(ROOT, 'src'), path.join(baseline, 'src'), { recursive: true });
   fs.mkdirSync(path.join(baseline, 'scripts/lib'), { recursive: true });
-  fs.copyFileSync(path.join(ROOT, HARNESS), path.join(baseline, HARNESS));
-  fs.copyFileSync(path.join(ROOT, 'scripts/lib/seedRandom.mjs'), path.join(baseline, 'scripts/lib/seedRandom.mjs'));
+  for (const file of verificationFiles) fs.copyFileSync(path.join(ROOT, file), path.join(baseline, file));
   report.copiedVerification = Object.fromEntries(Object.keys(report.originalVerificationBefore).map(file => [file, digest(fs.readFileSync(path.join(baseline, file)))]));
   assert.deepEqual(report.copiedVerification, report.originalVerificationBefore, 'Copied original harness and initialization stream are byte-exact');
   const historical = fs.readFileSync(path.join(ROOT, manifest.frozenSource));
   assert.equal(digest(historical), manifest.sha256);
-  fs.writeFileSync(path.join(baseline, DESK), historical);
+  const copiedDesk = path.join(baseline, DESK);
+  assert.equal(fs.realpathSync(copiedDesk), path.join(fs.realpathSync(baseline), DESK),
+    'The historical desk must stay inside the copied source tree');
+  assert.equal(fs.statSync(copiedDesk).nlink, 1, 'The copy owns its desk file');
+  fs.writeFileSync(copiedDesk, historical);
   report.baselineSource = sourceHashes(baseline);
   for (const [file, hash] of Object.entries(report.sourceBefore)) assert.equal(report.baselineSource[file], file === DESK ? manifest.sha256 : hash, `Baseline differs only at frozen decisions: ${file}`);
   assert.deepEqual(Object.keys(report.baselineSource), Object.keys(report.sourceBefore));
-  const currentDefault = run('current-default', ROOT), historicalDefault = run('historical-default', baseline);
+  const currentDefault = await run('current-default', ROOT), historicalDefault = await run('historical-default', baseline);
   const samples = [];
   for (const seed of [1, 2, 3, 4]) {
-    samples.push({ seed, current: run(`current-seed-${seed}`, ROOT, seed), historical: run(`historical-seed-${seed}`, baseline, seed) });
+    samples.push({ seed, current: await run(`current-seed-${seed}`, ROOT, seed), historical: await run(`historical-seed-${seed}`, baseline, seed) });
   }
   const defaults = pairedStatus(currentDefault, historicalDefault);
   report.currentDefault = defaults.current; report.historicalDefault = defaults.historical;
@@ -132,7 +156,7 @@ try {
   assert(original.includes(`desk = swap(desk, '${from}', '${to}', 'clubManagerDecisions.ts');`), 'Original harness applies this exact copied mutation');
   const copied = current.replace(from, to); assert.notEqual(copied, current);
   fs.writeFileSync(path.join(OUT, 'freeloss-reconstructed-source.ts'), copied);
-  const control = run('current-seed-1-freeloss', ROOT, 1, 'freeloss');
+  const control = await run('current-seed-1-freeloss', ROOT, 1, 'freeloss');
   assert.equal(control.exit, 1); assert(control.failures.some(line => line.startsWith('FAIL [3]')), 'Original lost-ban assertion rejects its executable copied fault');
   assert(control.failures.every(line => line.startsWith('FAIL [3]')), 'Only the intended original control section may fail');
   report.lossControl = { copiedSourceSha256: digest(copied), mappedSection: 3, healthyBaseline: 'current-seed-1',

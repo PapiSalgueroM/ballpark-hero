@@ -1,4 +1,4 @@
-import type { CareerState } from './clubManager';
+import type { CareerState, CMPlayer } from './clubManager';
 import { keyedRng } from './keyedRng';
 import { roundRobinRounds, standingsOf, type StandingRow } from './season/core';
 
@@ -9,6 +9,21 @@ export const SECOND_CLUB_FACILITIES = 12;
 export const CIRCUIT_FINANCES = { operatingIncome: 5, runningCosts: 4, placeBonus: 0.5 };
 export const SENIOR_CIRCUIT = ['Foundry Vale', 'Glassbank', 'Wrenford Town', 'Bramble Quay', 'Moorhaven Works', 'Harbour Fold', 'Cinderhill', 'Beacon Fen'];
 export const CIRCUIT_DATES = 2 * (SENIOR_CIRCUIT.length - 1);
+export const PROJECT_YEARS = 4;
+export const PROJECT_STARTS = 10;
+export const PROJECT_MINUTES = 900;
+export const PROJECT_OVR_LIMIT = 85;
+export const SENIOR_PROJECTS = {
+  stand: { name: 'East stand lease', fee: 8, contribution: 1 },
+  coaching: { name: 'Development partnership', fee: 6, contribution: 1 },
+} as const;
+export type SeniorProject = keyof typeof SENIOR_PROJECTS;
+interface ProjectTerm { kind: SeniorProject; season: number; fee: number; contribution: number }
+interface ProjectReport extends ProjectTerm { extraGates: number; extraFans: number }
+export interface CircuitFixture {
+  opponent: number; home: boolean; scored: number; conceded: number;
+  started?: boolean; minutes: number; extraFans: number;
+}
 export type SeniorPlan = 'squad' | 'reserve';
 interface SeasonOrder { season: number; plan: SeniorPlan; spend: number }
 export interface SeniorAssignment {
@@ -21,6 +36,7 @@ interface SeniorResult extends SeasonOrder {
   income: number;
   runningCosts: number;
   closing: number;
+  project?: ProjectReport;
   player?: SeniorAssignment & CircuitMinutes;
 }
 export interface SeniorClub {
@@ -29,6 +45,7 @@ export interface SeniorClub {
   price: number;
   seed: string;
   balance: number;
+  project?: ProjectTerm;
   order?: SeasonOrder;
   assignment?: SeniorAssignment;
   appointment?: { season: number; leagueDates: number; circuitDates: number };
@@ -39,6 +56,9 @@ const amount = (n: unknown): boolean => typeof n === 'number' && Number.isFinite
 const validOrder = (o: SeasonOrder | undefined): boolean => !!o && Number.isInteger(o.season) &&
   (o.plan === 'squad' || o.plan === 'reserve') && amount(o.spend);
 const rating = (n: unknown): boolean => Number.isInteger(n) && Number(n) >= 0 && Number(n) <= 99;
+const validProject = (p: ProjectTerm): boolean => !!p && (p.kind === 'stand' || p.kind === 'coaching') &&
+  Number.isSafeInteger(p.season) && p.season > 0 && amount(p.fee) && amount(p.contribution);
+const inTerm = (p: ProjectTerm, season: number) => p.season <= season && season < p.season + PROJECT_YEARS;
 const validAssignment = (a: SeniorAssignment): boolean => !!a && Number.isInteger(a.season) &&
   typeof a.playerId === 'string' && !!a.playerId && typeof a.name === 'string' && !!a.name &&
   Number.isInteger(a.age) && a.age > 0 && a.age <= 23 &&
@@ -52,8 +72,11 @@ export function seniorClubOf(c: CareerState): SeniorClub | null {
     (club.appointment !== undefined && (!club.appointment || !Number.isInteger(club.appointment.season) ||
       !Number.isInteger(club.appointment.leagueDates) || club.appointment.leagueDates < 0 ||
       !Number.isInteger(club.appointment.circuitDates) || club.appointment.circuitDates < 0 || club.appointment.circuitDates > CIRCUIT_DATES)) ||
+    (club.project !== undefined && (!validProject(club.project) || club.project.season < club.bought)) ||
     (club.order !== undefined && !validOrder(club.order)) || (club.assignment !== undefined && !validAssignment(club.assignment)) || !Array.isArray(club.history) ||
     !club.history.every(r => validOrder(r) && [r.opening, r.income, r.runningCosts, r.closing].every(amount) &&
+      (r.project === undefined || (validProject(r.project) && inTerm(r.project, r.season) &&
+        amount(r.project.extraGates) && Number.isInteger(r.project.extraFans) && r.project.extraFans >= 0)) &&
       (r.player === undefined || (validAssignment(r.player) && r.player.season === r.season &&
         [r.player.starts, r.player.subApps, r.player.minutes].every(n => Number.isInteger(n) && n >= 0) &&
         r.player.starts + r.player.subApps <= CIRCUIT_DATES && r.player.minutes <= 90 * (r.player.starts + r.player.subApps))) &&
@@ -87,6 +110,43 @@ export function chooseSeniorPlan(c: CareerState, parent: string, season: number,
 export function seniorClubSpend(c: CareerState): number {
   const club = seniorClubOf(c);
   return club?.parent === c.clubName && club.bought === c.season ? club.price : 0;
+}
+
+export function seniorProjectOf(club: SeniorClub, season: number) {
+  return club.project && inTerm(club.project, season) ? club.project : undefined;
+}
+
+/** Both clubs approve the quoted balances. A later sale or squad order invalidates the quote. */
+export function fundSeniorProject(c: CareerState, shown: CareerState, kind: SeniorProject): CareerState | null {
+  const club = seniorClubOf(c), quoted = seniorClubOf(shown);
+  if ((kind !== 'stand' && kind !== 'coaching') || !club || !quoted || club.seed !== quoted.seed ||
+    c.clubName !== shown.clubName || c.clubName !== club.parent || c.season !== shown.season ||
+    c.budget !== shown.budget || club.balance !== quoted.balance || !amount(c.budget) ||
+    !seniorPreseason(c) || club.bought > c.season || club.history.some(r => r.season >= c.season) ||
+    (club.project && c.season < club.project.season + PROJECT_YEARS)) return null;
+  const { fee, contribution } = SENIOR_PROJECTS[kind];
+  if (c.budget < fee || club.balance < contribution) return null;
+  return { ...c, budget: Math.round((c.budget - fee) * 100) / 100, seniorClub: {
+    ...club, balance: Math.round((club.balance - contribution) * 100) / 100,
+    project: { kind, season: c.season, fee, contribution },
+  } };
+}
+
+export function seniorProjectSpend(c: CareerState): number {
+  const club = seniorClubOf(c);
+  return club?.parent === c.clubName && club.project?.season === c.season ? club.project.fee : 0;
+}
+
+/** One summer point for the actual returning loanee. Never bypass age, registration or potential. */
+export function seniorCoachingPoint(c: CareerState, player: CMPlayer, host: string): boolean {
+  if (host !== SENIOR_CIRCUIT[0] || !c.seniorClub?.project || player.age > 23 ||
+    !(player.rating < Math.min(PROJECT_OVR_LIMIT, player.potential ?? PROJECT_OVR_LIMIT))) return false;
+  const club = seniorClubOf(c);
+  if (!club || club.parent !== c.clubName || seniorProjectOf(club, c.season)?.kind !== 'coaching') return false;
+  const result = club.history.find(r => r.season === c.season);
+  const a = result?.player;
+  return result?.project?.kind === 'coaching' && !!a && a.playerId === player.id && a.name === player.name &&
+    a.age === player.age && a.worldRosterKey === player.worldRosterKey && a.starts >= PROJECT_STARTS && a.minutes >= PROJECT_MINUTES;
 }
 
 export function seniorMatchdays(c: CareerState): number {
@@ -134,6 +194,9 @@ export function seniorCircuit(club: SeniorClub, season: number, dates: number) {
   const a = club.assignment?.season === season ? club.assignment : undefined;
   const minutesRng = keyedRng(club.seed + '|minutes|' + season);
   const playingTime: CircuitMinutes = { starts: 0, subApps: 0, minutes: 0 };
+  const fixtures: CircuitFixture[] = [];
+  const project = seniorProjectOf(club, season);
+  const coaching = project?.kind === 'coaching';
   function goals(team: number, opponent: number, home: boolean, contribution: number) {
     const chance = (home ? 0.34 : 0.29) + (team === 0 ? (funded ? 0.10 : 0) + contribution : 0)
       - (opponent === 0 ? (funded ? 0.04 : 0) + contribution / 2 : 0);
@@ -142,17 +205,32 @@ export function seniorCircuit(club: SeniorClub, season: number, dates: number) {
     return score;
   }
   const rounds = calendar.slice(0, dates).map(round => round.map(([h, away]): [number, number, number, number] => {
-    let contribution = 0;
+    let contribution = 0, minutes = 0;
+    let started: boolean | undefined;
     if (a && (h === 0 || away === 0)) {
-      const starts = minutesRng() < Math.min(0.95, Math.max(0.25, 0.65 + (a.openingRating - 68) / 60));
-      const minutes = starts ? 65 + Math.floor(minutesRng() * 26) : 12 + Math.floor(minutesRng() * 19);
-      if (starts) playingTime.starts++; else playingTime.subApps++;
+      // Preserve the same draw count on both plans. Four substitute
+      // appearances use up the development partner's rotation allowance.
+      started = minutesRng() < Math.min(0.95, Math.max(0.25, 0.65 + (a.openingRating - 68) / 60)) ||
+        (coaching && playingTime.subApps >= CIRCUIT_DATES - PROJECT_STARTS);
+      const floor = coaching ? 70 : 65;
+      minutes = started ? floor + Math.floor(minutesRng() * (91 - floor)) : 12 + Math.floor(minutesRng() * 19);
+      if (started) playingTime.starts++; else playingTime.subApps++;
       playingTime.minutes += minutes;
       contribution = Math.max(-0.04, Math.min(0.06, (a.openingRating - 68) / 200)) * minutes / 90;
     }
-    return [h, away, goals(h, away, true, contribution), goals(away, h, false, contribution)];
+    const hg = goals(h, away, true, contribution), ag = goals(away, h, false, contribution);
+    if (h === 0 || away === 0) {
+      const last = fixtures.at(-1);
+      const extraFans = h !== 0 || project?.kind !== 'stand' ? 0 :
+        !last || last.scored === last.conceded ? 6000 : last.scored > last.conceded ? 8000 : 4000;
+      fixtures.push({ home: h === 0, opponent: h === 0 ? away : h, scored: h === 0 ? hg : ag,
+        conceded: h === 0 ? ag : hg, minutes, started, extraFans });
+    }
+    return [h, away, hg, ag];
   }));
-  return { table: standingsOf(rounds, SENIOR_CIRCUIT.length, { win: 3, draw: 1, loss: 0 }, dates), playingTime };
+  const extraFans = fixtures.reduce((sum, f) => sum + f.extraFans, 0);
+  return { table: standingsOf(rounds, SENIOR_CIRCUIT.length, { win: 3, draw: 1, loss: 0 }, dates), playingTime, fixtures,
+    project: project && { ...project, extraFans, extraGates: extraFans * 50 / 1_000_000 } };
 }
 
 export function seniorStandings(club: SeniorClub, season: number, dates: number): StandingRow[] {
@@ -163,13 +241,15 @@ export function seniorStandings(club: SeniorClub, season: number, dates: number)
 export function closeSeniorSeason(c: CareerState): void {
   const club = seniorClubOf(c);
   if (!club || club.bought > c.season || club.history.some(r => r.season === c.season)) return;
-  const { table, playingTime } = seniorCircuit(club, c.season, CIRCUIT_DATES);
+  const { table, playingTime, project } = seniorCircuit(club, c.season, CIRCUIT_DATES);
   const place = table.findIndex(t => t.slot === 0) + 1;
   const order = club.order?.season === c.season ? club.order : { season: c.season, plan: 'reserve' as const, spend: 0 };
   const { operatingIncome, runningCosts, placeBonus } = CIRCUIT_FINANCES;
-  const income = operatingIncome + (SENIOR_CIRCUIT.length - place) * placeBonus;
-  const closing = club.balance + income - runningCosts;
-  const result: SeniorResult = { ...order, opening: club.balance + order.spend, income, runningCosts, closing, table };
+  const income = operatingIncome + (SENIOR_CIRCUIT.length - place) * placeBonus + (project?.extraGates ?? 0);
+  const closing = Math.round((club.balance + income - runningCosts) * 100) / 100;
+  const paid = project?.season === c.season ? project.contribution : 0;
+  const result: SeniorResult = { ...order, opening: club.balance + order.spend + paid, income, runningCosts, closing, table,
+    ...(project ? { project } : {}) };
   if (club.assignment?.season === c.season) {
     result.player = { ...club.assignment, lastRating: seniorLoanRating(c, club), ...playingTime };
   }

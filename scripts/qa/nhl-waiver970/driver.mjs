@@ -9,6 +9,12 @@ const dir = path.dirname(fileURLToPath(import.meta.url));
 const receipt = JSON.parse(fs.readFileSync(path.join(dir, 'build-receipt.json'), 'utf8'));
 const require = createRequire(path.join(receipt.root, 'package.json')), { chromium } = require('playwright');
 const origin = 'http://127.0.0.1:4995';
+// PostCSS leaves the relative font import in base.css. Serve only assets
+// captured in the same isolated source snapshot as that stylesheet.
+const fontDir = path.join(receipt.gate, 'src', 'assets', 'fonts');
+const fonts = new Map(receipt.gateHolds
+  .filter(({ file }) => path.dirname(file) === fontDir && (path.basename(file) === 'fonts.css' || file.endsWith('.woff2')))
+  .map(({ file }) => ['/assets/fonts/' + path.basename(file), file]));
 const run = path.join(dir, 'run-' + Date.now()); fs.mkdirSync(run);
 const sha = file => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 const canonical = value => JSON.parse(JSON.stringify(value, (key, item) => key === 'id' ? undefined : item));
@@ -42,6 +48,8 @@ try {
       await context.route('**/*', async route => {
         const url = new URL(route.request().url());
         if (url.origin !== origin) { outside.push(url.href); return route.abort(); }
+        const font = fonts.get(url.pathname);
+        if (font) return route.fulfill({ path: font, contentType: font.endsWith('.css') ? 'text/css' : 'font/woff2' });
         const files = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/app.css': ['app.css', 'text/css'], '/base.css': ['base.css', 'text/css'], '/favicon.ico': [null, null] };
         const file = files[url.pathname];
         if (!file) { errors.push('Unexpected local request ' + url.pathname); return route.abort(); }

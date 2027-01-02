@@ -71,6 +71,16 @@ export function aggregateCounts(rows: ChampRow[]): TeamCount[] {
   return [...m.entries()].map(([team, count]) => ({ team, count }));
 }
 
+// https://www.afl.com.au/stats/premiership-winners lists the name in each season.
+// https://www.westernbulldogs.com.au/history lists both titles for the same club.
+export function premiershipNote(board: Pick<SortBoard, 'compKey' | 'teams'>, revealed: boolean): string | null {
+  if (board.compKey !== 'afl') return null;
+  if (revealed && board.teams.some(({ team }) => team === 'Footscray' || team === 'Western Bulldogs')) {
+    return 'The Bulldogs won two flags, in 1954 as Footscray and in 2016 as the Western Bulldogs. Each name gets one here.';
+  }
+  return 'Each flag counts under the club name used that season. A renamed club has separate totals.';
+}
+
 /** a competition qualifies when five strictly different counts exist */
 export function isEligible(counts: TeamCount[]): boolean {
   return new Set(counts.map(c => c.count)).size >= BOARD_SIZE;

@@ -141,6 +141,7 @@ const SquadDeal = () => {
                   key={t.id}
                   onClick={() => { if (playable) g.setTopic(t.id); }}
                   disabled={!playable}
+                  aria-pressed={g.topic === t.id}
                   title={playable ? undefined : `Not enough ${t.label} players to fill a ${g.formation.name} in this era`}
                   className={cn(
                     'rounded-xl border p-3 text-left transition-all',
@@ -161,13 +162,21 @@ const SquadDeal = () => {
         </div>
 
         <div className="text-center">
-          <button onClick={g.startDraft} className="inline-flex items-center gap-2 px-8 py-3 bg-primary text-primary-foreground rounded-full font-bold text-lg hover:opacity-90 transition-opacity">Start Building <ChevronRight className="w-5 h-5" /></button>
+          {g.draftError && <p role="alert" className="mx-auto mb-3 max-w-md rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">{g.draftError}</p>}
+          {!g.draftError && g.playableTopics && !g.playableTopics.includes(g.topic) &&
+            <p role="status" className="mb-3 text-sm">Your selected topic has too few players. Choose another topic or retry.</p>}
+          <button onClick={g.startDraft} className="inline-flex items-center gap-2 px-8 py-3 bg-primary text-primary-foreground rounded-full font-bold text-lg hover:opacity-90 transition-opacity">{g.draftError ? 'Retry draft' : 'Start Building'} <ChevronRight className="w-5 h-5" /></button>
         </div>
       </div>
     );
   }
 
-  if (g.phase === 'loading') return shell(<div className="text-center py-24 text-muted-foreground animate-pulse">Loading players…</div>);
+  if (g.phase === 'loading') return shell(
+    <div className="text-center py-24">
+      <p role="status" className="text-muted-foreground motion-safe:animate-pulse">Loading players…</p>
+      <button type="button" onClick={g.restart} className="mt-3 min-h-11 rounded-lg border border-border px-4 font-semibold">Back to setup</button>
+    </div>,
+  );
 
   /* ---------- EXTRAS: a mini mystery box round per category ---------- */
   if (g.phase === 'extras') {
@@ -335,7 +344,9 @@ const SquadDeal = () => {
         {g.slotPhase === 'selecting' && <>Select <span className="text-primary">{g.opensThisRound}</span> case{g.opensThisRound === 1 ? '' : 's'} to eliminate</>}
         {g.slotPhase === 'revealed' && 'Cases eliminated, see the Banker’s offer'}
         {g.slotPhase === 'offer' && g.bankerCalling && <span className="text-primary inline-flex items-center gap-2 animate-pulse"><Phone className="w-4 h-4" /> The Banker is calling…</span>}
-        {g.slotPhase === 'final' && 'Final call: keep your case or swap for the last one?'}
+        {g.slotPhase === 'final' && (g.finalIndices.length === 1
+          ? 'One eligible player remains. Keep the case to fill this spot.'
+          : 'Final call: keep your case or swap for the last one?')}
       </div>
 
       <div className="grid grid-cols-5 gap-2 md:gap-3 max-w-xl mx-auto">
@@ -388,7 +399,7 @@ const SquadDeal = () => {
         {g.slotPhase === 'final' && g.keptIdx !== null && (
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
             <button onClick={() => g.pickFinal(g.keptIdx!)} className="px-6 py-3 bg-primary text-primary-foreground rounded-xl font-bold hover:opacity-90">💼 STAY with my case</button>
-            <button onClick={() => { const other = g.finalIndices.find(i => i !== g.keptIdx); if (other !== undefined) g.pickFinal(other); }} className="px-6 py-3 bg-card border border-primary text-primary rounded-xl font-bold hover:bg-primary/10">🔄 SWAP to the last case</button>
+            {g.finalIndices.length > 1 && <button onClick={() => { const other = g.finalIndices.find(i => i !== g.keptIdx); if (other !== undefined) g.pickFinal(other); }} className="px-6 py-3 bg-card border border-primary text-primary rounded-xl font-bold hover:bg-primary/10">🔄 SWAP to the last case</button>}
           </div>
         )}
       </div>

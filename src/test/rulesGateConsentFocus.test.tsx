@@ -36,7 +36,9 @@ afterEach(() => {
 describe('RulesGate shares one pending cookie region and restores its help control', () => {
   for (const choice of ['Reject all', 'Accept all'] as const) {
     it(`${choice} is reachable within first-entry rules and preserves its consent gate`, async () => {
-      renderGate();
+      // Finish moving the cookie region into the new focus scope before
+      // querying roles and checking the unique accept and reject controls.
+      await act(async () => { renderGate(); });
       const dialog = await screen.findByRole('dialog');
       const region = await screen.findByRole('region', { name: 'Cookie choices' });
       const button = within(region).getByRole('button', { name: choice });

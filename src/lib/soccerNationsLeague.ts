@@ -1,4 +1,9 @@
 import { keyedRng } from './keyedRng';
+import { nationsLeagueMatchDays, nationsLeagueSchedule } from './soccerNationsLeagueDates';
+import { isoDate } from './calDate';
+import { readSeasonRatingPath, seasonOverallAtRound } from './careerSeasonRatings';
+import type { SeniorWindow } from './soccerCareerSeniorWindows';
+import type { SquadCall } from './soccerInternational';
 import { shuffled } from './keyedShuffle';
 import { internationalShareOfMatch, internationalShootout, nationStrength, playerMatchStats, simInternationalMatch, type IntlTableRow, type PlayerForm } from './soccerInternational';
 import { pickSquad } from './soccerInternationalSquads';
@@ -249,11 +254,67 @@ export type NationsLeagueMatch = KnockoutMatch & {
   leg?: 1 | 2;
   player?: ReturnType<typeof playerMatchStats>;
   playerOverall?: number;
+  duty?: 'bench' | 'declined' | 'league' | 'cup' | 'omitted';
 };
+
+export interface NationsLeagueInvitation {
+  start: string;
+  end: string;
+  overall: number;
+  role: SquadCall['role'];
+  rank?: number;
+  places?: number;
+  declined: boolean;
+  conflicts: Record<string, 'league' | 'cup'>;
+}
+
+// One draw per release period. The live offer and season review share the
+// same dated selection. Playing, declining and reloading cannot reroll it.
+export function nationsLeagueInvitations(seed: string, nation: string, form: PlayerForm, debutFloor: number | undefined,
+  path: unknown, rounds: number, windows: readonly SeniorWindow[], cupDates: readonly string[], declined: readonly string[]) {
+  const ratings = readSeasonRatingPath(path);
+  if (!ratings || !windows.length || !Number.isSafeInteger(rounds) || rounds < 1) return [];
+  const schedule = nationsLeagueSchedule(windows[0].start.y, nation);
+  const invitations: NationsLeagueInvitation[] = [];
+  for (const window of windows) {
+    const start = isoDate(window.start), end = isoDate(window.end);
+    const games = schedule.filter(g => g.day >= start && g.day <= end);
+    if (!games.length) continue;
+    const overall = seasonOverallAtRound(ratings, window.before.round + 1, rounds);
+    const call = debutFloor !== undefined && overall < debutFloor ? null
+      : pickSquad(nation, { ...form, overall }, window.start.y, keyedRng(`nations-league-call|${seed}|${nation}|${start}`));
+    const role = call?.called ? call.role : null;
+    const conflicts: NationsLeagueInvitation['conflicts'] = {};
+    for (const { day } of games) {
+      if (window.clashes.some(m => isoDate(m.date) === day)) conflicts[day] = 'league';
+      else if (cupDates.includes(day)) conflicts[day] = 'cup';
+    }
+    invitations.push({ start, end, role, overall, declined: !!role && declined.includes(start), conflicts,
+      ...(call && { rank: call.myRank, places: call.places }) });
+  }
+  return invitations;
+}
+
+function groupSelection(seed: string, nation: string, day: string, call: NationsLeagueInvitation) {
+  const draw = keyedRng(`nations-league-day|${seed}|${nation}|${day}`);
+  const plays = !!call.role && (call.role !== 'Squad player' || draw() < 0.5);
+  const duty: NationsLeagueMatch['duty'] = !call.role ? 'omitted' : call.declined ? 'declined'
+    : call.conflicts[day] ?? (plays ? undefined : 'bench');
+  return { duty, draw, unavailable: plays && !!duty };
+}
+
+// Resolve only the just-finished window. Leave future scores and selections
+// hidden and book the caps once, at the season review.
+export function nationsLeagueBreakApps(seed: string, nation: string, year: number, call: NationsLeagueInvitation) {
+  return nationsLeagueSchedule(year, nation)
+    .filter(g => g.day >= call.start && g.day <= call.end && !groupSelection(seed, nation, g.day, call).duty)
+    .map(g => g.day);
+}
 
 export interface NationsLeagueDevelopment {
   path: readonly [opening: number, early: number, middle: number, late: number, closing: number];
   debutFloor?: number;
+  invitations?: NationsLeagueInvitation[];
 }
 
 export interface NationsLeagueCampaign {
@@ -270,6 +331,8 @@ export interface NationsLeagueCampaign {
   assists: number;
   rating: number;
   selected: boolean;
+  /** Declined or clashing games cannot turn into extra generic caps. */
+  unavailableApps?: number;
 }
 
 export function readNationsLeagueCampaign(row: { year: number; nationsLeague?: NationsLeagueCampaign }) {
@@ -282,6 +345,13 @@ export function readNationsLeagueCampaign(row: { year: number; nationsLeague?: N
       || (match.home !== campaign.nation && match.away !== campaign.nation)
       || (match.player && !Number.isFinite(match.player.rating)))) return;
   return campaign;
+}
+
+// Selection is recorded for the whole edition. A match without a
+// player line alone cannot tell us whether the player made the squad.
+export function unusedNationsLeagueCall(campaign: NationsLeagueCampaign): boolean {
+  return campaign.selected === true && campaign.apps === 0 && campaign.goals === 0 && campaign.assists === 0
+    && campaign.rating === 0 && campaign.matches.length > 0 && campaign.matches.every(match => !match.player);
 }
 
 export function wonNationsLeague(row: { year: number; nationsLeague?: NationsLeagueCampaign }) {
@@ -380,6 +450,20 @@ export function nationsLeagueCampaign(year: number, seed: string, nation: string
     if (involved(match)) matches.push({ ...match, stage, venue: 'Neutral' });
   }
   const random = keyedRng(`nations-league|${year}|${seed}|${nation}|player`);
+  const invitations = development?.invitations;
+  const dates = new Map<NationsLeagueMatch, { day: string; call: NationsLeagueInvitation }>();
+  if (year === 2026 && invitations?.length) {
+    const ordered = nationsLeagueMatchDays({ year, nation, group, matches });
+    for (const { match, day } of ordered) {
+      if (!day) continue;
+      const call = invitations.find(i => day >= i.start && day <= i.end);
+      if (call) dates.set(match, { day, call });
+    }
+    if (dates.size === matches.filter(m => m.stage === 'Group').length) {
+      matches.splice(0, matches.length, ...ordered.map(m => m.match));
+    } else dates.clear();
+  }
+  let unavailableApps = 0;
   const groupWindow = Math.ceil(matches.filter(match => match.stage === 'Group').length / 2);
   const squadAtOverall = new Map<number, ReturnType<typeof pickSquad>>();
   let selected = false;
@@ -387,20 +471,36 @@ export function nationsLeagueCampaign(year: number, seed: string, nation: string
   for (const [index, match] of matches.entries()) {
     if (!form) break;
     const checkpoint = match.stage === 'Group' ? (index < groupWindow ? 1 : 2) : match.leg ? 3 : 4;
-    const overall = development?.path[checkpoint] ?? form.overall;
-    if (development?.debutFloor !== undefined && overall < development.debutFloor) continue;
+    const dated = dates.get(match);
+    const overall = dated?.call.overall ?? development?.path[checkpoint] ?? form.overall;
     const matchForm = overall === form.overall ? form : { ...form, overall };
-    let squad = squadAtOverall.get(overall);
-    if (!squad) {
-      squad = pickSquad(nation, matchForm, year, random);
-      squadAtOverall.set(overall, squad);
+    let role: SquadCall['role'];
+    let draw = random;
+    if (dated) {
+      role = dated.call.role;
+      const selection = groupSelection(seed, nation, dated.day, dated.call);
+      if (!selection.duty || selection.duty === 'bench') selected = true;
+      if (selection.duty) {
+        match.duty = selection.duty;
+        if (selection.unavailable) unavailableApps++;
+        continue;
+      }
+      draw = selection.draw;
+    } else {
+      if (development?.debutFloor !== undefined && overall < development.debutFloor) continue;
+      let squad = squadAtOverall.get(overall);
+      if (!squad) {
+        squad = pickSquad(nation, matchForm, year, random);
+        squadAtOverall.set(overall, squad);
+      }
+      if (!squad.called) continue;
+      selected = true;
+      role = squad.role;
+      if (role === 'Squad player' && random() >= 0.5) continue;
     }
-    if (!squad.called) continue;
-    selected = true;
-    if (squad.role === 'Squad player' && random() >= 0.5) continue;
     const home = match.home === nation;
     const teamGoals = home ? match.homeGoals + (match.extraTime?.homeGoals ?? 0) : match.awayGoals + (match.extraTime?.awayGoals ?? 0);
-    match.player = playerMatchStats(matchForm, teamGoals, random, true, internationalShareOfMatch(matchForm, squad.role));
+    match.player = playerMatchStats(matchForm, teamGoals, draw, true, internationalShareOfMatch(matchForm, role));
     if (development) match.playerOverall = overall;
     apps++;
     goals += match.player.goals;
@@ -412,7 +512,7 @@ export function nationsLeagueCampaign(year: number, seed: string, nation: string
     : edition.quarterfinals.some(involved) ? 'Quarterfinal' : 'Group stage';
   const nextLeague = (['A', 'B', 'C'] as const).find(league => edition.nextLeagues[league].includes(nation))!;
   return { year, nation, group, table, result, champion: edition.final.winner, nextLeague, matches,
-    selected, apps, goals, assists, rating: apps ? Math.round(ratings * 10 / apps) / 10 : 0 };
+    selected, apps, goals, assists, ...(unavailableApps && { unavailableApps }), rating: apps ? Math.round(ratings * 10 / apps) / 10 : 0 };
 }
 
 /** Article 19 of the September 2026 regulations governs the move from four to three leagues.

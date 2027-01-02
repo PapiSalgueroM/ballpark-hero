@@ -1,7 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import {
   ballonDorWatch, evalWorldUcl, finishSeason, leagueBoardsOf, loadCareer, playNextEntry, saveCareer, startCareer, startNextSeason,
-  SAVE_KEY, uclClubCountry, type CareerState,
+  SAVE_KEY, uclClubCountry, withLegacyFullbackSelection, type CareerState,
 } from '@/lib/clubManager';
 import { leaders } from '@/lib/clubManagerLeagueBoards';
 import { saveFence } from '@/lib/saveFence';
@@ -54,6 +55,23 @@ function completedSeason(club: string, seed = 2, legacyGroup = false): CareerSta
   return career;
 }
 
+// Complete pre-award saves from the original scenarios at 750017699 (#1191).
+// Recorded with JSON.stringify(completedSeason(club, seed, legacyGroup))
+// immediately before finishSeason. Updated squads, injuries and XI selection
+// change who reaches a final today. Keep that live path under test below too.
+const archive = JSON.parse(readFileSync('src/test/fixtures/clubManagerCupSeasons1191.json', 'utf8')) as Record<number, CareerState>;
+
+function archivedSeason(club: string, seed: number): CareerState {
+  vi.spyOn(Date, 'now').mockReturnValue(Date.UTC(2026, 0, 15));
+  vi.spyOn(Math, 'random').mockImplementation(stream(51));
+  const career = loadCareer(JSON.stringify(archive[seed]))!;
+  expect(career.clubName).toBe(club);
+  expect(career.week).toBe(career.calendar.length);
+  expect(career.sacked).toBe(false);
+  expect(career.pendingSummary).toBeFalsy();
+  return career;
+}
+
 afterEach(() => {
   vi.restoreAllMocks();
   saveFence.release(SAVE_KEY);
@@ -61,7 +79,7 @@ afterEach(() => {
 });
 
 it('considers the watched Champions League winner when settling the simulated Ballon d’Or', () => {
-  const career = completedSeason('Everton');
+  const career = archivedSeason('Everton', 2);
   expect(career.uclGroup).toBeNull();
   expect(career.uclBracket?.find(tie => tie.round === 'F')?.winner).toBeFalsy();
   expect(evalWorldUcl(career)).toMatchObject({ done: true, winner: 'Bayern Munich' });
@@ -91,6 +109,7 @@ it('considers the watched Champions League winner when settling the simulated Ba
   });
   expect(clubs.every(row => row.points === row.evidence.reduce((sum, item) => sum + item.points, 0))).toBe(true);
   expect(state.history.at(-1)?.clubSeasonAward).toEqual(clubAward);
+  expect(finishSeason({ ...state, worldComps: undefined }).summary.clubSeasonAward).toEqual(clubAward);
   const keeperRows = leaders(leagueBoardsOf(career)!.input, 'sheets', 5);
   expect(summary.awards?.gloveShortlist?.map(row => row.slice(0, 3))).toEqual(keeperRows.map(row => [row.name, row.club, row.n]));
   expect(summary.awards?.gloveShortlist?.[0]).toEqual(summary.awards?.glove);
@@ -147,7 +166,8 @@ it('keeps five completed shortlists and the older winner without padding a spars
 }, 20000);
 
 it('still uses the winner of a final the managed club played', () => {
-  const career = completedSeason('Real Madrid', 1, true);
+  const career = archivedSeason('Real Madrid', 1);
+  expect(career.uclGroup?.opponents).toHaveLength(3);
   expect(career.uclBracket?.find(tie => tie.round === 'F')).toMatchObject({ mine: true, winner: 'Barcelona' });
   expect(evalWorldUcl(career)).toBeNull();
   const { summary } = finishSeason(career);
@@ -168,7 +188,7 @@ it.each([
   { club: 'Real Madrid', seed: 4, kind: 'played-ucl' },
   { club: 'Everton', seed: 25, kind: 'watched-ucl' },
 ])('credits the same modern champion correctly from the $club career', ({ club, seed, kind }) => {
-  const career = completedSeason(club, seed);
+  const career = archivedSeason(club, seed);
   const saved = loadCareer(JSON.stringify(career))!;
   const field = evalWorldUcl(saved)!;
   expect(field).toMatchObject({ done: true, winner: 'Real Madrid', f: 'l36' });
@@ -210,4 +230,53 @@ it('keeps the award already recorded in a legacy season summary', () => {
   const repeated = finishSeason(loadCareer()!).summary;
   expect(repeated.ballonDor).toEqual(legacyAward);
   expect(repeated.ballonDorShortlist).toBeUndefined();
+  expect(repeated.clubSeasonAward).toBeUndefined();
 }, 20000);
+
+it.each([
+  { club: 'Everton', seed: 2, legacy: false },
+  { club: 'Real Madrid', seed: 1, legacy: true },
+  { club: 'Real Madrid', seed: 4, legacy: false },
+  { club: 'Everton', seed: 25, legacy: false },
+])('settles the actual final from a new $club save at seed $seed', ({ club, seed, legacy }) => {
+  const career = completedSeason(club, seed, legacy);
+  const saved = loadCareer(JSON.stringify(career))!;
+  const cup = evalWorldUcl(saved);
+  const final = legacy ? saved.uclBracket?.find(tie => tie.round === 'F')
+    : cup?.ties.find(tie => tie.round === 'F');
+  expect(final?.winner).toBeTruthy();
+  expect([final!.home, final!.away]).toContain(final!.winner);
+  const played = final!.home === club || final!.away === club;
+  if (legacy) {
+    expect(cup).toBeNull();
+    expect(saved.uclBracket?.find(tie => tie.round === 'F')?.mine).toBe(played);
+  } else {
+    expect(cup?.done).toBe(true);
+    expect(cup?.winner).toBe(final!.winner);
+    const night = cup!.nights.findIndex(entry => entry.stage === 'F');
+    expect(!!saved.worldComps?.ucl?.mine?.[night]).toBe(played);
+  }
+  const kind = played ? 'played-ucl' : 'watched-ucl';
+  const { state, summary } = finishSeason(saved);
+  const award = summary.clubSeasonAward!;
+  const clubs = [award.winner, ...(award.runnersUp ?? [])];
+  const champions = clubs.filter(row => row.evidence.some(e => 'stage' in e && e.stage === 'winner'));
+  expect(champions.map(row => row.club)).toEqual([final!.winner]);
+  expect(champions[0].evidence).toContainEqual({ kind, stage: 'winner', points: 8 });
+  expect(ballonDorWatch(saved, 1)[0]).toMatchObject(summary.ballonDor!);
+  expect(summary.ballonDorShortlist).toHaveLength(10);
+  for (const row of summary.ballonDorShortlist!) {
+    const credit = row.evidence.filter(item => 'stage' in item && item.stage === 'winner');
+    expect(credit).toEqual(row.club === final!.winner ? [{ kind, stage: 'winner' }] : []);
+  }
+  expect(loadCareer(JSON.stringify(state))!.pendingSummary?.clubSeasonAward).toEqual(award);
+}, 60000);
+
+it('labels a legacy final as watched when our team exited before the final', () => {
+  const career = withLegacyFullbackSelection(() => completedSeason('Real Madrid', 1, true));
+  const final = career.uclBracket?.find(tie => tie.round === 'F');
+  expect(final).toMatchObject({ mine: false, winner: 'PSG' });
+  const results = finishSeason(career).summary.clubSeasonAward!;
+  const champion = [results.winner, ...(results.runnersUp ?? [])].find(row => row.club === final!.winner);
+  expect(champion?.evidence).toContainEqual({ kind: 'watched-ucl', stage: 'winner', points: 8 });
+}, 60000);

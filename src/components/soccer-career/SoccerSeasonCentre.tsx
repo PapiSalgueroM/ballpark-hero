@@ -22,27 +22,31 @@
    key, so a save that no longer holds that season simply ignores it.
    With no season handed in it lists the seasons he can watch again; goals
    play on a little pitch (MiniPitch, its own chunk) and the table slides. */
-import { Component, Suspense, lazy, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Component, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { CareerState, ClubData, SeasonRecord } from '@/lib/soccerCareerEngine';
 import { readCareerPlayedLeague } from '@/lib/soccerCareerEngine';
+import { readCupRun } from '@/lib/soccerCareerCup';
 import { playedLeagueView } from '@/lib/soccerCareerPlayedLeague';
 import { PlayedLeagueSeason, PlayedLeagueUnavailable } from './PlayedLeagueSeason';
 import { keepTabInside } from './SoccerCareerOverlays';
 import { applyDecisions, deriveSeason, planMoments, tableAt } from '@/lib/season/core';
 import { SOCCER, buildSoccerSeasonCtx, soccerSeasonKey, type SoccerSeasonCtx } from '@/lib/season/soccer';
 import { ledgerOf, readSeasonMoments } from '@/lib/season/momentsSave';
+import { savedCupBookmarks, type CupBookmark } from './cupBookmarks';
 import { readResume } from '@/lib/season/resume';
 import { clearResume, writeResume } from '@/components/season-centre/resumeStore';
 import type { CentreMoments } from '@/components/season-centre/MomentHost';
 import { useSoccerMoments } from './useSoccerMoments';
 import SeasonCompetitionPanel, { CompetitionNavigation, type CentreScreen } from './SeasonCompetitionPanel';
 import { savedSeasonCompetitions } from '@/lib/soccerSeasonCompetitions';
+import { recordedClubGoals } from '@/lib/soccerCareerClubGoals';
 import { wonNationsLeague } from '@/lib/soccerNationsLeague';
 import { wonClubWorldCup } from '@/lib/soccerClubWorldCup';
 import { readCommunityShield, communityShieldWinningSeasons, readGermanSupercup, germanSupercupWinningSeasons } from '@/lib/soccerCareerExtraCups';
-import { cupCalendar, CUP_CALENDAR_NOTE } from '@/lib/soccerSeasonCalendar';
+import { cupCalendar, CUP_CALENDAR_NOTE, type CalendarCupGame } from '@/lib/soccerSeasonCalendar';
 import { ballonDorSeasonForDisplay } from '@/lib/soccerAwardReveal';
 import { soccerCardLine } from '@/lib/soccerDiscipline';
+import { savedSeasonAvailability } from '@/lib/soccerCareerSeasonHistory';
 import { readChampionshipPromotion, readLeagueWorldSeason } from '@/lib/soccerCareerLeagueWorld';
 import { championshipPromotionExample } from '@/lib/soccerCareerChampionshipPromotionHelp';
 import { ChampionshipPromotionPanel } from './ChampionshipPromotionPanel';
@@ -54,6 +58,7 @@ import { focusDialogOnMount, escapeCloses } from '@/lib/dialogA11y';
 import { SeasonCentre, type CentreModel, type CentrePlace, type CentreSport } from '@/components/season-centre/SeasonCentre';
 import { minuteLabel } from '@/lib/clubManagerClock';
 import { readSeasonRatingPath, seasonOverallAtRound } from '@/lib/careerSeasonRatings';
+import { SoccerMatchStats } from './SoccerMatchStats';
 import { SOCCER_FULL_TIME, soccerOwnGoals } from '@/lib/season/soccerEvents';
 import type { HelpWords } from '@/components/season-centre/SeasonCentreHelp';
 import { SeasonPicker, type PickerRow } from '@/components/season-centre/SeasonPicker';
@@ -96,7 +101,8 @@ export interface SoccerSeasonCentreProps {
 const HELP: HelpWords = {
   title: 'How the Season Centre works',
   intro: [
-    'Season OVR follows the five saved development checkpoints. League and scheduled cup games show the estimate for their slot in your replay. A match rating still shows your performance that day.',
+    'Season OVR follows the five saved development checkpoints. League and scheduled cup games show the estimate for their slot in your replay. Your live estimate starts at 6.0. Goals, assists, cards and own goals move it. Keepers and defenders also gain for time without conceding and lose points for goals against. At full time the official match rating from your season record replaces this estimate.',
+    'Choose Start paused for manual playback, including with reduced motion. Next event stops at the next action, a playable moment or full time. Open Your stats to follow your minutes, goals, assists, cards and the score while you were on the pitch. Resume or choose a speed to leave manual playback.',
     'Your season was played the moment you pressed Next Season or 📺 Week by week. Here you watch it one matchday at a time, and the final table and your season totals end where your season summary has them.',
     "Earlier seasons use the league's real clubs and competition rules where the game has them checked. From 2026-27, a season with a saved league world runs on your career's simulated clubs, with promotion and relegation between two divisions. Every score, every other club's result and every minute are your career's own.",
     'When the table changes, each club slides from where it was to where it is now. The little pitch shows who scored and when. The ring is you, whenever you are in the move: scoring it, setting it up, or up there with the attack if you play in midfield or up front, and at the back when one goes in past you as a keeper or a defender. ⚽ Yours or 🅰️ Your assist under the pitch tells you when the goal or the assist was yours. How the move looked is the game\'s own drawing.',
@@ -145,19 +151,22 @@ function eventWords(e: SeasonEvent, us: string, them: string): string {
   return '🔁 You come off';
 }
 
-function soccerSport(keepsSheets: boolean, color: string, role: Exclude<PitchRole, null>, ratingRange: [number, number] | null): CentreSport {
+function soccerSport(keepsSheets: boolean, color: string, role: Exclude<PitchRole, null>, ratingRange: [number, number] | null, additionalCupGoals: number): CentreSport {
   return {
     form: ratingRange ? { head: 'Your season, game by game', label: 'Your match rating in each league game', range: ratingRange } : undefined,
     /* the minutes he was on the pitch are the events file's own window (pitchWindow in soccerEvents.ts) */
-    pitch: (g, at) => (
+    pitch: (g, at) => {
+      return <>
+      <SoccerMatchStats game={g} minute={at.shown} role={role} />
       <PitchBoundary>
         <Suspense fallback={PITCH_EMPTY}>
           <MiniPitch md={g.md} events={g.events} shown={at.shown} paused={at.paused} instant={at.instant} usColor={color}
             role={g.played ? role : null} onFrom={g.onAt ?? 1} onTo={g.offAt ? g.offAt - 1 : SOCCER_FULL_TIME} boxClass={PITCH_BOX} />
         </Suspense>
       </PitchBoundary>
-    ),
-    clock: { length: SOCCER_FULL_TIME, label: minute => minuteLabel({ minute }), words: eventWords },
+      </>;
+    },
+    clock: { length: SOCCER_FULL_TIME, stepEvents: true, label: minute => minuteLabel({ minute }), words: eventWords },
     fixed: { badge: 'DERBY', poster: 'Derby day', recordSoFar: 'Your derby record so far', recordPlayed: 'Derbies you played' },
     missed: why => (why === 'injured' ? 'Not in the squad: injured' : why === 'suspended' ? 'Suspended' : 'Not in the matchday squad'),
     lineOf: (g: DerivedGame) => {
@@ -181,7 +190,8 @@ function soccerSport(keepsSheets: boolean, color: string, role: Exclude<PitchRol
     half: so => `First half: ${so.apps} games, ${so.goals ?? 0} goals, ${so.assists ?? 0} assists`,
     bucket: b => {
       const cards = soccerCardLine(b.line.yellow ?? 0, b.line.red ?? 0);
-      return `Cups and other games: ${b.apps} apps, ${b.line.goals ?? 0} goals, ${b.line.assists ?? 0} assists${cards ? `, ${cards}` : ''}`;
+      const goals = (b.line.goals ?? 0) + additionalCupGoals;
+      return `Cups and other games: ${b.apps} apps, ${goals} ${goals === 1 ? 'goal' : 'goals'}, ${b.line.assists ?? 0} assists${cards ? `, ${cards}` : ''}`;
     },
   };
 }
@@ -191,7 +201,12 @@ const RESUME_GAME = 'soccer';
 
 const RESULTS_WORDS = 'Results only: the game does not have a verified table for this league that season.';
 
-function buildModel(row: SeasonRecord, ctx: SoccerSeasonCtx, s: DerivedSeason, moments: CentreMoments | null, color: string, shieldWin: boolean, germanSupercupWin: boolean,
+function suspensionLine(row: SeasonRecord) {
+  const missed = savedSeasonAvailability(row).suspensionMatches;
+  return missed ? `${missed} club ${missed === 1 ? 'match' : 'matches'} missed through suspension.` : null;
+}
+
+function buildModel(row: SeasonRecord, goals: number, ctx: SoccerSeasonCtx, s: DerivedSeason, moments: CentreMoments | null, color: string, shieldWin: boolean, germanSupercupWin: boolean,
   promotion: ReturnType<typeof readChampionshipPromotion>): CentreModel {
   const historical = historicalOpponentLabels(row, ctx, s);
   const display = historical ?? belgian2025OpponentLabels(row, s);
@@ -214,16 +229,18 @@ function buildModel(row: SeasonRecord, ctx: SoccerSeasonCtx, s: DerivedSeason, m
     if (world.simulation === 'simulated-partial') notes.push('The Spanish lower division uses the available first-team club pool. Reserve sides are not included.');
     if (world.movement) notes.push(`${world.movement.club} ${world.movement.kind} to ${world.movement.to}.`);
   }
-  if (ctx.goldenBoot) notes.push(`👟 League Golden Boot: ${row.goals} goals in all competitions.`);
+  if (ctx.goldenBoot) notes.push('👟 League Golden Boot.');
   if (ctx.keepsSheets && ctx.position !== 'GK') notes.push(`🧤 ${row.cleanSheets} clean sheets in all competitions.`);
   const cards = soccerCardLine(row.yellowCards, row.redCards);
   if (cards) notes.push(`Discipline: ${cards} in all competitions.`);
-  if ((row.suspensionMatches ?? 0) > 0) notes.push(`${row.suspensionMatches} club ${row.suspensionMatches === 1 ? 'match' : 'matches'} missed through suspension.`);
+  const missed = suspensionLine(row);
+  if (missed) notes.push(missed);
   const last = ctx.lastSeason;
   /* the match rating's own lowest and highest value: the two numbers the season was derived with, not a copy of them */
   const rating = SOCCER.totals(row, ctx).find(t => t.key === 'rating');
   const ratingRange: [number, number] | null = rating && rating.kind === 'mean' ? [rating.min, rating.max] : null;
-  const sport = soccerSport(ctx.keepsSheets, color, roleOf(ctx.position), ratingRange);
+  const additionalCupGoals = goals > row.goals ? goals - row.goals : 0;
+  const sport = soccerSport(ctx.keepsSheets, color, roleOf(ctx.position), ratingRange, additionalCupGoals);
   const development = readSeasonRatingPath(row.ratingPath);
   sport.developmentOverall = development ? round => seasonOverallAtRound(development, round, s.games.length) : null;
   return {
@@ -239,7 +256,7 @@ function buildModel(row: SeasonRecord, ctx: SoccerSeasonCtx, s: DerivedSeason, m
     review: {
       tiles: [
         ['Apps', String(row.apps)],
-        ctx.position === 'GK' ? ['Clean sheets', String(row.cleanSheets)] : ['Goals', String(row.goals)],
+        ctx.position === 'GK' ? ['Clean sheets', String(row.cleanSheets)] : ['Goals', String(goals)],
         ['Assists', String(row.assists)],
         ['Avg rating', row.rating.toFixed(1)],
       ],
@@ -304,28 +321,106 @@ export function seasonReplays(mode: 'table' | 'results', finish: number | null |
 const LOCKED_WORDS = 'The game did not keep who won the league that season, so it cannot be replayed week by week yet.';
 
 /** The list of seasons he has played, newest first; the ones that replay are buttons. */
-function Replays({ career, clubs, onPick, onClose }: { career: CareerState; clubs: ClubData[]; onPick: (row: SeasonRecord) => void; onClose: () => void }) {
+type ReplaySelection = { row: SeasonRecord; bookmark?: CupBookmark };
+
+function Replays({ career, clubs, onPick, onClose, slot }: {
+  career: CareerState; clubs: ClubData[]; slot: string; onPick: (selection: ReplaySelection) => void; onClose: () => void;
+}) {
+  const [showSaved, setShowSaved] = useState(false);
+  const bookmarks = useMemo(() => savedCupBookmarks(slot, career), [slot, career]);
   const rows = useMemo<PickerRow[]>(() => career.seasons
     .map((row, at) => ({ row, at }))
-    .filter(x => x.row.type === 'playing' && (x.row.apps > 0 || x.row.playedLeague !== undefined || savedSeasonCompetitions(career, x.row).some(item => item.id === 'shield' || item.id === 'german-supercup')))
+    .filter(x => x.row.type === 'playing' && (x.row.apps > 0 || x.row.playedLeague !== undefined || savedSeasonCompetitions(career, x.row).some(item => item.id === 'shield' || item.id === 'german-supercup' || item.id === 'qualifying')))
     .reverse()
     .map(({ row, at }) => {
       const ctx = buildSoccerSeasonCtx(career, clubs, row);
       const finish = readLeagueFinish(row);
       const place = finish ? `${ordinal(finish.finish)}${finish.size ? ` of ${finish.size}` : ''}` : null;
-      const tally = career.position === 'GK' ? `${row.cleanSheets} clean sheets` : `${row.goals} goals`;
+      const tally = career.position === 'GK' ? `${row.cleanSheets} clean sheets` : `${recordedClubGoals(career, row)} goals`;
       return {
         id: String(at),
         label: `${row.year}/${String(row.year + 1).slice(-2)} · ${row.club}`,
         sub: [place, `${row.apps} apps`, tally].filter(Boolean).join(' · '),
         chip: row.leagueTitle ? '🏆' : undefined,
-        locked: seasonReplays(ctx.mode, ctx.finish?.finish, career.phone?.world?.year, row.year) || !!readLeagueWorldSeason(row) || savedSeasonCompetitions(career, row).length > 0 ? undefined : LOCKED_WORDS,
+        locked: row.playedLeague !== undefined || seasonReplays(ctx.mode, ctx.finish?.finish, career.phone?.world?.year, row.year) || !!readLeagueWorldSeason(row) || savedSeasonCompetitions(career, row).length > 0 ? undefined : LOCKED_WORDS,
       };
     }), [career, clubs]);
-  return <SeasonPicker title="📺 Season replays" rows={rows} exitLabel="Back to your career" onPick={id => onPick(career.seasons[Number(id)])} onClose={onClose} />;
+  if (showSaved && bookmarks.length) {
+    const entries = bookmarks.map(({ row, mark, competition, opponent, step }) => ({
+      id: mark.id,
+      label: `${row.year}/${String(row.year + 1).slice(-2)} · ${row.club} vs ${opponent}`,
+      sub: `${competition} · ${step.label} · ${step.score.join('-')} · Moment ${mark.at + 1}`,
+    }));
+    return <SeasonPicker key="saved" title="Saved cup moments" rows={entries} exitLabel="Back to seasons"
+      onClose={() => setShowSaved(false)} onPick={id => {
+        const selected = bookmarks.find(entry => entry.mark.id === id);
+        if (selected) onPick({ row: selected.row, bookmark: selected.mark });
+      }} />;
+  }
+  const recent = bookmarks[0];
+  const choices = recent ? [{
+    id: 'saved', label: `Saved cup moments (${bookmarks.length})`,
+    sub: `Last saved · ${recent.row.year} · ${recent.row.club} vs ${recent.opponent}`,
+  }, ...rows] : rows;
+  return <SeasonPicker key="seasons" title="📺 Season replays" rows={choices} exitLabel="Back to your career"
+    onPick={id => id === 'saved' ? setShowSaved(true) : onPick({ row: career.seasons[Number(id)] })} onClose={onClose} />;
 }
 
-function CentreBody({ career, clubs, row, mode, onClose, onCareer, offer, resumeGame = RESUME_GAME }: SoccerSeasonCentreProps & { row: SeasonRecord }) {
+// Like a fixture list, show the scheduled games without revealing scores.
+// The draw for the playoff only becomes visible after the first tie.
+function QualifyingFixtures({ games, onOpen, revealed, onReveal }: {
+  games: CalendarCupGame[]; revealed: number; onReveal: () => void; onOpen: (index: number) => void;
+}) {
+  const first = games[0]?.match;
+  const thirdOnly = first?.frenchQualifyingAfter !== undefined && first.qualifyingDay && first.qualifyingDay < '2009';
+  const legLimit = first?.round === 'Playoff, leg 1' || thirdOnly ? 2 : 4;
+  return <section className="space-y-2 rounded-xl border border-border p-3" aria-label="Champions League qualifying fixtures">
+    <h4 className="font-semibold">Champions League qualifying</h4>
+    {games.slice(0, revealed).map(({ match, matchIndex, afterLeague, dateLabel }) => (
+      <button key={matchIndex} data-fixture-report={'qualifying:' + matchIndex} type="button" className="block min-h-11 w-full rounded-lg bg-muted/40 px-3 py-2 text-left text-sm [overflow-wrap:anywhere]"
+        onClick={() => onOpen(matchIndex)}>
+        <span className="block text-xs text-muted-foreground">{dateLabel} · {afterLeague === 0 ? 'Before your league opener' : 'After league game ' + afterLeague}</span>
+        <span className="block font-bold">{match.home ? 'Home to' : 'Away at'} {match.opponent}</span>
+        <span className="block text-xs">{match.round} · {matchIndex % 2 ? 'Watch replay' : 'View report'}</span>
+      </button>
+    ))}
+    {revealed > games.length && <p className="text-xs text-muted-foreground">That’s your last qualifier.</p>}
+    {revealed <= games.length && revealed < legLimit && <button type="button" className="min-h-11 w-full rounded-lg border border-border px-3 text-sm font-bold"
+      onClick={onReveal}>Show next fixture</button>}
+  </section>;
+}
+
+function EuropeanFixtures({ games, index, move, open, seenThrough }: {
+  seenThrough?: number;
+  games: CalendarCupGame[]; index: number; move: (index: number) => void; open: (matchIndex: number) => void;
+}) {
+  const game = games[index];
+  if (!game) return null;
+  const { match, dateLabel, afterLeague, matchIndex } = game;
+  const knockout = seenThrough !== undefined;
+  const locked = knockout && matchIndex > seenThrough;
+  return <section className="space-y-2 rounded-xl border border-border p-3"
+    aria-label={knockout ? 'Champions League knockouts' : 'Champions League fixtures'}>
+    <h4 className="font-semibold" aria-live="polite">Champions League · {knockout ? match.round : games.length === 6 ? 'Group stage' : 'League phase'}</h4>
+    <button type="button" data-fixture-report={game.id} className="block min-h-11 w-full rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-left text-sm hover:bg-primary/10 [overflow-wrap:anywhere]"
+      onClick={() => open(matchIndex)}>
+      <span className="block text-xs text-muted-foreground">{dateLabel
+        ? (match.neutral ? 'Neutral ground' : 'Match window') + ' · ' + dateLabel : 'Match week not recorded'}</span>
+      <span className="block font-bold">{match.neutral ? (match.round === 'Final' ? 'Final vs' : 'vs') : match.home ? 'Home to' : 'Away at'} {match.opponent}</span>
+      <span className="block text-xs">{dateLabel && 'After league game ' + afterLeague + ' · '}<span className="font-semibold text-primary">View report</span></span>
+    </button>
+    <div className="flex items-center justify-between gap-1 text-xs font-semibold">
+      <button type="button" disabled={index === 0} className="min-h-11 rounded-lg border border-border px-2 disabled:opacity-50"
+        onClick={() => move(index - 1)}>Previous</button>
+      <span aria-live="polite">{knockout ? 'Game ' + (index + 1) : (index + 1) + ' of ' + games.length}</span>
+      <button type="button" disabled={locked || index + 1 === games.length} className="min-h-11 rounded-lg border border-border px-2 disabled:opacity-50"
+        onClick={() => move(index + 1)}>Next game</button>
+    </div>
+    {locked && !match.neutral && <p className="text-xs text-muted-foreground">Check the report before moving on.</p>}
+  </section>;
+}
+
+function CentreBody({ career, clubs, row, mode, onClose, onCareer, offer, resumeGame = RESUME_GAME, bookmark }: SoccerSeasonCentreProps & ReplaySelection) {
   const exitLabel = exitLabelOf(mode, career.phase);
   /* the season's facts come from fields a moment never writes, so the plan is
      derived once for the row and not again on every ledger entry */
@@ -335,10 +430,16 @@ function CentreBody({ career, clubs, row, mode, onClose, onCareer, offer, resume
   const leagueAvailable = seasonReplays(ctx.mode, ctx.finish?.finish, career.phone?.world?.year, row.year) || !!readLeagueWorldSeason(row);
   const played = useMemo(() => {
     const ledger = row.playedLeague && readCareerPlayedLeague(row);
-    return ledger ? playedLeagueView(ledger) : null;
+    if (!ledger) return null;
+    const finalists = ledger.year === 2016 && ledger.frenchPlayoff ? readCupRun(row)?.coppa?.field[3]?.[0]?.teams : undefined;
+    return playedLeagueView(ledger, finalists);
   }, [row]);
   const promotion = useMemo(() => readChampionshipPromotion(row), [row]);
-  const plan = useMemo(() => (row.playedLeague === undefined && key && leagueAvailable ? deriveSeason(SOCCER, row, ctx) : null), [key, leagueAvailable, row, ctx]);
+  // A recorded league card total belongs to its fixtures. Even if the
+  // ledger is missing, never redistribute those cards into simulated cups.
+  const recordedLeague = row.playedLeague !== undefined || row.playedSpanishDisciplineSeal !== undefined
+    || row.playedItalianDisciplineSeal !== undefined;
+  const plan = useMemo(() => (!recordedLeague && key && leagueAvailable ? deriveSeason(SOCCER, row, ctx) : null), [recordedLeague, key, leagueAvailable, row, ctx]);
   /* moments are the latest season's only: its key is the one the ledger and the bank answer to */
   const latest = career.seasons[career.seasons.length - 1];
   const canPlay = offer !== false && !!onCareer && !!plan && !!key && !!latest && soccerSeasonKey(career.playerName, latest) === key;
@@ -355,9 +456,22 @@ function CentreBody({ career, clubs, row, mode, onClose, onCareer, offer, resume
   const moments = useSoccerMoments({ career, row, ctx, plan, key, offered, entriesKey, banked: !!ledger?.banked && ledger.key === key, onCareer: canPlay ? onCareer : undefined });
   /* his club's flat colour, the one the career already wears; the other side is always the same pale one */
   const color = clubs.find(c => c.name === row.club)?.color ?? '#10B981';
-  const [screen, setScreen] = useState<CentreScreen>('league');
+  const [jump, setJump] = useState(bookmark);
+  const [fixture, setFixture] = useState<number>();
+  const [revealed, setRevealed] = useState(1);
+  const [playoffSeen, setPlayoffSeen] = useState(false);
+  const [phaseGame, setPhaseGame] = useState(0);
+  const [knockoutGame, setKnockoutGame] = useState(0);
+  const [seenThrough, setSeenThrough] = useState(-1);
+  const returnFixture = useRef<string | null>(null);
+  const [savedRound, setSavedRound] = useState(1);
+  const [screen, setScreen] = useState<CentreScreen>(bookmark?.cup ?? 'league');
   const competitions = useMemo(() => savedSeasonCompetitions(career, row), [career, row]);
-  const select = useCallback((next: CentreScreen) => setScreen(next), []);
+  const select = useCallback((next: CentreScreen) => {
+    setJump(undefined);
+    if (next !== 'league') setFixture(undefined);
+    setScreen(next);
+  }, []);
   const calendar = useMemo(() => {
     const rounds = played?.totalRounds ?? season?.games.length;
     return rounds === undefined ? [] : cupCalendar(competitions, rounds, row.ratingPath);
@@ -366,16 +480,30 @@ function CentreBody({ career, clubs, row, mode, onClose, onCareer, offer, resume
     if (!season) return null;
     const shieldWin = readCommunityShield(row)?.player.title === true && communityShieldWinningSeasons(career.seasons).some(win => win.year === row.year);
     const germanWin = readGermanSupercup(row)?.player.title === true && germanSupercupWinningSeasons(career.seasons).some(win => win.year === row.year);
-    const base = buildModel(ballonDorSeasonForDisplay(career, row), ctx, season, moments, color, shieldWin, germanWin, promotion);
-    return calendar.length ? { ...base, calendar: { games: calendar, note: CUP_CALENDAR_NOTE, onCompetition: select } } : base;
+    const base = buildModel(ballonDorSeasonForDisplay(career, row), recordedClubGoals(career, row), ctx, season, moments, color, shieldWin, germanWin, promotion);
+    const note = calendar.some(cup => cup.match.frenchPhase || cup.match.frenchQualifyingAfter !== undefined)
+      ? 'The European dates follow your season’s match windows. Other cup games use simulated dates unless a date is shown.'
+      : calendar.some(cup => cup.dateLabel)
+      ? 'The first German cup tie has a saved date. Later rounds and European games use simulated dates.' : CUP_CALENDAR_NOTE;
+    return calendar.length ? { ...base, calendar: { games: calendar, note, onCompetition: select } } : base;
   }, [season, career, row, ctx, moments, color, calendar, select, promotion]);
   /* Round 1046: his place in this season. Read once when the season opens; a
      table season he did not win replays the same only while the save still
      holds that year's league (the record says so with `stable`). */
   const [stored] = useState(() => readResume(resumeGame));
   useEffect(() => {
+    if (jump) return;
+    if (screen === 'league' && returnFixture.current) {
+      const button = document.querySelector<HTMLButtonElement>(`[data-fixture-report="${returnFixture.current}"]`);
+      returnFixture.current = null;
+      if (button) {
+        button.focus({ preventScroll: true });
+        button.scrollIntoView?.({ block: 'center', behavior: 'instant' });
+        return;
+      }
+    }
     document.querySelector<HTMLButtonElement>('[data-season-centre]:not([aria-hidden="true"]) [data-centre-competition][aria-pressed="true"]')?.focus({ preventScroll: true });
-  }, [screen]);
+  }, [screen, jump]);
   const stable = seasonStable(ctx.mode, ctx.finish?.finish);
   const onProgress = useCallback((at: CentrePlace | null) => {
     if (!key) return;
@@ -384,12 +512,60 @@ function CentreBody({ career, clubs, row, mode, onClose, onCareer, offer, resume
   }, [key, row.year, stable, resumeGame]);
   const navigation = <CompetitionNavigation league={ctx.league?.name ?? 'League'} competitions={competitions} screen={screen} onSelect={select} />;
   const leave = () => { moments?.bank(false); onClose(); };
-  if (row.playedLeague !== undefined && screen === 'league') return (
+  const qualifying = calendar.filter(game => game.match.frenchQualifyingAfter !== undefined);
+  const phase = calendar.filter(game => game.match.frenchPhase);
+  const knockouts = calendar.filter(game => game.match.frenchKnockout);
+  const openEuropean = (index: number) => {
+    setSeenThrough(n => Math.max(n, index));
+    setJump(undefined);
+    setFixture(index);
+    setScreen('club');
+  };
+  const backToFixtures = (picked: number) => {
+    // All games also lists older, undated knockout ties. If the player
+    // visited one, return to the group fixture they opened the report from.
+    const index = screen === 'club' && picked >= phase.length + knockouts.length ? phaseGame : picked;
+    returnFixture.current = screen + ':' + index;
+    setFixture(index);
+    if (screen === 'club') {
+      setSeenThrough(n => Math.max(n, index));
+      if (index < phase.length) setPhaseGame(index);
+      else setKnockoutGame(index - phase.length);
+    } else if (screen === 'qualifying') {
+      setRevealed(n => Math.max(n, index + 1));
+      if (qualifying[index]?.id === phase[0]?.previous) setPlayoffSeen(true);
+    }
+    select('league');
+  };
+  const showPhase = (phase.length === 6 || phase.length === 8) && (phase[0].previous === null || playoffSeen);
+  const datedFixtures = qualifying.length > 0 || showPhase;
+  if (recordedLeague && screen === 'league') return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-background/90 p-2 sm:p-5" data-season-centre>
       <div role="dialog" aria-modal="true" aria-label="Saved league season" tabIndex={-1} ref={focusDialogOnMount}
         onKeyDown={event => { if (!keepTabInside(event)) escapeCloses(leave)(event); }} className="w-full max-w-4xl space-y-3 rounded-xl border border-border bg-card p-3">
         {navigation}
-        {played ? <PlayedLeagueSeason view={played} disabled={false} readOnly onBack={leave}
+        {played && (played.discipline || row.transferredBan) && <div className="space-y-1 text-xs" role="group" aria-label="Season discipline">
+          {played.discipline && (played.league === 'La Liga' || played.league === 'Serie A') &&
+            <p>Cards cover {played.league} only. Cup cards aren’t recorded.</p>}
+          {row.transferredBan && <p>You served a ban from {row.transferredBan.origin} in your first league game.</p>}
+          <p>{suspensionLine(row)}</p>
+        </div>}
+        {played ? <PlayedLeagueSeason view={played} seasons={career.seasons} disabled={false} readOnly onBack={leave}
+          returnToFixtures={fixture !== undefined}
+          savedFixtureRound={datedFixtures ? savedRound : undefined}
+          onFixtureRound={datedFixtures ? setSavedRound : undefined}
+          qualifyingFixtures={datedFixtures && <>
+            {qualifying.length > 0 && <QualifyingFixtures games={qualifying} revealed={revealed}
+              onReveal={() => setRevealed(n => Math.min(qualifying.length + 1, n + 1))}
+              onOpen={index => {
+                if (qualifying[index]?.id === phase[0]?.previous) setPlayoffSeen(true);
+                setJump(undefined); setFixture(index); setScreen('qualifying');
+              }} />}
+            {showPhase && <EuropeanFixtures games={phase} index={phaseGame} move={setPhaseGame} open={openEuropean} />}
+            {showPhase && seenThrough >= phase.length - 1 && knockouts.length > 0 &&
+              <EuropeanFixtures games={knockouts} index={knockoutGame} move={setKnockoutGame}
+                open={openEuropean} seenThrough={seenThrough} />}
+          </>}
           promotionPanel={promotion ? <ChampionshipPromotionPanel promotion={promotion} club={row.club} league={played.league} /> : undefined} /> : <>
           <PlayedLeagueUnavailable /><button type="button" className="min-h-11 px-3 underline" onClick={leave}>{exitLabel}</button>
         </>}
@@ -401,19 +577,20 @@ function CentreBody({ career, clubs, row, mode, onClose, onCareer, offer, resume
   const resume = stored && stored.key === key && stored.year === row.year ? stored : null;
   return <>
     {model && <SeasonCentre model={model} exitLabel={exitLabel} onClose={onClose} resume={resume} onProgress={onProgress} navigation={navigation} active={screen === 'league'} fixtureReports={mode === 'watch' && !canPlay} />}
-    {screen !== 'league' && <SeasonCompetitionPanel key={screen} career={career} row={row} competition={competitions.find(c => c.id === screen) ?? null} calendar={calendar} navigation={navigation} exitLabel={exitLabel} onClose={leave} />}
+    {screen !== 'league' && <SeasonCompetitionPanel key={screen} slot={resumeGame} bookmark={jump}
+      fixtureIndex={screen === 'qualifying' || screen === 'club' ? fixture : undefined} returnToFixtures={backToFixtures} career={career} row={row} competition={competitions.find(c => c.id === screen) ?? null} calendar={calendar} navigation={navigation} exitLabel={exitLabel} onClose={leave} />}
   </>;
 }
 
 export default function SoccerSeasonCentre(props: SoccerSeasonCentreProps) {
   /* Round 1046: with no season handed in, he picks one from the list first */
-  const [picked, setPicked] = useState<SeasonRecord | null>(null);
-  const row = props.row ?? picked;
+  const [picked, setPicked] = useState<ReplaySelection | null>(null);
+  const row = props.row ?? picked?.row;
   return (
     <CentreBoundary onClose={props.onClose} exitLabel={exitLabelOf(props.mode, props.career.phase)}>
       {row
-        ? <CentreBody key={`${row.year}|${row.club}`} {...props} row={row} />
-        : <Replays career={props.career} clubs={props.clubs} onPick={setPicked} onClose={props.onClose} />}
+        ? <CentreBody key={`${row.year}|${row.club}`} {...props} row={row} bookmark={props.row ? undefined : picked?.bookmark} />
+        : <Replays slot={props.resumeGame ?? RESUME_GAME} career={props.career} clubs={props.clubs} onPick={setPicked} onClose={props.onClose} />}
     </CentreBoundary>
   );
 }

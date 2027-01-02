@@ -16,6 +16,9 @@ export interface WorldRosterRecord {
   origin: WorldRosterOrigin;
   owner: string | null;
   status: 'owned' | 'released' | 'retired';
+  /** A purchase without negotiated terms at this owner. Older
+   * records can have neither this field nor a dated contract. */
+  acquiredSeason?: number;
   /** The world year of this complete player payload. */
   year: number;
   player: WorldRosterPlayer;
@@ -42,6 +45,7 @@ export interface WorldRosterTransfer {
   kind: 'permanent' | 'loan' | 'loan-return' | 'release' | 'retire' | 'snapshot' | 'sandbox';
   key?: string;
   since?: number;
+  marketPurchase?: boolean;
   /** Original position certified by the actual projected source, before retraining. */
   originPosition?: CMPlayer['position'];
 }
@@ -239,16 +243,24 @@ export function worldRosterView(career: WorldRosterContext): WorldRosterState | 
 }
 
 /** Which clubs a verified ledger can change at all: its origin clubs, its owners and every key it holds. */
-const touchCache = new WeakMap<WorldRosterState, { clubs: Set<string>; keys: Set<string> }>();
-function touchOf(held: WorldRosterState): { clubs: Set<string>; keys: Set<string> } {
-  let touch = touchCache.get(held);
+type TouchIndex = { clubs: Map<string, WorldRosterRecord[]>; keys: Set<string> };
+const touchCache = new WeakMap<WorldRosterRecord[], TouchIndex>();
+function touchOf(held: WorldRosterState): TouchIndex {
+  let touch = touchCache.get(held.records);
   if (!touch) {
-    touch = { clubs: new Set(), keys: new Set() };
+    const clubs = new Map<string, WorldRosterRecord[]>();
+    touch = { clubs, keys: new Set() };
+    const add = (club: string, record: WorldRosterRecord) => {
+      const rows = clubs.get(club) ?? [];
+      rows.push(record);
+      clubs.set(club, rows);
+    };
     for (const record of held.records) {
-      touch.clubs.add(record.origin.club); touch.keys.add(record.key);
-      if (record.owner !== null) touch.clubs.add(record.owner);
+      add(record.origin.club, record);
+      touch.keys.add(record.key);
+      if (record.owner !== null && record.owner !== record.origin.club) add(record.owner, record);
     }
-    touchCache.set(held, touch);
+    touchCache.set(held.records, touch);
   }
   return touch;
 }
@@ -320,6 +332,12 @@ export function recordWorldRosterTransfer<T extends WorldRosterWriteContext>(
     birthYear: year - transfer.player.age, since: transfer.since ?? null };
   const record: WorldRosterRecord = { key, origin: plainCopy(origin), owner, status, year,
     player: { ...plainCopy(transfer.player), worldRosterKey: key } };
+  if (transfer.marketPurchase && transfer.kind === 'permanent'
+    && (owner === career.clubName || transfer.from === career.clubName)) {
+    record.acquiredSeason = career.season;
+  } else if (snapshot && previous?.owner === owner && previous?.acquiredSeason !== undefined) {
+    record.acquiredSeason = previous.acquiredSeason;
+  }
   const records = (held?.records ?? []).filter(item => item.key !== key).map(item => plainCopy(item));
   records.push(record);
   const squad = owner === career.clubName
@@ -354,6 +372,15 @@ export function snapshotWorldRosterClub(career: CareerState, club: string, playe
     ? { ...plainCopy(record), year, player: updates.get(record.key)! } : plainCopy(record)) }) };
 }
 
+// Projected squads have enough identity to do this before constructing
+// full match players. A transferred key can matter even at a different club.
+export function worldRosterTouches(
+  held: WorldRosterState, club: string, players: readonly { worldRosterKey?: string }[],
+): boolean {
+  const touch = touchOf(held);
+  return touch.clubs.has(club) || players.some(p => p.worldRosterKey !== undefined && touch.keys.has(p.worldRosterKey));
+}
+
 /** Older records retain ownership, but their old payloads are not presented as current-year players. */
 export function worldRosterClub<T extends WorldRosterContext>(
   career: T, club: string, fallback: readonly WorldRosterPlayer[], year = yearOf(career),
@@ -364,22 +391,27 @@ export function worldRosterClub<T extends WorldRosterContext>(
   if (!records.length) return fallback;
   /* A club the ledger names nowhere, holding no man by a key the ledger holds, comes back unchanged: the
      loops below would match nothing there, so skipping them changes no answer (Release AZ fix, MAJOR 1). */
-  const touch = touchOf(held);
-  if (!touch.clubs.has(club) && !fallback.some(player => player.worldRosterKey !== undefined && touch.keys.has(player.worldRosterKey))) return fallback;
+  if (!worldRosterTouches(held, club, fallback)) return fallback;
+  // Preserve the original first-match order, even in saves with nearby
+  // birth years. A carried key can also refer to a third club's record.
+  const { clubs, keys } = touchOf(held);
+  const atClub = clubs.get(club) ?? [];
+  const candidates = (player: WorldRosterPlayer) =>
+    player.worldRosterKey !== undefined && keys.has(player.worldRosterKey) ? records : atClub;
   let changed = false;
   const near = nearAges(held);
   const out = fallback.filter(player => {
-    const record = records.find(item => player.worldRosterKey === item.key || (item.origin.club === club && player.position === item.origin.position && samePlayer(player, item.origin, year, near)));
+    const record = candidates(player).find(item => player.worldRosterKey === item.key || (item.origin.club === club && player.position === item.origin.position && samePlayer(player, item.origin, year, near)));
     if (record && (record.owner !== club || record.status !== 'owned')) { changed = true; return false; }
     return true;
   }).map(player => {
-    const record = records.find(item => item.year === year && item.status === 'owned' && item.owner === club
+    const record = atClub.find(item => item.year === year && item.status === 'owned' && item.owner === club
       && (player.worldRosterKey === item.key || (item.origin.club === club && player.position === item.origin.position && samePlayer(player, item.origin, year, near))));
     if (!record) return player;
     changed = true;
     return plainCopy(record.player);
   });
-  for (const record of records) {
+  for (const record of atClub) {
     if (record.year === year && record.status === 'owned' && record.owner === club && !out.some(player => player.worldRosterKey === record.key)) {
       out.push(plainCopy(record.player)); changed = true;
     }

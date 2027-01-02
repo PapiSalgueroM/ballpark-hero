@@ -2,19 +2,15 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { OPENING_2026_CUP_SCORERS } from '@/data/clubManagerOpening2026CupScorers';
 import {
   beginLeagueCoachSeason, engineRegistrations, loadCareer, playNextEntry,
-  restoreEngineRegistrations, startCareer, type CareerState,
+  restoreEngineRegistrations, type CareerState,
 } from '@/lib/clubManager';
 import { serializeParkedCareer } from '@/lib/clubManagerParkedSave';
 import { UCL_GROUP_LEDGER } from '@/lib/clubManagerUclGroups';
 import { cmVarGameAsk } from '@/lib/clubManagerVar';
 import { CM_VAR_LIVE } from '@/lib/clubManagerVarLive';
-import { withSeed } from '@/lib/managerHotSeat';
+import { groupSeed as withSeed, openingGroup } from '@/test/fixtures/openingScorerReplay';
 
 const club = 'AGF';
-const nativeRules = {
-  championshipPlayoffs: true, bundesligaPlayoff: true, frenchPlayoffs: true,
-  inSeasonRatings: true, worldRatingTiming: true, opening2026Loans: true, opening2026Transfers: true,
-} as const;
 const varAsk = cmVarGameAsk(CM_VAR_LIVE);
 const registrations = engineRegistrations();
 
@@ -38,8 +34,7 @@ function play(state: CareerState, seed: number) {
 }
 
 function pending(managedClub: string, seed: number, week: number) {
-  let state = beginLeagueCoachSeason(withSeed(seed,
-    () => startCareer(managedClub, 'now', undefined, undefined, undefined, null, nativeRules)));
+  let state = beginLeagueCoachSeason(openingGroup(managedClub, seed));
   while (state.week < week) {
     const next = play(state, seed).state;
     expect(next.week).toBeGreaterThan(state.week);

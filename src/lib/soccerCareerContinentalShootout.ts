@@ -78,17 +78,34 @@ export function playContinentalFinal(
   const read = keyedRng(id + '|keeper')();
   const keeperRead = read < 0.60 ? preview.keeperLean : read < 0.78 ? 'centre' : preview.keeperLean === 'left' ? 'right' : 'left';
   const scored = keyedRng(id + '|kick')() < (choice === keeperRead ? 0.40 : choice === 'centre' ? 0.65 : 0.85);
-  const penalties: Score = [preview.penaltiesBefore[0] + Number(scored), preview.penaltiesBefore[1]];
-  const suddenDeath = keyedRng(id + '|sudden-death');
-  for (let pair = 0; penalties[0] === penalties[1] && pair < 24; pair++) {
-    penalties[0] += Number(suddenDeath() < 0.75);
-    penalties[1] += Number(suddenDeath() < 0.75);
-  }
-  if (penalties[0] === penalties[1]) penalties[suddenDeath() < 0.5 ? 0 : 1]++;
+  const penalties = shootoutRounds(preview, scored).at(-1)!;
   const won = penalties[0] > penalties[1];
   const finalKick: ContinentalFinalReceipt = { ...preview, version: 1, seed, choice, keeperRead, scored, penalties, won };
   const final = { ...campaign.matches[campaign.matches.length - 1], pensFor: penalties[0], pensAgainst: penalties[1], won };
   return { ...campaign, matches: [...campaign.matches.slice(0, -1), final], result: won ? 'Winner' : 'Final', finalKick };
+}
+
+// The first four rounds and the opponent's fifth attempt were saved as a
+// single score. Only the player's fifth kick and later pairs can be replayed.
+function shootoutRounds(preview: ContinentalFinalPreview, scored: boolean): Score[] {
+  const penalties: Score = [preview.penaltiesBefore[0] + Number(scored), preview.penaltiesBefore[1]];
+  const rounds: Score[] = [[...penalties]];
+  const suddenDeath = keyedRng(preview.id + '|sudden-death');
+  for (let pair = 0; penalties[0] === penalties[1] && pair < 24; pair++) {
+    penalties[0] += Number(suddenDeath() < 0.75);
+    penalties[1] += Number(suddenDeath() < 0.75);
+    rounds.push([...penalties]);
+  }
+  if (penalties[0] === penalties[1]) {
+    penalties[suddenDeath() < 0.5 ? 0 : 1]++;
+    rounds.push(penalties);
+  }
+  return rounds;
+}
+
+export function continentalShootoutReplay(campaign: UCLResult, year: number, club: string) {
+  const kick = verifiedContinentalFinalKick(campaign, year, club);
+  return kick ? { kick, rounds: shootoutRounds(kick, kick.scored) } : null;
 }
 
 export function verifiedContinentalFinalKick(campaign: UCLResult, year: number, club: string): ContinentalFinalReceipt | null {

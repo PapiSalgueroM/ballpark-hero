@@ -1,3 +1,4 @@
+import { registerGameScreenReport } from '@/lib/reportContext';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useAussieRulesManager } from '@/hooks/useAussieRulesManager';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
@@ -17,6 +18,7 @@ export default function AussieRulesManagerBoard({ onReset }: { onReset?: () => v
   const [picker, setPicker] = useState<Picker | null>(null);
   const [outId, setOutId] = useState('');
   const [inId, setInId] = useState('');
+  const last = useRef<{ action: ManagerAction['type']; applied: boolean }>();
   const [confirmReset, setConfirmReset] = useState(false);
   const [cue, setCue] = useState<{ id: number; text: string } | null>(null);
   const intent = useRef<{ previous: typeof state; action: ManagerAction } | null>(null);
@@ -68,7 +70,9 @@ export default function AussieRulesManagerBoard({ onReset }: { onReset?: () => v
 
   const act = (action: ManagerAction) => {
     const previous = state;
-    if (!game.dispatch(action)) return false;
+    const applied = game.dispatch(action);
+    last.current = { action: action.type, applied };
+    if (!applied) return false;
     intent.current = { previous, action };
     return true;
   };
@@ -88,6 +92,15 @@ export default function AussieRulesManagerBoard({ onReset }: { onReset?: () => v
     if (act({ type: 'lineup', starters, bench })) leavePicker();
   };
   const playerLabel = (player: Player) => <><strong>{player.name}</strong><span>{ROLE_LABELS[player.role]} · Skill {player.skill} · Stamina {player.stamina} · Fatigue {Math.round(player.fatigue)}</span></>;
+
+  useLayoutEffect(() => registerGameScreenReport('aussie-rules-manager', () => ({
+    mode: 'legacy', phase: state?.phase ?? 'menu', saveNotice: !!game.storageNotice,
+    ...(state && {
+      panel: confirmReset ? 'reset' : picker ? 'picker' : panel,
+      quartersPlayed: state.match?.quarter, ...last.current,
+      round: state.round + 1,
+    }),
+  })));
 
   if (!state) return <section className={styles.board} data-arm-phase="menu">
     <h2>Choose your club</h2><p className={styles.muted}>Six fictional clubs and generated players. A ten-round home-and-away league, with no finals.</p>
@@ -112,7 +125,15 @@ export default function AussieRulesManagerBoard({ onReset }: { onReset?: () => v
     {confirmReset ? <div className={styles.card}>
       <h3>Start fresh?</h3><p>Your current local season will be replaced.</p><div className={styles.actions}>
         <button className={styles.secondary} onClick={() => { setConfirmReset(false); resetOpener.current?.focus({ preventScroll: true }); }}>Keep this season</button>
-        <button className={styles.action} onClick={() => { flowFocus.current = true; game.reset(); setSeed(newSeed()); setConfirmReset(false); setPicker(null); setCue(null); onReset?.(); }}>Start a new season</button>
+        <button className={styles.action} onClick={() => {
+          const reset = game.reset();
+          flowFocus.current = true;
+          last.current = undefined;
+          setConfirmReset(false);
+          setPicker(null);
+          setCue(null);
+          if (reset) { setSeed(newSeed()); onReset?.(); }
+        }}>Start a new season</button>
       </div></div> : <>
       <nav className={styles.tabs} aria-label="Season panels">{(['match', 'squad', 'ladder'] as const).map(value => <button key={value} aria-pressed={panel === value} className={panel === value ? styles.action : styles.secondary} onClick={() => { setPanel(value); setPicker(null); }}>{value === 'match' ? 'Match' : value === 'squad' ? 'Squad' : 'Ladder'}</button>)}</nav>
       <div className={styles.feedback} role="status" aria-live="polite">{cue && <span key={cue.id} className={styles.committed} data-arm-feedback>{cue.text}</span>}</div>

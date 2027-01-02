@@ -310,6 +310,37 @@ function checkSeason(res: WorldCompResult, slice: WorldCompSlice, awayGoals: boo
 }
 
 describe('evaluateWorldComp', () => {
+  it('keeps both legs with the old club after a move, even with a penalty decider', () => {
+    const slice = phaseSlice(3)!;
+    const draw = evaluateWorldComp(slice, 8, phaseBind);
+    const first = draw.nights[8].fixtures[0];
+    const second = draw.nights[9].fixtures[0];
+    expect(second).toMatchObject({ home: first.away, away: first.home });
+    const mine = { 8: { h: 1, a: 0 }, 9: { h: 1, a: 0, et: 1 as const, pens: 'h' as const } };
+    const managed = { ...slice, me: first.home, mine };
+    const moved = { ...slice, seen: 10, me: second.home, beforeMove: {
+      8: { home: first.home, away: first.away, result: mine[8] },
+      9: { home: second.home, away: second.away, result: mine[9] },
+    } };
+    const full = evaluateWorldComp(managed, 17, phaseBind);
+    expect(full.ties.find(t => t.round === 'PO' && t.home === first.home)).toMatchObject({ winner: first.away, pens: true });
+    for (const n of [8, 9, 10, 17]) {
+      expect(evaluateWorldComp(JSON.parse(JSON.stringify(moved)), n, phaseBind)).toEqual(evaluateWorldComp(managed, n, phaseBind));
+    }
+  });
+
+  it('rejects a future, reversed or corrupt result after a move', () => {
+    const slice = phaseSlice(5)!;
+    const played = evaluateWorldComp(slice, 1, phaseBind);
+    const { home, away } = played.nights[0].fixtures[0];
+    const row = { home, away, result: { h: 7, a: 2 } };
+    const moved = { ...slice, seen: 1, beforeMove: { 0: row } };
+    expect(evaluateWorldComp(moved, 1, phaseBind).nights[0].fixtures[0]).toMatchObject({ hg: 7, ag: 2 });
+    expect(evaluateWorldComp({ ...moved, seen: 0 }, 1, phaseBind)).toEqual(played);
+    for (const invalid of [{ ...row, home: away, away: home }, { ...row, result: { h: -1, a: 3 } }]) {
+      expect(evaluateWorldComp({ ...moved, beforeMove: { 0: invalid } }, 1, phaseBind)).toEqual(played);
+    }
+  });
   it('an era season played to the end is complete and legal', () => {
     for (let seed = 1; seed <= 40; seed += 1) {
       const slice = eraSlice(seed);

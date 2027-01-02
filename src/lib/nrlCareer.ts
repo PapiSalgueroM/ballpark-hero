@@ -91,7 +91,12 @@ export const NRL_DEVELOPMENT_ASSISTANT = { appearances: 8, players: 3, nextAge: 
 export const NRL_YOUTH_FOCUS = { appearances: 4, reviewAt: 21, nextAge: 24 } as const;
 export const NRL_SKILL_WORK_APPEARANCES = 3;
 const COACH_FIRST = ['Alden', 'Emery', 'Jory', 'Merrick', 'Quill', 'Rowe'];
-const COACH_LAST = ['Bramwell', 'Chetwynd', 'Dacre', 'Emsley', 'Fenwick', 'Redfern'];
+const COACH_LAST = [
+  'Ashford', 'Bexley', 'Callow', 'Denholm', 'Evers', 'Fairburn', 'Gosling', 'Hargreaves', 'Ireton', 'Jarrett', 'Kingsley', 'Lockhart',
+  'Bramwell', 'Chetwynd', 'Dacre', 'Emsley', 'Fenwick', 'Redfern',
+];
+// Earlier saves rebuild each assistant's identity from the original six surnames.
+const ORIGINAL_COACH_LAST = COACH_LAST.slice(-6);
 const FIRST = ['Arlo', 'Asa', 'Beau', 'Brodie', 'Callum', 'Coby', 'Dane', 'Eli', 'Eru', 'Finn', 'Hemi', 'Isaac', 'Jalen', 'Jesse', 'Keanu', 'Koa', 'Lachlan', 'Levi', 'Luca', 'Malachi', 'Mana', 'Niko', 'Oren', 'Peni', 'Remy', 'Riley', 'Sol', 'Tama', 'Tane', 'Teo', 'Toby', 'Zane'];
 const LAST = ['Arden', 'Ashby', 'Avery', 'Bennett', 'Bishop', 'Cairns', 'Cato', 'Dawson', 'Ellery', 'Forde', 'Frost', 'Grier', 'Hanley', 'Hartley', 'Hewitt', 'Ives', 'Kerr', 'Lennox', 'Linton', 'Marlow', 'Merritt', 'Nairn', 'Palmer', 'Parr', 'Preece', 'Reeve', 'Rourke', 'Rowan', 'Shaw', 'Vale', 'Voss', 'Wilder'];
 
@@ -245,6 +250,7 @@ export interface NrlCareerState {
   latestLeagueBook?: NrlLeagueBook;
   leagueBookFromYear?: number;
   caretakerJobs?: true;
+  coachNamePool?: 2;
   caretakerDeparture?: NrlCaretakerDeparture;
   boardChallenge?: true;
   retired?: true;
@@ -1382,10 +1388,11 @@ export function nrlCoachCourseQuote(state: NrlCareerState) {
   return { fee: COACH_COURSE_FEE, remaining, reason };
 }
 
-function nrlCoachCandidates(seed: number, year: number, clubId: string) {
+function nrlCoachCandidates(seed: number, year: number, clubId: string, pool: NrlCareerState['coachNamePool']) {
   const rng = rngFor(seed, `coach|${year}|${clubId}`);
   const usedNames = new Set<string>();
-  return COACH_ROLES.map(role => ({ role, name: uniqueName(rng, COACH_FIRST, COACH_LAST, usedNames) }));
+  const surnames = pool === 2 ? COACH_LAST : ORIGINAL_COACH_LAST;
+  return COACH_ROLES.map(role => ({ role, name: uniqueName(rng, COACH_FIRST, surnames, usedNames) }));
 }
 
 export function nrlCoachRetentionQuote(state: NrlCareerState): { reason: string | null; reservedWages: number } {
@@ -1406,9 +1413,9 @@ export function nrlCoachRetentionQuote(state: NrlCareerState): { reason: string 
 export function nrlCoachQuote(state: NrlCareerState) {
   const { seed, year, clubId, round, phase } = state.season;
   const { coachHire } = state.finance;
-  const candidates = nrlCoachCandidates(seed, year, clubId);
+  const candidates = nrlCoachCandidates(seed, year, clubId, state.coachNamePool);
   const previousClub = coachHire?.retained ? state.history.find(row => row.year === year - 1)?.clubId : undefined;
-  const current = (coachHire?.retained ? nrlCoachCandidates(seed, year - 1, previousClub ?? clubId) : candidates)
+  const current = (coachHire?.retained ? nrlCoachCandidates(seed, year - 1, previousClub ?? clubId, state.coachNamePool) : candidates)
     .find(candidate => candidate.role === coachHire?.role) ?? null;
   const remainingWages = current ? coachWageReserve(state.finance, lastRound(year))
     : phase === 'complete' ? 0 : coachTermWages(round, lastRound(year));
@@ -1654,7 +1661,7 @@ function careerFrom(season: NrlManagerState, openingYear: NrlYear, legacySeason:
       ...(legacySeason ? {} : { injuryTracking: true as const, kickerId: matchday.lineup.Halfback }),
     },
     players: world, history: [], finance, legacySeason,
-    ...(!legacySeason && { caretakerJobs: true as const, leagueBook: createNrlLeagueBook(year, leaguePlayers(world, year)) }),
+    ...(!legacySeason && { caretakerJobs: true as const, coachNamePool: 2 as const, leagueBook: createNrlLeagueBook(year, leaguePlayers(world, year)) }),
   };
   if (season.phase === 'complete') state.history.push(seasonReceipt(state));
   return state;
@@ -2584,6 +2591,7 @@ function acceptCaretakerJob(state: NrlCareerState, action: Extract<NrlCareerActi
     ...(state.importedFromFile && { importedFromFile: true as const }),
     season: next, players, history: state.history, finance: returningClubBook(state.history, clubId, year, round), legacySeason: false,
     caretakerJobs: true, caretakerDeparture: { clubId: season.clubId, ...nrlCoachingRecord(season), finance: nrlCareerFinance(state) },
+    coachNamePool: state.coachNamePool,
     boardChallenge: state.boardChallenge, origin: state.origin, originHistory: state.originHistory, worldCup: state.worldCup,
     originClubCalendar: state.originClubCalendar, originClubRecovery: state.originClubRecovery,
     ...(state.leagueBook && { leagueBook: state.leagueBook }),
@@ -4859,6 +4867,7 @@ export function isNrlCareerState(value: unknown): value is NrlCareerState {
     || !isNrlSeasonProgress(value.season) || value.season.year < value.openingYear
     || typeof value.legacySeason !== 'boolean'
     || (value.caretakerJobs !== undefined && (value.caretakerJobs !== true || value.legacySeason))
+    || (value.coachNamePool !== undefined && (value.coachNamePool !== 2 || value.legacySeason))
     || Boolean(value.season.caretaker) !== Boolean(value.caretakerDeparture)
     || (value.season.caretaker && !value.caretakerJobs)
     || (value.openingRoster !== undefined && (value.legacySeason || value.openingRoster !== (value.openingYear === 2026 ? 'matchday-2026' : 'perth-signings-2027')))

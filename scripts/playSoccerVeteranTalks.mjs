@@ -25,7 +25,15 @@ function geometryFailures(v) { return [...(v.viewport.inner.width > v.viewport.r
 function factFailures(v) { return [...(json(v.committed) !== json(v.expected) ? ['saved-outcome'] : []), ...(v.consequence !== v.expectedConsequence || !v.wheelText.includes(v.hit) ? ['display-copy'] : []), ...(json(v.actionDraws) !== json(v.expectedDraws) ? ['action-vector'] : []), ...(v.skipped !== v.committedRaw || v.reloaded !== v.committedRaw || v.spun !== v.committedRaw ? ['reveal-raw'] : []), ...(json(v.acknowledged) !== json(v.expectedAcknowledged) ? ['acknowledged'] : []), ...(json(v.following) !== json(v.expectedFollowing) ? ['following-state'] : []), ...(v.readDraws.some(values => values.length > 0) ? ['read-vector'] : [])]; }
 const browser = await pw.chromium.launch({ headless: true });
 try {
-  for (const width of [320, 390, 1280]) for (const fixture of fixtures) {
+  for (const width of [320, 390, 1280]) for (const original of fixtures) {
+    // Seed the browser with the exact pre-version save. First load upgrades
+    // it to v1. Keep every engine field and require the header last on all
+    // subsequent writes, independently of the production serializer.
+    const fixture = { ...original };
+    for (const field of ['value', 'expected', 'expectedAcknowledged', 'expectedFollowing']) {
+      assert(!Object.hasOwn(original[field], 'saveVersion'), 'Expected a pre-version fixture');
+      fixture[field] = { ...original[field], saveVersion: 1 };
+    }
     const id = width + '-' + fixture.id, row = { id, width, fixture: fixture.id, currency: fixture.currency, shots: [], layouts: [], rawReads: [], reloads: [], draws: [], errors: [], assetErrors: [], blocked: [], checks: 0 }; report.cases.push(row);
     const context = await browser.newContext({ viewport: { width, height: width === 320 ? 568 : width === 390 ? 844 : 900 }, hasTouch: width < 1000, isMobile: width < 1000 }), page = await context.newPage();
     const check = (value, label) => { assert(value, id + ': ' + label); row.checks++; report.checks++; };
@@ -64,10 +72,20 @@ try {
         if (!sessionStorage.getItem('talk-fixture')) { localStorage.setItem(key, JSON.stringify(value)); localStorage.setItem('dukb-soccer-currency', currency); sessionStorage.setItem('talk-fixture', '1'); }
         const OriginalDate = Date; window.Date = class extends OriginalDate { constructor(...args) { super(...(args.length ? args : [1800000000000])); } static now() { return 1800000000000; } };
         let n = 1265; window.__talkTape = []; window.__talkStacks = []; Math.random = () => { n += 0x6D2B79F5; let t = n; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); const value = ((t ^ t >>> 14) >>> 0) / 4294967296; window.__talkTape.push(value); window.__talkStacks.push(new Error('bootstrap draw').stack); return value; };
-      }, fixture);
+      }, original);
       page.on('pageerror', error => row.errors.push(String(error))); page.on('requestfailed', request => { if (request.url().startsWith(base + '/assets/')) row.assetErrors.push({ url: request.url(), error: request.failure()?.errorText }); }); page.on('response', response => { if (response.url().startsWith(base + '/assets/') && response.status() >= 400) row.assetErrors.push({ url: response.url(), status: response.status() }); });
       await page.goto(base + '/soccer-career', { waitUntil: 'networkidle' });
-      const cookie = page.getByRole('region', { name: 'Cookie choices', exact: true }); await cookie.waitFor(); await measure('cookie', cookie); await answerConsent(page); await cookie.waitFor({ state: 'hidden' });
+      const cookie = page.getByRole('region', { name: 'Cookie choices', exact: true });
+      await cookie.waitFor();
+      // The consent region mounts before the lazy game route. Let React
+      // finish loading the saved decision before timing the actual click.
+      await page.locator('button').filter({ hasText: 'Push for more money' }).first().waitFor({ state: 'attached' });
+      await page.waitForFunction(({ key, raw }) => localStorage.getItem(key) !== raw,
+        { key: original.key, raw: json(original.value) });
+      await measure('cookie', cookie);
+      check(await answerConsent(page, { visibleBanner: cookie }) === 'rejected', 'native reject button answered consent');
+      await cookie.waitFor({ state: 'hidden' });
+      await page.getByRole('button', { name: /Push for more money/ }).waitFor();
       const initialStartup = await page.evaluate(() => ({ values: window.__talkTape, stacks: window.__talkStacks })); row.startup = write('startup-initial', initialStartup);
       check(await bytes('entry') === json(fixture.value), 'initial full old pending save held'); check(fixture.value.pendingEvents[0].choices[1].consequence === '50% chance: Wage +20% or relationship damaged', 'fixture retains historical unanswered label');
       const push = page.getByRole('button', { name: /Push for more money/ }); await push.waitFor(); await push.evaluate(e => e.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }));

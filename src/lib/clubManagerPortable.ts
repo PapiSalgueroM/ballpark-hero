@@ -1,7 +1,7 @@
 import { compressToUTF16, decompressFromUTF16 } from 'lz-string';
 import { isPackedParkedCareer, restoreParkedCareer } from '@/lib/clubManagerParkedSave';
 import {
-  PARKED_PAIR_SAVE_VERSION, parkedKey, readClubManagerResumeSlot, readableClubManagerSave, READABLE_SAVE_VERSION, SAVE_KEY, SLOT_COUNT, SLOTS_INDEX_KEY,
+  PARKED_HISTORY_SAVE_VERSION, PARKED_PAIR_SAVE_VERSION, parkedKey, readClubManagerResumeSlot, readableClubManagerSave, READABLE_SAVE_VERSION, SAVE_KEY, SLOT_COUNT, SLOTS_INDEX_KEY,
 } from '@/lib/clubManagerSaveKeys';
 import { createSaveFence, fenceKeyOf, type FenceStore } from '@/lib/saveFence';
 
@@ -11,7 +11,7 @@ const MAX_FILE_BYTES = 16 * 1024 * 1024;
 const MAX_SAVE_CHARS = 5 * 1024 * 1024;
 const ACTIVE_FENCE_KEY = fenceKeyOf(SAVE_KEY);
 
-type CompressionProof = { pairResults?: string; worldRoster?: string };
+type CompressionProof = { pairResults?: string; worldRoster?: string; history?: string };
 type ReadyFile = { kind: 'ready'; raw: string; proof?: CompressionProof };
 export type ClubManagerFile = ReadyFile | { kind: 'invalid' | 'unsupported' | 'too-large' | 'unreadable' };
 
@@ -28,11 +28,12 @@ type ImportResult = Exclude<TargetStatus, 'ready'> | 'imported' | 'invalid' | 'f
 
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 
-const compressedKeys = ['pairResults', 'worldRoster'] as const;
+const compressedKeys = ['pairResults', 'worldRoster', 'history'] as const;
 
 function compressedFields(disk: Record<string, unknown>) {
   return {
     pairResults: isPackedParkedCareer(disk) ? disk.pairResults : undefined,
+    history: disk.saveVersion === PARKED_HISTORY_SAVE_VERSION ? disk.history : undefined,
     worldRoster: isRecord(disk.worldRoster) ? disk.worldRoster.packedRecords : undefined,
   };
 }
@@ -58,7 +59,7 @@ function parseStoredSave(raw: string): { kind: 'ready'; disk: Record<string, unk
     const disk: unknown = JSON.parse(raw);
     if (!isRecord(disk)) return { kind: 'invalid' };
     const version = disk.saveVersion;
-    if (version !== READABLE_SAVE_VERSION && version !== PARKED_PAIR_SAVE_VERSION) {
+    if (version !== READABLE_SAVE_VERSION && version !== PARKED_PAIR_SAVE_VERSION && version !== PARKED_HISTORY_SAVE_VERSION) {
       return { kind: Number.isSafeInteger(version) || (typeof version === 'string' && /^parked-pairs-\d+$/.test(version)) ? 'unsupported' : 'invalid' };
     }
     return { kind: 'ready', disk };
@@ -91,7 +92,7 @@ function inspectSave(raw: string, proof?: unknown): ReturnType<typeof parseStore
   } catch { return { kind: 'invalid' }; }
 }
 
-export function clubManagerDownload(raw: string): Blob | null {
+export function clubManagerDownload(raw: string, mode: 'exact' | 'portable' = 'exact'): Blob | null {
   const stored = parseStoredSave(raw);
   if (stored.kind !== 'ready') return null;
   try {
@@ -111,6 +112,17 @@ export function clubManagerDownload(raw: string): Blob | null {
       proof[key] = decoded;
     }
     if (inspectSave(raw, proof).kind !== 'ready') return null;
+    // A download may go to a device with the previous game version. Expand
+    // just the history in that copy. Keep the signed match data and the
+    // browser's own bytes intact. Only use the old format if it still fits.
+    if (mode === 'portable' && stored.disk.saveVersion === PARKED_HISTORY_SAVE_VERSION && proof.history) {
+      const compatible = { ...stored.disk };
+      compatible.saveVersion = PARKED_PAIR_SAVE_VERSION;
+      compatible.history = JSON.parse(proof.history);
+      delete compatible.historySignature;
+      const copy = clubManagerDownload(JSON.stringify(compatible), 'exact');
+      if (copy) return copy;
+    }
     const envelope = { format: FILE_FORMAT, version: FILE_VERSION, save: raw, ...(Object.keys(proof).length ? { proof } : {}) };
     const file = new Blob([JSON.stringify(envelope)], { type: 'application/json' });
     return file.size <= MAX_FILE_BYTES ? file : null;

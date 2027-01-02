@@ -47,6 +47,9 @@ describe('actual Soccer Career phone focus', () => {
     const write = vi.spyOn(Storage.prototype, 'setItem'); draw(initial, handlers);
     const ids = [...dialog().querySelectorAll<HTMLElement>('[data-phone-app]')].map(el => el.dataset.phoneApp);
     expect(ids).toEqual(['messages', 'contacts', 'news', 'column', 'bank', 'market', 'shop', 'arcade', 'cards', 'social', 'player', 'peaks', 'life']);
+    expect(app('news')).toHaveAccessibleName('SportsFeed');
+    expect(app('contacts')).toHaveAccessibleName('Contacts');
+    expect(app('messages')).toHaveAccessibleName(/^Messages(, [1-9]\d* unread)?$/);
     for (const id of ids) { fireEvent.click(app(id!)); fireEvent.click(back()); expect(app(id!)).toBeVisible(); }
     expect(JSON.stringify(initial)).toBe(original); expect(write).not.toHaveBeenCalled();
     expect(handlers.onAnswer).not.toHaveBeenCalled(); expect(handlers.onMoney).not.toHaveBeenCalled(); expect(handlers.onBuyItem).not.toHaveBeenCalled();
@@ -62,11 +65,22 @@ describe('actual Soccer Career phone focus', () => {
 
   it('excludes disabled and hidden controls from the live Tab boundary', () => {
     draw(); fireEvent.click(app('bank'));
-    const last = close(); const footer = last.parentElement!; footer.style.display = 'none';
-    const enabled = [...dialog().querySelectorAll<HTMLButtonElement>('button')].filter(button => !button.disabled && button !== last).at(-1)!;
-    back().focus(); expect(fireEvent.keyDown(back(), { key: 'Tab', shiftKey: true })).toBe(false); expect(enabled).toHaveFocus();
-    footer.style.display = ''; last.disabled = true; last.tabIndex = 0;
-    back().focus(); fireEvent.keyDown(back(), { key: 'Tab', shiftKey: true }); expect(enabled).toHaveFocus();
+    const last = close();
+    const language = within(dialog()).getByRole<HTMLButtonElement>('button', { name: 'Português' });
+    const deposit = within(dialog()).getByRole<HTMLButtonElement>('button', { name: 'Save it all' });
+    const shiftBack = () => {
+      back().focus();
+      expect(fireEvent.keyDown(back(), { key: 'Tab', shiftKey: true })).toBe(false);
+    };
+    const footer = last.parentElement!;
+    footer.style.display = 'none';
+    expect(language).not.toBeVisible();
+    shiftBack(); expect(deposit).toHaveFocus();
+    footer.style.display = '';
+    last.disabled = true; last.tabIndex = 0;
+    shiftBack(); expect(language).toHaveFocus();
+    language.disabled = true; language.tabIndex = 0;
+    shiftBack(); expect(deposit).toHaveFocus();
   });
 
   it('closes once on Escape and returns the exact connected opener without scrolling', async () => {

@@ -1,11 +1,13 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  DAILY_START, SAVE_KEY, careerLeagueOf, finishSeason, fixtureFor, leagueRounds, loadCareer,
+  PREMIER_LEAGUE_RIVAL_AVAILABILITY_2026_V1, DAILY_START, SAVE_KEY, careerLeagueOf, finishSeason, fixtureFor, leagueRounds, loadCareer,
   playNextEntry, registerCustomClub, registerLeagueOverrides, resumeMatch, saveCareer,
   sortedLeagueTable, startCareer, startNextSeason, type CareerState, type TableRow,
 } from '@/lib/clubManager';
-import { dateKey, dateOfEntries, joinClubNow, simToWeek } from '@/lib/clubManagerCalendar';
+import * as potential from '@/lib/clubManagerPotential';
+import { isoDate } from '@/lib/calDate';
+import { entryDatesOf, dateKey, dateOfEntries, joinClubNow, simToWeek } from '@/lib/clubManagerCalendar';
 import { jobHuntOf } from '@/lib/clubManagerJobHunt';
 import { drawNextPlayoffRound, openChampionshipPlayoffs, promotionWinner } from '@/lib/clubManagerChampionshipPlayoffs';
 import { saveFence } from '@/lib/saveFence';
@@ -44,15 +46,19 @@ function beforeLastLeague(place: number, opts = OLD, club = 'Burnley'): CareerSt
   return state;
 }
 
+// No assertion inspects the RNG call log. Keep the exact stream
+// without retaining every draw made by every club for the season.
+const originalRandom = Math.random;
 beforeEach(() => {
   localStorage.clear();
   saveFence.release(SAVE_KEY);
   registerLeagueOverrides(null);
   registerCustomClub(null);
-  vi.spyOn(Math, 'random').mockImplementation(mulberry32(1087));
+  Math.random = mulberry32(1087);
 });
 
 afterEach(() => {
+  Math.random = originalRandom;
   saveFence.release(SAVE_KEY);
   registerLeagueOverrides(null);
   registerCustomClub(null);
@@ -157,7 +163,13 @@ describe('modern Championship playoffs', () => {
     expect(fixture.ties).toHaveLength(5);
     const winner = promotionWinner(fixture)!;
     expect(fixture.seeds).toContain(winner);
-    const done = playNextEntry(regular, { skipHalftime: true, noCoach: true });
+    // This Arsenal side still has a European final after its last league date.
+    // Playing it must leave the completed Championship bracket unchanged.
+    const cup = playNextEntry(regular, { skipHalftime: true, noCoach: true });
+    expect(cup.kind).toBe('match');
+    expect(cup.report).toMatchObject({ compLabel: 'Champions League · Final', homeGoals: 3, awayGoals: 2 });
+    expect(cup.state.championshipPlayoffs).toEqual(fixture);
+    const done = playNextEntry(cup.state, { skipHalftime: true, noCoach: true });
     expect(done.kind).toBe('seasonOver');
     expect(done.state.championshipPlayoffs).toEqual(fixture);
     const next = startNextSeason(finishSeason(done.state).state);
@@ -177,6 +189,39 @@ describe('modern Championship playoffs', () => {
     expect(careerLeagueOf(next).id).toBe(place === 2 ? 'premier' : 'championship');
   });
 
+  it.each([
+    ['Burnley', 2, 'championship', 'premier', 46, 38],
+    ['Everton', 20, 'premier', 'championship', 38, 46],
+  ] as const)('reviews %s against the closing calendar before changing division', (club, place, from, to, count, nextCount) => {
+    const day = beforeLastLeague(place, {
+      ...PLAYOFFS, inSeasonRatings: true, premierLeagueRivalAvailability: PREMIER_LEAGUE_RIVAL_AVAILABILITY_2026_V1,
+    }, club);
+    let last = day;
+    for (let i = 0; i < 20; i++) {
+      const turn = playNextEntry(last, { skipHalftime: true, noCoach: true });
+      last = turn.state;
+      if (turn.kind === 'seasonOver') break;
+    }
+    const closed = finishSeason(last).state;
+    expect(careerLeagueOf(closed).id).toBe(from);
+    expect(closed.calendar.filter(item => item.type === 'league')).toHaveLength(count);
+    const dates = entryDatesOf(closed);
+    const review = vi.spyOn(potential, 'reviewPotential');
+    const next = startNextSeason(closed);
+    expect(review).toHaveBeenCalled();
+    for (const [, context] of review.mock.calls) {
+      expect(context).toMatchObject({ club, season: closed.season,
+        firstDay: isoDate(dates[0]), lastDay: isoDate(dates[dates.length - 1]) });
+    }
+    expect(careerLeagueOf(next).id).toBe(to);
+    expect(next.calendar.filter(item => item.type === 'league')).toHaveLength(nextCount);
+    expect(next.season).toBe(closed.season + 1);
+    expect(saveCareer(next)).toBe(true);
+    const loaded = loadCareer()!;
+    expect(careerLeagueOf(loaded).id).toBe(to);
+    expect(entryDatesOf(loaded)).toEqual(entryDatesOf(next));
+  });
+
   it('keeps the opt-in out of Daily and non-English starts', () => {
     expect(startCareer('Burnley', undefined, undefined, undefined, undefined, undefined,
       { ...DAILY_START, ...PLAYOFFS }).championshipPlayoffRules).toBeUndefined();
@@ -184,7 +229,7 @@ describe('modern Championship playoffs', () => {
       PLAYOFFS).championshipPlayoffRules).toBeUndefined();
   });
   it('promotes the eighth seed only after it wins all three rounds and its neutral final', () => {
-    vi.mocked(Math.random).mockImplementation(mulberry32(100));
+    Math.random = mulberry32(100);
     let state = playNextEntry(beforeLastLeague(8, PLAYOFFS), { skipHalftime: true, noCoach: true }).state;
     const finalLeagueTable = JSON.stringify(state.table);
     const scores: [number, number][] = [];
@@ -195,7 +240,7 @@ describe('modern Championship playoffs', () => {
       scores.push([match.report!.homeGoals, match.report!.awayGoals]);
       state = match.state;
     }
-    expect(scores).toEqual([[2, 3], [2, 0], [4, 3], [2, 1]]);
+    expect(scores).toEqual([[0, 1], [2, 0], [1, 2], [2, 0]]);
     expect(JSON.stringify(state.table)).toBe(finalLeagueTable);
     expect(state.week).toBe(state.calendar.length);
     expect(promotionWinner(state.championshipPlayoffs)).toBe('Burnley');
@@ -205,7 +250,7 @@ describe('modern Championship playoffs', () => {
   });
 
   it('fast-forwards a loss to review after the AI has settled the remaining ties', () => {
-    vi.mocked(Math.random).mockImplementation(mulberry32(91));
+    Math.random = mulberry32(91);
     const state = playNextEntry(beforeLastLeague(8, PLAYOFFS), { skipHalftime: true, noCoach: true }).state;
     const run = simToWeek(state, state.calendar.length);
     expect(run.halt).toBe('seasonOver');

@@ -1,3 +1,5 @@
+import { referenceSource, seasonFolder, seasonRecords } from './soccerSeasonRecords.mjs';
+import { seasonReference } from './soccerSeasonReference.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -17,9 +19,9 @@ import { inverseWorldTruth, worldTruthReceiptProblem } from '../lib/careerWorldT
 import { inverseSoccerDeck, soccerDeckReceiptProblem } from '../lib/careerSoccerDeck1334.mjs';
 
 export const ROOT = process.cwd();
-export const BASE = 'c176be815dc4af57dfd7185a485e28357aa0d41e';
+export const BASE = seasonReference();
 export const NOW = 1791658800000;
-export const OUT = path.resolve('soccer-farewell-artifacts');
+export const OUT = seasonFolder(path.resolve('soccer-farewell-artifacts'));
 export const KEY = 'soccerCareerSave';
 export const copy = value => JSON.parse(JSON.stringify(value));
 export const sha = value => createHash('sha256').update(value).digest('hex');
@@ -40,6 +42,20 @@ export function seeded(seed, action) {
   try { return { value: action(), draws }; }
   finally { Math.random = oldRandom; Date.now = oldNow; }
 }
+// Compare the injury row three ways. The choice may add its measured
+// rating pair only. Retirement must then keep that entire row untouched.
+export function assertFarewellRehab(played, recovered, final, index, ratings) {
+  const original = played.seasons[index];
+  assert.equal(original.injurySevere, true);
+  assert.equal(Object.hasOwn(original, 'rehabOverall'), false);
+  const { rehabOverall, ...retained } = recovered.seasons[index];
+  assert.equal(JSON.stringify(retained), JSON.stringify(original),
+    'Rehab retains every original injury-year field, including pre-injury appearances');
+  assert.deepEqual(rehabOverall, ratings, 'Rehab saves the actual before and after ratings');
+  assert.equal(JSON.stringify(final.seasons[index]), JSON.stringify(recovered.seasons[index]),
+    'Retirement preserves the entire recovered row and both ratings');
+}
+
 export function sourceReceipt(files) {
   const result = [];
   for (const file of files) {
@@ -69,8 +85,9 @@ export async function bundleFarewell({ original = false, patches = [], browser =
         builder.onLoad({ filter: /\.(ts|tsx|json)$/ }, args => {
           const relative = path.relative(ROOT, args.path).replaceAll('\\', '/');
           if (!relative.startsWith('src/')) return;
-          const raw = original ? execFileSync('git', ['show', BASE + ':' + relative], { maxBuffer: 30 * 1024 * 1024 }) : fs.readFileSync(args.path);
+          const raw = original ? referenceSource(BASE, relative) : fs.readFileSync(args.path);
           let contents = raw.toString('utf8').replaceAll('\r\n', '\n');
+          if (!browser) contents = seasonRecords(relative, contents, original);
           if (!browser) contents = inverseDeckFair(relative, inverseWorldTruth(relative, inverseSoccerDeck(relative, contents, soccerDeck), worldTruth), deckFair);
           if (!browser && relative === 'src/lib/soccerCareerEngine.ts') {
             const rows = [];

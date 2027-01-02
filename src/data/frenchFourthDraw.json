@@ -1,0 +1,74 @@
+{
+  "2024": {
+    "entrants": [["Dynamo Kyiv","Ukraine",26.5],["Rangers","Scotland",63.0],["","France",47.0],["Fenerbahçe","Turkey",36.0],["Salzburg","Austria",50.0],["Twente","Netherlands",12.26],["Slavia Prague","Czechia",53.0],["Union Saint-Gilloise","Belgium",27.0]],
+    "playoff": [1,3,0,2],
+    "reserve": ["Partizan","Serbia",25.5],
+    "days": ["2024-08-06","2024-08-13","2024-08-20","2024-08-28"],
+    "games": [],
+    "phase": {
+      "Dynamo Kyiv": {
+        "Salzburg": "Slovan Bratislava",
+        "Slovan Bratislava": "Dynamo Kyiv"
+      },
+      "Rangers": {
+        "AC Milan": "Rangers",
+        "Salzburg": "AC Milan"
+      },
+      "Salzburg": {},
+      "Twente": {
+        "Feyenoord": "Young Boys",
+        "Salzburg": "Slovan Bratislava",
+        "Slovan Bratislava": "Twente",
+        "Young Boys": "Feyenoord"
+      },
+      "Partizan": {
+        "Salzburg": "Slovan Bratislava",
+        "Slovan Bratislava": "Partizan"
+      }
+    }
+  },
+  "2025": {
+    "entrants": [["Rangers","Scotland",71.25],["Viktoria Plzeň","Czechia",39.25],["Salzburg","Austria",48.0],["Club Brugge","Belgium",71.75],["","France",20.0],["Benfica","Portugal",87.75],["Feyenoord","Netherlands",71.0],["Fenerbahçe","Turkey",47.25]],
+    "playoff": [0,1,3,2],
+    "reserve": ["Panathinaikos","Greece",16.0],
+    "days": ["2025-08-06","2025-08-12","2025-08-20","2025-08-27"],
+    "games": [[0,17,22],[0,30,3],[0,28,23],[0,11,12],[0,14,0],[0,21,15],[1,3,31],[1,9,11],[1,16,33],[2,3,11],[2,7,17],[2,30,31],[3,17,6],[3,11,32],[4,1,17],[4,9,33],[4,22,4],[4,31,24],[4,28,11],[4,32,8],[5,11,27],[5,17,24],[5,19,2],[7,11,35],[7,19,15],[7,21,22]],
+    "phase": {
+      "Rangers": {
+        "Benfica": "Rangers",
+        "Club Brugge": "Tottenham",
+        "FC Copenhagen": "Nice",
+        "Tottenham": "FC Copenhagen"
+      },
+      "Viktoria Plzeň": {
+        "AS Monaco": "Nice",
+        "Benfica": "PSV",
+        "Club Brugge": "Tottenham",
+        "FC Copenhagen": "Viktoria Plzeň",
+        "PSV": "AS Monaco",
+        "Tottenham": "FC Copenhagen"
+      },
+      "Salzburg": {
+        "Benfica": "PSV",
+        "Club Brugge": "Tottenham",
+        "FC Copenhagen": "Nice",
+        "PSV": "FC Copenhagen",
+        "Tottenham": "Salzburg"
+      },
+      "Club Brugge": {
+        "Benfica": "Club Brugge",
+        "Club Brugge": "Tottenham",
+        "FC Copenhagen": "Nice",
+        "Tottenham": "FC Copenhagen"
+      },
+      "Panathinaikos": {
+        "AS Monaco": "Nice",
+        "Benfica": "PSV",
+        "Club Brugge": "Tottenham",
+        "FC Copenhagen": "Panathinaikos",
+        "PSV": "AS Monaco",
+        "Tottenham": "FC Copenhagen"
+      }
+    }
+  }
+}

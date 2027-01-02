@@ -15,7 +15,10 @@ import type { ConcessionTier, FinanceProjection, ProjectionLine, ShirtSalesLedge
 import { currencySymbol } from '@/lib/clubManagerStart';
 import { formatNumber } from '@/lib/formatNumber';
 import { AppearanceFeeLedger } from './AppearanceFeeCard';
+import { SellOnLedger } from './SellOnLedger';
 import { TransferInstalmentLedger } from './TransferInstalmentLedger';
+import { FinancialHearing } from './FinancialHearing';
+import { BoardFunding } from './BoardFunding';
 import { SummerBudgetForecast } from './SummerBudgetForecast';
 
 /* ─── Round 467: the finances desk. ───
@@ -30,6 +33,7 @@ import { SummerBudgetForecast } from './SummerBudgetForecast';
    live outside those elements on purpose. */
 
 interface FinancesScreenProps {
+  onCommit?: (make: (current: CareerState) => CareerState | null) => boolean;
   career: CareerState;
   onTickets: (tier: 0 | 1 | 2) => void;
   onConcessions: (tier: ConcessionTier) => void;
@@ -77,7 +81,7 @@ function ShirtTotals({ ledger, period, fmt }: { ledger: ShirtSalesLedger; period
   );
 }
 
-export function FinancesScreen({ career: c, onTickets, onConcessions, onBuyWageRoom, onSponsor, onPush }: FinancesScreenProps) {
+export function FinancesScreen({ career: c, onCommit, onTickets, onConcessions, onBuyWageRoom, onSponsor, onPush }: FinancesScreenProps) {
   /* Round 514: the money symbol follows the start option. Shadowing the
      import here is one line instead of a career argument on every call. */
   const money = moneyIn(c);
@@ -99,6 +103,7 @@ export function FinancesScreen({ career: c, onTickets, onConcessions, onBuyWageR
      hub's Finances tile reads too, so the tile and this desk cannot
      disagree. The cover row sums the running costs the board pays, each
      spend line counted by its own kitty flag, never by its id. */
+  const received = p.income.find(line => line.id === 'sellOnIncome');
   const kitty = kittyChange(p);
   const cover = (pick: 'actual' | 'projected') => Math.round(p.spend.filter(l => l.kitty === false).reduce((n, l) => n + l[pick], 0) * 100) / 100;
   const k = { coverActual: cover('actual'), coverProjected: cover('projected'), kittyActual: kitty.actual, kittyProjected: kitty.projected };
@@ -145,6 +150,11 @@ export function FinancesScreen({ career: c, onTickets, onConcessions, onBuyWageR
               <td className="py-0.5 text-right tabular-nums whitespace-nowrap text-muted-foreground">{signed(k.coverActual)}</td>
               <td className="py-0.5 pl-2 text-right tabular-nums whitespace-nowrap text-muted-foreground">{signed(k.coverProjected)}</td>
             </tr>
+            {received && <tr className="text-muted-foreground">
+              <td className="py-0.5">Sell-ons outside your budget</td>
+              <td className="py-0.5 text-right tabular-nums">{signed(-received.actual)}</td>
+              <td className="py-0.5 pl-2 text-right tabular-nums">{signed(-received.projected)}</td>
+            </tr>}
             <tr className="border-t border-border" data-projection-total="kitty">
               <td className="py-0.5 font-bold text-foreground">{incompleteIncome ? 'Kitty change (known rows)' : 'Kitty change'}</td>
               <td className={cn('py-0.5 text-right tabular-nums whitespace-nowrap', k.kittyActual < 0 ? 'text-red-400' : 'text-emerald-400')}>{signed(k.kittyActual)}</td>
@@ -153,14 +163,18 @@ export function FinancesScreen({ career: c, onTickets, onConcessions, onBuyWageR
           </tbody>
         </table>
         <p className="text-xs text-muted-foreground mt-1.5">
-          Tickets, food, paid net shirt sales, the sponsor, deals, the builders, staff fees and extra wage room move the transfer kitty ({money(c.budget)} now). Wages and travel are the club's running costs: the board covers them and holds you to the wage ceiling on the contracts desk, so they never leave the kitty, and the kitty change adds them back. Not counted above, and they move the kitty too: a ground expansion, the academy, scout trips, promoted prospects, contract renewals, role settlements, loan recalls and broken loans, fines, the board's top ups and the decisions desk. {p.caveat}
+          You have {fmtWageAmount(c.budget)} left to spend. The board covers player wages, staff wages and team travel, so those costs never leave the kitty. Recorded scout trips, academy upgrades and U21 fees come out of your transfer budget. So do signing fees when you promote players.
+          {' '}Older saves may leave out past academy costs. Ground expansion, renewals, role settlements, loan recalls, broken loans, fines, board top ups and decisions can also change your budget outside this table. {p.caveat}
           {p.possibleBonus > 0 && c.sponsor?.bonusFor ? ` A ${money(p.possibleBonus)} sponsor bonus pays at the summer for ${BONUS_FOR[c.sponsor.bonusFor]}, not counted until it is earned.` : ''}
         </p>
       </div>
 
       <AppearanceFeeLedger career={c} />
       <TransferInstalmentLedger career={c} />
+      <SellOnLedger career={c} />
+      {onCommit && <BoardFunding career={c} commit={onCommit} />}
       <SummerBudgetForecast career={c} />
+      {onCommit && <FinancialHearing career={c} commit={onCommit} />}
       <section aria-labelledby="transfer-wage-room" className="bg-card border border-border rounded-xl p-3 space-y-2">
         <h3 id="transfer-wage-room" className="text-sm font-bold text-foreground">Transfer budget to wages</h3>
         <p className="text-xs text-muted-foreground">The board offers {money(WAGE_ROOM_STEP.weekly / 1000)} more per week for every {money(WAGE_ROOM_STEP.cost)} you move from your transfer budget. The higher ceiling lasts until the season ends.</p>

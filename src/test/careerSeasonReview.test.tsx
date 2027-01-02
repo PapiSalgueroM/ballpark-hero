@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { ComponentType } from 'react';
 
@@ -29,8 +29,22 @@ const groupedReviewDisplay = (value: string) => ({ '4123': '4,123', '4312': '4,3
 const stats = () => Object.fromEntries([...document.querySelectorAll('[data-season-stat]')].map(el => [el.getAttribute('data-season-stat'), el.querySelector('dd')?.textContent]));
 const comparisons = () => Object.fromEntries([...document.querySelectorAll('[data-season-compare-stat]')].map(el => [el.getAttribute('data-season-compare-stat'),
   ['first', 'second', 'delta'].map(side => el.querySelector(`[data-compare-${side}]`)?.textContent)]));
+// Keep the accessible button checks within the active view. Repeated
+// whole-board queries also compute every hidden tile's accessible name.
+function hubLog() {
+  const hub = document.querySelector<HTMLElement>('[data-career-hub-buttons]');
+  return hub && within(hub).queryByRole('button', { name: /Career Log/ });
+}
+function findLog() {
+  return waitFor(() => {
+    const opener = hubLog();
+    expect(opener).not.toBeNull();
+    return opener!;
+  }, { timeout: 20000 });
+}
 function click(name: string | RegExp) {
-  const button = screen.queryByRole('button', { name });
+  const review = document.querySelector<HTMLElement>('[data-career-season-review]');
+  const button = review ? within(review).queryByRole('button', { name }) : screen.queryByRole('button', { name });
   expect(button, `button ${name} exists`).not.toBeNull();
   fireEvent.click(button!);
 }
@@ -162,7 +176,8 @@ describe('saved career season review', () => {
     const opener = screen.getByRole('button', { name: 'Watch reconstructed games' });
     await act(async () => fireEvent.click(opener));
     expect(screen.getByRole('dialog', { name: 'Season Center' })).toHaveTextContent(/Reload.*Career Log/);
-    click('Back to Career Log');
+    const dialog = screen.getByRole('dialog', { name: 'Season Center' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Back to Career Log' }));
     expect(document.activeElement).toBe(opener);
     expect(localStorage.getItem(sport.saveKey)).toBe(bytes);
     expect(recordCompletion).not.toHaveBeenCalled();
@@ -322,19 +337,33 @@ describe('saved career season review', () => {
       { pos: 'K', fields: { fgMade: 29, fgAtt: 32, longFg: 58 }, regular: { 'Field goals made': '29', 'Field goals attempted': '32', 'Longest field goal': '58' } },
     ];
     const fixtures: ReviewFixture[] = [...reviewFixtures, ...extraNfl.map(fixture => ({ ...fixture, slug: 'nfl', games: 16, gamesLabel: 'Games', postseason: {} }))];
-    for (const fixture of fixtures) {
-      const view = mountReview(fixture); click('Compare seasons');
+    // Keep a single DOM root. A fresh key resets the selected tab and
+    // seasons for each position, including multiple positions in a sport.
+    const view = render(<></>);
+    for (const [index, fixture] of fixtures.entries()) {
+      view.rerender(<CareerSeasonReview key={index} career={makeReviewCareer(fixture)}
+        sport={reviewSports[fixture.slug]} onBack={() => {}} backLabel="Back to career" />);
+      const compare = view.container.querySelector('[data-season-compare-open]');
+      expect(compare).toHaveAccessibleName('Compare seasons');
+      expect(compare).toBeVisible();
+      fireEvent.click(compare!);
       expect(comparisons()[fixture.gamesLabel]).toEqual([String(fixture.games), String(fixture.games - 1), '-1']);
-      click('Regular season');
+      const tab = view.container.querySelector('[data-season-compare-tab="Regular season"]');
+      expect(tab).toHaveAccessibleName('Regular season');
+      expect(tab).toBeVisible();
+      fireEvent.click(tab!);
       expect(comparisons()).toEqual(Object.fromEntries(Object.entries(fixture.regular).map(([label, value]) => {
         const [right, delta] = fixture.rateComparisons?.[label]?.latest ??
           [value, label === 'ERA' ? '0.00' : ['Batting average', 'On base percentage', 'Save percentage'].includes(label) ? '0.000' : '0'];
         return [label, [groupedReviewDisplay(value), groupedReviewDisplay(right), delta]];
       })));
-      expect(screen.getByRole('button', { name: 'Postseason' })).toHaveAttribute('aria-pressed', 'false');
+      const postseason = view.container.querySelector('[data-season-compare-tab="Postseason"]');
+      expect(postseason).toHaveAccessibleName('Postseason');
+      expect(postseason).toBeVisible();
+      expect(postseason).toHaveAttribute('aria-pressed', 'false');
       expect(document.querySelector('[data-career-season-comparison]')?.textContent).not.toContain('Fixture conference final');
-      view.unmount();
     }
+    view.unmount();
   });
   it('compares saved playoff boxes without treating a legacy sentence as a numeric total', () => {
     const fixture = reviewFixtures.find(row => row.slug === 'nfl' && row.pos === 'QB')!;
@@ -486,10 +515,10 @@ describe('saved career season review', () => {
       const bytes = reviewSave(makeReviewCareer(fixture));
       localStorage.setItem(sport.saveKey, bytes);
       let view = render(<MemoryRouter><Board /></MemoryRouter>);
-      await screen.findByRole('button', { name: /Career Log/ }, { timeout: 20000 });
+      const opener = await findLog();
       const writes = vi.spyOn(Storage.prototype, 'setItem'), removes = vi.spyOn(Storage.prototype, 'removeItem');
       vi.mocked(Math.random).mockClear();
-      click(/Career Log/);
+      fireEvent.click(opener);
       await screen.findByRole('group', { name: 'Choose a season' }, { timeout: 20000 });
       expect(document.querySelector('[data-career-season-review]')).not.toBeNull();
       click('Season highs');
@@ -515,7 +544,7 @@ describe('saved career season review', () => {
       expect(stats()).toEqual(Object.fromEntries(Object.entries(fixture.regular).map(([label, value]) => [label, groupedReviewDisplay(value)])));
       click('Back to seasons');
       click('Back to career');
-      expect(document.activeElement).toBe(screen.queryByRole('button', { name: /Career Log/ }));
+      expect(document.activeElement).toBe(hubLog());
       expect(Math.random).not.toHaveBeenCalled();
       expect(writes).not.toHaveBeenCalled();
       expect(removes).not.toHaveBeenCalled();
@@ -523,8 +552,7 @@ describe('saved career season review', () => {
       expect(localStorage.getItem(sport.saveKey)).toBe(bytes);
       view.unmount();
       view = render(<MemoryRouter><Board /></MemoryRouter>);
-      await screen.findByRole('button', { name: /Career Log/ }, { timeout: 20000 });
-      click(/Career Log/);
+      fireEvent.click(await findLog());
       await screen.findByRole('group', { name: 'Choose a season' }, { timeout: 20000 });
       choose(1);
       expect(field('ovr')).toBe('84');
@@ -545,10 +573,13 @@ describe('saved career season review', () => {
     (career as { intl?: unknown }).intl = { v: 1, summers: [{ year: 2035, edition: 'wc-2035', went: false }] };
     localStorage.setItem(sport.saveKey, reviewSave(career));
     render(<MemoryRouter><NbaMyCareerBoard /></MemoryRouter>);
-    await screen.findByRole('button', { name: /Play the 2034 season/ });
-    click(/Play the 2034 season/);
-    const resultRating = screen.getByRole('region', { name: 'Rating through the season' }).textContent;
-    click('Continue');
+    const play = await screen.findByText('Play the 2034 season', { selector: 'button' });
+    expect(play).toHaveAccessibleName(/Play the 2034 season/);
+    expect(play).toBeVisible();
+    fireEvent.click(play);
+    const reveal = within(document.querySelector<HTMLElement>('[data-season-reveal]')!);
+    const resultRating = reveal.getByRole('region', { name: 'Rating through the season' }).textContent;
+    fireEvent.click(reveal.getByRole('button', { name: 'Continue' }));
     const event = document.querySelector('[data-career-event]');
     expect(event, 'An ordinary pending choice is available after the played season').not.toBeNull();
     const eventId = event!.getAttribute('data-career-event'), eventText = event!.textContent;
@@ -560,7 +591,9 @@ describe('saved career season review', () => {
     await act(async () => {});
     const writes = vi.spyOn(Storage.prototype, 'setItem');
     vi.mocked(Math.random).mockClear();
-    await act(async () => { click(/Career Log/); });
+    const log = hubLog();
+    expect(log).not.toBeNull();
+    await act(async () => { fireEvent.click(log!); });
     expect(document.querySelector('[data-career-season-review]'), 'Career Log opens while the ordinary choice stays pending').not.toBeNull();
     choose(3);
     expect(screen.getByRole('region', { name: 'Rating through the season' }).textContent).toBe(resultRating);
@@ -573,7 +606,7 @@ describe('saved career season review', () => {
     const restored = document.querySelector('[data-career-event]');
     expect(restored?.getAttribute('data-career-event')).toBe(eventId);
     expect(restored?.textContent).toBe(eventText);
-    expect(document.activeElement).toBe(screen.queryByRole('button', { name: /Career Log/ }));
+    expect(document.activeElement).toBe(hubLog());
     expect(localStorage.getItem(sport.saveKey)).toBe(bytes);
     expect(writes).not.toHaveBeenCalled();
     expect(Math.random).not.toHaveBeenCalled();

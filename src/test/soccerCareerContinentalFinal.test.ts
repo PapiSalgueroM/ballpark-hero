@@ -6,8 +6,15 @@ import {
   getCareerTotals, initCareer, playedLeagueChampionsLeagueEntry, readCareerPlayedLeague, readContinentalFinalKick,
   readPendingContinentalFinal, readPendingPlayedLeague, repairCareer, resolvePendingContinentalFinal, simulateUCL, stayAtClub, type CareerState,
 } from '@/lib/soccerCareerEngine';
+import { readProvisional } from '@/lib/soccerProvisionalSquad';
 import { previewContinentalFinal } from '@/lib/soccerCareerContinentalShootout';
+import { clubCupEntry, currentCupClub } from '@/lib/soccerCareerCupEntry';
+import { pressRoomView } from '@/lib/soccerCareerPress';
 import { playedLeagueView } from '@/lib/soccerCareerPlayedLeague';
+import { recordedClubGoals } from '@/lib/soccerCareerClubGoals';
+import { readCupRun } from '@/lib/soccerCareerCup';
+import { archiveLastCup, cupRecording } from '@/lib/soccerCareerCupArchive';
+import { recordedCupTotals } from '@/lib/soccerCareerCupPlayback';
 import { isSoccerCareerSave, parseSoccerCareerSave, serializeSoccerCareerSave } from '@/lib/soccerCareerSave';
 
 const clubs = FALLBACK_CLUBS;
@@ -72,6 +79,26 @@ beforeAll(() => {
 });
 
 const playToFinal = () => seeded(finalSeed, () => advanceProSeason(reload(opening), clubs, true, false, true)).result;
+
+it('retains the earlier England squad through a saved European final and the 2032 summer', () => {
+  const annual = seeded(finalSeed, () => advanceProSeason(reload(opening), clubs)).result;
+  const next = stayAtArsenal(annual, finalSeed + 2);
+  const held = seeded(298, () => advanceProSeason(reload(next), clubs, true, false, true)).result;
+  expect(held.phase).toBe('continental_final');
+  const early = held.pendingContinentalFinal!.draft.provisional!;
+  expect(early).toMatchObject({ v: 1, nation: 'England', year: 2032, position: 'ST', selection: { myRank: 6 } });
+  const finish = (state: CareerState) => seeded(301, () =>
+    resolvePendingContinentalFinal(state, clubs, readPendingContinentalFinal(state)!.id, 'fast'));
+  const direct = finish(held);
+  const saved = finish(reload(held));
+  expect(saved.tape).toEqual(direct.tape);
+  expect(JSON.stringify(saved.result)).toBe(JSON.stringify(direct.result));
+  const summary = reload(dismissNewspaper(saved.result));
+  expect(summary.phase).toBe('season_summary');
+  expect(summary.pendingTournament?.provisional).toEqual(early);
+  expect(readProvisional(summary.pendingTournament)?.call).toEqual(early.selection);
+  expect(summary.lastTournament?.provisional).toBeUndefined();
+});
 
 it('resumes the keeper decision from a saved career and carries its receipt through season review', () => {
   const rating = 76;
@@ -147,9 +174,54 @@ it('carries a late goal from its league fixture into the archive and the followi
     const year = row.year + 1;
     const next = seeded(1, () => simulateUCL(settled, { ...row, year })).result;
     expect(next.qualified).toBe(playedLeagueChampionsLeagueEntry(settled, year));
+    const active = { ...settled, phase: 'playing' as const };
+    expect(clubCupEntry(active, year, currentCupClub(active))).toMatchObject({
+      reason: 'table', rank: row.leagueFinish, status: next.qualified ? 'in' : 'out',
+    });
+    expect(canOfferContinentalFinal(active)).toBe(next.qualified);
+    expect(pressRoomView(active).options.some(option => option.id === 'champions-league')).toBe(next.qualified);
+    const fourth = final.table[3].club;
+    expect(clubCupEntry(active, year, { ...currentCupClub(active), name: fourth, tier: 3 })).toMatchObject({ status: 'in', rank: 4 });
+    expect(clubCupEntry(active, year, { ...currentCupClub(active), name: final.table[4].club })).toMatchObject({ status: 'out', rank: 5 });
     return [final.receipt?.finalScore, row.leagueFinish, row.goals, next.qualified];
   });
   expect(outcomes).toEqual([[[2, 1], 4, 20, true], [[1, 1], 5, 19, false]]);
+});
+
+it('combines verified league and European goals without changing the archived match or season', () => {
+  const { result } = seeded(3, () => {
+    const stats = { pace: 79, shooting: 79, passing: 79, dribbling: 79, defending: 79, physical: 79, reflexes: 79 };
+    const academy = initCareer('Goal consistency witness', 'England', 'CB', '2026', stats, 79, 2026, clubs, null, 86, null, null, 'Arsenal');
+    const offers = advanceYouthYear(academy, clubs, true);
+    const offer = offers.pendingOffers.find(item => item.isHomegrown)!;
+    let career = advanceProSeason(acceptOffer(offers, offer), clubs, true, false, false, true);
+    const prior = career.seasons;
+    for (let step = 0; step < 12; step++) {
+      const view = readPendingPlayedLeague(career)!;
+      if (view.state === 'finished') {
+        return { career: advanceCareerPlayedLeague(career, clubs, { kind: 'finish' }), prior, leagueGoals: view.stats.goals };
+      }
+      if (view.pending) career = advanceCareerPlayedLeague(career, clubs, { kind: 'goal', id: view.pending.id, choice: 'fast' });
+      else if (view.defensePending) career = advanceCareerPlayedLeague(career, clubs, { kind: 'defense', id: view.defensePending.id, choice: 'fast' });
+      else if (view.tiebreak) career = advanceCareerPlayedLeague(career, clubs, { kind: 'tiebreak', id: view.tiebreak.id });
+      else career = advanceCareerPlayedLeague(career, clubs, { kind: 'next-decision' });
+    }
+    throw new Error('Seeded Premier League season did not finish');
+  });
+  const career = reload(result.career);
+  const season = last(career);
+  expect(season).toMatchObject({ goals: 5, clubCupRun: { playerGoals: 3 } });
+  expect(result.leagueGoals).toBe(4);
+  expect(playedLeagueView(readCareerPlayedLeague(season)!)).toMatchObject({ stats: { goals: 4 } });
+  expect(career.seasons.slice(0, -1)).toEqual(result.prior);
+  const before = serializeSoccerCareerSave(career, 1);
+  const draws = vi.spyOn(Math, 'random');
+  try {
+    expect(recordedClubGoals(career, season)).toBe(7);
+    expect(recordedClubGoals(career, { ...season, playedLeagueStrengthSeal: 'damaged' })).toBe(5);
+    expect(serializeSoccerCareerSave(career, 1)).toBe(before);
+    expect(draws).not.toHaveBeenCalled();
+  } finally { draws.mockRestore(); }
 });
 
 it('moves the club to the Championship only if its completed table puts it in the bottom three', () => {
@@ -173,6 +245,42 @@ it('moves the club to the Championship only if its completed table puts it in th
 });
 
 describe('Soccer Career continental final shootout', () => {
+  it('keeps the established compact save on a retirement offer before play starts', () => {
+    const prior = reload(opening);
+    const skills = { pace: 65, shooting: 65, passing: 65, dribbling: 65, defending: 65, physical: 65, reflexes: 65 };
+    const veteran = { ...prior, ...skills, overall: 65, age: 33, retirementSuggested: false };
+    const compact = archiveLastCup(veteran.seasons);
+    expect(compact.at(-1)?.cupRun).toHaveProperty('roundsV1');
+    for (const retirementSuggested of [false, true]) {
+      const offer = seeded(1, () => advanceProSeason({ ...veteran, retirementSuggested }, clubs)).result;
+      expect(offer.phase).toBe('retirement_suggestion');
+      expect(reload(offer).seasons).toEqual(compact);
+    }
+    expect(last(veteran).cupRun).toHaveProperty('moments');
+  });
+
+  it('keeps the full prior cup until settlement and still accepts an already packed checkpoint', () => {
+    const held = reload(playToFinal());
+    const original = JSON.stringify(held);
+    const prior = last(opening);
+    expect(prior.cupRun).toHaveProperty('moments');
+    expect(last(held).cupRun).toEqual(prior.cupRun);
+    const earlier = reload({ ...held, seasons: archiveLastCup(held.seasons) });
+    expect(last(earlier).cupRun).toHaveProperty('roundsV1');
+    const finish = (state: CareerState) => seeded(8109, () =>
+      resolvePendingContinentalFinal(state, clubs, readPendingContinentalFinal(state)!.id, 'right'));
+    const current = finish(held);
+    const legacy = finish(earlier);
+    expect(current.tape).toEqual(legacy.tape);
+    expect(JSON.stringify(current.result)).toBe(JSON.stringify(legacy.result));
+    expect(JSON.stringify(held)).toBe(original);
+    const archived = reload(current.result).seasons.at(-2)!;
+    expect(archived.cupRun).toHaveProperty('roundsV1');
+    expect(recordedCupTotals(archived)).toEqual(recordedCupTotals(prior));
+    expect(readCupRun(archived)).toEqual(readCupRun(prior));
+    expect(cupRecording(archived, readCupRun(archived)!)).toEqual(cupRecording(prior, readCupRun(prior)!));
+  });
+
   it('holds one genuine fifth kick, reloads it unchanged, and Fast follows the exact usual season tape', () => {
     const fast = seeded(finalSeed, () => advanceProSeason(reload(opening), clubs, true));
     const skipped = seeded(finalSeed, () => {
@@ -225,6 +333,13 @@ describe('Soccer Career continental final shootout', () => {
       expect(getCareerTotals(result.seasons).championsLeagues).toBe(initialTrophies + Number(won));
       expect(readContinentalFinalKick(last(reload(result)))).toMatchObject({ choice: direction, won, penalties: pens, scored: won });
       expect(row.clubCupRun?.matches.at(-1)).toMatchObject({ goalsFor: 2, goalsAgainst: 2, playerGoals: 1, won });
+      const next = reload(result);
+      const defending = { ...next, currentClub: champion, currentClubCountry: won ? 'England' : 'Italy', currentLeague: won ? 'Premier League' : 'Serie A' };
+      expect(clubCupEntry(defending, 2032, currentCupClub(defending))).toMatchObject({ status: 'in', reason: 'holders' });
+      expect(clubCupEntry(next, 2032, currentCupClub(next)).reason === 'holders').toBe(won);
+      expect(seeded(1, () => simulateUCL({ ...defending, currentClubTier: 3 }, { ...row, year: 2032, club: champion })).result.qualified).toBe(true);
+      last(next).clubCupRun!.finalKick!.scored = !won;
+      expect(clubCupEntry(next, 2032, currentCupClub(defending)).reason).not.toBe('holders');
       expect(resolvePendingContinentalFinal(result, clubs, preview.id, direction)).toBe(result);
     }
     expect([last(win).apps, last(win).leagueApps, last(win).goals]).toEqual([last(loss).apps, last(loss).leagueApps, last(loss).goals]);

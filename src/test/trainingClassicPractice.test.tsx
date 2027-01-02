@@ -32,7 +32,16 @@ function held(state: Setup) {
   expect(state.callbacks.onDrill).not.toHaveBeenCalled();
 }
 function cones(state: Setup) {
-  for (let i = 1; i <= 8; i++) fireEvent.click(state.view.getByRole('button', { name: String(i) }));
+  // All eight cones stay mounted. Resolve the board once per run and
+  // check the accessible number again just before each real click.
+  const board = state.view.getAllByRole('button', { name: /^[1-8]$/ });
+  expect(board).toHaveLength(8);
+  for (let i = 1; i <= 8; i++) {
+    const cone = board.find(button => button.textContent === String(i));
+    expect(cone).toBeVisible();
+    expect(cone).toHaveAccessibleName(String(i));
+    fireEvent.click(cone!);
+  }
 }
 function penalties(state: Setup) {
   for (let i = 0; i < 5; i++) { fireEvent.click(state.view.getByRole('button', { name: 'Shoot bottom middle' })); advance(1100); }
@@ -46,7 +55,13 @@ function keeper(state: Setup) {
 }
 function passing(state: Setup) {
   fireEvent.click(state.view.getByRole('button', { name: /Tap to start the passing drill/ }));
-  for (let i = 0; i < 8; i++) { fireEvent.click(state.view.getByRole('button', { name: '🚩' })); if (i < 7) advance(350); }
+  for (let i = 0; i < 8; i++) {
+    const target = state.view.getByText('🚩', { selector: 'button' });
+    expect(target).toBeVisible();
+    expect(target).toHaveAccessibleName('🚩');
+    fireEvent.click(target);
+    if (i < 7) advance(350);
+  }
 }
 beforeEach(() => {
   localStorage.clear(); localStorage.setItem('practice-unrelated', '{"keep":"unchanged"}');
@@ -81,7 +96,11 @@ describe('Soccer classic practice', () => {
     fireEvent.click(s.view.getByRole('button', { name: 'Choose a drill' }));
     fireEvent.click(s.view.getByRole('button', { name: /Sprint Burst/ }));
     fireEvent.click(s.view.getByRole('button', { name: /Tap to start the 5 second sprint/ }));
-    for (let i = 0; i < 20; i++) fireEvent.click(s.view.getByRole('button', { name: /GO GO GO/ }));
+    const track = s.view.getByRole('button', { name: /GO GO GO/ });
+    for (let i = 0; i < 20; i++) {
+      expect(track).toHaveTextContent('GO GO GO');
+      fireEvent.click(track);
+    }
     advance(5000);
     const observation = keep('menu-free', s, { available });
     expect(observation.score).toBe('64'); expect(observation.draws).toEqual([]);
@@ -92,7 +111,9 @@ describe('Soccer classic practice', () => {
   it('keeps a banked session spent when the same drill is retried without a parent rerender', () => {
     const s = setup('ST', true);
     fireEvent.click(s.view.getByRole('button', { name: /Cone Slalom/ })); cones(s);
+    expect(s.view.getByText(/Keep practising after you bank/)).toBeVisible();
     fireEvent.click(s.view.getByRole('button', { name: 'Bank the session' }));
+    expect(s.view.getByText(/Extra runs are just for a score/)).toBeVisible();
     expect(s.callbacks.onComplete).toHaveBeenCalledExactlyOnceWith('dribbling', 100);
     const again = s.view.queryByRole('button', { name: 'Try again' });
     keep('banked-repeat', s, { retryAvailable: again !== null });

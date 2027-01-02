@@ -60,11 +60,11 @@ export function DefendTheBreak({ moment, disabled, onResolve, children }: {
   const options: Move[] = keeper ? ['narrow-angle', 'guard-cutback'] : ['press-carrier', 'cover-runner'];
   const locked = disabled || !onResolve;
   return (
-    <div data-played-league-defense={moment.id} data-played-league-defense-situation={moment.situation} className="space-y-2">
+    <div data-played-league-defense={moment.id} data-played-league-defense-situation={moment.situation} data-game-entry-panel="" className="space-y-1 sm:space-y-2">
       <h3 ref={heading} tabIndex={-1} className="text-lg font-black outline-none">Defend the break</h3>
       {children}
       <figure className="overflow-hidden rounded-xl border border-border bg-card sm:grid sm:grid-cols-[3fr_2fr]">
-        <div aria-hidden="true" className="relative h-32 overflow-hidden bg-[#145441] bg-[repeating-linear-gradient(90deg,transparent_0%,transparent_16.5%,rgb(0_0_0/8%)_16.5%,rgb(0_0_0/8%)_33%)] sm:h-40">
+        <div aria-hidden="true" className="relative h-28 overflow-hidden bg-[#145441] bg-[repeating-linear-gradient(90deg,transparent_0%,transparent_16.5%,rgb(0_0_0/8%)_16.5%,rgb(0_0_0/8%)_33%)] sm:h-40">
           <div className="absolute inset-2 rounded-sm border border-white/50" />
           <div className="absolute inset-y-[12%] right-2 w-[32%] border-y border-l border-white/50" />
           <div className="absolute inset-y-[29%] right-2 w-[13%] border-y border-l border-white/50" />
@@ -76,11 +76,10 @@ export function DefendTheBreak({ moment, disabled, onResolve, children }: {
           {!keeper && <Marker point={[66, 46]} label="You" side="you" />}
           <span className="absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-black bg-white" style={{ left: shape.ball[0] + '%', top: shape.ball[1] + '%' }} />
         </div>
-        <figcaption className="self-center px-3 py-2 text-sm sm:px-4"><strong>{keeper ? 'In goal.' : 'In defense.'}</strong> {shape.read}</figcaption>
+        <figcaption className="self-center px-3 py-1 text-sm sm:px-4 sm:py-2"><strong>{keeper ? 'In goal.' : 'In defense.'}</strong> {shape.read}</figcaption>
       </figure>
-      <p className="text-sm text-muted-foreground">Pick a move, then make the play. For example, a teammate tracking the runner can free you to close down the ball.</p>
       <div role="group" aria-label="Choose your defensive move" className="grid grid-cols-2 gap-2">
-        {options.map(move => <Button type="button" key={move} data-played-league-defense-choice={move} aria-pressed={move === choice}
+        {options.map(move => <Button type="button" key={move} data-game-entry={move === options[0] ? '' : undefined} data-played-league-defense-choice={move} aria-pressed={move === choice}
           variant={move === choice ? 'default' : 'outline'} className="h-auto min-h-11 whitespace-normal px-2 py-2" disabled={locked}
           onClick={() => setChoice(move)}>{moves[move].label}</Button>)}
       </div>
@@ -91,6 +90,7 @@ export function DefendTheBreak({ moment, disabled, onResolve, children }: {
         <Button type="button" className="min-h-11 px-2" variant="outline" data-played-league-simulate="" disabled={locked}
           onClick={() => onResolve?.(moment.id, 'fast')}>Let it play</Button>
       </div>
+      <p className="text-sm text-muted-foreground">Pick a move, then make the play. For example, a teammate tracking the runner can free you to close down the ball.</p>
     </div>
   );
 }

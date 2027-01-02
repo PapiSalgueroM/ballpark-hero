@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { advanceProSeason, FALLBACK_CLUBS, getCareerTotals, initCareer, repairCareer } from '@/lib/soccerCareerEngine';
 import { careerOpeningAnnualStats } from '@/lib/soccerCareerExtraCups';
+import { recordedClubGoals } from '@/lib/soccerCareerClubGoals';
 import { readClubWorldCup, wonClubWorldCup } from '@/lib/soccerClubWorldCup';
 import { savedSeasonCompetitions } from '@/lib/soccerSeasonCompetitions';
 import { keyedRng } from '@/lib/keyedRng';
@@ -35,6 +36,11 @@ it('settles the verified 2025 event once with replayable annual totals and a per
   const annual = careerOpeningAnnualStats(row)!;
   expect(row.apps).toBe(annual.apps + report.apps);
   expect(row.goals).toBe(annual.goals + report.goals);
+  expect(report.goals).toBeGreaterThan(0);
+  const continental = { qualified: true, club: row.club, seasonYear: row.year, playerGoals: 2, result: 'Final', isTopScorer: false,
+    matches: [{ opponent: 'PSG', round: 'Final', leg: 1, home: false, goalsFor: 2, goalsAgainst: 3, playerGoals: 2, won: false }] };
+  expect(recordedClubGoals({}, { ...row, goals: report.goals, clubCupRun: continental })).toBe(report.goals + 2);
+  expect(recordedClubGoals({}, { ...row, goals: report.goals + 9, clubCupRun: continental })).toBe(report.goals + 9);
   expect(row.assists).toBe(annual.assists + report.assists);
   expect(row.leagueApps).toBeLessThanOrEqual(annual.apps);
   const competitions = savedSeasonCompetitions(career, row);

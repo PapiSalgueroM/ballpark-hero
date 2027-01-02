@@ -20,7 +20,7 @@ import type { CareerState, RandomEvent } from "./soccerCareerEngine";
 /* Value import, and safe: soccerInternational only imports intlNames, so it
    cannot reach back into the engine and there is no runtime cycle. Nothing
    below is evaluated at module scope. */
-import { fifaRankOf, nationsRankedAbove } from "./soccerInternational";
+import { fifaRankOf, hasPublishedRank, nationsRankedAbove } from "./soccerInternational";
 /* Round 725: the shared story keys. soccerCareerLife imports only types from
    the engine as well, so this adds no cycle. */
 import { COOLDOWN, STORY } from "./soccerCareerLife";
@@ -63,29 +63,85 @@ const secondPassportNation = (s: CareerState): string | null => {
   return pool[Math.abs(h) % pool.length];
 };
 
-/* ─── The batch B catalog (ids 450-494) ─── */
-export function getRealismEventsB(state: CareerState): RandomEvent[] {
+// Keep the original position in the seeded draw even after a player
+// becomes ineligible. The engine replaces this card before saving a queue.
+export const closedPassport: RandomEvent = {
+  id: 452, emoji: "🛂", title: "This offer has closed", category: "international",
+  description: "Your national team and caps stay the same.",
+  choices: [{ label: "Continue", consequence: "This offer has closed.", emoji: "⚽",
+    color: "bg-blue-600", apply: s => s }],
+};
+
+// The save doesn't distinguish senior friendlies from competitive appearances
+// or record when a second citizenship started. Only offer a pre-debut choice.
+// Selecting a federation changes future selection, never the appearance ledger.
+export function passportOffer(state: CareerState, pending?: RandomEvent): RandomEvent | null {
+  if (state.retired || state.intStats.isRetired || state.internationalCareer
+    || state.intStats.caps !== 0 || state.intStats.debutYear != null || state.intStats.debutAge != null
+    || state.intStats.goals || state.intStats.assists || state.seasons.some(season => season.intApps > 0)
+    || flag(state, "natSwitch") !== 0 || !state.nationality || !(state.age <= 27 && state.overall >= 72)) return null;
+  const born = state.nationality;
+  const secondNation = secondPassportNation(state);
+  if (!secondNation) return null;
+  // A resumed card must still refer to the same two countries.
+  const declare = `Declare for ${secondNation}`;
+  const stay = `Stay loyal to ${born}`;
+  if (pending && (pending.id !== 452 || pending.choices?.[0]?.label !== declare || pending.choices?.[1]?.label !== stay)) return null;
+  const ranks = hasPublishedRank(born)
+    ? `${secondNation} rank ${ordinalRank(fifaRankOf(secondNation))} in this career. ${born} rank ${ordinalRank(fifaRankOf(born))}.`
+    : `${secondNation} rank ${ordinalRank(fifaRankOf(secondNation))} in this career.`;
+  return {
+    id: 452, emoji: "🛂", title: "Two Flags, One Passport", category: "international",
+    description: `You have a second passport through your grandmother. ${ranks} You can pick either country before your senior debut. This is your only offer. You still need a call-up and a game to earn a cap.`,
+    choices: [
+      { label: declare, emoji: "🌍", color: "bg-purple-600",
+        consequence: `Only ${secondNation} can call you up. Morale +6, popularity -12.`,
+        apply: s => {
+          setFlag(s, "natSwitch", 1);
+          s.nationality = secondNation;
+          delete s.seniorDeferral;
+          s.morale = clamp(s.morale + 6, 0, 100);
+          s.popularity = clamp(s.popularity - 12, 0, 100);
+          s.events = [...s.events, `🛂 Chose ${secondNation} over ${born} before your senior debut.`];
+          return s;
+        } },
+      { label: stay, emoji: "🏠", color: "bg-emerald-600",
+        consequence: `Back ${born} in public. Popularity +11, morale +5, integrity +5.`,
+        apply: s => {
+          setFlag(s, "natSwitch", 2);
+          s.popularity = clamp(s.popularity + 11, 0, 100);
+          s.morale = clamp(s.morale + 5, 0, 100);
+          s.integrityBonus += 5;
+          s.events = [...s.events, `🏠 Turned down ${secondNation} and backed ${born} in public.`];
+          return s;
+        } },
+      { label: "Let the offer expire", emoji: "⏳", color: "bg-amber-600",
+        consequence: `Stay with ${born} without a public statement. Morale -5.`,
+        apply: s => {
+          setFlag(s, "natSwitch", 3);
+          s.morale = clamp(s.morale - 5, 0, 100);
+          s.events = [...s.events, `🛂 Let the offer from ${secondNation} expire. You stayed with ${born}.`];
+          return s;
+        } },
+    ],
+  };
+}
+
+// No rolls while reading a saved decision. The other stories in batch B
+// can draw random details, so they stay out of rendering and toasts.
+function nationalStories(state: CareerState): RandomEvent[] {
   const events: RandomEvent[] = [];
   const push = (e: RandomEvent) => events.push(e);
-  const pro = state.seasons.filter(s => s.type === "playing").length;
-  const clubApps = state.seasons.filter(s => s.club === state.currentClub).reduce((a, s) => a + s.apps, 0);
-  const lastSeason = state.seasons[state.seasons.length - 1];
-  const lastApps = lastSeason ? lastSeason.apps : 0;
-  const thisYear = lastSeason ? lastSeason.year : 2024;
-  const rival = state.rival;
-  const kids = state.family.children;
-  const attached = state.hasRelationship || state.family.isMarried;
-
   /* ══ 1. INTERNATIONAL LIFE ══ */
   if (state.internationalCareer && state.intStats.caps >= 5 && !state.intStats.isRetired && flag(state, "boycott") === 0) {
     push({ id: 450, emoji: "🪧", title: "The Boycott Vote",
       description: "The squad voted 14 to 9 to refuse the next qualifier over how the federation treats the youth setup and the women's team. The captain wants your name on the letter. A television crew is already in the hotel lobby.",
       category: "international", choices: [
-        { label: "Sign the letter, no games until it changes", emoji: "✍️", color: "bg-emerald-600", consequence: "Popularity +10, Integrity +12, Morale +7, dropped for one window",
-          apply: s => { setFlag(s, "boycott", 1); s.popularity = clamp(s.popularity + 10, 0, 100); s.integrityBonus += 12; s.morale = clamp(s.morale + 7, 0, 100); s.events = [...s.events, "🪧 Signed the boycott letter. Missed a window and gained a dressing room for life"]; return s; } },
-        { label: "Play the qualifier and stay out of it", emoji: "🤐", color: "bg-blue-600", consequence: "Caps +1, Morale -8, three teammates stop passing to you",
-          apply: s => { setFlag(s, "boycott", 2); s.intStats = { ...s.intStats, caps: s.intStats.caps + 1 }; s.morale = clamp(s.morale - 8, 0, 100); s.events = [...s.events, "🤐 Played through the boycott. The bus was very quiet on the way home"]; return s; } },
-        { label: "Try to broker it with the federation president", emoji: "🤝", color: "bg-amber-600", consequence: "Half the time the bonuses get paid (Popularity +14, Morale +8), half the time you look like his errand boy (Popularity -8)",
+        { label: "Put your name on the letter", emoji: "✍️", color: "bg-emerald-600", consequence: "Popularity +10, Integrity +12, Morale +7",
+          apply: s => { setFlag(s, "boycott", 1); s.popularity = clamp(s.popularity + 10, 0, 100); s.integrityBonus += 12; s.morale = clamp(s.morale + 7, 0, 100); s.events = [...s.events, "🪧 Signed the letter. The team backed you in the press."]; return s; } },
+        { label: "Sit out the vote", emoji: "🤐", color: "bg-blue-600", consequence: "Morale -8",
+          apply: s => { setFlag(s, "boycott", 2); s.morale = clamp(s.morale - 8, 0, 100); s.events = [...s.events, "🤐 Sat out the vote. The bus was very quiet on the way home."]; return s; } },
+        { label: "Try to broker it with the federation president", emoji: "🤝", color: "bg-amber-600", consequence: "50% chance of a deal. Gain €100k, 14 popularity and 8 morale, or lose 8 popularity and 4 morale.",
           apply: s => { setFlag(s, "boycott", 3); if (rollCareerChance(s, 0.5, "The Boycott Vote", "Deal brokered", "Deal attempt backfires")) { s.popularity = clamp(s.popularity + 14, 0, 100); s.morale = clamp(s.morale + 8, 0, 100); s.netWorth = Math.round((s.netWorth + 0.1) * 100) / 100; s.events = [...s.events, "🤝 Brokered the deal yourself. Everyone got paid and the letter went in a bin"]; } else { s.popularity = clamp(s.popularity - 8, 0, 100); s.morale = clamp(s.morale - 4, 0, 100); s.events = [...s.events, "🤝 Tried to broker it and came out looking like the president's driver"]; } return s; } },
       ] });
   }
@@ -103,26 +159,10 @@ export function getRealismEventsB(state: CareerState): RandomEvent[] {
       ] });
   }
 
-  /* The caps gate is Round 257 too, and it is the realistic one: a switch is
-     only open to a player who has barely been capped by the first nation, so
-     offering it to a 40 cap international was nonsense on its own terms. */
-  const secondNation = state.age <= 27 && state.overall >= 72 && state.intStats.caps <= 3
-    && flag(state, "natSwitch") === 0
-    ? secondPassportNation(state)
-    : null;
-  if (secondNation) {
-    const born = state.nationality;
-    push({ id: 452, emoji: "🛂", title: "Two Flags, One Passport",
-      description: `${secondNation} traced a grandmother of yours and want you now. They sit ${ordinalRank(fifaRankOf(secondNation))} in the world where ${born} sit ${ordinalRank(fifaRankOf(born))}, they qualify in their sleep, and they will fly your whole family to every tournament. ${born} fans have already found the story.`,
-      category: "international", choices: [
-        { label: `Declare for ${secondNation}`, emoji: "🌍", color: "bg-purple-600", consequence: `You play for ${secondNation} from now on. Caps +6, Morale +6, Popularity -12 back home`,
-          apply: s => { setFlag(s, "natSwitch", 1); s.nationality = secondNation; s.internationalCareer = true; s.intStats = { ...s.intStats, caps: s.intStats.caps + 6, isRetired: false }; s.morale = clamp(s.morale + 6, 0, 100); s.popularity = clamp(s.popularity - 12, 0, 100); s.events = [...s.events, `🛂 Switched to ${secondNation}. Six caps in a year and one very cold homecoming in ${born}`]; return s; } },
-        { label: `Stay loyal to ${born}`, emoji: "🏠", color: "bg-emerald-600", consequence: "Popularity +11, Morale +5, zero tournament guarantees",
-          apply: s => { setFlag(s, "natSwitch", 2); s.popularity = clamp(s.popularity + 11, 0, 100); s.morale = clamp(s.morale + 5, 0, 100); s.integrityBonus += 5; s.events = [...s.events, `🏠 Turned ${secondNation} down and stayed with ${born}. You want the hard flag or none at all`]; return s; } },
-        { label: "Stall a year and let them bid against each other", emoji: "⏳", color: "bg-amber-600", consequence: `${born} panic and cap you: Caps +2, Morale -5`,
-          apply: s => { setFlag(s, "natSwitch", 3); s.internationalCareer = true; s.intStats = { ...s.intStats, caps: s.intStats.caps + 2 }; s.morale = clamp(s.morale - 5, 0, 100); s.events = [...s.events, `🛂 Stalled ${secondNation} for a year. ${born} panicked and capped you twice`]; return s; } },
-      ] });
-  }
+  const offer = passportOffer(state);
+  if (offer) push(offer);
+  else if (state.age <= 27 && state.overall >= 72 && state.intStats.caps <= 3
+    && flag(state, "natSwitch") === 0 && secondPassportNation(state)) push(closedPassport);
 
   if (state.internationalCareer && state.intStats.caps >= 1 && state.intStats.caps <= 4 && flag(state, "anthem") === 0) {
     push({ id: 453, emoji: "🎶", title: "The Anthem",
@@ -138,43 +178,70 @@ export function getRealismEventsB(state: CareerState): RandomEvent[] {
   }
 
   if (state.internationalCareer && state.intStats.caps >= 3 && !state.intStats.isRetired) {
-    push({ id: 454, emoji: "🌋", title: "Ninety Minutes In A Volcano",
-      description: "Away qualifier, 42 degrees, laser pens, coins, and a stadium that has been singing about your family since the warm up. The home bench is timing the water breaks purely to annoy you.",
+    push({ id: 454, emoji: "🌋", title: "Turn Up the Heat",
+      description: "Open training in the heat. You can barely hear the coach over the whistles. A camera follows you through the last drill.",
       category: "international", choices: [
-        { label: "Demand the ball every time and shut them up", emoji: "🔇", color: "bg-red-600", consequence: "Shooting +2 next season, Caps +1, Morale -6",
-          apply: s => { s.statBoostNextSeason = { ...s.statBoostNextSeason, shooting: (s.statBoostNextSeason.shooting || 0) + 2 }; s.intStats = { ...s.intStats, caps: s.intStats.caps + 1 }; s.morale = clamp(s.morale - 6, 0, 100); s.events = [...s.events, "🌋 Took the ball 94 times in a stadium that hated you. Came home hollow and better"]; return s; } },
-        { label: "Take the point and get on the bus", emoji: "🚌", color: "bg-blue-600", consequence: "Passing +1 and Defending +1 next season, Caps +1, Morale +4",
-          apply: s => { s.statBoostNextSeason = { ...s.statBoostNextSeason, passing: (s.statBoostNextSeason.passing || 0) + 1, defending: (s.statBoostNextSeason.defending || 0) + 1 }; s.intStats = { ...s.intStats, caps: s.intStats.caps + 1 }; s.morale = clamp(s.morale + 4, 0, 100); s.events = [...s.events, "🚌 Ugly nil nil in a furnace. Best point the nation got all campaign"]; return s; } },
-        { label: "Score and point straight at the away end", emoji: "👉", color: "bg-amber-600", consequence: "Popularity +9, Followers +1.2M, €50k fine, Morale -3",
-          apply: s => { s.intStats = { ...s.intStats, caps: s.intStats.caps + 1, goals: s.intStats.goals + 1 }; s.popularity = clamp(s.popularity + 9, 0, 100); s.socialMediaFollowers = Math.round((s.socialMediaFollowers + 1.2) * 100) / 100; s.netWorth = Math.round((s.netWorth - 0.05) * 100) / 100; s.morale = clamp(s.morale - 3, 0, 100); s.events = [...s.events, "👉 Scored and pointed at 60,000 people. €50k fine, priceless photograph"]; return s; } },
+        { label: "Stay out for extra shots", emoji: "🔇", color: "bg-red-600", consequence: "Shooting +2 next season, Morale -6",
+          apply: s => { s.statBoostNextSeason = { ...s.statBoostNextSeason, shooting: (s.statBoostNextSeason.shooting || 0) + 2 }; s.morale = clamp(s.morale - 6, 0, 100); s.events = [...s.events, "🌋 Kept shooting until the grounds crew switched on the sprinklers."]; return s; } },
+        { label: "Run a keep-ball drill", emoji: "🚌", color: "bg-blue-600", consequence: "Passing +1 and Defending +1 next season, Morale +4",
+          apply: s => { s.statBoostNextSeason = { ...s.statBoostNextSeason, passing: (s.statBoostNextSeason.passing || 0) + 1, defending: (s.statBoostNextSeason.defending || 0) + 1 }; s.morale = clamp(s.morale + 4, 0, 100); s.events = [...s.events, "🚌 Got the team through twenty passes in a row in the heat."]; return s; } },
+        { label: "Wind up the crowd on camera", emoji: "👉", color: "bg-amber-600", consequence: "Popularity +9, Followers +1.2M, €50k fine, Morale -3",
+          apply: s => { s.popularity = clamp(s.popularity + 9, 0, 100); s.socialMediaFollowers = Math.round((s.socialMediaFollowers + 1.2) * 100) / 100; s.netWorth = Math.round((s.netWorth - 0.05) * 100) / 100; s.morale = clamp(s.morale - 3, 0, 100); s.events = [...s.events, "👉 The clip went viral. The federation fined you €50k."]; return s; } },
       ] });
   }
 
   if (state.internationalCareer && state.intStats.caps >= 8 && !state.intStats.isRetired) {
-    push({ id: 455, emoji: "✈️", title: "The 9,000 Kilometre Friendly",
-      description: "The federation has sold a January friendly to a sponsor on the other side of the planet. Two flights, one training session, and your club manager has already sent three emails written entirely in capital letters.",
+    push({ id: 455, emoji: "✈️", title: "The 9,000 Kilometre Trip",
+      description: "A sponsor wants the national team overseas for an open training session. Two long flights and a big fee. Your club wants you to rest.",
       category: "international", choices: [
-        { label: "Go, play the 90, take the appearance fee", emoji: "💼", color: "bg-amber-600", consequence: "Net worth +€0.35M, Caps +1, Physical -2 next season",
-          apply: s => { s.netWorth = Math.round((s.netWorth + 0.35) * 100) / 100; s.intStats = { ...s.intStats, caps: s.intStats.caps + 1 }; s.statBoostNextSeason = { ...s.statBoostNextSeason, physical: (s.statBoostNextSeason.physical || 0) - 2 }; s.events = [...s.events, "✈️ Flew 18,000km for a friendly nobody will remember. The fee cleared on the Tuesday"]; return s; } },
-        { label: "Develop a tight calf on the Thursday", emoji: "🦵", color: "bg-muted", consequence: "Physical +1 next season, Morale -5, the coach files it away forever",
-          apply: s => { s.statBoostNextSeason = { ...s.statBoostNextSeason, physical: (s.statBoostNextSeason.physical || 0) + 1 }; s.morale = clamp(s.morale - 5, 0, 100); s.events = [...s.events, "🦵 Pulled out of the money friendly with a calf only you could feel"]; return s; } },
-        { label: "Go, but only if the whole squad flies business", emoji: "🛫", color: "bg-emerald-600", consequence: "Net worth +€0.15M, Caps +1, Morale +10, Popularity +5",
-          apply: s => { s.netWorth = Math.round((s.netWorth + 0.15) * 100) / 100; s.intStats = { ...s.intStats, caps: s.intStats.caps + 1 }; s.morale = clamp(s.morale + 10, 0, 100); s.popularity = clamp(s.popularity + 5, 0, 100); s.integrityBonus += 6; s.events = [...s.events, "🛫 Gave up part of your fee so the whole squad turned left on the plane"]; return s; } },
+        { label: "Go and take the full fee", emoji: "💼", color: "bg-amber-600", consequence: "Net worth +€0.35M, Physical -2 next season",
+          apply: s => { s.netWorth = Math.round((s.netWorth + 0.35) * 100) / 100; s.statBoostNextSeason = { ...s.statBoostNextSeason, physical: (s.statBoostNextSeason.physical || 0) - 2 }; s.events = [...s.events, "✈️ Flew 18,000 km for a sponsored training session. The fee cleared on Tuesday."]; return s; } },
+        { label: "Stay home and recover", emoji: "🦵", color: "bg-muted", consequence: "Physical +1 next season, Morale -5",
+          apply: s => { s.statBoostNextSeason = { ...s.statBoostNextSeason, physical: (s.statBoostNextSeason.physical || 0) + 1 }; s.morale = clamp(s.morale - 5, 0, 100); s.events = [...s.events, "🦵 Skipped the sponsor trip to recover at home."]; return s; } },
+        { label: "Go, but only if the whole squad flies business", emoji: "🛫", color: "bg-emerald-600", consequence: "Net worth +€0.15M, Morale +10, Popularity +5, Integrity +6",
+          apply: s => { s.netWorth = Math.round((s.netWorth + 0.15) * 100) / 100; s.morale = clamp(s.morale + 10, 0, 100); s.popularity = clamp(s.popularity + 5, 0, 100); s.integrityBonus += 6; s.events = [...s.events, "🛫 Gave up part of your fee so the whole squad turned left on the plane"]; return s; } },
       ] });
   }
 
-  if (state.intStats.isRetired && state.overall >= 78 && state.age <= 36) {
+  if (state.intStats.isRetired && !state.internationalCareer && state.overall >= 78 && state.age <= 36) {
+    const capped = state.intStats.caps > 0;
     push({ id: 456, emoji: "📞", title: "One A.M. Call From The National Coach",
-      description: "You retired from international football two years ago. He has run out of options, he is calling at one in the morning, and he keeps using the word one. One camp. One tournament. One last time.",
+      description: "Your national coach wants to know if you're available again. You still have to earn a squad place and get on the pitch for a cap.",
       category: "international", choices: [
-        { label: "Come back for one last tournament", emoji: "🔙", color: "bg-emerald-600", consequence: "Caps +7, Morale +10, Physical -2 next season",
-          apply: s => { s.internationalCareer = true; s.intStats = { ...s.intStats, isRetired: false, caps: s.intStats.caps + 7 }; s.morale = clamp(s.morale + 10, 0, 100); s.statBoostNextSeason = { ...s.statBoostNextSeason, physical: (s.statBoostNextSeason.physical || 0) - 2 }; s.events = [...s.events, "📞 Un-retired at one in the morning for one more tournament. Seven caps, zero regrets, two dead legs"]; return s; } },
+        { label: "Make yourself available", emoji: "🔙", color: "bg-emerald-600", consequence: "Morale +10, Physical -2 next season",
+          apply: s => { s.internationalCareer = capped; s.intStats = { ...s.intStats, isRetired: false }; s.morale = clamp(s.morale + 10, 0, 100); s.statBoostNextSeason = { ...s.statBoostNextSeason, physical: (s.statBoostNextSeason.physical || 0) - 2 }; s.events = [...s.events, "📞 Told the coach to put your name back in the mix."]; return s; } },
         { label: "Stay retired, the body already voted", emoji: "🛌", color: "bg-muted", consequence: "Physical +2 next season, Morale +4",
-          apply: s => { s.statBoostNextSeason = { ...s.statBoostNextSeason, physical: (s.statBoostNextSeason.physical || 0) + 2 }; s.morale = clamp(s.morale + 4, 0, 100); s.events = [...s.events, "🛌 Said no to the comeback and slept through the whole tournament. Mostly"]; return s; } },
-        { label: "Only if the armband comes with it", emoji: "🎗️", color: "bg-amber-600", consequence: "60%: Captain, Caps +7, Popularity +8. 40%: he hangs up, Morale -6",
-          apply: s => { if (rollCareerChance(s, 0.6, "One A.M. Call From The National Coach", "National captaincy agreed", "Armband request rejected")) { s.internationalCareer = true; s.intStats = { ...s.intStats, isRetired: false, isCaptain: true, caps: s.intStats.caps + 7 }; s.popularity = clamp(s.popularity + 8, 0, 100); s.isLeader = true; s.events = [...s.events, "🎗️ Came back as national captain. The armband was the whole negotiation"]; } else { s.morale = clamp(s.morale - 6, 0, 100); s.events = [...s.events, "🎗️ Asked for the armband and heard a dial tone at 1:04am"]; } return s; } },
+          apply: s => { s.statBoostNextSeason = { ...s.statBoostNextSeason, physical: (s.statBoostNextSeason.physical || 0) + 2 }; s.morale = clamp(s.morale + 4, 0, 100); s.events = [...s.events, "🛌 Told the coach you were staying retired."]; return s; } },
+        ...capped ? [{ label: "Only if the armband comes with it", emoji: "🎗️", color: "bg-amber-600", consequence: "60% chance of a return as captain and +8 popularity. Otherwise you stay retired and lose 6 morale.",
+          apply: (s: CareerState) => { if (rollCareerChance(s, 0.6, "One A.M. Call From The National Coach", "National captaincy agreed", "Armband request rejected")) { s.internationalCareer = true; s.intStats = { ...s.intStats, isRetired: false, isCaptain: true }; s.popularity = clamp(s.popularity + 8, 0, 100); s.isLeader = true; s.events = [...s.events, "🎗️ Came back as national captain. The armband was the whole negotiation"]; } else { s.morale = clamp(s.morale - 6, 0, 100); s.events = [...s.events, "🎗️ Asked for the armband and heard a dial tone at 1:04am"]; } return s; } }] : [],
       ] });
   }
+
+  return events;
+}
+
+export function nationalDecision(state: CareerState, saved: RandomEvent): RandomEvent | null {
+  if (saved.id === 452) return passportOffer(state, saved);
+  if (state.retired) return null;
+  return nationalStories(state).find(e => e.id === saved.id) ?? null;
+}
+
+export function isNationalDecision(id: number) {
+  return id >= 450 && id <= 456;
+}
+
+/* ─── The batch B catalog (ids 450-494) ─── */
+export function getRealismEventsB(state: CareerState): RandomEvent[] {
+  const events = nationalStories(state);
+  const push = (e: RandomEvent) => events.push(e);
+  const pro = state.seasons.filter(s => s.type === "playing").length;
+  const clubApps = state.seasons.filter(s => s.club === state.currentClub).reduce((a, s) => a + s.apps, 0);
+  const lastSeason = state.seasons[state.seasons.length - 1];
+  const lastApps = lastSeason ? lastSeason.apps : 0;
+  const thisYear = lastSeason ? lastSeason.year : 2024;
+  const rival = state.rival;
+  const kids = state.family.children;
+  const attached = state.hasRelationship || state.family.isMarried;
 
   /* ══ 2. LEGACY AND RECORDS ══ */
   if (clubApps >= 180 && flag(state, "appsRecord") === 0) {

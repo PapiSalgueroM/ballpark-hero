@@ -148,7 +148,18 @@ export function shuffle<T>(arr: T[]): T[] {
    gauntletDraft, searchDiscard and simWorldXiPositions all import them. */
 export { eligiblePositions, ALL_POSITIONS };
 
+// The shared formation shapes use a single wide list for both a wide
+// midfielder and a wing-back. Keep those roles distinct in World XI.
+// Applying the winger family again here would also turn RW into LM.
+const WIDE_ROLES = new Map<string, Position[]>([
+  ['RWB', ['RWB', 'RB']], ['LWB', ['LWB', 'LB']],
+  ['RM', ['RM', 'RW', 'RWB']], ['LM', ['LM', 'LW', 'LWB']],
+]);
+
 export function fitsSlot(p: WxPlayer, slot: FormationSlot): boolean {
+  const wide = WIDE_ROLES.get(slot.label);
+  if (wide) return p.position !== 'GK' && (wide.includes(p.position)
+    || p.positionsPlayed?.includes(slot.label as Position) === true);
   return fitsAllowed(p.position, slotAllowedPositions(slot.label, slot.allowed), p.positionsPlayed);
 }
 
@@ -158,7 +169,7 @@ export function fitsSlot(p: WxPlayer, slot: FormationSlot): boolean {
  * flanks).
  */
 export function allowedLabel(slot: FormationSlot): string {
-  return allowedLabelFor(slotAllowedPositions(slot.label, slot.allowed));
+  return WIDE_ROLES.get(slot.label)?.join(' / ') ?? allowedLabelFor(slotAllowedPositions(slot.label, slot.allowed));
 }
 
 /** Friendly rejection line for a player who is real but plays elsewhere. */

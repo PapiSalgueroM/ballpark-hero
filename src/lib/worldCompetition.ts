@@ -123,14 +123,19 @@ export interface WorldCompSlice {
   /** Nights already shown when the slice was carried across a mid season job move (Round 1502): the new club's
    *  calendar can sit behind the old one, and a night once shown is never taken back. */
   seen?: number;
-  /** Round 1593: the club whose nights the save plays, written when the slice opens and never changed after (a job
-   *  move leaves it naming the old club). Absent on every watched slice and every slice older than this round. */
+  /** The club playing the remaining nights. Legacy moves keep the original club here. */
   me?: string;
   /** Round 1593: `me`'s own result of night n (the nightsOf index), in that fixture's orientation, home first,
    *  after any extra time. Read by the evaluation in place of the draw. */
   mine?: Record<number, NightResult>;
+  /** One managed club per night. Keep its result attached to the original pairing after changing jobs. */
+  beforeMove?: Record<number, { home: string; away: string; result: NightResult }>;
   /** Goal credits recorded as the edition plays. */
   scorers?: CupScorerLedger;
+  /** Settled group fixtures from a departing manager. Only these exact home and away pairings carry over. */
+  groupScores?: Record<string, [number, number]>;
+  /** Ties already played when leaving a club, including first legs awaiting a return match. */
+  carriedTies?: (SettleableTie & { round: WorldKoRound })[];
 }
 
 /** One night of the season, in order. */
@@ -155,6 +160,8 @@ export interface WorldCompBind {
   /** Goals for a match between two strengths, in the order handed, drawn from `rand` and nothing else. */
   sim(strHome: number, strAway: number, scale: number, rand: () => number): [number, number];
   tie(round: WorldKoRound): TieRules;
+  /** Optional venue rules for knockout rounds held at a central site. */
+  knockout?(round: WorldKoRound, strHome: number, strAway: number, scale: number, rand: () => number): [number, number];
   /** g8: the era's order of clubs level on points (uclGroupRule). Defaults to the full head to head. */
   groupRule?: UclGroupRule;
   /** g8: the era's round of 16 draw over the group winners and runners-up, in group order. Without one, each
@@ -446,6 +453,7 @@ function playFixture(slice: WorldCompSlice, strOf: Map<string, number>, bind: Wo
 }
 
 const emptyRow = (club: string): TableRow => ({ club, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0 });
+export { addResult, byText, emptyRow };
 function addResult(rows: Map<string, TableRow>, home: string, away: string, hg: number, ag: number): void {
   const h = rows.get(home);
   const a = rows.get(away);
@@ -481,14 +489,25 @@ export function evaluateWorldComp(slice: WorldCompSlice, nightsDone: number, bin
   if (f === 'g8' ? groupsOf.length === 0 : !slate) return out;
   /* Round 1593: the participant's recorded result of night n, when the fixture is the participant's. */
   const me = slice.me;
-  const recordOf = (n: number, home: string, away: string): NightResult | undefined =>
-    (me && (home === me || away === me) ? slice.mine?.[n] : undefined);
+  const recordOf = (n: number, home: string, away: string): NightResult | undefined => {
+    // The knockout caller supplies the tie's orientation on both legs.
+    const old = f === 'l36' && n < (slice.seen ?? 0) ? slice.beforeMove?.[n] : undefined;
+    if (old && (nights[n].leg === 2 ? old.home === away && old.away === home : old.home === home && old.away === away)) {
+      const r = old.result;
+      if (r && Number.isSafeInteger(r.h) && r.h >= 0 && Number.isSafeInteger(r.a) && r.a >= 0
+        && (r.et === undefined || r.et === 1) && (r.pens === undefined || r.pens === 'h' || r.pens === 'a')) return r;
+    }
+    return me && (home === me || away === me) ? slice.mine?.[n] : undefined;
+  };
   for (let md = 0; md < firstStage; md += 1) {
     const pairs = f === 'g8' ? groupsOf.flatMap(g => groupFixtures(g, md)) : slateFixtures(slate as UclLeagueSlate, md);
     nights[md].fixtures = pairs.map(([home, away]): WorldFixture => {
       if (md >= k) return { home, away };
       const rec = recordOf(md, home, away);
-      const [hg, ag] = rec ? [rec.h, rec.a] : playFixture(slice, strOf, bind, nights[md].id, home, away);
+      const saved = f === 'g8' && md < (slice.seen ?? 0) ? slice.groupScores?.[`${home}|${away}`] : undefined;
+      const previous = Array.isArray(saved) && saved.length === 2 && saved.every(n => Number.isSafeInteger(n) && n >= 0)
+        ? saved : undefined;
+      const [hg, ag] = rec ? [rec.h, rec.a] : previous ?? playFixture(slice, strOf, bind, nights[md].id, home, away);
       addResult(rows, home, away, hg, ag);
       results[`${home}|${away}`] = [hg, ag];
       return { home, away, hg, ag };
@@ -529,9 +548,20 @@ export function evaluateWorldComp(slice: WorldCompSlice, nightsDone: number, bin
     pairs.forEach((p, slot) => {
       const t: SettleableTie = { home: p.home, away: p.away, homeGoals: null, awayGoals: null, winner: null };
       const rand = keyedRng(`${slice.seed}|${round}|${p.home}|${p.away}`);
-      const tieSim = (h: string, a: string, scale: number): [number, number] => bind.sim(strOf.get(h) ?? 0, strOf.get(a) ?? 0, scale, rand);
-      const r1 = recordOf(first, p.home, p.away);
-      const r2 = rules.legs === 2 ? recordOf(end, p.home, p.away) : undefined;
+      const tieSim = (h: string, a: string, scale: number): [number, number] => bind.knockout
+        ? bind.knockout(round, strOf.get(h) ?? 0, strOf.get(a) ?? 0, scale, rand)
+        : bind.sim(strOf.get(h) ?? 0, strOf.get(a) ?? 0, scale, rand);
+      const eligible = f === 'g8' && first < (slice.seen ?? 0) && Array.isArray(slice.carriedTies)
+        ? slice.carriedTies.find(tie => tie?.round === round && tie.home === p.home && tie.away === p.away) : undefined;
+      const saved = eligible && [eligible.leg1, eligible.leg2].every(leg => !leg ||
+        [leg.homeGoals, leg.awayGoals].every(n => Number.isSafeInteger(n) && n >= 0)) ? eligible : undefined;
+      const r1 = recordOf(first, p.home, p.away) ?? (saved?.leg1
+        ? { h: saved.leg1.homeGoals, a: saved.leg1.awayGoals } : undefined);
+      const r2: NightResult | undefined = rules.legs === 2 ? recordOf(end, p.home, p.away)
+        ?? (saved?.leg2 && end < (slice.seen ?? 0) ? {
+          h: saved.leg2.awayGoals, a: saved.leg2.homeGoals, ...(saved.aet ? { et: 1 } : {}),
+          ...(saved.pens ? { pens: saved.winner === p.away ? 'h' : 'a' } : {}),
+        } : undefined) : undefined;
       if (r1 || r2) settleRecordedTie(t, rules, r1, r2, tieSim, rand);
       else settleTie(t, rules, tieSim, rand);
       const view: WorldTieView = { round, slot, home: t.home, away: t.away };

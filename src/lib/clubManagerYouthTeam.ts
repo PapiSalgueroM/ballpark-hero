@@ -1,5 +1,6 @@
 import type { CareerState } from '@/lib/clubManager';
 import { payYouthProgramme } from '@/lib/clubManagerFinances';
+import { recordYouthStart } from './clubManagerAcademyPath';
 import { keyedRng } from '@/lib/keyedRng';
 
 export const YOUTH_TEAM_COST = 45;
@@ -140,7 +141,7 @@ export function playYouthFixture(career: CareerState, round: number, opponent: s
   if (!campaign || team.club !== career.clubName || campaign.fixtures.length >= YOUTH_MATCHES ||
       campaign.fixtures.some(m => m.season === career.season && m.round === round)) return;
   const nominee = youthNomineeAt(campaign, campaign.fixtures.length);
-  const prospect = academy.prospects.find(p => p.id === nominee.prospectId && p.age < 21);
+  const prospect = academy.prospects.find(p => p.id === nominee.prospectId && p.name === nominee.name && p.age < 21);
   const roll = keyedRng([team.club, campaign.season, career.season, round, opponent].join('|'));
   const chance = 0.23 + academy.coaching * 0.005 + (prospect?.rating ?? 50) / 1200;
   let gf = 0, ga = 0;
@@ -149,12 +150,16 @@ export function playYouthFixture(career: CareerState, round: number, opponent: s
     if (roll() < 0.36) ga++;
   }
   const gain = prospect && campaign.fixtures.length % 2 === 1 && prospect.rating < prospect.potential ? 1 : 0;
-  if (prospect) prospect.rating += gain;
+  if (prospect) {
+    recordYouthStart(prospect, team.club, gain);
+    prospect.rating += gain;
+  }
   const match: YouthFixture = { season: career.season, round, opponent, gf, ga, gain };
   const place = campaign.secondPlace;
   const second = place && academy.prospects.find(p => p.id === place.prospectId && p.name === place.name && p.age < 21);
   if (second && second.id !== nominee.prospectId) {
     match.secondGain = secondPlaceRecord(campaign).apps % 2 === 1 && second.rating < second.potential ? 1 : 0;
+    recordYouthStart(second, team.club, match.secondGain);
     second.rating += match.secondGain;
   }
   campaign.fixtures.push(match);

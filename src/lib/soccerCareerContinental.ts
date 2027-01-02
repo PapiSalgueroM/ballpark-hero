@@ -34,7 +34,7 @@ import { confederationOf, poissonGoals, tournamentGoalShare, type Confederation 
 import { adjustClubsForYear } from './careerEras';
 import type { ClubData } from './soccerCareerEngine';
 import { periodFor } from './uclFormatHistory';
-import { sortedUclGroupTable, uclGroupFootnote, type UclGroupRule } from './clubManagerUclGroups';
+import { sortedUclGroupTable, uclGroupFootnote, historicalUclGroupOrder, type UclGroupRule } from './clubManagerUclGroups';
 import type { TableRow } from './clubManager';
 
 /* ─── Which confederation a club plays its continental football in ─── */
@@ -274,12 +274,9 @@ export function continentalOpponents(clubs: ClubData[], confederation: Confedera
  * spot check ("the first tournament in which three points were awarded for a
  * win"). One publisher, so it is marked: 'ucl-points-before-1995'.
  *
- * LEVEL ON POINTS. The order of a level group is the shared one in
- * clubManagerUclGroups.ts, in the seasons that file verified (2005-06 to
- * 2010-11, 2015-16 to 2020-21, and the league phase). Every other season is
- * ordered by goal difference then goals scored, which is this game's choice
- * and not a claim about the season, and the card's footnote says exactly the
- * rule that was applied: 'ucl-tiebreak-other-seasons'.
+ * LEVEL ON POINTS. New historical starts use the recorded 2005-06 through
+ * 2023-24 orders in clubManagerUclGroups.ts. Older seasons default to goal
+ * difference and goals scored. Unmarked careers keep the original choices.
  */
 export type FirstStageKind = 'none' | 'groups' | 'leaguePhase';
 export type AdvanceRule = 'winner' | 'top2' | 'winnerOrBestRunnerUp' | 'leaguePhase';
@@ -320,8 +317,9 @@ function ladderFor(entrants: number): string[] {
   return ['Final'];
 }
 
-function tiebreakFor(year: number): UclGroupRule {
+function tiebreakFor(year: number, seasonRules: boolean): UclGroupRule {
   if (year >= 2024) return 'leaguePhase';
+  if (seasonRules && year >= 2005) return historicalUclGroupOrder(year);
   if (year >= 2015 && year <= 2020) return 'h2hFull';
   if (year >= 2005 && year <= 2010) return 'h2hAway';
   return 'leaguePhase';
@@ -329,10 +327,10 @@ function tiebreakFor(year: number): UclGroupRule {
 
 /** The first stage a season's Champions League really opened with, and the
  *  knockout ladder that came after it. */
-export function firstStageShape(year: number): FirstStageShape {
+export function firstStageShape(year: number, seasonRules = false): FirstStageShape {
   const period = periodFor(year);
   const pointsForWin: 2 | 3 = year >= UCL_THREE_POINTS_FROM ? 3 : 2;
-  const tiebreak = tiebreakFor(year);
+  const tiebreak = tiebreakFor(year, seasonRules);
   if (period.stage === 'leaguePhase') {
     return {
       kind: 'leaguePhase', stages: 1, games: LEAGUE_PHASE.games, groups: 0, advance: 'leaguePhase',
@@ -392,7 +390,7 @@ export const UCL_HOME_EDGE = 0.18;
  *  Thinning the phase's Poisson goals is the same as drawing each team's
  *  match scores and assigning a share of those goals to its scorer. */
 export function leadingUclRivalGoals(
-  shape: FirstStageShape, tieLegs: number, myPhaseGames: number, myKnockoutGames: number, rng: Rng,
+  shape: FirstStageShape, tieLegs: number | ((round: string) => number), myPhaseGames: number, myKnockoutGames: number, rng: Rng,
 ): number {
   const entrants = 2 ** shape.ladder.length;
   const fullPhase = shape.games * shape.stages;
@@ -432,7 +430,7 @@ export function leadingUclRivalGoals(
   let knockout = 0;
   for (const round of shape.ladder) {
     const final = round === 'Final';
-    knockout += final ? 1 : tieLegs;
+    knockout += final ? 1 : typeof tieLegs === 'function' ? tieLegs(round) : tieLegs;
     const finishers = final ? remaining : remaining / 2;
     // The league phase benchmark gives both routes equal representation at each depth.
     if (shape.kind === 'leaguePhase') {
@@ -457,13 +455,13 @@ const clampTo = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi,
 
 export { poissonGoals } from './soccerInternational';
 
-function gauss(rng: Rng): number {
+export function gauss(rng: Rng): number {
   const u = 1 - rng();
   const v = rng();
   return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
 }
 
-function playMatch(sHome: number, sAway: number, rng: Rng): [number, number] {
+export function playMatch(sHome: number, sAway: number, rng: Rng): [number, number] {
   const d = (sHome - sAway) / 2;
   const hg = poissonGoals(clampTo(UCL_BASE_LAMBDA + d + UCL_HOME_EDGE, 0.25, 3.4), rng);
   const ag = poissonGoals(clampTo(UCL_BASE_LAMBDA - d - UCL_HOME_EDGE, 0.25, 3.4), rng);
@@ -481,6 +479,20 @@ export interface StageGame {
 
 export type StageRow = TableRow;
 
+// Optional view of games already played. The full simulation still
+// supplies the season report. This snapshot is never written to a save.
+export interface GroupDay {
+  results: { home: string; away: string; homeGoals: number; awayGoals: number }[];
+  table: StageRow[];
+}
+
+export interface GroupSnapshot {
+  through: number;
+  days?: GroupDay[];
+  table?: StageRow[];
+  results: { home: string; away: string; homeGoals: number; awayGoals: number }[];
+}
+
 export interface FirstStageStage {
   /** "Group stage", "Second group stage" or "League phase". */
   label: string;
@@ -488,9 +500,11 @@ export interface FirstStageStage {
   /** Where my club finished, 1 based. */
   position: number;
   of: number;
-  /** The whole group of four, in order. Absent for the league phase. */
+  /** Final standings when the full field was kept. */
   table?: StageRow[];
   myRow: StageRow;
+  /** Historical group or league phase goals in fixture order, home then away. */
+  leagueScores?: number[];
   /** League phase: points of the 8th and the 24th club. */
   cutoffs?: { direct: number; playoff: number };
   /** 1997-98 and 1998-99: second, but not one of the two best runners-up. */
@@ -513,9 +527,9 @@ const GROUP_ROUNDS: [number, number][][] = [
   [[1, 0], [3, 2]], [[0, 3], [2, 1]], [[2, 0], [1, 3]],
 ];
 
-const emptyRow = (club: string): StageRow => ({ club, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0 });
+export const emptyRow = (club: string): StageRow => ({ club, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0 });
 
-function record(rows: StageRow[], h: number, a: number, hg: number, ag: number, win: number): void {
+export function record(rows: StageRow[], h: number, a: number, hg: number, ag: number, win: number): void {
   const H = rows[h];
   const A = rows[a];
   H.gf += hg; H.ga += ag; A.gf += ag; A.ga += hg;
@@ -533,17 +547,32 @@ const POINTS_LINE = 'Two points for a win in this table.';
    that is this game's order, not the season's ('ucl-tiebreak-other-seasons'). */
 const OWN_TIEBREAK_LINE = "Level on points splits on goal difference, then goals scored. That is this game's order: the real tiebreak for this season isn't in our records yet.";
 
+export type GroupScoreChange = (day: number, home: boolean, score: [number, number]) => [number, number];
+
 /** One group of four. Club 0 is mine; strengths are in the same units. */
 function playGroup(
   names: string[], strengths: number[], shape: FirstStageShape, rng: Rng,
-  playerGoals: (goalsFor: number) => number, label: string,
+  playerGoals: (goalsFor: number) => number, label: string, snapshot?: GroupSnapshot, keepScores = false,
+  change?: GroupScoreChange,
 ): FirstStageStage {
+  return scoreGroup(names, shape, (h, a, day) => {
+    const score = playMatch(strengths[h], strengths[a], rng);
+    return change && (h === 0 || a === 0) ? change(day, h === 0, score) : score;
+  }, playerGoals, label, snapshot, keepScores);
+}
+
+export function scoreGroup(names: string[], shape: FirstStageShape, score: (home: number, away: number, day: number) => [number, number],
+  playerGoals: (goalsFor: number) => number, label: string, snapshot?: GroupSnapshot, keepScores = false): FirstStageStage {
+  const scores: number[] = [];
   const rows = names.map(emptyRow);
   const pairs: Record<string, [number, number]> = {};
   const games: StageGame[] = [];
   GROUP_ROUNDS.forEach((round, md) => {
+    const day = snapshot?.days && md < snapshot.through ? { results: [] as GroupDay['results'] } : undefined;
     for (const [h, a] of round) {
-      const [hg, ag] = playMatch(strengths[h], strengths[a], rng);
+      const [hg, ag] = score(h, a, md + 1);
+      if (keepScores) scores.push(hg, ag);
+      if (day) day.results.push({ home: names[h], away: names[a], homeGoals: hg, awayGoals: ag });
       record(rows, h, a, hg, ag, shape.pointsForWin);
       pairs[`${names[h]}|${names[a]}`] = [hg, ag];
       if (h === 0 || a === 0) {
@@ -553,7 +582,15 @@ function playGroup(
           matchday: md + 1, opponent: names[home ? a : h], home, goalsFor,
           goalsAgainst: home ? ag : hg, playerGoals: Math.min(playerGoals(goalsFor), goalsFor),
         });
+      } else if (snapshot && md < snapshot.through) {
+        snapshot.results.push({ home: names[h], away: names[a], homeGoals: hg, awayGoals: ag });
       }
+    }
+    if (snapshot && (snapshot.through === md + 1 || day)) {
+      // Copy now. The remaining group games mutate these same four rows.
+      const table = sortedUclGroupTable(rows, shape.tiebreak, pairs).map(row => ({ ...row }));
+      if (day) snapshot.days!.push({ ...day, table });
+      if (snapshot.through === md + 1) snapshot.table = table;
     }
   });
   const table = sortedUclGroupTable(rows, shape.tiebreak, pairs);
@@ -562,7 +599,7 @@ function playGroup(
      verified (tiebreakFor): the league phase itself never reaches playGroup. */
   const ruleLine = shape.tiebreak === 'leaguePhase' ? OWN_TIEBREAK_LINE : uclGroupFootnote(rows, shape.tiebreak, pairs);
   const footnote = ruleLine + (shape.pointsForWin === 2 ? ` ${POINTS_LINE}` : '');
-  return { label, games, position, of: 4, table, myRow: table[position - 1], footnote };
+  return { label, games, position, of: 4, table, myRow: table[position - 1], footnote, ...(keepScores && { leagueScores: scores }) };
 }
 
 /** 1997-98 and 1998-99: is my runner-up one of the two best of six? The other
@@ -657,7 +694,8 @@ function playLeaguePhase(
  */
 export function playFirstStage(
   shape: FirstStageShape, myName: string, myStrength: number, oppNames: string[],
-  rng: Rng, playerGoals: (goalsFor: number) => number = () => 0,
+  rng: Rng, playerGoals: (goalsFor: number) => number = () => 0, snapshot?: GroupSnapshot, keepScores = false,
+  change?: GroupScoreChange,
 ): FirstStageResult {
   if (shape.kind === 'leaguePhase') {
     const stage = playLeaguePhase(myName, oppNames, myStrength, shape, rng, playerGoals);
@@ -670,7 +708,8 @@ export function playFirstStage(
   for (let s = 0; s < Math.max(1, shape.stages); s++) {
     const names = [myName, ...[0, 1, 2].map(i => oppNames[s * 3 + i] ?? `Group club ${s * 3 + i + 1}`)];
     const strengths = [myStrength, ...[0, 1, 2].map(() => gauss(rng) * OPPONENT_SPREAD)];
-    const stage = playGroup(names, strengths, shape, rng, playerGoals, s === 0 ? 'Group stage' : 'Second group stage');
+    const stage = playGroup(names, strengths, shape, rng, playerGoals,
+      s === 0 ? 'Group stage' : 'Second group stage', s === 0 ? snapshot : undefined, keepScores, s === 0 ? change : undefined);
     stages.push(stage);
     if (shape.advance === 'winner') through = stage.position === 1;
     else if (shape.advance === 'winnerOrBestRunnerUp') {

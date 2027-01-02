@@ -1,21 +1,27 @@
+import { readCupReply } from '@/lib/clubManagerCupReply';
 import { fundSecondYouthPlace } from '@/lib/clubManagerYouthTeam';
 import { startMentoring } from '@/lib/clubManagerMentoring';
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { MutableRefObject, ReactNode } from 'react';
 import { cn } from '@/lib/utils';
+import { outsideCoppaField } from '@/lib/clubManagerItalianCup';
 import type { MidSeasonEntry } from '@/lib/clubManagerCalendar';
 import { ChevronRight, ChevronLeft, Trophy, Briefcase } from 'lucide-react';
-import { useClubManager } from '@/hooks/useClubManager';
+import { CAREER_RULES, useClubManager } from '@/hooks/useClubManager';
+import { DEFAULT_STARTING_FUNDS, openFoundingMarket, type FoundingMarket } from '@/lib/clubManagerFoundingMarket';
 import { clubManagerSeasonReport } from '@/lib/clubManagerSeasonReport';
+import type { ClubSearchTarget } from '@/lib/clubPlayerSearch';
+import { readSaleApproach } from '@/lib/clubManagerBuyerFinder';
 import { registerClubManagerReport } from '@/lib/reportContext';
 import type { HubTab } from '@/hooks/useClubManager';
 import {
   TIER_INFO, clubDefFor, clubPreviewRating, careerLeagueOf, money, livePenaltyEligible,
   isAvailable, xiAverageRating, sortedTable,
   CLUB_MANAGER_START_NATIONS as NATIONS, CLUB_MANAGER_START_LEAGUES as REAL_LEAGUES,
-  playableClubs, objectiveStatuses, CM_ROSTER_META, isPartialClub, ordinaryClubAllowed, usesGeneratedOpeningSquad, isScopedStartLeague, setHalftimePlan,
-  isHistoricEra, eraLeaguesFor, eraPlayableClubs, boardWantLabel,
-  developingPlayers, INTENSITY_INFO, FOCUS_INFO,
+  playableClubs, cupBoardMeeting, objectiveStatuses, CM_ROSTER_META, isPartialClub, ordinaryClubAllowed, usesGeneratedOpeningSquad, isScopedStartLeague, setHalftimePlan,
+  isHistoricEra, historicalUclPlace, leagueRulesOf, eraLeaguesFor, eraPlayableClubs, boardWantLabel,
+  openingGermanField, germanOpeningRating, openingEnglishField, englishOpeningBoard,
+  developingPlayers, INTENSITY_INFO, FOCUS_INFO, academyFamilyOffer,
   brokenPromises, DEFAULT_ERA_ID, eraById, projectedXIAvg, CM_BASE_YEAR,
   worldSeasonLabel, pressOf, pressHeadline, preMatchRead, cabinetTrophyLabel,
   nationOfferFor, SHOOTOUT_MAX_ORDER, shootoutOrderOf, cupSatOutBy, leagueStarted, uclProgressRank,
@@ -27,20 +33,22 @@ import { J1_LEAGUE_2026 } from '@/data/j1League2026';
 import { CSL_LEAGUE_2026 } from '@/data/cslLeague2026';
 import { FACILITY_IDS, facilitiesOf } from '@/lib/clubManagerFacilities';
 import { projectFinances } from '@/lib/clubManagerFinances';
-import { expiringDealsLine, inboxTile, kittyChange, leagueTileValue, recordLine } from '@/lib/clubManagerHubLines';
+import { expiringDealsLine, inboxTile, kittyChange, leagueTileValue, recordLine, treatmentTile } from '@/lib/clubManagerHubLines';
 import { myClubFirst, pitchName } from '@/lib/cmMatchDisplay';
 import { BOARD_EDGE, boardMeter } from '@/lib/clubManagerMeters';
 import { STAFF_POST_IDS, STAFF_POST_INFO, staffOf } from '@/lib/clubManagerStaff';
 import { deskOf } from '@/lib/clubManagerDecisions';
 import type { NationDef, CupRound, CustomClubSpec, ManagerSpec } from '@/lib/clubManager';
-import { eraHonestyLine, eraRostersLoaded, ensureEraRosters } from '@/lib/clubManagerEras';
+import { latestSquads, eraHonestyLine, eraRostersLoaded, ensureEraRosters } from '@/lib/clubManagerEras';
 import { reloadToRetryChunk } from '@/lib/freshBuild';
 import { FlagImg } from '@/components/FlagImg';
 import { ClubManagerClubList } from '@/components/club-manager/ClubManagerClubList';
 import { ClubManagerFrame, ClubManagerStartup } from '@/components/club-manager/ClubManagerFrame';
 import { ClubHeading, ClubStatus, LeagueSeasonNotice } from '@/components/club-manager/ClubManagerHubHeader';
+import { ClubEraComparison } from '@/components/club-manager/ClubEraComparison';
 import { ClubManagerEraPicker, ClubManagerPickerHeading } from '@/components/club-manager/ClubManagerEraPicker';
-import { CURRENCIES, STRICTNESS_DEFAULT, STRICTNESS_INFO, levelFrom, noSackFrom, startOptionsOf } from '@/lib/clubManagerStart';
+import { CURRENCIES, STRICTNESS_DEFAULT, STRICTNESS_INFO, currencySymbol, levelFrom, noSackFrom, startOptionsOf } from '@/lib/clubManagerStart';
+import { formatNumber } from '@/lib/formatNumber';
 import { DIFFICULTY_INFO } from '@/lib/managerDifficulty';
 import { POINTS_CAP, readPointsIndex } from '@/lib/cmSavePointsStore';
 import type { CareerSetup } from '@/lib/clubManagerStart';
@@ -49,7 +57,7 @@ import { hasClubManagerBootData } from '@/lib/clubManagerOpening';
 import { withWorldEdit, worldEditMoves, realLeagueIdOf } from '@/lib/clubManagerWorldEdit';
 import type { WorldEdit } from '@/lib/clubManagerWorldEdit';
 import { levelFor, pointsFree, xpOf, MAX_LEVEL } from '@/lib/clubManagerXp';
-import { GAP, topInset, useRevealScroll } from '@/hooks/useRevealScroll';
+import { bottomInset, GAP, topInset, useRevealScroll } from '@/hooks/useRevealScroll';
 import { useArrivalTop } from '@/hooks/useArrivalTop';
 /* Round 1593: the hub's Week X of Y counts the weeks a season charges, never a night. */
 import { tickingWeeksDone, tickingWeeksIn } from '@/lib/worldNights';
@@ -77,12 +85,15 @@ const ManagerSlotsScreen = lazy(() => import('@/components/club-manager/ManagerS
    a crash screen. Its writes are refused either way (saveCareer's fence). */
 const SaveMovedNotice = lazy(() => import('@/components/SaveMovedNotice').catch(() => { reloadToRetryChunk(); return new Promise<never>(() => undefined); }));
 const ClubManagerSeasonSummary = lazy(() => import('@/components/club-manager/ClubManagerSeasonSummary'));
-const SackedCareerSummary = lazy(() => import('@/components/club-manager/ClubManagerSeasonSummary').then(m => ({ default: m.SackedCareerSummary })));
+const PreseasonFriendlyResults = lazy(() => import('@/components/club-manager/PreseasonFriendlies').then(m => ({ default: m.PreseasonFriendlyResults })));
+// Resuming between jobs must not load the season review or its budget stylesheet.
+const SackedCareerSummary = lazy(() => import('@/components/club-manager/SackedCareerSummary').then(m => ({ default: m.SackedCareerSummary })));
 /* Round 1343: the farewell loads only for a career that retires; the door starts loading it when its confirm opens. */
 const ClubManagerFarewell = lazy(() => import('@/components/club-manager/ClubManagerFarewell'));
 const CmRetireDoor = lazy(() => import('@/components/club-manager/CmRetireDoor'));
 const preloadFarewell = () => { void import('@/components/club-manager/ClubManagerFarewell'); };
 const WorldEditorScreen = lazy(() => import('@/components/club-manager/WorldEditorScreen'));
+const FoundingMarketScreen = lazy(() => import('@/components/club-manager/FoundingMarketScreen'));
 const CustomClubForm = lazy(() => import('@/components/club-manager/CustomClubForm').then(m => ({ default: m.CustomClubForm })));
 const CrestBadge = lazy(() => import('@/components/club-manager/CustomClubForm').then(m => ({ default: m.CrestBadge })));
 const FacilitiesScreen = lazy(() => import('@/components/club-manager/FacilitiesScreen').then(m => ({ default: m.FacilitiesScreen })));
@@ -105,6 +116,7 @@ const PlayerCardScreen = lazy(() => import('@/components/club-manager/PlayerCard
 import { CmCardsProvider, useCmCards } from '@/components/club-manager/CmCards';
 const SquadScreen = lazy(() => import('@/components/club-manager/SquadScreen').then(m => ({ default: m.SquadScreen })));
 const ContractsCard = lazy(() => import('@/components/club-manager/ContractsCard').then(m => ({ default: m.ContractsCard })));
+const HistoricalArrivals = lazy(() => import('@/components/club-manager/HistoricalArrivals').then(m => ({ default: m.HistoricalArrivals })));
 const PremierLeagueReserves = lazy(() => import('@/components/club-manager/PremierLeagueReserves').then(m => ({ default: m.PremierLeagueReserves })));
 const TacticsScreen = lazy(() => import('@/components/club-manager/TacticsScreen').then(m => ({ default: m.TacticsScreen })));
 const TransferScreen = lazy(() => import('@/components/club-manager/TransferScreen').then(m => ({ default: m.TransferScreen })));
@@ -127,7 +139,7 @@ const MatchCentre = lazy(() => import('@/components/club-manager/MatchCentre').t
 const LiveSimScreen = lazy(() => import('@/components/club-manager/LiveSimScreen').then(m => ({ default: m.LiveSimScreen })));
 const LiveShootoutPanel = lazy(() => import('@/components/club-manager/LiveShootoutPanel').then(m => ({ default: m.LiveShootoutPanel })));
 
-function WorldEditorTile({ movedCount, onOpen }: { movedCount: number; onOpen: () => void }) {
+function WorldEditorTile({ movedCount, onOpen, historic }: { movedCount: number; onOpen: () => void; historic: boolean }) {
   return (
     <button
       onClick={onOpen}
@@ -142,7 +154,7 @@ function WorldEditorTile({ movedCount, onOpen }: { movedCount: number; onOpen: (
         <div className="min-w-0">
           <div className="text-sm font-bold text-foreground">World editor{movedCount ? `: ${movedCount} clubs moved` : ''}</div>
           <div className="text-[10px] text-muted-foreground">
-            {movedCount ? 'Your world is edited. Tap to change it or put it back.' : 'Optional. Move any club to any league first: Celtic in the Premier League, your own super league.'}
+            {movedCount ? 'Your world is edited. Tap to change it or put it back.' : historic ? 'Swap clubs across five historical leagues before choosing your job.' : 'Optional. Move any club to any league first: Celtic in the Premier League, your own super league.'}
           </div>
         </div>
         <ChevronRight className="w-4 h-4 text-muted-foreground ml-auto shrink-0" />
@@ -159,6 +171,32 @@ function ScreenLoading({ children, compact = false, setup = false, hub = false }
   );
 }
 
+// A deep team grid can leave even the loading message above the screen.
+// Move only on entry, before paint. The form handles its controls on mount.
+function ManagerSetupLoading({ club, onBack, onSkip }: { club?: string | null; onBack: () => void; onSkip: () => void }) {
+  const notice = useArrivalTop<HTMLDivElement>('manager-setup');
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSlow(true), 8000);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return (
+    <div className="min-h-[max(12rem,65svh)] py-12 text-center">
+      <div ref={notice} className="space-y-1 [overflow-wrap:anywhere]">
+        <p className="font-bold">Manager setup{club && ` · ${club}`}</p>
+        <p role="status" className="text-sm text-muted-foreground">
+          {slow ? 'Still loading. You can wait or start on Normal without a manager name.' : 'Loading screen...'}
+        </p>
+        <div className="flex flex-wrap items-center justify-center gap-x-3">
+          <button type="button" className="min-h-11 px-2 text-sm font-bold underline" onClick={onBack}>Go back</button>
+          {slow && <button type="button" className="min-h-11 rounded-full bg-primary px-4 text-sm font-bold text-primary-foreground"
+            onClick={onSkip}>Start on Normal</button>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** Round 1597 review fix: the hub's deals line says "Open the contracts desk", and the Squad tab opened at the top
  *  of the squad list with the desk about 1,400 px further down. Mounted inside the desk's own Suspense boundary, so
  *  it runs once the desk is there, and it brings the desk's top into view once per press (served remembers the last
@@ -172,6 +210,7 @@ function DeskInView({ jump, served, children }: { jump: number; served: MutableR
     requestAnimationFrame(() => requestAnimationFrame(() => {
       const node = ref.current;
       if (!node) return;
+      node.querySelector<HTMLElement>('[data-contracts-desk]')?.focus({ preventScroll: true });
       node.style.scrollMarginTop = `${topInset() + GAP}px`;
       const still = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       node.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start', inline: 'nearest' });
@@ -191,7 +230,6 @@ type HubPanel = 'board' | 'inbox' | 'calendar' | 'manager' | 'treatment' | 'cups
 
 const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null; requestedSlot?: ClubManagerSlotRequest }) => {
   const g = useClubManager(requestedSlot);
-  useLayoutEffect(() => registerClubManagerReport(() => clubManagerSeasonReport(g)), [g]);
   // Round 65: the owner's no scroll rule. Full time and season end screens are
   // what you were waiting for after pressing Play, so they pull themselves into
   // view rather than rendering below where your thumb just was.
@@ -212,14 +250,20 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
      because this game is tiles. */
   const [pickStep, setPickStep] = useState<'era' | 'nation' | 'world' | 'league' | 'team' | 'custom' | 'manager'>('era');
   const [pickEra, setPickEra] = useState<string>(DEFAULT_ERA_ID);
+  const [englishSeed, setEnglishSeed] = useState(0);
   const [pickNation, setPickNation] = useState<NationDef | null>(null);
   const [pickLeagueId, setPickLeagueId] = useState<string | null>(null);
   /* Round 303: a founded club waits here while the dugout step runs, so the
      manager spec and the club spec land in startCareer together. */
+  const [foundingFunds, setFoundingFunds] = useState<number>();
+  const [founding, setFounding] = useState<{ market: FoundingMarket; setup?: CareerSetup }>();
+  const [foundingError, setFoundingError] = useState('');
   const [pendingCustomSpec, setPendingCustomSpec] = useState<CustomClubSpec | null>(null);
-  /* Round 964: the world editor's edit, held here until the career starts on
-     it. Null is the real world. It applies to today's era and real clubs only. */
-  const [worldEdit, setWorldEdit] = useState<WorldEdit | null>(null);
+  // Each era has its own draft until the job starts. A club can appear in
+  // several historical editions, each with different teammates and rivals.
+  const [drafts, setDrafts] = useState<Record<string, WorldEdit | null>>({});
+  const worldEdit = drafts[pickEra] ?? null;
+  const eraReady = eraRostersLoaded(pickEra);
   /* Round 964 review: the edited world's club lists and board asks, worked
      out once per edit inside ONE registration. Each registration rebuilds the
      club def map, and wrapping every list and every league tile on every
@@ -228,13 +272,15 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
      drawn. */
   const onWorldStep = pickStep === 'world';
   const editedPicker = useMemo(() => {
-    if (!worldEdit || onWorldStep) return null;
+    if (!worldEdit || onWorldStep || !eraReady) return null;
     return withWorldEdit(worldEdit, () => {
-      const teamsBy = new Map(REAL_LEAGUES.map(l => [l.id, playableClubs(l.id)] as const));
-      const wants = new Map([...teamsBy.values()].flat().map(c => [c.name, boardWantLabel(c.name)] as const));
+      const past = isHistoricEra(pickEra);
+      const leagues = past ? eraLeaguesFor(pickEra) : REAL_LEAGUES;
+      const teamsBy = new Map(leagues.map(l => [l.id, past ? eraPlayableClubs(pickEra, l.id) : playableClubs(l.id)] as const));
+      const wants = new Map([...teamsBy.values()].flat().map(c => [c.name, boardWantLabel(c.name, past ? pickEra : undefined)] as const));
       return { teamsBy, wants };
     });
-  }, [worldEdit, onWorldStep]);
+  }, [worldEdit, onWorldStep, pickEra, eraReady]);
   /* Round 832: a past era's squads are fetched when its tile is picked, while
      the nation step (which needs none of them) is on screen. This records a
      fetch still running or one that failed, so the league and team steps can
@@ -256,6 +302,8 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
   }, []);
   const pickEraAndContinue = useCallback((id: string) => {
     setPickEra(id);
+    // Hold this draw while browsing teams, going back and completing setup.
+    if (isHistoricEra(id)) setEnglishSeed(Date.now() >>> 0);
     setPickStep('nation');
     loadPickedEra(id);
     // The current-world tile used to warm this chunk for the career hub.
@@ -268,12 +316,25 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
     pendingInitialEra.current = null;
     if (g.phase === 'clubSelect') pickEraAndContinue(id);
   }, [g.phase, pickEraAndContinue]);
-  const pickRef = useRevealScroll<HTMLDivElement>(`pick:${pickStep}:${pickEra}:${pickNation?.id ?? ''}:${pickLeagueId ?? ''}`, { skipFirst: true });
+  const pickKey = `pick:${pickStep}:${pickEra}:${pickNation?.id ?? ''}:${pickLeagueId ?? ''}`;
+  const waitingForEra = isHistoricEra(pickEra) && !eraReady && pickStep !== 'era' && pickStep !== 'nation';
+  const hasChoices = !waitingForEra && (pickStep === 'nation' || pickStep === 'league' || pickStep === 'team');
+  // The dugout and custom form measure their first inputs after loading.
+  // Avoid starting a smooth scroll against the shorter loading placeholder.
+  const pickRef = useRevealScroll<HTMLDivElement>(pickKey, { enabled: !hasChoices && pickStep !== 'manager' && pickStep !== 'custom' });
+  // The lazy team grid measures its own first button only once it has loaded.
+  const choiceRef = useRevealScroll<HTMLButtonElement>(pickKey, {
+    enabled: hasChoices && pickStep !== 'team', skipFirst: false, context: '[data-cm-picker]',
+  });
   const era = eraById(pickEra);
   const eraYearsOn = Math.max(0, era.startYear - CM_BASE_YEAR);
   // Round 74: the tile rule. Boxes on the home screen open their own
   // screens, and any club anywhere opens the rival viewer.
   const [hubPanel, setHubPanel] = useState<HubPanel | null>(null);
+  useLayoutEffect(() => registerClubManagerReport(() => ({
+    ...clubManagerSeasonReport(g), ...(g.phase === 'hub' && hubPanel ? { panel: hubPanel } : {}),
+    ...(g.phase === 'clubSelect' && { step: pickStep }),
+  })), [g, hubPanel, pickStep]);
   /* Round 1601: the club page rides the page's stack of cards with the player cards; this shim keeps every
      caller's setClubView(club) and the swap reset's setClubView(null) as they were. */
   const cards = useCmCards();
@@ -291,9 +352,19 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
   /* Round 782: the pre match card's shortcut to the shootout order asks the
      tactics tab to open that tile on arrival; the tab hands the request back. */
   const [tacticsTile, setTacticsTile] = useState<'shootout' | 'setpieces' | null>(null);
+  const [transferSearch, setTransferSearch] = useState<ClubSearchTarget | 'sell' | null>(null);
+  useEffect(() => {
+    if (g.activeTab !== 'transfers' || g.phase !== 'hub') setTransferSearch(null);
+  }, [g.activeTab, g.phase]);
   /* Round 1597 review fix: each press of the hub's deals line, and the last one the desk has answered (DeskInView). */
   const [deskJump, setDeskJump] = useState(0);
   const deskServed = useRef(0);
+  const [arrivalsJump, setArrivalsJump] = useState(0);
+  const arrivalsServed = useRef(0);
+  const reviewArrivals = () => {
+    setArrivalsJump(n => n + 1);
+    g.setActiveTab('squad');
+  };
   const panelRef = useRevealScroll<HTMLDivElement>(`hub:${hubPanel ?? ''}:${cards?.pushes ?? 0}`, { skipFirst: true });
   /* Round 928 review: the managers screen is where one career is swapped for
      another, so the hub's open panel, rival view, live viewer switch and
@@ -317,6 +388,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
   // Round 116: the academy and the training ground feed their own hub tiles.
   const academy = g.career?.academy ?? null;
   const prospectCount = academy ? academy.prospects.length : 0;
+  const familyOffer = academy?.familyTrial && g.career ? academyFamilyOffer(g.career) : null;
   const growingCount = useMemo(
     () => (g.career ? developingPlayers(g.career).length : 0),
     [g.career],
@@ -340,6 +412,25 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
     [g.career],
   );
 
+  // An immediate appointment can leave the manager panel several screens
+  // below the write warning. Reveal it once, without moving later hub actions.
+  const saveWarning = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const notice = saveWarning.current;
+    const retry = notice?.querySelector('button');
+    if (!g.saveFailed || g.saveMoved || !notice || !retry) return;
+    const bounds = notice.getBoundingClientRect();
+    if (!bounds.height) return;
+    const top = topInset() + GAP;
+    const bottom = window.innerHeight - bottomInset() - GAP;
+    if (bounds.top < top || bounds.bottom > bottom) {
+      const target = bounds.height <= bottom - top ? notice : retry;
+      target.style.scrollMarginTop = top + 'px';
+      target.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'instant' });
+    }
+    retry.focus({ preventScroll: true });
+  }, [g.saveFailed, g.saveMoved]);
+
   const shell = (inner: ReactNode) => (
     <>
       {/* Round 634: the save was refused and the player is told, in plain
@@ -347,7 +438,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
           Before this a full or blocked browser store dropped the career
           silently, which is the first live report of 2026-09-13. */}
       {g.saveFailed && (
-        <div role="alert" data-testid="cm-save-failed" className="mb-4 rounded-xl border border-destructive/60 bg-destructive/10 px-4 py-3 text-sm text-foreground">
+        <div ref={saveWarning} role="alert" data-testid="cm-save-failed" className="mb-4 rounded-xl border border-destructive/60 bg-destructive/10 px-4 py-3 text-sm text-foreground">
           <div className="font-bold">Your career is not being saved right now.</div>
           <div className="mt-1 text-muted-foreground">
             Keep this tab open. Make space or allow site storage in this browser, then retry here to keep your progress.
@@ -398,7 +489,10 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
         <div ref={revealRef}>
           {g.startWait.failed
             ? <EraLoadFailed label={g.startWait.label} noun="fixture list" onRetry={g.retryStart} onBack={g.startWithoutList} backLabel="Start on generated fixtures" />
-            : <div role="status" data-testid="cm-start-wait" className="text-center py-24 text-muted-foreground animate-pulse">Loading the {g.startWait.label} fixture list…</div>}
+            : <div role="status" data-testid="cm-start-wait" className="space-y-1 py-16 text-center">
+              {g.pendingClub && <p className="font-bold [overflow-wrap:anywhere]">Getting {g.pendingClub} ready</p>}
+              <p className="text-sm text-muted-foreground">Loading the {g.startWait.label} fixture list…</p>
+            </div>}
         </div>,
       );
     }
@@ -428,49 +522,107 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
   if (g.phase === 'clubSelect') {
     /* Round 303: the dugout step hands in null (skip) or a manager spec, and
        either way the picker resets for the next career. */
-    const confirmAndReset = (manager: ManagerSpec | null, entry?: MidSeasonEntry, setup?: CareerSetup) => {
-      if (pendingCustomSpec) g.confirmCustomClub(pickEra, pendingCustomSpec, manager ?? undefined, entry, setup);
-      else g.confirmClub(pickEra, manager ?? undefined, entry, isHistoricEra(pickEra) ? null : worldEdit, setup);
-      setWorldEdit(null);
+    const resetPicker = () => {
+      setFoundingFunds(undefined);
+      setFounding(undefined);
+      setFoundingError('');
+      setDrafts({});
       setPickStep('era');
       setPickEra(DEFAULT_ERA_ID);
       setPickNation(null);
       setPickLeagueId(null);
       setPendingCustomSpec(null);
     };
+    const confirmAndReset = (manager: ManagerSpec | null, entry?: MidSeasonEntry, setup?: CareerSetup) => {
+      if (pendingCustomSpec && foundingFunds !== undefined) {
+        const market = openFoundingMarket(pendingCustomSpec, pickEra, foundingFunds, manager ?? undefined, CAREER_RULES);
+        if (!market) setFoundingError('Couldn’t open this market. Go back and check your club and budget.');
+        else setFounding({ market, setup });
+        return;
+      }
+      if (pendingCustomSpec) g.confirmCustomClub(pickEra, pendingCustomSpec, manager ?? undefined, entry, setup);
+      else g.confirmClub(pickEra, manager ?? undefined, entry, worldEdit, setup, englishSeed);
+      resetPicker();
+    };
+    const leaveSetup = () => {
+      setFounding(undefined);
+      setFoundingError('');
+      // Keep club details while revising the budget. Drop the draft on return to the team list.
+      setPickStep(pendingCustomSpec ? 'custom' : 'team');
+    };
+    if (founding) return shell(<ScreenLoading><FoundingMarketScreen initial={founding.market}
+      onBack={leaveSetup} onStart={market => {
+        if (!g.confirmFoundingMarket(market, founding.setup)) return false;
+        resetPicker();
+        return true;
+      }} /></ScreenLoading>);
     /* Round 146: a historic era swaps the whole picker world: its nations,
        its leagues, its clubs, its stature. The modern path is untouched. */
     const historicPick = isHistoricEra(pickEra);
     /* Round 832: every step past the nations reads the era's squads, so a
        past era holds those steps on a loading line (or a retry) until they
        are here. Today's world is always ready. */
-    const eraReady = eraRostersLoaded(pickEra);
-    const waitingForEra = historicPick && !eraReady && pickStep !== 'era' && pickStep !== 'nation';
+    // Second-tier appointments are available only when the starting
+    // memberships are intact. Keep the world editor's original draft.
+    const germanField = historicPick && !worldEdit ? openingGermanField(pickEra) : undefined;
+    const englishField = historicPick && !worldEdit ? openingEnglishField(pickEra) : undefined;
+    const selectable = worldEdit ?? (germanField || englishField ? { ...germanField, ...englishField } : null);
+    const historicalLeagues = historicPick
+      ? withWorldEdit(selectable, () => eraLeaguesFor(pickEra)) : [];
+    const leaguesIn = (nation: typeof NATIONS[number]) =>
+      historicalLeagues.filter(l => leagueRulesOf(l.id).nationId === nation.id);
     const league = pickLeagueId
-      ? (historicPick ? eraLeaguesFor(pickEra) : REAL_LEAGUES).find(l => l.id === pickLeagueId)
+      ? (historicPick ? historicalLeagues : REAL_LEAGUES).find(l => l.id === pickLeagueId)
       : null;
-    /* Round 964: today's picker lists and board asks read the edited world
+    const zweite = 'zweite' + pickEra.slice(3);
+    const championship = 'championship' + pickEra.slice(3);
+    const germanJob = !!germanField && league?.id === zweite;
+    const englishJob = !!englishField && league?.id === championship;
+    const secondJob = germanJob || englishJob;
+    const englishBoard = englishField && !waitingForEra && (englishJob || (pickStep === 'league' && pickNation?.id === 'england'))
+      ? englishOpeningBoard(pickEra, englishSeed) : undefined;
+    // The editor uses the five original leagues. After selecting a job,
+    // show only the divisions this particular career will open.
+    const fieldShown = historicalLeagues.filter(l => {
+      if (pickStep === 'world') return l.id !== zweite && l.id !== championship;
+      if (!league) return true;
+      if (l.id === zweite) return germanJob;
+      if (l.id === championship) return englishJob || league.id === 'premier' + pickEra.slice(3);
+      return true;
+    });
+    /* The picker lists and board asks read the edited world
        for the length of one synchronous call, and nothing stays registered. */
-    const editing = !historicPick && worldEdit !== null;
+    const editing = worldEdit !== null;
     const edited = editing ? editedPicker : null;
-    const inWorld = <T,>(fn: () => T): T => (editing ? withWorldEdit(worldEdit, fn) : fn());
-    const todaysTeams = (id: string) => edited?.teamsBy.get(id) ?? inWorld(() => playableClubs(id));
+    const inWorld = <T,>(fn: () => T): T => (historicPick || editing ? withWorldEdit(selectable, fn) : fn());
+    const pickerTeams = (id: string) => {
+      const clubs = edited?.teamsBy.get(id) ?? inWorld(() => historicPick ? eraPlayableClubs(pickEra, id) : playableClubs(id));
+      return id === championship && englishBoard
+        ? [...clubs].sort((a, b) => englishBoard.get(a.name)!.rank - englishBoard.get(b.name)!.rank) : clubs;
+    };
     const teams = league && !waitingForEra
-      ? (historicPick ? eraPlayableClubs(pickEra, league.id) : todaysTeams(league.id))
+      ? pickerTeams(league.id)
       : [];
-    const teamWants = edited
+    const teamWants = englishJob && englishBoard
+      ? new Map(teams.map(c => [c.name, englishBoard.get(c.name)!.label] as const))
+      : edited
       ? new Map(teams.map(c => [c.name, edited.wants.get(c.name) ?? ''] as const))
       : new Map(inWorld(() => teams.map(c => [c.name, boardWantLabel(c.name, historicPick ? pickEra : undefined)] as const)));
-    const movedCount = editing ? worldEditMoves(worldEdit).length : 0;
+    const movedCount = editing ? worldEditMoves(worldEdit, pickEra).length : 0;
     const homeNationOf = (club: string) => {
-      const home = editing ? realLeagueIdOf(club) : null;
-      return home ? NATIONS.find(n => n.leagueIds.includes(home))?.name ?? null : null;
+      const home = editing ? realLeagueIdOf(club, pickEra) : null;
+      return home ? NATIONS.find(n => n.id === leagueRulesOf(home).nationId)?.name ?? null : null;
     };
 
     return shell(
-      <div ref={pickRef}>
+      <div data-cm-picker="" ref={pickRef}>
         <ClubManagerPickerHeading step={pickStep}>
-          {REAL_LEAGUES.length} league tables and {REAL_LEAGUES.reduce((s, l) => s + l.clubs.length, 0)} member clubs today. The existing 27 leagues use roster snapshots from {CM_ROSTER_META.asOf}{generatedLeagueMonthClause() ? ` (${generatedLeagueMonthClause()})` : ''}. K League 1, J1 League and the Chinese Super League use generated opening squads. Four historical starts remain available.
+          {historicPick && pickStep !== 'era'
+            ? <>{era.label} · {fieldShown.length} leagues · {fieldShown.reduce((n, l) => n + l.clubs.length, 0)} clubs</>
+            : <details className="text-xs">
+                <summary className="cursor-pointer py-2 text-sm font-semibold">Squad details</summary>
+                {REAL_LEAGUES.length} league tables and {REAL_LEAGUES.reduce((s, l) => s + l.clubs.length, 0)} member clubs today. The existing 27 leagues use roster snapshots from {CM_ROSTER_META.asOf}{generatedLeagueMonthClause() ? ` (${generatedLeagueMonthClause()})` : ''}. K League 1, J1 League and the Chinese Super League use generated opening squads. Four historical starts remain available.
+              </details>}
         </ClubManagerPickerHeading>
 
         {pickStep === 'era' && <ClubManagerEraPicker onPick={pickEraAndContinue}
@@ -487,17 +639,16 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
             </button>
           </div>
         )}
-        {/* Round 964: the world editor, today's world only. One tile, and the
-            edit it holds rides into every later step and into the career. */}
-        {pickStep === 'nation' && !historicPick && (
+        {pickStep === 'nation' && (
           <div className="max-w-2xl mx-auto mb-2.5">
-            <WorldEditorTile movedCount={movedCount} onOpen={() => setPickStep('world')} />
+            <WorldEditorTile historic={historicPick} movedCount={movedCount} onOpen={() => setPickStep('world')} />
           </div>
         )}
-        {pickStep === 'world' && !historicPick && (
+        {pickStep === 'world' && !waitingForEra && (
           <ScreenLoading><WorldEditorScreen
             edit={worldEdit}
-            onChange={setWorldEdit}
+            historicEra={historicPick ? pickEra : undefined}
+            onChange={next => setDrafts(current => ({ ...current, [pickEra]: next }))}
             onBack={() => setPickStep('nation')}
             onDone={() => setPickStep('nation')}
           /></ScreenLoading>
@@ -506,12 +657,10 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-w-2xl mx-auto">
             {NATIONS.filter(n => n.leagueIds.some(isScopedStartLeague)
               ? pickEra === DEFAULT_ERA_ID && !editing
-              : !historicPick || eraLeaguesFor(pickEra, n).length > 0).map(n => {
-              /* Round 146: in a historic era a nation offers its era leagues,
-                 so 2010 England is the 20 club Premier League and the other
-                 ten nations are simply not on the board. */
+              : !historicPick || leaguesIn(n).length > 0).map((n, index) => {
+              // Offer only the competitions available in the selected era.
               const leagues = historicPick
-                ? eraLeaguesFor(pickEra, n)
+                ? leaguesIn(n)
                 : n.leagueIds
                   .map(id => REAL_LEAGUES.find(l => l.id === id))
                   .filter((l): l is typeof REAL_LEAGUES[number] => !!l);
@@ -523,6 +672,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
               return (
                 <button
                   key={n.id}
+                  ref={index === 0 ? choiceRef : undefined}
                   onClick={() => { setPickNation(n); setPickLeagueId(null); setPickStep('league'); }}
                   className="rounded-xl border bg-card border-border hover:border-primary p-4 text-left transition-all"
                 >
@@ -531,7 +681,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
                     <div className="min-w-0">
                       <div className="text-sm font-bold text-foreground">{n.name}</div>
                       <div className="text-[10px] text-muted-foreground">
-                        {leagues.length > 1 ? `${leagues.length} leagues` : '1 league'} · {clubCount} clubs{!historicPick && n.leagueIds.includes(K_LEAGUE_2026.id) ? ` · ${leagues.reduce((s, l) => s + todaysTeams(l.id).length, 0)} available jobs` : ''}
+                        {leagues.length > 1 ? `${leagues.length} leagues` : '1 league'} · {clubCount} clubs{!historicPick && n.leagueIds.includes(K_LEAGUE_2026.id) ? ` · ${leagues.reduce((s, l) => s + pickerTeams(l.id).length, 0)} available jobs` : ''}
                       </div>
                     </div>
                     <ChevronRight className="w-4 h-4 text-muted-foreground ml-auto shrink-0" />
@@ -560,15 +710,16 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
               <ChevronLeft className="w-3.5 h-3.5" /> All nations
             </button>
             {(historicPick
-              ? eraLeaguesFor(pickEra, pickNation).map(l => l.id)
+              ? leaguesIn(pickNation).map(l => l.id)
               : pickNation.leagueIds
-            ).map(id => {
-              const lg = (historicPick ? eraLeaguesFor(pickEra) : REAL_LEAGUES).find(l => l.id === id);
+            ).map((id, index) => {
+              const lg = (historicPick ? historicalLeagues : REAL_LEAGUES).find(l => l.id === id);
               if (!lg) return null;
-              const lgTeams = historicPick ? eraPlayableClubs(pickEra, lg.id) : todaysTeams(lg.id);
+              const lgTeams = pickerTeams(lg.id);
               return (
                 <button
                   key={lg.id}
+                  ref={index === 0 ? choiceRef : undefined}
                   onClick={() => { setPickLeagueId(lg.id); setPickStep('team'); }}
                   className="w-full rounded-xl border bg-card border-border hover:border-primary p-4 text-left transition-all"
                 >
@@ -593,30 +744,42 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
 
         {/* -------- Step 3: team -------- */}
         {pickStep === 'team' && pickNation && league && !waitingForEra && (
-          <div className={cn(g.pendingClub && 'pb-24')}>
+          <div className={cn(g.pendingClub && (historicPick ? 'pb-32' : 'pb-24'))}>
             <button
               onClick={() => { g.chooseClub(''); setPickStep('league'); }}
               className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors mb-3"
             >
               <ChevronLeft className="w-3.5 h-3.5" /> <FlagImg name={pickNation.name} size={14} /> {league.name}
             </button>
+            {englishJob && <div data-cm-championship-start="" className="text-xs leading-relaxed text-muted-foreground mb-3 space-y-1">
+              <p>Play 46 games. The top two go up and third to sixth enter the playoffs. The FA Cup starts in the last 16.</p>
+              <p>These are the real clubs from {era.label}. Each squad has 24 generated players marked (EFL). The rating uses your best 11. Budgets are estimates.</p>
+              {era.startYear === 2020 && <p className="text-foreground">Sheffield Wednesday start six points down.</p>}
+            </div>}
+            {germanJob && <p className="text-xs leading-relaxed text-muted-foreground mb-3">
+              Play 34 rounds and chase promotion. The DFB-Pokal starts in the last 16.
+              We have part of each opening squad. Ratings, budgets and some positions are estimates.
+            </p>}
             {league.id === K_LEAGUE_2026.id && <p data-cm-kleague-access className="text-xs text-muted-foreground mb-3">The current K League 1 catalogue has {K_LEAGUE_2026.clubs.length} members; your world offers {teams.length} ordinary jobs here. {K_LEAGUE_2026.clubs.filter(c => !ordinaryClubAllowed(c.name)).map(c => c.name).join(', ')} remains in the league world as an opponent. Managing or joining the real club is not supported here yet.</p>}
             {league.id === J1_LEAGUE_2026.id && <p data-cm-j1-access className="text-xs text-muted-foreground mb-3">Choose from all {teams.length} J1 clubs. Opening squads are generated and ratings and budgets are game estimates. The first season can use the verified 2026/27 fixture order on Club Manager's simulated calendar.</p>}
             {league.id === CSL_LEAGUE_2026.id && <p data-cm-csl-access className="text-xs text-muted-foreground mb-3">2026 start with all {teams.length} clubs and the real opening point deductions. Squads, ratings, budgets, fixtures, dates and results are simulated.</p>}
             {(() => {
               const rows = teams.map(c => {
                 const sel = g.pendingClub === c.name;
-                const partial = isPartialClub(c.name, historicPick ? pickEra : undefined);
+                const partial = secondJob || isPartialClub(c.name, historicPick ? pickEra : undefined, latestSquads(pickEra));
                 return {
                   name: c.name,
                   color: c.color,
                   selected: sel,
-                  flagName: homeNationOf(c.name) ?? pickNation.name,
+                  flagName: leagueRulesOf(league.id).clubCountry?.[c.name] ?? homeNationOf(c.name) ?? pickNation.name,
                   tierEmoji: TIER_INFO[c.tier].emoji,
                   tierLabel: TIER_INFO[c.tier].label,
+                  openingGroup: historicPick && !englishJob ? historicalUclPlace(pickEra, c.name) : null,
+                  ...(germanJob ? { secondDivisionYear: era.startYear } : {}),
                   partial,
-                  ...(!historicPick && usesGeneratedOpeningSquad(c.name) ? { modelOnlyRoster: true } : {}),
-                  rating: Math.round(projectedXIAvg(c.name, eraYearsOn, pickEra) ?? clubPreviewRating(c.name)),
+                  ...(englishJob || (!historicPick && usesGeneratedOpeningSquad(c.name)) ? { modelOnlyRoster: true } : {}),
+                  rating: englishJob && englishBoard ? englishBoard.get(c.name)!.displayRating : Math.round((germanJob ? germanOpeningRating(pickEra, c.name) : projectedXIAvg(c.name, eraYearsOn, pickEra, undefined, editing ? undefined : latestSquads(pickEra)))
+                    ?? clubPreviewRating(c.name)),
                   budgetLabel: money(c.budget),
                   boardTitle: teamWants.get(c.name) ?? '',
                   boardText: teamWants.get(c.name) ?? '',
@@ -626,14 +789,18 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
                 <ScreenLoading setup><ClubManagerTeamPicker
                   rows={rows}
                   editing={editing}
-                  wrapNames={league.id === CSL_LEAGUE_2026.id}
+                  wrapNames={historicPick || league.id === CSL_LEAGUE_2026.id}
                   historicalEra={historicPick ? era : undefined}
                   onPick={name => g.chooseClub(name, pickEra)}
-                  onCreate={isScopedStartLeague(league.id) ? undefined : () => { g.chooseClub(''); setPickStep('custom'); }}
+                  onCreate={secondJob || isScopedStartLeague(league.id) ? undefined : startEmpty => {
+                    g.chooseClub('');
+                    setFoundingFunds(startEmpty ? DEFAULT_STARTING_FUNDS : undefined);
+                    setPickStep('custom');
+                  }}
                 /></ScreenLoading>
               );
             })()}
-            {!isScopedStartLeague(league.id) && <p className="text-[9px] text-muted-foreground text-center mt-3">
+            {!secondJob && !isScopedStartLeague(league.id) && <p className="text-[9px] text-muted-foreground text-center mt-3">
               {historicPick ? (
                 <>{eraHonestyLine(era)}</>
               ) : (
@@ -647,13 +814,23 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
             {/* Round 70: no scrolling to confirm. The confirm bar pins to the
                 bottom of the screen the moment a club is picked. */}
             {g.pendingClub && (
-              <div data-game-rail-dock="full" className="fixed bottom-0 left-0 right-0 z-40 border-t border-border bg-background/95 backdrop-blur-sm [body[data-consent-pending]_&]:bottom-[var(--dukb-consent-height,230px)]">
+              <div data-game-rail-dock="full" data-game-entry-dock="" className="fixed bottom-[var(--dukb-game-bottom,0px)] left-0 right-0 z-40 border-t border-border bg-background/95 backdrop-blur-sm [body[data-consent-pending]_&]:bottom-[max(var(--dukb-consent-height,230px),var(--dukb-game-bottom,0px))]">
                 <div data-cm-job-row="" className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="text-[10px] text-muted-foreground uppercase tracking-wider">Your club</div>
-                    <div className="text-sm font-bold text-foreground truncate">{g.pendingClub}</div>
+                    <div className="text-[10px] text-muted-foreground uppercase tracking-wider">Your club<span className="hidden sm:inline"> · Manager setup next</span></div>
+                    <div className={cn('text-sm font-bold text-foreground', englishJob ? 'leading-tight break-words' : 'truncate')}>{g.pendingClub}</div>
+                    {historicPick && <ClubEraComparison key={pickEra + g.pendingClub}
+                      club={g.pendingClub} eraId={pickEra} edited={id => !!drafts[id]}
+                      onSelect={next => {
+                        if (worldEdit || drafts[next.id] || !eraRostersLoaded(next.id)) return;
+                        setEraLoad(null);
+                        setPickEra(next.id);
+                        setPickLeagueId(next.leagueId);
+                        g.chooseClub(next.name, next.id);
+                      }} />}
                   </div>
                   <button
+                    type="button"
                     onClick={() => { setPendingCustomSpec(null); setPickStep('manager'); }}
                     className="shrink-0 inline-flex items-center gap-2 px-6 py-2.5 rounded-full font-bold bg-primary text-primary-foreground hover:opacity-90 transition-opacity"
                   >
@@ -671,25 +848,25 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
             leagueName={league.name}
             leagueId={league.id}
             eraId={historicPick ? pickEra : undefined}
-            onBack={() => setPickStep('team')}
-            onCreate={spec => { setPendingCustomSpec(spec); setPickStep('manager'); }}
+            initialClub={pendingCustomSpec ?? undefined}
+            initialFunds={foundingFunds}
+            onBack={() => { setFoundingFunds(undefined); setPendingCustomSpec(null); setPickStep('team'); }}
+            onCreate={spec => { setFoundingFunds(undefined); setPendingCustomSpec(spec); setPickStep('manager'); }}
+            onBuild={(spec, funds) => { setFoundingFunds(funds); setPendingCustomSpec(spec); setPickStep('manager'); }}
           /></ScreenLoading>
         )}
 
         {/* -------- Step 5 (Round 303): who is in the dugout -------- */}
+        {foundingError && <p role="alert" className="text-sm text-red-400">{foundingError}</p>}
         {pickStep === 'manager' && !waitingForEra && (
-          <ScreenLoading setup><ManagerForm
+          <Suspense fallback={<ManagerSetupLoading club={pendingCustomSpec?.name || g.pendingClub}
+            onBack={leaveSetup} onSkip={() => confirmAndReset(null)} />}><ManagerForm
+            foundingMarket={foundingFunds !== undefined}
             clubName={pendingCustomSpec?.name || g.pendingClub || 'Back'}
             defaultNation={pickNation?.name ?? 'England'}
-            onBack={() => {
-              /* Backing out of the dugout drops the stashed club spec too, so
-                 a later real club confirm can never pick up a stale founding. */
-              const target = pendingCustomSpec ? 'custom' : 'team';
-              setPendingCustomSpec(null);
-              setPickStep(target);
-            }}
+            onBack={leaveSetup}
             onConfirm={confirmAndReset}
-          /></ScreenLoading>
+          /></Suspense>
         )}
       </div>
     );
@@ -807,7 +984,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
   if (g.phase === 'sacked' && g.career) {
     const c = g.career;
     return shell(
-      <div className="text-center">
+      <div data-cm-dismissal="" className="text-center">
         {/* Round 530: the headline shakes once, the way a front office firing
             does. ResultScreen below mounts CelebrationStyles, and the rules
             are document wide once mounted, so the class is live up here. */}
@@ -846,8 +1023,14 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
   /* Round 202: does a federation want him this season? Recomputed on every
      render because it depends on the record, which moves every week. */
   const nationOffer = nationOfferFor(c);
+  const contact = readSaleApproach(c);
+  const saleReply = contact && contact.result !== 'pending' && contact.result !== 'cancelled'
+    && (contact.result === 'declined' || contact.result === 'unavailable'
+      || c.incomingBids?.some(b => b.playerId === contact.playerId)) ? contact : null;
   const fx = g.nextFx;
   const objStatuses = objectiveStatuses(c);
+  const cupMeeting = cupBoardMeeting(c, objStatuses);
+  const cupResponse = readCupReply(c);
   // Round 74: tile summaries.
   const objBehind = objStatuses.filter(s => s.status === 'behind' || s.status === 'failed').length;
   const objDone = objStatuses.filter(s => s.status === 'done').length;
@@ -867,6 +1050,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
   /* Round 1035: the cup a club of a cup league sits out (Auckland FC and the
      Australia Cup), so the cupless lines name it instead of denying it exists. */
   const cupSatOut = cupSatOutBy(c);
+  const outsideLast16 = outsideCoppaField(c);
   const cupAlive = cupName !== null && c.cupRound !== 'out' && c.cupRound !== 'won';
   const uclAlive = uclProgressRank(c).alive;
   const kLeagueModel = careerLeagueOf(c).id === K_LEAGUE_2026.id;
@@ -959,19 +1143,29 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
                 talkStale={!!press && press.lastTone === c.teamTalk && press.toneRun >= 3}
                 onChangeLineup={() => { setTacticsTile(null); g.setActiveTab('tactics'); }}
                 onOpenCups={() => setHubPanel('cups')}
-                onQuickSim={(order, flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan, fitnessBenchPlan, lateEqualizerPlan) => {
-                  setHubPanel(null); setWatchMode(false); g.quickPlay(order, flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan, fitnessBenchPlan, lateEqualizerPlan);
+                onQuickSim={(order, flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan, fitnessBenchPlan, lateEqualizerPlan, markingPlan, faCupBench) => {
+                  setHubPanel(null); setWatchMode(false); g.quickPlay(order, flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan, fitnessBenchPlan, lateEqualizerPlan, markingPlan, faCupBench);
                 }}
-                onLive={(flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan, fitnessBenchPlan, lateEqualizerPlan) => {
-                  setHubPanel(null); setWatchMode(true); g.play(flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan, fitnessBenchPlan, lateEqualizerPlan);
+                onLive={(flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan, fitnessBenchPlan, lateEqualizerPlan, markingPlan, faCupBench) => {
+                  setHubPanel(null); setWatchMode(true); g.play(flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan, fitnessBenchPlan, lateEqualizerPlan, markingPlan, faCupBench);
                 }}
                 onBack={() => setHubPanel(null)}
               /></ScreenLoading>
             </div>
           ) : (
           <>
+          {saleReply && <button type="button" onClick={() => { setTransferSearch('sell'); g.setActiveTab('transfers'); }}
+            className="block min-h-11 w-full rounded-xl border border-primary/40 bg-primary/5 p-3 text-left text-xs leading-relaxed [overflow-wrap:anywhere]">
+            <span className="block font-bold text-primary">Buyer finder · {saleReply.playerName}</span>
+            {saleReply.result === 'declined' ? `${saleReply.buyer} declined.`
+              : saleReply.result === 'unavailable' ? `The deal with ${saleReply.buyer} fell through.`
+                : saleReply.result === 'other' ? 'Another offer came in first.' : `${saleReply.buyer} made an offer.`}
+            <span className="ml-1 font-bold underline">Review in Sell</span>
+          </button>}
           <ScreenLoading hub><OverviewIntro
-            summerBudget={!leagueStarted(c) && c.summerBudget?.club === c.clubName ? { ...c.summerBudget, format: n => money(n, c) } : null}
+            summerBudget={!leagueStarted(c) && c.summerBudget?.club === c.clubName ? {
+              ...c.summerBudget, format: n => `${currencySymbol(c)}${formatNumber(Math.round(n * 1_000_000))}`,
+            } : null}
             summerContracts={!leagueStarted(c) ? c : undefined}
             retired={!leagueStarted(c) && (c.retiredLastSummer ?? []).length > 0 ? (c.retiredLastSummer ?? []).map(r => `${r.name} (${r.age}, rated ${r.rating})`).join(' · ') : null}
             freeRetired={!leagueStarted(c) && (c.freeAgentsRetired ?? []).length > 0 ? (c.freeAgentsRetired ?? []).map(r => `${r.name} (${r.age}, rated ${r.rating})`).join(' · ') : null}
@@ -991,14 +1185,18 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
               resume: !!(c.live && c.live.week === c.week),
               onQuick: () => { setWatchMode(false); g.quickPlay(); },
               onCentre: g.facts ? () => setHubPanel('matchCentre') : null,
-              shootout: (fx.competition === 'cup' || fx.competition === 'uclKo' || fx.competition === 'oneOff' || fx.competition === 'promotion' || (fx.competition === 'uel' && !fx.compLabel.includes('League phase'))) ? {
+              shootout: (fx.competition === 'cup' || fx.competition === 'uclKo' || fx.competition === 'oneOff' || (fx.competition === 'promotion' && !c.spanishPlayoffs) || (fx.competition === 'uel' && !fx.compLabel.includes('League phase'))) ? {
                 onClick: () => { setTacticsTile('shootout'); g.setActiveTab('tactics'); },
                 label: (() => { const n = shootoutOrderOf(c)?.length ?? 0; return n ? `${n} of ${SHOOTOUT_MAX_ORDER} listed` : 'not set, tap to pick your takers'; })(),
               } : null,
             } : null}
+            marketClose={fx?.kind === 'window' ? fx.marketClose : undefined}
             windowAction={fx && fx.kind === 'window' ? () => g.play() : null}
             seasonAction={fx && fx.kind === 'seasonOver' ? () => g.play() : null}
           /></ScreenLoading>
+          {hubPanel === null && c.offseasonFriendlies?.afterSeason === c.season - 1 && (
+            <Suspense fallback={null}><PreseasonFriendlyResults career={c} /></Suspense>
+          )}
           {/* Round 74: the tile rule. Everything below the next match is a
               box; tapping one opens its own screen instead of one long page
               (his words: "make it smaller and with boxes and when they open
@@ -1008,7 +1206,9 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
               {
                 accent: objBehind > 0,
                 value: objBehind > 0 ? `${objBehind} behind` : `${objDone}/${objStatuses.length} done`,
-                sub: TIER_INFO[club.tier].label + ' patience',
+                sub: cupMeeting ? 'Reply to the board'
+                  : cupResponse && !cupResponse.swing ? `Board promise · ${cupResponse.reply.results.length}/3`
+                  : TIER_INFO[club.tier].label + ' patience',
                 onClick: () => setHubPanel('board'),
               },
               {
@@ -1029,7 +1229,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
               },
               {
                 accent: cupAlive && !!c.cupDraw[c.cupRound as CupRound],
-                value: kLeagueModel ? 'Korea Cup not played' : cupName === null ? (cupSatOut ? 'Not entered' : 'No domestic cup') : cupAlive ? 'Still alive' : c.cupRound === 'won' ? 'CUP WINNERS' : 'Knocked out',
+                value: kLeagueModel ? 'Korea Cup not played' : cupName === null ? (cupSatOut ? 'Not entered' : 'No domestic cup') : outsideLast16 ? 'Outside the last 16' : cupAlive ? 'Still alive' : c.cupRound === 'won' ? 'CUP WINNERS' : 'Knocked out',
                 sub: uclAlive ? (cupName === null ? 'UCL alive' : 'UCL alive too') : (cupName ?? careerLeagueOf(c).name),
                 onClick: () => setHubPanel('cups'),
               },
@@ -1124,13 +1324,14 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
               })(),
               {
                 accent: !!c.approach || !!nationOffer || c.jobHunt?.open?.status === 'accepted',
-                value: c.jobHunt?.open?.status === 'accepted' ? '✅ A club said yes' : c.approach ? '📞 A club is calling' : nationOffer ? '🌐 Your country is calling' : recordLine(c.careerStats),
+                value: c.jobHunt?.open?.status === 'accepted' ? '✅ A club said yes' : c.approach ? '📞 A club is calling'
+                  : nationOffer?.source === 'application' ? '🌐 National team offer' : nationOffer ? '🌐 Your country is calling' : recordLine(c.careerStats),
                 sub: c.jobHunt?.open?.status === 'accepted'
                   ? `${c.jobHunt.open.club}: now or in the summer`
                   : c.approach
                   ? `${c.approach.club} want you`
                   : nationOffer
-                    ? `${nationOffer.nation} want you for the summer`
+                    ? nationOffer.source === 'application' ? `${nationOffer.nation} accepted your application` : `${nationOffer.nation} want you for the summer`
                     : c.nationJob
                       ? `${c.nationJob.nation} manager · ${recordLine(c.careerStats)}`
                       : c.careerStats.played > 0 ? `${Math.round((c.careerStats.wins / c.careerStats.played) * 100)}% win rate` : 'New in the job',
@@ -1138,8 +1339,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
               },
               {
                 accent: unavailable.length > 0,
-                value: unavailable.length ? `${unavailable.length} out` : 'All fit',
-                sub: unavailable[0] ? unavailable[0].name : 'No injuries or bans',
+                ...treatmentTile(unavailable),
                 onClick: () => setHubPanel('treatment'),
               },
               {
@@ -1162,9 +1362,9 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
                 onClick: () => setHubPanel('roles'),
               },
               {
-                accent: prospectCount > 0,
-                value: prospectCount > 0 ? `${prospectCount} on the books` : 'Nobody yet',
-                sub: academy ? `Recruitment ${academy.recruitment}/20 · ${academy.scouts.length} scouting` : 'Build a youth setup',
+                accent: !!familyOffer || prospectCount > 0,
+                value: familyOffer ? 'Academy request' : prospectCount > 0 ? `${prospectCount} on the books` : 'Nobody yet',
+                sub: familyOffer ? `${familyOffer.kid.name} wants a place` : academy ? `Recruitment ${academy.recruitment}/20 · ${academy.scouts.length} scouting` : 'Build a youth setup',
                 onClick: () => setHubPanel('academy'),
               },
               {
@@ -1197,7 +1397,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
               </button>
 
               {hubPanel === 'board' && objStatuses.length > 0 && (
-                <ScreenLoading><ClubManagerBoardPanel club={club} objStatuses={objStatuses} /></ScreenLoading>
+                <ScreenLoading><ClubManagerBoardPanel club={club} objStatuses={objStatuses} career={c} commit={g.commitClubAction} /></ScreenLoading>
               )}
 
               {/* Round 783: the job hunt's status, readable here as well as on
@@ -1228,12 +1428,14 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
                   any day can be tapped and simmed to, through the same loop
                   the fast forwards use. */}
               {hubPanel === 'calendar' && (
-                <ScreenLoading><CalendarScreen career={c} onSimTo={g.simToWeek} onSetTraining={g.setTraining} /></ScreenLoading>
+                <ScreenLoading><CalendarScreen career={c} onSimTo={g.simToWeek} onSetTraining={g.setTraining}
+                  onSetMidweekRecovery={enabled => g.setMidweekRecovery(c, enabled)} /></ScreenLoading>
               )}
 
               {hubPanel === 'academy' && (
                 <ScreenLoading><AcademyScreen
                   career={c}
+                  onCommit={g.commitClubAction}
                   onUpgrade={g.upgradeFacility}
                   onHire={g.sendScout}
                   onRecall={g.callScoutHome}
@@ -1274,7 +1476,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
                   onClubClick={setClubView}
                   cupTitle={kLeagueModel ? 'Korea Cup' : 'Domestic cup'}
                   cupValue={kLeagueModel || j1Model || cslModel ? 'Not played' : cupName ?? cupSatOut ?? 'No domestic cup'}
-                  cupSub={kLeagueModel || j1Model || cslModel ? 'League-only model' : cupName === null ? (cupSatOut ? 'Not entered' : undefined) : cupAlive ? `Still alive. Next up: ${c.cupDraw[c.cupRound as CupRound] ?? 'to be drawn'}` : c.cupRound === 'won' ? 'Cup winners' : 'Knocked out'}
+                  cupSub={kLeagueModel || j1Model || cslModel ? 'League-only model' : cupName === null ? (cupSatOut ? 'Not entered' : undefined) : outsideLast16 ? 'Outside the last 16' : cupAlive ? `Still alive. Next up: ${c.cupDraw[c.cupRound as CupRound] ?? 'to be drawn'}` : c.cupRound === 'won' ? 'Cup winners' : 'Knocked out'}
                   cupLine={kLeagueModel ? <KLeagueCupNotice /> : undefined}
                   /* Round 102 built this bracket; Round 312 mounted it. */
                   cupBracket={cupName === null ? undefined : <CupBracketCard career={c} onClubClick={setClubView} />}
@@ -1292,6 +1494,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
               {hubPanel === 'finance' && (
                 <ScreenLoading><FinancesScreen
                   career={c}
+                  onCommit={g.commitClubAction}
                   onTickets={g.setTickets}
                   onConcessions={g.setConcessions}
                   onBuyWageRoom={g.addWageRoom}
@@ -1366,8 +1569,16 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
         {/* -------- Squad -------- */}
         <TabsContent value="squad">
           <div className="space-y-3">
+            <button type="button" className="min-h-11 w-full rounded-xl border border-border bg-card px-3 text-sm font-semibold hover:border-primary"
+              onClick={() => setDeskJump(n => n + 1)}>Contracts · Renew or extend a deal</button>
+            {isHistoricEra(c.eraId) && <ScreenLoading><HistoricalArrivals career={c} onCommit={g.commitClubAction}
+              jump={arrivalsJump} served={arrivalsServed}
+              onSearch={query => { setTransferSearch({ mode: 'buy', query }); g.setActiveTab('transfers'); }} /></ScreenLoading>}
             {c.premierLeagueReserves && <ScreenLoading><PremierLeagueReserves career={c} onCommit={g.commitClubAction} /></ScreenLoading>}
-            <ScreenLoading><SquadScreen squad={c.squad} xiIds={c.xiIds} eraId={c.eraId} captainId={c.setPieces?.captain ?? null} career={c} onShirtNumber={g.setShirtNumber} /></ScreenLoading>
+            <ScreenLoading><SquadScreen market={g.market}
+              onReviewArrivals={reviewArrivals}
+              onSearchTransfers={target => { setTransferSearch(target); g.setActiveTab('transfers'); }}
+              squad={c.squad} xiIds={c.xiIds} eraId={c.eraId} captainId={c.setPieces?.captain ?? null} career={c} onShirtNumber={g.setShirtNumber} /></ScreenLoading>
             {/* Round 193: the contracts desk, built in Round 105 and never
                mounted until now, so renewals were unreachable for 88 rounds.
                Plain renewal or the cheaper clause deal, and every clause you
@@ -1387,12 +1598,16 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
             theirOpponent={g.facts?.opponent ?? null}
             onSlot={g.setXiSlot}
             onSwap={g.swapXiSlots}
+            onRestoreLineup={(expected, xiIds) => g.commitClubAction(current =>
+              current === expected && !current.live ? { ...current, xiIds } : null)}
             onAutoPick={g.autoPick}
             onDuty={g.setSlotDuty}
             onSetPiece={g.assignSetPiece}
+            onKickOrder={g.assignKickOrder}
             onAutoSetPieces={g.autoPickSetPieces}
             onShootoutOrder={g.setShootoutOrder}
             onSaveMatchPlan={g.saveMatchPlan}
+            onRenameMatchPlan={g.renameMatchPlan}
             onApplyMatchPlan={g.applyMatchPlan}
             onDeleteMatchPlan={g.deleteMatchPlan}
             onHalftimePlan={plan => g.commitClubAction(current => setHalftimePlan(current, plan))}
@@ -1412,6 +1627,9 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
           <ScreenLoading><TransferScreen
             career={c}
             market={g.market}
+            initialSearch={transferSearch === 'sell' ? null : transferSearch}
+            initialSell={transferSearch === 'sell'}
+            onReviewArrivals={reviewArrivals}
             onSignFreeAgent={g.signFree}
             onNegotiate={g.negotiate}
             onOffer={g.offer}
@@ -1423,11 +1641,13 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
             onStartBuybackNegotiation={g.negotiateBuyback}
             onRejectBid={g.rejectIncomingBid}
             onSetStatus={g.setStatus}
+            onCommitSale={g.commitClubAction}
             onLoanOut={g.loanOut}
             onCommitLoanPlan={g.commitLoanPlan}
             onCommitRecruitment={g.commitRecruitment}
             onProposeTerms={g.proposeTerms}
             onBuyLoanee={g.buyLoanee}
+            onExtendLoan={g.extendLoan}
             onEndLoanEarly={g.endLoanEarly}
             onRecallLoanee={g.recallLoanee}
             deskNote={g.deskNote}

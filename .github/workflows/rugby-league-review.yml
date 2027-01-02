@@ -44,7 +44,7 @@ jobs:
       - name: Type check and build
         id: build
         run: |
-          node_modules/.bin/tsc --noEmit -p tsconfig.app.json 2>&1 | tee rugby-league-review-artifacts/types.log
+          node --max-old-space-size=6144 node_modules/typescript/bin/tsc --noEmit -p tsconfig.app.json 2>&1 | tee rugby-league-review-artifacts/types.log
           npm run build 2>&1 | tee rugby-league-review-artifacts/build.log
       - name: Review and retry outcomes with effective controls
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}

@@ -3,6 +3,7 @@ import React from 'react';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import Board from '@/components/nhl-front-office/NhlFrontOfficeBoard';
 import * as E from '@/lib/nhlFrontOffice';
+import { foRatingChanges } from '@/lib/foRoundHistory';
 import { NHL_OPENING_RATINGS } from '@/data/nhlOpeningRatings';
 import { leagueNames } from '@/lib/foNames';
 import { deadCapUsed, deadMoneyFor } from '@/lib/frontOfficeCuts';
@@ -31,7 +32,7 @@ const normalized = (value: unknown) => JSON.parse(JSON.stringify(value, (key, it
 function handler(element: HTMLButtonElement): () => void {
   const key = Object.keys(element).find(name => name.startsWith('__reactProps$'));
   assert.ok(key, 'Actual rendered React callback');
-  const callback = (element as any)[key].onClick;
+  const callback = (element as unknown as Record<string, { onClick: () => void }>)[key].onClick;
   assert.equal(typeof callback, 'function');
   return callback;
 }
@@ -66,6 +67,8 @@ function overage() {
   }
   E.nhlOffseason(league, rng, receiver);
   assert.equal(league.teams[receiver].players.length, 17, 'Actual draft/offseason human overage');
+  // The current board enables rating reviews on loaded franchises.
+  league.inSeasonRatings = true;
   // Non-default metadata are simulated save fixtures, independent of candidate writes.
   return { ...hubSave(league, receiver, 1), pressTilt: 1 as const, seasonTradeLine: 'simulated prior trade line' };
 }
@@ -121,17 +124,30 @@ function values(commit: { player: E.NhlGmPlayer; before: E.NhlLeague; after: E.N
   assert.equal(receipt.closest('[role="status"]')?.getAttribute('aria-live'), 'polite');
 }
 
-export async function run() {
-  const originalRandom = Math.random, originalSet = Storage.prototype.setItem, rows: any[] = [];
+export async function run(historicalBoard = false) {
+  const originalRandom = Math.random, originalSet = Storage.prototype.setItem;
+  const rows: { id: number; title: string; status: 'PASS' | 'FAIL'; error?: Pick<Error, 'name' | 'message' | 'stack'> }[] = [];
   const cases: [string, () => Promise<void>][] = [
     ['ordinary play preserves the original full engine outcome and RNG without a waiver event', async () => {
       const league = E.initNhlLeague(random(20), NHL_OPENING_RATINGS), myTeam = Object.keys(league.teams)[0];
       const state = hubSave(league, myTeam, 0);
       const mounted = await mount(state), expected = clone(league), rng = random(970), baseline = random(970);
       quiet(); Math.random = rng;
-      E.simNhlRound(expected, myTeam, baseline); E.nhlAiMoves(expected, myTeam, baseline); expected.round++;
+      // The archived pre-waiver board predates round history. Check the
+      // complete save shape of each version against the seeded engine.
+      if (!historicalBoard) expected.inSeasonRatings = true;
+      const opening = new Map(expected.teams[myTeam].players.map(p => [p.id, p.ovr]));
+      const report = E.simNhlRound(expected, myTeam, baseline);
+      const changes = foRatingChanges(expected.teams[myTeam].players, opening);
+      const record = { round: expected.round, wins: report.myWins, losses: report.myLosses, otLosses: report.myOtLosses };
+      const owner = { team: myTeam, season: expected.season };
+      const receipts = historicalBoard ? {} : {
+        lastRound: { ...owner, ...record, notes: report.notes.slice(0, 4) },
+        roundHistory: { ...owner, rounds: [{ ...record, changes }] },
+      };
+      E.nhlAiMoves(expected, myTeam, baseline); expected.round++;
       await click(button(/Play/)); await click(button(/^Play Round 1$/));
-      assert.deepEqual(normalized(read()), normalized({ ...state, league: expected })); assert.equal(rng.calls(), baseline.calls());
+      assert.deepEqual(normalized(read()), normalized({ ...state, league: expected, ...receipts })); assert.equal(rng.calls(), baseline.calls());
       assert.equal(mounted.writes.length, 1); quiet();
     }],
     ['two actual waivers show exact earned counts cap and dead money while preserving the full save', async () => {
@@ -236,7 +252,10 @@ export async function run() {
     for (let id = 0; id < cases.length; id++) {
       const [title, test] = cases[id];
       try { await test(); rows.push({ id, title, status: 'PASS' }); }
-      catch (error: any) { rows.push({ id, title, status: 'FAIL', error: { name: error.name, message: error.message, stack: error.stack } }); }
+      catch (cause) {
+        const error = cause instanceof Error ? cause : new Error(String(cause));
+        rows.push({ id, title, status: 'FAIL', error: { name: error.name, message: error.message, stack: error.stack } });
+      }
       finally { cleanup(); localStorage.clear(); Storage.prototype.setItem = originalSet; Math.random = originalRandom; }
     }
     return { total: rows.length, rows, passed: rows.filter(row => row.status === 'PASS').length, failed: rows.filter(row => row.status === 'FAIL').length };

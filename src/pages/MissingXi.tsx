@@ -27,6 +27,8 @@ import {
   pickUnlimitedPuzzle,
   isCorrectGuess,
   guessKey,
+  visibleStarterNotice,
+  otherWorldCupStart,
   hintForLevel,
   scoreForGuess,
   buildEmojiGrid,
@@ -181,6 +183,12 @@ const MissingXi = () => {
       return;
     }
 
+    const shown = visibleStarterNotice(puzzle.lineup, selectedEntity.name, [puzzle.candidate]);
+    if (shown) {
+      setErrorMsg(shown);
+      return;
+    }
+
     // Wrong guess: only counts if it's a real, different player. Guarding
     // against re-submitting the exact same wrong name twice in a row so a
     // slow double-click can't burn two guesses on one mistake.
@@ -194,7 +202,7 @@ const MissingXi = () => {
     act({ t: 'miss', name: selectedEntity.name });
     setInputValue('');
     setSelectedEntity(null);
-    setErrorMsg('');
+    setErrorMsg(otherWorldCupStart(puzzle.lineup, selectedEntity.name) ?? '');
   };
 
   // Give Up: reveals the missing player and ends the round at 0, without
@@ -245,7 +253,7 @@ const MissingXi = () => {
                 <p className="text-muted-foreground">
                   Every puzzle is a real starting XI from a famous match: a Champions League final, a World Cup
                   final, a Euros final, or an iconic league title decider. One player's tile shows "?" instead of
-                  a name. Everyone else on the pitch is shown correctly.
+                  a name. Picking a starter already shown costs no guesses.
                 </p>
               </section>
               <section>
@@ -399,7 +407,7 @@ const MissingXi = () => {
                   validateOnly
                   autoFocus
                 />
-                {errorMsg && <p className="text-sm text-destructive text-center">{errorMsg}</p>}
+                {errorMsg && <p role="status" className="text-sm text-foreground text-center">{errorMsg}</p>}
                 <button
                   onClick={submitGuess}
                   disabled={!selectedEntity}

@@ -1,0 +1,124 @@
+{
+  "2010": [
+    {
+      "round": 2,
+      "games": 16,
+      "dates": [
+        "2010-10-26",
+        "2010-10-27"
+      ],
+      "afterLeague": 9,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": 3,
+      "games": 6,
+      "dates": [
+        "2010-12-21",
+        "2010-12-22"
+      ],
+      "afterLeague": 17,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": 3,
+      "games": 2,
+      "dates": [
+        "2011-01-19"
+      ],
+      "afterLeague": 18,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": 4,
+      "games": 4,
+      "dates": [
+        "2011-01-25",
+        "2011-01-26"
+      ],
+      "afterLeague": 19,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": 5,
+      "games": 2,
+      "dates": [
+        "2011-03-01",
+        "2011-03-02"
+      ],
+      "afterLeague": 24,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": 6,
+      "games": 1,
+      "dates": [
+        "2011-05-21"
+      ],
+      "afterLeague": 34,
+      "exceptions": {},
+      "conflicts": []
+    }
+  ],
+  "2011": [
+    {
+      "round": 2,
+      "games": 16,
+      "dates": [
+        "2011-10-25",
+        "2011-10-26"
+      ],
+      "afterLeague": 10,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": 3,
+      "games": 8,
+      "dates": [
+        "2011-12-20",
+        "2011-12-21"
+      ],
+      "afterLeague": 17,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": 4,
+      "games": 4,
+      "dates": [
+        "2012-02-07",
+        "2012-02-08"
+      ],
+      "afterLeague": 20,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": 5,
+      "games": 2,
+      "dates": [
+        "2012-03-20",
+        "2012-03-21"
+      ],
+      "afterLeague": 26,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": 6,
+      "games": 1,
+      "dates": [
+        "2012-05-12"
+      ],
+      "afterLeague": 34,
+      "exceptions": {},
+      "conflicts": []
+    }
+  ]
+}

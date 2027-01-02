@@ -54,7 +54,7 @@ vi.mock('@/components/ui/select', () => ({
 
 import * as E from '@/lib/soccerCareerEngine';
 import { readSoccerFarewell, announceSoccerFarewell } from '@/lib/soccerCareerFarewell';
-import { isSoccerCareerSave } from '@/lib/soccerCareerSave';
+import { decodeSoccerCareerSave, isSoccerCareerSave, SOCCER_CAREER_SAVE_VERSION } from '@/lib/soccerCareerSave';
 import { ledgerPut, readSeasonMoments } from '@/lib/season/momentsSave';
 import { SOCCER, buildSoccerSeasonCtx, soccerSeasonKey } from '@/lib/season/soccer';
 import { deriveSeason, planMoments } from '@/lib/season/core';
@@ -62,7 +62,11 @@ import SoccerCareer from '@/pages/SoccerCareer';
 
 const KEY = 'soccerCareerSave', OTHER = 'unrelated-career-progress';
 const copy = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
-const read = (): E.CareerState => JSON.parse(localStorage.getItem(KEY)!);
+const read = (): E.CareerState => {
+  const { version, value } = decodeSoccerCareerSave(localStorage.getItem(KEY)!);
+  expect(version).toBe(SOCCER_CAREER_SAVE_VERSION);
+  return value as E.CareerState;
+};
 const lastRow = (career: E.CareerState) => career.seasons[career.seasons.length - 1];
 class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };

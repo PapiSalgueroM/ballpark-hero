@@ -400,12 +400,12 @@ section(6, "The Ballon d'Or scores a cup won outside UEFA under its own name, wo
   if (uclNights < 3) fail(`only ${uclNights} of Real Madrid's Champions League seasons reached the night's ten, too few to judge`);
   /* (b) The engine's own scorer, on one line of numbers with nothing else
      changed: the club cup is worth something, and less than a Champions
-     League (8 and 25 points today; the order is what is held, not the
+     League (6 and 18 points today; the order is what is held, not the
      numbers). */
   const P = bundle.__calcBdorPoints;
-  const base = P(20, 5, 85, 1, [], 'Boca Juniors', []);
-  const cup = P(20, 5, 85, 1, ['ClubCup'], 'Boca Juniors', []) - base;
-  const ucl = P(20, 5, 85, 1, ['UCL'], 'Boca Juniors', []) - base;
+  const base = P(20, 5, []);
+  const cup = P(20, 5, ['ClubCup']) - base;
+  const ucl = P(20, 5, ['UCL']) - base;
   if (!(cup > 0)) fail(`a continental club cup adds ${cup} Ballon d'Or points`);
   if (!(cup < ucl)) fail(`a continental club cup adds ${cup} Ballon d'Or points and a Champions League ${ucl}`);
   red[6] = failures > before;

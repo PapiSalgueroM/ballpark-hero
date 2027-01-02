@@ -2,10 +2,11 @@ import { loadSupabase } from '@/integrations/supabase/loadClient';
 import { browserStorage } from '@/lib/brokenSaveRecovery';
 import { isSoccerCareerSave, parseSoccerCareerSave, serializeSoccerCareerSave, SOCCER_CAREER_SAVE_VERSION } from '@/lib/soccerCareerSave';
 import { isSoccerCareerSaveKey, replaceSoccerCareerSave } from '@/lib/soccerCareerSaveReplacement';
+import { careerCopyDetails } from './soccerCareerCopies';
 import type { CareerState } from '@/lib/soccerCareerEngine';
 
 export type AccountCareerSave = { slot: number; revision: string; raw: string; savedAt: string };
-export type AccountCareerSummary = { playerName: string; club: string; age: number };
+export type AccountCareerSummary = { playerName: string; club: string; age: number; details: ReturnType<typeof careerCopyDetails> };
 
 const TABLE = 'soccer_career_account_saves';
 const MAX_BYTES = 2_000_000;
@@ -21,7 +22,7 @@ function readCareer(raw: string): CareerState | null {
 
 export function summarizeAccountCareer(raw: string): AccountCareerSummary | null {
   const career = readCareer(raw);
-  return career ? { playerName: career.playerName, club: career.currentClub, age: career.age } : null;
+  return career ? { playerName: career.playerName, club: career.currentClub, age: career.age, details: careerCopyDetails(career) } : null;
 }
 
 async function clientFor(userId: string) {

@@ -1,10 +1,10 @@
 import { createElement } from 'react';
-import { render } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CmCardsProvider } from '@/components/club-manager/CmCards';
 import { LeagueLeadersCard } from '@/components/club-manager/LeagueLeadersCard';
 import {
-  acceptBid, careerLeagueOf, finishSeason, generateIncomingBids, goldenBootTable, leagueBoardsOf, loadCareer, loanOutPlayer, playNextEntry,
+  acceptBid, buyerPool, careerLeagueOf, finishSeason, generateIncomingBids, goldenBootTable, leagueBoardsOf, loadCareer, loanOutPlayer, playNextEntry,
   recallLoanedPlayer, releasePlayer, saveCareer, setTransferStatus, startCareer, startNextSeason, worldRosterFor,
 } from '@/lib/clubManager';
 import { leaders } from '@/lib/clubManagerLeagueBoards';
@@ -40,15 +40,18 @@ function january(club: string, seed: number) {
 
 describe('departed players in Club Manager league stats', () => {
   it.each([
-    { club: 'Arsenal', player: 'Viktor Gyökeres', seed: 7493905, bidSeed: 7493905, buyer: 'Como', sameLeague: false },
-    { club: 'Liverpool', player: 'Alexander Isak', seed: 7493917, bidSeed: 7493938, buyer: 'Manchester United', sameLeague: true },
+    { club: 'Arsenal', player: 'Viktor Gyökeres', seed: 7493905, bidSeed: 7493905, buyer: 'AC Milan', sameLeague: false },
+    { club: 'Liverpool', player: 'Alexander Isak', seed: 7493917, bidSeed: 7494032, buyer: 'Manchester United', sameLeague: true },
   ])('keeps $player’s earned goals at $club after selling him to $buyer', ({ club, player, seed, bidSeed, buyer, sameLeague }) => {
     const januaryCareer = january(club, seed);
     const target = januaryCareer.squad.find(p => p.name === player)!;
     const career = setTransferStatus(januaryCareer, target.id, 'listed');
     seedMatches(bidSeed);
     generateIncomingBids(career);
-    expect(career.incomingBids?.find(bid => bid.playerId === target.id)).toMatchObject({ club: buyer, fromListing: true });
+    // The same seed now draws from the buyers who can fund the listed fee.
+    const bid = career.incomingBids?.find(bid => bid.playerId === target.id);
+    expect(bid).toMatchObject({ club: buyer, fromListing: true, listedSale: true });
+    expect(buyerPool(career).find(club => club.name === buyer)?.budget).toBeGreaterThanOrEqual(bid!.offer);
     expect(career.leagueClubs?.includes(buyer)).toBe(sameLeague);
     const goals = target.comp?.league?.goals ?? 0;
     expect(goals).toBeGreaterThan(0);
@@ -77,6 +80,10 @@ describe('departed players in Club Manager league stats', () => {
     expect(archived.querySelector('[data-cm-board-club]')?.textContent).toBe(club);
     expect(archived.querySelector('[data-cm-card-link]')).toBeNull();
     expect(rows.some(row => row.querySelector('[data-cm-card-link]'))).toBe(true);
+    fireEvent.change(view.getByRole('searchbox'), { target: { value: player + ' ' + club } });
+    expect(view.container.querySelectorAll('[data-cm-board-row]')).toHaveLength(1);
+    expect(view.container.querySelector('[data-cm-board-n]')).toHaveTextContent(String(goals));
+    expect(view.container.querySelector('[data-cm-board-place]')).toHaveTextContent(archived.querySelector('[data-cm-board-place]')!.textContent!);
     view.unmount();
   });
 

@@ -118,6 +118,25 @@ describe('Soccer Perfect Season', () => {
   });
 
 
+  it('isolates rerolls and completed records from other replays of the same opening draw', () => {
+    const daily = createSoccerRun('daily', '2026-11-03');
+    const modern = { ...createSoccerRun('unlimited', null), seed: daily.seed };
+    const opening = JSON.stringify(deriveSoccerRun(daily));
+    const midway = draftPicks(daily, 'worst', 5);
+    const next = applySoccerAction(midway, { type: 'reroll' })!;
+    const before = JSON.stringify(deriveSoccerRun(next));
+    expect(playFinalClub(modern, true).record.wins).toBe(38);
+    expect(playFinalClub(daily, true).record.wins).toBe(35);
+    expect(JSON.stringify(deriveSoccerRun(daily))).toBe(opening);
+    expect(JSON.stringify(deriveSoccerRun(next))).toBe(before);
+
+    const other = createSoccerRun('daily', '2026-11-04');
+    expect(deriveSoccerRun(daily).clubOrder).not.toEqual(deriveSoccerRun(other).clubOrder);
+    const restored = restoreSoccerRun(JSON.stringify(next))!;
+    expect(JSON.stringify(deriveSoccerRun(restored))).toBe(before);
+    expect(JSON.stringify(deriveSoccerRun(daily))).toBe(opening);
+  });
+
   it('keeps the opening target when the final reroll improves the XI on a new run', () => {
     const { seed } = createSoccerRun('daily', '2026-11-03');
     const run = { ...createSoccerRun('unlimited', null), seed };

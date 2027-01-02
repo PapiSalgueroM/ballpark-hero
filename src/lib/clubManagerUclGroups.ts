@@ -75,18 +75,16 @@
  *               it has always had and now keeps it for a reason that can be
  *               cited.
  *
- * WHERE THE BOUNDARY IS DRAWN. Between 2010-11 and 2015-16 the head to head
- * block gained its goals scored step and its reapplication step. Which
- * season that happened in is NOT established here and is not written down
- * anywhere in this file, because the engine does not need it: a career
- * starts in 2005-06, 2010-11 or 2015-16 and wears its own season's format
- * for its whole life, the way eraUclHasR16 already commits a save to eight
- * groups and a round of 16 for the whole career. Each of the three is
- * verified against its own season. An era added for a season between 2015-16
- * and 2020-21 gets the 2015-16 order, which the 2018-19 source confirms was
- * still in force. AN ERA ADDED FOR 2021-22 OR LATER NEEDS ITS OWN ENTRY:
- * UEFA abolished away goals that summer and the head to head away goals step
- * went with it, so h2hFull would be one step wrong for those three seasons.
+ * RULE CHANGES. For new historical careers read the competition season.
+ * UEFA Champions League Regulations, Article 7.06, changed after 2010-11.
+ * In 2011-12 and 2012-13, goals in the mini-table came before away goals.
+ * The first four criteria were reapplied only to a remaining pair. From
+ * 2013-14 the rule was no longer restricted to a pair. The 2014-15 text
+ * confirms this. See the archived regulations in docs/SOCCER-ACCEPTANCE.md.
+ * The game still uses names in place of missing five-year coefficients.
+ * Unmarked saves keep the original edition. From 2021-22, h2h2021 drops
+ * away goals in direct meetings but keeps them across all six games after
+ * total goals. A group fallback retains this last rule after 2023.
  * A run still exactly level after every step above falls to the club name,
  * the same last resort the league sort uses.
  *
@@ -120,8 +118,17 @@ import type { PairLedger, TableRow } from '@/lib/clubManager';
  *  groups in one flat slice. Not a league id, and no league may take it. */
 export const UCL_GROUP_LEDGER = 'uclGroups';
 
-/** Which of the competition's three orders a save's groups are sorted by. */
-export type UclGroupRule = 'h2hAway' | 'h2hFull' | 'leaguePhase';
+export type UclGroupRule = 'h2hAway' | 'h2hPair' | 'h2hFull' | 'h2h2021' | 'leaguePhase';
+
+export const UEFA_AWAY_GOALS_LAST_SEASON = 2020;
+
+/** The two seasons when Article 7.06(e) explicitly limited the reset to two clubs. */
+export function historicalUclGroupOrder(year: number): UclGroupRule {
+  if (year > UEFA_AWAY_GOALS_LAST_SEASON) return 'h2h2021';
+  if (year >= 2013) return 'h2hFull';
+  if (year >= 2011) return 'h2hPair';
+  return 'h2hAway';
+}
 
 /** One club's line in the mini league of a run of level clubs: points, goal
  *  difference, goals scored and goals scored away from home, all counted
@@ -177,19 +184,20 @@ function byOverall(run: TableRow[], byName: NameOrder = byLocale): TableRow[] {
 
 /**
  * One run of clubs level on points, in the head to head order of its era.
- * `full` is the 2015-16 order, which reads goals scored inside the head to
- * head block and reapplies the block to a smaller subset still level; the
+ * From 2011-12 the mini-table includes goals scored. In the first two
+ * seasons only a remaining pair restarts the comparison. The
  * 2005-06 and 2010-11 order does neither, so a subset it has not separated
  * goes straight to the overall numbers.
  */
 function orderHeadToHead(
-  run: TableRow[], pairs: Record<string, [number, number]>, full: boolean, byName: NameOrder = byLocale,
+  run: TableRow[], pairs: Record<string, [number, number]>, rule: UclGroupRule, byName: NameOrder = byLocale,
 ): TableRow[] {
   const line = miniLeague(run, pairs);
   if (!line) return byOverall(run, byName);
   const key = (r: TableRow): number[] => {
     const h = line.get(r.club)!;
-    return full ? [h.pts, h.gd, h.gf, h.away] : [h.pts, h.gd, h.away];
+    if (rule === 'h2h2021') return [h.pts, h.gd, h.gf];
+    return rule === 'h2hAway' ? [h.pts, h.gd, h.away] : [h.pts, h.gd, h.gf, h.away];
   };
   const cmp = (a: TableRow, b: TableRow): number => {
     const ka = key(a);
@@ -210,11 +218,30 @@ function orderHeadToHead(
     while (j < sorted.length && same(sorted[j], sorted[i])) j += 1;
     const sub = sorted.slice(i, j);
     if (sub.length === 1) out.push(sub[0]);
-    else if (full && sub.length < run.length) out.push(...orderHeadToHead(sub, pairs, full, byName));
+    else if (rule !== 'h2hAway' && sub.length < run.length && (rule !== 'h2hPair' || sub.length === 2)) {
+      out.push(...orderHeadToHead(sub, pairs, rule, byName));
+    }
+    else if (rule === 'h2h2021') out.push(...groupTotals(sub, pairs, byName));
     else out.push(...byOverall(sub, byName));
     i = j;
   }
   return out;
+}
+
+// Count only games in the supplied group ledger. The earlier mini-table
+// deliberately excludes matches against clubs outside the tied set.
+function groupTotals(rows: TableRow[], pairs: Record<string, [number, number]>, byName: NameOrder): TableRow[] {
+  const away = new Map(rows.map(row => [row.club, { goals: 0, wins: 0 }]));
+  for (const [fixture, [homeGoals, awayGoals]] of Object.entries(pairs)) {
+    const line = away.get(fixture.slice(fixture.lastIndexOf('|') + 1));
+    if (!line) continue;
+    line.goals += awayGoals;
+    if (awayGoals > homeGoals) line.wins++;
+  }
+  return [...rows].sort((a, b) =>
+    (b.gf - b.ga) - (a.gf - a.ga) || b.gf - a.gf ||
+    away.get(b.club)!.goals - away.get(a.club)!.goals || b.w - a.w ||
+    away.get(b.club)!.wins - away.get(a.club)!.wins || byName(a.club, b.club));
 }
 
 /**
@@ -241,7 +268,7 @@ export function sortedUclGroupTable(
     const run = byPts.slice(i, j);
     if (run.length === 1) out.push(run[0]);
     else if (rule === 'leaguePhase') out.push(...byOverall(run, byName));
-    else out.push(...orderHeadToHead(run, pairs ?? {}, rule === 'h2hFull', byName));
+    else out.push(...orderHeadToHead(run, pairs ?? {}, rule, byName));
     i = j;
   }
   return out;
@@ -302,6 +329,8 @@ export function uclGroupFootnote(
   const waiting = countWaitingLevelRuns(sorted, pairs);
   const pending = waiting === 0 ? ''
     : ` ${waiting} level ${waiting === 1 ? 'group has games' : 'groups have games'} still to play between them, so ${waiting === 1 ? 'it splits' : 'they split'} on goal difference for now.`;
+  if (rule === 'h2h2021') return 'Tied on points? Check points, goal difference and goals in the games between those clubs. If they’re still level, check group goal difference, goals, away goals, wins and away wins. A complete tie goes by club name.' + pending;
+  if (rule === 'h2hPair') return 'Tied on points? Check points, goal difference, goals and away goals between those clubs. If that leaves just two clubs tied, compare those two again. Then check group goal difference and goals. A complete tie goes by name.' + pending;
   const steps = rule === 'h2hFull'
     ? 'points, then goal difference, then goals, then away goals'
     : 'points, then goal difference, then away goals';

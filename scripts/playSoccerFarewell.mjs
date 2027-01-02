@@ -1,5 +1,6 @@
 // Actual built route. The isolated Chromium oracle uses the unchanged current engine.
 import './lib/offlineTransport.cjs';
+import { closeCareerContext, serveCareerAsset } from './lib/closeCareerContext.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -7,12 +8,13 @@ import {createServer} from 'node:net';
 import {spawn} from 'node:child_process';
 import pw from './lib/playwrightLoader.mjs';
 import { answerConsent, storedConsent } from './lib/answerConsent.mjs';
+import { prepareCareerActivity } from './lib/prepareCareerActivity.mjs';
 import { captureShippedFonts } from './lib/captureShippedFonts.mjs';
-import {OUT,NOW,copy,sha,git,bundleFarewell,sourceReceipt} from './qa/soccerFarewellKit.mjs';
+import {OUT,NOW,copy,sha,git,bundleFarewell,sourceReceipt,assertFarewellRehab} from './qa/soccerFarewellKit.mjs';
 assert(process.env.CI,'Soccer farewell native proof runs remotely');
 const out=path.join(OUT,'native');fs.mkdirSync(out,{recursive:true});
 const fixtures=JSON.parse(fs.readFileSync(path.join(OUT,'native-fixtures.json'),'utf8'));
-const heldFiles=['src/lib/soccerCareerFarewell.ts','src/lib/soccerCareerEngine.ts','src/components/soccer-career/FarewellSeasonCard.tsx','src/pages/SoccerCareer.tsx','src/lib/soccerAwardReveal.ts','src/components/career/AwardsNightCard.tsx','src/components/CookieConsent.tsx','scripts/playSoccerFarewell.mjs','scripts/qa/soccerFarewellKit.mjs'];
+const heldFiles=['scripts/lib/closeCareerContext.mjs','scripts/lib/prepareCareerActivity.mjs','src/lib/soccerCareerFarewell.ts','src/lib/soccerCareerEngine.ts','src/components/soccer-career/FarewellSeasonCard.tsx','src/pages/SoccerCareer.tsx','src/lib/soccerAwardReveal.ts','src/components/career/AwardsNightCard.tsx','src/components/CookieConsent.tsx','scripts/playSoccerFarewell.mjs','scripts/qa/soccerFarewellKit.mjs'];
 const sourceBefore=sourceReceipt(heldFiles),oracleBundle=(await bundleFarewell({browser:true})).value;
 const port=await new Promise((resolve,reject)=>{const s=createServer();s.once('error',reject);s.listen(0,'127.0.0.1',()=>{const n=s.address().port;s.close(()=>resolve(n));});}),base='http://127.0.0.1:'+port;
 const host=spawn(process.execPath,['scripts/lib/hostLikeServer.mjs','dist',String(port)],{stdio:['ignore','pipe','pipe']});await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Host startup timeout')),15000);host.stdout.on('data',v=>{if(String(v).includes('host-like server:')){clearTimeout(timer);resolve();}});host.once('error',reject);host.once('exit',v=>reject(Error('Host exited '+v)));});
@@ -30,8 +32,20 @@ try{for(const width of [320,390,1280])for(const fixture of fixtures){const id=wi
  const bodyState=()=>page.evaluate(()=>({y:scrollY,inline:document.body.style.overflow,computed:getComputedStyle(document.body).overflow,locked:document.body.getAttribute('data-scroll-locked'),declarations:Array.from(document.body.style).sort().map(name=>({name,value:document.body.style.getPropertyValue(name),priority:document.body.style.getPropertyPriority(name)})),pointerEvents:getComputedStyle(document.body).pointerEvents,marginRight:getComputedStyle(document.body).marginRight,position:getComputedStyle(document.body).position}));
  const activate=async locator=>{if(width===1280){await locator.focus();await locator.press('Enter');}else await locator.tap();};
  async function centerControl(name,locator){const before=await bodyState();await locator.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));const after=await bodyState();row.scrolls.push({name,before,after,rect:await locator.evaluate(e=>{const r=e.getBoundingClientRect();return{x:r.x,y:r.y,width:r.width,height:r.height};})});}
- async function expected(op,input,seed=40,argument=null){return oracle.evaluate(({op,input,seed,argument,now})=>{const B=FarewellOracle;let n=seed>>>0;const draws=[],old=Math.random,oldNow=Date.now;Math.random=()=>{n+=0x6D2B79F5;let t=n;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);const v=((t^t>>>14)>>>0)/4294967296;draws.push(v);return v;};Date.now=()=>now;try{let value;switch(op){case 'load':value=B.engine.repairCareer(input);B.moments.settleLoadedMoments(value);break;case 'announce':value=B.engine.announceFarewellSeason(input,B.engine.FALLBACK_CLUBS);break;case 'next':value=B.engine.advanceProSeason(input,B.engine.FALLBACK_CLUBS);break;case 'read':value={plan:B.farewell.readSoccerFarewell(input),eligibility:B.farewell.farewellEligibility(input),complete:B.farewell.farewellSeasonComplete(input)};break;case 'reveal':value=B.reveal.revealBallonDorResult(input);break;case 'speech':value=B.engine.giveBdorSpeech(input,argument);break;case 'world-speech':value=B.engine.giveWorldCupSpeech(input,argument);break;case 'summary':value=B.engine.dismissSummary(input,B.engine.FALLBACK_CLUBS);break;case 'newspaper':value=B.engine.dismissNewspaper(input);break;case 'ballon_dor':value=B.engine.dismissBallonDor(input,B.engine.FALLBACK_CLUBS);break;case 'international_debut':value=B.engine.dismissDebut(input,B.engine.FALLBACK_CLUBS);break;case 'world_cup':value=B.engine.dismissWorldCup(input,B.engine.FALLBACK_CLUBS);break;case 'rivalry_event':value=B.engine.dismissRivalryEvent(input,B.engine.FALLBACK_CLUBS);break;case 'rehab_choice':value=B.engine.applyRehabChoice(input,argument??1);break;default:throw Error('Unknown oracle operation '+op);}return{value,draws};}finally{Math.random=old;Date.now=oldNow;}},{op,input:copy(input),seed,argument,now:NOW});}
- async function seedPage(seed){await page.evaluate(seed=>{window.__farewellOldRandom=Math.random;let n=seed>>>0;window.__farewellDraws=[];Math.random=()=>{n+=0x6D2B79F5;let t=n;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);const v=((t^t>>>14)>>>0)/4294967296;window.__farewellDraws.push(v);return v;};},seed);}
+ async function expected(op,input,seed=40,argument=null){return oracle.evaluate(({op,input,seed,argument,now})=>{const B=FarewellOracle;let n=seed>>>0;const draws=[],old=Math.random,oldNow=Date.now;Math.random=()=>{n+=0x6D2B79F5;let t=n;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);const v=((t^t>>>14)>>>0)/4294967296;draws.push(v);return v;};Date.now=()=>now;try{
+     // The v1 header belongs to the saved envelope. The game decodes it
+     // before the action and appends it after any new career fields.
+     if(op!=='load'){
+       if(input.saveVersion!==1)throw Error('Expected a version 1 career after first save');
+       delete input.saveVersion;
+     }
+     let value;switch(op){case 'load':value=B.engine.repairCareer(input);B.moments.settleLoadedMoments(value);value={...value,saveVersion:1};break;case 'announce':value=B.engine.announceFarewellSeason({...input,inSeasonRatings:true},B.engine.FALLBACK_CLUBS);break;case 'next':value=B.engine.advanceProSeason(input,B.engine.FALLBACK_CLUBS,true);break;case 'read':value={plan:B.farewell.readSoccerFarewell(input),eligibility:B.farewell.farewellEligibility(input),complete:B.farewell.farewellSeasonComplete(input)};break;case 'reveal':value=B.reveal.revealBallonDorResult(input);break;case 'speech':value=B.engine.giveBdorSpeech(input,argument);break;case 'world-speech':value=B.engine.giveWorldCupSpeech(input,argument);break;case 'summary':value=B.engine.dismissSummary(input,B.engine.FALLBACK_CLUBS);break;case 'newspaper':value=B.engine.dismissNewspaper(input);break;case 'ballon_dor':value=B.engine.dismissBallonDor(input,B.engine.FALLBACK_CLUBS);break;case 'international_debut':value=B.engine.dismissDebut(input,B.engine.FALLBACK_CLUBS);break;case 'world_cup':value=B.engine.dismissWorldCup(input,B.engine.FALLBACK_CLUBS);break;case 'rivalry_event':value=B.engine.dismissRivalryEvent(input,B.engine.FALLBACK_CLUBS);break;case 'rehab_choice':value=B.engine.applyRehabChoice(input,argument??1);break;default:throw Error('Unknown oracle operation '+op);}
+     if(op!=='read'&&op!=='load')value={...value,saveVersion:1};
+     return{value,draws};
+   }finally{Math.random=old;Date.now=oldNow;}},{op,input:copy(input),seed,argument,now:NOW});}
+ async function seedPage(seed){
+   await prepareCareerActivity(page,bytes);
+   await page.evaluate(seed=>{window.__farewellOldRandom=Math.random;let n=seed>>>0;window.__farewellDraws=[];Math.random=()=>{n+=0x6D2B79F5;let t=n;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);const v=((t^t>>>14)>>>0)/4294967296;window.__farewellDraws.push(v);return v;};},seed);}
  async function stopSeed(name,wanted){const actual=await page.evaluate(()=>{const d=window.__farewellDraws;Math.random=window.__farewellOldRandom;return d;});const file=save(name+'-rng',{expected:wanted,actual});row.rng.push({name,file,expectedSha256:sha(JSON.stringify(wanted)),actualSha256:sha(JSON.stringify(actual))});check(JSON.stringify(actual)===JSON.stringify(wanted),name+': exact engine and read RNG vector');}
  async function pair(name,input,wanted,actual){const expectedBytes=JSON.stringify(wanted),actualState=JSON.parse(actual),diff=diffs(wanted,actualState),file=save(name+'-whole-save',{input,expected:wanted,actual:actualState,expectedBytes,actualBytes:actual,expectedSha256:sha(expectedBytes),actualSha256:sha(actual),diff});row.pairs.push({name,file,diffCount:diff.length});check(actual===expectedBytes,name+': complete saved state and bytes equal unchanged Chromium oracle');}
  async function reload(name,held){await page.evaluate(()=>sessionStorage.setItem('farewell-reload-monitor','1'));await page.reload({waitUntil:'networkidle'});const actual=await bytes(),file=save(name+'-raw-reload',{before:held,after:actual,beforeSha256:sha(held),afterSha256:sha(actual)});row.reloads.push({name,file});
@@ -68,7 +82,7 @@ try{for(const width of [320,390,1280])for(const fixture of fixtures){const id=wi
  }
  try{
   row.actions=[];row.legacyControls=[];row.scrolls=[];
-  await context.route('**/*',async route=>{const req=route.request(),url=req.url();if(url.startsWith(base+'/'))return route.continue();if(url.startsWith('data:'))return route.continue();row.blocked.push({url,method:req.method()});if(req.method()!=='GET')return route.fulfill({status:200,contentType:'application/json',body:'{}'});if(url.includes('/rest/v1/'))return route.fulfill({status:200,contentType:'application/json',body:'[]'});return route.abort();});
+  await context.route('**/*',async route=>{const req=route.request(),url=req.url();if(url.startsWith(base+'/'))return serveCareerAsset(route,base);if(url.startsWith('data:'))return route.continue();row.blocked.push({url,method:req.method()});if(req.method()!=='GET')return route.fulfill({status:200,contentType:'application/json',body:'{}'});if(url.includes('/rest/v1/'))return route.fulfill({status:200,contentType:'application/json',body:'[]'});return route.abort();});
   await context.addInitScript(({key,input,now})=>{
    if(!sessionStorage.getItem('farewell-fixture:'+key)){localStorage.setItem(key,JSON.stringify(input));localStorage.setItem('dukb-guest-handle','CornerCaptain');sessionStorage.setItem('farewell-fixture:'+key,'1');}
    Date.now=()=>now;
@@ -79,9 +93,14 @@ try{for(const width of [320,390,1280])for(const fixture of fixtures){const id=wi
   row.fontsUsed=await verifyFonts();
   const consent=page.getByRole('region',{name:'Cookie choices',exact:true});await consent.waitFor();await consent.scrollIntoViewIfNeeded();
   const cookie=await measure('actual-cookie-choice',consent,['[aria-label="Cookie choices"] button:first-of-type','[aria-label="Cookie choices"] button:last-of-type']);
-  await answerConsent(page,{press:activate});await consent.waitFor({state:'hidden'});
+  assert.equal(await answerConsent(page,{press:activate,visibleBanner:consent}),'rejected');await consent.waitFor({state:'hidden'});
   check(await storedConsent(page)==='rejected','Actual essential-only consent saved');
-  let held=await bytes();const loaded=await expected('load',fixture.input);await pair('first-load',fixture.input,loaded.value,held);await reload('initial',held);
+  // The original input remains unversioned. Wait for the first write
+  // from the mounted game, then check every byte against the oracle.
+  const loaded=await expected('load',fixture.input);
+  await page.waitForFunction(({key,initial})=>localStorage.getItem(key)!==initial,
+    {key:fixture.key,initial:JSON.stringify(fixture.input)});
+  let held=await bytes();await pair('first-load',fixture.input,loaded.value,held);await reload('initial',held);
   const initial=JSON.parse(held),sourceCount=initial.seasons.length,sourceAge=initial.age;
   await seedPage(20);const opened=await openFarewell(),help=await opened.dialog.locator('[data-farewell-help]').textContent();
   for(const words of ['no undo','Example:','queued','forced retirement'])check(help.includes(words),'First rules explain '+words);
@@ -108,6 +127,7 @@ try{for(const width of [320,390,1280])for(const fixture of fixtures){const id=wi
   if(fixture.id==='rehab')check(played.phase==='rehab_choice','Actual seeded final-year injury opens real rehab decision');
   else check(played.seasons.length===sourceCount+1,'Actual final year appends exactly one saved record');
   await reload('played',held);
+  let recovered;
   for(let step=0;step<12&&!JSON.parse(held).retired;step++){
    const state=JSON.parse(held),phase=state.phase;check(['newspaper','season_summary','ballon_dor','international_debut','world_cup','rivalry_event','rehab_choice'].includes(phase),'Actual endpoint stays before any new gameplay window: '+phase);
    if(phase==='ballon_dor'&&!state.pendingBallonDor.revealed){
@@ -124,10 +144,17 @@ try{for(const width of [320,390,1280])for(const fixture of fixtures){const id=wi
    // The final-year banner is already present, so all original finite animation and paint checks still apply.
    await measure('legacy-'+phase+'-'+step,control,['@target'],0);
    held=await commit('finish-'+phase+'-'+step,op,control,900+step,phase==='rehab_choice'?1:null);
+   if(phase==='rehab_choice')recovered=JSON.parse(held);
   }
   const final=JSON.parse(held);check(final.retired&&final.phase==='retirement_ceremony','Actual results and queued ceremonies lead to retirement');check(final.seasons.length===sourceCount+1&&final.seasons[sourceCount].year===plan.year,'Endpoint appends no extra season or year');check(final.age===plan.sourceAge+1,'Endpoint adds no birthday');
   if(fixture.id==='ban'||fixture.id==='prison')check(final.seasons[sourceCount].apps===0&&final.seasons[sourceCount].club===(fixture.id==='ban'?'BANNED':'PRISON'),'Interrupted endpoint retains exact zero-appearance reason');
-  if(fixture.id==='rehab'){check(final.seasons[sourceCount].injurySevere===true,'Actual generated severe injury remains recorded');check(JSON.stringify(final.seasons[sourceCount])===JSON.stringify(played.seasons[sourceCount]),'Rehab and retirement retain the entire actually generated injury-year row, including real pre-injury appearances');}
+  if(fixture.id==='rehab'){
+    check(final.seasons[sourceCount].injurySevere===true,'Actual generated severe injury remains recorded');
+    check(!!recovered,'Recorded the actual choice before completing retirement');
+    const ratings=await oracle.evaluate(states=>states.map(s=>FarewellOracle.engine.calcOverall(s,s.position)),[played,recovered]);
+    assertFarewellRehab(played,recovered,final,sourceCount,ratings);
+    check(final.seasons[sourceCount].apps===played.seasons[sourceCount].apps,'Rehab and retirement retain all pre-injury appearances');
+  }
   if(fixture.id==='ceremonies'){check(row.actions.some(v=>v.op==='ballon_dor')&&row.actions.some(v=>v.op==='world_cup'),'Actual award and international queues are shown and continued before retirement');check(!final.pendingBallonDor&&!final.pendingTournament&&!final.pendingWorldCup,'All queued recorded ceremonies have been consumed');}
   check(await page.locator('[data-farewell-open]').count()===0&&await page.getByRole('button',{name:'Next Season',exact:true}).count()===0,'Retired endpoint has no farewell replay or next-season action');
   const retirement=page.getByRole('heading',{name:'RETIREMENT',exact:true});await retirement.scrollIntoViewIfNeeded();await shot('retirement-endpoint',retirement,['@target'],0);
@@ -136,6 +163,6 @@ try{for(const width of [320,390,1280])for(const fixture of fixtures){const id=wi
   if(!report.controls.some(v=>v.name==='geometry')){const probes=[];for(const [name,mutate,failed]of [['painted-size',v=>{v.required[0].points[0].insideTarget=false;v.required[0].painted=false;v.required[0].width=1;},['painted-target','touch-size']],['readiness',v=>{v.stableFrames=3;},['readiness']],['viewport',v=>{v.viewport.inner.width+=51;},['viewport-scale']]]){const fault=copy(cookie);mutate(fault);assert.notEqual(JSON.stringify(fault),JSON.stringify(cookie));assert.deepEqual(layoutFailures(fault),failed);const changed=copy(fault);fault.required=copy(cookie.required);fault.stableFrames=cookie.stableFrames;fault.viewport=copy(cookie.viewport);assert.deepEqual(fault,cookie);check(layoutFailures(fault).length===0&&await bytes()===held,'Copied '+name+' detector full undo and raw-save hold');probes.push({name,effective:true,failed,observed:cookie,faulty:changed,restoredObservation:fault,restored:true});}report.controls.push({name:'geometry',effective:true,restored:true,probes});}
   if(!report.controls.some(v=>v.name==='whole-save')){const fault=copy(final);fault.morale++;const changes=diffs(final,fault);assert.deepEqual(changes.map(v=>v.path),['$.morale']);const changed=copy(fault);fault.morale=final.morale;assert.deepEqual(fault,final);check(JSON.stringify(fault)===held&&await bytes()===held,'Copied whole-state detector full undo and raw-save hold');report.controls.push({name:'whole-save',effective:true,failed:['$.morale'],observed:final,faulty:changed,restoredObservation:fault,restored:true});}
   check(row.errors.length===0&&row.assetErrors.length===0,'No production page or owned asset exception');check(row.fontsUsed.length>=2,'Actual app loaded independently verified site fonts');row.ok=true;console.log('PASS '+id+' '+row.checks+' checks');
- }catch(error){row.ok=false;row.error=String(error.stack);row.failureBody=await bodyState().catch(()=>null);row.failureState=await bytes().catch(()=>null);row.failureViewport=await page.evaluate(()=>({width:innerWidth,height:innerHeight,clientWidth:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth,scale:visualViewport?.scale})).catch(()=>null);await page.screenshot({path:path.join(out,id+'-failure.png')}).catch(()=>{});console.log('FAIL '+id+' '+row.error);}finally{await context.close();await oracleContext.close();}
+ }catch(error){row.ok=false;row.error=String(error.stack);row.failureBody=await bodyState().catch(()=>null);row.failureState=await bytes().catch(()=>null);row.failureViewport=await page.evaluate(()=>({width:innerWidth,height:innerHeight,clientWidth:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth,scale:visualViewport?.scale})).catch(()=>null);await page.screenshot({path:path.join(out,id+'-failure.png')}).catch(()=>{});console.log('FAIL '+id+' '+row.error);}finally{await closeCareerContext(context);await closeCareerContext(oracleContext);}
 }}finally{await browser.close();host.kill();report.sourceAfter=sourceReceipt(heldFiles);assert.deepEqual(report.sourceAfter,sourceBefore);report.bootstrapSourceAfter=sourceReceipt(report.bootstrapSources.map(v=>v.file));assert.deepEqual(report.bootstrapSourceAfter,report.bootstrapSources.map(({file,sha256})=>({file,sha256})));report.failed=report.cases.filter(v=>!v.ok).length;fs.writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,2));}
 assert.equal(report.cases.length,18);assert.equal(report.controls.length,3);assert.equal(report.forwarded,0);assert.equal(report.failed,0);console.log('Soccer farewell native '+report.checks+' checks,18 journeys,3 copied observation controls,0 failures.');

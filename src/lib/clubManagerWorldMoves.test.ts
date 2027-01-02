@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { CareerState, MarketPlayer } from '@/lib/clubManager';
 import {
-  SAVE_KEY, acceptBid, aiDealPlayer, buildMarket, doorRefusal, loadCareer, marketForScreen, recordAiDeals, saveCareer, startCareer, worldRosterFor, worldYear,
+  SAVE_CAPS, SAVE_KEY, acceptBid, buyPlayer, aiDealPlayer, buildMarket, doorRefusal, loadCareer, marketForScreen, recordAiDeals, saveCareer, startCareer, worldRosterFor, worldYear,
 } from '@/lib/clubManager';
+import { joinClubNow } from '@/lib/clubManagerCalendar';
 import { readWorldRoster } from '@/lib/clubManagerWorldRoster';
 
 /* Round 1344 (the player report of 2026-10-16: a man another club bought vanished from the market and turned up at
@@ -86,6 +87,73 @@ describe('Round 1344: deals between two other clubs reach the world ledger', () 
     delete none.worldRoster;
     expect(marketForScreen(none)).toEqual(buildMarket(none));
     expect(marketForScreen(none).some(p => p.joinedThisSeason)).toBe(false);
+  });
+
+  it('keeps the rivalry reason when a recent arrival would still be off limits next summer', () => {
+    const career = withRoll(0.6, () => startCareer('Real Madrid'));
+    const mp = buildMarket(career).find(p => p.club !== 'Barcelona' && p.age < 24 && !p.generated && aiDealPlayer(career, p))!;
+    const moved = recordAiDeals(career, [{ mp, to: 'Barcelona', fee: mp.price }]);
+    const line = { name: mp.name, from: mp.club, to: 'Barcelona', season: moved.season, week: moved.week, fee: mp.price };
+    const row = { ...cardAt(moved, line.to, mp.name), rating: 90, value: 100, price: 100 };
+    expect(row.worldRosterKey).toBeTruthy();
+    for (const transferWindow of ['summer', 'january'] as const) {
+      const state = { ...moved, budget: 500, transferWindow, transferLog: [line] };
+      for (const door of ['talk', 'buy'] as const) {
+        const refusal = doorRefusal({ ...state, transferLog: [] }, row, door);
+        expect(refusal).toContain('primary rivals');
+        expect(doorRefusal(state, row, door)).toBe(refusal);
+      }
+      expect(doorRefusal(state, { ...row, rating: 75 }, 'talk')).toContain('only joined Barcelona this season');
+    }
+  });
+
+  it.each([false, true])('keeps a quick purchase at the previous club until summer (market fit %s)', fit => {
+    const s = withRoll(0.6, () => startCareer('Everton', 'now', undefined, undefined, undefined, undefined,
+      fit ? { marketFit: true } : {}));
+    const man = buildMarket(s).find(p => p.club === 'Barcelona' && p.age > 23 && p.price < 75)!;
+    const signed = withRoll(0.6, () => buyPlayer({ ...s, budget: 500 }, man))!;
+    const signing = signed.squad.find(p => p.name === man.name)!;
+    expect(signing.worldRosterKey).toBeTruthy();
+    expect(signing.signedTerms).toBeUndefined();
+    const before = JSON.stringify(signed);
+    const next = withRoll(0.6, () => joinClubNow({ ...signed, jobHunt: {
+      cooldowns: [], sentSeason: signed.season, sent: 1, summerMove: null,
+      open: { club: 'Arsenal', league: 'Premier League', tier: 1, matchesLeft: 0, roll: 0,
+        week: signed.week, season: signed.season, status: 'accepted' },
+    } }))!;
+    expect(next.clubName).toBe('Arsenal');
+    expect(JSON.stringify(signed)).toBe(before);
+    const after = loadCareer(JSON.stringify(next))!;
+    expect(after.transferLog!.length).toBeLessThanOrEqual(SAVE_CAPS.transferLog);
+    expect(after.transferLog!.filter(t => t.to === s.clubName && t.name === man.name)).toHaveLength(1);
+    const row = marketForScreen(after).find(p => p.worldRosterKey === signing.worldRosterKey)!;
+    expect(row.club).toBe(s.clubName);
+    expect(row.joinedThisSeason).toBe(true);
+    const open = { ...after, budget: 500, transferWindow: 'january' as const };
+    expect(doorRefusal(open, row, 'talk')).toContain('only joined Everton this season');
+    expect(buyPlayer(open, row)).toBeNull();
+    // Current market rules persist the date separately from the feed.
+    const emptyFeed = { ...open, transferLog: [] };
+    const worldRoster = structuredClone(readWorldRoster(emptyFeed)!);
+    const purchase = worldRoster.records.find(r => r.key === signing.worldRosterKey)!;
+    if (fit) {
+      expect(purchase.acquiredSeason).toBe(open.season);
+      expect(marketForScreen(emptyFeed).find(p => p.worldRosterKey === signing.worldRosterKey)?.joinedThisSeason).toBe(true);
+      expect(doorRefusal(emptyFeed, row, 'talk')).toContain('only joined Everton this season');
+      expect(buyPlayer(emptyFeed, row)).toBeNull();
+    } else {
+      expect(purchase).not.toHaveProperty('acquiredSeason');
+      expect(marketForScreen(emptyFeed).find(p => p.worldRosterKey === signing.worldRosterKey)?.joinedThisSeason).toBeUndefined();
+      expect(doorRefusal(emptyFeed, row, 'talk')).toBeNull();
+    }
+
+    // Reconstruct the previous save shape. With neither a dated registration
+    // nor a transfer story, there is no evidence of the season he joined.
+    delete purchase.acquiredSeason;
+    const noNews = loadCareer(JSON.stringify({ ...emptyFeed, worldRoster }))!;
+    expect(readWorldRoster(noNews)!.records.find(r => r.key === signing.worldRosterKey)?.owner).toBe(s.clubName);
+    expect(marketForScreen(noNews).find(p => p.worldRosterKey === signing.worldRosterKey)?.joinedThisSeason).toBeUndefined();
+    expect(doorRefusal(noNews, row, 'talk')).toBeNull();
   });
 
   it('a seeded save missing this season\'s moves is mended when it opens, once, and a damaged line never costs the save', () => {

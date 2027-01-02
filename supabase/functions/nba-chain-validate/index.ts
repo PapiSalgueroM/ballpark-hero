@@ -13,7 +13,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
  * players / 1949-2024, built from bref_nba_player_seasons).
  *
  * KNOWN COVERAGE GAP: the source has no 2025 or 2026 seasons. A pair who only
- * became teammates in 2025-26 (e.g. a recent trade) cannot be proven here, so
+ * became teammates in 2025-26 may lack an appearance record here, so
  * when BOTH players are still active at the 2024 edge we defer rather than
  * wrongly reject. Everything else is decided from data.
  *
@@ -117,6 +117,14 @@ const LOOKUP_LIMIT = 400;
 interface Stint { player_name: string; team: string; first_season: number; last_season: number; }
 type KeyedStint = Stint & { person_key: string | null };
 
+// Official NBA 2025-26 regular season totals in scripts/data/nbaFoRatingInputs2026.json,
+// observations.current (retrieved 2026-10-02). Supplement only confirmed appearances.
+// Keep the archive cutoff for other unresolved recent links.
+const VERIFIED_APPEARANCES: Stint[] = [
+  { player_name: "Alex Caruso", team: "OKC", first_season: 2025, last_season: 2025 }, // 1627936, 56 GP
+  { player_name: "Nikola Topić", team: "OKC", first_season: 2025, last_season: 2025 }, // 1642260, 10 GP
+];
+
 function json(body: unknown, corsHeaders: Record<string, string>, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 }
@@ -145,7 +153,17 @@ async function lookup(sb: any, name: string): Promise<Stint[] | null> {
       .ilike("player_name", `%${name.trim().split(/\s+/).slice(-1)[0]}%`)
       .limit(LOOKUP_LIMIT));
   }
-  const rows = (data ?? []) as Stint[];
+  const rows = [...(data ?? [])] as Stint[];
+  // Resolve full names and unique surnames against the same pool. Never use
+  // supplemental records to bypass a failed, incomplete or ambiguous search.
+  const appearances = VERIFIED_APPEARANCES.filter(row => norm(row.player_name).endsWith(` ${token}`));
+  if (appearances.length) {
+    if (error || !data || rows.length >= LOOKUP_LIMIT) return null;
+    for (const appearance of appearances) {
+      if (!rows.some(row => norm(row.player_name) === norm(appearance.player_name)
+        && row.last_season >= appearance.first_season)) rows.push(appearance);
+    }
+  }
   const exact = rows.filter((r) => resolve(r.player_name) === target);
   if (exact.length > 0) return exact;
   if (alias) {

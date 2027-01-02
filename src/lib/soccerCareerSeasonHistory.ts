@@ -1,9 +1,11 @@
-import type { SeasonRecord } from './soccerCareerEngine';
+import type { CareerState, SeasonRecord } from './soccerCareerEngine';
 import { readMatchRating, readOvr, soccerRatingRows } from './careerSeasonRatings';
+import { recordedClubGoals } from './soccerCareerClubGoals';
 
 export interface SeasonHistorySource {
   seasons: readonly SeasonRecord[];
   position: string;
+  lastUCLResult?: CareerState['lastUCLResult'];
 }
 
 export type SeasonMetricKey = 'ovr' | 'rating' | 'apps' | 'goals' | 'assists' | 'cleanSheets';
@@ -55,6 +57,8 @@ const zeroAppStatus: Record<string, string> = { BANNED: 'Banned', 'BANNED (PED)'
 /** Saved facts only. Injury weeks are never converted into matches missed. */
 export function savedSeasonAvailability(row: SeasonRecord): SavedSeasonAvailability {
   const apps = count(row.apps);
+  const leagueBans = count(row.leagueSuspensions);
+  const otherBans = count(row.suspensionMatches);
   const injury = savedName(row.injury);
   const injuryRecorded = row.injury === null || injury !== null;
   const injurySevere = typeof row.injurySevere === 'boolean' ? row.injurySevere : null;
@@ -65,7 +69,7 @@ export function savedSeasonAvailability(row: SeasonRecord): SavedSeasonAvailabil
     apps, injury, injuryRecorded,
     injuryWeeks: count(row.injuryWeeks),
     injurySevere,
-    suspensionMatches: count(row.suspensionMatches),
+    suspensionMatches: leagueBans === null ? otherBans : count((otherBans ?? 0) + leagueBans),
     zeroAppsReason,
   };
 }
@@ -81,7 +85,8 @@ export function seasonHistoryRows(career: SeasonHistorySource): SeasonHistoryRow
       { key: 'rating', label: 'Match rating', digits: 1, value: apps !== null && apps > 0 ? readMatchRating(row) : null },
       ...rated.stats.map(stat => {
         const key = statKeys[stat.short];
-        return { key, label: stat.label, digits: 0 as const, value: count(row[key]) === null ? null : stat.value };
+        const value = key === 'goals' ? count(recordedClubGoals(career, row)) : count(row[key]) === null ? null : stat.value;
+        return { key, label: stat.label, digits: 0 as const, value };
       }),
     ];
     return [{ index, year: count(row.year), age: count(row.age), club: savedName(row.club), onLoanFrom: savedName(row.onLoanFrom), metrics, availability: savedSeasonAvailability(row) }];

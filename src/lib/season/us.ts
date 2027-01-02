@@ -35,6 +35,7 @@ import {
 import { keyedRng } from '../keyedRng';
 import { usLeagueShape, type UsShape } from '@/data/usLeagueShape';
 import type { UsCareerCore, UsCareerSeason } from '../usCareerSport';
+import { readUsCareerChampion } from '../usCareerChampion';
 
 /** The saved line, the sport's own numbers included. */
 export type UsRow = UsCareerSeason & Record<string, unknown>;
@@ -101,7 +102,15 @@ export interface UsSeasonCtx {
   confSlots: number;
 }
 
+export interface SeriesReplay {
+  games: Array<{ round: string; series: number; no: number; won: boolean; mine: number; theirs: number; need: number }>;
+  finish: string;
+  line: string | null;
+}
+
 export interface UsSeasonBind {
+  /** The sport's lazy season module owns optional playoff reconstruction. */
+  playoffReplay?: (bind: UsSeasonBind, row: UsRow, ctx: UsSeasonCtx | null, key: string) => SeriesReplay | null;
   slug: 'nba' | 'nfl' | 'mlb' | 'nhl';
   /** 'NBA' */
   league: string;
@@ -375,13 +384,19 @@ export function usPlayoffLay(given: UsSeasonBind, row: UsRow, ctx: UsSeasonCtx |
   /* opponents: the last round of the bracket is the other conference's team, every earlier round his own */
   const unnamed = bind.view.words.unnamed;
   let slots: (number | null)[] = Array.from({ length: n }, () => null);
+  const champion = ctx?.shape && row.championTeam ? readUsCareerChampion(row, bind.slug, ctx.eraId, ctx.order) : null;
   if (ctx?.shape && ctx.order.length > 1 && bind.pathNamed !== false) {
-    const conf = shuffled(Array.from({ length: ctx.confSlots }, (_, i) => i + 1), rng);
+    const conf = shuffled(Array.from({ length: ctx.confSlots }, (_, i) => i + 1), rng)
+      .filter(slot => ctx.order[slot] !== champion);
     const other = shuffled(Array.from({ length: ctx.order.length - 1 - ctx.confSlots }, (_, i) => ctx.confSlots + 1 + i), rng);
     slots = Array.from({ length: n }, (_, r) => {
       const slot = r === bind.rounds.length - 1 ? other[0] : conf[r];
       return slot === undefined ? null : slot;
     });
+  }
+  if (ctx && champion && !depth.champion && n === bind.rounds.length) {
+    const finalOpponent = ctx.order.indexOf(champion);
+    if (finalOpponent > ctx.confSlots) slots[n - 1] = finalOpponent;
   }
   const games: (number | null)[] = Array.from({ length: n }, () => null);
   if (bind.series) {

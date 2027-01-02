@@ -75,7 +75,7 @@ export default function UfcDivisionRun() {
         })}</ol>
         <button type="button" className={action + ' w-full'} onClick={() => setChoosing(true)}>Play another division run</button>
       </div> : <>
-        <UfcFighterSearch fighters={run.pool} guessedNames={[...run.targets.slice(0, round), ...names]}
+        <UfcFighterSearch division={run.pool[0].weightClass} fighters={run.pool} guessedNames={[...run.targets.slice(0, round), ...names]}
           onSelect={fighter => save(pickDivisionFighter(run, fighter.name))} />
         <div className="flex justify-center"><GiveUpButton label="End division run" onGiveUp={() => save({ ...run, gaveUp: true })} /></div>
         <UfcGameBoard key={'clues-' + round} guesses={roundClues(run, round, names)} maxGuesses={names.length} />

@@ -218,3 +218,32 @@ describe('Soccer Career safe rating report context', () => {
     assertReport(observation, rating(null, { saveFailed: false, saveMoved: false, saveError: true }), 'SAVE_ERROR');
   });
 });
+
+describe('Soccer Career layout preference', () => {
+  it('puts stats and trophies before season tools, remembers the view and leaves the slot alone', () => {
+    const view = mount(serializeSoccerCareerSave(nativeCareer()));
+    const before = localStorage.getItem(KEY);
+    const classic = view.getByRole('button', { name: 'Classic' });
+    expect(classic).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(classic);
+    const heading = view.getByRole('heading', { name: 'Season tools' });
+    for (const title of ['Attributes', 'Career Stats', 'Trophy Cabinet']) {
+      expect(view.getByText(title).compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+    const scroll = vi.fn();
+    heading.scrollIntoView = scroll;
+    fireEvent.click(view.getByRole('button', { name: 'Season tools' }));
+    expect(heading).toHaveFocus();
+    expect(scroll).toHaveBeenCalledTimes(1);
+    const timeline = view.getByRole('region', { name: 'Career timeline' });
+    timeline.scrollIntoView = scroll;
+    fireEvent.click(view.getByRole('button', { name: 'Timeline' }));
+    expect(timeline).toHaveFocus();
+    view.unmount();
+    const resumed = mount();
+    expect(resumed.getByRole('button', { name: 'Classic' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(resumed.getByRole('button', { name: 'Dashboard' }));
+    expect(resumed.queryByRole('heading', { name: 'Season tools' })).toBeNull();
+    expect(localStorage.getItem(KEY)).toBe(before);
+  });
+});

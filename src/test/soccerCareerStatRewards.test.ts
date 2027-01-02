@@ -127,6 +127,11 @@ async function boundaryEngine(): Promise<typeof E> {
   } finally { globalThis.TextEncoder = suiteEncoder; }
 }
 
+// Load the observed engine with the other test modules. A cold esbuild
+// service and Vite import can take longer than the gameplay test itself.
+// Keep the ordinary deadline on both actual seasons and all their checks.
+const consumer = await boundaryEngine();
+
 type Preview = { id: number; choice: number; clauses: RegExp[]; changes: Partial<CareerState>; line: string };
 const previews: Preview[] = [
   { id: 205, choice: 0, clauses: [/Followers \+400k/, /Morale -3/], changes: { socialMediaFollowers: 1.4, morale: 62 }, line: '📱 Ricky leaked your contract. The memes were incredible' },
@@ -168,10 +173,10 @@ describe('Soccer Career stat rewards and truthful Life previews', () => {
       expect(after.chanceWheel?.chance).toBe(0.6); expect(validChanceWheel(after.chanceWheel)).toBe(true);
     }
   });
-  it('stat rewards missing: earned bonuses reach the actual next-season boundary once', async () => {
+  it('stat rewards missing: earned bonuses reach the actual next-season boundary once', () => {
     const before = waiting({ ...context(), pace: 99, shooting: 20, passing: 98, dribbling: 50, defending: 70, physical: 97, reflexes: 20,
       statBoostNextSeason: { pace: 2, shooting: -8, passing: 2, physical: 2, reflexes: 3 } });
-    const earned = answer(before).result, consumer = await boundaryEngine();
+    const earned = answer(before).result;
     observed.__SC_REWARDS_BOUNDARIES = [];
     try {
       // Prepare a legal consumer phase. This is not a fully played UI phase transition.

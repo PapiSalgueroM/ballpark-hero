@@ -28,6 +28,8 @@ const MATCH_SECONDS = { 1: 15, 3: 5 } as const;
 export interface SeasonClock {
   /** Minutes from the kick off to full time (soccer 90). */
   length: number;
+  /** Let the viewer advance one event minute at a time. */
+  stepEvents?: boolean;
   /** The clock at a minute ("67'"). */
   label: (minute: number) => string;
   /** One line for an event, in the sport's words. */
@@ -62,6 +64,8 @@ interface Props {
   paused: boolean;
   reduced: boolean;
   onFullTime: () => void;
+  /** Present only in manual playback. A change requests the next visible event. */
+  stepRequest?: number;
   /** A kept view pauses its clock and callbacks while another competition is open. */
   active?: boolean;
   /** Stop a beat before this minute until it is lifted (null or absent: run to full time). */
@@ -72,20 +76,37 @@ interface Props {
   stage?: (at: ClockStageAt) => ReactNode;
 }
 
-export function MatchClock({ game, clock, usName, themName, speed, paused, reduced, onFullTime, active = true, holdAt, onHold, stage }: Props) {
+export function MatchClock({ game, clock, usName, themName, speed, paused, reduced, onFullTime, stepRequest, active = true, holdAt, onHold, stage }: Props) {
   const FULL_TIME = clock.length;
   const instant = reduced || speed === 'results';
   /* the last minute the clock may show for now */
   const limit = holdAt != null ? Math.max(0, Math.min(FULL_TIME, holdAt - 1)) : FULL_TIME;
-  const [minute, setMinute] = useState(() => (instant ? limit : 0));
+  const stepping = stepRequest !== undefined;
+  const previousStep = useRef(stepRequest ?? 0);
+  const [minute, setMinute] = useState(() => (instant && !stepping ? limit : 0));
   const done = minute >= FULL_TIME;
   const held = !done && holdAt != null && minute >= limit;
   const heldFor = useRef<number | null>(null);
   const listRef = useRef<HTMLOListElement | null>(null);
   const told = useRef(false);
 
+  // Never reveal a playable moment or events beyond it. Events in the
+  // same minute (e.g. a finish and its assist) appear in one step.
   useEffect(() => {
-    if (!active) return;
+    if (stepRequest === undefined || previousStep.current === stepRequest) return;
+    previousStep.current = stepRequest;
+    if (!active || done || held) return;
+    setMinute(current => {
+      let next = limit;
+      for (const event of game.events) {
+        if (event.min > current && event.min < next) next = event.min;
+      }
+      return next;
+    });
+  }, [active, done, held, game.events, limit, stepRequest]);
+
+  useEffect(() => {
+    if (!active || stepping) return;
     if (done || held) return;
     if (instant) { setMinute(limit); return; }
     if (paused) return;
@@ -103,7 +124,7 @@ export function MatchClock({ game, clock, usName, themName, speed, paused, reduc
     };
     raf = requestAnimationFrame(tick);
     return () => { cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', onVis); };
-  }, [active, done, held, limit, instant, paused, speed, FULL_TIME]);
+  }, [active, done, held, limit, instant, paused, speed, FULL_TIME, stepping]);
 
   useEffect(() => {
     if (active && done && !told.current) { told.current = true; onFullTime(); }
@@ -126,6 +147,13 @@ export function MatchClock({ game, clock, usName, themName, speed, paused, reduc
   const awayName = bugName(game.home ? themName : usName);
   const hg = game.home ? us : them;
   const ag = game.home ? them : us;
+  const timeLine = (
+      <div className="mt-1 flex items-center justify-between text-xs text-muted-foreground">
+        <span className="tabular-nums" data-clock-minute>{done ? clock.endShort ?? 'FT' : clock.label(shown)}</span>
+        {stepping && !done && <span className="font-semibold text-primary">Event by event</span>}
+        {done && <span className={`${instant ? '' : 'cm-slam'} font-bold text-foreground`} data-full-time>{clock.end ?? 'Full time'}</span>}
+      </div>
+  );
   return (
     <div data-match-clock data-minute={shown} data-score={`${us}-${them}`} data-held={held ? 'true' : undefined}>
       {/* Round 1046: on a phone the score stays at the top of the stage when the stage moves down to show the table */}
@@ -137,12 +165,10 @@ export function MatchClock({ game, clock, usName, themName, speed, paused, reduc
         </span>
         <span className="min-w-0 flex-1 truncate text-right text-sm font-bold">{awayName}</span>
       </div>
+      {clock.stepEvents && timeLine}
       </div>
-      <div className="mt-1 flex items-center justify-between text-xs text-muted-foreground">
-        <span className="tabular-nums" data-clock-minute>{done ? clock.endShort ?? 'FT' : clock.label(shown)}</span>
-        {done && <span className={`${instant ? '' : 'cm-slam'} font-bold text-foreground`} data-full-time>{clock.end ?? 'Full time'}</span>}
-      </div>
-      {stage && <div className="mt-2" data-clock-stage>{stage({ shown, paused, instant })}</div>}
+      {!clock.stepEvents && timeLine}
+      {stage && <div className="mt-2" data-clock-stage>{stage({ shown, paused: paused || stepping, instant })}</div>}
       {/* on a phone the list is exactly three rows tall (16 px lines, 4 px apart), so the oldest row on show is never cut in half */}
       <ol ref={listRef} className="mt-2 h-14 overflow-y-auto space-y-1 text-xs md:h-28" aria-live="polite" data-clock-events>
         {seen.length === 0 && <li className="text-muted-foreground">{clock.start ?? 'Kick off.'}</li>}

@@ -40,6 +40,10 @@ function SaveDetails({ copy, empty }: { copy: BrowserCopy | AccountCopy | null; 
     <>
       <p className="break-words text-sm font-semibold">{nameOf(copy)}</p>
       {copy.summary && <p className="break-words text-xs text-muted-foreground">{copy.summary.club} · Age {copy.summary.age}</p>}
+      {copy.summary && <>
+        {copy.summary.details.name && <p className="break-words text-xs font-medium text-primary">{copy.summary.details.name}</p>}
+        <p className="text-xs text-muted-foreground">{copy.summary.details.phase} · Last player season {copy.summary.details.year}</p>
+      </>}
       {copy.savedAt && Number.isFinite(Date.parse(copy.savedAt)) && (
         <p className="mt-1 text-xs text-muted-foreground">
           Saved <time dateTime={copy.savedAt}>{new Date(copy.savedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</time>

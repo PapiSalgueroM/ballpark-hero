@@ -11,7 +11,7 @@
    June 2022, CBS Sports). Law 3 as it stands (theifab.com) also frees the
    break before extra time and extra time's half time; the 2020 amendment
    freed those two only where a competition allowed an extra change in
-   extra time (circular 20), which this round does not model.
+   extra time (circular 20). See matchRuleOf for the separate 2026 FA Cup.
 
    The leagues: Spain, Italy, Germany and France from 2020-21 (Inside World
    Football 18 December 2020, ESPN 4 August 2022); England stayed at three
@@ -26,10 +26,8 @@ export interface SubsRule {
   /** Changes a side may make in the match. */
   subs: number;
   /** Stoppages in play it may make them at; null means no limit. The two
-   *  breaks the engine has (half time, and the break before extra time)
-   *  never count. Law 3 frees extra time's own half time too, but the engine
-   *  plays extra time's thirty minutes as one stretch with no such moment,
-   *  so a change at 105 counts as a stoppage (isBreakChange, clubManager.ts). */
+   *  breaks at half time and before extra time never count. The 2026 FA
+   *  Cup also has an interval at 105 (isBreakChange, clubManager.ts). */
   stops: number | null;
   /** True when the game could not confirm this league's rule for this
    *  season and plays three for want of a source. */
@@ -41,13 +39,14 @@ export interface SubsRule {
  *  each). A list of facts, not a map keyed by league id: simCmLeagueRules 3d
  *  keeps keyed maps on the LEAGUE_RULES rows. */
 export const CM_SUBS_FIVE_FROM: ReadonlyArray<readonly [string, number]> = [
-  ['premier', 2022], ['championship', 2022], ['laliga', 2020], ['seriea', 2020], ['bundesliga', 2020], ['ligue1', 2020],
+  ['premier', 2022], ['championship', 2022], ['laliga', 2020], ['seriea', 2020], ['bundesliga', 2020], ['zweite', 2020], ['ligue1', 2020],
 ];
 
 /** Leagues whose rule this round could not two source: they keep three. */
 export const CM_SUBS_PARTIAL: string[] = [
   'eredivisie', 'saudi', 'mlsEast', 'mlsWest', 'primeira', 'scottish', 'superlig', 'bundesliga2', 'proleague', 'austria', 'greece', 'denmark',
   'switzerland', 'croatia', 'brasileirao', 'ligamx', 'aleague', 'serieb', 'ligue2', 'segunda', 'russia',
+  'kleague1', 'j1', 'csl',
 ];
 
 /** The first season start year five changes were allowed anywhere. */

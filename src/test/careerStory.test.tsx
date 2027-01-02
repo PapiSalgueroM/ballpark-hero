@@ -301,6 +301,20 @@ describe('Soccer Career: the story keeps the save small', () => {
     expect(p.shieldFields, 'recorded opening fields to measure').toBeGreaterThanOrEqual(PART_SEASONS_FLOOR);
     expect(p.shield / p.shieldFields, 'SC_STORY_SHIELD_FIELDS: complete saved result evidence stays bounded').toBeLessThan(SHIELD_BYTES_PER_FIELD);
     expect(p.shieldQualification, 'SC_STORY_SHIELD_QUALIFICATION: the separate root receipt stays bounded').toBeLessThan(SHIELD_QUALIFICATION_BYTES);
+    // The old residual predates these four fields. Charge their entire
+    // envelopes separately and check that every original unit is accounted for.
+    const { nations, worldCup, ballots, replays } = p.additions;
+    expect(p.rest + nations + worldCup + ballots + replays).toBe(p.withAdditions);
+    expect(p.nationsRows).toBeGreaterThanOrEqual(PART_SEASONS_FLOOR);
+    expect(nations / p.nationsRows).toBeGreaterThan(1300);
+    expect(nations / p.nationsRows).toBeLessThan(2050);
+    expect(p.worldCupRows).toBe(seed === 9750 ? 0 : 1);
+    expect(worldCup).toBeLessThan(4000 * Math.max(1, p.worldCupRows));
+    expect(ballots).toBeGreaterThan(0);
+    expect(ballots).toBeLessThan(4000);
+    expect(p.replayRows).toBeGreaterThanOrEqual(PART_SEASONS_FLOOR);
+    expect(replays / p.replayRows).toBeLessThan(180);
+    console.log('[career storage]', seed, p.rest, p.additions, p.withAdditions);
     expect(p.rest, 'what the save held before the train still fits the bound it had then').toBeLessThan(REST_BOUND);
     expect(p.cupRows, 'continental seasons to measure').toBeGreaterThanOrEqual(PART_SEASONS_FLOOR);
     expect(p.divisionRows, 'seasons with a division to measure').toBeGreaterThanOrEqual(PART_SEASONS_FLOOR);
@@ -388,6 +402,24 @@ const TEN_DIVISIONS_BYTES = 6_800;
 const PART_SEASONS_FLOOR = 8;
 function saveParts(s: CareerState) {
   const bytesOf = (v: unknown) => (v === undefined ? 0 : JSON.stringify(v).length);
+  // The 80ff26bd residual predates playback, the international league,
+  // the club world tournament and the newer ballot archive.
+  const withAdditions = bytesOf({ ...s, leagueWorld: undefined, chanceWheel: undefined, generatedBallonPool: undefined, extraCupQualification: undefined, pendingSummary: s.pendingSummary ? { ...s.pendingSummary, extraCups: undefined } : s.pendingSummary, seasons: s.seasons.map(r => ({ ...r, clubCupRun: undefined, leagueWorld: undefined, extraCups: undefined, cupRun: r.cupRun?.opening ? { ...r.cupRun, opening: undefined } : r.cupRun })) });
+  const additions = { nations: 0, worldCup: 0, ballots: bytesOf(s) - bytesOf({ ...s, ballonArchive: undefined }), replays: 0 };
+  const seasons = s.seasons.map(row => {
+    additions.nations += bytesOf(row) - bytesOf({ ...row, nationsLeague: undefined });
+    additions.worldCup += bytesOf(row) - bytesOf({ ...row, clubWorldCup: undefined });
+    let cupRun = row.cupRun;
+    if (cupRun && 'roundsV1' in cupRun) {
+      additions.replays += bytesOf(cupRun) - bytesOf({ ...cupRun, replay: undefined });
+      cupRun = { ...cupRun, replay: undefined };
+    }
+    return { ...row, clubCupRun: undefined, leagueWorld: undefined, extraCups: undefined,
+      nationsLeague: undefined, clubWorldCup: undefined, cupRun: cupRun?.opening ? { ...cupRun, opening: undefined } : cupRun };
+  });
+  const rest = bytesOf({ ...s, leagueWorld: undefined, chanceWheel: undefined, generatedBallonPool: undefined,
+    extraCupQualification: undefined, ballonArchive: undefined, seasons,
+    pendingSummary: s.pendingSummary ? { ...s.pendingSummary, extraCups: undefined } : s.pendingSummary });
   const cupRows = s.seasons.filter(r => r.clubCupRun);
   const divisionRows = s.seasons.filter(r => r.leagueWorld);
   const openingRows = s.seasons.filter(r => r.cupRun?.opening);
@@ -414,7 +446,10 @@ function saveParts(s: CareerState) {
     germanQualificationFields: s.germanSupercupQualification !== undefined ? 1 : 0,
     /* Round 1318: the generated rivals' pool (THE PARTS below). */
     pool: bytesOf(s.generatedBallonPool),
-    rest: bytesOf({ ...s, leagueWorld: undefined, chanceWheel: undefined, generatedBallonPool: undefined, extraCupQualification: undefined, pendingSummary: s.pendingSummary ? { ...s.pendingSummary, extraCups: undefined } : s.pendingSummary, seasons: s.seasons.map(r => ({ ...r, clubCupRun: undefined, leagueWorld: undefined, extraCups: undefined, cupRun: r.cupRun?.opening ? { ...r.cupRun, opening: undefined } : r.cupRun })) }),
+    withAdditions, additions, rest,
+    nationsRows: s.seasons.filter(r => r.nationsLeague !== undefined).length,
+    worldCupRows: s.seasons.filter(r => r.clubWorldCup !== undefined).length,
+    replayRows: s.seasons.filter(r => r.cupRun && 'roundsV1' in r.cupRun && r.cupRun.replay !== undefined).length,
   };
 }
 

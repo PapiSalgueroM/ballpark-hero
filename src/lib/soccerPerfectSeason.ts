@@ -51,6 +51,7 @@ interface SoccerPSCard {
 interface SoccerPSClub { id: string; name: string; roster: SoccerPSCard[]; mask: number; strengths: StrengthRange[] }
 interface DraftState {
   clubs: SoccerPSClub[];
+  openingStrength: ReturnType<typeof strengthSolver>;
   picks: Partial<Record<SoccerPSSlot, SoccerPSCard>>;
   skippedClubs: string[];
   open: number;
@@ -125,12 +126,24 @@ function strengthSolver(clubs: readonly SoccerPSClub[]) {
   return range;
 }
 
+// Replaying actions on each pick, save and reveal uses the same starting XI.
+// Keep only the last deal. Never cache picks, rerolls or a player's record.
+let lastDeal: { seed: number; clubs: readonly SoccerPSClub[]; range: ReturnType<typeof strengthSolver> } | undefined;
+function openingDeal(seed: number) {
+  if (lastDeal?.seed !== seed) {
+    const clubs = dealClubs(seed);
+    lastDeal = { seed, clubs, range: strengthSolver(clubs) };
+  }
+  return lastDeal;
+}
+
 function safeSlots(state: DraftState) {
-  const future = strengthSolver(state.clubs.slice(state.turn + 1));
   return SOCCER_PS_SLOTS.flatMap((slot, index) => {
     const bit = 1 << index;
     if ((state.open & bit) === 0) return [];
-    const [min, max] = future(0, state.open ^ bit);
+    // Rerolls replace only the current club. Every later club still belongs
+    // to the opening deal, even on the second reroll of this turn.
+    const [min, max] = state.openingStrength(state.turn + 1, state.open ^ bit);
     return Number.isFinite(max) ? [{ slot, bit, min, max }] : [];
   });
 }
@@ -159,7 +172,11 @@ function move(state: DraftState, action: SoccerPSAction, seed: number): boolean 
 }
 
 function replayDraft(seed: number, actions: readonly SoccerPSAction[]): DraftState | null {
-  const state: DraftState = { clubs: dealClubs(seed), picks: {}, skippedClubs: [], open: SLOT_MASK, turn: 0, strength: 0 };
+  const deal = openingDeal(seed);
+  const state: DraftState = {
+    clubs: [...deal.clubs], openingStrength: deal.range,
+    picks: {}, skippedClubs: [], open: SLOT_MASK, turn: 0, strength: 0,
+  };
   for (const action of actions) {
     if (!action || (action.type !== 'pick' && action.type !== 'reroll') || !move(state, action, seed)) return null;
   }
@@ -280,8 +297,10 @@ export function deriveSoccerRun(run: SoccerPSRun) {
   const openingDrawOdds = run.mode === 'daily'
     ? run.date !== null && run.date >= OPENING_DRAW_ODDS_DAILY_DATE
     : run.oddsRule === 'opening-draw';
-  const targetClubs = !current && openingDrawOdds && state.skippedClubs.length ? dealClubs(run.seed) : state.clubs;
-  const bestStrength = current ? null : strengthSolver(targetClubs)(0, SLOT_MASK)[1];
+  // Older runs compare against the final clubs, including any replacements.
+  const target = !current && !openingDrawOdds && state.skippedClubs.length
+    ? strengthSolver(state.clubs) : state.openingStrength;
+  const bestStrength = current ? null : target(0, SLOT_MASK)[1];
   const odds = bestStrength === null ? null : soccerSeasonOdds(state.strength, bestStrength);
   const season = odds ? simulateSoccerSeason(odds.win, run.seed) : null;
   const finished = run.revealed === SOCCER_PS_GAMES;

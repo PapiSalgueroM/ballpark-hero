@@ -1,11 +1,11 @@
 /**
  * Round 1601: the player card, drawn alone with a Back button (the tile rule), lazy. It prints what the reader
- * (src/lib/clubManagerCards.ts) returns and computes nothing of its own but the words; its "?" holds the rules and
+ * (src/lib/clubManagerCards.ts) returns and totals its recorded club lines. Its "?" holds the rules and
  * a worked example run through the same averageOf the card uses.
  */
 import { useMemo, useState } from 'react';
 import { ChevronLeft, HelpCircle } from 'lucide-react';
-import { moneyIn, type CareerState } from '@/lib/clubManager';
+import { moneyIn, playerFormImpact, type CareerState } from '@/lib/clubManager';
 import { averageOf, PAST_KEPT } from '@/lib/clubManagerCareerLines';
 import { playerCardOf, seasonLabelOf, type CardNote, type CardRef, type PlayerCard, type SeasonLine } from '@/lib/clubManagerCards';
 import { MadeUpTag } from '@/components/club-manager/SquadScreen';
@@ -26,6 +26,7 @@ function noteText(n: CardNote, card: PlayerCard, state: CareerState): string {
       ? `The league book counts from round ${n.from}, so his league clean sheets are left off here.`
       : `Counting from round ${n.from}. Goals before that are not in this count.`;
     case 'thin': return `The data covers only part of this league: ${n.share} in 100 of the other clubs' goals have a name.`;
+    case 'academyCover': return 'He’s helping out from the academy for matchdays. You can’t sign him.';
     case 'outside': return 'The game keeps goals for the clubs of your league only.';
     case 'leftclub': return `He is no longer on ${card.club}'s books. The count is what he scored for them this season.`;
     case 'thisclub': return `The count is for ${card.club} only. If he joined them this season, what he did at his old club is not in it.`;
@@ -41,7 +42,7 @@ function Line({ label, line, back, cards }: { label: string; line: SeasonLine; b
     back && line.cleanSheets !== null ? count(line.cleanSheets, 'clean sheet', 'clean sheets') : null,
   ].filter(Boolean);
   const sub = [
-    line.apps === null ? null : line.average === null ? 'No rating yet' : `Averaging ${avg(line.average)}`,
+    line.apps === null ? null : line.average === null ? 'No rating yet' : `Averaging ${avg(line.average)}/10`,
     cards && line.yellows ? `${line.yellows} yellow` : null,
     cards && line.reds ? `${line.reds} red` : null,
   ].filter(Boolean);
@@ -50,6 +51,38 @@ function Line({ label, line, back, cards }: { label: string; line: SeasonLine; b
       <div className="text-xs text-muted-foreground uppercase tracking-wider">{label}</div>
       <div className="text-sm font-bold text-foreground">{bits.join(', ')}</div>
       {sub.length > 0 && <div className="text-xs text-muted-foreground">{sub.join(', ')}</div>}
+    </div>
+  );
+}
+
+function RecordedTotals({ card, currentSeason }: { card: PlayerCard; currentSeason: number }) {
+  const now = card.now;
+  // The archive can already contain this season's row while the season review is open.
+  const earlier = card.past.filter(line => line.season < currentSeason && line.club === card.club);
+  if (!now || earlier.length === 0) return null;
+
+  const metrics = [
+    ['apps', 'appearance', 'appearances'],
+    ['goals', 'goal', 'goals'],
+    ['assists', 'assist', 'assists'],
+    ['cleanSheets', 'clean sheet', 'clean sheets'],
+  ] as const;
+  const totals = metrics.flatMap(([key, singular, plural]) => {
+    let total = now[key];
+    if (total === null) return [];
+    for (const line of earlier) {
+      const value = line.metrics.find(metric => metric.key === key)?.value;
+      if (value == null) return [];
+      total += value;
+    }
+    return [count(total, singular, plural)];
+  });
+
+  return (
+    <div className="space-y-1 border-t border-border/40 pt-2">
+      <div className="text-xs text-muted-foreground uppercase tracking-wider">Recorded totals</div>
+      <p className="text-sm font-bold text-foreground">{totals.join(', ')}</p>
+      <p className="text-xs text-muted-foreground">All competitions at {card.club} in this save, from this season and {count(earlier.length, 'earlier recorded season', 'earlier recorded seasons')}.</p>
     </div>
   );
 }
@@ -97,6 +130,10 @@ function LeagueOvr({ history }: { history: NonNullable<PlayerCard['leagueOvr']> 
 export function PlayerCardScreen({ card: ref, career, onBack }: { card: CardRef; career: CareerState; onBack: () => void }) {
   const [help, setHelp] = useState(false);
   const card = useMemo(() => playerCardOf(career, ref), [career, ref]);
+  // Only the active squad has a match-day OVR here. The parent club's
+  // copy of a player out on loan has no record of the host's recent form.
+  const active = ref.k === 'mine' ? career.squad.find(p => p.id === ref.id) : undefined;
+  const form = active && playerFormImpact(active);
   const money = moneyIn(career);
   /* The top row's right corner is the page's own "?" (How to Play Club Manager), so the card's own "?" sits beside
      the name instead. */
@@ -129,7 +166,15 @@ export function PlayerCardScreen({ card: ref, career, onBack }: { card: CardRef;
           </div>
           {(card.rating !== null || card.worth !== null) && (
             <div className="text-xs text-muted-foreground">
-              {[card.rating === null ? null : `Rated ${card.rating}`, card.worth === null ? null : `Worth ${money(card.worth)}`].filter(Boolean).join(', ')}
+              {[card.rating === null ? null : form ? `Base OVR ${card.rating}` : `OVR ${card.rating}`,
+                form && `Match OVR ${form.matchOvr}`, card.worth === null ? null : `Worth ${money(card.worth)}`].filter(Boolean).join(' · ')}
+              {form && form.grades.length > 0 && (
+                <p data-cm-card-form className="mt-1 leading-relaxed">
+                  Latest game rating {(form.grades[form.grades.length - 1] / 10).toFixed(1)}/10.{' '}
+                  {form.grades.length < 3 ? 'Form kicks in after three rated games.'
+                    : `Form uses the last ${form.grades.length} rated games.`}
+                </p>
+              )}
             </div>
           )}
         </div>
@@ -167,6 +212,7 @@ export function PlayerCardScreen({ card: ref, career, onBack }: { card: CardRef;
                 })}
               </tbody>
             </table>}
+          <RecordedTotals card={card} currentSeason={career.season} />
         </div>
       )}
       {card.leagueOvr && <LeagueOvr history={card.leagueOvr} />}

@@ -17,7 +17,8 @@ vi.mock('@/lib/clubManagerUiInfo', () => ({
   FACILITY_INFO: Object.fromEntries(['recruitment', 'coaching', 'facilities'].map(kind => [kind, { emoji: '', label: kind, blurb: kind }])),
 }));
 
-vi.mock('@/lib/clubManager', () => ({
+vi.mock('@/lib/clubManager', async importOriginal => ({
+  ...await importOriginal<typeof import('@/lib/clubManager')>(),
   SCOUT_REGIONS: [{ id: 'region', name: 'Region', flag: '' }],
   SCOUT_TRIPS: [{ weeks: 1 }, { weeks: 2 }],
   MAX_SCOUTS: 3,

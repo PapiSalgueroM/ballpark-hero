@@ -274,6 +274,21 @@ export function makeDailyPicker(sportKey: string, dateStr: string = getDailyDate
   return (len: number) => Math.floor(rand() * len);
 }
 
+/** Switch at an ET puzzle boundary so a release cannot change today's game.
+ * Older puzzles use the next wheel draw, including any rerolls and skips.
+ * From the switch, everyone faces the same game rolls regardless of how
+ * many squads they saw. Keep this salt separate from playoffSeedForDaily. */
+export const DAILY_SEASON_SEED_FROM = '2027-01-01';
+
+export function dailySeasonSeed(
+  sport: PerfectSeasonSportKey,
+  dateStr: string,
+  wheel: (len: number) => number,
+): number {
+  if (dateStr < DAILY_SEASON_SEED_FROM) return wheel(2 ** 31);
+  return (dailySportSeed(sport, dateStr) ^ 0x53696d31) >>> 0;
+}
+
 /**
  * Round 821: the first ET date whose daily deals from the whole wheel.
  *

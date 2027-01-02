@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { acceptBid, appearanceFeeClubs, appearanceFeeDesk, appearanceFeeTerms, applyForJob, beginLeagueCoachSeason, benchForHalftime, canBookAppearanceFee,
-  buildMarket, dealPackageValue, finishSeason, generateIncomingBids, loanOutPlayer, makeHalftimeSub, makeOffer,
+  buildMarket, dealPackageValue, finishSeason, generateIncomingBids, loadCareer, loanOutPlayer, makeHalftimeSub, makeOffer,
   offerTerms, playNextEntry, recallLoanedPlayer, resumeMatch, setTransferStatus, startCareer, startNegotiation,
   startNextSeason, type AppearanceFee, type CareerState, type DealExtras } from '@/lib/clubManager';
+import { addTransferInstalment, transferInstalmentDesk, transferInstalmentReceipts } from '@/lib/clubManagerTransferInstalments';
 import { joinClubNow } from '@/lib/clubManagerCalendar';
 import { addAppearanceFee, recordFeeAppearances, settleAppearanceFees } from '@/lib/clubManagerAppearanceFees';
 import { closeLedger, projectFinances } from '@/lib/clubManagerFinances';
@@ -110,8 +111,8 @@ describe('negotiated senior league appearance fees', () => {
       expect(makeOffer(open,27.8,bad as DealExtras)).toBeNull();
     }
     const signed = sign({addOn:5,appearanceTrigger:5});
-    expect(signed.budget).toBe(36.9);
-    expect(signed.seasonSignings.at(-1)).toMatchObject({name:target.name,fee:27.8,bonus:8.3});
+    expect(signed.budget).toBe(37.5);
+    expect(signed.seasonSignings.at(-1)).toMatchObject({name:target.name,fee:27.8,bonus:7.7});
     expect(appearanceFeeDesk(signed)[0]).toMatchObject({player:target.name,buyer:'Aston Villa',seller:'Real Betis',amount:5,threshold:5,appearances:0,paid:0,payments:[]});
     expect(signed.pendingAddOns ?? []).toEqual([]);
     const generic = sign({addOn:5});
@@ -311,4 +312,136 @@ describe('negotiated senior league appearance fees', () => {
     addAppearanceFee(signed,generated,'Real Betis',5,15);
     expect(appearanceFeeDesk(signed)[0]).toMatchObject({playerId:generated.id,generated:true});
   });
+});
+
+describe('appearance payments with smaller match receipts', () => {
+  function partialFee() {
+    const before = four();
+    before.exactTransferCosts = 1;
+    before.budget = 6.5;
+    const state = play(before, true, 5).state;
+    expect(appearanceFeeDesk(state)[0]).toMatchObject({status: 'due', appearances: 5});
+    return state;
+  }
+
+  it('keeps the last penny above the reserve and never spends the same payment twice', () => {
+    const due = partialFee();
+    const before = appearanceFeeDesk(due)[0];
+    const date = {season: due.season, week: due.week};
+    due.budget = 5.00999999;
+    settleAppearanceFees(due, date);
+    expect(due.budget).toBe(5.00999999);
+    expect(appearanceFeeDesk(due)[0]).toEqual(before);
+    due.budget = 5.01000001;
+    settleAppearanceFees(due, date);
+    expect(due.budget).toBe(5.00000001);
+    const restored = JSON.parse(JSON.stringify(due));
+    settleAppearanceFees(restored, date);
+    expect(appearanceFeeDesk(restored)[0].payments).toEqual([...before.payments, {...date, amount: 0.01}]);
+    restored.budget = 12.00321987;
+    settleAppearanceFees(restored, date);
+    const paid = appearanceFeeDesk(restored)[0];
+    const remaining = Math.round((5 - before.paid - 0.01) * 100);
+    expect(restored.budget).toBe((1_200_321_987 - remaining * 1_000_000) / 100_000_000);
+    expect(paid.status).toBe('paid');
+    expect(paid.paid).toBe(5);
+    expect(paid.payments).toEqual([...before.payments, {...date, amount: (remaining + 1) / 100}]);
+  });
+
+  it('keeps competing claims in order when a returning manager next joins a seller', () => {
+    const debt = appearanceFeeDesk(partialFee())[0];
+    const finished = endOfSeason(sign());
+    finished.exactTransferCosts = 1;
+    finished.appearanceFees = [debt];
+    const [a, b, c] = finished.squad.filter(p => p.id !== debt.playerId);
+    for (const [man, seller] of [[a, 'Everton'], [b, 'Fulham'], [c, 'Brentford']] as const) {
+      expect(addTransferInstalment(finished, man, seller, 40)).toBe(true);
+    }
+    const away = seeded(1013904226, () => startNextSeason(finished, 'Everton'));
+    expect(transferInstalmentDesk(away)).toEqual([]);
+    expect(transferInstalmentDesk(away, 'Aston Villa').map(row => row.paid)).toEqual([0, 0, 0]);
+    const { before, hired } = takeJob(loadCareer(JSON.stringify(away))!, 'Aston Villa');
+    const control = structuredClone(before);
+    delete control.appearanceFees;
+    delete control.transferInstalments;
+    const plain = seeded(241, () => joinClubNow(control))!;
+    const available = Math.floor((Math.round(plain.budget * 1e8) - 500_000_000) / 1e6);
+    const bonus = 500 - Math.round(debt.paid * 100);
+    const second = (available - bonus - 4000) / 100;
+    expect(second).toBeGreaterThan(0);
+    expect(second).toBeLessThan(40);
+    const date = {season: hired.season, week: hired.week};
+    const back = loadCareer(JSON.stringify(hired))!;
+    expect(appearanceFeeDesk(back)[0]).toMatchObject({status: 'paid', payments: [
+      ...debt.payments, {...date, amount: bonus / 100},
+    ]});
+    expect(transferInstalmentDesk(back)).toMatchObject([
+      {seller: 'Brentford', paid: 0, status: 'due', payments: []},
+      {seller: 'Fulham', paid: second, status: 'due', payments: [{...date, amount: second}]},
+      {seller: 'Everton', paid: 40, status: 'paid', payments: [{...date, amount: 40}]},
+    ]);
+    expect(Math.round(back.budget * 1e8)).toBe(Math.round(plain.budget * 1e8) - available * 1e6);
+    expect(back.budget).toBeGreaterThanOrEqual(5);
+    expect(back.budget).toBeLessThan(5.01);
+    expect(projectFinances(back).spend.find(line => line.id === 'transferInstalments'))
+      .toMatchObject({actual: (available - bonus) / 100, projected: 120});
+    expect(closeLedger(back).transferOut - closeLedger(plain).transferOut).toBeCloseTo(available / 100, 2);
+
+    // Villa can pay more from its match receipts while Fulham consider the application.
+    // Freeze the claim at handover, then compare Fulham's opening to a career without it.
+    const next = takeJob(back, 'Fulham');
+    const claims = transferInstalmentDesk(next.before);
+    expect(claims[1].seller).toBe('Fulham');
+    expect(claims[1].paid).toBeGreaterThanOrEqual(second);
+    const without = structuredClone(next.before);
+    delete without.transferInstalments;
+    const baseline = seeded(241, () => joinClubNow(without))!;
+    const seller = loadCareer(JSON.stringify(next.hired))!;
+    expect(seller.clubName).toBe('Fulham');
+    expect(seller.budget).toBe(baseline.budget);
+    expect(transferInstalmentDesk(seller)).toEqual([]);
+    expect(transferInstalmentDesk(seller, 'Aston Villa')).toEqual(claims);
+    const receipts = transferInstalmentReceipts(seller);
+    expect(receipts.received).toBe(claims[1].paid);
+    expect(receipts.thisSeason).toBe(claims[1].paid);
+    expect(receipts.due).toBeCloseTo(40 - claims[1].paid, 2);
+    expect(receipts.receipts.map(({season, week, amount}) => ({season, week, amount})))
+      .toEqual([...claims[1].payments].reverse());
+    expect(transferInstalmentReceipts(seller, 'Everton').received).toBe(40);
+    expect(transferInstalmentReceipts(seller, 'Brentford').due).toBeCloseTo(40 - claims[0].paid, 2);
+    expect(closeLedger(seller).transferIn).toBe(closeLedger(baseline).transferIn);
+    expect(appearanceFeeDesk(seller, 'Aston Villa')).toEqual(appearanceFeeDesk(next.before));
+    expect(projectFinances(seller).spend.find(line => line.id === 'transferInstalments')).toBeUndefined();
+  }, 30000);
+
+  it('charges only Villa on reappointment, on the same date as a guaranteed fee', () => {
+    const debt = appearanceFeeDesk(partialFee())[0];
+    const finished = endOfSeason(sign());
+    finished.exactTransferCosts = 1;
+    finished.appearanceFees = [debt];
+    const another = finished.squad.find(p => p.id !== debt.playerId)!;
+    expect(addTransferInstalment(finished, another, 'Fulham', 1.5)).toBe(true);
+    const away = seeded(1013904226, () => startNextSeason(finished, 'Everton'));
+    expect(away.exactTransferCosts).toBe(1);
+    expect(appearanceFeeDesk(away)).toEqual([]);
+    expect(transferInstalmentDesk(away)).toEqual([]);
+    const move = takeJob(away, 'Aston Villa');
+    expect(appearanceFeeDesk(move.before, 'Aston Villa')[0]).toEqual(debt);
+    const control = structuredClone(move.before);
+    delete control.appearanceFees;
+    const plain = seeded(241, () => joinClubNow(control))!;
+    const back = move.hired;
+    expect(back.clubName).toBe('Aston Villa');
+    expect(back.exactTransferCosts).toBe(1);
+    const remaining = Math.round((debt.amount - debt.paid) * 100) / 100;
+    const date = {season: back.season, week: back.week};
+    expect(transferInstalmentDesk(back)[0]).toMatchObject({ status: 'paid', payments: [{ ...date, amount: 1.5 }] });
+    expect(appearanceFeeDesk(back)[0]).toMatchObject({status: 'paid', paid: 5,
+      payments: [...debt.payments, {...date, amount: remaining}]});
+    expect(Math.round((plain.budget - back.budget) * 100)).toBe(Math.round(remaining * 100));
+    const reopened = JSON.parse(JSON.stringify(back));
+    settleAppearanceFees(reopened, date);
+    expect(reopened.budget).toBe(back.budget);
+    expect(reopened.appearanceFees).toEqual(back.appearanceFees);
+  }, 30000);
 });

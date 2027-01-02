@@ -21,7 +21,7 @@ const control = process.env.LIVE_CELEBRATION_CONTROL || '';
 const baseline = 'keeps original goal, save and miss destinations without mutation or random draws';
 const controls = {
   missing: { anchor: "event.kind === 'goal' && flight === 1 ? smooth(resolve / .55) : 0", replacement: '0', test: 'raises only the scorer and two nearest outfield teammates after net contact' },
-  figure: { anchor: "data-cm-actor-pose={celebrate ? 'celebrate' : dive ? 'dive' : kick ? 'strike' : 'stand'}", replacement: "data-cm-actor-pose={dive ? 'dive' : kick ? 'strike' : 'stand'}", test: 'draws raised arms on the actual scorer figure' },
+  figure: { anchor: "data-cm-actor-pose={poseName}", replacement: "data-cm-actor-pose={dive ? 'dive' : kick ? 'strike' : 'stand'}", test: 'draws raised arms on the actual scorer figure' },
   expiry: { anchor: 'clock - action.event.at <= 1.05', replacement: 'clock - action.event.at <= 100', test: 'freezes with the viewer clock and expires at the existing action boundary' },
   reduced: { anchor: 'reduced ? 1.05 : clock - action.event.at', replacement: 'clock - action.event.at', test: 'uses a static raised-arm finish under reduced motion' },
   /* Round 1101: goalWindow reads net contact as the instant the line fires, so a binder's score would change before the ball is in. */

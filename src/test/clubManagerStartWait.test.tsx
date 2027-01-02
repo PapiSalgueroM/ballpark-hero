@@ -20,7 +20,7 @@
  * Negative control, on a runner 2026-10-10: with src/hooks/useClubManager.ts
  * put back to the reviewed commit f238da12 every test here fails.
  */
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, waitFor, act } from '@testing-library/react';
 
 vi.mock('@/lib/completions', () => ({ recordCompletion: vi.fn(), recordActivity: vi.fn(), recordStreakDay: vi.fn() }));
@@ -49,11 +49,18 @@ import { reloadToRetryChunk } from '@/lib/freshBuild';
 const LABEL = eraById('now').label;
 const EIGHT_SECONDS = 8000;
 
-/** The picker as the page drives it: the club tap passes the era (that is what asks for the list), then the dugout step. */
-async function tapAndConfirm(club: string) {
+// Boot a fresh picker before each scenario. The wait under test starts
+// when the player confirms the club, after the initial roster load.
+const renderPicker = () => renderHook(() => useClubManager());
+let rendered: ReturnType<typeof renderPicker>;
+beforeEach(async () => {
   localStorage.clear();
-  const rendered = renderHook(() => useClubManager());
+  rendered = renderPicker();
   await waitFor(() => expect(rendered.result.current.phase).toBe('clubSelect'));
+});
+
+/** The picker as the page drives it: the club tap passes the era (that is what asks for the list), then the dugout step. */
+function tapAndConfirm(club: string) {
   act(() => rendered.result.current.chooseClub(club, 'now'));
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   act(() => rendered.result.current.confirmClub('now'));
@@ -63,7 +70,7 @@ afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
 describe('Club Manager: a start that is waiting for its fixture list', () => {
   it('waits by name, then says the list did not load and asks, and starts on generated fixtures only when told to', async () => {
-    const { result } = await tapAndConfirm('Barcelona');
+    const { result } = tapAndConfirm('Barcelona');
     expect(result.current.phase).toBe('boot');
     expect(result.current.startWait).toEqual({ label: LABEL, failed: false });
     act(() => { vi.advanceTimersByTime(EIGHT_SECONDS - 1); });
@@ -86,7 +93,7 @@ describe('Club Manager: a start that is waiting for its fixture list', () => {
   });
 
   it('builds no career once the page has been left, neither at eight seconds nor when the list arrives', async () => {
-    const { unmount } = await tapAndConfirm('Juventus');
+    const { unmount } = tapAndConfirm('Juventus');
     unmount();
     const draws = vi.spyOn(Math, 'random');
     act(() => { vi.advanceTimersByTime(EIGHT_SECONDS * 2); });
@@ -101,7 +108,7 @@ describe('Club Manager: a start that is waiting for its fixture list', () => {
 
   it('a list that is refused says so at once, Try again asks for a new page, and nothing starts by itself', async () => {
     gates.eredivisie.fail();
-    const { result } = await tapAndConfirm('Ajax');
+    const { result } = tapAndConfirm('Ajax');
     vi.useRealTimers();
     await waitFor(() => expect(result.current.startWait).toEqual({ label: LABEL, failed: true }));
     expect(result.current.career).toBeNull();
@@ -114,21 +121,29 @@ describe('Club Manager: a start that is waiting for its fixture list', () => {
   });
 
   it('a list that turns up while the notice is on screen starts the career on it', async () => {
-    const { result } = await tapAndConfirm('Bayern Munich');
+    const { result } = tapAndConfirm('Bayern Munich');
     act(() => { vi.advanceTimersByTime(EIGHT_SECONDS); });
     expect(result.current.startWait).toEqual({ label: LABEL, failed: true });
     vi.useRealTimers();
-    gates.bundesliga.open();
+    // Wait on the same import the picker started. Polling the React state
+    // while the fixture file compiles can exhaust waitFor before it commits.
+    await act(async () => {
+      gates.bundesliga.open();
+      await ensureRealLeagueFixtures('bundesliga-2026-27-v1');
+    });
     await waitFor(() => expect(result.current.phase).toBe('hub'));
     expect(result.current.startWait).toBeNull();
     expect(result.current.career.realLeagueFixtures).toBe('bundesliga-2026-27-v1');
   });
 
   it('a list that arrives inside the wait starts the career on it, once', async () => {
-    const { result } = await tapAndConfirm('Benfica');
+    const { result } = tapAndConfirm('Benfica');
     expect(result.current.startWait).toEqual({ label: LABEL, failed: false });
     vi.useRealTimers();
-    gates.primeira.open();
+    await act(async () => {
+      gates.primeira.open();
+      await ensureRealLeagueFixtures('primeira-2026-27-v1');
+    });
     await waitFor(() => expect(result.current.phase).toBe('hub'));
     const career = result.current.career;
     expect(career.realLeagueFixtures).toBe('primeira-2026-27-v1');

@@ -34,6 +34,31 @@ export function isSiteAsset(url) {
   return !url.search && /^\/(?:assets\/[\w./-]+\.(?:js|css|woff2?|png|svg|webp|jpe?g|json)|home-art\/pitch-(?:small|wide)\.webp|(?:favicon|apple-touch-icon)[\w.-]*\.(?:png|svg|ico))$/i.test(url.pathname);
 }
 
+// The region check only runs on this origin. Intercept the same CA trace as
+// playGameDesktopRails and read only documents and static files from the build.
+export const adVisitOrigin = 'https://douknowball.com';
+export const optInTrace = 'h=douknowball.com\nloc=CA\n';
+export async function replaySiteRequest(route, source) {
+  const request = route.request(), url = new URL(request.url());
+  if (request.method() !== 'GET' || url.origin !== adVisitOrigin) return route.abort();
+  if (url.href === adVisitOrigin + '/cdn-cgi/trace') {
+    return route.fulfill({ contentType: 'text/plain', body: optInTrace });
+  }
+  const document = request.resourceType() === 'document' && /^\/(?:[a-z0-9-]+\/)*[a-z0-9-]*$/.test(url.pathname);
+  if (!document && !isSiteAsset(url)) return route.abort();
+  const target = new URL(source.origin);
+  target.pathname = url.pathname;
+  return route.fulfill(await staticReply(target.href));
+}
+
+// In opt-in regions the visitor opens choices from the footer.
+export async function openAdChoices(page) {
+  await page.locator('footer[data-site-chrome]').getByRole('button', { name: 'Cookie choices', exact: true }).click();
+  const choices = page.getByRole('region', { name: 'Cookie choices', exact: true });
+  await choices.waitFor({ state: 'visible' });
+  return choices;
+}
+
 // Callers allowlist the exact document or asset first. No cookies, referrer,
 // body, redirects or browser request headers are forwarded.
 export async function staticReply(target) {

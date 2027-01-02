@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { UsCareerCore } from '@/lib/usCareerSport';
 import type { UsSport } from '@/lib/usCareerToCoach';
 import { pushExtension, type ExtensionTalk } from '@/lib/usCareerExtension';
-import { pushFaOffer, type FaWindow, type FaOffer } from '@/lib/usCareerFreeAgency';
+import { oneYearWindow, pushFaOffer, type FaWindow, type FaOffer } from '@/lib/usCareerFreeAgency';
 import { acknowledgeMarketWheel, declineMarketExtension, extensionMarketProbabilities, freeAgencyMarketProbabilities,
   marketOfferComparison, marketWheelPosition, openMarketExtension, openMarketFreeAgency, pushMarketExtension,
   pushMarketFreeAgency, restoreMarketTalk, type UsCareerMarketTalk } from '@/lib/usCareerMarket';
@@ -92,6 +92,16 @@ describe('saved US contract market', () => {
     const next = pushMarketFreeAgency(openMarketFreeAgency(fa, 'nfl', w), 1, { ...pushArgs(95, tape([0.1, 0.5]).rng), maxYears: 1 });
     expect(next.kind === 'freeagency' && next.window.offers.every(o => o.years === 1)).toBe(true);
     expect(next.wheel?.draws).toEqual([0.1, 0.5]);
+  });
+  it('keeps a forced final season at one year after reload and an accepted raise', () => {
+    const veteran = career({ contractYears: 0, age: 40 });
+    const deal = openMarketFreeAgency(veteran, 'nba', oneYearWindow(windowOf()));
+    const held = restoreMarketTalk(clone(deal), veteran, 'nba')!;
+    const raised = pushMarketFreeAgency(held, 0, pushArgs(95, tape([0.1, 0.5]).rng));
+    expect(raised.wheel?.result).toBe('raised');
+    expect(raised.kind === 'freeagency' && raised.window.offers.every(o => o.years === 1)).toBe(true);
+    expect(restoreMarketTalk(clone(raised), veteran, 'nba')).toEqual(raised);
+    expect(restoreMarketTalk(openMarketFreeAgency(veteran, 'nba', { ...windowOf(), finalSeason: true }), veteran, 'nba')).toBeNull();
   });
   it.each([
     [94, [0.99, 0.2, 0.1], 'raised'], [85, [0.2, 0.2], 'raised'],

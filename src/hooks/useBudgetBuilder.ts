@@ -88,6 +88,7 @@ export interface BudgetBuilderState {
   activeSlot: number | null;
   setActiveSlot: (i: number | null) => void;
   candidates: Player[];
+  cheapestEligible: number | null;
   search: string;
   setSearch: (s: string) => void;
   spent: number;
@@ -147,10 +148,19 @@ export function useBudgetBuilder(): BudgetBuilderState {
   const [pools, setPools] = useState<Partial<Record<EraDef['id'], Player[] | null>>>({});
   const [eraId, setEraId] = useState<EraDef['id']>('today');
   const [formationName, setFormationName] = useState(FORMATIONS[0].name);
-  const [topic, setTopic] = useState<Topic>('all');
+  const [topic, changeTopic] = useState<Topic>('all');
   const [squad, setSquad] = useState<Squad>({});
-  const [activeSlot, setActiveSlot] = useState<number | null>(null);
+  const [activeSlot, changeSlot] = useState<number | null>(null);
   const [search, setSearch] = useState('');
+  // A search belongs to the current shirt and market only.
+  const setActiveSlot = useCallback((index: number | null) => {
+    changeSlot(index);
+    setSearch('');
+  }, []);
+  const setTopic = useCallback((value: Topic) => {
+    changeTopic(value);
+    setSearch('');
+  }, []);
   const [series, setSeries] = useState<SeriesResult | null>(null);
 
   const era = BB_ERAS.find(e => e.id === eraId) ?? BB_ERAS[0];
@@ -172,8 +182,6 @@ export function useBudgetBuilder(): BudgetBuilderState {
     setPools(prev => prev[eraId] === null ? { ...prev, [eraId]: undefined } : prev);
   }, [eraId]);
 
-  const pool = loadedPool ?? [];
-
   const formation = useMemo(
     () => FORMATIONS.find(f => f.name === formationName) ?? FORMATIONS[0],
     [formationName],
@@ -181,8 +189,11 @@ export function useBudgetBuilder(): BudgetBuilderState {
 
   // Era pools before ~2020 predate some topic data; topics only apply Today.
   const topicPool = useMemo(
-    () => (era.id === 'today' ? filterByTopic(pool, topic) : pool),
-    [pool, topic, era.id],
+    () => {
+      const pool = loadedPool ?? [];
+      return era.id === 'today' ? filterByTopic(pool, topic) : pool;
+    },
+    [loadedPool, topic, era.id],
   );
 
   const moneyXi = useMemo(() => moneyXiFor(topicPool, formation), [topicPool, formation]);
@@ -226,20 +237,23 @@ export function useBudgetBuilder(): BudgetBuilderState {
     [squad],
   );
 
-  const candidates = useMemo(() => {
+  const eligible = useMemo(() => {
     if (activeSlot === null) return [];
     const slot: FormationSlot | undefined = formation.slots[activeSlot];
     if (!slot) return [];
-    const currentCost = squad[activeSlot]?.marketValue ?? 0;
-    const budgetForSlot = remaining + currentCost;
-    const q = search.trim().toLowerCase();
     return topicPool
       .filter(p => slot.allowed.includes(p.position))
       .filter(p => !usedNames.has(p.name) || squad[activeSlot]?.name === p.name)
-      .filter(p => p.marketValue <= budgetForSlot)
-      .filter(p => (q ? p.name.toLowerCase().includes(q) || p.club.toLowerCase().includes(q) : true))
       .sort((a, b) => b.marketValue - a.marketValue);
-  }, [activeSlot, formation, topicPool, usedNames, squad, remaining, search]);
+  }, [activeSlot, formation, topicPool, usedNames, squad]);
+  const cheapestEligible = eligible.at(-1)?.marketValue ?? null;
+  const candidates = useMemo(() => {
+    if (activeSlot === null) return [];
+    const limit = remaining + (squad[activeSlot]?.marketValue ?? 0);
+    const q = search.trim().toLowerCase();
+    return eligible.filter(p => p.marketValue <= limit && (!q || p.position.toLowerCase() === q ||
+      p.name.toLowerCase().includes(q) || p.club.toLowerCase().includes(q)));
+  }, [activeSlot, eligible, squad, remaining, search]);
 
   const score = budgetScore(teamRating, remaining, criterionMet, series?.outcome);
   const finalScore = complete ? score.total : 0;
@@ -256,9 +270,8 @@ export function useBudgetBuilder(): BudgetBuilderState {
     if (activeSlot === null) return;
     setSquad(prev => ({ ...prev, [activeSlot]: p }));
     setActiveSlot(null);
-    setSearch('');
     setSeries(null);
-  }, [activeSlot]);
+  }, [activeSlot, setActiveSlot]);
 
   const release = useCallback((slotIndex: number) => {
     setSquad(prev => {
@@ -272,25 +285,20 @@ export function useBudgetBuilder(): BudgetBuilderState {
   const reset = useCallback(() => {
     setSquad({});
     setActiveSlot(null);
-    setSearch('');
     setSeries(null);
-  }, []);
+  }, [setActiveSlot]);
 
   // Changing formation or era clears the squad: slot indices shift and era
   // pools are different players entirely.
   const setFormation = useCallback((name: string) => {
     setFormationName(name);
-    setSquad({});
-    setActiveSlot(null);
-    setSeries(null);
-  }, []);
+    reset();
+  }, [reset]);
 
   const setEra = useCallback((id: EraDef['id']) => {
     setEraId(id);
-    setSquad({});
-    setActiveSlot(null);
-    setSeries(null);
-  }, []);
+    reset();
+  }, [reset]);
 
   const shareText = useMemo(() => {
     if (!complete) return '';
@@ -304,7 +312,7 @@ export function useBudgetBuilder(): BudgetBuilderState {
   return {
     loading, marketUnavailable, retryMarket, pool: topicPool, formation, setFormation, topic, setTopic,
     era, setEra, budget,
-    squad, activeSlot, setActiveSlot, candidates, search, setSearch,
+    squad, activeSlot, setActiveSlot, candidates, cheapestEligible, search, setSearch,
     spent, remaining, filled, complete, teamRating,
     criterion, criterionMet, moneyXi, moneyRating, series, playFinal, finalScore, score,
     sign, release, reset, shareText,

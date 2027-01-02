@@ -30,7 +30,7 @@ import { ACTION_SPAN, GOAL_MOUTH, NET_AT } from '@/components/pitch-motion/contr
 import type { PitchEvent, PitchInput } from '@/components/pitch-motion/contract';
 import { actionFrame, LivePitchPlayer, ownGoalFigure, useLiveSimMotion } from '@/components/pitch-motion/motion';
 import type { MotionEvent, MotionFrame, MotionPlayer, MotionScene } from '@/components/pitch-motion/motion';
-import { pitchPlan, pitchScene } from '@/components/pitch-motion/scene';
+import { pitchPlan, pitchScene, PITCH_LATE } from '@/components/pitch-motion/scene';
 import type { PitchPlaced } from '@/components/pitch-motion/scene';
 import { LiveSimScreen, stagePitchInput, labelsShort } from '@/components/club-manager/LiveSimScreen';
 
@@ -793,12 +793,18 @@ describe('Round 1216: an own goal in the live match', () => {
       .some(li => li.textContent!.startsWith(`${goal.minute}'`) && li.textContent!.includes('GOAL!') && li.textContent!.includes(goal.text) && li.textContent!.includes('(O.G)'));
     const frames: PageFrame[] = [];
     let toldEarly = 0;
-    /* 1.3 seconds at the default speed: the line fires a fifth of a second in and the ball is in at about one. */
-    for (let i = 0; i < 80; i++) {
+    /* Start 0.2 minutes before the line. At 2x a same-minute foul can delay
+       the action by PITCH_LATE seconds. Keep the full 80-frame window and
+       check the score and log throughout any wait for the whistle. */
+    const delayFrames = Math.ceil(PITCH_LATE * 1000 / 16);
+    for (let i = 0; i < 80 + delayFrames; i++) {
       await step(16);
       frames.push(readPage(mounted.container));
       if (told() && frames[frames.length - 1].phase !== 'net') toldEarly++;
     }
+    const start = frames.findIndex(f => f.motion === 'goal');
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(start).toBeLessThanOrEqual(Math.ceil(200 / 16) + delayFrames + 2);
     const card = expectOwnGoalOnPage(frames, career, goal, before, after)!;
     console.log(`[1216 viewer] an own goal for ${side}, match ${fixture!.match} of the search, ${goal.minute}' ${goal.text}: card "${card.line}" under "${card.club}"`);
     expect(card.side).toBe(side);

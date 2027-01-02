@@ -324,7 +324,6 @@ export default function TrainingPanel({ career, available, onComplete, onDrill, 
           {showRules && <p>Tap cones in order with as few slips as possible. Sprint Burst gives you five seconds to tap the track. Pick five penalty spots, or watch the tell and dive for five keeper shots. Hit eight passing gates before they close.</p>}
           {showRules && <p>Pause or opening these rules freezes the drill, including a shot reveal. Leaving the tab pauses it too. Close the rules, then choose Resume practice to carry on. Drills and Close discard the unfinished run.</p>}
           <p>One bank per season: 50 earns +1 to the shown stat next season, 80 earns +2. Example: three goals from five penalties score 60 and earn +1. A score below 50 uses the session without a gain.</p>
-          <p>Keep practising after you bank. Extra runs are just for a score and do not change your career.</p>
         </div>}
         {legacyPlaying && <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2 text-xs">
           <span role="status">{clock.paused ? "Practice paused. Your time and score are held." : "Pause any time. Drills leaves this run."}</span>
@@ -562,6 +561,9 @@ export default function TrainingPanel({ career, available, onComplete, onDrill, 
                 <div className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">session score</div>
               </div>
               <p className="text-sm font-bold">{tierText}</p>
+              {(banked || (available && !practiceOnly)) && (
+                <p className="text-xs text-muted-foreground">Keep practising after you bank. Extra runs are just for a score and do not change your career.</p>
+              )}
             </div>
             {!banked && available && !practiceOnly ? (
               <button

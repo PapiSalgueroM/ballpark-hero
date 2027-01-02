@@ -1,9 +1,14 @@
 import { useState } from 'react';
+import type { Position } from '@/types/game';
+import { ALL_POSITIONS } from '@/lib/positionFit';
+import { AcademyRisk, GraduateHistory, ProspectDevelopment, ScoutReports } from './AcademyProgress';
+import { currencySymbol } from '@/lib/clubManagerStart';
+import { formatNumber } from '@/lib/formatNumber';
 import { cn } from '@/lib/utils';
 import { GraduationCap, Search, ArrowUpCircle } from 'lucide-react';
 import {
-  SCOUT_REGIONS, SCOUT_TRIPS, MAX_SCOUTS, MAX_PROSPECTS,
-  academyUpgradeCost, tripCost, money, moneyIn, prospectRegistrationRefusal,
+  squadPlacesUsed, januarySpotNotice, SCOUT_REGIONS, SCOUT_TRIPS, MAX_SCOUTS, MAX_PROSPECTS,
+  academyContract, academyUpgradeCost, tripCost, money, moneyIn, prospectRegistrationRefusal, academyFamilyOffer, answerFamilyTrial,
 } from '@/lib/clubManager';
 import { FACILITY_INFO } from '@/lib/clubManagerUiInfo';
 import type { CareerState, FacilityKind, Prospect, Scout } from '@/lib/clubManager';
@@ -11,13 +16,15 @@ import { useRevealScroll } from '@/hooks/useRevealScroll';
 import { CelebrationStyles } from '@/components/club-manager/Celebration';
 import { DeskCueLine, useDeskCue } from '@/components/club-manager/deskCue';
 import type { DeskCueRead } from '@/components/club-manager/deskCue';
+import { CommitmentEstimate, ContractLengthPicker } from '@/components/club-manager/ContractLengthPicker';
 
 interface AcademyScreenProps {
   career: CareerState;
+  onCommit?: (make: (current: CareerState) => CareerState | null) => boolean;
   onUpgrade: (kind: FacilityKind) => void;
-  onHire: (candidateId: string, regionId: string, weeks: number) => void;
+  onHire: (candidateId: string, regionId: string, weeks: number, role?: Position) => void;
   onRecall: (scoutId: string) => void;
-  onPromote: (prospectId: string) => void;
+  onPromote: (prospectId: string, years?: number) => void;
   onRelease: (prospectId: string) => void;
 }
 
@@ -44,45 +51,55 @@ function bandLabel(p: Prospect): string {
    this helper is outside the component and would otherwise keep printing
    pounds while the rest of the screen followed the setting. */
 function ProspectRow({
-  p, budget, squadFull, registration, onPromote, onRelease, fmt,
+  p, career, squadFull, registration, onPromote, onRelease, fmt, commit,
 }: {
-  p: Prospect; budget: number; squadFull: boolean; registration: string | null;
-  onPromote: (id: string) => void; onRelease: (id: string) => void;
+  commit: AcademyScreenProps['onCommit'];
+  p: Prospect; career: CareerState; squadFull: boolean; registration: string | null;
+  onPromote: (id: string, years?: number) => void; onRelease: (id: string) => void;
   fmt: (n: number) => string;
 }) {
-  const affordable = p.fee <= budget;
+  const [length, setLength] = useState<number>();
+  const standard = academyContract(career, p);
+  const contract = length !== undefined && standard.lengths.includes(length) ? academyContract(career, p, length) : standard;
+  const affordable = contract.fee <= career.budget;
   return (
-    <div className="flex items-center gap-2 py-1.5 border-b border-border/30 last:border-0">
+    <div className="border-b border-border/60 py-2 last:border-0">
+    <div className="flex flex-wrap items-center gap-2 py-1.5">
       <span className="w-9 shrink-0 text-[10px] font-bold text-muted-foreground bg-secondary rounded px-1 py-0.5 text-center">{p.position}</span>
-      <div className="flex-1 min-w-0">
-        <div className="text-xs text-foreground truncate">
+      <div className="min-w-[9rem] flex-1">
+        <div className="break-words text-xs text-foreground">
           {p.flag} {p.name} <span className="text-muted-foreground">({p.age})</span>
         </div>
-        <div className="text-[9px] text-muted-foreground">
+        {p.retiredParent && <p className="text-[10px] text-primary">Son of {p.retiredParent} in this save</p>}
+        <div className="text-[11px] text-muted-foreground">
           Now {p.rating} · scout says he tops out {p.lowGuess} to {p.highGuess} · {bandLabel(p)}
         </div>
+        <ContractLengthPicker name={p.name} years={contract.years} lengths={contract.lengths} onChange={setLength} />
+        <CommitmentEstimate career={career} age={p.age} years={contract.years} wage={contract.wage} bonus={contract.fee} />
       </div>
       <div className="shrink-0 text-right">
-        <div className="text-[9px] text-muted-foreground mb-0.5">{p.fee > 0 ? fmt(p.fee) : 'Free'}</div>
+        <div className="text-[11px] text-muted-foreground mb-1">{contract.wage}k a week · {contract.fee > 0 ? fmt(contract.fee) : 'Free'}</div>
         <div className="flex gap-1">
           <button
             aria-label={`Sign him: ${p.name}`}
-            onClick={() => onPromote(p.id)}
+            onClick={() => contract.years === standard.years ? onPromote(p.id) : onPromote(p.id, contract.years)}
             disabled={!affordable || squadFull || !!registration}
             title={registration ?? undefined}
-            className="text-[9px] font-bold rounded-full px-2 py-0.5 border border-primary/50 text-primary hover:bg-primary/10 disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
+            className="min-h-11 text-xs font-bold rounded-lg px-3 border border-primary/50 text-primary hover:bg-primary/10 disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
           >
             Sign him
           </button>
           <button
             aria-label={`Let go: ${p.name}`}
             onClick={() => onRelease(p.id)}
-            className="text-[9px] rounded-full px-2 py-0.5 border border-border text-muted-foreground hover:text-foreground transition-colors"
+            className="min-h-11 text-xs rounded-lg px-3 border border-border text-muted-foreground hover:text-foreground transition-colors"
           >
             Let go
           </button>
         </div>
       </div>
+    </div>
+    {commit && <ProspectDevelopment career={career} kid={p} commit={commit} />}
     </div>
   );
 }
@@ -93,13 +110,13 @@ function ScoutOnTheRoad({ s, onRecall }: { s: Scout; onRecall: (id: string) => v
       <span className="text-base shrink-0">{s.regionFlag}</span>
       <div className="flex-1 min-w-0">
         <div className="text-xs text-foreground truncate">{s.name}</div>
-        <div className="text-[9px] text-muted-foreground">
-          {s.regionName} · {s.weeksLeft} week{s.weeksLeft === 1 ? '' : 's'} left · {s.found} found so far
+        <div className="text-[11px] text-muted-foreground">
+          {s.regionName} · {s.targetRole ?? 'Any position'} · {s.weeksLeft} report{s.weeksLeft === 1 ? '' : 's'} left · {s.found} found so far
         </div>
       </div>
       <button
         onClick={() => onRecall(s.id)}
-        className="shrink-0 text-[9px] rounded-full px-2 py-0.5 border border-border text-muted-foreground hover:text-foreground transition-colors"
+        className="shrink-0 min-h-11 text-xs rounded-lg px-3 border border-border text-muted-foreground hover:text-foreground transition-colors"
       >
         Call him home
       </button>
@@ -112,16 +129,30 @@ function ScoutOnTheRoad({ s, onRecall }: { s: Scout; onRecall: (id: string) => v
  * scouts you can have on the road, and everyone they turn up sitting on the
  * books waiting for you to decide.
  */
-export function AcademyScreen({ career, onUpgrade, onHire, onRecall, onPromote, onRelease }: AcademyScreenProps) {
+export function AcademyScreen({ career, onUpgrade, onHire, onRecall, onPromote, onRelease, onCommit }: AcademyScreenProps) {
   /* Round 514: the money symbol follows the start option. Shadowing the
      import here is one line instead of a career argument on every call. */
   const money = moneyIn(career);
   const a = career.academy;
   const [picking, setPicking] = useState<string | null>(null);
   const [region, setRegion] = useState<string>(SCOUT_REGIONS[0].id);
+  const [role, setRole] = useState<Position | ''>('');
   const [weeks, setWeeks] = useState<number>(SCOUT_TRIPS[1].weeks);
   const [positionFilter, setPositionFilter] = useState('');
   const [ageFilter, setAgeFilter] = useState('');
+  const [reply, setReply] = useState('');
+  const balance = currencySymbol(career) + formatNumber(Math.round(career.budget * 1_000_000));
+  const offer = onCommit ? academyFamilyOffer(career) : null;
+  const answer = (accept: boolean) => {
+    if (!offer || !onCommit) return;
+    if (!onCommit(current => current === career ? answerFamilyTrial(current, offer.kid.id, accept) : null)) {
+      setReply('Could not save your decision. Try again.');
+      return;
+    }
+    if (accept) { setPositionFilter(''); setAgeFilter(''); }
+    setReply(accept ? `${offer.kid.name} joined the academy for ${money(offer.cost)}. Find him under On the books.`
+      : `You declined ${offer.kid.name}'s request. No fee was charged.`);
+  };
   const assignRef = useRevealScroll<HTMLDivElement>(`scout:${picking ?? ''}`, { skipFirst: true });
   /* Round 982: signing a kid used to make his row vanish and nothing else.
      The line names him and the deal he signed, read off the save, and only
@@ -131,27 +162,32 @@ export function AcademyScreen({ career, onUpgrade, onHire, onRecall, onPromote, 
      on a second run of the engine (which deep copies the career): he is off
      the books, an academy graduate of his name is new in the squad, and the
      kitty is down by exactly his fee. */
-  const promoteRead = (prospectId: string): DeskCueRead<CareerState> | null => {
+  const promoteRead = (prospectId: string, years?: number): DeskCueRead<CareerState> | null => {
     const kid = a?.prospects.find(x => x.id === prospectId);
     if (!kid) return null;
     const had = new Set(career.squad.map(x => x.id));
-    const budgetAfter = Math.round((career.budget - kid.fee) * 10) / 10;
+    const contract = academyContract(career, kid, years);
+    const budgetAfter = contract.fee === 0 ? career.budget : Math.round((career.budget - contract.fee) * 100) / 100;
     return after => {
       const got = after.squad.find(x => !had.has(x.id) && x.name === kid.name && x.academyGrad);
-      if (!got || (after.academy?.prospects ?? []).some(x => x.id === prospectId) || after.budget !== budgetAfter) return null;
+      if (!got || got.contractYears !== contract.years || got.wage !== contract.wage
+        || (after.academy?.prospects ?? []).some(x => x.id === prospectId) || after.budget !== budgetAfter) return null;
       /* What he cost, off the two saves, worded the way his row prices him. */
-      const fee = Math.round((career.budget - after.budget) * 10) / 10;
+      const fee = Math.round((career.budget - after.budget) * 100) / 100;
       return `${got.name} has joined the first team. ${got.contractYears ?? 0} years at ${got.wage ?? 0}k a week, ${fee > 0 ? `${money(fee)} to sign` : 'free to sign'}.`;
     };
   };
-  const promote = (prospectId: string) => press(prospectId, promoteRead(prospectId), () => onPromote(prospectId));
+  const promote = (prospectId: string, years?: number) => press(prospectId, promoteRead(prospectId, years), () => {
+    if (years === undefined) onPromote(prospectId);
+    else onPromote(prospectId, years);
+  });
 
   if (!a) {
     return <p className="text-xs text-muted-foreground text-center py-6">Your academy opens the first time you play a match.</p>;
   }
 
   const cand = a.candidates.find(c => c.id === picking) ?? null;
-  const squadFull = career.squad.length >= 30;
+  const squadFull = squadPlacesUsed(career) >= 30;
   const positions = [...new Set(a.prospects.map(p => p.position))].sort();
   const ages = [...new Set(a.prospects.map(p => p.age))].sort((x, y) => x - y);
   const prospects = a.prospects
@@ -160,10 +196,24 @@ export function AcademyScreen({ career, onUpgrade, onHire, onRecall, onPromote, 
 
   return (
     <div className="space-y-2">
+      {offer && <section aria-label="Academy request" className="rounded-xl border border-primary/40 bg-card p-3 space-y-2 text-xs">
+        <h3 className="flex items-center gap-1 text-primary font-semibold"><GraduationCap className="size-4" /> A place in the academy</h3>
+        <p>{offer.kid.retiredParent} retired this summer. His son <strong>{offer.kid.name}</strong> has asked to join the academy.</p>
+        <p className="text-muted-foreground">Fictional family story in this save · Decide before the summer window closes.</p>
+        <p>{offer.kid.position} · Age {offer.kid.age} · Rated {offer.kid.rating} · Scout estimate {offer.kid.lowGuess} to {offer.kid.highGuess}</p>
+        <p className="text-muted-foreground">One academy place · {a.prospects.length}/{MAX_PROSPECTS} filled · {balance} available. A senior contract is a separate decision.</p>
+        {offer.blocked && <p className="text-amber-400">{offer.blocked}</p>}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="rounded-lg bg-primary text-primary-foreground px-3 py-2 font-semibold disabled:opacity-40"
+            disabled={!!offer.blocked} onClick={() => answer(true)}>Admit for {money(offer.cost)}</button>
+          <button type="button" className="rounded-lg border border-border px-3 py-2" onClick={() => answer(false)}>Decline</button>
+        </div>
+      </section>}
+      {reply && <p role="status" className="text-xs text-muted-foreground">{reply}</p>}
       {/* ---- the three levels ---- */}
       <div className="bg-card border border-border rounded-xl p-3">
         <div className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1.5 flex items-center gap-1">
-          <GraduationCap className="w-3 h-3" /> The setup · {money(career.budget)} to spend
+          <GraduationCap className="w-3 h-3" /> The setup · {balance} to spend
         </div>
         <div className="space-y-2">
           {(['recruitment', 'coaching', 'facilities'] as FacilityKind[]).map(kind => {
@@ -190,7 +240,7 @@ export function AcademyScreen({ career, onUpgrade, onHire, onRecall, onPromote, 
                 <div className="h-1 rounded-full bg-secondary overflow-hidden mt-1">
                   <div className="h-full rounded-full bg-primary/70" style={{ width: `${(level / 20) * 100}%` }} />
                 </div>
-                <p className="text-[9px] text-muted-foreground mt-0.5">{FACILITY_INFO[kind].blurb}</p>
+                <p className="text-[11px] text-muted-foreground mt-0.5">{FACILITY_INFO[kind].blurb}</p>
               </div>
             );
           })}
@@ -207,9 +257,10 @@ export function AcademyScreen({ career, onUpgrade, onHire, onRecall, onPromote, 
         )}
         {a.scouts.map(s => <ScoutOnTheRoad key={s.id} s={s} onRecall={onRecall} />)}
 
+        <ScoutReports academy={a} />
         {a.scouts.length < MAX_SCOUTS && (
           <div className="mt-2 pt-2 border-t border-border/50">
-            <div className="text-[9px] text-muted-foreground uppercase tracking-wider mb-1">Available</div>
+            <div className="text-[11px] text-muted-foreground uppercase tracking-wider mb-1">Available</div>
             <div className="grid grid-cols-1 gap-1">
               {a.candidates.map(c => (
                 <button
@@ -222,7 +273,7 @@ export function AcademyScreen({ career, onUpgrade, onHire, onRecall, onPromote, 
                 >
                   <span className="min-w-0">
                     <span className="block text-xs text-foreground truncate">{c.name}</span>
-                    <span className="block text-[9px] text-muted-foreground">
+                    <span className="block text-[11px] text-muted-foreground">
                       Contacts {stars(c.network)} · Judgement {stars(c.judgement)}
                     </span>
                   </span>
@@ -235,39 +286,42 @@ export function AcademyScreen({ career, onUpgrade, onHire, onRecall, onPromote, 
 
         {cand && (
           <div ref={assignRef} className="mt-2 pt-2 border-t border-border/50 space-y-1.5">
-            <div className="text-[10px] text-foreground font-bold">Send {cand.name} where?</div>
-            <div className="flex flex-wrap gap-1">
-              {SCOUT_REGIONS.map(r => (
-                <button
-                  key={r.id}
-                  onClick={() => setRegion(r.id)}
-                  className={cn(
-                    'text-[9px] rounded-full px-2 py-0.5 border transition-colors',
-                    region === r.id ? 'border-primary text-primary bg-primary/10' : 'border-border text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  {r.flag} {r.name}
-                </button>
-              ))}
+            <div className="text-sm text-foreground font-bold">Send {cand.name} where?</div>
+            <div className="grid gap-2 sm:grid-cols-3">
+              <label className="space-y-1 text-xs">
+                <span className="font-medium">Country</span>
+                <select value={region} onChange={e => setRegion(e.target.value)}
+                  className="block min-h-11 w-full rounded-lg border border-border bg-background px-2 text-sm">
+                  {SCOUT_REGIONS.map(r => <option key={r.id} value={r.id}>{r.flag} {r.name}</option>)}
+                </select>
+              </label>
+              <label className="space-y-1 text-xs">
+                <span className="font-medium">Target position</span>
+                <select value={role} onChange={e => setRole(e.target.value as Position | '')}
+                  className="block min-h-11 w-full rounded-lg border border-border bg-background px-2 text-sm">
+                  <option value="">Any position</option>
+                  {ALL_POSITIONS.map(pos => <option key={pos} value={pos}>{pos}</option>)}
+                </select>
+              </label>
+              <label className="space-y-1 text-xs">
+                <span className="font-medium">Trip length</span>
+                <select value={weeks} onChange={e => setWeeks(Number(e.target.value))}
+                  className="block min-h-11 w-full rounded-lg border border-border bg-background px-2 text-sm">
+                  {SCOUT_TRIPS.map(t => <option key={t.weeks} value={t.weeks}>{t.label}</option>)}
+                </select>
+              </label>
             </div>
-            <div className="flex flex-wrap gap-1">
-              {SCOUT_TRIPS.map(t => (
-                <button
-                  key={t.weeks}
-                  onClick={() => setWeeks(t.weeks)}
-                  className={cn(
-                    'text-[9px] rounded-full px-2 py-0.5 border transition-colors',
-                    weeks === t.weeks ? 'border-primary text-primary bg-primary/10' : 'border-border text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  {t.label}
-                </button>
-              ))}
-            </div>
+            <p className="text-xs text-muted-foreground">You get a report each training round. Busy months have more rounds.</p>
+            {role && <p className="text-xs text-muted-foreground">Only send {role} prospects. A focused search can bring back fewer names.</p>}
             <button
-              onClick={() => { onHire(cand.id, region, weeks); setPicking(null); }}
+              onClick={() => {
+                if (role) onHire(cand.id, region, weeks, role);
+                else onHire(cand.id, region, weeks);
+                setRole('');
+                setPicking(null);
+              }}
               disabled={tripCost(cand, weeks) > career.budget}
-              className="w-full rounded-lg bg-primary text-primary-foreground text-xs font-bold py-1.5 disabled:opacity-40 hover:opacity-90 transition-opacity"
+              className="min-h-11 w-full rounded-lg bg-primary text-primary-foreground text-sm font-bold py-1.5 disabled:opacity-40 hover:opacity-90 transition-opacity"
             >
               Send him for {money(tripCost(cand, weeks))}
             </button>
@@ -315,20 +369,25 @@ export function AcademyScreen({ career, onUpgrade, onHire, onRecall, onPromote, 
           <p className="text-[10px] text-muted-foreground">No prospects match those filters. Try another position or age, or reset filters.</p>
         )}
         {squadFull && prospects.length > 0 && (
-          <p className="text-[10px] text-yellow-400 mb-1">Your squad is full. Sell or release someone before you sign another kid.</p>
+          <p className="text-[10px] text-yellow-400 mb-1">{januarySpotNotice(career) ?? 'Your squad is full. Sell or release someone before you sign another kid.'}</p>
         )}
+        {prospects.some(p => p.age < 18) && (
+          <p className="text-[10px] text-muted-foreground mb-1">Players under 18 can sign for up to three years.</p>
+        )}
+        <AcademyRisk academy={a} />
         {prospects.map(p => (
           <ProspectRow
             fmt={money}
-            key={p.id} p={p} budget={career.budget} squadFull={squadFull} registration={prospectRegistrationRefusal(career, p)}
+            key={p.id} p={p} career={career} commit={onCommit} squadFull={squadFull} registration={prospectRegistrationRefusal(career, p)}
             onPromote={promote} onRelease={onRelease}
           />
         ))}
-        {a.preview && <p className="text-[9px] text-muted-foreground mt-1.5 italic">{a.preview}</p>}
+        {a.preview && <p className="text-[11px] text-muted-foreground mt-1.5 italic">{a.preview}</p>}
         {/* Round 982: the card is not a spaced stack, so the zero height
             anchor adds nothing to it and the line is drawn over its foot. */}
         <DeskCueLine cue={cue} testId="cm-academy-cue" />
       </div>
+      <GraduateHistory career={career} />
       <CelebrationStyles />
     </div>
   );

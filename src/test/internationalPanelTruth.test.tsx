@@ -10,6 +10,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
+import { toHistoryEntry } from '@/lib/soccerInternational';
 import { MemoryRouter } from 'react-router-dom';
 import { InternationalHistoryTile, TournamentCard } from '@/components/soccer-career/InternationalPanel';
 import { resetCareerMomentsForTest } from '@/components/soccer-career/careerMoments';
@@ -66,6 +67,28 @@ describe('the card', () => {
       cleanup();
     }
   });
+
+  it('shows third place and the scored placement match without offering a winner speech', () => {
+    const t = edition(2006, 'Third place');
+    t.bracket.unshift({
+      round: 'TP', slot: 0, home: 'England', away: 'France', homeGoals: 1, awayGoals: 1,
+      pens: true, winner: 'England', mine: true,
+    });
+    t.matches.push({
+      round: 'Third-place match', home: 'England', away: 'France', homeGoals: 1, awayGoals: 1,
+      pens: true, playerGoals: 1, playerAssists: 0, playerRating: 7.2,
+    });
+    const { getByRole, getByText } = card(t);
+    expect(getByText('Third place')).toBeInTheDocument();
+    expect(getByRole('button', { name: /Continue/ })).toBeInTheDocument();
+    fireEvent.click(getByRole('button', { name: /Bracket/ }));
+    expect(getByText('Third-place match')).toBeInTheDocument();
+    expect(getByText('pens')).toBeInTheDocument();
+    fireEvent.click(getByRole('button', { name: /Back/ }));
+    fireEvent.click(getByRole('button', { name: /Your Games/ }));
+    expect(getByText('Third-place match')).toBeInTheDocument();
+    expect(getByText('1G 0A, rated 7.2 · penalties decided it')).toBeInTheDocument();
+  });
 });
 
 describe('the history tile', () => {
@@ -108,5 +131,55 @@ describe('the history tile', () => {
     fireEvent.click(getByText('WC 2030'));
     expect(container.textContent).toContain('World Cup 2030');
     expect(container.textContent).toContain('Final');
+  });
+});
+
+describe('scoring races in international tournaments', () => {
+  it.each([
+    [5, 5, 'Tied for top scorer', 'Tied for top scorer · 5 goals each'],
+    [6, 5, 'Won by 1 goal', 'Golden Boot · won by 1 goal'],
+    [3, 5, '2 goals behind', 'Top scorer · 5 goals'],
+  ] as const)('records %i goals against a rival with %i without re-awarding a tie', (goals, rival, result, saved) => {
+    const t = { ...edition(2030, 'Third place'), playerGoals: goals, playerAssists: 1,
+      leadingRivalGoals: rival, goldenBoot: goals > rival, bestPlayer: true };
+    const panel = card(t);
+    const race = panel.getByRole('region', { name: 'Golden Boot race' });
+    expect(race).toHaveTextContent(result);
+    expect(race).toHaveTextContent('You' + goals);
+    expect(race).toHaveTextContent('Top rival' + rival);
+    expect(panel.queryByText(/one more goal/) !== null).toBe(goals === rival);
+    expect(panel.queryByText(/👟 Golden Boot/) !== null).toBe(goals > rival);
+    cleanup();
+    const history = JSON.parse(JSON.stringify([toHistoryEntry(t), toHistoryEntry(edition(2034, 'Not Selected'))]));
+    const view = tile(history, edition(2034, 'Not Selected'));
+    fireEvent.click(view.getByText('Tournaments'));
+    expect(view.getByText(saved)).toBeInTheDocument();
+    expect(view.getByText('Best Player of the tournament')).toBeInTheDocument();
+    expect(view.getByText(`4 appearances · ${goals} goals · 1 assist`)).toBeInTheDocument();
+    fireEvent.click(view.getByRole('button', { name: /Back/ }));
+    expect(view.queryByText(saved)).toBeNull();
+  });
+
+  it('keeps the totals on an older row without inventing a rival or a tie', () => {
+    const last = edition(2026, 'Group Stage');
+    const original = { ...entry(last), goals: 1 };
+    const view = tile([original], last);
+    fireEvent.click(view.getByText('Tournaments'));
+    expect(view.getByText('4 appearances · 1 goal')).toBeInTheDocument();
+    expect(view.queryByText(/assists|scorer|Golden Boot/i)).toBeNull();
+    expect(original).not.toHaveProperty('leadingRivalGoals');
+  });
+
+  it('does not enter an absent player in the race or infer a score from broken data', () => {
+    const t = { ...edition(2030, 'Group Stage'), playerGoals: 1, leadingRivalGoals: 1 };
+    for (const record of [toHistoryEntry(t, false), toHistoryEntry({ ...t, playerApps: 0 }),
+      toHistoryEntry({ ...t, squad: null })]) {
+      expect(record).not.toHaveProperty('leadingRivalGoals');
+    }
+    for (const leadingRivalGoals of [undefined, -1, 0.5, NaN, 0]) {
+      const panel = card({ ...t, leadingRivalGoals });
+      expect(panel.queryByRole('region', { name: 'Golden Boot race' })).toBeNull();
+      cleanup();
+    }
   });
 });

@@ -1,14 +1,12 @@
 import PlayerAvatar from '@/components/soccer-career/PlayerAvatar';
-import { getSkinTone } from '@/lib/soccerCareerAppearance';
+import { getHairColor, getSkinTone } from '@/lib/soccerCareerAppearance';
 import type { PlayerAppearance } from '@/lib/soccerCareerAppearance';
 import type { ManagerLook } from '@/lib/clubManager';
 
 /**
  * Round 965: the manager's face. Soccer Career's own SVG bust (PlayerAvatar)
- * does the head, the hair and the beard from the same tables its look screen
- * uses, so this file draws no faces of its own: it only dresses him for the
- * touchline and adds the years. Flat shapes and colours only, no photo and
- * nobody's likeness, which is the line PlayerAvatar was built to.
+ * draws the head, beard and standard hair. The touchline overlay dresses
+ * the manager, adds the age details and fits longer locs around the face.
  *
  * The bust is fixed on a 100 by 100 grid: shoulders below y 70, the chin at
  * 68, the ears at x 31.5 and 68.5, eyes at y 45. The overlay below is drawn on
@@ -30,13 +28,35 @@ const darken = (hex: string, amt: number): string => {
 function bustOf(look: ManagerLook): PlayerAppearance {
   return {
     skinTone: look.skinTone,
-    hairstyle: look.hairstyle,
+    // Draw this style once in the overlay. Keep the saved choice intact.
+    hairstyle: look.hairstyle === 'dreads' ? 'bald' : look.hairstyle,
     hairColor: look.hairColor,
     facialHair: look.facialHair,
     celebration: 'knee_slide',
     boots: 'vortex_strike',
     accessory: 'none',
   };
+}
+
+function ManagerLocs({ look }: { look: ManagerLook }) {
+  const hair = getHairColor(look.hairColor).color;
+  const shade = darken(hair, 19);
+  const greying = look.ageBand === 'fifties' || look.ageBand === 'sixties';
+  // Each strand starts inside the crown. Below the hairline the inner
+  // edges stay outside x=38..62 so the brows and eyes remain visible.
+  return (
+    <g data-manager-locs="" strokeLinecap="round" strokeLinejoin="round">
+      <path fill={shade} d="M28 37Q26 14 49 13Q73 12 72 37L66 40Q64 29 51 30Q39 29 34 40Z" />
+      <g fill="none" strokeWidth="5">
+        <path stroke={shade} d="M36 23Q25 29 26 45T24 58M63 22Q76 29 74 46T77 57" />
+        <path stroke={hair} d="M41 19Q28 25 30 43T29 63M58 18Q72 24 70 44T71 62" />
+        <path stroke={hair} d="M42 22Q32 29 34 42T33 55M58 22Q68 29 66 42T67 54" />
+        <path stroke={hair} strokeWidth="6" d="M32 27Q40 11 50 16Q60 11 68 27M46 20Q39 21 36 32M50 19Q46 24 43 31M52 21L51 28M56 20Q58 24 60 32M60 21L65 30" />
+        <path stroke="#fff" opacity=".16" strokeWidth="1.4" d="M40 18Q29 25 29 38M47 21L43 28M56 19L59 26M63 21Q71 29 70 39M30 48L30 55M70 48L71 56" />
+        {greying && <path stroke="#e5e7eb" opacity={look.ageBand === 'sixties' ? .65 : .4} strokeWidth="1.6" d="M34 32Q32 37 34 45M66 32Q68 38 66 45" />}
+      </g>
+    </g>
+  );
 }
 
 function Outfit({ look }: { look: ManagerLook }) {
@@ -116,6 +136,7 @@ export default function ManagerAvatar({ look, size = 72, className = '' }: { loo
       <svg viewBox="0 0 100 100" width={size} height={size} className="absolute inset-0" aria-hidden="true">
         <Outfit look={look} />
         <Years look={look} />
+        {look.hairstyle === 'dreads' && <ManagerLocs look={look} />}
       </svg>
     </div>
   );

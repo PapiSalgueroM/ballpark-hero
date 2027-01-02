@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { registerGameScreenReport } from '@/lib/reportContext';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useAussieRulesLeague } from '@/hooks/useAussieRulesLeague';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
 import { HubPanelHeader, HubTiles } from '@/components/hub/HubTiles';
@@ -460,10 +461,25 @@ export default function AussieRulesLeagueBoard({ onStarted }: { onStarted?: () =
   const [view, setView] = useState<{ panel: Panel | null; moment: string }>({ panel: null, moment: '' });
   const panel = view.moment === moment ? view.panel : null;
   const setPanel = (next: Panel | null) => setView({ panel: next, moment });
+  const last = useRef<{ action: LeagueAction['type']; applied: boolean }>();
   const [confirmReset, setConfirmReset] = useState(false);
   const reveal = useRevealScroll<HTMLDivElement>(`${state?.season}:${state?.round}:${state?.week}:${state?.phase}:${panel}`);
-  if (!state) return <Menu notice={game.storageNotice} onPick={clubId => { if (game.start(newSeed(), clubId)) { setPanel(null); onStarted?.(); } }} />;
-  const act = (action: LeagueAction) => game.dispatch(action);
+  useLayoutEffect(() => registerGameScreenReport('aussie-rules-manager', () => ({
+    mode: 'league', phase: state?.phase ?? 'menu', saveNotice: !!game.storageNotice,
+    ...(state && {
+      panel: confirmReset ? 'reset' : panel ?? 'hub',
+      quartersPlayed: state.match?.quarter, ...last.current,
+      season: state.season, stage: state.stage,
+      ...(state.stage === 'finals' ? { finalsWeek: state.week + 1 } : { round: state.round + 1 }),
+    }),
+  })));
+
+  if (!state) return <Menu notice={game.storageNotice} onPick={clubId => { if (game.start(newSeed(), clubId)) { last.current = undefined; setPanel(null); onStarted?.(); } }} />;
+  const act = (action: LeagueAction) => {
+    const applied = game.dispatch(action);
+    last.current = { action: action.type, applied };
+    return applied;
+  };
   return <section className={styles.board} data-arl-phase={state.phase} data-arl-stage={state.stage} data-arl-season={state.season}>
     <header className={styles.heading}><div><p className={styles.muted}>{state.clubName} · Season {state.season}</p><h2 tabIndex={-1}>{headline(state)}</h2></div>
       <button className={styles.secondary} data-arl-newcareer onClick={() => setConfirmReset(true)}>New career</button></header>

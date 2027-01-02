@@ -5,14 +5,53 @@ on:
   pull_request:
     paths:
       - .github/workflows/manager-world-browser.yml
+      - scripts/qa/checkSoccerIntegration.mjs
+      - src/lib/clubManagerInternationals.ts
       - src/components/club-manager/WorldTablesCard.tsx
       - src/components/club-manager/LeagueTableCard.tsx
       - src/lib/clubManager.ts
+      - src/lib/clubManagerWorldRoster.ts
+      - src/lib/clubManagerReserves.test.ts
+      - src/test/clubManagerRegistrationIndex.test.ts
+      - src/test/clubManagerLoanSquads.test.ts
+      - src/test/clubManagerReportsDecember25.test.tsx
+      - src/test/clubManagerFoundingAcademy.test.ts
+      - src/test/clubManagerFoundingSummer.test.ts
       - src/lib/clubManagerEras.ts
       - src/lib/clubManagerWorldEdit.ts
       - src/test/managerWorldBrowser.test.tsx
       - scripts/simManagerWorldBrowser.mjs
       - scripts/qa/managerWorldBrowser1077.mjs
+      - scripts/qa/clubManagerCareerContinuity.mjs
+      - scripts/qa/clubManagerItalianGroups.mjs
+      - scripts/qa/clubManagerLegaPro.mjs
+      - scripts/qa/clubManagerLegaExpansion.mjs
+      - scripts/qa/clubManagerSerieC2018.mjs
+      - scripts/qa/clubManagerReserve2019.mjs
+      - src/lib/clubManagerSerieCRegistration.ts
+      - src/test/clubManagerU23Jobs.test.ts
+      - src/test/clubManagerCupShape.test.tsx
+      - src/lib/cmMatchDisplay.ts
+      - src/lib/cmMatchDisplay.test.ts
+      - src/components/club-manager/SerieBField.tsx
+      - src/components/club-manager/SerieBPlayoffReview.tsx
+      - src/components/club-manager/ClubManagerSeasonSummary.tsx
+      - src/components/club-manager/ClubSelect.tsx
+      - scripts/qa/fixtures/italy2010/**
+      - src/lib/clubManagerItalian*.ts
+      - src/lib/clubManagerPrima*.ts
+      - src/lib/clubManagerLega*.ts
+      - src/components/club-manager/PrimaDivisioneReview.tsx
+      - src/components/club-manager/LegaProReview.tsx
+      - src/components/club-manager/LegaPro2016Review.tsx
+      - src/test/clubManagerPrima*.test.tsx
+      - src/test/clubManagerItalianBudgetForecast.test.ts
+      - src/test/clubManagerItalianFixtures.test.ts
+      - src/test/clubManagerItalianAppointments.test.ts
+      - src/test/clubManagerSpanishFixtures.test.ts
+      - src/test/italianCalendarFixture.ts
+      - src/lib/clubManagerCalendar.ts
+      - src/test/clubManagerLega*.test.*
 permissions:
   contents: read
 concurrency:
@@ -20,8 +59,65 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  italian-careers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      TZ: UTC
+      SIM_NETWORK: offline
+      VITEST_MAX_FORKS: 1
+      VITEST_MIN_FORKS: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Check reserves, ownership, founding summers and opening injuries
+        run: |
+          NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node node_modules/vitest/vitest.mjs run \
+            src/test/clubManagerRegistrationIndex.test.ts src/lib/clubManagerReserves.test.ts \
+            src/test/clubManagerLoanSquads.test.ts src/test/clubManagerReportsDecember25.test.tsx \
+            src/test/clubManagerFoundingAcademy.test.ts src/test/clubManagerFoundingSummer.test.ts \
+            --no-cache --maxWorkers=1 --minWorkers=1
+      - name: Check Italian group tables, historical results and playoff reviews
+        run: |
+          NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node node_modules/vitest/vitest.mjs run \
+            src/test/clubManagerPrimaDivisione.test.tsx src/test/clubManagerPrimaSeasons.test.tsx \
+            src/test/clubManagerLegaPro.test.ts src/test/clubManagerLegaProArchive.test.ts \
+            src/test/clubManagerLegaPro2015.test.ts src/test/clubManagerLegaPro2015Archive.test.ts \
+            src/test/clubManagerLegaPro2015Review.test.tsx \
+            src/test/clubManagerLegaPro2016.test.ts src/test/clubManagerLegaCup2016.test.ts \
+            src/test/clubManagerLegaPro2016Career.test.ts src/test/clubManagerLegaPro2016Archive.test.ts \
+            src/test/clubManagerLegaPro2016Review.test.tsx \
+            src/test/clubManagerLegaPro2017.test.ts src/test/clubManagerLegaCup2017.test.ts \
+            src/test/clubManagerLegaPro2017Career.test.ts src/test/clubManagerLegaPro2017Archive.test.ts \
+            src/test/clubManagerLegaPro2017Review.test.tsx \
+            src/test/clubManagerItalianBudgetForecast.test.ts \
+            src/test/clubManagerLegaProReview.test.tsx --maxWorkers=1 --minWorkers=1
+      - name: Check 2018 registrations, reserve jobs, group draws, cup and both promotion finals
+        run: |
+          NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node node_modules/vitest/vitest.mjs run \
+            src/test/clubManagerLegaPro2018.test.ts src/test/clubManagerLegaCup2018.test.ts \
+            src/test/clubManagerLegaPro2018Career.test.ts src/test/clubManagerLegaPro2018Archive.test.ts \
+            src/test/clubManagerLegaPro2018Review.test.tsx src/test/clubManagerU23Jobs.test.ts \
+            src/test/clubManagerCupShape.test.tsx src/lib/cmMatchDisplay.test.ts \
+            --no-cache --maxWorkers=1 --minWorkers=1
+      - name: Check postponed matches and midseason moves between Italy, Spain and England
+        run: |
+          NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node node_modules/vitest/vitest.mjs run \
+            src/test/clubManagerItalianFixtures.test.ts src/test/clubManagerItalianAppointments.test.ts \
+            src/test/clubManagerSpanishFixtures.test.ts --no-cache --maxWorkers=1 --minWorkers=1
+      - name: Play the original career, merger, 54-club season and expanded playoffs through 2025/26
+        run: NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/qa/clubManagerCareerContinuity.mjs --italian-groups --italian-lega --italian-contraction --italian-expansion
+      - name: Check 2017 Serie C promotion, survival, returns and save continuity
+        run: NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/qa/clubManagerCareerContinuity.mjs --italian-lega-2017 --italian-lega-2018
+
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 55
     defaults:
       run:
@@ -56,7 +152,7 @@ jobs:
       - name: Type check and build
         id: build
         run: |
-          node_modules/.bin/tsc --noEmit -p tsconfig.app.json 2>&1 | tee manager-world-browser-artifacts/types.log
+          node --max-old-space-size=6144 node_modules/typescript/bin/tsc --noEmit -p tsconfig.app.json 2>&1 | tee manager-world-browser-artifacts/types.log
           npm run build 2>&1 | tee manager-world-browser-artifacts/build.log
       - name: Actual world browsing and effective copied faults
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
@@ -86,7 +182,18 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           git diff --exit-code HEAD -- src/components/club-manager/WorldTablesCard.tsx src/test/managerWorldBrowser.test.tsx scripts/simManagerWorldBrowser.mjs scripts/qa/managerWorldBrowser1077.mjs
-          git diff --exit-code 2fff5e044160b70bd58b64d931793ee4e443cedd HEAD -- src/components/club-manager/LeagueTableCard.tsx src/lib/clubManager.ts src/lib/clubManagerEras.ts src/lib/clubManagerWorldEdit.ts src/data/clubManagerRosters.ts src/data/clubManagerWorldRosters.ts
+          # Verify the original release diff and the full current source hold.
+          reviewed=cd20f6bc7d4a8c269483ad56b31b239b13efcf86
+          test "$(git rev-parse "$reviewed^{tree}")" = 5e9d62c42ade6c8dbf9c9f820b64c4e11083eeca
+          git diff --exit-code 2fff5e044160b70bd58b64d931793ee4e443cedd "$reviewed" -- src/components/club-manager/LeagueTableCard.tsx src/lib/clubManager.ts src/lib/clubManagerEras.ts src/lib/clubManagerWorldEdit.ts src/data/clubManagerRosters.ts src/data/clubManagerWorldRosters.ts
+          protected=(src/components/club-manager/LeagueTableCard.tsx src/lib/clubManager.ts src/lib/clubManagerEras.ts src/lib/clubManagerWorldEdit.ts src/data/clubManagerRosters.ts src/data/clubManagerWorldRosters.ts)
+          git diff --exit-code HEAD -- "${protected[@]}"
+          git diff --no-renames --raw --no-abbrev "$reviewed" HEAD -- "${protected[@]}" > manager-world-browser-artifacts/integration-diff.log
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            git diff --exit-code "${{ github.event.pull_request.base.sha }}" HEAD -- src/data/clubManagerRosters.ts src/data/clubManagerWorldRosters.ts src/lib/positionFit.ts src/lib/leagueCore.ts
+            node scripts/qa/checkSoccerIntegration.mjs "${{ github.event.pull_request.base.sha }}" duty | tee manager-world-browser-artifacts/checked-source.log
+            NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node node_modules/vitest/vitest.mjs run src/test/clubManagerItalianSchedule.test.ts src/test/clubManagerKeeperCover.test.ts --maxWorkers=1 --minWorkers=1
+          fi
       - name: Preserve verification evidence
         if: always()
         uses: actions/upload-artifact@v4

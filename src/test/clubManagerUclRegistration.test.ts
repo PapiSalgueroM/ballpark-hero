@@ -3,7 +3,7 @@ import { benchFor, changeLive, coachQuickMatch, DAILY_START, isAvailable, loadCa
   resumeMatch, startCareer, type CareerState } from '@/lib/clubManager';
 import { keyedRng } from '@/lib/keyedRng';
 import { simToWeek } from '@/lib/clubManagerCalendar';
-import { submitUclList, uclListIssue, uclRegistrationDesk, uclTransferOutlook } from '@/lib/clubManagerUclRegistration';
+import { repairUclList, submitUclList, uclListIssue, uclRegistrationDesk, uclTransferOutlook } from '@/lib/clubManagerUclRegistration';
 
 function drawn<T>(key: string, fn: () => T) {
   const random = vi.spyOn(Math, 'random').mockImplementation(keyedRng(key));
@@ -25,6 +25,57 @@ beforeAll(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('current-era managed European squad lists', () => {
+  it('blocks a damaged current list before the first draw and only restores the places that survived', () => {
+    const ids = uclRegistrationDesk(first)!.suggested.slice(0, 17);
+    const saved = submitUclList(first, ids)!;
+    const broken = { ...saved, uclRegistration: { ...saved.uclRegistration!, locked: true as const,
+      ids: [...ids, ids[2], '  '] } };
+    const before = JSON.stringify(broken);
+    const copy = loadCareer(before)!;
+    expect(uclRegistrationDesk(copy)?.status).toBe('damaged');
+    expect(matchFacts(copy)?.uclSquad).toEqual([]);
+    expect(submitUclList(copy, uclRegistrationDesk(first)!.suggested)).toBeNull();
+    for (const skipHalftime of [true, false]) {
+      const blocked = drawn('broken list', () => playNextEntry(copy, { skipHalftime }));
+      expect(blocked.draws).toBe(0);
+      expect(blocked.result.blocked).toBe('ucl-registration-cover');
+      expect(blocked.result.state.live).toBeFalsy();
+      expect(blocked.result.state.week).toBe(first.week);
+    }
+    expect(simToWeek(copy, copy.calendar.length).halt).toBe('ucl-registration-cover');
+    const repaired = repairUclList(copy)!;
+    expect(repaired.uclRegistration).toEqual({ ...saved.uclRegistration, locked:true });
+    const restored = loadCareer(JSON.stringify(repaired))!;
+    expect(uclRegistrationDesk(restored)?.status).toBe('locked');
+    expect(submitUclList(restored, [...ids, uclRegistrationDesk(first)!.suggested.at(-1)!])).toBeNull();
+    const match = playNextEntry(restored).live!;
+    expect(match.startXi).toHaveLength(11);
+    expect(match.startXi.every(id => ids.includes(id))).toBe(true);
+    expect(repairUclList(restored)).toBeNull();
+    expect(JSON.stringify(broken)).toBe(before);
+    expect(copy.uclRegistration).toEqual(broken.uclRegistration);
+  });
+
+  it('protects unknown or ambiguous sheets, rejects holes and keeps the knockout baseline', () => {
+    const ids = uclRegistrationDesk(first)!.suggested.slice(0, 16);
+    const saved = submitUclList(first, ids)!;
+    const sparse = [...ids];
+    delete sparse[7];
+    expect(submitUclList(first, sparse)).toBeNull();
+    for (const changes of [{ v: 2 }, { ids: [] }, { ids: first.squad.map(p => p.id) }, { ids: [...ids, {}] }]) {
+      const unknown = { ...saved, uclRegistration: { ...saved.uclRegistration, ...changes } } as CareerState;
+      expect(playNextEntry(unknown, { skipHalftime: true }).blocked).toBe('ucl-registration-cover');
+      expect(repairUclList(unknown)).toBeNull();
+      expect(submitUclList(unknown, ids)).toBeNull();
+    }
+    const ko = { ...saved, worldComps: { ...saved.worldComps, ucl: { ...saved.worldComps!.ucl!, mine: { 7: { h: 2, a: 0 } } } },
+      uclRegistration: { ...saved.uclRegistration!, phase:'knockout' as const, ids: [...ids, ids[2]], leagueIds: ids } };
+    const fixed = repairUclList(ko)!;
+    expect(fixed.uclRegistration!.leagueIds).toEqual(ids);
+    const newcomers = first.squad.filter(p => !ids.includes(p.id)).slice(0, 4).map(p => p.id);
+    expect(submitUclList(fixed, [...ids, ...newcomers])).toBeNull();
+    expect(submitUclList(fixed, [...ids, ...newcomers.slice(0, 3)])).not.toBeNull();
+  });
   it('applies capacity, real squad keeper cover and active choices without changing a save on read', () => {
     const before = JSON.stringify(opening);
     const probe = drawn('read-only', () => uclRegistrationDesk(opening)!);
@@ -55,6 +106,11 @@ describe('current-era managed European squad lists', () => {
     const saved = submitUclList(domestic, uclRegistrationDesk(domestic)!.suggested)!;
     const unselected = drawn('domestic', () => playNextEntry(domestic, { skipHalftime: true }));
     const selected = drawn('domestic', () => playNextEntry(saved, { skipHalftime: true }));
+    const damaged = { ...saved, uclRegistration: { ...saved.uclRegistration!, ids: [] } };
+    const domesticOnly = drawn('domestic', () => playNextEntry(damaged, { skipHalftime: true }));
+    expect(domesticOnly.draws).toEqual(unselected.draws);
+    expect(domesticOnly.result.report?.competition).toBe('league');
+    expect(domesticOnly.result.state.uclRegistration).toEqual(damaged.uclRegistration);
     expect(selected.result.report?.competition).toBe('league');
     expect(selected.result.state.uclRegistration?.locked).toBeUndefined();
     delete selected.result.state.uclRegistration;

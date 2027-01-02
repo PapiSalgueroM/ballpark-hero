@@ -23,9 +23,11 @@ export function readMatchInjury(value: MatchInjury | undefined): CalDate | null 
   }
 }
 
-export function modelMatchInjury(date: CalDate, random: () => number, medicalMultiplier = 1): { matchInjury: MatchInjury; majorInjury?: MajorInjury } {
+export function modelMatchInjury(date: CalDate, random: () => number, medicalMultiplier = 1, longAbsenceWeight = 1): { matchInjury: MatchInjury; majorInjury?: MajorInjury } {
   // FA match incidence by time-loss cohort, normalized over classified injuries (doi:10.1111/sms.70378, Table 5).
-  const severity = random() * 24.60;
+  // Keep the relative weights within each duration band. Only the chance
+  // of drawing the long band changes. No extra rolls or shortened diagnoses.
+  const severity = random() * (22.73 + 1.87 * longAbsenceWeight);
   const between = (low: number, high: number) => low + Math.floor(random() * (high - low + 1));
   const timeLoss = (low: number, high: number) => Math.max(low, Math.round(between(low, high) * medicalMultiplier));
   let days: number;

@@ -432,7 +432,22 @@ async function overlayProves(foldedName: string, identities: Set<string>, want: 
   return entry.name;
 }
 
-/* Returns the player's stored name when the stint table PROVES the attribute,
+// Each verified fact can confirm exactly one clue. Always judge the other
+// axis independently, even when a stale pair was cached for this player.
+const VERIFIED_PLAYER_FACTS = new Map([
+  // €120M on 2025-05-29, player 349066, salimt/football-datasets da9227e1.
+  // The local table is USD. A transfer fee cannot prove a market value.
+  [attrKeyOf("Alexander Isak", "Market Value Has Exceeded €100M"), "Alexander Isak"],
+  // Men's 2026 winner, Oct 26. UEFA result 02aa-21ec47378e70-b29defb43769-1000
+  // and ESPN results 50289067, archived with the official announcement:
+  // https://github.com/seansooch-byte/monitoring-the-situation/blob/5cc1a4a15b9dc0a89ac77fa3b10a4b9a330f1497/moments/2026/10/2026-10-26-kane-wins-ballon-dor.json
+  [attrKeyOf("Harry Kane", "Won the Ballon d'Or"), "Harry Kane"],
+  // Tottenham, documented in docs/research/connect4-classic8-verified.json
+  // and the Premier League's player tribute and rankings report 4749936.
+  [attrKeyOf("Harry Kane", "Played in the Premier League"), "Harry Kane"],
+]);
+
+/* Returns the player's stored name when a fact or stint proves the attribute,
    and null in every other case including every error. Null means "ask the
    model", never "no". Round 707: a verified 2026 move proves it too, after the
    table has been read and only for the man who moved (overlayProves). */
@@ -440,6 +455,8 @@ async function confirmClubAttribute(
   playerName: string,
   attribute: string,
 ): Promise<string | null> {
+  const verified = VERIFIED_PLAYER_FACTS.get(attrKeyOf(playerName, attribute));
+  if (verified) return verified;
   const identity = verifiedIdentity(playerName);
   if (identity) {
     const { group, person } = identity;
@@ -578,7 +595,7 @@ serve(async (req) => {
 
     const playerName = person?.name ?? enteredName;
     const cacheGame = person ? NAMESAKE_CACHE_GAME : CACHE_GAME;
-    const recordReason = person ? "Verified from our player records." : "Verified from our club records.";
+    const recordReason = "Verified from our player records.";
     const cacheKey = cacheKeyOf(playerName, rowAttribute, columnAttribute);
     const rowKey = attrKeyOf(playerName, rowAttribute);
     const colKey = attrKeyOf(playerName, columnAttribute);
@@ -804,7 +821,7 @@ KEY VERIFIED FACTS (2025-26 season):
 - Juan Musso is Atlético Madrid's backup goalkeeper and has played for Argentina
 - Viktor Gyökeres plays for Arsenal (transferred 2025)
 - Estêvão plays for Chelsea (transferred 2025)
-- Alexander Isak plays for Liverpool (transferred Jan 2026)
+- Alexander Isak joined Liverpool in September 2025. His market value reached €120M before that move.
 - Kevin De Bruyne plays for Al-Ittihad (transferred 2025)
 - Omar Marmoush plays for Manchester City (transferred Jan 2026)
 - Florian Wirtz plays for Bayern Munich (transferred 2025)

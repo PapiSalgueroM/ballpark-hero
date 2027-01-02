@@ -1,3 +1,4 @@
+import { originalBetisSummer, originalCupSeason } from '@/test/fixtures/originalCupSeason';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   acceptBid, acceptWildernessJob, benchFor, engineRegistrations, enterWilderness, evalWorldComp, finishSeason, generateIncomingBids,
@@ -200,7 +201,7 @@ describe('Europa League scorer settlement', () => {
     expect(JSON.stringify(movedFirstSlice)).toBe(movedBytes);
   });
 
-  it('keeps his goals under the same identity when a normal January sale moves the scorer to a Europa opponent', () => {
+  it('reconciles the present Real Betis draw at the January window', () => {
     const seed = 212241;
     const initial = tape(seed, () => startCareer('Real Betis')).value;
     const year = playToEnd(initial, seed + 1);
@@ -209,40 +210,68 @@ describe('Europa League scorer settlement', () => {
     expect(state.worldComps?.uel?.me).toBe('Real Betis');
     expect(saveCareer(state)).toBe(true);
     state = loadCareer()!;
-    let step = 1;
-    for (; step < 70; step++) {
+    for (let step = 1; step < 70 && state.transferWindow !== 'january'; step++) {
       state = tape(seed + 162 + step, () => playNextEntry(state, quick)).value.state;
-      if (state.transferWindow === 'january') break;
     }
     expect(state.week).toBe(34);
-    const player = state.squad.find(p => p.name === 'Antony');
-    if (!player) throw new Error('The fixture lost its managed scorer');
-    expect(player.comp?.uel?.goals).toBe(2);
-    expect(player.worldRosterKey).toBeUndefined();
-    const before = state.worldComps?.uel?.scorers?.players.filter(([, name]) => name === player.name);
-    expect(before).toEqual([[expect.any(String), player.name, 'Real Betis', 2]]);
+    expect(state.transferWindow).toBe('january');
     expectReconciled(state);
-    const buyer = 'Villarreal';
-    expect(state.worldComps?.uel?.clubs).toContain(buyer);
-    const listed = setTransferStatus(state, player.id, 'listed');
-    tape(1029, () => generateIncomingBids(listed));
-    expect(listed.incomingBids?.find(bid => bid.playerId === player.id)?.club).toBe(buyer);
-    const sold = acceptBid(listed, player.id);
-    expect(sold?.squad.some(p => p.id === player.id)).toBe(false);
-    const ownedKey = worldRosterFor(sold!, buyer).find(p => p.n === player.name)?.worldRosterKey;
-    state = sold!;
-    for (let replayStep = step + 1; state.week < 38; replayStep++) {
-      state = tape(seed + 162 + replayStep, () => playNextEntry(state, quick)).value.state;
-      if (replayStep >= step + 5) throw new Error('The buyer did not reach its next scoring night');
-    }
-    const next = state.worldComps?.uel?.scorers?.players.filter(([, name]) => name === player.name);
-    expect(ownedKey).toBeDefined();
-    expect(next).toEqual([[ownedKey, player.name, buyer, 4]]);
-    expect(before?.[0][0]).toBe(ownedKey);
-    expectReconciled(state);
-    const reloaded = loadCareer(serializeParkedCareer(state))!;
-    expect(reloaded.worldComps?.uel?.scorers).toEqual(state.worldComps?.uel?.scorers);
-    expect(worldRosterFor(reloaded, buyer).find(p => p.n === player.name)?.worldRosterKey).toBe(ownedKey);
+    const player = state.squad.find(p => p.name === 'Antony')!;
+    const credited = state.worldComps!.uel!.scorers!.players.filter(([, name]) => name === player.name);
+    expect(credited.reduce((sum, row) => sum + row[3], 0)).toBe(player.comp?.uel?.goals ?? 0);
+    expect(loadCareer(serializeParkedCareer(state))!.worldComps?.uel?.scorers).toEqual(state.worldComps?.uel?.scorers);
+  });
+
+  it('keeps his goals under the same identity when a normal January sale moves the scorer to a Europa opponent', () => {
+    const seed = 212241;
+    originalCupSeason('Real Betis', seed, initial => {
+      const year = playToEnd(initial, seed + 1);
+      const finished = tape(seed + 160, () => finishSeason(year)).value.state;
+      let state = tape(seed + 161, () => startNextSeason(finished)).value;
+      expect(state.worldComps?.uel?.me).toBe('Real Betis');
+      expect(saveCareer(state)).toBe(true);
+      state = loadCareer()!;
+      expect(worldCompNightsDone(state, 'uel')).toBe(0);
+      // Check the modern rollover above, then play the exact archived draw.
+      state = originalBetisSummer(seed);
+      expect(worldCompNightsDone(state, 'uel')).toBe(0);
+      expect(saveCareer(state)).toBe(true);
+      state = loadCareer()!;
+      let step = 1;
+      for (; step < 70; step++) {
+        state = tape(seed + 162 + step, () => playNextEntry(state, quick)).value.state;
+        if (state.transferWindow === 'january') break;
+      }
+      expect(state.week).toBe(34);
+      const player = state.squad.find(p => p.name === 'Antony');
+      if (!player) throw new Error('The fixture lost its managed scorer');
+      expect(player.comp?.uel?.goals).toBe(2);
+      expect(player.worldRosterKey).toBeUndefined();
+      const before = state.worldComps?.uel?.scorers?.players.filter(([, name]) => name === player.name);
+      expect(before).toEqual([[expect.any(String), player.name, 'Real Betis', 2]]);
+      expectReconciled(state);
+      const buyer = 'Villarreal';
+      expect(state.worldComps?.uel?.clubs).toContain(buyer);
+      const listed = setTransferStatus(state, player.id, 'listed');
+      tape(1029, () => generateIncomingBids(listed));
+      expect(listed.incomingBids?.find(bid => bid.playerId === player.id)?.club).toBe(buyer);
+      const sold = acceptBid(listed, player.id);
+      expect(sold?.squad.some(p => p.id === player.id)).toBe(false);
+      const ownedKey = worldRosterFor(sold!, buyer).find(p => p.n === player.name)?.worldRosterKey;
+      state = sold!;
+      for (let replayStep = step + 1; state.week < 38; replayStep++) {
+        state = tape(seed + 162 + replayStep, () => playNextEntry(state, quick)).value.state;
+        if (replayStep >= step + 5) throw new Error('The buyer did not reach its next scoring night');
+      }
+      const next = state.worldComps?.uel?.scorers?.players.filter(([, name]) => name === player.name);
+      expect(ownedKey).toBeDefined();
+      expect(next).toEqual([[ownedKey, player.name, buyer, 4]]);
+      expect(before?.[0][0]).toBe(ownedKey);
+      expectReconciled(state);
+      const reloaded = loadCareer(serializeParkedCareer(state))!;
+      expect(reloaded.worldComps?.uel?.scorers).toEqual(state.worldComps?.uel?.scorers);
+      expect(worldRosterFor(reloaded, buyer).find(p => p.n === player.name)?.worldRosterKey).toBe(ownedKey);
+    });
   });
 
   function playTitleFinal() {

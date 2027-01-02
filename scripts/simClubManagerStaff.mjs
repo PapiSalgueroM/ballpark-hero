@@ -397,7 +397,8 @@ console.log('2) The staff wage reaches the ledger and the fees leave the kitty f
   /* A whole season: what the ledger charged is what the desk was owed for
      every calendar week it played. One entry can carry more than one week
      (a match plus the free week after it), so the owed figure counts the
-     weeks the entry actually advanced rather than the entries. */
+     weeks the entry actually advanced. Additional tournament nights are
+     fixtures in the same payroll week and must never add another wage. */
   let seasons = 0;
   for (const [i, club] of ['Everton', 'Napoli', 'Brentford'].entries()) {
     const { end, owed, weeks } = withStream(30 + i, () => {
@@ -409,14 +410,16 @@ console.log('2) The staff wage reaches the ledger and the fees leave the kitty f
         const before = s.week;
         const r = playNextEntry(s, { skipHalftime: true });
         s = r.state;
-        owedM += rate * Math.max(0, s.week - before);
-        wk += Math.max(0, s.week - before);
+        const payable = s.calendar.slice(before, s.week).filter(entry => !entry.night).length;
+        owedM += rate * payable;
+        wk += payable;
         if (r.kind === 'seasonOver') break;
       }
       return { end: s, owed: owedM, weeks: wk };
     });
     const ledger = closeLedger(end);
-    if (weeks !== ledger.weeks) fail(`${club}: the calendar advanced ${weeks} weeks and the ledger charged ${ledger.weeks}`);
+    if (weeks !== ledger.weeks) fail(`${club}: the calendar advanced ${weeks} payroll weeks over ${end.week} entries and the ledger charged ${ledger.weeks}`);
+    if (end.week > weeks) console.log(`   ${club}: ${weeks} payroll weeks, ${end.week - weeks} additional nights, ${ledger.staffWages.toFixed(3)}m staff wages against ${owed.toFixed(3)}m owed`);
     if (!near(ledger.staffWages, owed, 0.03)) fail(`${club}: the ledger charged ${ledger.staffWages}m of staff wages over ${ledger.weeks} weeks, the desk was owed ${owed.toFixed(3)}m`);
     if (!(ledger.staffWages > 0)) fail(`${club}: no staff wages in the ledger at all`);
     seasons++;

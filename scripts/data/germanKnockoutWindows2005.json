@@ -1,0 +1,14 @@
+[
+  {"round": "Pokal Last 16", "games": 8, "dates": ["2005-12-20", "2005-12-21"], "afterLeague": 17, "clashes": []},
+  {"round": "Pokal Quarter-final", "games": 4, "dates": ["2006-01-24", "2006-01-25"], "afterLeague": 17, "clashes": []},
+  {"round": "Last 16 leg 1", "games": 8, "dates": ["2006-02-21", "2006-02-22"], "afterLeague": 22, "clashes": []},
+  {"round": "Last 16 leg 2", "games": 7, "dates": ["2006-03-07", "2006-03-08"], "afterLeague": 24, "clashes": [["2006-03-07", "Kaiserslautern", "Stuttgart"]]},
+  {"round": "Later second leg", "games": 1, "dates": ["2006-03-14"], "afterLeague": 25, "clashes": []},
+  {"round": "Quarter-final leg 1", "games": 4, "dates": ["2006-03-28", "2006-03-29"], "afterLeague": 27, "clashes": []},
+  {"round": "Quarter-final leg 2", "games": 4, "dates": ["2006-04-04", "2006-04-05"], "afterLeague": 28, "clashes": []},
+  {"round": "Pokal Semi-final", "games": 2, "dates": ["2006-04-11", "2006-04-12"], "afterLeague": 29, "clashes": []},
+  {"round": "Semi-final leg 1", "games": 2, "dates": ["2006-04-18", "2006-04-19"], "afterLeague": 30, "clashes": []},
+  {"round": "Semi-final leg 2", "games": 2, "dates": ["2006-04-25", "2006-04-26"], "afterLeague": 31, "clashes": []},
+  {"round": "Pokal Final", "games": 1, "dates": ["2006-04-29"], "afterLeague": 31, "clashes": []},
+  {"round": "Final", "games": 1, "dates": ["2006-05-17"], "afterLeague": 34, "clashes": []}
+]

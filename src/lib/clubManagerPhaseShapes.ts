@@ -157,8 +157,10 @@ export function phasePositions(career: CareerState, live: LiveMatch | undefined,
   const base = out.map(i => slotPosition(f.slots[i], mentality, custom?.points[i]));
   const attack = assign(base, shapes[order.withBall]), defend = assign(base, shapes[order.withoutBall]);
   const available = (i: number) => career.squad.find(p => p.id === ids[i] && !gone.has(p.id));
-  const goalie = available(f.slots.findIndex(s => s.label === 'GK'));
-  const keeper = goalie?.position === 'GK' ? person(goalie) : null;
+  const keeperSlot = f.slots.findIndex(s => s.label === 'GK');
+  const goalie = available(keeperSlot);
+  const cover = goalie && live?.formChanges?.some(s => s.keeperCover && reached(s) && s.order[keeperSlot] === goalie.id);
+  const keeper = goalie && (goalie.position === 'GK' || cover) ? person(goalie) : null;
   const missingSlots: number[] = [];
   const rows = out.flatMap((slot, i): PhaseRow[] => {
     const p = available(slot);

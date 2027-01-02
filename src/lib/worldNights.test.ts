@@ -5,18 +5,46 @@
  * ERA_LEAGUES hold, with and without a cup, a round of 16 and two legs, dated by the engine's own dateOfEntries in
  * every world year the game plays, and the late 2020 seasons (every LEAGUE_RULES row with a lateStart, its plan). */
 import { describe, expect, it } from 'vitest';
-import { addDays, dayOfWeek } from './calDate';
+import { addDays, dayOfWeek, daysBetween } from './calDate';
 import type { CalDate } from './calDate';
 import { ERA_LEAGUES, LEAGUE_RULES, REAL_LEAGUES, buildCalendar } from './clubManager';
 import { dateOfEntries } from './clubManagerCalendar';
 import type { SeasonPlan } from './clubManagerCalendar';
-import { nightDateAt, nightsDoneAt, placeNights, tickingWeeksDone, tickingWeeksIn, tickingWeeksLeft } from './worldNights';
+import { inheritedUclSlots, nightDateAt, nightsDoneAt, placeNights, tickingWeeksDone, tickingWeeksIn, tickingWeeksLeft } from './worldNights';
 import type { NightWant, ThursdayKind } from './worldNights';
 import { oneOffNightsOf } from './worldOneOffs';
 import { LEAGUE_PHASE_NIGHT_MARKS, leaguePhaseNightRounds } from './worldCompetition';
 import { UEL_FINAL_MARK } from './euroAccess';
 
 const KICKOFF: CalDate = { y: 2026, m: 8, d: 8 };
+
+describe('a league-phase appointment between different-length seasons', () => {
+  const calendar = ['league', 'cup', 'league', 'league', 'league', 'uclKo'].map(type => ({ type }));
+  const dates = draw(calendar);
+  const schedule = (preferred: number[], seen: number, week: number) =>
+    inheritedUclSlots(preferred, seen, week, calendar, dates);
+
+  it('gives the second leg its own midweek and keeps all domestic dates', () => {
+    const slots = schedule([0, 3, 4, 6], 1, 4);
+    expect(slots).toEqual([0, 4, 5, 6]);
+    const full = [...calendar];
+    for (const index of [...slots!].reverse()) full.splice(index, 0, { type: 'uclNight' });
+    const dated = dateOfEntries(2026, full);
+    expect(dated.filter((_, i) => full[i].type !== 'uclNight')).toEqual(dateOfEntries(2026, calendar));
+    expect(dated.every((d, i) => i === 0 || daysBetween(dated[i - 1], d) > 0)).toBe(true);
+  });
+
+  it('skips a cup midweek and the short gap immediately after it', () => {
+    expect(schedule([0, 3], 0, 1)).toEqual([3, 4]);
+    expect(schedule([3, 4, 5], 2, 3)).toEqual([0, 3, 5]);
+  });
+
+  it('keeps future legs in order when only the end of the season is free', () => {
+    expect(schedule([0, 3, 4, 5, 6], 1, 5)).toEqual([0, 5, 6, 6, 6]);
+    expect(schedule([0, 3, 4], 2, 1)).toBeNull();
+  });
+});
+
 /** The drawing rule, from the opening Saturday, with `mid` the indexes of league rounds played on a Wednesday. */
 function draw(types: { type: string }[], mid: ReadonlySet<number> = new Set()): CalDate[] {
   const out: CalDate[] = [];
@@ -220,7 +248,9 @@ describe('Thursday nights on the engine calendars', () => {
       return prev;
     });
   };
-  const TAIL: Record<string, number> = { '10': 5, '12': 3, '14': 2, '15': 1, '16': 1, '18': 1, '18nocup': 0, '20': 0, '24': 0 };
+  // The synthetic 12-club calendar without a cup ends at index 33.
+  // Only the final has to follow that last entry (Thursday at slot 34).
+  const TAIL: Record<string, number> = { '10': 5, '12': 3, '12nocup': 1, '14': 2, '15': 1, '16': 1, '18': 1, '18nocup': 0, '20': 0, '24': 0 };
   const day = (d: CalDate) => Date.UTC(d.y, d.m - 1, d.d) / 86400000;
   it('places all seventeen on a Thursday, in order, never before the watched night, and moves no other date', () => {
     const seen = new Set<string>();

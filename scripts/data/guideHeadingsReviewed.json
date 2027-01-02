@@ -1,0 +1,260 @@
+{
+  "confidence": {
+    "metrics": {
+      "/afl-higher-lower": "Pick the player who kicked more career goals across the VFL and AFL. The pool covers retired players and each reveal names the final season.",
+      "/cfb-higher-lower": "Compare FBS career passing yards from the checked quarterback pool. Each total and final season agrees with the NCAA record book.",
+      "/f1-higher-lower": "Compare Grand Prix wins across drivers. The challenge uses the same race cutoff for every driver in the deal.",
+      "/golf-higher-lower": "Pick the golfer who won more men's major championships. The totals cover all four majors through the 2026 season.",
+      "/higher-lower": "Pick the player with more senior international caps. This edition only deals players whose cap totals matched in two sources.",
+      "/hockey-higher-lower": "Pick the higher NHL regular-season career points total. Goals and assists both count, and the reveal shows the season each player's total runs through.",
+      "/mlb-higher-lower": "Pick the slugger with more MLB regular-season home runs. Each reveal includes the last season covered by the total.",
+      "/nba-higher-lower": "Compare NBA regular-season career points. Both point totals and the final season each covers appear after your pick.",
+      "/nfl-higher-lower": "Choose who scored more regular-season touchdowns. A quarterback's passing touchdowns do not count as touchdowns he scored.",
+      "/tennis-higher-lower": "Pick the player with more Grand Slam singles titles. Men's and women's champions share the deal, using the same tournament cutoff."
+    },
+    "rules": [
+      "Save the two boosts for matchups you know. A regular pick earns 10 or 0. A boost earns 20 for a correct pick or costs 10 for a miss. Equal totals earn 10 for either side and return the boost.",
+      "The unranked challenge saves in your browser after each choice. On a rematch, each player faces a different opponent from the previous deal."
+    ]
+  },
+  "routes": {
+    "/cbb-dynasty": {
+      "howToPlay": {
+        "replace": [
+          [
+            "Recruit each spring from a 14-player high school board and a 7-player portal, then run it back.",
+            "Use Offseason for quick signings or choose Open full recruiting office in the season recap. Filter the full board by position or minimum stars and plan eight high school recruiting weeks of evaluations, contacts, pitches, visits and NIL offers."
+          ],
+          [
+            "A prospect can have a specialty badge. It changes offense or defense when they make your eight-player rotation. Starters count more than the bench. The badge stays visible on the roster after signing.",
+            "Keep evaluating until the rating range is four points wide to reveal any player trait. It carries to the roster after signing and affects offense or defense if the player cracks the eight-player rotation. Career badges track milestones such as your first signing and national title."
+          ]
+        ],
+        "add": [
+          "Up to three high school players can sign in the last week. Review the receipts, use up to two retention meetings and spend your remaining NIL during the two-week transfer portal."
+        ]
+      },
+      "rules": {
+        "replace": [
+          [
+            "High school grades can be off by up to 4 points either way; portal players show true ratings and arrive as sophomores.",
+            "High school grades can be off by up to four points on the quick board. Evaluation narrows the full office's rating ranges. Portal players show true ratings and arrive as sophomores."
+          ]
+        ]
+      }
+    },
+    "/cfb-dynasty": {
+      "howToPlay": {
+        "replace": [
+          [
+            "Spend NIL points across an 18-player high school board and an 8-player portal, then start the next season.",
+            "Use Offseason for quick signings or choose Open full recruiting office in the season recap. The full office has ten high school recruiting weeks, retention meetings and a two-week transfer portal."
+          ]
+        ],
+        "add": [
+          "Filter by position or minimum stars. Evaluate players to narrow their ratings, contact them to learn what matters, then queue pitches, visits and NIL offers. Run the week to see results and any rival commitments.",
+          "Up to five high school players can sign on the last week. Check the signing receipt, meet with up to three potential transfers, then spend what's left of the same NIL budget in the portal.",
+          "Career badges record milestones like your first five-star signing, ten signings and back-to-back national titles at one school."
+        ]
+      },
+      "rules": {
+        "replace": [
+          [
+            "High school grades carry scouting error of up to 4 points either way. Portal transfers show true ratings and arrive as sophomores.",
+            "High school grades can be off by up to four points on the quick board. The full office starts with a rating range and narrows it when you evaluate. Portal players show true ratings and arrive as sophomores."
+          ]
+        ]
+      }
+    },
+    "/club-manager": {
+      "howToPlay": {
+        "add": [
+          "Open the Penalty Room in Tactics to call each taker from your starting eleven. Both keepers and the player taking each kick affect the odds. Take over after two takers to manage the run-in, replay the same draw with a different order, or use your tested list in competitive shootouts.",
+          "In Play Live, tick Choose my takers if it goes to penalties before the final whistle of a knockout decider. If the tie stays level, send up one player at a time from the team that finished. You can reload between kicks or hand the rest to your coach. Finish the match to settle the cup tie.",
+          "In Transfers, open Shortlist and write a scouting brief. Choose a position, a job and the share of your transfer budget you can spend now. Compare the asking fee, wages, contract cost and competition for minutes. Save a player to keep the brief that found him, then open Find in Buy to make an offer.",
+          "On an eligible incoming transfer bid, compare the full cash offer with a buyback option. A 10m bid could pay 8m now before any sell-on and reserve a 12.5m return fee for next summer. In Transfers, open Buyback options to offer personal terms if the player still belongs to that buyer. The club pays the fee only if the return deal goes through.",
+          "In Shortlist, open Squad succession to review deals ending over the next two summers. If your starting centre-back has one year left, check which reserves have longer deals at CB. Renew on plain terms to keep him or scout his position and negotiate with a replacement.",
+          "In the Match Centre, open Quick Sim bench order to name a starter and his replacement. Choose when the coach should check the score. For example, bring on a fresh striker around the hour only if you are level or behind. Sim with this order plays the fixture and the match report explains the decision.",
+          "In the Match Centre, open Kickoff buildup to see the fullback and winger on each side. Pick a route before Play Live or Quick Sim. In the live tactics sheet, open Flank buildup to send a fullback beyond the winger or hold him back to cover. Three successful entries down one side draw extra cover there. Try the other flank, then open the full report to see which passes got through and which turnovers led to a shot.",
+          "In Training, open Corner routines. Rehearse a far-post run or a short return pass with the taker for one flag and a different starting outfielder. Both players spend fitness in the next paid training week. In the following fixture, the report names the intended target, shows when the defence read the routine and records any resulting shot.",
+          "Open Red-card response in the Match Centre before kickoff. Choose whether to give up an attacker for a defender or keep a forward high if you go down to ten. In Play Live you can ask the game to pause for you. Quick Sim uses the prepared response when the players and changes are available.",
+          "Open Playing-time agreements in the dressing room to offer a player two starts over four league matches. If he misses two through injury, one start in the two he could play keeps the agreement. You can offer shorter terms after an absence, then see the actual fixtures and the morale change in the review.",
+          "Open Fitness substitution in Match Centre to set a limit between 55 and 75 percent for one named starter and a substitute who fits his position. For example, set 70 percent and let Quick Sim act when he reaches it. Play Live can make the change or pause and ask you. The report shows the choice and the amount of match load the rest saved.",
+          "Open Training and switch on Light training for short turnarounds to ease the workload when two confirmed matches are four days apart or less. A paid session in that gap counts as Light toward development. Before kickoff, open Starter fitness in Match Centre to see the next confirmed fixture and compare starting a player with resting him.",
+          "Open Defend their corners in the Match Centre or live Tactics. Pick an outfielder and one of the opposition’s flags. Contest the second ball for extra cover by your goal or choose Stay high to leave an outlet for a counter. If you are one up late, try putting an extra player back. The match report shows what happened at those corners.",
+          "In a live match, open Tactics from here and choose Press the return pass. At halftime, the same choice is in Tactics. Target an opposing fullback or wing-back on the pitch. Your nearest available player in an advanced wide position challenges if a short throw comes back. Winning it high can lead to your shot. A missed challenge leaves space for theirs. Every jump costs up to one fitness point. Stand the press down when your presser tires and review the recorded throws after the match.",
+          "Open Shapes by phase in the Match Centre or in live tactics. Pick 3-2-5 or 2-3-5 with the ball, then 4-1-4-1 or 4-4-2 without it. A short outlet after your keeper saves can help you keep the ball. Stepping up when their keeper plays out can win it back higher or leave a lane open behind the player. Check Recovery runs before kickoff, then open How the shapes played in the match report to see the actual pass, cover and any shot it led to.",
+          "Open Opponent notebook in the Match Centre to watch their throw-ins, or their throw-ins and shots. The notebook files the actions it saw from the time you started watching. When you meet that club again, check the earlier sample and how many starters returned. Two watched throws from the same wide defender can make him a target for your return-pass press. Your analyst names the player and the presser in live tactics. The call is yours.",
+          "Open the Treatment room while a player is injured to book a late cameo or a managed start for his first match back. Wait for his normal clearance, then check the team sheet. Quick Sim can make the planned change if both players are available. In Play Live, use your substitutions to manage the minutes. The report records when he went on or off, his training and any simulated setback.",
+          "Open Tactics and choose Rehearse the next match. Coach your selected eleven against the next opponent from 60 minutes. Protect a one-goal lead or chase an equalizer. At 75 minutes you can change the instructions. After full time, choose whether to use the final call at the actual kickoff."
+        ]
+      },
+      "rules": {
+        "add": [
+          "Browse all recorded league scorers under Stats and Top scorers. The first page shows ten players. Choose My squad to check individual league ranks and see when a player scored in other competitions. For example, eight cup goals and zero league goals leave a player unranked in the league.",
+          "A league Golden Boot is confirmed when the recorded goals settle the race. If unnamed goals could change the winner, Season Review leaves the award unconfirmed. When the winner is clear but some of their club's goals lack a name, the award shows at least their recorded tally.",
+          "Choose Top scorers in a new Champions League edition to track the simulated Golden Boot, even when your club is watching from outside the field or has been eliminated. Regular play and extra time count. Players tied on eight goals can share the award if the scorer record supports it. Older watched editions keep their scores and tables."
+        ]
+      }
+    },
+    "/college-grid": {
+      "howToPlay": {
+        "replace": [
+          [
+            "Tap an empty cell. The game spells out both requirements, like Alabama plus Heisman Winner.",
+            "Tap an empty square to see the full clue. For LSU plus Quarterback plus picks 1 to 10, find a quarterback with LSU on his record and a best overall NFL draft pick from 1 through 10."
+          ]
+        ]
+      },
+      "rules": {
+        "replace": [
+          [
+            "You get 15 guesses to fill 9 cells, and correct answers use a guess too.",
+            "Draft Windows gives you nine guesses for nine cells. Classic gives you 15. Correct answers use a guess too."
+          ],
+          [
+            "A guess costs a turn only when the records say no. If they can't tell, it's free.",
+            "A verified answer uses one guess whether it fits or misses. A pick the records cannot settle is free."
+          ]
+        ]
+      }
+    },
+    "/dart-draft": {
+      "howToPlay": {
+        "replace": [
+          [
+            "Lock the sweeping line twice, left to right then top to bottom. Tap or press space.",
+            "Lock the sweeping line twice, left to right then top to bottom. Tap the map or press Space or Enter on the aim button."
+          ]
+        ]
+      },
+      "rules": {
+        "add": [
+          "League chemistry needs a recorded league. Players with an unknown league can still build chemistry through their nationality."
+        ]
+      }
+    },
+    "/football-grid": {
+      "howToPlay": {
+        "replace": [
+          [
+            "Read the three row and three column criteria. A cell crossing Played for Packers with Won Super Bowl needs a player who did both.",
+            "Read every part of the column clue, then check the franchise in its row. For a Colts square with 1,000 rushing yards in a season and Round 6 or later, find a player who played for the Colts, hit that rushing total in a qualifying season and was picked in Round 6 or later."
+          ],
+          [
+            "Correct answers lock in green with a rarity percentage. Wrong ones flash red.",
+            "Correct answers show a check mark and rarity percentage. A wrong answer flashes and uses one guess."
+          ],
+          [
+            "Budget carefully: you get 15 guesses for all 9 cells, and every submission counts, so you can only afford 6 misses.",
+            "Deep Cuts gives you nine guesses. Classic gives you 15 or lets you switch on unlimited guesses. A valid player pick uses one guess, right or wrong. A name the game does not recognise or one you already used costs nothing."
+          ]
+        ]
+      },
+      "rules": {
+        "replace": [
+          [
+            "Every answer must match its row and its column at the same time.",
+            "The franchise, yardage season and other career fact can come from different years. If a clue asks for multiple seasons, the player has to hit the stated yardage in each of them. Deep Cuts includes NFL regular-season yardage from 1999 to 2024."
+          ],
+          [
+            "You get 15 total guesses, right or wrong. An unlimited guesses toggle exists for stress-free practice.",
+            "A full Deep Cuts board takes nine correct guesses. Classic has a 15-guess budget and an unlimited practice option."
+          ],
+          [
+            "One shared puzzle per day, with your progress saved if you leave and come back.",
+            "Everyone gets the same puzzle each day in each mode. You can leave and come back to the progress you saved in either one."
+          ]
+        ]
+      },
+      "tips": {
+        "replace": [
+          [
+            "After a miss, check both criteria and use the player list before trying again. In standard mode, 15 guesses must cover 9 correct entries, leaving room for 6 misses.",
+            "After a miss, check the player’s full clue and use the player list before trying again. In Classic, 15 guesses leave room for six misses on a complete board."
+          ],
+          [
+            "Aim to fill the board before chasing a smaller rarity score. A familiar correct answer uses one guess; an uncertain pick can spend one of your six allowed misses.",
+            "Aim to fill the board before chasing a smaller rarity score. In Deep Cuts, check the draft or Super Bowl clue as carefully as the yardage."
+          ]
+        ]
+      }
+    },
+    "/missing-xi": {
+      "howToPlay": {
+        "add": [
+          "In Full XI, the optional Scouting Challenge gives you one report. Select an empty shirt and open its report to see three candidates. Get the pick right to fill the shirt with an assist, or miss and lock that shirt. Three and six unaided recalls each earn another report."
+        ]
+      }
+    },
+    "/mlb-my-career": {
+      "howToPlay": {
+        "add": [
+          "On the Training diamond, pitchers can play Inherited Runners. Work out of three one-run jams. A sinker can get two outs with one pitch, while a chase pitch can finish a hitter you set up earlier. Replay the innings to try a different sequence."
+        ]
+      }
+    },
+    "/nfl-career": {
+      "howToPlay": {
+        "replace": [
+          [
+            "Every wrong guess reveals the next clue, in a fixed order: draft, college, first team, career stat, team history, jersey numbers.",
+            "Choose Reveal next clue or guess a player. A miss or a request moves you one step along the same path from draft to college, first team, career stat, team history and jersey numbers."
+          ]
+        ]
+      },
+      "rules": {
+        "replace": [
+          [
+            "There are 6 clues and 6 guesses, one wrong answer per clue.",
+            "Each extra clue costs 1 point, whether you request it or miss a guess. Only names you enter go in your guess history. The sixth clue leaves one final guess worth 1 point."
+          ],
+          [
+            "Daily serves everyone the same mystery player, fresh at midnight Eastern. Your Daily guesses stay in this browser so you can finish later. Unlimited deals random players back to back.",
+            "Daily serves everyone the same mystery player, fresh at midnight Eastern. Your Daily clues and guesses stay in this browser so you can finish later. Unlimited deals random players back to back."
+          ]
+        ]
+      }
+    },
+    "/soccer-career": {
+      "howToPlay": {
+        "add": [
+          "If your club breaks its 26-appearance starting promise, an eligible transfer window lets you give the coach one more season. Agree an 18-game target and get more planned chances, or keep the guaranteed response to a transfer request. The season review uses actual league appearances.",
+          "If you're fighting for minutes, open Squad, then Your place and Cup-first rotation. The plan can exchange up to two league places for domestic cup appearances. An opening-round exit can leave only one place to exchange, and the season review names the ties you played."
+        ]
+      },
+      "rules": {
+        "replace": [
+          [
+            "A transfer priority searches the clubs already eligible for your age and rating. The usual response chance is 50%; a broken appearance promise guarantees a response, but not an offer. The response is saved for that window and cannot be rerolled by reloading. Projected minutes are not guaranteed starts, and club-arranged sales and loans keep their own flow.",
+            "A transfer priority searches the clubs already eligible for your age and rating. The usual response chance is 50%. A broken appearance promise guarantees a response unless you accept the one-season repair. Offers depend on eligible clubs. The response is saved for that window and cannot be rerolled by reloading. Projected minutes are estimates, and club-arranged sales and loans keep their own flow."
+          ]
+        ],
+        "add": [
+          "Choose Play the Shield to take a penalty if you’re selected and the shootout reaches your turn. Read the scout’s tip, pick a target and take the kick or simulate it. Your choice can change who wins the Shield. Shootout kicks count separately from match goals."
+        ]
+      }
+    },
+    "/soccer-grid": {
+      "howToPlay": {
+        "replace": [
+          [
+            "Pick a difficulty tier and optional timer; your first guess locks both for the day.",
+            "In Classic, pick a difficulty tier and optional timer. Your first guess locks both for the day."
+          ],
+          [
+            "Tap a cell to see its two requirements, like a club crossed with a nationality.",
+            "Tap a cell to see the whole clue. In Starting XIs, a World Cup start and a Champions League final start can be in separate matches."
+          ]
+        ]
+      }
+    },
+    "/stadium-tycoon": {
+      "howToPlay": {
+        "add": [
+          "In Matchday Director, open Gate Control to staff four entrances over three fixtures. If North has ten fans and East is empty, a second scanner at North seats seven. Sending four fans East seats eight. Look ahead before choosing a permanent turnstile. You can hold kickoff once across the three matches."
+        ]
+      }
+    }
+  }
+}

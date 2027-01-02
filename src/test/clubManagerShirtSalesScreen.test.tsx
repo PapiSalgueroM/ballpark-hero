@@ -33,6 +33,9 @@ describe('the actual Club Manager shirt sales explanation', () => {
         onSponsor={() => {}} onPush={() => {}} onBuyWageRoom={() => {}}
       />);
       expect(container.querySelector('[data-finance-projection] table')).toBeInTheDocument();
+      const projection = container.querySelector('[data-finance-projection]');
+      expect(projection).toHaveTextContent(/board covers player wages, staff wages and team travel, so those costs never leave the kitty/i);
+      expect(projection).toHaveTextContent(/scout trips, academy upgrades and U21 fees come out of your transfer budget/i);
       expect(container.querySelector('[data-sponsor-desk]')).toHaveTextContent('Shirt sponsor');
       expect(JSON.stringify(state)).toBe(original);
       const words = container.textContent ?? '';

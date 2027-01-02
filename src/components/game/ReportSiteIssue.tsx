@@ -1,3 +1,5 @@
+import { ReportDetail, ReportAttachments, ReportGamePicker, ReportSteps } from '@/components/game/ReportDetail';
+import { emptyReportSteps, reportDescription, reportGroup } from '@/lib/reportReasons';
 import { useRef, useState } from 'react';
 import { Bug, Loader2, CheckCircle } from 'lucide-react';
 import { REPORT_KINDS_SITEWIDE } from '@/components/game/reportKinds';
@@ -36,7 +38,10 @@ export function ReportSiteIssue() {
   // focus back to on close. Hand it back here.
   const trigger = useRef<HTMLButtonElement>(null);
   const [kind, setKind] = useState('');
+  const [affectedGame, setAffectedGame] = useState('');
+  const [includeDetails, setIncludeDetails] = useState(true);
   const [details, setDetails] = useState('');
+  const [steps, setSteps] = useState(emptyReportSteps);
   const { open, status, changeOpen, markDraftChanged, beginSubmission, completeSubmission, failSubmission } = useReportDraftLifecycle();
 
   const handleSubmit = async () => {
@@ -44,14 +49,14 @@ export function ReportSiteIssue() {
     if (!text || status === 'loading') return;
     const submission = beginSubmission();
     if (!submission) return;
-    const description = [kind, text].filter(Boolean).join(': ');
-    const context = buildReportContext({}, 'footer-report-button');
+    const description = reportDescription(kind, text, steps);
+    const context = buildReportContext({}, 'footer-report-button', includeDetails, affectedGame);
     try {
       const supabase = await loadSupabase();
       let delivered = false;
       try {
         const { data, error: fnError } = await supabase.functions.invoke('report-relay', {
-          body: { game_type: 'site', game_context: context, description },
+          body: { game_type: affectedGame || 'site', game_context: context, description },
         });
         delivered = !fnError && (data as { ok?: boolean } | null)?.ok !== false;
       } catch {
@@ -59,7 +64,7 @@ export function ReportSiteIssue() {
       }
       if (!delivered) {
         const { error } = await supabase.from('question_reports' as any).insert({
-          game_type: 'site',
+          game_type: affectedGame || 'site',
           game_context: context,
           description,
         } as any);
@@ -67,7 +72,9 @@ export function ReportSiteIssue() {
       }
       completeSubmission(submission, () => {
         setKind('');
+        setAffectedGame('');
         setDetails('');
+        setSteps(emptyReportSteps);
       });
     } catch {
       failSubmission(submission);
@@ -77,6 +84,7 @@ export function ReportSiteIssue() {
   return (
     <>
       <button
+        id="dukb-report-problem"
         ref={trigger}
         onClick={() => changeOpen(true)}
         /* Round 209: padded so the footer report link is a real target. */
@@ -89,7 +97,7 @@ export function ReportSiteIssue() {
 
       <Dialog open={open} onOpenChange={changeOpen}>
         <DialogContent
-          className="max-w-sm"
+          className="max-h-[90dvh] max-w-sm overflow-y-auto"
           onCloseAutoFocus={event => { event.preventDefault(); trigger.current?.focus({ preventScroll: true }); }}
         >
           <DialogHeader>
@@ -98,7 +106,7 @@ export function ReportSiteIssue() {
               Report a problem
             </DialogTitle>
             <DialogDescription>
-              Tell us what you did and what happened. Limited game and browser details are attached to help us reproduce it.
+              Choose what to include. Leave out passwords and personal information.
             </DialogDescription>
           </DialogHeader>
 
@@ -109,17 +117,19 @@ export function ReportSiteIssue() {
             </div>
           ) : (
             <div className="space-y-4">
+              <ReportGamePicker value={affectedGame} pending={status === 'loading'} onChange={value => { markDraftChanged(); setAffectedGame(value); }} />
               <div className="flex flex-wrap gap-2">
                 {REPORT_KINDS.map((k) => (
                   <button
                     key={k}
+                    aria-pressed={reportGroup(kind) === k}
                     onClick={() => {
                       if (kind !== k) markDraftChanged();
                       setKind(k);
                     }}
                     className={cn(
                       'px-3 py-1.5 rounded-full text-xs font-medium transition-all border',
-                      kind === k
+                      reportGroup(kind) === k
                         ? 'bg-primary text-primary-foreground border-primary'
                         : 'bg-secondary text-secondary-foreground border-border hover:border-primary/50'
                     )}
@@ -129,13 +139,15 @@ export function ReportSiteIssue() {
                 ))}
               </div>
 
+              <ReportDetail value={kind} onChange={next => { markDraftChanged(); setKind(next); }} />
               <textarea
+                aria-describedby="report-prompt"
                 value={details}
                 onChange={(e) => {
                   if (details !== e.target.value) markDraftChanged();
                   setDetails(e.target.value);
                 }}
-                placeholder="What did you do, what happened, and what did you expect?"
+                placeholder="Describe it here…"
                 aria-label="Describe the problem"
                 required
                 rows={3}
@@ -143,8 +155,10 @@ export function ReportSiteIssue() {
                 className="w-full rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary resize-none"
               />
 
+              <ReportSteps reason={kind} value={steps} onChange={value => { markDraftChanged(); setSteps(value); }} />
+              <ReportAttachments checked={includeDetails} pending={status === 'loading'} onChange={value => { markDraftChanged(); setIncludeDetails(value); }} />
               {status === 'error' && (
-                <p className="text-xs text-destructive">Something went wrong. Try again.</p>
+                <p role="alert" className="text-xs text-destructive">Something went wrong. Try again.</p>
               )}
 
               <button

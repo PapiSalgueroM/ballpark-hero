@@ -5,6 +5,7 @@ import { SoccerGridBoard } from '@/components/soccer-grid/SoccerGridBoard';
 import { SoccerGridSearch } from '@/components/soccer-grid/SoccerGridSearch';
 import { SoccerStartingXis } from '@/components/soccer-grid/SoccerStartingXis';
 import { GameShell } from '@/components/game/GameShell';
+import { GridAnswerReview } from '@/components/game/GridAnswerReview';
 import { GridBoardSkeleton } from '@/components/game/GridBoardSkeleton';
 import { ResultScreen } from '@/components/game/ResultScreen';
 import { HowToPlayPopover } from '@/components/game/HowToPlayPopover';
@@ -58,7 +59,7 @@ function SoccerGridClassic({ onMode }: { onMode: (mode: GridMode) => void }) {
     validating, gameStatus, guessesLeft, correctCount, rarityScore, isLoading, isLoadingPool,
     settings, setDifficulty, setTimerMode, timeLeft, timeUp,
     isOvertime, overtimeActive, startOvertime, overtimeCorrectCount,
-    checkingDown,
+    checkingDown, review, retryGuess,
   } = useSoccerGrid();
 
   type CareerPlayerSlim = { name: string; nationality: string; position: string };
@@ -227,7 +228,7 @@ function SoccerGridClassic({ onMode }: { onMode: (mode: GridMode) => void }) {
               puzzle={puzzle}
               cells={cells}
               activeCell={activeCell}
-              onCellClick={setActiveCell}
+              onCellClick={index => { if (!showResult) setActiveCell(index); }}
             />
 
             {isOvertime && (
@@ -235,6 +236,14 @@ function SoccerGridClassic({ onMode }: { onMode: (mode: GridMode) => void }) {
                 Overtime: picks below don't change your recorded score
               </p>
             )}
+
+            {review && <GridAnswerReview game="soccer-grid" mode={isOvertime ? 'overtime' : 'classic'}
+              cellIndex={review.cellIndex} outcome={review.outcome}
+              row={puzzle.rows[Math.floor(review.cellIndex / 3)].label} column={puzzle.cols[review.cellIndex % 3].label}
+              rosterName={careerPlayerList.find(player => player.name === review.playerName)?.name}
+              timed={!isOvertime && settings.timerMode !== 0}
+              onRetry={retryGuess}
+              onChoose={showResult ? undefined : () => setActiveCell(review.cellIndex)} />}
 
             {activeCell !== null && (gameStatus === 'playing' || isOvertime) && (
               <div className="mt-6">

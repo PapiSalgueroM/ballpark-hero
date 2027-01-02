@@ -10,6 +10,8 @@ export interface FrenchPlayoffs {
   first: SettleableTie;
   second?: SettleableTie;
   barrage?: SettleableTie;
+  /** A National club hosts the first leg against Ligue 2's 16th. */
+  national?: SettleableTie;
 }
 
 export function frenchPlayoffTie(playoffs: FrenchPlayoffs, round: number): SettleableTie | undefined {

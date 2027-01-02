@@ -1,0 +1,114 @@
+{
+  "2014": [
+    {
+      "round": 2,
+      "games": 16,
+      "dates": [
+        "2014-10-28",
+        "2014-10-29"
+      ],
+      "afterLeague": 9,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": 3,
+      "games": 8,
+      "dates": [
+        "2015-03-03",
+        "2015-03-04"
+      ],
+      "afterLeague": 23,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": 4,
+      "games": 4,
+      "dates": [
+        "2015-04-07",
+        "2015-04-08"
+      ],
+      "afterLeague": 27,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": 5,
+      "games": 2,
+      "dates": [
+        "2015-04-28",
+        "2015-04-29"
+      ],
+      "afterLeague": 30,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": 6,
+      "games": 1,
+      "dates": [
+        "2015-05-30"
+      ],
+      "afterLeague": 34,
+      "exceptions": {},
+      "conflicts": []
+    }
+  ],
+  "2015": [
+    {
+      "round": 2,
+      "games": 16,
+      "dates": [
+        "2015-10-27",
+        "2015-10-28"
+      ],
+      "afterLeague": 10,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": 3,
+      "games": 8,
+      "dates": [
+        "2015-12-15",
+        "2015-12-16"
+      ],
+      "afterLeague": 16,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": 4,
+      "games": 4,
+      "dates": [
+        "2016-02-09",
+        "2016-02-10"
+      ],
+      "afterLeague": 20,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": 5,
+      "games": 2,
+      "dates": [
+        "2016-04-19",
+        "2016-04-20"
+      ],
+      "afterLeague": 30,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": 6,
+      "games": 1,
+      "dates": [
+        "2016-05-21"
+      ],
+      "afterLeague": 34,
+      "exceptions": {},
+      "conflicts": []
+    }
+  ]
+}

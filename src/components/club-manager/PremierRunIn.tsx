@@ -19,11 +19,17 @@ export default function PremierRunIn({ career, rows, leagueId }: { career: Caree
   if (!race) return null;
   const scenario = race.scenarios.find(row => row.result === selection);
   const rival = race.watched;
+  const gap = race.gap;
+  const margin = gap && Math.abs(gap.points);
   return <section aria-label="Premier League run-in" className="rounded-2xl border border-border bg-card p-3 md:p-4">
     <h3 className="text-sm font-bold">{headlines[race.status]}</h3>
     <p className="mt-1 text-xs">{career.clubName} are {ordinal(race.position)} on {race.points} points with {gamesLeft(race.left)}.</p>
     {race.tiebreak && <p className="mt-1 text-xs text-muted-foreground">{race.tiebreak}</p>}
-    {rival && <p className="mt-1 text-xs text-muted-foreground">{rival.club} have {rival.pts} points and {gamesLeft(38 - gamesPlayed(rival))}. The bottom three go down.</p>}
+    {gap && <p className="mt-1 text-xs text-muted-foreground">
+      {gap.points === 0 ? 'Level on points with' : `${margin} ${margin === 1 ? 'point' : 'points'} ${gap.points > 0 ? 'ahead of' : 'behind'}`}{' '}
+      {gap.club} in {ordinal(gap.position)}. The bottom three go down.
+    </p>}
+    {rival && <p className="mt-1 text-xs text-muted-foreground">{rival.club} have {rival.pts} points and {gamesLeft(38 - gamesPlayed(rival))}.</p>}
     {scenario && <div className="mt-3 border-t border-border pt-3">
       <h4 className="text-sm font-semibold">Final day against {race.opponent}</h4>
       <div role="group" aria-label="Try a final-day result" className="my-2 flex gap-1">

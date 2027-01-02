@@ -52,7 +52,7 @@ export default function MmaPromotionBoard() {
   const returnToBout = useRef<number | null>(null);
   const recap = view === 'result' && result && recapIndex !== null ? result.bouts[recapIndex] : null;
   const active = !state ? 'setup' : recap ? 'recap' : view === 'dashboard' ? panel : view;
-  const reveal = useRevealScroll<HTMLDivElement>(active);
+  const reveal = useRevealScroll<HTMLDivElement>(active, { revealWholeIfFits: active === 'card' });
   useGameCompletion('fight-promoter', !!state?.closed && state.history.length > 0, state ? mmaPromotionScore(state) : 0);
   useEffect(() => {
     if (active === 'dashboard') tiles.current[opener.current]?.focus({ preventScroll: true });

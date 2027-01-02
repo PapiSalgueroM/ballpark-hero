@@ -73,3 +73,34 @@ describe('saved cups between league games', () => {
   it('invalid score or venue data cannot enter a played calendar', () => { expect(cupCalendar([{ ...domestic, matches: [{ ...domestic.matches[1], goalsFor: -1 }] }], 38)).toEqual([]); });
   it('short result-only seasons still place each kept game within the league frame', () => { expect(cupCalendar([domestic], 2).every(game => game.afterLeague >= 1 && game.afterLeague <= 2)).toBe(true); });
 });
+
+describe('dated Coupe de France replays', () => {
+  it.each([29, 31])('keeps a last-16 game after league game %i and the final before game 38', first => {
+    const dates = [first, 33, 36, 37];
+    const cup = { ...domestic, name: 'Coupe de France', matches: domestic.matches.map((match, i) => ({
+      ...match, round: i === 0 ? 'Round of 16' : match.round, coppaAfterLeague: dates[i],
+    })) };
+    const games = cupCalendar([cup], 38);
+    expect(games.map(g => g.afterLeague)).toEqual(dates);
+    const seen = new Set<string>();
+    for (const [i, day] of dates.entries()) {
+      expect(nextCupGame(games, day - 1, seen)).toBeNull();
+      expect(nextCupGame(games, day, seen)?.id).toBe(games[i].id);
+      seen.add(games[i].id);
+    }
+    expect(nextCupGame(games, 38, seen)).toBeNull();
+    expect(cupCalendar([{ ...domestic, name: cup.name }], 38)[0].afterLeague).toBe(5);
+  });
+});
+
+it('waits for all 34 league games before the 2024 Coupe de France final in the season review', () => {
+  const dates = [20, 25, 27, 34];
+  const cup = { ...domestic, name: 'Coupe de France',
+    matches: domestic.matches.map((m, i) => ({ ...m, coppaAfterLeague: dates[i] })) };
+  const calendar = cupCalendar([cup], 34);
+  expect(calendar.map(game => game.afterLeague)).toEqual(dates);
+  const seen = new Set(calendar.slice(0, 3).map(game => game.id));
+  expect(nextCupGame(calendar, 33, seen)).toBeNull();
+  expect(nextCupGame(calendar, 34, seen)?.match.round).toBe('Final');
+  expect(cupCalendar([{ ...cup, name: 'Coppa Italia' }], 34).map(g => g.afterLeague)).toEqual([5, 22, 28, 32]);
+});

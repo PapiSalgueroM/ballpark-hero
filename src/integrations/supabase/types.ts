@@ -7396,35 +7396,103 @@ export type Database = {
         }
         Relationships: []
       }
+      question_report_comments: {
+        Row: {
+          author_id: string
+          body: string
+          created_at: string
+          id: string
+          report_id: string
+        }
+        Insert: {
+          body: string
+          id: string
+          report_id: string
+        }
+        Update: never
+        Relationships: [
+          {
+            foreignKeyName: "question_report_comments_report_id_fkey"
+            columns: ["report_id"]
+            isOneToOne: false
+            referencedRelation: "question_reports"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       question_reports: {
         Row: {
+          admin_note: string | null
+          assigned_to: string | null
+          emailed: boolean | null
+          fix_ref: string | null
+          priority: string | null
+          status: string
+          verified_at: string | null
+          verified_by: string | null
+          verified_build: string | null
+          duplicate_of: string | null
           created_at: string
           description: string
           game_context: Json | null
           game_type: string
           id: string
+          reopened_at: string | null
+          reopen_count: number
           resolved: boolean
           resolved_at: string | null
         }
         Insert: {
+          admin_note?: string | null
+          assigned_to?: string | null
+          emailed?: boolean | null
+          fix_ref?: string | null
+          priority?: string | null
+          status?: string
+          verified_at?: string | null
+          verified_by?: string | null
+          verified_build?: string | null
+          duplicate_of?: string | null
           created_at?: string
           description: string
           game_context?: Json | null
           game_type: string
           id?: string
+          reopened_at?: string | null
+          reopen_count?: number
           resolved?: boolean
           resolved_at?: string | null
         }
         Update: {
+          admin_note?: string | null
+          assigned_to?: string | null
+          emailed?: boolean | null
+          fix_ref?: string | null
+          priority?: string | null
+          status?: string
+          verified_at?: string | null
+          verified_by?: string | null
+          verified_build?: string | null
+          duplicate_of?: string | null
           created_at?: string
           description?: string
           game_context?: Json | null
           game_type?: string
           id?: string
+          reopened_at?: string | null
+          reopen_count?: number
           resolved?: boolean
           resolved_at?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "question_reports_duplicate_of_fkey"
+            columns: ["duplicate_of"]
+            isOneToOne: false
+            referencedRelation: "question_reports"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       rarity_round_guesses: {
         Row: {
@@ -9560,6 +9628,17 @@ export type Database = {
       }
     }
     Functions: {
+      reopen_report: {
+        Args: {
+          report_key: string
+          previous_status: string
+          previous_count: number
+          previous_fix: string | null
+          next_status: string
+          evidence: string
+        }
+        Returns: { reopened_at: string; reopen_count: number }[]
+      }
       assign_rarity_tier: { Args: { percentile_rank: number }; Returns: string }
       audit_name_columns: {
         Args: never

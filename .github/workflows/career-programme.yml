@@ -13,6 +13,35 @@ on:
       - src/lib/soccerCareerCup.ts
       - src/lib/soccerCupOpening.test.ts
       - src/lib/soccerSeasonCompetitions.ts
+      - src/lib/soccerCareerCupPlayback.ts
+      - src/lib/soccerEuropeanQualifying.ts
+      - src/components/soccer-career/OpeningCupShootout.tsx
+      - src/test/soccerCareerQualifyingShootout.test.tsx
+      - src/lib/soccerCareerSpanishDiscipline.ts
+      - src/lib/soccerCareerItalianDiscipline.ts
+      - src/lib/soccerCareerPersonalDiscipline.ts
+      - src/lib/soccerCareerCoppa.ts
+      - src/lib/soccerCareerPokalPlayer.ts
+      - src/lib/soccerCareerPlayedLeague.ts
+      - src/lib/soccerCareerLiveMatch.ts
+      - src/lib/soccerCareerSeasonHistory.ts
+      - src/lib/season/soccer.ts
+      - src/lib/season/core.ts
+      - src/lib/soccerCareerPress.ts
+      - src/test/soccerCareerSpanishPromises.test.ts
+      - src/components/soccer-career/PersonalBookings.tsx
+      - src/components/soccer-career/LiveLeagueMatch.tsx
+      - src/components/soccer-career/PlayedLeagueSeason.tsx
+      - src/test/soccerCareerSpanishDiscipline.test.ts
+      - src/test/soccerCareerSpanishBookings.test.tsx
+      - scripts/qa/soccerCareerSpanish*.mjs
+      - src/components/soccer-career/CoppaMatchday.tsx
+      - src/test/soccerCareerItalianDiscipline.test.ts
+      - src/test/soccerCareerItalianBookings.test.tsx
+      - scripts/qa/soccerCareerItalian*.mjs
+      - scripts/qa/soccerCareerInternationalBans.mjs
+      - src/test/soccerCareerFrenchEntry.test.ts
+      - scripts/qa/soccerCareerFrenchReplays.mjs
       - src/components/soccer-career/SoccerSeasonCentre.tsx
       - src/components/soccer-career/SeasonCompetitionPanel.tsx
       - src/components/season-centre/SeasonCentre.tsx
@@ -78,13 +107,34 @@ jobs:
       - name: Actual app types and production build
         id: build
         run: |
-          node_modules/.bin/tsc --noEmit -p tsconfig.app.json 2>&1 | tee career-programme-artifacts/types.log
+          node --max-old-space-size=6144 node_modules/typescript/bin/tsc --noEmit -p tsconfig.app.json 2>&1 | tee career-programme-artifacts/types.log
           npm run build 2>&1 | tee career-programme-artifacts/build.log
       - name: Gameplay units
         if: ${{ !cancelled() }}
         run: |
           NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node node_modules/vitest/vitest.mjs run src/lib/soccerCareerProgramme.test.ts src/test/soccerCareerProgrammeUi.test.tsx src/lib/usCareerProgramme.test.ts src/test/usCareerProgrammeUi.test.tsx src/lib/careerChanceWheel.test.ts src/test/careerChanceWheelUi.test.tsx src/lib/soccerSeasonCalendar.test.ts src/test/soccerSeasonCalendarUi.test.tsx src/lib/soccerCupOpening.test.ts src/test/soccerClubStartingElevenUi.test.tsx src/lib/soccerClubSquad.test.ts src/test/soccerSeasonCompetitions.test.tsx src/test/cookieConsentStorage.test.tsx src/test/helpConsentFocus.test.tsx --maxWorkers=1 --minWorkers=1 --reporter=default --reporter=json --outputFile=career-programme-artifacts/units.json 2>&1 | tee career-programme-artifacts/units.log
           node scripts/checkCareerProgrammeUnits.mjs 2>&1 | tee career-programme-artifacts/units-actual.log
+      - name: Keep qualifying kicks and saved cup bookmarks in sync
+        run: |
+          export NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs"
+          node node_modules/vitest/vitest.mjs run src/test/soccerCareerQualifyingShootout.test.tsx src/test/soccerCareerFrenchEntry.test.ts src/test/soccerCareerCupPlayback.test.tsx --maxWorkers=1 --minWorkers=1
+          node scripts/qa/soccerCareerFrenchReplays.mjs --fourth
+          node scripts/qa/soccerCareerFrenchReplays.mjs
+      - name: Check Spanish bookings, suspension service and save continuity
+        if: ${{ !cancelled() }}
+        run: |
+          export NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs"
+          node node_modules/vitest/vitest.mjs run src/test/soccerCareerSpanishDiscipline.test.ts src/test/soccerCareerSpanishBookings.test.tsx src/test/soccerCareerSpanishPromises.test.ts --maxWorkers=1 --minWorkers=1 2>&1 | tee career-programme-artifacts/bookings.log
+          node scripts/qa/soccerCareerSpanishDiscipline.mjs 2>&1 | tee career-programme-artifacts/suspensions.log
+          node scripts/qa/soccerCareerSpanishCardBalance.mjs 2>&1 | tee career-programme-artifacts/card-balance.log
+      - name: Check Italian discipline eras and international service
+        if: ${{ !cancelled() }}
+        run: |
+          export NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs"
+          node node_modules/vitest/vitest.mjs run src/test/soccerCareerItalianDiscipline.test.ts src/test/soccerCareerItalianBookings.test.tsx --maxWorkers=1 --minWorkers=1 2>&1 | tee career-programme-artifacts/italian-bookings.log
+          node scripts/qa/soccerCareerItalianDiscipline.mjs 2>&1 | tee career-programme-artifacts/italian-suspensions.log
+          node scripts/qa/soccerCareerInternationalBans.mjs 2>&1 | tee career-programme-artifacts/international-bans.log
+          node scripts/qa/soccerCareerItalianCardBalance.mjs 2>&1 | tee career-programme-artifacts/italian-card-balance.log
       - name: Actual engine outcomes and effective controls
         id: programme
         if: ${{ !cancelled() }}

@@ -83,6 +83,7 @@ export default function ProspectJourney({ sport, prospect, onChange, onJoin, onB
 
   return (
     <section ref={screenRef} className={styles.journey} data-prospect-journey={sport.slug} data-prospect-phase={state?.phase ?? 'routes'}
+      data-prospect-night-ready={atDraft ? !!nightKit : undefined}
       style={nightHold ? { '--night-hold': nightHold } as CSSProperties : undefined}>
       <div className={styles.toolbar}>
         {!state ? <button onClick={onBack}><ArrowLeft size={16} /> Back to player</button> : <span>Your progress saves after every choice</span>}

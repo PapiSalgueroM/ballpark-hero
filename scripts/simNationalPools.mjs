@@ -110,8 +110,8 @@ const GROUP_OF = {
   CDM: 'MID', CM: 'MID', CAM: 'MID', LM: 'MID', RM: 'MID',
   LW: 'ATT', RW: 'ATT', ST: 'ATT', CF: 'ATT',
 };
-/* what each shirt on the sheet is allowed to hold, matching shirtWants in
-   soccerInternational.ts. A shirt may also hold a man from its own group when
+/* Allowed positions for each shirt in soccerInternationalSquads.ts.
+   A shirt may also hold a man from its own group when
    the pool has nobody at that exact position, which is honest mixing. */
 const SHIRT_OK = {
   GK: ['GK'],
@@ -249,6 +249,39 @@ for (const nation of SAMPLE_NATIONS) {
 console.log(`   ${sheets} sheets built, ${poolBacked} pool backed, ${generatedSheets} fully generated`);
 console.log(`   ${realNamed} real men placed, all at positions they play and all on their own rating`);
 if (poolBacked < 40) fail(`only ${poolBacked} sheets used a real pool, so this is barely testing the feature`);
+
+// The sample misses short-handed pools. Check every natural starting
+// position, plus the XI the player sees when left out. Count only available
+// pools here. Section 1b independently fails every absent or incomplete pool.
+const startingRoles = [null, 'GK', 'LB', 'CB', 'RB', 'CM', 'CDM', 'CAM', 'LW', 'ST', 'RW'];
+let allSheets = 0, realShirts = 0;
+for (const key of keys) {
+  const [nation, y] = key.split('|');
+  const year = Number(y);
+  const pool = realPool(nation, year);
+  if (!pool) continue;
+  const roster = new Map(pool.map(p => [p.name, p]));
+  for (const p of pool) {
+    if (GROUP_OF[p.pos] !== p.group) fail(key + ' misclassified ' + p.name + ' at ' + p.pos);
+  }
+  for (const position of startingRoles) {
+    const form = position ? { position, overall: 97, lastRating: 8, lastGoals: 20, age: 24, isCaptain: true } : null;
+    const men = xiMen(pickSquad(nation, form, year, () => 0.5).xi);
+    if (men.length !== 11 || new Set(men.map(m => m.name)).size !== 11) fail(key + ' needs 11 distinct starters');
+    const mine = men.filter(m => m.me);
+    if (mine.length !== Number(!!position) || (position && mine[0]?.slot !== position)) fail(key + ' lost ' + position);
+    for (const m of men) {
+      if (m.me) continue;
+      const row = roster.get(m.name);
+      if (!row || row.ovr !== m.ovr || !SHIRT_OK[m.slot]?.includes(row.pos)) {
+        fail(key + ' ' + m.name + ' at ' + m.slot + ' does not match the pool');
+      } else realShirts++;
+    }
+    allSheets++;
+  }
+}
+if (allSheets !== poolsFound * startingRoles.length) fail('Some available lineups were never inspected');
+console.log('3b) ' + allSheets + ' lineups checked, ' + realShirts + ' real shirts matched');
 
 /* ── 5: outside the window, and nations with no pool ──────────────────── */
 console.log('4) past the data, and nations we have no pool for');

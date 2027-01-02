@@ -2,7 +2,7 @@ import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useGameCompletion } from '@/hooks/useGameCompletion';
 import { useSquadDeal } from '@/hooks/useSquadDeal';
-import { bankerChemistryCounter, fetchSquadPool, FORMATIONS, ratingFor, simulateSquad, squadDealScore } from '@/lib/squadDeal';
+import { availableDealPlayers, topicCanFill, bankerChemistryCounter, fetchSquadPool, FORMATIONS, ratingFor, simulateSquad, squadDealScore } from '@/lib/squadDeal';
 import type { Player, Position } from '@/types/game';
 
 vi.mock('@/hooks/useGameCompletion', () => ({ useGameCompletion: vi.fn() }));
@@ -72,7 +72,7 @@ const advanceOffer = (get: () => ReturnType<typeof useSquadDeal>, target: number
 };
 
 it('withdraws a countered offer once while preserving the held case and elimination sequence', async () => {
-  vi.mocked(fetchSquadPool).mockResolvedValue(footballers);
+  vi.mocked(fetchSquadPool).mockResolvedValue(fullPool);
   vi.spyOn(Math, 'random').mockReturnValue(0.8);
   const { result } = renderHook(useSquadDeal);
   await act(async () => { await result.current.startDraft(); });
@@ -160,4 +160,55 @@ it('accepts the replacement into a complete XI and settles the real score and lo
   expect(latest().leaderboard).toHaveLength(1);
   expect(latest().leaderboard[0].score).toBe(accepted.rating);
   expect(useGameCompletion).toHaveBeenLastCalledWith('squad-deal', true, accepted.rating, 0);
+});
+
+it('keeps the topic through a missing market response and retries without dealing a different league', async () => {
+  const unrelated = fullPool.map(p => ({ ...p, league: 'La Liga' as const }));
+  vi.mocked(fetchSquadPool).mockResolvedValue(fullPool);
+  const { result } = renderHook(useSquadDeal);
+  await act(async () => { result.current.setTopic('premier'); });
+  vi.mocked(fetchSquadPool).mockResolvedValueOnce(unrelated);
+  await act(async () => { await result.current.startDraft(); });
+  expect(result.current.phase).toBe('config');
+  expect(result.current.topic).toBe('premier');
+  expect(result.current.draftError).toContain('Premier League');
+  expect(result.current.squad).toHaveLength(0);
+  vi.mocked(fetchSquadPool).mockRejectedValueOnce(new Error('offline'));
+  await act(async () => { await result.current.startDraft(); });
+  expect(result.current.draftError).toMatch(/could not load/i);
+  await act(async () => { await result.current.startDraft(); });
+  expect(result.current.phase).toBe('draft');
+  expect(result.current.draftError).toBeNull();
+  expect(result.current.pool.every(p => p.league === 'Premier League')).toBe(true);
+});
+
+it('ignores a delayed kickoff after the player returns to setup and starts a new draft', async () => {
+  let reply!: (players: Player[]) => void;
+  vi.mocked(fetchSquadPool).mockResolvedValue(fullPool);
+  const { result } = renderHook(useSquadDeal);
+  vi.mocked(fetchSquadPool).mockReturnValueOnce(new Promise(resolve => { reply = resolve; }));
+  act(() => { void result.current.startDraft(); });
+  expect(result.current.phase).toBe('loading');
+  act(() => { result.current.restart(); });
+  await act(async () => { await result.current.startDraft(); });
+  act(() => { result.current.selectSlot(0); });
+  await act(async () => { reply([]); });
+  expect(result.current.phase).toBe('draft');
+  expect(result.current.activeSlot).toBe(0);
+  expect(result.current.candidates.length).toBeGreaterThan(0);
+});
+
+it('protects the two centre-backs after a fullback pick, including offers and counter candidates', () => {
+  const slots = FORMATIONS[0].slots.slice(1, 5);
+  const centre = [1, 2, 3].map(i => make('Centre ' + i, 'CB', 20));
+  const left = make('Left back', 'LB', 32);
+  const right = make('Right back', 'RB', 34);
+  const squad = [null, null, null, null];
+  expect(topicCanFill(centre, 'all', slots)).toBe(false);
+  expect(topicCanFill([...centre, centre[0]], 'all', slots)).toBe(false);
+  const pool = [...centre, left, right];
+  expect(topicCanFill(pool, 'all', slots)).toBe(true);
+  expect(availableDealPlayers(pool, slots, squad, 0)).toEqual([...centre, right]);
+  expect(availableDealPlayers(pool, slots, [centre[0], null, null, null], 3)).toEqual([left]);
+  expect(availableDealPlayers(pool, slots, [right, null, null, null], 3)).toEqual([...centre, left]);
 });

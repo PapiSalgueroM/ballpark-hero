@@ -1,3 +1,4 @@
+import { CareerGrowthForecast } from './CareerGrowthForecast';
 import { useRef, useState } from 'react';
 import type { CareerState, SeasonRecord } from '@/lib/soccerCareerEngine';
 import { pickCareerPreparation, preparationForSeason, preparationSkill, type PreparationId } from '@/lib/soccerCareerPreparation';
@@ -13,7 +14,7 @@ export function PreseasonPlanTile({ career, onCareer }: { career: CareerState; o
   const choose = (id: PreparationId | null) => { onCareer(prev => pickCareerPreparation(prev, id)); setOpen(false); };
   return <>
     <button ref={trigger} type="button" data-preseason-plan aria-haspopup="dialog" onClick={() => setOpen(true)} className="min-h-[64px] w-full rounded-xl border border-border bg-card p-3 text-left">
-      <span className="block text-sm font-semibold">🏃 Preseason plan</span>
+      <span className="block text-sm font-semibold">🏃 Preseason plan{career.growthCurveVersion === 1 && ' · Growth forecast'}</span>
       <span className="block text-xs text-muted-foreground">{held ? `${names[held.id]} · ${held.year}/${String((held.year + 1) % 100).padStart(2, '0')}` : 'Balanced, or choose your next-season workload'}</span>
     </button>
     <Dialog open={open} onOpenChange={setOpen}>
@@ -21,6 +22,7 @@ export function PreseasonPlanTile({ career, onCareer }: { career: CareerState; o
         <DialogHeader className="pr-8"><DialogTitle>Set your preseason workload</DialogTitle><DialogDescription>One season at {career.currentClub}. A simulated choice, with a tradeoff.</DialogDescription></DialogHeader>
         <p className="text-sm">Development push adds 1 {skill} point after natural growth, with 3 percentage points more injury risk. Recovery focus subtracts 1 {skill} point after growth, with 4 percentage points less risk. Existing injury and attribute limits still apply.</p>
         <p className="text-xs text-muted-foreground">Example: a 20% injury chance becomes 23% with development or 16% with recovery. A serious injury or no appearances interrupts the development modifier. Moving clubs cancels the plan. Balanced keeps your usual growth and risk.</p>
+        {open && <CareerGrowthForecast career={career} onCareer={onCareer} />}
         <div className="space-y-2">
           {(['push', 'recovery'] as const).map(id => <button key={id} type="button" data-preparation-option={id} aria-pressed={held?.id === id} className="min-h-11 w-full rounded-xl border border-border p-3 text-left text-sm" onClick={() => choose(id)}>
             <span className="block font-semibold">{names[id]}</span><span className="block text-xs text-muted-foreground">{id === 'push' ? `+1 ${skill}, higher injury risk` : `-1 ${skill}, lower injury risk`}</span>

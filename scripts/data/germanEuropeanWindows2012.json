@@ -1,0 +1,465 @@
+{
+  "2012": [
+    {
+      "round": "Group 1",
+      "games": 16,
+      "dates": [
+        "2012-09-18",
+        "2012-09-19"
+      ],
+      "actual": {
+        "Dortmund": "2012-09-18",
+        "Schalke 04": "2012-09-18",
+        "Bayern Munich": "2012-09-19"
+      },
+      "afterLeague": 3,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 2",
+      "games": 16,
+      "dates": [
+        "2012-10-02",
+        "2012-10-03"
+      ],
+      "actual": {
+        "Bayern Munich": "2012-10-02",
+        "Dortmund": "2012-10-03",
+        "Schalke 04": "2012-10-03"
+      },
+      "afterLeague": 6,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 3",
+      "games": 16,
+      "dates": [
+        "2012-10-23",
+        "2012-10-24"
+      ],
+      "actual": {
+        "Bayern Munich": "2012-10-23",
+        "Schalke 04": "2012-10-24",
+        "Dortmund": "2012-10-24"
+      },
+      "afterLeague": 8,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 4",
+      "games": 16,
+      "dates": [
+        "2012-11-06",
+        "2012-11-07"
+      ],
+      "actual": {
+        "Dortmund": "2012-11-06",
+        "Schalke 04": "2012-11-06",
+        "Bayern Munich": "2012-11-07"
+      },
+      "afterLeague": 10,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 5",
+      "games": 16,
+      "dates": [
+        "2012-11-20",
+        "2012-11-21"
+      ],
+      "actual": {
+        "Bayern Munich": "2012-11-20",
+        "Dortmund": "2012-11-21",
+        "Schalke 04": "2012-11-21"
+      },
+      "afterLeague": 12,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 6",
+      "games": 16,
+      "dates": [
+        "2012-12-04",
+        "2012-12-05"
+      ],
+      "actual": {
+        "Dortmund": "2012-12-04",
+        "Schalke 04": "2012-12-04",
+        "Bayern Munich": "2012-12-05"
+      },
+      "afterLeague": 15,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Last 16 leg 1",
+      "games": 4,
+      "dates": [
+        "2013-02-12",
+        "2013-02-13"
+      ],
+      "actual": {
+        "Dortmund": "2013-02-13"
+      },
+      "afterLeague": 21,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Last 16 leg 1",
+      "games": 4,
+      "dates": [
+        "2013-02-19",
+        "2013-02-20"
+      ],
+      "actual": {
+        "Bayern Munich": "2013-02-19",
+        "Schalke 04": "2013-02-20"
+      },
+      "afterLeague": 22,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Last 16 leg 2",
+      "games": 4,
+      "dates": [
+        "2013-03-05",
+        "2013-03-06"
+      ],
+      "actual": {
+        "Dortmund": "2013-03-05"
+      },
+      "afterLeague": 24,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Last 16 leg 2",
+      "games": 4,
+      "dates": [
+        "2013-03-12",
+        "2013-03-13"
+      ],
+      "actual": {
+        "Schalke 04": "2013-03-12",
+        "Bayern Munich": "2013-03-13"
+      },
+      "afterLeague": 25,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Quarter-final leg 1",
+      "games": 4,
+      "dates": [
+        "2013-04-02",
+        "2013-04-03"
+      ],
+      "actual": {
+        "Bayern Munich": "2013-04-02",
+        "Dortmund": "2013-04-03"
+      },
+      "afterLeague": 27,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Quarter-final leg 2",
+      "games": 4,
+      "dates": [
+        "2013-04-09",
+        "2013-04-10"
+      ],
+      "actual": {
+        "Dortmund": "2013-04-09",
+        "Bayern Munich": "2013-04-10"
+      },
+      "afterLeague": 28,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Semi-final leg 1",
+      "games": 2,
+      "dates": [
+        "2013-04-23",
+        "2013-04-24"
+      ],
+      "actual": {
+        "Bayern Munich": "2013-04-23",
+        "Dortmund": "2013-04-24"
+      },
+      "afterLeague": 30,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Semi-final leg 2",
+      "games": 2,
+      "dates": [
+        "2013-04-30",
+        "2013-05-01"
+      ],
+      "actual": {
+        "Dortmund": "2013-04-30",
+        "Bayern Munich": "2013-05-01"
+      },
+      "afterLeague": 31,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Final",
+      "games": 1,
+      "dates": [
+        "2013-05-25"
+      ],
+      "actual": {
+        "Dortmund": "2013-05-25",
+        "Bayern Munich": "2013-05-25"
+      },
+      "afterLeague": 34,
+      "exceptions": {},
+      "conflicts": []
+    }
+  ],
+  "2013": [
+    {
+      "round": "Group 1",
+      "games": 16,
+      "dates": [
+        "2013-09-17",
+        "2013-09-18"
+      ],
+      "actual": {
+        "Bayern Munich": "2013-09-17",
+        "Leverkusen": "2013-09-17",
+        "Dortmund": "2013-09-18",
+        "Schalke 04": "2013-09-18"
+      },
+      "afterLeague": 5,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 2",
+      "games": 16,
+      "dates": [
+        "2013-10-01",
+        "2013-10-02"
+      ],
+      "actual": {
+        "Schalke 04": "2013-10-01",
+        "Dortmund": "2013-10-01",
+        "Leverkusen": "2013-10-02",
+        "Bayern Munich": "2013-10-02"
+      },
+      "afterLeague": 7,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 3",
+      "games": 16,
+      "dates": [
+        "2013-10-22",
+        "2013-10-23"
+      ],
+      "actual": {
+        "Dortmund": "2013-10-22",
+        "Schalke 04": "2013-10-22",
+        "Bayern Munich": "2013-10-23",
+        "Leverkusen": "2013-10-23"
+      },
+      "afterLeague": 9,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 4",
+      "games": 16,
+      "dates": [
+        "2013-11-05",
+        "2013-11-06"
+      ],
+      "actual": {
+        "Leverkusen": "2013-11-05",
+        "Bayern Munich": "2013-11-05",
+        "Schalke 04": "2013-11-06",
+        "Dortmund": "2013-11-06"
+      },
+      "afterLeague": 11,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 5",
+      "games": 16,
+      "dates": [
+        "2013-11-26",
+        "2013-11-27"
+      ],
+      "actual": {
+        "Dortmund": "2013-11-26",
+        "Schalke 04": "2013-11-26",
+        "Bayern Munich": "2013-11-27",
+        "Leverkusen": "2013-11-27"
+      },
+      "afterLeague": 13,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Group 6",
+      "games": 16,
+      "dates": [
+        "2013-12-10",
+        "2013-12-11"
+      ],
+      "actual": {
+        "Bayern Munich": "2013-12-10",
+        "Leverkusen": "2013-12-10",
+        "Dortmund": "2013-12-11",
+        "Schalke 04": "2013-12-11"
+      },
+      "afterLeague": 15,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Last 16 leg 1",
+      "games": 4,
+      "dates": [
+        "2014-02-18",
+        "2014-02-19"
+      ],
+      "actual": {
+        "Leverkusen": "2014-02-18",
+        "Bayern Munich": "2014-02-19"
+      },
+      "afterLeague": 21,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Last 16 leg 1",
+      "games": 4,
+      "dates": [
+        "2014-02-25",
+        "2014-02-26"
+      ],
+      "actual": {
+        "Dortmund": "2014-02-25",
+        "Schalke 04": "2014-02-26"
+      },
+      "afterLeague": 22,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Last 16 leg 2",
+      "games": 4,
+      "dates": [
+        "2014-03-11",
+        "2014-03-12"
+      ],
+      "actual": {
+        "Bayern Munich": "2014-03-11",
+        "Leverkusen": "2014-03-12"
+      },
+      "afterLeague": 24,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Last 16 leg 2",
+      "games": 4,
+      "dates": [
+        "2014-03-18",
+        "2014-03-19"
+      ],
+      "actual": {
+        "Schalke 04": "2014-03-18",
+        "Dortmund": "2014-03-19"
+      },
+      "afterLeague": 25,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Quarter-final leg 1",
+      "games": 4,
+      "dates": [
+        "2014-04-01",
+        "2014-04-02"
+      ],
+      "actual": {
+        "Bayern Munich": "2014-04-01",
+        "Dortmund": "2014-04-02"
+      },
+      "afterLeague": 28,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Quarter-final leg 2",
+      "games": 4,
+      "dates": [
+        "2014-04-08",
+        "2014-04-09"
+      ],
+      "actual": {
+        "Dortmund": "2014-04-08",
+        "Bayern Munich": "2014-04-09"
+      },
+      "afterLeague": 29,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Semi-final leg 1",
+      "games": 2,
+      "dates": [
+        "2014-04-22",
+        "2014-04-23"
+      ],
+      "actual": {
+        "Bayern Munich": "2014-04-23"
+      },
+      "afterLeague": 31,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Semi-final leg 2",
+      "games": 2,
+      "dates": [
+        "2014-04-29",
+        "2014-04-30"
+      ],
+      "actual": {
+        "Bayern Munich": "2014-04-29"
+      },
+      "afterLeague": 32,
+      "exceptions": {},
+      "conflicts": []
+    },
+    {
+      "round": "Final",
+      "games": 1,
+      "dates": [
+        "2014-05-24"
+      ],
+      "actual": {},
+      "afterLeague": 34,
+      "exceptions": {},
+      "conflicts": []
+    }
+  ]
+}

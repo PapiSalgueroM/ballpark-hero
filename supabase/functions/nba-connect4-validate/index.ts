@@ -100,8 +100,8 @@ const LETTER_VARIANTS: Record<string, string> = {
   k: "kķ", l: "lĺļľł", n: "nñńņň", o: "oóòôöõøōő", r: "rŕř", s: "sśşšș",
   t: "tţťț", u: "uúùûüūůűų", y: "yýÿ", z: "zźżž",
 };
-const namePattern = (folded: string) =>
-  "^[ .'’-]*" + [...folded].map((ch) => {
+const namePattern = (folded: string, surnameSuffix = false) =>
+  (surnameSuffix ? "(^|[ .'’-]+)" : "^[ .'’-]*") + [...folded].map((ch) => {
     if (ch === " ") return "[ .'’-]+";
     const v = LETTER_VARIANTS[ch];
     return v ? `[${v}${v.toUpperCase()}]` : ch;
@@ -132,6 +132,30 @@ async function confirmTeamAttribute(playerName: string, attribute: string): Prom
     };
     return rows.every(played) ? String(rows[0][RECORDS_NAME]) : null;
   } catch { return null; }
+}
+
+async function confirmFirstOverallPick(playerName: string): Promise<string | null> {
+  const folded = foldName(playerName);
+  const words = folded.split(" ");
+  if (words.length < 2) return null;
+
+  try {
+    // Use a surname prefilter so compound names can reach the full-name check.
+    const { data, error } = await sb.from("nba_players_extended_v2")
+      .select("first_name,last_name,draft_round,draft_number")
+      .filter("last_name", "imatch", namePattern(words[words.length - 1], true)).limit(50);
+    if (error || !data?.length || data.length >= 50) return null;
+    const matches = data.map(row => ({ ...row, name: [row.first_name, row.last_name].join(" ").trim() }))
+      .filter(row => foldName(row.name) === folded);
+    if (!matches.length || !matches.every(row => row.draft_round === 1 && row.draft_number === 1)) return null;
+    return matches[0].name;
+  } catch { return null; }
+}
+
+function confirmAttribute(playerName: string, attribute: string): Promise<string | null> {
+  return attrNorm(attribute) === "#1 overall pick"
+    ? confirmFirstOverallPick(playerName)
+    : confirmTeamAttribute(playerName, attribute);
 }
 
 const allowedOrigins = [
@@ -255,8 +279,8 @@ serve(async (req) => {
        waiting, because that refusal may rest on exactly the half a record
        overturns. */
     const recheck = (known: boolean | null) => pairRefusal !== null || known !== true;
-    const rowProved = recheck(rowKnown) ? await confirmTeamAttribute(playerName, rowAttribute) : null;
-    const colProved = recheck(colKnown) ? await confirmTeamAttribute(playerName, columnAttribute) : null;
+    const rowProved = recheck(rowKnown) ? await confirmAttribute(playerName, rowAttribute) : null;
+    const colProved = recheck(colKnown) ? await confirmAttribute(playerName, columnAttribute) : null;
     if (pairRefusal && !rowProved && !colProved) {
       /* A refusal our records do not touch is kept, exactly as before. */
       return new Response(JSON.stringify({ ...pairRefusal, cached: true }), {

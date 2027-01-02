@@ -1,3 +1,4 @@
+import { feePaymentCash } from './clubManagerTransferCash';
 import type { CareerState, CMPlayer } from './clubManager';
 
 export interface FeeDate { season: number; week: number }
@@ -77,6 +78,19 @@ export function canBookAppearanceFee(career: CareerState): boolean {
     || (Array.isArray(career.appearanceFees) && rows(career).length === career.appearanceFees.length);
 }
 
+/** The settlement loop pays triggered claims in saved order, oldest signing first. */
+export function outstandingAppearanceFees(career: CareerState, buyer: string) {
+  if (!canBookAppearanceFee(career)) return null;
+  const due = (career.appearanceFees ?? []).filter(row => row.buyer === buyer && row.status === 'due');
+  if (due.some(row => later(row.triggered!, career) || (row.lastPaid && later(row.lastPaid, career)))) return null;
+  return due.map(row => ({
+    id: row.id, seller: row.seller, player: row.player, generated: row.generated,
+    season: row.triggered!.season, late: later(career, row.triggered!),
+    balance: (Math.round(row.amount * 100) - Math.round(row.paid * 100)) / 100,
+    appearance: true as const,
+  }));
+}
+
 export function seasonAppearanceFeeSpend(career: CareerState): number {
   const cents = rows(career).filter(r => r.buyer === career.clubName).reduce((sum,row) => sum +
     row.payments.reduce((total,p) => total + (p.season === career.season ? Math.round(p.amount*100) : 0),0),0);
@@ -123,16 +137,21 @@ export function recordFeeAppearances(career: CareerState, date: FeeDate, leagueP
 /** Pay from the buying club's actual budget after its match cash flows or when its summer allocation arrives. */
 export function settleAppearanceFees(career: CareerState, date: FeeDate): void {
   if (!Array.isArray(career.appearanceFees) || !canBookAppearanceFee(career) || !Number.isFinite(career.budget)) return;
-  let cash = Math.round(career.budget * 100);
+  const account = feePaymentCash(career);
+  let cash = account.units;
   career.appearanceFees = career.appearanceFees.map(row => {
     if (row.buyer !== career.clubName || row.status !== 'due' || later(row.lastPaid ?? row.triggered!,date)) return row;
     const balance = Math.round(row.amount*100) - Math.round(row.paid*100);
     const payment = Math.min(balance,Math.max(0,cash-500));
     if (!payment) return row;
     cash -= payment;
-    career.budget = cash/100;
-    return { ...row, paid:(Math.round(row.paid*100)+payment)/100, lastPaid:date,
-      payments:[...row.payments,{...date,amount:payment/100}],
+    career.budget = account.remaining(cash);
+    const payments = [...row.payments];
+    const last = payments.at(-1);
+    if (career.exactTransferCosts === 1 && last?.season === date.season && last.week === date.week) {
+      payments[payments.length - 1] = { ...date, amount: (Math.round(last.amount * 100) + payment) / 100 };
+    } else payments.push({ ...date, amount: payment / 100 });
+    return { ...row, paid:(Math.round(row.paid*100)+payment)/100, lastPaid:date, payments,
       ...(payment === balance ? {status:'paid',closed:date} : {}) };
   });
 }

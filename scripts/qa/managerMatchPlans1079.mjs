@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { noteNoIntlCareer } from '../lib/intlCallNote.mjs';
-import { captureShippedFonts } from '../lib/captureShippedFonts.mjs';
+import { captureShippedFonts, shippedFontSources } from '../lib/captureShippedFonts.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const ARTIFACTS = path.join(ROOT, 'manager-match-plans-artifacts');
@@ -34,6 +34,7 @@ if (process.argv.includes('--prefetch-flags-only')) {
   assert(required.length > 0, 'Actual manager countries contribute flag dependencies');
   for (const code of required) if (code !== 'gb-eng') await download(`https://flagcdn.com/w40/${code}.png`);
   fs.writeFileSync(path.join(CACHE, 'manifest.json'), JSON.stringify(manifest, null, 2));
+  fs.writeFileSync(path.join(CACHE, 'bundled-fonts.json'), JSON.stringify(shippedFontSources(), null, 2));
   console.log(`Prepared ${manifest.length} match plan flag dependencies.`);
   process.exit(0);
 }

@@ -23,8 +23,11 @@ import { NBA_SLOTS } from '@/lib/perfectSeasonNba';
 import { NHL_SLOTS } from '@/lib/perfectSeasonNhl';
 import { MLB_SLOTS } from '@/lib/perfectSeasonMlb';
 import { NFL_SLOTS } from '@/lib/perfectSeasonNfl';
+import { recordCompletion } from '@/lib/completions';
+import { simulateSeasonFair } from '@/lib/perfectSeasonExpansion';
 import {
-  teamOverall, type DraftablePlayer, type PerfectSeasonSportKey, type SeasonSlot, type SpinSquad,
+  dailySeasonSeed, loadDailyAttempt, makeDailyPicker, simulateSeason, teamOverall,
+  type DraftablePlayer, type PerfectSeasonSportKey, type SeasonSlot, type SpinSquad,
 } from '@/lib/perfectSeason';
 import { PERFECT_SEASON_SPORTS, perfectOddsLine, perfectSeasonTagline } from '@/lib/perfectSeasonOdds';
 
@@ -91,23 +94,28 @@ const press = (view: View, text: string | RegExp) => {
   fireEvent.click(node!);
 };
 
-async function playOneRun(view: View, sport: PerfectSeasonSportKey, fx: Fixture) {
-  press(view, 'Classic');
+async function playOneRun(view: View, sport: PerfectSeasonSportKey, fx: Fixture, mode: 'Classic' | 'Daily' = 'Classic', reroll = false) {
+  press(view, mode);
   await tick(10);
   for (let i = 0; i < fx.slots.length; i++) {
     press(view, i === 0 ? /Spin the wheel/ : /Next spin/);
     await tick(1600);
+    if (reroll && i === 0) {
+      press(view, /^Reroll \(/);
+      await tick(1600);
+    }
     press(view, fx.players[i].name);
     await tick(10);
   }
   await tick(10);
-  if (sport === 'nba') { press(view, 'Simulate season'); await tick(10); }
+  if (sport === 'nba' && mode === 'Classic') { press(view, 'Simulate season'); await tick(10); }
   press(view, /Skip to result/);
   await tick(50);
 }
 
 beforeEach(() => {
   localStorage.clear();
+  vi.mocked(recordCompletion).mockClear();
   vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
   vi.setSystemTime(new Date('2026-10-01T16:00:00Z'));
   vi.spyOn(Math, 'random').mockReturnValue(0.5);
@@ -119,6 +127,62 @@ describe.each(['nba', 'nhl', 'mlb', 'nfl'] as PerfectSeasonSportKey[])('%s Perfe
   const Page = PAGES[sport];
   const games = PERFECT_SEASON_SPORTS[sport].games;
   const frame = () => <HelmetProvider><MemoryRouter initialEntries={[ROUTES[sport]]}><Page /></MemoryRouter></HelmetProvider>;
+
+  it('keeps the old wheel-driven result when the page crosses the ET cutover before play', async () => {
+    const date = '2026-12-31';
+    vi.setSystemTime(new Date('2027-01-01T04:59:59Z'));
+    const view = render(frame());
+    expect(view.container.textContent).not.toContain('same roll for everyone');
+    vi.setSystemTime(new Date('2027-01-01T05:00:01Z'));
+    await playOneRun(view, sport, fx, 'Daily', true);
+    const picker = makeDailyPicker(sport, date);
+    for (let i = 0; i < fx.slots.length + 1; i++) picker(fx.index.length);
+    const seed = picker(2 ** 31);
+    const expected = sport === 'nfl' || sport === 'nba'
+      ? simulateSeasonFair(sport, fx.raw, games, seed)
+      : simulateSeason(fx.raw, games, seed);
+    expect(loadDailyAttempt(sport, date)?.sim).toEqual(expected);
+    expect(loadDailyAttempt(sport, '2027-01-01')).toBeNull();
+  });
+
+  it('shares game rolls across Daily drafts with different spin counts and reopens the saved score', async () => {
+    const date = '2027-01-01';
+    vi.setSystemTime(new Date('2027-01-01T05:00:00Z'));
+    const first = render(frame());
+    expect(first.container.textContent).toContain('same roll for everyone');
+    await playOneRun(first, sport, fx, 'Daily');
+    const original = loadDailyAttempt(sport, date)!;
+    expect(original.spins).toBe(fx.slots.length);
+    expect(recordCompletion).toHaveBeenCalledExactlyOnceWith(ROUTES[sport], original.sim.wins, 'Fixture guest');
+    first.unmount();
+
+    // Another player drafts the same team after an extra spin.
+    localStorage.clear();
+    const second = render(frame());
+    await playOneRun(second, sport, fx, 'Daily', true);
+    expect(loadDailyAttempt(sport, date)).toMatchObject({ sim: original.sim, spins: fx.slots.length + 1 });
+    second.unmount();
+
+    const key = `perfect-season-${sport}-daily-${date}`;
+    const stored = localStorage.getItem(key);
+    const locked = render(frame());
+    press(locked, 'Daily');
+    expect(locked.getByText("Today's daily is done")).toBeVisible();
+    expect(localStorage.getItem(key)).toBe(stored);
+    expect(recordCompletion).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the wheel sequence intact after any number of skipped squads', () => {
+    const date = '2027-01-01';
+    const wheel = makeDailyPicker(sport, date);
+    const reference = makeDailyPicker(sport, date);
+    const seed = dailySeasonSeed(sport, date, wheel);
+    for (let i = 0; i < 30; i++) {
+      expect(wheel(2 ** 31)).toBe(reference(2 ** 31));
+      expect(dailySeasonSeed(sport, date, wheel)).toBe(seed);
+    }
+    expect(dailySeasonSeed(sport, '2027-01-02', wheel)).not.toBe(seed);
+  });
 
   it('the fixture squad sits between two integers, so rounding would change the printed odds', () => {
     expect(Math.round(fx.raw * 10) / 10).not.toBe(Math.round(fx.raw));

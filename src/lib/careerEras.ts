@@ -1,3 +1,4 @@
+import { skillOverall } from "./soccerCareerOverall";
 import { rollCareerChance } from "./careerChanceWheel";
 /* ────────────────────────────────────────────────────────────────────────────
    careerEras.ts, era engine for Soccer Career ("My Player")
@@ -27,6 +28,8 @@ const addYearlyCost = (bill: number | undefined, cost: number) => Math.round(((b
    power 1-10 = Ballon d'Or pedigree weight in that window. baseGoals is a
    season goal range. Pools shift every half-decade as the sim year advances. */
 export interface EraStar {
+  /** Added for a specific season only, outside the five-year field. */
+  seasonOnly?: true;
   name: string;
   nationality: string;
   position: string;
@@ -407,7 +410,17 @@ export function eraDefFor(year: number): EraDef {
   return ERA_DEFS[ERA_DEFS.length - 1];
 }
 
-export function getEraStars(year: number): EraStar[] { return eraDefFor(year).stars; }
+export function getEraStars(year: number): EraStar[] {
+  const stars = eraDefFor(year).stars;
+  // Season start years from scripts/data/transferPathPull/careers.txt. The
+  // player_market_values club snapshots for 2021 and 2022 confirm the clubs.
+  // Keep the goal ranges and pedigree as simulation estimates like the base pool.
+  if (year !== 2020 && year !== 2021) return stars;
+  const season = year === 2020
+    ? S("Cristiano Ronaldo", "Portugal", "ST", "Juventus", 26, 40, 9)
+    : S("Cristiano Ronaldo", "Portugal", "ST", "Man United", 17, 30, 8);
+  return [...stars, { ...season, seasonOnly: true }];
+}
 export function getEraTopClubs(year: number): string[] { return eraDefFor(year).topClubs; }
 export function getEraLeagueClubs(year: number): Record<string, string[]> { return eraDefFor(year).leagues; }
 export function getEraUclOpponents(year: number): string[] {
@@ -566,9 +579,6 @@ export function rollSeasonInjury(chance: number): SeasonInjury | null {
   return { name: pick(INJ_MINOR), weeks: rand(2, 4), severe: false };
 }
 
-/* ─── Ballon d'Or win threshold (configurable) ─── */
-export const BDOR_WIN_MIN_GOALS = 30;
-
 /* ─── Starting overall by position group, deliberately capped low (55-68)
    so growth, boosters and purchases actually matter ─── */
 /**
@@ -680,10 +690,7 @@ export function allocRowsFor(position: string): AllocRow[] {
 
 /** EXACT mirror of soccerCareerEngine.calcOverall. Sim-asserted in lockstep. */
 export function allocOverall(s: AllocStats, position: string): number {
-  if (position === "GK") {
-    return Math.round(s.reflexes * 0.3 + s.defending * 0.2 + s.physical * 0.2 + s.pace * 0.1 + s.passing * 0.1 + s.dribbling * 0.05 + s.shooting * 0.05);
-  }
-  return Math.round((s.pace + s.shooting + s.passing + s.dribbling + s.defending + s.physical) / 6);
+  return skillOverall(s, position);
 }
 
 /** Nudge a generated stat line so allocOverall lands EXACTLY on targetOvr,

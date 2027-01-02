@@ -1,15 +1,16 @@
 import { useId, useState } from 'react';
 import { activeRelegationExit, incomingBidRegistrationRefusal, moneyIn, ownedRelegationTerms, relegationRenewalLocked, relegationRenewalTerms, squadDepartureRefusal, type CareerState, type CMPlayer } from '@/lib/clubManager';
 
-export function RelegationRenewalOffer({ career, player, onSign }: {
+export function RelegationRenewalOffer({ career, player, years, onSign }: {
   career: CareerState;
   player: CMPlayer;
+  years?: number;
   onSign: () => boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [refused, setRefused] = useState(false);
   const detailId = useId();
-  const terms = relegationRenewalTerms(career, player.id);
+  const terms = relegationRenewalTerms(career, player.id, years);
   if (!terms) return null;
   const money = moneyIn(career);
   const canAfford = career.budget >= terms.fee;

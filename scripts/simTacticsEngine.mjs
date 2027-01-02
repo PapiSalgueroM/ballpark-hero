@@ -255,15 +255,15 @@ const CONTROLS = {
     what: 'the return line of dutyBoost and the DUTY_SCORING table',
     edits: [
       [
-        '  return { atk: clamp(atk, -DUTY_BOOST_CAP, DUTY_BOOST_CAP), def: clamp(def, -DUTY_BOOST_CAP, DUTY_BOOST_CAP) };\n',
+        '  return { atk: clamp(atk * edge, -cap, cap), def: clamp(def * edge, -cap, cap) };\n',
         '  void atk; void def; return { atk: 0, def: 0 };\n',
       ],
       [
-        'export const DUTY_SCORING: Partial<Record<Duty, number>> = {\n  poacher: 1.4, insideForward: 1.25, shadowStriker: 1.2, falseNine: 1.1, targetMan: 0.9,\n};\n',
+        'export const DUTY_SCORING: Partial<Record<Duty, number>> = {\n  primaryFinisher: 1.85, poacher: 1.4, insideForward: 1.25, shadowStriker: 1.2, falseNine: 1.1, targetMan: 0.9,\n};\n',
         'export const DUTY_SCORING: Partial<Record<Duty, number>> = {};\n',
       ],
       [
-        'export const DUTY_ASSISTING: Partial<Record<Duty, number>> = { targetMan: 1.3 };\n',
+        'export const DUTY_ASSISTING: Partial<Record<Duty, number>> = { targetMan: 1.3, primaryFinisher: 0.75 };\n',
         'export const DUTY_ASSISTING: Partial<Record<Duty, number>> = {};\n',
       ],
     ],
@@ -1117,9 +1117,11 @@ begin(4, 'Duties: what a slot is asked to do moves the football, a little');
     });
   }
   const allDuties = Object.values(DUTIES_BY_LINE).flat();
-  if (new Set(allDuties).size !== 17 || allDuties.some(d => !DUTY_INFO[d]?.label || !DUTY_EFFECT[d])) fail(`the duty table has ${new Set(allDuties).size} distinct duties, or one without a label or an effect`);
+  if (new Set(allDuties).size !== 18 || allDuties.some(d => !DUTY_INFO[d]?.label || !DUTY_EFFECT[d])) fail(`the duty table has ${new Set(allDuties).size} distinct duties, or one without a label or an effect`);
   {
     const s = { ...material[0].pre, formationIndex: 0 };
+    if (!setDuty(s, 8, 'primaryFinisher') || !setDuty(s, 9, 'primaryFinisher') || setDuty(s, 2, 'primaryFinisher')) fail('primary finisher eligibility changed');
+    if (!(DUTY_SCORING.primaryFinisher > DUTY_SCORING.poacher)) fail('the primary finisher lost the larger share of chances');
     if (setDuty(s, 0, 'poacher') !== null) fail('the keeper was given the poacher duty');
     if (setDuty(s, 9, 'sweeper') !== null) fail('the striker was given the sweeper duty');
     if (setDuty(s, 11, 'cover') !== null) fail('a slot that is not there took a duty');

@@ -1,0 +1,1202 @@
+{
+  "notes": [
+    "2018/19 Serie C. Scores use home first. League records are won, drawn, lost, scored, conceded. Extra time includes only the additional goals.",
+    "The 19 first-half Pro Piacenza fixtures were removed. The 19 return fixtures were awarded. Matera kept its prior results. Excluded clubs have no sporting rank.",
+    "The 2018 registration shown as Vicenza belongs to Bassano. The previous Vicenza registration is separate.",
+    "Negative changes restore earlier deductions. The interim suspension for Triestina is included. The June 2019 playoffs used revised rules under 78/A and 89/A."
+  ],
+  "sources": {
+    "league": {
+      "50L": {
+        "url": "https://web.archive.org/web/20240705131056id_/https://www.lega-pro.com/com/1819-50L.pdf",
+        "sha256": "306fec4b11ec49332c5549ee1ac63d6df96f92aa69b71e5df4dd40ed464f15ef"
+      },
+      "101L": {
+        "url": "https://web.archive.org/web/20240712015118id_/https://www.lega-pro.com/com/1819-101L.pdf",
+        "sha256": "ddb301255c64f3f43c229e05b60ba2b24b65bd406d315ba149a533d2292b3395"
+      },
+      "103L": {
+        "url": "https://web.archive.org/web/20240701165524id_/https://www.lega-pro.com/com/1819-103L.pdf",
+        "sha256": "f6ec03657aa94abab6cdeeaeef5652cbdb651e77d27e0700a93083d4836985d2"
+      },
+      "187DIV": {
+        "url": "https://web.archive.org/web/20240629093630id_/https://www.lega-pro.com/com/1819-187DIV.pdf",
+        "sha256": "67291d288a6daf1fba0394df509f1dc8af829f4dcfd726ff5f927760933b5fa2"
+      },
+      "191DIV": {
+        "url": "https://web.archive.org/web/20251116034122id_/https://www.lega-pro.com/com/1819-191DIV.pdf",
+        "sha256": "d542e67b28d9e17887949dac837b8bb40aa0c5e0d9a71312288d6b819c45f302"
+      },
+      "193DIV": {
+        "url": "https://web.archive.org/web/20240424035021id_/https://www.lega-pro.com/com/1819-193DIV.pdf",
+        "sha256": "565a942eeeeae147799165a46b86f049e6e5d96aa647989c40b324bd8033c3fa"
+      },
+      "265DIV": {
+        "url": "https://web.archive.org/web/20240809142056id_/https://www.lega-pro.com/com/1819-265DIV.pdf",
+        "sha256": "0c533e9d8ef8cc3ec7824ab5d8cb862c53b610b4c8f2fec77048cf2ab82ffa30"
+      },
+      "293DIV": {
+        "url": "https://web.archive.org/web/20251112044219id_/https://www.lega-pro.com/com/1819-293DIV.pdf",
+        "sha256": "5f7ecd47e13f5951d99d72cf2aeea75abbee80d8a8d414ac92bb09f5cd23cc68"
+      },
+      "294DIV": {
+        "url": "https://web.archive.org/web/20250319091616id_/https://www.lega-pro.com/com/1819-294DIV.pdf",
+        "sha256": "d0ad1233c603b662eb3bdbcf594f0520e170fd8e07d047fa3b29fd62df9601bb"
+      },
+      "4CIT": {
+        "url": "https://web.archive.org/web/20210422000315id_/https://www.lega-pro.com/com/1819-4CIT.pdf",
+        "sha256": "f08ee9d95d85920cee444043832d42800784aa940e60d4d1453fe8182f707e9c"
+      },
+      "6CIT": {
+        "url": "https://web.archive.org/web/20211018132451id_/https://www.lega-pro.com/com/1819-6CIT.pdf",
+        "sha256": "3f53bb3d93e7ee66849c4bca39c88c3528f09db1366c311ab890d49c6510c91c"
+      },
+      "30CIT": {
+        "url": "https://web.archive.org/web/20220705134158id_/https://www.lega-pro.com/com/1819-30CIT.pdf",
+        "sha256": "3c0e1b999d46013cb61ce5470e35bc178cad639f903c5bc22e364ed23f0fd435"
+      }
+    },
+    "federation": {
+      "22": {
+        "url": "https://www.figc.it/it/federazione/comunicati-ufficiali/comunicato-ufficiale-n22-del-20-07-2018-axlv1spj",
+        "pdf": "https://files.figc.it/version/c:YzdlYmI3NGMtNzQ2MC00:NDdhZDIyM2UtNGIwNy00/C_2_ContenutoGenerico_2543104_StrilloComunicatoUfficiale_lstAllegati_0_upfAllegato.pdf",
+        "sha256": "7f88618eb9d88f757d54e08dd153db9d6ad3f327402c13b110a2febca14423f3"
+      },
+      "23": {
+        "url": "https://www.figc.it/it/federazione/comunicati-ufficiali/comunicato-ufficiale-n23-del-20-07-2018-p4n24al3",
+        "pdf": "https://files.figc.it/version/c:ODMyMGQ4ZDctYmJiYy00:NWQ5NzE0YjYtMDc1YS00/C_2_ContenutoGenerico_2543105_StrilloComunicatoUfficiale_lstAllegati_0_upfAllegato.pdf",
+        "sha256": "a9beb43df2d3c10d5b75496353fce1f3f432a8b52f393079e5f06767b4a4cb9b"
+      },
+      "24": {
+        "url": "https://www.figc.it/it/federazione/comunicati-ufficiali/comunicato-ufficiale-n24-del-20-07-2018-omiqhodj",
+        "pdf": "https://files.figc.it/version/c:MGMxMTA0N2EtNTAxNS00:ZTlhZmNmOGItZWUyZi00/C_2_ContenutoGenerico_2543106_StrilloComunicatoUfficiale_lstAllegati_0_upfAllegato.pdf",
+        "sha256": "eff5beaabd27f4176097666ae7062230c341ea7728aecedb3d283628980bc575"
+      },
+      "25": {
+        "url": "https://www.figc.it/it/federazione/comunicati-ufficiali/comunicato-ufficiale-n25-del-20-07-2018-gm3vmf7n",
+        "pdf": "https://files.figc.it/version/c:ZTc2ZDRkNTItZDI2MC00:ZWRkZWZhZTMtZjUxMi00/C_2_ContenutoGenerico_2543107_StrilloComunicatoUfficiale_lstAllegati_0_upfAllegato.pdf",
+        "sha256": "1d45aade5226abde007e2090d9312582700ed8424cf0af839bd0c0d0f3f4ea71"
+      },
+      "26": {
+        "url": "https://www.figc.it/it/federazione/comunicati-ufficiali/comunicato-ufficiale-n26-del-20-07-2018-kw26upjp",
+        "pdf": "https://files.figc.it/version/c:Y2QyODE5ZDItYzg2Ny00:NmEwNzkzZjctZTU5YS00/C_2_ContenutoGenerico_2543108_StrilloComunicatoUfficiale_lstAllegati_0_upfAllegato.pdf",
+        "sha256": "57b40ec9cd0a371a75af9733aa7d9bf94525287bdeb3b78696954d6e72f3b235"
+      },
+      "33": {
+        "url": "https://www.figc.it/it/federazione/comunicati-ufficiali/comunicato-ufficiale-n33-del-20-07-2018-n5szkyji",
+        "pdf": "https://files.figc.it/version/c:ZmVhMGQ3ZmMtM2JjNC00:NmRhNGU1MjctZTc1OS00/C_2_ContenutoGenerico_2543115_StrilloComunicatoUfficiale_lstAllegati_0_upfAllegato.pdf",
+        "sha256": "624e9790421a0c40c02f88b72e75ce266b117f5a5cdacd8ea822420d08963db7"
+      },
+      "40": {
+        "url": "https://www.figc.it/it/federazione/comunicati-ufficiali/comunicato-ufficiale-n40-del-03-08-2018-pq5oosta",
+        "pdf": "https://files.figc.it/version/c:NjQwODJkOTAtZDgxYS00:Nzg5MDEyODAtY2QxMC00/C_2_ContenutoGenerico_2543222_StrilloComunicatoUfficiale_lstAllegati_0_upfAllegato.pdf",
+        "sha256": "bd3ca99877fdf843a106580b3b3dae2c2dc0c54492773293dd763acdbde256b7"
+      },
+      "41": {
+        "url": "https://www.figc.it/it/federazione/comunicati-ufficiali/comunicato-ufficiale-n41-del-03-08-2018-tx0v7jn9",
+        "pdf": "https://files.figc.it/version/c:MDU1ZDNlNWUtYWFjNC00:NDRjYTA2ZWMtZmI3Yy00/C_2_ContenutoGenerico_2543223_StrilloComunicatoUfficiale_lstAllegati_0_upfAllegato.pdf",
+        "sha256": "80c6d172a42905b7c63b1ed3819a9bcfbf7a8285064b688bfef538cf758f9fea"
+      },
+      "48": {
+        "url": "https://www.figc.it/it/federazione/comunicati-ufficiali/comunicato-ufficiale-n48-del-13-08-2018-yec20hcu",
+        "pdf": "https://files.figc.it/version/c:YzE5NWVjY2QtNzYxYS00:ZjlhNzU0NzQtYTRhZi00/C_2_ContenutoGenerico_2543329_StrilloComunicatoUfficiale_lstAllegati_0_upfAllegato.pdf",
+        "sha256": "ec3d32f4e950e8211003a734f40b7323294e060255dbb993754c28e8b6c3f96a"
+      },
+      "50A": {
+        "url": "https://www.figc.it/it/federazione/comunicati-ufficiali/comunicato-ufficiale-n-50-a-tu0sc15k",
+        "pdf": "https://files.figc.it/version/c:ODQzNDdjMmUtMDQwYy00:NThiZjZhNjAtOWI5NS00/50-play-off-e-play-out-serie-c-18-19.pdf",
+        "sha256": "aaa5e498d71b46d899e4803f3d9eaa25cbaa7c04feb229fd36a84bd56f549b0b"
+      },
+      "57": {
+        "url": "https://www.figc.it/it/federazione/comunicati-ufficiali/comunicato-ufficiale-n57-del-27-08-2018-hurp6z11",
+        "pdf": "https://files.figc.it/version/c:MjI4NTAzOTUtNGNhYy00:YjFjN2M4YzEtZDZkMS00/C_2_ContenutoGenerico_2543393_StrilloComunicatoUfficiale_lstAllegati_0_upfAllegato.pdf",
+        "sha256": "a1cfebc23ddaf8de2361a441ac0d612107ae8e5c67fcf272e957f7254b57f109"
+      },
+      "60A": {
+        "url": "https://www.figc.it/it/federazione/comunicati-ufficiali/comunicato-ufficiale-n-60-a-pqcm5wfb",
+        "pdf": "https://files.figc.it/version/c:NDk4MzAyMTUtYmU3Zi00:MDFkNTY2YTQtYWRmNS00/60-revoca-affiliazione-pro-piacenza.pdf",
+        "sha256": "6a65f05d3e3cc76546980d01939b4dbad333c1de9fdac3553412ac171cd92a08"
+      },
+      "66A": {
+        "url": "https://www.figc.it/it/federazione/comunicati-ufficiali/comunicato-ufficiale-n-66-a-jmg1d8h0",
+        "pdf": "https://files.figc.it/version/c:MDQ2ZDJkOWEtODdjZS00:YTdmOGE3ZWEtOGU5YS00/66-svincolo-calciatori-matera-calcio.pdf",
+        "sha256": "781a1dbe8c41911196c382665d425bff8ef1e04f3725c7d9a0a1d6a544899134"
+      },
+      "78A": {
+        "url": "https://www.figc.it/it/federazione/comunicati-ufficiali/comunicato-ufficiale-n-78-a-rva6bmk5",
+        "pdf": "https://files.figc.it/version/c:YTczN2Q4ODgtZGQ5OS00:ODhjMmQ1NzItNjYzZS00/78-modifica-regolamento-play-off-e-play-out-campionato-serie-c-2018-2019.pdf",
+        "sha256": "afe80e45503e9ae9dfc39a8567e459a0907711ca1ec1659918a5433668488750"
+      },
+      "89A": {
+        "url": "https://www.figc.it/it/federazione/comunicati-ufficiali/comunicato-ufficiale-n-89-a-vhbvce58",
+        "pdf": "https://files.figc.it/version/c:NWYwMjFmZmEtNmJkNC00:OTkzMTQwYzUtN2MxYS00/89-errata-corrige-cu-78-a-del-2-aprile-2019.pdf",
+        "sha256": "aaccce0aa39bcfca38781d76971453fc970edb0472b22c0006d3c4bea1c3f481"
+      },
+      "105A": {
+        "url": "https://www.figc.it/it/federazione/comunicati-ufficiali/comunicato-ufficiale-n-105-a-vzv70gx9",
+        "pdf": "https://files.figc.it/version/c:ZWI3ODVlNTItMTU0Zi00:MDRiYmY5NjMtNDRiNC00/105-revoca-affiliazione-matera-calcio-srl.pdf",
+        "sha256": "d34fa1914b980f6a1c5a2df12618ece76570710b566f02771a76422b74adaddd"
+      },
+      "121A": {
+        "url": "https://www.figc.it/it/federazione/comunicati-ufficiali/comunicato-ufficiale-n-121a-vz05xdzm",
+        "pdf": "https://files.figc.it/version/c:YjM2ZDIxNGUtZWI5Yi00:NTdmNzU5ZTItNzY3Yy00/121-criteri-riammissione-serie-b-2019-2020.pdf",
+        "sha256": "5d6a6b97a05d04c03f5d0128512c733875c46290ec5ecb89951e3e2a07f9bfec"
+      },
+      "122A": {
+        "url": "https://www.figc.it/it/federazione/comunicati-ufficiali/comunicato-ufficiale-n-122a-jzbt4u1u",
+        "pdf": "https://files.figc.it/version/c:OWE0YjE0Y2YtY2YzYi00:ZTI5NmM1ZWYtYTZlZi00/122-criteri-riammissione-serie-c-2019-2020.pdf",
+        "sha256": "6beab2eaab0c5b127ee14c4a15c6ff24783389edfc65274279f96a1cf6f2a620"
+      },
+      "140A": {
+        "url": "https://www.figc.it/it/federazione/comunicati-ufficiali/comunicato-ufficiale-n-140a-ngmaialb",
+        "pdf": "https://files.figc.it/version/c:NzI5MGRhOTctMjA5My00:NWRlZTc1YTQtMWI0Zi00/140-disposizioni-per-la-partecipazione-al-campionato-serie-c-2019-2020-delle-seconde-squadre-serie-a.pdf",
+        "sha256": "4a0539ded0ae9e54a7eeae9aaff20d63caefaa608d1ab777e85591c53282899e"
+      },
+      "141A": {
+        "url": "https://www.figc.it/it/federazione/comunicati-ufficiali/comunicato-ufficiale-n-141a-htujxtyh",
+        "pdf": "https://files.figc.it/version/c:YWNiYmU3MjUtZjNmMC00:ZDVkNmNkOWItMzgxYy00/141-termini-e-adempimenti-partecipazione-al-campionato-di-serie-c-2019-2020-della-seconda-squadra-societ%C3%A0-juventus-fc.pdf",
+        "sha256": "e5939585733e866bb95c591f0ffb9fac6f00e2ab8388ffe91a38914b38f15b08"
+      },
+      "150A": {
+        "url": "https://www.figc.it/it/federazione/comunicati-ufficiali/comunicato-ufficiale-n-150a-e9cpmnn2",
+        "pdf": "https://files.figc.it/version/c:OTc0NmEzMDEtMTkwMC00:ZTY4ZjkyMjItMTY4ZC00/150-modifica-punto-iii-cu-140-a-del-19-giugno-2019.pdf",
+        "sha256": "c3f5cde0d78b1e175e438ae50322d2406fb9c7d0c14cfc0e8fefe8b07021d99f"
+      }
+    },
+    "matches": [
+      {"sha256": "1b0ad2f8638a58fc76a068161bc391436f642da761b4f8eaadabd1eb8995176b", "url": "https://en.wikipedia.org/wiki/2018%E2%80%9319_Serie_C"},
+      {"sha256": "767e030193594aa2333369ce240ba7ac3403281819f5d020f66df1cec45a1f62", "url": "https://it.wikipedia.org/wiki/Coppa_Italia_Serie_C_2018-2019"},
+      {"sha256": "f94288581cc1625d68db3155d24a82cbd73ad21c1dbf93b443a42c97089007b2", "url": "https://it.wikipedia.org/wiki/Serie_B_2018-2019"},
+      {"sha256": "d73ace5ab2e30029892b6dc82f4f23d720e2ec1ab632e53c078befeaf995a65a", "url": "https://it.wikipedia.org/wiki/Serie_C_2018-2019"},
+      {"sha256": "6253f3c98d3b7760c5b454bf132ba0ec7c20e5026e4c0e5d1937bea818c77c79", "url": "https://it.wikipedia.org/wiki/Serie_D_2017-2018"}
+    ],
+    "additional": {
+      "Potenza|Monopoli": [
+        "https://www.monopolicalcio.it/1966/livematch-coppa-italia-potenza-monopoli-ore-2030/",
+        "https://web.archive.org/web/20240705131056id_/https://www.lega-pro.com/com/1819-50L.pdf"
+      ],
+      "Matera|Potenza": ["https://www.lagazzettadelmezzogiorno.it/news/matera/1045713/in-campo-portiere-squalificato-matera-potenza-0-3-a-tavolino.html"],
+      "Olbia|Siena": [
+        "https://files.figc.it/version/c:MDhjZmRjNzktZTk1Yi00:YjJlYzM2MTQtMGNmYy00/com-uff-136-ii-sez-testi-delle-decisioni-riunione-del22022019-cu-121csa.pdf",
+        "https://files.figc.it/version/c:NDczYjdkM2ItYTUyYi00:NmYwMTk3MGQtMzRmYS00/com-uff-121-ii-sez-del2202.pdf",
+        "https://www.sienaclubfedelissimi.it/live-olbia-siena-0-0-gara-rinviata-per-vento-a-data-da-destinarsi_2147506560.html",
+        "https://www.sienaclubfedelissimi.it/finale-olbia-siena-0-0-_2147507681.html",
+        "https://www.sienaclubfedelissimi.it/15a-giornata-olbia-siena-1-1_2147506904.html"
+      ],
+      "Rimini|Ternana": [
+        "https://www.ternanacalcio.com/wp-json/wp/v2/posts?after=2019-02-19T00:00:00&before=2019-02-20T00:00:00&_fields=link,title",
+        "https://ternanacalcio.com/pari-delle-fere-in-rimonta-a-rimini-finisce-1-1-in-gol-diakite/",
+        "https://web.archive.org/web/20200916195900id_/http://www.lega-pro.com/com/1819-111DIV.pdf"
+      ]
+    },
+    "pisa": {
+      "url": "https://it.wikipedia.org/wiki/Associazione_Calcio_Pisa_1909_2018-2019",
+      "sha256": "97afc9185ce238f4cfc12412747b98f182b26c8cfebdcdd04be5514d14699009"
+    },
+    "rollOfHonour": {"url": "https://www.seriec.com/playoff-storia", "sha256": "2877373492086773762de651115c217686071b89d3531c2df6d418430593b291"},
+    "cupWinners": {"url": "https://www.seriec.com/coppa-italia/albo-oro", "sha256": "fc1aa489761b7057773b8a586d2044cfc557056db7029c78c4bfed1324d543e2"}
+  },
+  "rawNames": [
+    [
+      "ALBISSOLA",
+      "ALESSANDRIA",
+      "AREZZO",
+      "ARZACHENA",
+      "CARRARESE",
+      "CUNEO",
+      "GOZZANO",
+      "JUVENTUS U23",
+      "LUCCHESE",
+      "NOVARA",
+      "OLBIA",
+      "PIACENZA",
+      "PISA",
+      "PISTOIESE",
+      "PONTEDERA",
+      "PRO PATRIA",
+      "PRO PIACENZA",
+      "PRO VERCELLI",
+      "ROBUR SIENA",
+      "VIRTUS ENTELLA"
+    ],
+    [
+      "ALBINOLEFFE",
+      "A. J. FANO",
+      "FERALPISALO'",
+      "FERMANA",
+      "GIANA ERMINIO",
+      "GUBBIO",
+      "IMOLESE",
+      "MONZA",
+      "PORDENONE",
+      "RAVENNA",
+      "RENATE",
+      "RIMINI",
+      "SAMBENEDETTESE",
+      "SUDTIROL",
+      "TERAMO",
+      "TERNANA",
+      "TRIESTINA",
+      "L.R. VICENZA",
+      "VIRTUSVECOMP VERONA",
+      "VIS PESARO"
+    ],
+    [
+      "BISCEGLIE",
+      "CASERTANA",
+      "CATANIA",
+      "CATANZARO",
+      "CAVESE",
+      "JUVE STABIA",
+      "MATERA",
+      "MONOPOLI",
+      "PAGANESE",
+      "POTENZA",
+      "RENDE",
+      "RIETI",
+      "SICULA LEONZIO",
+      "SIRACUSA",
+      "TRAPANI",
+      "REGGINA",
+      "VIBONESE",
+      "VIRTUS FRANCAVILLA",
+      "VITERBESE CASTRENSE"
+    ]
+  ],
+  "openingGroups": [
+    [
+      "Albissola",
+      "Alessandria",
+      "Arezzo",
+      "Arzachena",
+      "Carrarese",
+      "Cuneo",
+      "Gozzano",
+      "Juventus U23",
+      "Lucchese",
+      "Novara",
+      "Olbia",
+      "Piacenza",
+      "Pisa",
+      "Pistoiese",
+      "Pontedera",
+      "Pro Patria",
+      "Pro Piacenza",
+      "Pro Vercelli",
+      "Siena",
+      "Virtus Entella"
+    ],
+    [
+      "AlbinoLeffe",
+      "Fano",
+      "Feralpisalò",
+      "Fermana",
+      "Giana Erminio",
+      "Gubbio",
+      "Imolese",
+      "Monza",
+      "Pordenone",
+      "Ravenna",
+      "Renate",
+      "Rimini",
+      "Sambenedettese",
+      "Südtirol",
+      "Teramo",
+      "Ternana",
+      "Triestina",
+      "Vicenza",
+      "Virtus Verona",
+      "Vis Pesaro"
+    ],
+    [
+      "Bisceglie",
+      "Casertana",
+      "Catania",
+      "Catanzaro",
+      "Cavese",
+      "Juve Stabia",
+      "Matera",
+      "Monopoli",
+      "Paganese",
+      "Potenza",
+      "Rende",
+      "Rieti",
+      "Sicula Leonzio",
+      "Siracusa",
+      "Trapani",
+      "Reggina",
+      "Vibonese",
+      "Virtus Francavilla",
+      "Viterbese Castrense"
+    ]
+  ],
+  "registration2018": {
+    "nonRegistrations": ["Fidelis Andria", "Mestre", "Reggiana"],
+    "retiredId": "Vicenza",
+    "renamed": {"Bassano": "Vicenza"},
+    "fromB": ["Virtus Entella", "Pro Vercelli", "Novara", "Ternana"],
+    "fromD": ["Gozzano", "Pro Patria", "Virtus Verona", "Rimini", "Albissola", "Vis Pesaro", "Rieti", "Potenza", "Vibonese"],
+    "additional": ["Cavese", "Imolese"],
+    "reserve": ["Juventus U23"]
+  },
+  "excluded": {"Matera": "D187", "Pro Piacenza": "D191"},
+  "groups": [
+    {
+      "group": "A",
+      "official": [
+        {"club": "Virtus Entella", "points": 75, "record": [22, 9, 6, 58, 26], "deduction": 0},
+        {"club": "Piacenza", "points": 74, "record": [22, 8, 7, 56, 33], "deduction": 0},
+        {"club": "Pisa", "points": 69, "record": [19, 12, 6, 47, 28], "deduction": 0},
+        {"club": "Arezzo", "points": 64, "record": [16, 16, 5, 49, 32], "deduction": 0},
+        {"club": "Pro Vercelli", "points": 64, "record": [18, 10, 9, 45, 29], "deduction": 0},
+        {"club": "Siena", "points": 63, "record": [16, 15, 6, 57, 40], "deduction": 0},
+        {"club": "Carrarese", "points": 62, "record": [19, 5, 13, 65, 46], "deduction": 0},
+        {"club": "Pro Patria", "points": 57, "record": [16, 9, 12, 43, 36], "deduction": 0},
+        {"club": "Novara", "points": 50, "record": [11, 17, 9, 44, 36], "deduction": 0},
+        {"club": "Alessandria", "points": 45, "record": [9, 18, 10, 35, 40], "deduction": 0},
+        {"club": "Pontedera", "points": 45, "record": [10, 15, 12, 33, 39], "deduction": 0},
+        {"club": "Juventus U23", "points": 42, "record": [12, 6, 19, 41, 48], "deduction": 0},
+        {"club": "Olbia", "points": 38, "record": [9, 11, 17, 40, 49], "deduction": 0},
+        {"club": "Arzachena", "points": 37, "record": [12, 2, 23, 28, 54], "deduction": 1},
+        {"club": "Pistoiese", "points": 35, "record": [9, 8, 20, 36, 47], "deduction": 0},
+        {"club": "Gozzano", "points": 33, "record": [6, 15, 16, 35, 44], "deduction": 0},
+        {"club": "Albissola", "points": 28, "record": [6, 10, 21, 33, 59], "deduction": 0},
+        {"club": "Cuneo", "points": 26, "record": [11, 14, 12, 29, 36], "deduction": 21},
+        {"club": "Lucchese", "points": 22, "record": [9, 18, 10, 45, 40], "deduction": 23},
+        {"club": "Pro Piacenza", "points": -16, "record": [0, 0, 19, 0, 57], "deduction": 16}
+      ],
+      "rounds": [
+        "Albissola|Olbia 2-3, Arzachena|Carrarese 1-5, Gozzano|Virtus Entella 1-3, Juventus U23|Alessandria 1-2, Lucchese|Arezzo 0-1, Pisa|Cuneo 1-0, Pontedera|Novara 0-0, Pro Patria|Pistoiese 2-1, Pro Piacenza|Siena void, Pro Vercelli|Piacenza 1-1",
+        "Alessandria|Pro Piacenza void, Arezzo|Pro Vercelli 3-1, Carrarese|Juventus U23 4-0, Cuneo|Gozzano 1-1, Novara|Albissola 0-1, Olbia|Pro Patria 2-1, Piacenza|Pontedera 2-0, Pistoiese|Lucchese 2-4, Siena|Pisa 1-0, Virtus Entella|Arzachena 1-0",
+        "Arzachena|Novara 0-2, Gozzano|Piacenza 3-4, Juventus U23|Cuneo 4-0, Lucchese|Carrarese 2-2, Pisa|Arezzo 0-0, Pontedera|Albissola 2-1, Pro Patria|Siena 1-1, Pro Piacenza|Pistoiese void, Pro Vercelli|Alessandria 1-1, Virtus Entella|Olbia 3-2",
+        "Albissola|Pro Vercelli 2-3, Alessandria|Lucchese 0-0, Arezzo|Arzachena 2-1, Carrarese|Pro Patria 2-1, Cuneo|Virtus Entella 2-0, Novara|Juventus U23 1-1, Olbia|Pro Piacenza void, Piacenza|Pisa 3-0, Pistoiese|Gozzano 2-2, Siena|Pontedera 0-0",
+        "Arzachena|Albissola 1-0, Gozzano|Pro Piacenza void, Juventus U23|Pro Patria 2-0, Lucchese|Cuneo 1-1, Piacenza|Novara 0-3, Pisa|Alessandria 0-0, Pontedera|Olbia 2-1, Pro Vercelli|Carrarese 3-1, Siena|Arezzo 0-0, Virtus Entella|Pistoiese 3-1",
+        "Albissola|Piacenza 1-1, Alessandria|Siena 1-1, Arezzo|Pontedera 2-0, Arzachena|Juventus U23 1-0, Carrarese|Novara 4-2, Cuneo|Olbia 1-0, Gozzano|Lucchese 1-1, Pistoiese|Pisa 0-2, Pro Patria|Pro Vercelli 0-1, Pro Piacenza|Virtus Entella void",
+        "Albissola|Pistoiese 1-3, Juventus U23|Arezzo 3-1, Lucchese|Arzachena 4-0, Novara|Pro Patria 0-1, Olbia|Alessandria 0-0, Piacenza|Carrarese 2-1, Pisa|Pro Piacenza void, Pontedera|Gozzano 1-1, Pro Vercelli|Virtus Entella 0-0, Siena|Cuneo 1-1",
+        "Arezzo|Albissola 2-0, Arzachena|Alessandria 0-1, Carrarese|Olbia 3-4, Gozzano|Pisa 0-2, Juventus U23|Siena 2-2, Pistoiese|Novara 0-2, Pro Patria|Piacenza 1-4, Pro Piacenza|Cuneo void, Pro Vercelli|Pontedera 0-0, Virtus Entella|Lucchese 1-1",
+        "Albissola|Pro Patria 1-1, Alessandria|Gozzano 1-1, Cuneo|Arzachena 1-0, Lucchese|Juventus U23 3-2, Novara|Pro Piacenza void, Olbia|Arezzo 0-0, Piacenza|Virtus Entella 1-0, Pisa|Pro Vercelli 2-1, Pontedera|Carrarese 0-0, Siena|Pistoiese 2-3",
+        "Arezzo|Cuneo 0-0, Arzachena|Olbia 1-0, Carrarese|Albissola 3-0, Gozzano|Siena 2-1, Juventus U23|Piacenza 0-2, Pistoiese|Alessandria 0-0, Pro Patria|Pontedera 1-0, Pro Piacenza|Lucchese void, Pro Vercelli|Novara 1-1, Virtus Entella|Pisa 2-0",
+        "Albissola|Juventus U23 1-0, Alessandria|Carrarese 2-3, Cuneo|Pistoiese 0-0, Lucchese|Pisa 0-1, Novara|Arezzo 2-2, Olbia|Gozzano 1-4, Piacenza|Pro Piacenza void, Pontedera|Virtus Entella 1-2, Pro Patria|Arzachena 1-0, Siena|Pro Vercelli 0-2",
+        "Arezzo|Carrarese 2-2, Arzachena|Pro Vercelli 1-3, Cuneo|Novara 0-0, Gozzano|Albissola 1-0, Juventus U23|Pontedera 1-2, Lucchese|Siena 2-3, Pisa|Olbia 1-1, Pistoiese|Piacenza 2-0, Pro Piacenza|Pro Patria void, Virtus Entella|Alessandria 3-1",
+        "Albissola|Pro Piacenza void, Alessandria|Cuneo 0-3, Carrarese|Pisa 4-1, Novara|Gozzano 0-0, Olbia|Pistoiese 1-1, Piacenza|Arezzo 0-2, Pontedera|Arzachena 2-0, Pro Patria|Lucchese 2-2, Pro Vercelli|Juventus U23 1-0, Siena|Virtus Entella 1-0",
+        "Alessandria|Piacenza 0-2, Arezzo|Pro Patria 1-1, Arzachena|Siena 2-1, Cuneo|Pontedera 0-2, Gozzano|Pro Vercelli 0-1, Lucchese|Olbia 1-1, Pisa|Albissola 1-1, Pistoiese|Juventus U23 0-1, Pro Piacenza|Carrarese void, Virtus Entella|Novara 1-1",
+        "Albissola|Virtus Entella 0-1, Arezzo|Alessandria 1-1, Carrarese|Pistoiese 2-1, Juventus U23|Pisa 1-3, Novara|Lucchese 2-2, Olbia|Siena 0-0, Piacenza|Arzachena 3-1, Pontedera|Pro Piacenza void, Pro Patria|Gozzano 1-1, Pro Vercelli|Cuneo 0-1",
+        "Alessandria|Novara 1-1, Cuneo|Piacenza 0-0, Gozzano|Carrarese 1-1, Lucchese|Pro Vercelli 1-1, Olbia|Juventus U23 0-1, Pisa|Arzachena 2-0, Pistoiese|Pontedera 0-1, Pro Piacenza|Arezzo void, Siena|Albissola 4-1, Virtus Entella|Pro Patria 0-1",
+        "Albissola|Cuneo 2-0, Arezzo|Virtus Entella 2-2, Arzachena|Pro Piacenza void, Carrarese|Siena 1-2, Juventus U23|Gozzano 0-0, Novara|Olbia 4-0, Piacenza|Lucchese 1-0, Pontedera|Pisa 0-2, Pro Patria|Alessandria 0-0, Pro Vercelli|Pistoiese 1-0",
+        "Alessandria|Pontedera 1-1, Cuneo|Carrarese 2-0, Gozzano|Arezzo 0-1, Lucchese|Albissola 2-2, Olbia|Piacenza 0-1, Pisa|Pro Patria 0-2, Pistoiese|Arzachena 2-0, Pro Piacenza|Pro Vercelli void, Siena|Novara 1-1, Virtus Entella|Juventus U23 1-0",
+        "Albissola|Alessandria 1-2, Arezzo|Pistoiese 2-1, Arzachena|Gozzano 1-2, Carrarese|Virtus Entella 0-2, Juventus U23|Pro Piacenza void, Novara|Pisa 2-2, Piacenza|Siena 0-1, Pontedera|Lucchese 3-3, Pro Patria|Cuneo 2-0, Pro Vercelli|Olbia 1-1",
+        "Alessandria|Juventus U23 0-1, Arezzo|Lucchese 0-0, Carrarese|Arzachena 2-0, Cuneo|Pisa 0-0, Novara|Pontedera 1-0, Olbia|Albissola 1-1, Piacenza|Pro Vercelli 0-1, Pistoiese|Pro Patria 3-1, Siena|Pro Piacenza 3-0, Virtus Entella|Gozzano 0-0",
+        "Albissola|Novara 0-1, Arzachena|Virtus Entella 1-4, Gozzano|Cuneo 4-0, Juventus U23|Carrarese 0-1, Lucchese|Pistoiese 1-0, Pisa|Siena 2-2, Pontedera|Piacenza 1-1, Pro Patria|Olbia 3-2, Pro Piacenza|Alessandria 0-3, Pro Vercelli|Arezzo 1-0",
+        "Albissola|Pontedera 1-2, Alessandria|Pro Vercelli 2-1, Arezzo|Pisa 1-0, Carrarese|Lucchese 3-1, Cuneo|Juventus U23 2-1, Novara|Arzachena 2-0, Olbia|Virtus Entella 2-1, Piacenza|Gozzano 2-1, Pistoiese|Pro Piacenza 3-0, Siena|Pro Patria 1-0",
+        "Arzachena|Arezzo 0-1, Gozzano|Pistoiese 0-1, Juventus U23|Novara 1-1, Lucchese|Alessandria 2-2, Pisa|Piacenza 2-2, Pontedera|Siena 3-3, Pro Patria|Carrarese 3-1, Pro Piacenza|Olbia 0-3, Pro Vercelli|Albissola 1-0, Virtus Entella|Cuneo 3-1",
+        "Albissola|Arzachena 2-1, Alessandria|Pisa 1-1, Arezzo|Siena 3-3, Carrarese|Pro Vercelli 0-1, Cuneo|Lucchese 0-1, Novara|Piacenza 0-0, Olbia|Pontedera 1-1, Pistoiese|Virtus Entella 0-2, Pro Patria|Juventus U23 2-1, Pro Piacenza|Gozzano 0-3",
+        "Juventus U23|Arzachena 1-0, Lucchese|Gozzano 0-0, Novara|Carrarese 1-2, Olbia|Cuneo 1-2, Piacenza|Albissola 1-1, Pisa|Pistoiese 2-1, Pontedera|Arezzo 1-1, Pro Vercelli|Pro Patria 0-0, Siena|Alessandria 3-1, Virtus Entella|Pro Piacenza 3-0",
+        "Alessandria|Olbia 0-0, Arezzo|Juventus U23 1-1, Arzachena|Lucchese 1-0, Carrarese|Piacenza 0-2, Cuneo|Siena 1-1, Gozzano|Pontedera 1-1, Pistoiese|Albissola 1-1, Pro Patria|Novara 1-0, Pro Piacenza|Pisa 0-3, Virtus Entella|Pro Vercelli 2-1",
+        "Albissola|Arezzo 1-2, Alessandria|Arzachena 0-1, Cuneo|Pro Piacenza 3-0, Lucchese|Virtus Entella 1-1, Novara|Pistoiese 1-1, Olbia|Carrarese 3-1, Piacenza|Pro Patria 1-0, Pisa|Gozzano 2-0, Pontedera|Pro Vercelli 0-2, Siena|Juventus U23 3-2",
+        "Arezzo|Olbia 1-0, Arzachena|Cuneo 0-0, Carrarese|Pontedera 1-0, Gozzano|Alessandria 1-1, Juventus U23|Lucchese 1-0, Pistoiese|Siena 0-2, Pro Patria|Albissola 2-0, Pro Piacenza|Novara 0-3, Pro Vercelli|Pisa 1-2, Virtus Entella|Piacenza 3-1",
+        "Albissola|Carrarese 0-3, Alessandria|Pistoiese 1-0, Cuneo|Arezzo 1-0, Lucchese|Pro Piacenza 3-0, Novara|Pro Vercelli 2-1, Olbia|Arzachena 0-1, Piacenza|Juventus U23 2-1, Pisa|Virtus Entella 0-0, Pontedera|Pro Patria 1-0, Siena|Gozzano 1-0",
+        "Arezzo|Novara 1-1, Arzachena|Pro Patria 1-0, Carrarese|Alessandria 1-1, Gozzano|Olbia 0-1, Juventus U23|Albissola 1-0, Pisa|Lucchese 0-0, Pistoiese|Cuneo 1-0, Pro Piacenza|Piacenza 0-3, Pro Vercelli|Siena 1-1, Virtus Entella|Pontedera 3-0",
+        "Albissola|Gozzano 1-1, Alessandria|Virtus Entella 0-0, Carrarese|Arezzo 3-0, Novara|Cuneo 1-3, Olbia|Pisa 0-1, Piacenza|Pistoiese 1-0, Pontedera|Juventus U23 1-0, Pro Patria|Pro Piacenza 3-0, Pro Vercelli|Arzachena 4-0, Siena|Lucchese 1-0",
+        "Arezzo|Piacenza 1-1, Arzachena|Pontedera 3-0, Cuneo|Alessandria 0-0, Gozzano|Novara 0-0, Juventus U23|Pro Vercelli 3-0, Lucchese|Pro Patria 3-1, Pisa|Carrarese 1-0, Pistoiese|Olbia 1-3, Pro Piacenza|Albissola 0-3, Virtus Entella|Siena 0-0",
+        "Albissola|Pisa 0-1, Carrarese|Pro Piacenza 3-0, Juventus U23|Pistoiese 0-4, Novara|Virtus Entella 1-2, Olbia|Lucchese 0-1, Piacenza|Alessandria 4-0, Pontedera|Cuneo 1-1, Pro Patria|Arezzo 1-1, Pro Vercelli|Gozzano 1-0, Siena|Arzachena 1-3",
+        "Alessandria|Arezzo 2-3, Arzachena|Piacenza 0-1, Cuneo|Pro Vercelli 0-2, Gozzano|Pro Patria 0-2, Lucchese|Novara 0-1, Pisa|Juventus U23 2-1, Pistoiese|Carrarese 0-1, Pro Piacenza|Pontedera 0-3, Siena|Olbia 1-0, Virtus Entella|Albissola 4-0",
+        "Albissola|Siena 3-2, Arezzo|Pro Piacenza 3-0, Arzachena|Pisa 0-3, Carrarese|Gozzano 2-1, Juventus U23|Olbia 2-2, Novara|Alessandria 0-1, Piacenza|Cuneo 2-1, Pontedera|Pistoiese 0-0, Pro Patria|Virtus Entella 2-0, Pro Vercelli|Lucchese 0-0",
+        "Alessandria|Pro Patria 1-2, Cuneo|Albissola 1-1, Gozzano|Juventus U23 1-2, Lucchese|Piacenza 1-2, Olbia|Novara 1-2, Pisa|Pontedera 0-0, Pistoiese|Pro Vercelli 1-2, Pro Piacenza|Arzachena 0-3, Siena|Carrarese 3-0, Virtus Entella|Arezzo 2-1",
+        "Albissola|Lucchese 1-1, Arezzo|Gozzano 2-0, Arzachena|Pistoiese 0-0, Carrarese|Cuneo 3-0, Juventus U23|Virtus Entella 0-2, Novara|Siena 2-2, Piacenza|Olbia 3-2, Pontedera|Alessandria 1-2, Pro Patria|Pisa 1-2, Pro Vercelli|Pro Piacenza 3-0",
+        "Alessandria|Albissola 3-0, Cuneo|Pro Patria 0-0, Gozzano|Arzachena 1-3, Lucchese|Pontedera 1-0, Olbia|Pro Vercelli 1-0, Pisa|Novara 3-0, Pistoiese|Arezzo 0-3, Pro Piacenza|Juventus U23 0-3, Siena|Piacenza 2-0, Virtus Entella|Carrarese 1-0"
+      ]
+    },
+    {
+      "group": "B",
+      "official": [
+        {"club": "Pordenone", "points": 73, "record": [19, 16, 3, 56, 32], "deduction": 0},
+        {"club": "Triestina", "points": 67, "record": [19, 11, 8, 60, 33], "deduction": 1},
+        {"club": "Imolese", "points": 62, "record": [15, 17, 6, 51, 33], "deduction": 0},
+        {"club": "Feralpisalò", "points": 62, "record": [17, 11, 10, 50, 41], "deduction": 0},
+        {"club": "Monza", "points": 60, "record": [16, 12, 10, 45, 35], "deduction": 0},
+        {"club": "Südtirol", "points": 55, "record": [13, 16, 9, 42, 33], "deduction": 0},
+        {"club": "Ravenna", "points": 55, "record": [14, 13, 11, 39, 38], "deduction": 0},
+        {"club": "Vicenza", "points": 51, "record": [11, 18, 9, 43, 38], "deduction": 0},
+        {"club": "Sambenedettese", "points": 50, "record": [11, 17, 10, 40, 40], "deduction": 0},
+        {"club": "Fermana", "points": 47, "record": [12, 11, 15, 21, 35], "deduction": 0},
+        {"club": "Ternana", "points": 44, "record": [9, 17, 12, 39, 40], "deduction": 0},
+        {"club": "Gubbio", "points": 44, "record": [9, 17, 12, 35, 45], "deduction": 0},
+        {"club": "Teramo", "points": 43, "record": [10, 13, 15, 36, 46], "deduction": 0},
+        {"club": "AlbinoLeffe", "points": 43, "record": [9, 16, 13, 31, 35], "deduction": 0},
+        {"club": "Vis Pesaro", "points": 42, "record": [9, 15, 14, 29, 31], "deduction": 0},
+        {"club": "Giana Erminio", "points": 42, "record": [8, 18, 12, 42, 50], "deduction": 0},
+        {"club": "Renate", "points": 39, "record": [8, 15, 15, 23, 33], "deduction": 0},
+        {"club": "Rimini", "points": 39, "record": [8, 15, 15, 28, 44], "deduction": 0},
+        {"club": "Virtus Verona", "points": 38, "record": [10, 8, 20, 36, 50], "deduction": 0},
+        {"club": "Fano", "points": 38, "record": [8, 14, 16, 18, 32], "deduction": 0}
+      ],
+      "rounds": [
+        "Fermana|Virtus Verona 2-0, Gubbio|Ravenna 1-1, Imolese|AlbinoLeffe 0-0, Monza|Feralpisalò 1-0, Pordenone|Fano 2-1, Sambenedettese|Renate 0-2, Südtirol|Teramo 1-0, Ternana|Rimini 3-0, Triestina|Vis Pesaro 2-0, Vicenza|Giana Erminio 0-0",
+        "AlbinoLeffe|Pordenone 1-2, Fano|Ternana 0-1, Feralpisalò|Fermana 0-0, Giana Erminio|Imolese 1-2, Ravenna|Südtirol 0-1, Renate|Vicenza 1-1, Rimini|Triestina 2-1, Teramo|Sambenedettese 0-0, Virtus Verona|Monza 0-2, Vis Pesaro|Gubbio 2-1",
+        "Fermana|Giana Erminio 1-0, Gubbio|AlbinoLeffe 0-0, Imolese|Teramo 1-1, Monza|Renate 1-0, Pordenone|Virtus Verona 1-0, Sambenedettese|Vis Pesaro 1-1, Südtirol|Fano 0-0, Ternana|Feralpisalò 1-1, Triestina|Ravenna 3-0, Vicenza|Rimini 1-1",
+        "AlbinoLeffe|Triestina 0-0, Fano|Imolese 1-1, Feralpisalò|Vicenza 0-3, Giana Erminio|Sambenedettese 2-1, Ravenna|Monza 1-0, Renate|Fermana 0-1, Rimini|Pordenone 2-2, Teramo|Gubbio 1-1, Virtus Verona|Südtirol 3-2, Vis Pesaro|Ternana 0-0",
+        "Feralpisalò|Teramo 3-1, Fermana|Ravenna 0-2, Giana Erminio|Rimini 2-2, Gubbio|Fano 0-0, Imolese|Pordenone 1-1, Sambenedettese|Monza 1-1, Südtirol|AlbinoLeffe 0-0, Ternana|Renate 1-1, Triestina|Virtus Verona 2-0, Vicenza|Vis Pesaro 2-1",
+        "AlbinoLeffe|Feralpisalò 0-1, Fano|Giana Erminio 1-0, Fermana|Südtirol 0-0, Imolese|Gubbio 1-0, Monza|Triestina 1-1, Pordenone|Vicenza 1-1, Ravenna|Sambenedettese 2-0, Renate|Vis Pesaro 0-1, Rimini|Teramo 1-1, Virtus Verona|Ternana 0-2",
+        "Feralpisalò|Rimini 2-0, Giana Erminio|Ravenna 1-1, Gubbio|Fermana 2-0, Renate|Virtus Verona 0-1, Sambenedettese|Imolese 2-1, Südtirol|Triestina 2-0, Teramo|Fano 2-1, Ternana|AlbinoLeffe 1-0, Vicenza|Monza 3-0, Vis Pesaro|Pordenone 1-2",
+        "AlbinoLeffe|Vis Pesaro 0-2, Fano|Sambenedettese 1-1, Fermana|Vicenza 2-0, Gubbio|Südtirol 0-0, Imolese|Rimini 3-1, Monza|Teramo 0-1, Pordenone|Renate 2-1, Ravenna|Feralpisalò 1-1, Triestina|Ternana 1-1, Virtus Verona|Giana Erminio 0-3",
+        "Fano|Monza 0-2, Feralpisalò|Gubbio 2-1, Giana Erminio|AlbinoLeffe 0-0, Pordenone|Fermana 0-1, Renate|Triestina 1-3, Rimini|Südtirol 0-0, Teramo|Ravenna 2-1, Ternana|Sambenedettese 0-0, Vicenza|Virtus Verona 3-2, Vis Pesaro|Imolese 1-1",
+        "AlbinoLeffe|Fano 1-1, Fermana|Teramo 2-0, Gubbio|Rimini 3-0, Imolese|Vicenza 2-1, Monza|Ternana 1-4, Ravenna|Renate 1-0, Sambenedettese|Pordenone 2-2, Südtirol|Feralpisalò 2-3, Triestina|Giana Erminio 3-1, Virtus Verona|Vis Pesaro 0-2",
+        "Fano|Ravenna 1-1, Feralpisalò|Virtus Verona 1-1, Giana Erminio|Südtirol 0-0, Pordenone|Triestina 1-2, Renate|Imolese 1-0, Rimini|Fermana 2-0, Teramo|AlbinoLeffe 2-2, Ternana|Gubbio 3-0, Vicenza|Sambenedettese 1-0, Vis Pesaro|Monza 1-1",
+        "AlbinoLeffe|Renate 2-0, Fermana|Fano 2-1, Gubbio|Giana Erminio 1-1, Imolese|Ternana 0-0, Monza|Pordenone 0-2, Ravenna|Rimini 0-0, Sambenedettese|Feralpisalò 2-0, Südtirol|Vis Pesaro 0-1, Triestina|Vicenza 1-1, Virtus Verona|Teramo 2-0",
+        "AlbinoLeffe|Ravenna 0-1, Feralpisalò|Fano 1-0, Monza|Imolese 1-1, Pordenone|Ternana 1-0, Renate|Gubbio 1-0, Rimini|Virtus Verona 1-0, Sambenedettese|Triestina 0-0, Teramo|Giana Erminio 0-1, Vicenza|Südtirol 2-4, Vis Pesaro|Fermana 3-0",
+        "Fano|Rimini 1-0, Fermana|AlbinoLeffe 0-0, Giana Erminio|Feralpisalò 2-4, Gubbio|Monza 0-0, Ravenna|Vis Pesaro 1-0, Südtirol|Pordenone 1-1, Teramo|Renate 2-2, Ternana|Vicenza 0-2, Triestina|Imolese 1-0, Virtus Verona|Sambenedettese 1-2",
+        "Imolese|Virtus Verona 3-1, Monza|Giana Erminio 3-0, Pordenone|Ravenna 2-1, Renate|Fano 0-1, Rimini|AlbinoLeffe 3-2, Sambenedettese|Südtirol 1-0, Ternana|Fermana 2-0, Triestina|Gubbio 2-2, Vicenza|Teramo 1-1, Vis Pesaro|Feralpisalò 1-0",
+        "AlbinoLeffe|Sambenedettese 0-0, Fano|Vis Pesaro 0-0, Feralpisalò|Imolese 0-1, Fermana|Triestina 1-0, Giana Erminio|Renate 0-1, Gubbio|Vicenza 2-0, Ravenna|Virtus Verona 0-1, Rimini|Monza 1-0, Südtirol|Ternana 2-1, Teramo|Pordenone 0-2",
+        "Imolese|Fermana 0-0, Monza|AlbinoLeffe 1-1, Pordenone|Gubbio 1-0, Renate|Südtirol 0-1, Sambenedettese|Rimini 1-0, Ternana|Giana Erminio 3-3, Triestina|Feralpisalò 2-0, Vicenza|Ravenna 1-2, Virtus Verona|Fano 1-0, Vis Pesaro|Teramo 0-0",
+        "AlbinoLeffe|Virtus Verona 1-0, Fano|Vicenza 0-0, Feralpisalò|Renate 0-0, Fermana|Monza 0-1, Giana Erminio|Pordenone 1-1, Gubbio|Sambenedettese 0-0, Ravenna|Ternana 3-2, Rimini|Vis Pesaro 1-1, Südtirol|Imolese 1-1, Teramo|Triestina 2-0",
+        "Imolese|Ravenna 2-2, Monza|Südtirol 1-1, Pordenone|Feralpisalò 2-2, Renate|Rimini 1-0, Sambenedettese|Fermana 2-0, Ternana|Teramo 2-1, Triestina|Fano 0-1, Vicenza|AlbinoLeffe 1-1, Virtus Verona|Gubbio 3-1, Vis Pesaro|Giana Erminio 1-1",
+        "AlbinoLeffe|Imolese 1-1, Fano|Pordenone 0-2, Feralpisalò|Monza 0-0, Giana Erminio|Vicenza 0-1, Ravenna|Gubbio 0-2, Renate|Sambenedettese 1-1, Rimini|Ternana 1-1, Teramo|Südtirol 2-0, Virtus Verona|Fermana 0-1, Vis Pesaro|Triestina 0-1",
+        "Fermana|Feralpisalò 1-0, Gubbio|Vis Pesaro 1-0, Imolese|Giana Erminio 5-0, Monza|Virtus Verona 1-0, Pordenone|AlbinoLeffe 1-0, Sambenedettese|Teramo 2-1, Südtirol|Ravenna 1-1, Ternana|Fano 0-1, Triestina|Rimini 2-0, Vicenza|Renate 1-1",
+        "AlbinoLeffe|Gubbio 1-2, Fano|Südtirol 0-3, Feralpisalò|Ternana 3-2, Giana Erminio|Fermana 1-1, Ravenna|Triestina 2-2, Renate|Monza 0-0, Rimini|Vicenza 0-0, Teramo|Imolese 0-2, Virtus Verona|Pordenone 1-2, Vis Pesaro|Sambenedettese 1-1",
+        "Fermana|Renate 1-1, Gubbio|Teramo 0-0, Imolese|Fano 1-0, Monza|Ravenna 2-1, Pordenone|Rimini 1-2, Sambenedettese|Giana Erminio 1-1, Südtirol|Virtus Verona 1-1, Ternana|Vis Pesaro 0-2, Triestina|AlbinoLeffe 1-1, Vicenza|Feralpisalò 1-2",
+        "AlbinoLeffe|Südtirol 2-4, Fano|Gubbio 1-1, Monza|Sambenedettese 3-2, Pordenone|Imolese 2-0, Ravenna|Fermana 1-0, Renate|Ternana 1-1, Rimini|Giana Erminio 0-0, Teramo|Feralpisalò 1-2, Virtus Verona|Triestina 3-4, Vis Pesaro|Vicenza 1-2",
+        "Feralpisalò|AlbinoLeffe 1-0, Giana Erminio|Fano 1-0, Gubbio|Imolese 2-3, Sambenedettese|Ravenna 0-1, Südtirol|Fermana 2-0, Teramo|Rimini 1-0, Ternana|Virtus Verona 2-2, Triestina|Monza 3-1, Vicenza|Pordenone 1-1, Vis Pesaro|Renate 0-1",
+        "AlbinoLeffe|Ternana 2-1, Fano|Teramo 1-0, Fermana|Gubbio 0-1, Imolese|Sambenedettese 0-0, Monza|Vicenza 2-0, Pordenone|Vis Pesaro 1-0, Ravenna|Giana Erminio 1-1, Rimini|Feralpisalò 1-3, Triestina|Südtirol 0-0, Virtus Verona|Renate 0-1",
+        "Feralpisalò|Ravenna 3-0, Giana Erminio|Virtus Verona 1-1, Renate|Pordenone 1-1, Rimini|Imolese 2-0, Sambenedettese|Fano 0-0, Südtirol|Gubbio 4-0, Teramo|Monza 1-1, Ternana|Triestina 0-2, Vicenza|Fermana 0-0, Vis Pesaro|AlbinoLeffe 0-1",
+        "AlbinoLeffe|Giana Erminio 2-0, Fermana|Pordenone 0-1, Gubbio|Feralpisalò 0-3, Imolese|Vis Pesaro 2-0, Monza|Fano 1-0, Ravenna|Teramo 1-3, Sambenedettese|Ternana 2-0, Südtirol|Rimini 1-0, Triestina|Renate 2-0, Virtus Verona|Vicenza 1-0",
+        "Fano|AlbinoLeffe 0-0, Feralpisalò|Südtirol 1-1, Giana Erminio|Triestina 1-1, Pordenone|Sambenedettese 1-1, Renate|Ravenna 0-1, Rimini|Gubbio 1-1, Teramo|Fermana 0-1, Ternana|Monza 0-1, Vicenza|Imolese 0-0, Vis Pesaro|Virtus Verona 0-0",
+        "AlbinoLeffe|Teramo 1-2, Fermana|Rimini 1-0, Gubbio|Ternana 1-1, Imolese|Renate 1-1, Monza|Vis Pesaro 1-1, Ravenna|Fano 3-0, Sambenedettese|Vicenza 1-4, Südtirol|Giana Erminio 1-2, Triestina|Pordenone 1-2, Virtus Verona|Feralpisalò 2-1",
+        "Fano|Fermana 2-0, Feralpisalò|Sambenedettese 1-1, Giana Erminio|Gubbio 4-0, Pordenone|Monza 1-1, Renate|AlbinoLeffe 0-1, Rimini|Ravenna 0-1, Teramo|Virtus Verona 1-2, Ternana|Imolese 0-3, Vicenza|Triestina 0-2, Vis Pesaro|Südtirol 0-1",
+        "Fano|Feralpisalò 0-1, Fermana|Vis Pesaro 0-0, Giana Erminio|Teramo 1-2, Gubbio|Renate 0-0, Imolese|Monza 1-3, Ravenna|AlbinoLeffe 0-1, Südtirol|Vicenza 2-2, Ternana|Pordenone 1-1, Triestina|Sambenedettese 4-0, Virtus Verona|Rimini 3-0",
+        "AlbinoLeffe|Fermana 1-1, Feralpisalò|Giana Erminio 1-1, Imolese|Triestina 2-1, Monza|Gubbio 0-1, Pordenone|Südtirol 0-0, Renate|Teramo 0-0, Rimini|Fano 0-0, Sambenedettese|Virtus Verona 1-1, Vicenza|Ternana 1-1, Vis Pesaro|Ravenna 0-0",
+        "AlbinoLeffe|Rimini 1-1, Fano|Renate 0-0, Feralpisalò|Vis Pesaro 1-0, Fermana|Ternana 0-0, Giana Erminio|Monza 3-2, Gubbio|Triestina 2-2, Ravenna|Pordenone 0-0, Südtirol|Sambenedettese 2-1, Teramo|Vicenza 1-1, Virtus Verona|Imolese 0-0",
+        "Imolese|Feralpisalò 3-1, Monza|Rimini 3-0, Pordenone|Teramo 4-0, Renate|Giana Erminio 0-2, Sambenedettese|AlbinoLeffe 3-0, Ternana|Südtirol 1-1, Triestina|Fermana 3-0, Vicenza|Gubbio 2-2, Virtus Verona|Ravenna 1-2, Vis Pesaro|Fano 1-0",
+        "AlbinoLeffe|Monza 3-0, Fano|Virtus Verona 1-1, Feralpisalò|Triestina 0-2, Fermana|Imolese 1-1, Giana Erminio|Ternana 0-0, Gubbio|Pordenone 2-2, Ravenna|Vicenza 0-0, Rimini|Sambenedettese 3-1, Südtirol|Renate 0-1, Teramo|Vis Pesaro 2-1",
+        "Imolese|Südtirol 2-0, Monza|Fermana 3-0, Pordenone|Giana Erminio 3-1, Renate|Feralpisalò 2-3, Sambenedettese|Gubbio 3-1, Ternana|Ravenna 1-0, Triestina|Teramo 3-2, Vicenza|Fano 2-0, Virtus Verona|AlbinoLeffe 1-2, Vis Pesaro|Rimini 0-0",
+        "AlbinoLeffe|Vicenza 0-1, Fano|Triestina 1-0, Feralpisalò|Pordenone 2-2, Fermana|Sambenedettese 1-3, Giana Erminio|Vis Pesaro 3-3, Gubbio|Virtus Verona 1-0, Ravenna|Imolese 3-3, Rimini|Renate 0-0, Südtirol|Monza 0-3, Teramo|Ternana 0-0"
+      ]
+    },
+    {
+      "group": "C",
+      "official": [
+        {"club": "Juve Stabia", "points": 77, "record": [22, 12, 2, 63, 18], "deduction": 1},
+        {"club": "Trapani", "points": 73, "record": [22, 8, 6, 60, 34], "deduction": 1},
+        {"club": "Catanzaro", "points": 67, "record": [20, 7, 9, 65, 32], "deduction": 0},
+        {"club": "Catania", "points": 65, "record": [19, 8, 9, 48, 29], "deduction": 0},
+        {"club": "Potenza", "points": 57, "record": [14, 15, 7, 45, 32], "deduction": 0},
+        {"club": "Virtus Francavilla", "points": 55, "record": [16, 7, 13, 42, 39], "deduction": 0},
+        {"club": "Reggina", "points": 52, "record": [16, 8, 12, 45, 33], "deduction": 4},
+        {"club": "Monopoli", "points": 51, "record": [13, 14, 9, 41, 31], "deduction": 2},
+        {"club": "Casertana", "points": 51, "record": [13, 12, 11, 46, 38], "deduction": 0},
+        {"club": "Rende", "points": 47, "record": [14, 6, 16, 46, 45], "deduction": 1},
+        {"club": "Cavese", "points": 47, "record": [11, 14, 11, 49, 50], "deduction": 0},
+        {"club": "Viterbese Castrense", "points": 45, "record": [12, 9, 15, 39, 44], "deduction": 0},
+        {"club": "Sicula Leonzio", "points": 42, "record": [11, 9, 16, 32, 42], "deduction": 0},
+        {"club": "Vibonese", "points": 42, "record": [10, 12, 14, 33, 37], "deduction": 0},
+        {"club": "Rieti", "points": 39, "record": [12, 7, 17, 33, 43], "deduction": 4},
+        {"club": "Siracusa", "points": 36, "record": [12, 6, 18, 34, 44], "deduction": 6},
+        {"club": "Bisceglie", "points": 29, "record": [7, 11, 18, 22, 41], "deduction": 3},
+        {"club": "Paganese", "points": 23, "record": [4, 11, 21, 36, 72], "deduction": 0},
+        {"club": "Matera", "points": -18, "record": [4, 4, 28, 16, 91], "deduction": 34}
+      ],
+      "rounds": [
+        "Bisceglie|Vibonese 1-1, Casertana|Cavese 3-1, Catanzaro|Potenza 1-0, Matera|Rieti 2-0, Monopoli|Catania 0-0, Paganese|Rende 1-4, Siracusa|Juve Stabia 0-3, Trapani|Reggina 3-0, Viterbese Castrense|Sicula Leonzio 1-2",
+        "Catania|Siracusa 2-1, Cavese|Virtus Francavilla 1-0, Juve Stabia|Viterbese Castrense 4-0, Potenza|Monopoli 0-0, Reggina|Bisceglie 1-0, Rende|Catanzaro 1-0, Rieti|Casertana 2-1, Sicula Leonzio|Matera 3-0, Vibonese|Trapani 0-2",
+        "Bisceglie|Casertana 2-1, Catanzaro|Vibonese 2-0, Juve Stabia|Potenza 4-0, Matera|Catania 0-2, Monopoli|Rende 0-1, Siracusa|Paganese 3-1, Trapani|Sicula Leonzio 3-0, Virtus Francavilla|Rieti 2-1, Viterbese Castrense|Reggina 1-1",
+        "Casertana|Catanzaro 2-1, Paganese|Juve Stabia 1-3, Reggina|Monopoli 1-3, Rende|Catania 1-2, Rieti|Cavese 0-0, Sicula Leonzio|Virtus Francavilla 1-0, Trapani|Siracusa 2-1, Vibonese|Matera 1-0, Viterbese Castrense|Bisceglie 4-0",
+        "Bisceglie|Matera 1-0, Catania|Vibonese 3-0, Catanzaro|Reggina 1-0, Cavese|Sicula Leonzio 0-0, Juve Stabia|Rende 2-1, Monopoli|Trapani 0-0, Potenza|Paganese 1-1, Siracusa|Viterbese Castrense 1-0, Virtus Francavilla|Casertana 1-2",
+        "Casertana|Catania 1-1, Matera|Virtus Francavilla 1-2, Paganese|Catanzaro 0-4, Reggina|Siracusa 1-0, Rende|Potenza 0-2, Sicula Leonzio|Rieti 0-1, Trapani|Bisceglie 1-0, Vibonese|Cavese 2-0, Viterbese Castrense|Monopoli 0-0",
+        "Bisceglie|Sicula Leonzio 0-0, Catania|Trapani 3-1, Catanzaro|Juve Stabia 0-3, Cavese|Matera 3-1, Monopoli|Paganese 3-0, Potenza|Reggina 1-1, Rieti|Vibonese 0-1, Siracusa|Rende 1-2, Virtus Francavilla|Viterbese Castrense 0-0",
+        "Juve Stabia|Monopoli 2-1, Matera|Casertana 2-2, Paganese|Catania 2-4, Reggina|Virtus Francavilla 0-1, Rende|Bisceglie 3-0, Siracusa|Potenza 0-1, Trapani|Rieti 3-0, Vibonese|Sicula Leonzio 1-0, Viterbese Castrense|Cavese 1-3",
+        "Bisceglie|Paganese 2-2, Casertana|Vibonese 1-1, Catania|Viterbese Castrense 0-1, Cavese|Trapani 1-0, Monopoli|Catanzaro 0-0, Reggina|Juve Stabia 1-1, Rieti|Siracusa 1-2, Sicula Leonzio|Potenza 2-1, Virtus Francavilla|Rende 1-2",
+        "Catanzaro|Bisceglie 1-1, Juve Stabia|Casertana 1-1, Paganese|Sicula Leonzio 0-1, Potenza|Catania 3-1, Rende|Reggina 3-2, Siracusa|Cavese 3-1, Trapani|Matera 2-0, Vibonese|Virtus Francavilla 5-0, Viterbese Castrense|Rieti 0-1",
+        "Bisceglie|Monopoli 0-1, Casertana|Trapani 0-0, Catania|Catanzaro 0-2, Cavese|Juve Stabia 0-1, Matera|Viterbese Castrense 1-0, Reggina|Paganese 1-0, Rieti|Potenza 1-5, Sicula Leonzio|Rende 0-2, Virtus Francavilla|Siracusa 2-0",
+        "Catanzaro|Rieti 3-0, Juve Stabia|Catania 0-0, Monopoli|Sicula Leonzio 2-1, Paganese|Cavese 2-2, Potenza|Matera 0-0, Rende|Vibonese 1-0, Siracusa|Bisceglie 1-0, Trapani|Virtus Francavilla 3-1, Viterbese Castrense|Casertana 0-0",
+        "Bisceglie|Potenza 1-1, Casertana|Paganese 4-1, Catania|Reggina 1-0, Cavese|Rende 1-1, Matera|Siracusa 2-1, Rieti|Juve Stabia 1-3, Sicula Leonzio|Catanzaro 0-2, Vibonese|Viterbese Castrense 1-0, Virtus Francavilla|Monopoli 3-3",
+        "Catanzaro|Cavese 1-1, Juve Stabia|Bisceglie 2-0, Monopoli|Matera 1-0, Paganese|Vibonese 1-1, Potenza|Virtus Francavilla 3-1, Reggina|Rieti 3-2, Rende|Casertana 0-1, Siracusa|Sicula Leonzio 0-0, Viterbese Castrense|Trapani 2-2",
+        "Bisceglie|Catania 1-0, Casertana|Monopoli 0-1, Cavese|Potenza 1-1, Matera|Rende 3-1, Rieti|Paganese 4-1, Sicula Leonzio|Reggina 1-2, Trapani|Juve Stabia 1-2, Vibonese|Siracusa 1-1, Virtus Francavilla|Catanzaro 0-1",
+        "Catania|Virtus Francavilla 1-0, Catanzaro|Viterbese Castrense 2-0, Juve Stabia|Sicula Leonzio 4-0, Monopoli|Vibonese 1-0, Paganese|Matera 2-2, Potenza|Trapani 1-1, Reggina|Cavese 0-3, Rende|Rieti 2-1, Siracusa|Casertana 0-0",
+        "Casertana|Reggina 0-1, Cavese|Monopoli 1-1, Matera|Catanzaro 1-1, Rieti|Bisceglie 1-0, Sicula Leonzio|Catania 0-0, Trapani|Rende 1-0, Vibonese|Juve Stabia 1-1, Virtus Francavilla|Paganese 1-0, Viterbese Castrense|Potenza 1-0",
+        "Bisceglie|Virtus Francavilla 0-0, Catania|Cavese 5-0, Catanzaro|Siracusa 3-1, Juve Stabia|Matera 4-0, Monopoli|Rieti 1-0, Paganese|Trapani 1-3, Potenza|Casertana 1-0, Reggina|Vibonese 2-0, Rende|Viterbese Castrense 1-1",
+        "Casertana|Sicula Leonzio 1-1, Cavese|Bisceglie 2-0, Matera|Reggina 0-6, Rieti|Catania 0-1, Siracusa|Monopoli 1-1, Trapani|Catanzaro 2-1, Vibonese|Potenza 1-0, Virtus Francavilla|Juve Stabia 1-1, Viterbese Castrense|Paganese 2-1",
+        "Catania|Monopoli 2-0, Cavese|Casertana 1-2, Juve Stabia|Siracusa 1-0, Potenza|Catanzaro 1-5, Reggina|Trapani 1-1, Rende|Paganese 1-2, Rieti|Matera 4-0, Sicula Leonzio|Viterbese Castrense 0-2, Vibonese|Bisceglie 2-0",
+        "Bisceglie|Reggina 0-1, Casertana|Rieti 2-1, Catanzaro|Rende 3-0, Matera|Sicula Leonzio 0-4, Monopoli|Potenza 1-1, Siracusa|Catania 2-1, Trapani|Vibonese 2-1, Virtus Francavilla|Cavese 2-0, Viterbese Castrense|Juve Stabia 0-4",
+        "Casertana|Bisceglie 3-0, Catania|Matera 3-0, Paganese|Siracusa 1-1, Potenza|Juve Stabia 0-0, Reggina|Viterbese Castrense 3-1, Rende|Monopoli 2-4, Rieti|Virtus Francavilla 0-2, Sicula Leonzio|Trapani 0-0, Vibonese|Catanzaro 0-0",
+        "Bisceglie|Viterbese Castrense 0-1, Catania|Rende 1-0, Catanzaro|Casertana 3-2, Cavese|Rieti 1-1, Juve Stabia|Paganese 1-0, Matera|Vibonese 1-6, Monopoli|Reggina 1-1, Siracusa|Trapani 1-2, Virtus Francavilla|Sicula Leonzio 1-0",
+        "Casertana|Virtus Francavilla 1-0, Matera|Bisceglie 0-3, Paganese|Potenza 3-4, Reggina|Catanzaro 3-4, Rende|Juve Stabia 0-1, Sicula Leonzio|Cavese 2-3, Trapani|Monopoli 4-2, Vibonese|Catania 0-0, Viterbese Castrense|Siracusa 2-0",
+        "Bisceglie|Trapani 0-0, Catania|Casertana 3-0, Catanzaro|Paganese 4-1, Cavese|Vibonese 0-0, Monopoli|Viterbese Castrense 0-2, Potenza|Rende 0-0, Rieti|Sicula Leonzio 0-0, Siracusa|Reggina 0-2, Virtus Francavilla|Matera 3-0",
+        "Juve Stabia|Catanzaro 0-0, Matera|Cavese 0-3, Paganese|Monopoli 1-3, Reggina|Potenza 0-0, Rende|Siracusa 0-1, Sicula Leonzio|Bisceglie 2-1, Trapani|Catania 1-0, Vibonese|Rieti 0-2, Viterbese Castrense|Virtus Francavilla 1-0",
+        "Bisceglie|Rende 2-1, Casertana|Matera 3-0, Catania|Paganese 2-1, Cavese|Viterbese Castrense 1-1, Monopoli|Juve Stabia 0-0, Potenza|Siracusa 2-0, Rieti|Trapani 0-2, Sicula Leonzio|Vibonese 2-0, Virtus Francavilla|Reggina 1-0",
+        "Catanzaro|Monopoli 1-0, Juve Stabia|Reggina 1-0, Paganese|Bisceglie 0-0, Potenza|Sicula Leonzio 2-2, Rende|Virtus Francavilla 3-1, Siracusa|Rieti 1-0, Trapani|Cavese 2-2, Vibonese|Casertana 1-1, Viterbese Castrense|Catania 2-0",
+        "Bisceglie|Catanzaro 1-0, Casertana|Juve Stabia 0-0, Catania|Potenza 1-1, Cavese|Siracusa 2-0, Matera|Trapani 0-3, Reggina|Rende 1-1, Rieti|Viterbese Castrense 1-0, Sicula Leonzio|Paganese 1-1, Virtus Francavilla|Vibonese 1-1",
+        "Catanzaro|Catania 1-2, Juve Stabia|Cavese 2-2, Monopoli|Bisceglie 0-0, Paganese|Reggina 0-0, Potenza|Rieti 1-0, Rende|Sicula Leonzio 0-2, Siracusa|Virtus Francavilla 0-1, Trapani|Casertana 2-0, Viterbese Castrense|Matera 3-0",
+        "Bisceglie|Siracusa 0-0, Casertana|Viterbese Castrense 3-4, Catania|Juve Stabia 1-0, Cavese|Paganese 4-0, Matera|Potenza 0-3, Rieti|Catanzaro 1-0, Sicula Leonzio|Monopoli 1-0, Vibonese|Rende 1-0, Virtus Francavilla|Trapani 4-1",
+        "Catanzaro|Sicula Leonzio 3-0, Juve Stabia|Rieti 1-1, Monopoli|Virtus Francavilla 1-1, Paganese|Casertana 2-2, Potenza|Bisceglie 1-0, Reggina|Catania 3-0, Rende|Cavese 3-3, Siracusa|Matera 3-0, Viterbese Castrense|Vibonese 2-2",
+        "Bisceglie|Juve Stabia 0-0, Casertana|Rende 1-2, Cavese|Catanzaro 0-2, Matera|Monopoli 0-3, Rieti|Reggina 1-0, Sicula Leonzio|Siracusa 1-2, Trapani|Viterbese Castrense 2-0, Vibonese|Paganese 0-0, Virtus Francavilla|Potenza 0-0",
+        "Catania|Bisceglie 2-1, Catanzaro|Virtus Francavilla 2-3, Juve Stabia|Trapani 2-0, Monopoli|Casertana 0-1, Paganese|Rieti 0-1, Potenza|Cavese 4-0, Reggina|Sicula Leonzio 0-1, Rende|Matera 3-0, Siracusa|Vibonese 3-0",
+        "Casertana|Siracusa 2-1, Cavese|Reggina 0-1, Matera|Paganese 0-3, Rieti|Rende 1-1, Sicula Leonzio|Juve Stabia 2-3, Trapani|Potenza 2-1, Vibonese|Monopoli 1-2, Virtus Francavilla|Catania 1-0, Viterbese Castrense|Catanzaro 2-2",
+        "Bisceglie|Rieti 0-1, Catania|Sicula Leonzio 1-0, Catanzaro|Matera 3-0, Juve Stabia|Vibonese 2-1, Monopoli|Cavese 0-1, Paganese|Virtus Francavilla 2-1, Potenza|Viterbese Castrense 2-1, Reggina|Casertana 1-0, Rende|Trapani 0-1",
+        "Casertana|Potenza 0-0, Cavese|Catania 2-2, Matera|Juve Stabia 0-3, Rieti|Monopoli 1-1, Siracusa|Catanzaro 1-0, Trapani|Paganese 2-1, Vibonese|Reggina 0-2, Virtus Francavilla|Bisceglie 2-1, Viterbese Castrense|Rende 1-3",
+        "Bisceglie|Cavese 4-3, Catania|Rieti 1-1, Catanzaro|Trapani 6-3, Juve Stabia|Virtus Francavilla 1-2, Monopoli|Siracusa 4-1, Paganese|Viterbese Castrense 1-0, Potenza|Vibonese 1-0, Reggina|Matera 3-0, Sicula Leonzio|Casertana 0-3"
+      ]
+    }
+  ],
+  "penalties": {
+    "rulings": {
+      "T34": {
+        "date": "2018-10-31",
+        "url": "https://www.figc.it/it/federazione/giustizia-sportiva/provvedimenti/tribunale-federale-nazionale/comunicato-n-34-tfn-sezione-disciplinare-f0vfyvlq",
+        "pdf": "https://files.figc.it/version/c:MmUyMjNiNTAtYjkyMi00:MDNiNTRjMmItNDUxOC00/cu-n34.pdf"
+      },
+      "C60": {
+        "date": "2018-12-14",
+        "url": "https://www.figc.it/it/federazione/giustizia-sportiva/provvedimenti/corte-federale-appello/comunicato-n-60cfa-ii-sez-14-12-2018-dispositivo-nq8kuuep",
+        "pdf": "https://files.figc.it/version/c:NmFkNWUzNjEtNTk0OS00:ZmJlYTQ4YzQtYTMxZS00/com-uff-060-ii-sez-del-14-12-2018.pdf"
+      },
+      "T42": {
+        "date": "2019-01-28",
+        "url": "https://www.figc.it/it/federazione/giustizia-sportiva/provvedimenti/tribunale-federale-nazionale/comunicato-n-42-tfn-sezione-disciplinare-v64jup9k",
+        "pdf": "https://files.figc.it/version/c:YjU3MWM3NGEtMTM3ZC00:Zjc5ZTllOWMtMjY0ZC00/cu-n42.pdf"
+      },
+      "C70": {
+        "date": "2019-01-31",
+        "url": "https://www.figc.it/it/federazione/giustizia-sportiva/provvedimenti/corte-federale-appello/comunicato-n-70cfa-ii-sez-31-01-2019-dispositivo-l5crsljr",
+        "pdf": "https://files.figc.it/version/c:OTcxYWExMTYtMDg2OS00:MmIxYjkxNDktMzA1OC00/com-uff-070-ii-sez-del-3101.pdf"
+      },
+      "T45": {
+        "date": "2019-02-18",
+        "url": "https://www.figc.it/it/federazione/giustizia-sportiva/provvedimenti/tribunale-federale-nazionale/comunicato-n-45-tfn-sezione-disciplinare-beth4fvx",
+        "pdf": "https://files.figc.it/version/c:NDhmZWM3ZWYtZGVlYy00:OWNmMmVjNDgtM2JjMC00/cu-n45.pdf"
+      },
+      "T48": {
+        "date": "2019-02-25",
+        "url": "https://www.figc.it/it/federazione/giustizia-sportiva/provvedimenti/tribunale-federale-nazionale/comunicato-n-48-tfn-sezione-disciplinare-jxjfmoqa",
+        "pdf": "https://files.figc.it/version/c:Y2RhZGI3ZGEtNWNmYy00:YjJiMjMxYzYtYjhkOS00/cu-n-48.pdf"
+      },
+      "T49": {
+        "date": "2019-02-28",
+        "url": "https://www.figc.it/it/federazione/giustizia-sportiva/provvedimenti/tribunale-federale-nazionale/comunicato-n-49-tfn-sezione-disciplinare-sx7iv5gc",
+        "pdf": "https://files.figc.it/version/c:NjlmMDUxMzktMDM3OS00:MDViZDg1ZDAtMjdmNS00/cu-n-49.pdf"
+      },
+      "C85": {
+        "date": "2019-03-28",
+        "url": "https://www.figc.it/it/federazione/giustizia-sportiva/provvedimenti/corte-federale-appello/comunicato-n-85cfa-ii-sez-28-03-2019-dispositivo-j95tvdhu",
+        "pdf": "https://files.figc.it/version/c:ZWU5MzJhNGYtY2ZmZi00:YjU1YjgzYjQtNWQwYS00/com-uff-085-ii-sez-del-2803.pdf"
+      },
+      "T55": {
+        "date": "2019-04-04",
+        "url": "https://www.figc.it/it/federazione/giustizia-sportiva/provvedimenti/tribunale-federale-nazionale/comunicato-n-55-tfn-sezione-disciplinare-u31vn7pw",
+        "pdf": "https://files.figc.it/version/c:ZTdkOGFjYWQtYThmZi00:ZGFkNzEzN2YtZTJjYi00/cu-n55.pdf"
+      },
+      "C93": {
+        "date": "2019-04-18",
+        "url": "https://www.figc.it/it/federazione/giustizia-sportiva/provvedimenti/corte-federale-appello/comunicato-n-93-cfa-ii-sez-18-04-2019-dispositivo-n5qswdz0",
+        "pdf": "https://files.figc.it/version/c:NDFjMDQyY2YtMWUzOC00:MzE4MDVjNjEtOTAxOC00/com-uff-093-ii-sez-del-1804.pdf"
+      },
+      "T59": {
+        "date": "2019-04-23",
+        "url": "https://www.figc.it/it/federazione/giustizia-sportiva/provvedimenti/tribunale-federale-nazionale/comunicato-n-59-tfn-sezione-disciplinare-jlct12pu",
+        "pdf": "https://files.figc.it/version/c:OWNhYzcxMzMtYjhhZS00:YzVkZGI2YTMtZTJjNi00/cu-n-59.pdf"
+      },
+      "C95": {
+        "date": "2019-05-07",
+        "url": "https://www.figc.it/it/federazione/giustizia-sportiva/provvedimenti/corte-federale-appello/comunicato-n-95-cfa-ii-sez-07-05-2019-dispositivo-tsdvhmlf",
+        "pdf": "https://files.figc.it/version/c:NzhjN2M4MzUtYjFkZi00:Mzc0ZTg2MjUtZWI5Zi00/com-uff-095-ii-sez-del-07-05-2019.pdf"
+      },
+      "D141": {
+        "date": "2018-12-28",
+        "url": "https://web.archive.org/web/20260314134240id_/https://www.lega-pro.com/com/1819-141DIV.pdf",
+        "sha256": "65884b969152424fec9f59d33a6ba5ca9a0bf6c674275fb275c3ffd3870a63a5"
+      },
+      "D143": {
+        "date": "2019-01-08",
+        "url": "https://web.archive.org/web/20240612210123id_/https://www.lega-pro.com/com/1819-143DIV.pdf",
+        "sha256": "36c7144e012aecd5ede563615559f266ee805fbc9607ed535a95296f8cde718c"
+      },
+      "D160": {
+        "date": "2019-01-24",
+        "url": "https://web.archive.org/web/20250614200240id_/https://www.lega-pro.com/com/1819-160DIV.pdf",
+        "sha256": "22073bc88d8d0a2161c7846099974e1b24c29b4f257c0b7e8329314bf8836f7e"
+      },
+      "D172": {
+        "date": "2019-02-05",
+        "url": "https://web.archive.org/web/20240607104544id_/https://www.lega-pro.com/com/1819-172DIV.pdf",
+        "sha256": "57eeb386541448b1979209487288b7d3bc924bf2d386ea501788ce629b5cece8"
+      },
+      "D181": {
+        "date": "2019-02-11",
+        "url": "https://web.archive.org/web/20250518162233id_/https://www.lega-pro.com/com/1819-181DIV.pdf",
+        "sha256": "159791a825f9b5549020468469882da491de54fb3a48c1d81e555daca73eafad"
+      },
+      "D187": {
+        "date": "2019-02-14",
+        "url": "https://web.archive.org/web/20240629093630id_/https://www.lega-pro.com/com/1819-187DIV.pdf",
+        "sha256": "67291d288a6daf1fba0394df509f1dc8af829f4dcfd726ff5f927760933b5fa2"
+      },
+      "D191": {
+        "date": "2019-02-18",
+        "url": "https://web.archive.org/web/20251116034122id_/https://www.lega-pro.com/com/1819-191DIV.pdf",
+        "sha256": "d542e67b28d9e17887949dac837b8bb40aa0c5e0d9a71312288d6b819c45f302"
+      }
+    },
+    "changes": {
+      "T34": {
+        "Arzachena": 1,
+        "Cuneo": 3,
+        "Lucchese": 11,
+        "Pro Piacenza": 1,
+        "Triestina": 1,
+        "Juve Stabia": 1,
+        "Trapani": 1,
+        "Monopoli": 2,
+        "Rende": 1,
+        "Siracusa": 1,
+        "Matera": 8
+      },
+      "C60": {"Lucchese": -3, "Matera": -3, "Triestina": -1},
+      "D141": {"Pro Piacenza": 2},
+      "D143": {"Pro Piacenza": 1},
+      "D160": {"Matera": 1},
+      "T42": {"Cuneo": 4, "Reggina": 2, "Rieti": 2, "Pro Piacenza": 4, "Matera": 26},
+      "C70": {"Triestina": 1},
+      "D172": {"Matera": 1},
+      "D181": {"Matera": 1},
+      "T45": {"Cuneo": 8, "Pro Piacenza": 8, "Lucchese": 8},
+      "T48": {"Cuneo": 8, "Reggina": 6},
+      "C85": {"Cuneo": -6, "Reggina": -4},
+      "T55": {"Lucchese": 2, "Bisceglie": 3, "Rieti": 2, "Cuneo": 4, "Siracusa": 2},
+      "T59": {"Lucchese": 7, "Siracusa": 4, "Cuneo": 2},
+      "C95": {"Lucchese": -2, "Cuneo": -2, "Siracusa": -1}
+    },
+    "february19": {
+      "Arzachena": 1,
+      "Cuneo": 15,
+      "Lucchese": 16,
+      "Triestina": 1,
+      "Juve Stabia": 1,
+      "Trapani": 1,
+      "Monopoli": 2,
+      "Rende": 1,
+      "Siracusa": 1,
+      "Reggina": 2,
+      "Rieti": 2
+    }
+  },
+  "corrections": {
+    "Olbia|Pro Patria": {
+      "grid": [1, 1],
+      "calendar": [2, 1],
+      "round": 2,
+      "group": "A",
+      "sources": [
+        "https://web.archive.org/web/20210422001401id_/https://www.lega-pro.com/com/1819-23DIV.pdf",
+        "https://www.varesenews.it/2018/09/pro-patria-ribaltata-olbia/752235/"
+      ]
+    },
+    "Lucchese|Siena": {
+      "grid": [1, 0],
+      "calendar": [2, 3],
+      "round": 12,
+      "group": "A",
+      "sources": [
+        "https://web.archive.org/web/20210421225716id_/https://www.lega-pro.com/com/1819-97DIV.pdf",
+        "https://www.gazzettalucchese.it/i-90-minuti/2018/11/lucchese-siena/",
+        "https://www.sienaclubfedelissimi.it/finale-lucchese-siena-2-3_2147506376.html"
+      ]
+    },
+    "AlbinoLeffe|Renate": {
+      "grid": [1, 1],
+      "calendar": [2, 0],
+      "round": 12,
+      "group": "B",
+      "sources": [
+        "https://web.archive.org/web/20210421225716id_/https://www.lega-pro.com/com/1819-97DIV.pdf",
+        "https://www.acrenate.it/2016/a-bergamo-e-sprofondo-nerazzurro/",
+        "https://albinoleffe.com/il-post-match-ruffini-qnon-dobbiamo-sederci-prepareremo-intensamente-la-gara-di-domenicaq/"
+      ]
+    },
+    "Fano|Rimini": {
+      "grid": [0, 0],
+      "calendar": [1, 0],
+      "round": 14,
+      "group": "B",
+      "sources": [
+        "https://web.archive.org/web/20190115145741id_/http://news.riminifc.it:80/2018/12/01/fano-rimini/",
+        "https://web.archive.org/web/20181203032012id_/https://www.almajuventusfano1906.com/",
+        "https://web.archive.org/web/20181203032004id_/http://www.riminifc.it/",
+        "https://www.newsrimini.it/icaro-sport/alma-juventus-fano-rimini-1-0-cronaca-tabellino-dopogara-gallery-e-video"
+      ]
+    },
+    "Südtirol|Pordenone": {
+      "grid": [0, 0],
+      "calendar": [1, 1],
+      "round": 14,
+      "group": "B",
+      "sources": [
+        "https://web.archive.org/web/20210921231454id_/https://www.lega-pro.com/com/1819-116DIV.pdf",
+        "https://www.suedtirolnews.it/sport/fcs-punktet-wieder-im-drusus-stadion"
+      ]
+    }
+  },
+  "promoted": ["Virtus Entella", "Pordenone", "Juve Stabia", "Trapani", "Pisa"],
+  "relegated": ["Cuneo", "Fano", "Virtus Verona", "Paganese", "Bisceglie"],
+  "postseason": {
+    "seeds": [["Pisa", "Imolese", "Catanzaro", "Viterbese Castrense", "Catania"], ["Piacenza", "Triestina", "Trapani", "Pisa"]],
+    "draw": [0, 2, 3, 1],
+    "games": {
+      "r1": [
+        "Pro Vercelli|Alessandria",
+        "Siena|Novara",
+        "Carrarese|Pro Patria",
+        "Monza|Fermana",
+        "Südtirol|Sambenedettese",
+        "Ravenna|Vicenza",
+        "Potenza|Rende",
+        "Virtus Francavilla|Casertana",
+        "Reggina|Monopoli"
+      ],
+      "r2": ["Arezzo|Novara", "Pro Vercelli|Carrarese", "Monza|Südtirol", "Feralpisalò|Ravenna", "Catania|Reggina", "Potenza|Virtus Francavilla"],
+      "playout": ["Lucchese|Cuneo", "Cuneo|Lucchese", "Virtus Verona|Rimini", "Rimini|Virtus Verona", "Paganese|Bisceglie", "Bisceglie|Paganese"],
+      "national1": [
+        "Carrarese|Pisa",
+        "Pisa|Carrarese",
+        "Monza|Imolese",
+        "Imolese|Monza",
+        "Feralpisalò|Catanzaro",
+        "Catanzaro|Feralpisalò",
+        "Potenza|Catania",
+        "Catania|Potenza",
+        "Arezzo|Viterbese Castrense",
+        "Viterbese Castrense|Arezzo"
+      ],
+      "national2": [
+        "Imolese|Piacenza",
+        "Piacenza|Imolese",
+        "Feralpisalò|Triestina",
+        "Triestina|Feralpisalò",
+        "Catania|Trapani",
+        "Trapani|Catania",
+        "Arezzo|Pisa",
+        "Pisa|Arezzo"
+      ],
+      "finals": ["Piacenza|Trapani", "Trapani|Piacenza", "Pisa|Triestina", "Triestina|Pisa"],
+      "cross": ["Lucchese|Bisceglie", "Bisceglie|Lucchese"]
+    },
+    "regulation": {
+      "Pro Vercelli|Alessandria": [3, 1],
+      "Siena|Novara": [0, 1],
+      "Carrarese|Pro Patria": [2, 0],
+      "Arezzo|Novara": [2, 2],
+      "Pro Vercelli|Carrarese": [1, 2],
+      "Lucchese|Cuneo": [2, 0],
+      "Cuneo|Lucchese": [0, 1],
+      "Monza|Fermana": [2, 0],
+      "Südtirol|Sambenedettese": [1, 0],
+      "Ravenna|Vicenza": [1, 1],
+      "Monza|Südtirol": [3, 3],
+      "Feralpisalò|Ravenna": [0, 0],
+      "Virtus Verona|Rimini": [1, 0],
+      "Rimini|Virtus Verona": [2, 0],
+      "Potenza|Rende": [0, 0],
+      "Virtus Francavilla|Casertana": [1, 0],
+      "Reggina|Monopoli": [1, 1],
+      "Catania|Reggina": [4, 1],
+      "Potenza|Virtus Francavilla": [3, 1],
+      "Paganese|Bisceglie": [2, 1],
+      "Bisceglie|Paganese": [4, 3],
+      "Carrarese|Pisa": [2, 2],
+      "Pisa|Carrarese": [2, 1],
+      "Monza|Imolese": [1, 3],
+      "Imolese|Monza": [1, 3],
+      "Feralpisalò|Catanzaro": [1, 0],
+      "Catanzaro|Feralpisalò": [2, 2],
+      "Potenza|Catania": [1, 1],
+      "Catania|Potenza": [1, 1],
+      "Arezzo|Viterbese Castrense": [3, 0],
+      "Viterbese Castrense|Arezzo": [0, 2],
+      "Imolese|Piacenza": [0, 2],
+      "Piacenza|Imolese": [1, 2],
+      "Feralpisalò|Triestina": [1, 1],
+      "Triestina|Feralpisalò": [2, 0],
+      "Catania|Trapani": [2, 2],
+      "Trapani|Catania": [1, 1],
+      "Arezzo|Pisa": [2, 3],
+      "Pisa|Arezzo": [1, 0],
+      "Piacenza|Trapani": [0, 0],
+      "Trapani|Piacenza": [2, 0],
+      "Pisa|Triestina": [2, 2],
+      "Triestina|Pisa": [1, 1],
+      "Lucchese|Bisceglie": [1, 0],
+      "Bisceglie|Lucchese": [1, 0]
+    },
+    "extra": {"Triestina|Pisa": [0, 2], "Bisceglie|Lucchese": [0, 0]},
+    "penalties": {"Bisceglie|Lucchese": [2, 3]},
+    "dates": {
+      "Pro Vercelli|Alessandria": "2019-05-12",
+      "Siena|Novara": "2019-05-12",
+      "Carrarese|Pro Patria": "2019-05-12",
+      "Arezzo|Novara": "2019-05-15",
+      "Pro Vercelli|Carrarese": "2019-05-15",
+      "Lucchese|Cuneo": "2019-05-18",
+      "Cuneo|Lucchese": "2019-05-25",
+      "Monza|Fermana": "2019-05-12",
+      "Südtirol|Sambenedettese": "2019-05-12",
+      "Ravenna|Vicenza": "2019-05-12",
+      "Monza|Südtirol": "2019-05-15",
+      "Feralpisalò|Ravenna": "2019-05-15",
+      "Virtus Verona|Rimini": "2019-05-19",
+      "Rimini|Virtus Verona": "2019-05-26",
+      "Potenza|Rende": "2019-05-12",
+      "Virtus Francavilla|Casertana": "2019-05-12",
+      "Reggina|Monopoli": "2019-05-12",
+      "Catania|Reggina": "2019-05-15",
+      "Potenza|Virtus Francavilla": "2019-05-15",
+      "Paganese|Bisceglie": "2019-05-18",
+      "Bisceglie|Paganese": "2019-05-25",
+      "Carrarese|Pisa": "2019-05-19",
+      "Pisa|Carrarese": "2019-05-22",
+      "Monza|Imolese": "2019-05-19",
+      "Imolese|Monza": "2019-05-22",
+      "Feralpisalò|Catanzaro": "2019-05-19",
+      "Catanzaro|Feralpisalò": "2019-05-22",
+      "Potenza|Catania": "2019-05-19",
+      "Catania|Potenza": "2019-05-22",
+      "Arezzo|Viterbese Castrense": "2019-05-19",
+      "Viterbese Castrense|Arezzo": "2019-05-22",
+      "Imolese|Piacenza": "2019-05-29",
+      "Piacenza|Imolese": "2019-06-02",
+      "Feralpisalò|Triestina": "2019-05-29",
+      "Triestina|Feralpisalò": "2019-06-02",
+      "Catania|Trapani": "2019-05-29",
+      "Trapani|Catania": "2019-06-02",
+      "Arezzo|Pisa": "2019-05-29",
+      "Pisa|Arezzo": "2019-06-02",
+      "Piacenza|Trapani": "2019-06-08",
+      "Trapani|Piacenza": "2019-06-15",
+      "Pisa|Triestina": "2019-06-05",
+      "Triestina|Pisa": "2019-06-09",
+      "Lucchese|Bisceglie": "2019-06-01",
+      "Bisceglie|Lucchese": "2019-06-08"
+    }
+  },
+  "cup": {
+    "groups": {
+      "A": {
+        "order": ["Cuneo|Albissola", "Juventus U23|Cuneo", "Albissola|Juventus U23"],
+        "table": [
+          {"club": "Albissola", "points": 4, "record": [1, 1, 0, 5, 4]},
+          {"club": "Juventus U23", "points": 4, "record": [1, 1, 0, 3, 2]},
+          {"club": "Cuneo", "points": 0, "record": [0, 0, 2, 2, 4]}
+        ]
+      },
+      "B": {
+        "order": ["Pro Patria|Gozzano", "Gozzano|Pro Patria"],
+        "table": [{"club": "Gozzano", "points": 2, "record": [0, 2, 0, 3, 3]}, {"club": "Pro Patria", "points": 2, "record": [0, 2, 0, 3, 3]}]
+      },
+      "C": {
+        "order": ["Pro Piacenza|Virtus Verona", "Virtus Verona|Pro Piacenza"],
+        "table": [{"club": "Virtus Verona", "points": 4, "record": [1, 1, 0, 3, 2]}, {"club": "Pro Piacenza", "points": 1, "record": [0, 1, 1, 2, 3]}]
+      },
+      "D": {
+        "order": ["Arezzo|Lucchese", "Lucchese|Arezzo"],
+        "table": [{"club": "Lucchese", "points": 2, "record": [0, 2, 0, 2, 2]}, {"club": "Arezzo", "points": 2, "record": [0, 2, 0, 2, 2]}]
+      },
+      "E": {
+        "order": ["Ravenna|Rimini", "Rimini|Imolese", "Imolese|Ravenna"],
+        "table": [
+          {"club": "Imolese", "points": 4, "record": [1, 1, 0, 5, 3]},
+          {"club": "Ravenna", "points": 3, "record": [1, 0, 1, 4, 5]},
+          {"club": "Rimini", "points": 1, "record": [0, 1, 1, 0, 1]}
+        ]
+      },
+      "F": {
+        "order": ["Gubbio|Vis Pesaro", "Vis Pesaro|Fano", "Fano|Gubbio"],
+        "table": [
+          {"club": "Fano", "points": 4, "record": [1, 1, 0, 1, 0]},
+          {"club": "Gubbio", "points": 3, "record": [1, 0, 1, 2, 2]},
+          {"club": "Vis Pesaro", "points": 1, "record": [0, 1, 1, 1, 2]}
+        ]
+      },
+      "G": {
+        "order": ["Olbia|Arzachena", "Arzachena|Olbia"],
+        "table": [{"club": "Arzachena", "points": 4, "record": [1, 1, 0, 3, 2]}, {"club": "Olbia", "points": 1, "record": [0, 1, 1, 2, 3]}]
+      },
+      "H": {
+        "order": ["Teramo|Fermana", "Rieti|Teramo", "Fermana|Rieti"],
+        "table": [
+          {"club": "Teramo", "points": 4, "record": [1, 1, 0, 2, 1]},
+          {"club": "Rieti", "points": 3, "record": [1, 0, 1, 3, 2]},
+          {"club": "Fermana", "points": 1, "record": [0, 1, 1, 0, 2]}
+        ]
+      },
+      "I": {
+        "order": ["Paganese|Catanzaro", "Cavese|Paganese", "Catanzaro|Cavese"],
+        "table": [
+          {"club": "Catanzaro", "points": 6, "record": [2, 0, 0, 7, 3]},
+          {"club": "Cavese", "points": 3, "record": [1, 0, 1, 3, 5]},
+          {"club": "Paganese", "points": 0, "record": [0, 0, 2, 1, 3]}
+        ]
+      },
+      "L": {
+        "order": ["Matera|Potenza", "Bisceglie|Matera", "Potenza|Bisceglie"],
+        "table": [
+          {"club": "Potenza", "points": 6, "record": [2, 0, 0, 6, 0]},
+          {"club": "Matera", "points": 3, "record": [1, 0, 1, 3, 3]},
+          {"club": "Bisceglie", "points": 0, "record": [0, 0, 2, 0, 6]}
+        ]
+      },
+      "M": {
+        "order": ["Vibonese|Siracusa", "Reggina|Vibonese", "Siracusa|Reggina"],
+        "table": [
+          {"club": "Siracusa", "points": 4, "record": [1, 1, 0, 5, 4]},
+          {"club": "Reggina", "points": 2, "record": [0, 2, 0, 3, 3]},
+          {"club": "Vibonese", "points": 1, "record": [0, 1, 1, 1, 2]}
+        ]
+      }
+    },
+    "direct": [
+      "AlbinoLeffe",
+      "Alessandria",
+      "Carrarese",
+      "Casertana",
+      "Catania",
+      "Feralpisalò",
+      "Giana Erminio",
+      "Juve Stabia",
+      "Monopoli",
+      "Monza",
+      "Novara",
+      "Piacenza",
+      "Pisa",
+      "Pistoiese",
+      "Pontedera",
+      "Pordenone",
+      "Pro Vercelli",
+      "Renate",
+      "Rende",
+      "Sambenedettese",
+      "Sicula Leonzio",
+      "Siena",
+      "Südtirol",
+      "Ternana",
+      "Trapani",
+      "Triestina",
+      "Vicenza",
+      "Virtus Entella",
+      "Virtus Francavilla",
+      "Viterbese Castrense"
+    ],
+    "order": {
+      "preliminary": [
+        "Catanzaro|Rende",
+        "Siracusa|Sicula Leonzio",
+        "Casertana|Juve Stabia",
+        "Giana Erminio|AlbinoLeffe",
+        "Imolese|Pistoiese",
+        "Sambenedettese|Fano",
+        "Feralpisalò|Virtus Verona",
+        "Alessandria|Albissola",
+        "Vicenza|Triestina"
+      ],
+      "r32": [
+        "Juve Stabia|Potenza",
+        "Trapani|Siracusa",
+        "Monopoli|Virtus Francavilla",
+        "Pisa|Arzachena",
+        "Piacenza|AlbinoLeffe",
+        "Imolese|Lucchese",
+        "Pordenone|Vicenza",
+        "Renate|Gozzano",
+        "Feralpisalò|Südtirol",
+        "Teramo|Sambenedettese",
+        "Monza|Novara",
+        "Virtus Entella|Carrarese",
+        "Pro Vercelli|Alessandria",
+        "Catania|Catanzaro",
+        "Pontedera|Siena",
+        "Viterbese Castrense|Ternana"
+      ],
+      "r16": [
+        "Feralpisalò|Vicenza",
+        "Gozzano|AlbinoLeffe",
+        "Monza|Pro Vercelli",
+        "Pisa|Pontedera",
+        "Trapani|Catanzaro",
+        "Imolese|Carrarese",
+        "Potenza|Monopoli",
+        "Viterbese Castrense|Teramo"
+      ],
+      "quarters": ["Monza|Imolese", "Vicenza|Gozzano", "Trapani|Potenza", "Viterbese Castrense|Pisa"],
+      "semis": ["Vicenza|Monza", "Viterbese Castrense|Trapani", "Monza|Vicenza", "Trapani|Viterbese Castrense"],
+      "final": ["Monza|Viterbese Castrense", "Viterbese Castrense|Monza"]
+    },
+    "regulation": {
+      "Cuneo|Albissola": [2, 3],
+      "Juventus U23|Cuneo": [1, 0],
+      "Albissola|Juventus U23": [2, 2],
+      "Pro Patria|Gozzano": [2, 2],
+      "Gozzano|Pro Patria": [1, 1],
+      "Pro Piacenza|Virtus Verona": [1, 1],
+      "Virtus Verona|Pro Piacenza": [2, 1],
+      "Arezzo|Lucchese": [1, 1],
+      "Lucchese|Arezzo": [1, 1],
+      "Ravenna|Rimini": [1, 0],
+      "Rimini|Imolese": [0, 0],
+      "Imolese|Ravenna": [5, 3],
+      "Gubbio|Vis Pesaro": [2, 1],
+      "Vis Pesaro|Fano": [0, 0],
+      "Fano|Gubbio": [1, 0],
+      "Olbia|Arzachena": [1, 1],
+      "Arzachena|Olbia": [2, 1],
+      "Teramo|Fermana": [0, 0],
+      "Rieti|Teramo": [1, 2],
+      "Fermana|Rieti": [0, 2],
+      "Paganese|Catanzaro": [1, 2],
+      "Cavese|Paganese": [1, 0],
+      "Catanzaro|Cavese": [5, 2],
+      "Matera|Potenza": [0, 3],
+      "Bisceglie|Matera": [0, 3],
+      "Potenza|Bisceglie": [3, 0],
+      "Vibonese|Siracusa": [1, 2],
+      "Reggina|Vibonese": [0, 0],
+      "Siracusa|Reggina": [3, 3],
+      "Catanzaro|Rende": [1, 1],
+      "Siracusa|Sicula Leonzio": [1, 0],
+      "Casertana|Juve Stabia": [0, 0],
+      "Giana Erminio|AlbinoLeffe": [0, 1],
+      "Imolese|Pistoiese": [4, 2],
+      "Sambenedettese|Fano": [1, 1],
+      "Feralpisalò|Virtus Verona": [1, 0],
+      "Alessandria|Albissola": [2, 0],
+      "Vicenza|Triestina": [2, 2],
+      "Juve Stabia|Potenza": [1, 2],
+      "Trapani|Siracusa": [3, 1],
+      "Monopoli|Virtus Francavilla": [2, 1],
+      "Pisa|Arzachena": [3, 0],
+      "Piacenza|AlbinoLeffe": [0, 0],
+      "Imolese|Lucchese": [2, 1],
+      "Pordenone|Vicenza": [0, 1],
+      "Renate|Gozzano": [0, 0],
+      "Feralpisalò|Südtirol": [1, 1],
+      "Teramo|Sambenedettese": [3, 1],
+      "Monza|Novara": [1, 0],
+      "Virtus Entella|Carrarese": [3, 4],
+      "Pro Vercelli|Alessandria": [1, 1],
+      "Catania|Catanzaro": [1, 2],
+      "Pontedera|Siena": [1, 1],
+      "Viterbese Castrense|Ternana": [1, 1],
+      "Feralpisalò|Vicenza": [1, 3],
+      "Gozzano|AlbinoLeffe": [1, 0],
+      "Monza|Pro Vercelli": [1, 0],
+      "Pisa|Pontedera": [3, 0],
+      "Trapani|Catanzaro": [1, 0],
+      "Imolese|Carrarese": [2, 1],
+      "Potenza|Monopoli": [0, 0],
+      "Viterbese Castrense|Teramo": [1, 0],
+      "Monza|Imolese": [1, 0],
+      "Vicenza|Gozzano": [2, 0],
+      "Trapani|Potenza": [1, 0],
+      "Viterbese Castrense|Pisa": [3, 2],
+      "Vicenza|Monza": [0, 1],
+      "Viterbese Castrense|Trapani": [1, 0],
+      "Monza|Vicenza": [1, 1],
+      "Trapani|Viterbese Castrense": [1, 2],
+      "Monza|Viterbese Castrense": [2, 1],
+      "Viterbese Castrense|Monza": [1, 0]
+    },
+    "extra": {
+      "Catanzaro|Rende": [2, 0],
+      "Casertana|Juve Stabia": [0, 2],
+      "Sambenedettese|Fano": [0, 0],
+      "Vicenza|Triestina": [0, 0],
+      "Piacenza|AlbinoLeffe": [0, 0],
+      "Renate|Gozzano": [0, 0],
+      "Feralpisalò|Südtirol": [0, 0],
+      "Pro Vercelli|Alessandria": [0, 0],
+      "Pontedera|Siena": [1, 1],
+      "Viterbese Castrense|Ternana": [1, 0],
+      "Potenza|Monopoli": [0, 0]
+    },
+    "penalties": {
+      "Lucchese|Arezzo": [3, 1],
+      "Sambenedettese|Fano": [4, 1],
+      "Vicenza|Triestina": [3, 2],
+      "Piacenza|AlbinoLeffe": [3, 4],
+      "Renate|Gozzano": [5, 6],
+      "Feralpisalò|Südtirol": [4, 3],
+      "Pro Vercelli|Alessandria": [8, 7],
+      "Pontedera|Siena": [5, 4],
+      "Potenza|Monopoli": [4, 2]
+    },
+    "dates": {
+      "Cuneo|Albissola": "2018-08-08",
+      "Juventus U23|Cuneo": "2018-08-21",
+      "Albissola|Juventus U23": "2018-08-26",
+      "Pro Patria|Gozzano": "2018-08-12",
+      "Gozzano|Pro Patria": "2018-08-26",
+      "Pro Piacenza|Virtus Verona": "2018-08-12",
+      "Virtus Verona|Pro Piacenza": "2018-09-02",
+      "Arezzo|Lucchese": "2018-08-05",
+      "Lucchese|Arezzo": "2018-08-12",
+      "Ravenna|Rimini": "2018-08-05",
+      "Rimini|Imolese": "2018-08-26",
+      "Imolese|Ravenna": "2018-09-02",
+      "Gubbio|Vis Pesaro": "2018-08-05",
+      "Vis Pesaro|Fano": "2018-08-12",
+      "Fano|Gubbio": "2018-08-26",
+      "Olbia|Arzachena": "2018-08-05",
+      "Arzachena|Olbia": "2018-08-12",
+      "Teramo|Fermana": "2018-08-08",
+      "Rieti|Teramo": "2018-08-26",
+      "Fermana|Rieti": "2018-09-02",
+      "Paganese|Catanzaro": "2018-08-12",
+      "Cavese|Paganese": "2018-08-26",
+      "Catanzaro|Cavese": "2018-09-02",
+      "Matera|Potenza": "2018-08-08",
+      "Bisceglie|Matera": "2018-08-26",
+      "Potenza|Bisceglie": "2018-09-05",
+      "Vibonese|Siracusa": "2018-08-05",
+      "Reggina|Vibonese": "2018-08-12",
+      "Siracusa|Reggina": "2018-09-01",
+      "Catanzaro|Rende": "2018-10-09",
+      "Siracusa|Sicula Leonzio": "2018-10-10",
+      "Casertana|Juve Stabia": "2018-10-09",
+      "Giana Erminio|AlbinoLeffe": "2018-10-10",
+      "Imolese|Pistoiese": "2018-10-10",
+      "Sambenedettese|Fano": "2018-10-10",
+      "Feralpisalò|Virtus Verona": "2018-10-10",
+      "Alessandria|Albissola": "2018-10-10",
+      "Vicenza|Triestina": "2018-10-24",
+      "Juve Stabia|Potenza": "2018-10-30",
+      "Trapani|Siracusa": "2018-10-30",
+      "Monopoli|Virtus Francavilla": "2018-10-30",
+      "Pisa|Arzachena": "2018-10-31",
+      "Piacenza|AlbinoLeffe": "2018-10-31",
+      "Imolese|Lucchese": "2018-10-31",
+      "Pordenone|Vicenza": "2018-10-31",
+      "Renate|Gozzano": "2018-10-31",
+      "Feralpisalò|Südtirol": "2018-10-31",
+      "Teramo|Sambenedettese": "2018-10-31",
+      "Monza|Novara": "2019-01-30",
+      "Virtus Entella|Carrarese": "2019-01-30",
+      "Pro Vercelli|Alessandria": "2019-01-30",
+      "Catania|Catanzaro": "2019-01-30",
+      "Pontedera|Siena": "2019-01-30",
+      "Viterbese Castrense|Ternana": "2019-02-06",
+      "Feralpisalò|Vicenza": "2019-02-05",
+      "Gozzano|AlbinoLeffe": "2019-02-06",
+      "Monza|Pro Vercelli": "2019-02-06",
+      "Pisa|Pontedera": "2019-02-06",
+      "Trapani|Catanzaro": "2019-02-06",
+      "Imolese|Carrarese": "2019-02-06",
+      "Potenza|Monopoli": "2019-02-06",
+      "Viterbese Castrense|Teramo": "2019-02-27",
+      "Monza|Imolese": "2019-02-27",
+      "Vicenza|Gozzano": "2019-02-27",
+      "Trapani|Potenza": "2019-02-28",
+      "Viterbese Castrense|Pisa": "2019-03-13",
+      "Vicenza|Monza": "2019-03-13",
+      "Viterbese Castrense|Trapani": "2019-03-27",
+      "Monza|Vicenza": "2019-03-27",
+      "Trapani|Viterbese Castrense": "2019-04-10",
+      "Monza|Viterbese Castrense": "2019-04-24",
+      "Viterbese Castrense|Monza": "2019-05-08"
+    },
+    "awarded": ["Matera|Potenza"]
+  }
+}

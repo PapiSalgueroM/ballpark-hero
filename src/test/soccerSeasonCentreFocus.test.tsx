@@ -178,7 +178,15 @@ describe('Soccer Career Season Centre return focus', () => {
     const row = career.seasons[0];
     if (withPath) row.ratingPath = [70, 86, 86, 70, 70];
     const view = mount(career);
-    const opener = await screen.findByRole('button', { name: /Season replays/i });
+    // Wait for the lazy panels by their mount points. Repeated accessible-name
+    // searches across the whole career behind them can consume the test budget.
+    const panel = (selector: string) => waitFor(() => {
+      const element = view.container.querySelector<HTMLElement>(selector);
+      expect(element).not.toBeNull();
+      return element!;
+    });
+    const controls = (await panel('[data-open-season-replays]')).parentElement!;
+    const opener = within(controls).getByRole('button', { name: /Season replays/i });
     fireEvent.click(opener);
     const choice = await waitFor(() => {
       const button = view.container.querySelector<HTMLButtonElement>('[data-replay-row="0"]');
@@ -186,11 +194,13 @@ describe('Soccer Career Season Centre return focus', () => {
       return button!;
     });
     fireEvent.click(choice);
-    const end = await screen.findByRole('button', { name: /straight to the (final table|season review)/i });
+    const end = within(await panel('[data-kickoff]')).getByRole('button', { name: /straight to the (final table|season review)/i });
     await acknowledgeFirstHelp(view);
     const saved = localStorage.getItem(SAVE_KEY);
     fireEvent.click(end);
-    const reportButtons = screen.getAllByRole('button', { name: /match report:/i });
+    const fixtures = await panel('[data-fixtures]');
+    const reportButtons = within(fixtures).getAllByRole('button', { name: /match report:/i });
+    expect(reportButtons).toHaveLength(fixtures.querySelectorAll('[data-fixture-row]').length);
     const last = reportButtons.length - 1;
     const matchdays = withPath ? [
       [0, /Season OVR 70.*Opening matchday/],

@@ -1,0 +1,45 @@
+import { fireEvent, render, within, cleanup } from '@testing-library/react';
+import { afterEach, expect, it } from 'vitest';
+import { SegundaPlayoffCard } from '@/components/club-manager/SegundaPlayoffCard';
+import { WorldTablesCard } from '@/components/club-manager/WorldTablesCard';
+import { drawSpanishFinal, openSpanishPlayoffs, simulateSpanishLeg } from '@/lib/clubManagerSpanishPlayoffs';
+import { registerLeagueOverrides, sortedLeagueTable, startCareer } from '@/lib/clubManager';
+
+afterEach(() => { cleanup(); registerLeagueOverrides(null); });
+it('keeps the score direction when the host changes, waits for both halves of the draw and explains a tie', () => {
+  const field = openSpanishPlayoffs(1, ['Third', 'Fourth', 'Fifth', 'Sixth']);
+  const card = () => <SegundaPlayoffCard field={field} club="Fourth" />;
+  const view = render(card());
+  expect(view.getAllByRole('table')).toHaveLength(2);
+  expect(view.getByText(/two semi-final winners/)).toBeVisible();
+  for (const tie of field.semis) simulateSpanishLeg(tie, 1, () => [3, 1]);
+  simulateSpanishLeg(field.semis[0], 2, () => [1, 0]);
+  drawSpanishFinal(field);
+  view.rerender(card());
+  expect(view.getAllByRole('table')).toHaveLength(2);
+  simulateSpanishLeg(field.semis[1], 2, () => [3, 0]);
+  drawSpanishFinal(field);
+  simulateSpanishLeg(field.final!, 1, () => [1, 0]);
+  view.rerender(card());
+  expect(view.getAllByRole('table')).toHaveLength(3);
+  const final = view.getByRole('table', { name: /Sixth against Fourth/ });
+  expect(within(final).getAllByRole('cell').map(cell => cell.textContent)).toEqual(['1', '–', '1', '0', '–', '0']);
+  simulateSpanishLeg(field.final!, 2, (_h, _v, period) => period === 'return' ? [1,0] : [0,0]);
+  view.rerender(card());
+  expect(within(final).getAllByRole('cell').map(cell => cell.textContent)).toEqual(['1', '0', '1', '0', '1', '1']);
+  expect(view.getByText(/won on league position/)).toBeVisible();
+  expect(view.getByText('Fourth won the final and earned promotion.')).toBeVisible();
+});
+it('respects the save format and keeps the Spanish draw off unrelated league tables', () => {
+  const c = startCareer('Girona');
+  const view = render(<WorldTablesCard career={c} myRows={sortedLeagueTable(c)} />);
+  expect(view.getByText(/This career uses direct promotion/)).toBeVisible();
+  const activated = { ...c, spanishPlayoffRules: true as const };
+  view.rerender(<WorldTablesCard career={activated} myRows={sortedLeagueTable(activated)} />);
+  expect(view.getByRole('region', { name: 'Segunda promotion' })).toBeVisible();
+  expect(view.queryByText(/direct promotion/)).toBeNull();
+  fireEvent.click(view.getByRole('button', { name: 'Browse leagues' }));
+  const other = view.getAllByRole('button', { name: /Premier League/ })[0];
+  fireEvent.click(other);
+  expect(view.queryByRole('region', { name: 'Segunda promotion' })).toBeNull();
+});

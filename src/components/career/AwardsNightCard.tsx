@@ -18,7 +18,7 @@ const SLAM_LANDS = 0.24;
    countdown, and the headline lands after the last name. A sport supplies the
    night, its award, its copy, and how one candidate's row reads. */
 export function AwardsNightCard<C extends AwardsCandidate>({
-  night, award, copy, portrait, badge, detail, score, scoreDetail, onDismiss, speech, reveal, confetti = true,
+  night, award, copy, portrait, badge, detail, score, scoreDetail, resultDetail, onDismiss, speech, reveal, confetti = true,
 }: {
   night: AwardsNight<C>;
   award: AwardsDef;
@@ -30,6 +30,7 @@ export function AwardsNightCard<C extends AwardsCandidate>({
   detail: (c: C) => string;
   score: (c: C) => string;
   scoreDetail: (c: C) => ReactNode;
+  resultDetail?: ReactNode;
   onDismiss: () => void;
   /** When supplied, names and result enter the DOM only as the list arrives. */
   reveal?: { complete: boolean; onComplete: () => void };
@@ -110,6 +111,8 @@ export function AwardsNightCard<C extends AwardsCandidate>({
           <p className="text-sm text-muted-foreground">{copy.notNominated}</p>
         )}
       </div>
+
+      {resultVisible && resultDetail}
 
       <div className="space-y-1">
         {night.nominees.map((c, i) => reveal && i < n - arrived ? null : (

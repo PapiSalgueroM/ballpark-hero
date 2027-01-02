@@ -156,8 +156,18 @@ describe('Soccer Career Community Shield first slice', () => {
     expect(resultRow.rating).toBe(weighted);
     const { extraCups: omitted, ...withoutCup } = resultRow as SeasonRecord & { extraCups?: unknown };
     expect(omitted).toBeDefined();
+    // This player contributed no goals or assists. Their one additional
+    // point comes entirely from playing in a winning Shield team.
+    expect(match.player).toMatchObject({ selected: true, goals: 0, assists: 0, title: true });
+    expect(annual.value.pendingBallonDor).toMatchObject({
+      playerPoints: 25.5, playerRank: 19, vote: { goals: 20, assists: 11, trophies: [] },
+    });
+    expect(actual.value.pendingBallonDor).toMatchObject({
+      playerPoints: 26.5, playerRank: 16, vote: { goals: 20, assists: 11, trophies: ['Shield'] },
+    });
+    expect([annualRow.ballonDorRank, resultRow.ballonDorRank]).toEqual([19, 16]);
     expect({ ...withoutCup, apps: annualRow.apps, goals: annualRow.goals, assists: annualRow.assists,
-      cleanSheets: annualRow.cleanSheets, rating: annualRow.rating }).toEqual(annualRow);
+      cleanSheets: annualRow.cleanSheets, rating: annualRow.rating, ballonDorRank: annualRow.ballonDorRank }).toEqual(annualRow);
     expect(JSON.stringify(opening)).toBe(heldOpening);
     expect(JSON.stringify(absentReceipt)).toBe(heldAbsent);
     const totals = E.getCareerTotals(actual.value.seasons);

@@ -6,6 +6,14 @@ on:
       - .github/workflows/game-desktop-rails.yml
       - scripts/playGameDesktopRails.mjs
       - scripts/playGameAutoRails.mjs
+      - scripts/lib/hubEndAdCheck.mjs
+      - scripts/lib/playwrightAdReplay.mjs
+      - src/components/ball-iq/BallIqBoard.tsx
+      - src/components/quiz-board/QuizBoard.tsx
+      - src/hooks/useBallIq.ts
+      - src/hooks/useQuizBoard.ts
+      - src/lib/fetchQuizBoard.ts
+      - src/lib/fetchAllRows.ts
       - scripts/playHomeAds.mjs
       - scripts/playPriorityAdLayout.mjs
       - src/components/ads/**

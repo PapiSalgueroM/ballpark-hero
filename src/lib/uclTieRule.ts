@@ -26,6 +26,12 @@
  * the tie again. That is uclTieOutcome after extra time, in both games.
  */
 
+// In August 2020 the remaining seven fixtures were neutral, single games.
+// Opt in when a historical campaign is created. Never shorten an old tie.
+export function isLisbonRound(rules: 1 | undefined, season: number, round: string | undefined): boolean {
+  return rules === 1 && season === 2019 && (round === 'QF' || round === 'SF' || round === 'F' || round === 'Final');
+}
+
 /** One leg's score, stored in the tie's orientation: tie.home first. */
 export interface UclLegScore { homeGoals: number; awayGoals: number }
 
@@ -60,4 +66,17 @@ export function uclTieOutcome(
     }
   }
   return { homeAgg, awayAgg, winner: null, byAwayGoals: false };
+}
+
+type ClubLeg = { goalsFor: number; goalsAgainst: number };
+
+/** Scores in a career are stored from the player's perspective. Put the
+ * first host first for both legs, then return the verdict to the player. */
+export function clubTieOutcome(first: (ClubLeg & { home: boolean }) | undefined, last: ClubLeg, awayGoals: boolean) {
+  const reverse = first?.home === false;
+  const leg = (match: ClubLeg) => reverse
+    ? { homeGoals: match.goalsAgainst, awayGoals: match.goalsFor }
+    : { homeGoals: match.goalsFor, awayGoals: match.goalsAgainst };
+  const { winner, byAwayGoals } = uclTieOutcome({ leg1: first && leg(first), leg2: leg(last) }, !!first && awayGoals);
+  return { won: winner === null ? null : winner === (reverse ? 'away' : 'home'), byAwayGoals };
 }

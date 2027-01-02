@@ -148,6 +148,19 @@
    pool at every generated call (it draws nothing): the pool mean goes to
    8,547 (r1318-fix-a), and it fails check 5 and nothing else.
 
+   SHIELD AND NATIONS LEAGUE. Since the pool measurement, completed
+   seasons can also retain a Community Shield result and the player's
+   Nations League campaign. Measure each over the seasons carrying it.
+   Measured with seed 9741 across 24 careers, the residual was 60,588
+   bytes per career. Measuring these two fields separately left 44,170.
+   Shield averaged 855 bytes over 320 seasons and Nations League 1,666
+   over 69. Shield receipts have a fixed fixture count. Nations League
+   length varies with the draw, knockout rounds and player selection.
+   Other competitions and the next season's qualifications stay in the
+   original residual. All receipts still count towards the whole save.
+   Controls =shieldcopy and =nationscopy each double a saved receipt.
+   A control must trip its own part, even if the whole save also grows.
+
    Run: node scripts/simCareerStory.mjs [careersPerSeed]
    Reads no network: fetch is replaced with a thrower before the engine loads. */
 import { build } from "esbuild";
@@ -167,6 +180,8 @@ const RESET = "s.age += 1; s.story = archiveSeasonStory(s); s.events = [];";
 const WORLD_FILTER = ".filter(m => m.from === snapshot.league);";
 const CUP_COPY = "if (uclResult.qualified) season.clubCupRun = JSON.parse(JSON.stringify(s.lastUCLResult)) as UCLResult;";
 const POOL_WRITE = "    state.generatedBallonPool = pool;";
+const SHIELD_WRITE = "if (shieldMatch) season.extraCups = [shieldMatch];";
+const NATIONS_WRITE = "season.nationsLeague = nationsLeague;";
 const MUTATIONS = {
   reset: { anchor: RESET, count: 2, apply: src => { const i = src.lastIndexOf(RESET); return src.slice(0, i) + "s.age += 1; s.events = [];" + src.slice(i + RESET.length); } },
   cap: { anchor: "export const STORY_LINES_PER_SEASON = 40;", count: 1, apply: src => src.replace("export const STORY_LINES_PER_SEASON = 40;", "export const STORY_LINES_PER_SEASON = 5;") },
@@ -180,8 +195,13 @@ const MUTATIONS = {
   cuptwice: { anchor: CUP_COPY, count: 1, apply: src => src.replace(CUP_COPY, CUP_COPY + " if (season.clubCupRun) (season.clubCupRun as unknown as Record<string, unknown>).again = JSON.parse(JSON.stringify(s.lastUCLResult));") },
   /* Round 1318: the saved pool of made up Ballon d'Or rivals carries a second copy of its entries */
   poolcopy: { anchor: POOL_WRITE, count: 1, apply: src => src.replace(POOL_WRITE, POOL_WRITE + " (pool as unknown as Record<string, unknown>).again = JSON.parse(JSON.stringify(pool.entries));") },
+  shieldcopy: { anchor: SHIELD_WRITE, count: 1, apply: src => src.replace(SHIELD_WRITE,
+    "if (shieldMatch) season.extraCups = [{ ...shieldMatch, again: JSON.parse(JSON.stringify(shieldMatch)) }];") },
+  nationscopy: { anchor: NATIONS_WRITE, count: 1, apply: src => src.replace(NATIONS_WRITE,
+    "season.nationsLeague = { ...nationsLeague, again: JSON.parse(JSON.stringify(nationsLeague)) };") },
 };
-const EXPECT_FAIL = { reset: "completeness", cap: "completeness", draw: "draws", wipe: "log", worldmoves: "parts", cuptwice: "parts", poolcopy: "parts" };
+const EXPECT_FAIL = { reset: "completeness", cap: "completeness", draw: "draws", wipe: "log", worldmoves: "parts", cuptwice: "parts", poolcopy: "parts", shieldcopy: "parts", nationscopy: "parts" };
+const EXPECT_PART = { shieldcopy: "shieldBytesPerSeason", nationscopy: "nationsBytesPerSeason" };
 if (CONTROL && !MUTATIONS[CONTROL]) { console.error(`unknown CAREER_STORY_CONTROL ${CONTROL}`); process.exit(2); }
 
 const original = fs.readFileSync(ENGINE, "utf8");
@@ -323,29 +343,34 @@ const PART_BANDS = {
   tenDivisionsBytesMean: [3350, 5650],
   /* Round 1318: the saved pool of made up Ballon d'Or rivals (THE POOL in the header) */
   poolBytesMean: [3100, 5500],
+  shieldBytesPerSeason: [735, 985],
+  nationsBytesPerSeason: [1300, 2050],
 };
 /* Seasons a career that must stand behind a part's mean (measured 4.8 to 7.2
    with cup games, 5.6 to 7.3 with a division). */
-const PART_FLOORS = { cupRows: 2, divisionRows: 3 };
+const PART_FLOORS = { cupRows: 2, divisionRows: 3, shieldRows: 6, nationsRows: 1 };
 
-/* Check 5: the save in the parts the Soccer Career train made of it. The two
-   things it keeps on a season row, the career's ten divisions, and the rest,
-   which is everything the save held before the train. */
+/* Check 5. Only fields measured separately below leave the residual. */
 const bytesOf = v => (v === undefined ? 0 : JSON.stringify(v).length);
 function saveParts(s) {
   const cupRows = s.seasons.filter(r => r.clubCupRun);
   const divisionRows = s.seasons.filter(r => r.leagueWorld);
+  const shieldRows = s.seasons.filter(r => r.extraCups);
+  const nationsRows = s.seasons.filter(r => r.nationsLeague);
   return {
     cup: cupRows.reduce((n, r) => n + bytesOf(r.clubCupRun), 0), cupRows: cupRows.length,
     division: divisionRows.reduce((n, r) => n + bytesOf(r.leagueWorld), 0), divisionRows: divisionRows.length,
+    shield: shieldRows.reduce((n, r) => n + bytesOf(r.extraCups), 0), shieldRows: shieldRows.length,
+    nations: nationsRows.reduce((n, r) => n + bytesOf(r.nationsLeague), 0), nationsRows: nationsRows.length,
     ten: bytesOf(s.leagueWorld),
     pool: bytesOf(s.generatedBallonPool),
-    rest: bytesOf({ ...s, leagueWorld: undefined, generatedBallonPool: undefined, seasons: s.seasons.map(r => ({ ...r, clubCupRun: undefined, leagueWorld: undefined })) }),
+    rest: bytesOf({ ...s, leagueWorld: undefined, generatedBallonPool: undefined,
+      seasons: s.seasons.map(r => ({ ...r, clubCupRun: undefined, leagueWorld: undefined, extraCups: undefined, nationsLeague: undefined })) }),
   };
 }
 
 const fails = { completeness: [], draws: [], size: [], log: [], parts: [] };
-const part = { cup: 0, cupRows: 0, division: 0, divisionRows: 0, ten: 0, pool: 0, rest: 0 };
+const part = { cup: 0, cupRows: 0, division: 0, divisionRows: 0, shield: 0, shieldRows: 0, nations: 0, nationsRows: 0, ten: 0, pool: 0, rest: 0 };
 const partBySeed = { ...part };
 let loans = 0, transfers = 0;
 let careers = 0, seasonsKept = 0, linesKept = 0, linesWritten = 0, liveLines = 0, cut = 0;
@@ -386,6 +411,7 @@ for (const seed of SEEDS) {
   const d = Object.fromEntries(Object.keys(part).map(k => [k, part[k] - partBySeed[k]]));
   console.log(`seed ${seed} parts: rest mean ${(d.rest / Math.max(1, n)).toFixed(0)} bytes, cup games ${(d.cup / Math.max(1, d.cupRows)).toFixed(0)} bytes a season over ${d.cupRows} seasons, division ${(d.division / Math.max(1, d.divisionRows)).toFixed(0)} bytes a season over ${d.divisionRows} seasons, ten divisions mean ${(d.ten / Math.max(1, n)).toFixed(0)} bytes, award pool mean ${(d.pool / Math.max(1, n)).toFixed(0)} bytes`);
   Object.assign(bySeed, { careers, storyBytes, seasons: seasonsKept, saveBytes });
+  console.log(`seed ${seed} competitions: Shield ${(d.shield / Math.max(1, d.shieldRows)).toFixed(0)} bytes a season over ${d.shieldRows} seasons, Nations League ${(d.nations / Math.max(1, d.nationsRows)).toFixed(0)} bytes a season over ${d.nationsRows} seasons`);
   Object.assign(partBySeed, part);
 }
 if (transfers < careers / 4) fails.log.push(`only ${transfers} signings over ${careers} careers: the log check saw too few moves to mean anything`);
@@ -402,12 +428,16 @@ const partMeans = {
   divisionBytesPerSeason: part.division / Math.max(1, part.divisionRows),
   tenDivisionsBytesMean: part.ten / Math.max(1, careers),
   poolBytesMean: part.pool / Math.max(1, careers),
+  shieldBytesPerSeason: part.shield / Math.max(1, part.shieldRows),
+  nationsBytesPerSeason: part.nations / Math.max(1, part.nationsRows),
 };
 for (const [name, value] of Object.entries(partMeans)) {
   if (value < PART_BANDS[name][0] || value > PART_BANDS[name][1]) fails.parts.push(`${name} ${value.toFixed(0)} outside ${PART_BANDS[name]}`);
 }
 if (part.cupRows < careers * PART_FLOORS.cupRows) fails.parts.push(`only ${part.cupRows} seasons with continental cup games over ${careers} careers: too few to measure`);
 if (part.divisionRows < careers * PART_FLOORS.divisionRows) fails.parts.push(`only ${part.divisionRows} seasons with a division over ${careers} careers: too few to measure`);
+if (part.shieldRows < careers * PART_FLOORS.shieldRows) fails.parts.push(`only ${part.shieldRows} seasons with a Community Shield over ${careers} careers: too few to measure`);
+if (part.nationsRows < careers * PART_FLOORS.nationsRows) fails.parts.push(`only ${part.nationsRows} seasons with a Nations League campaign over ${careers} careers: too few to measure`);
 
 saves.sort((x, y) => x - y);
 console.log(`moves the log check saw: ${transfers} signings, ${loans} loans`);
@@ -422,7 +452,11 @@ for (const [name, list] of Object.entries(fails)) {
 const failed = Object.keys(fails).filter(k => fails[k].length > 0);
 if (CONTROL) {
   const want = EXPECT_FAIL[CONTROL];
-  if (failed.includes(want)) { console.log(`simCareerStory control ${CONTROL}: fired, check ${want} failed as it must (failed: ${failed.join(", ")})`); process.exit(0); }
+  const target = EXPECT_PART[CONTROL];
+  if (failed.includes(want) && (!target || fails.parts.some(line => line.startsWith(target + " ")))) {
+    console.log(`simCareerStory control ${CONTROL}: fired, check ${want} failed as it must (failed: ${failed.join(", ")})`);
+    process.exit(0);
+  }
   console.log(`simCareerStory control ${CONTROL}: DID NOT FIRE, check ${want} stayed green`); process.exit(1);
 }
 if (failed.length) { console.log(`simCareerStory: RED, ${failed.join(", ")}`); process.exit(1); }

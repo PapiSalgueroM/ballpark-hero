@@ -75,13 +75,17 @@ if (SOURCE_CONTROL && patched !== 1) { console.error('simRoles: the control neve
 
 const { cm } = await import(pathToFileURL(BUNDLE).href);
 const {
-  startCareer, playNextEntry, finishSeason, startNextSeason,
+  playNextEntry, finishSeason, startNextSeason,
   FORMATIONS, autoPickXI, isAvailable, sellValue,
   ensureRoles, roleOf, ROLE_INFO, ROLE_LADDER, deservedRole, standingGap,
   playingShare, promiseGap, promiseMood, setSquadRole, roleChangeCost,
   squadByRole, brokenPromises, PROMISE_WINDOW, PROMISE_WINDOW_MIN,
   answerMessage, windowEntry, windowCounts, windowWords,
 } = cm;
+
+// Exercise the same role rule as a new manager career. The legacy
+// checks below deliberately start without it.
+const startCareer = club => cm.startCareer(club, 'now', undefined, undefined, undefined, undefined, { roleMorale: 1 });
 
 let failures = 0;
 const fail = m => { failures += 1; console.error('  FAIL: ' + m); };
@@ -329,7 +333,18 @@ console.log('3c) A start is a game, and coming on is worth the minutes he got');
         if (newest === undefined) continue;
         if (cameOn.has(line.name)) {
           cameos += 1; cameoSum += newest;
-          if (newest !== windowEntry(false, cameOn.get(line.name), len)) wrongCameo += 1;
+          // A substitute may leave too. The incident minute counts, but
+          // a replacement owns the restart. The denominator is always
+          // the full match, including extra time when it was played.
+          const on = cameOn.get(line.name);
+          const last = Math.min(len,
+            ...d.subs.filter(x => x.off === line.name).map(x => x.minute - 1),
+            ...d.cards.filter(x => x.kind === 'red' && x.id === man.id).map(x => x.minute),
+            ...d.injuries.filter(x => x.id === man.id).map(x => x.minute));
+          if (last < len) {
+            const share = Math.round(100 * (Math.max(on, last) - on + 1) / len) / 100;
+            if (newest !== share) wrongCameo += 1;
+          } else if (newest !== windowEntry(false, cameOn.get(line.name), len)) wrongCameo += 1;
         } else {
           starters += 1;
           if (newest !== 1) wrongStart += 1;
@@ -700,7 +715,7 @@ console.log('8) One unhappy man is felt by the rest, and the inbox can fix him')
 /* ---------- 9. A save from before any of this existed ---------- */
 console.log('9) Old saves repair themselves, twice over');
 {
-  const s = startCareer('Leeds United');
+  const s = cm.startCareer('Leeds United');
   const legacy = JSON.parse(JSON.stringify(s));
   for (const p of legacy.squad) { delete p.role; delete p.lastTen; delete p.wantsOut; }
   ensureRoles(legacy);
@@ -713,7 +728,7 @@ console.log('9) Old saves repair themselves, twice over');
   if (JSON.stringify(legacy) !== snapshot) fail('the repair changed an already repaired save');
 
   // and a full pre-round save plays a season and rolls over without a crash
-  const old = JSON.parse(JSON.stringify(startCareer('Ajax')));
+  const old = JSON.parse(JSON.stringify(cm.startCareer('Ajax')));
   for (const p of old.squad) { delete p.role; delete p.lastTen; delete p.wantsOut; }
   let played = runSeason(old);
   const stillMissing = played.squad.filter(p => !p.role).length;
